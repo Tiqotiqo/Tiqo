@@ -153,3 +153,196 @@ class TaskEvent {
 
   factory TaskEvent.fromJson(Map j) => TaskEvent(_date(j['at']) ?? DateTime.now(), j['text'] as String? ?? '');
 }
+
+class Attachment {
+  Attachment({required this.id, required this.name, required this.size, required this.added});
+
+  final String id;
+  final String name;
+  final int size;
+  final DateTime added;
+
+  String get ext => name.contains('.') ? name.split('.').last.toLowerCase() : '';
+  bool get isImage => const {'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'}.contains(ext);
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'size': size, 'added': added.toIso8601String()};
+
+  factory Attachment.fromJson(Map j) => Attachment(
+        id: j['id'] as String,
+        name: j['name'] as String? ?? 'archivo',
+        size: (j['size'] as num?)?.toInt() ?? 0,
+        added: _date(j['added']) ?? DateTime.now(),
+      );
+}
+
+class Task {
+  Task({
+    required this.id,
+    required this.title,
+    this.notes = '',
+    this.priority = Priority.none,
+    this.status = TaskStatus.open,
+    this.listId,
+    this.sectionId,
+    this.parentId,
+    List<String>? tags,
+    this.due,
+    this.hasTime = false,
+    this.duration,
+    List<ChecklistItem>? checklist,
+    this.recurrence,
+    this.pinned = false,
+    this.isNote = false,
+    this.deletedAt,
+    required this.createdAt,
+    required this.updatedAt,
+    this.completedAt,
+    this.order = 0,
+    this.estimate = 0,
+    this.focusMinutes = 0,
+    this.repeatDone = 0,
+    List<String>? dependsOn,
+    this.start,
+    List<int>? reminders,
+    List<TaskComment>? comments,
+    List<TaskEvent>? history,
+    List<Attachment>? attachments,
+    this.habitId,
+    this.template = false,
+    this.started = false,
+  })  : tags = tags ?? [],
+        checklist = checklist ?? [],
+        dependsOn = dependsOn ?? [],
+        reminders = reminders ?? [],
+        comments = comments ?? [],
+        history = history ?? [],
+        attachments = attachments ?? [];
+
+  final String id;
+  String title;
+  String notes;
+  Priority priority;
+  TaskStatus status;
+  String? listId;
+  String? sectionId;
+  String? parentId;
+  List<String> tags;
+  DateTime? due;
+  bool hasTime;
+  int? duration;
+  List<ChecklistItem> checklist;
+  Recurrence? recurrence;
+  bool pinned;
+  bool isNote;
+  DateTime? deletedAt;
+  DateTime createdAt;
+  DateTime updatedAt;
+  DateTime? completedAt;
+  double order;
+  int estimate;
+  int focusMinutes;
+  int repeatDone;
+  List<String> dependsOn;
+
+  DateTime? start;
+
+  List<int> reminders;
+  List<TaskComment> comments;
+  List<TaskEvent> history;
+  List<Attachment> attachments;
+
+  String? habitId;
+  bool template;
+
+  bool started;
+
+  DateTime? get begin => start ?? due;
+
+  bool get isDone => status == TaskStatus.done;
+  bool get isOpen => status == TaskStatus.open && deletedAt == null;
+  bool get inTrash => deletedAt != null;
+
+  int get stage => isDone ? 2 : (started && isOpen ? 1 : 0);
+
+  bool isOverdue(DateTime now) {
+    if (due == null || !isOpen) return false;
+    if (hasTime) return due!.isBefore(now);
+    return dateOnly(due!).isBefore(dateOnly(now));
+  }
+
+  bool isLate(DateTime now) => isOverdue(now) && dateOnly(due!).isBefore(dateOnly(now));
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'notes': notes,
+        'priority': priority.name,
+        'status': status.name,
+        'listId': listId,
+        'sectionId': sectionId,
+        'parentId': parentId,
+        'tags': tags,
+        'due': due?.toIso8601String(),
+        'hasTime': hasTime,
+        'duration': duration,
+        'checklist': [for (final c in checklist) c.toJson()],
+        'recurrence': recurrence?.toJson(),
+        'pinned': pinned,
+        'isNote': isNote,
+        'deletedAt': deletedAt?.toIso8601String(),
+        'createdAt': createdAt.toIso8601String(),
+        'updatedAt': updatedAt.toIso8601String(),
+        'completedAt': completedAt?.toIso8601String(),
+        'order': order,
+        'estimate': estimate,
+        'focusMinutes': focusMinutes,
+        'repeatDone': repeatDone,
+        'dependsOn': dependsOn,
+        'start': start?.toIso8601String(),
+        'reminders': reminders,
+        'comments': [for (final c in comments) c.toJson()],
+        'history': [for (final h in history) h.toJson()],
+        'attachments': [for (final a in attachments) a.toJson()],
+        'habitId': habitId,
+        'template': template,
+        'started': started,
+      };
+
+  factory Task.fromJson(Map j) => Task(
+        id: j['id'] as String,
+        title: j['title'] as String? ?? '',
+        notes: j['notes'] as String? ?? '',
+        priority: _enum(Priority.values, j['priority'], Priority.none),
+        status: _enum(TaskStatus.values, j['status'], TaskStatus.open),
+        listId: j['listId'] as String?,
+        sectionId: j['sectionId'] as String?,
+        parentId: j['parentId'] as String?,
+        tags: [for (final t in (j['tags'] as List? ?? const [])) t as String],
+        due: _date(j['due']),
+        hasTime: j['hasTime'] == true,
+        duration: (j['duration'] as num?)?.toInt(),
+        checklist: [for (final c in (j['checklist'] as List? ?? const [])) ChecklistItem.fromJson(c as Map)],
+        recurrence: Recurrence.fromJson(j['recurrence']),
+        pinned: j['pinned'] == true,
+        isNote: j['isNote'] == true,
+        deletedAt: _date(j['deletedAt']),
+        createdAt: _date(j['createdAt']) ?? DateTime.now(),
+        updatedAt: _date(j['updatedAt']) ?? DateTime.now(),
+        completedAt: _date(j['completedAt']),
+        order: (j['order'] as num?)?.toDouble() ?? 0,
+        estimate: (j['estimate'] as num?)?.toInt() ?? 0,
+        focusMinutes: (j['focusMinutes'] as num?)?.toInt() ?? 0,
+        repeatDone: (j['repeatDone'] as num?)?.toInt() ?? 0,
+        dependsOn: [for (final t in (j['dependsOn'] as List? ?? const [])) t as String],
+        start: _date(j['start']),
+        reminders: [for (final r in (j['reminders'] as List? ?? const [])) (r as num).toInt()],
+        comments: [for (final c in (j['comments'] as List? ?? const [])) TaskComment.fromJson(c as Map)],
+        history: [for (final h in (j['history'] as List? ?? const [])) TaskEvent.fromJson(h as Map)],
+        attachments: [for (final a in (j['attachments'] as List? ?? const [])) Attachment.fromJson(a as Map)],
+        habitId: j['habitId'] as String?,
+        template: j['template'] == true,
+        started: j['started'] == true,
+      );
+
+  Task copy() => Task.fromJson(toJson());
+}
