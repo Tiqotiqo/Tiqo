@@ -593,3 +593,201 @@ class Habit {
         end: _date(j['end']),
       );
 }
+
+class SavedFilter {
+  SavedFilter({
+    required this.id,
+    required this.name,
+    List<String>? lists,
+    List<String>? tags,
+    List<int>? priorities,
+    this.when = 'any',
+    this.query = '',
+    this.includeDone = false,
+    this.kind = 'tasks',
+  })  : lists = lists ?? [],
+        tags = tags ?? [],
+        priorities = priorities ?? [];
+
+  final String id;
+  String name;
+  List<String> lists;
+  List<String> tags;
+  List<int> priorities;
+
+  String when;
+  String query;
+  bool includeDone;
+
+  String kind;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'lists': lists,
+        'tags': tags,
+        'priorities': priorities,
+        'when': when,
+        'query': query,
+        'includeDone': includeDone,
+        'kind': kind,
+      };
+
+  factory SavedFilter.fromJson(Map j) => SavedFilter(
+        id: j['id'] as String,
+        name: j['name'] as String? ?? 'Filtro',
+        lists: [for (final x in (j['lists'] as List? ?? const [])) x as String],
+        tags: [for (final x in (j['tags'] as List? ?? const [])) x as String],
+        priorities: [for (final x in (j['priorities'] as List? ?? const [])) (x as num).toInt()],
+        when: j['when'] as String? ?? 'any',
+        query: j['query'] as String? ?? '',
+        includeDone: j['includeDone'] == true,
+        kind: j['kind'] as String? ?? 'tasks',
+      );
+}
+
+class CalEvent {
+  CalEvent({
+    required this.id,
+    required this.title,
+    required this.start,
+    required this.end,
+    this.allDay = false,
+    this.calendar = '',
+    this.location = '',
+    this.notes = '',
+    this.color = 0xFF70A6F5,
+  });
+
+  final String id;
+  String title;
+  DateTime start;
+  DateTime end;
+  bool allDay;
+  String calendar;
+  String location;
+  String notes;
+  int color;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'start': start.toIso8601String(),
+        'end': end.toIso8601String(),
+        'allDay': allDay,
+        'calendar': calendar,
+        'location': location,
+        'notes': notes,
+        'color': color,
+      };
+
+  factory CalEvent.fromJson(Map j) => CalEvent(
+        id: j['id'] as String,
+        title: j['title'] as String? ?? '',
+        start: _date(j['start']) ?? DateTime.now(),
+        end: _date(j['end']) ?? DateTime.now(),
+        allDay: j['allDay'] == true,
+        calendar: j['calendar'] as String? ?? '',
+        location: j['location'] as String? ?? '',
+        notes: j['notes'] as String? ?? '',
+        color: upColor((j['color'] as num?)?.toInt() ?? 0xFF70A6F5),
+      );
+}
+
+class CalSource {
+  CalSource({required this.id, required this.name, this.url = '', this.color = 0xFF70A6F5, this.visible = true, this.synced});
+
+  final String id;
+  String name;
+  String url;
+  int color;
+  bool visible;
+  DateTime? synced;
+
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'name': name, 'url': url, 'color': color, 'visible': visible, 'synced': synced?.toIso8601String()};
+
+  factory CalSource.fromJson(Map j) => CalSource(
+        id: j['id'] as String,
+        name: j['name'] as String? ?? 'Calendario',
+        url: j['url'] as String? ?? '',
+        color: upColor((j['color'] as num?)?.toInt() ?? 0xFF70A6F5),
+        visible: j['visible'] != false,
+        synced: _date(j['synced']),
+      );
+}
+
+class FocusSession {
+  FocusSession({required this.id, required this.start, required this.minutes, this.taskId, this.habitId, this.note = ''});
+
+  final String id;
+  DateTime start;
+  int minutes;
+  String? taskId;
+  String? habitId;
+  String note;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'start': start.toIso8601String(),
+        'minutes': minutes,
+        'taskId': taskId,
+        'habitId': habitId,
+        'note': note,
+      };
+
+  factory FocusSession.fromJson(Map j) => FocusSession(
+        id: j['id'] as String,
+        start: _date(j['start']) ?? DateTime.now(),
+        minutes: (j['minutes'] as num?)?.toInt() ?? 0,
+        taskId: j['taskId'] as String?,
+        habitId: j['habitId'] as String?,
+        note: j['note'] as String? ?? '',
+      );
+}
+
+class Countdown {
+  Countdown({
+    required this.id,
+    required this.title,
+    required this.date,
+    this.yearly = false,
+    this.emoji = '🎉',
+    this.color = 0xFFED756E,
+  });
+
+  final String id;
+  String title;
+  DateTime date;
+  bool yearly;
+  String emoji;
+  int color;
+
+  DateTime nextDate(DateTime today) {
+    final t = dateOnly(today);
+    if (!yearly) return dateOnly(date);
+    var d = DateTime(t.year, date.month, date.day);
+    if (d.isBefore(t)) d = DateTime(t.year + 1, date.month, date.day);
+    return d;
+  }
+
+  int daysFrom(DateTime today) => nextDate(today).difference(dateOnly(today)).inDays;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'date': date.toIso8601String(),
+        'yearly': yearly,
+        'emoji': emoji,
+        'color': color,
+      };
+
+  factory Countdown.fromJson(Map j) => Countdown(
+        id: j['id'] as String,
+        title: j['title'] as String? ?? '',
+        date: _date(j['date']) ?? DateTime.now(),
+        yearly: j['yearly'] == true,
+        emoji: j['emoji'] as String? ?? '🎉',
+        color: upColor((j['color'] as num?)?.toInt() ?? 0xFFED756E),
+      );
+}
