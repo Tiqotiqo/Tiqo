@@ -346,3 +346,250 @@ class Task {
 
   Task copy() => Task.fromJson(toJson());
 }
+
+class Section {
+  Section({required this.id, required this.name});
+
+  final String id;
+  String name;
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name};
+
+  factory Section.fromJson(Map j) => Section(id: j['id'] as String, name: j['name'] as String? ?? '');
+}
+
+class TaskList {
+  TaskList({
+    required this.id,
+    required this.name,
+    this.color = 0xFF70A6F5,
+    this.emoji = '',
+    this.folder,
+    this.archived = false,
+    List<Section>? sections,
+    this.order = 0,
+    this.view = 'list',
+    this.template = false,
+  }) : sections = sections ?? [];
+
+  final String id;
+  String name;
+  int color;
+  String emoji;
+  String? folder;
+  bool archived;
+  List<Section> sections;
+  double order;
+  String view;
+  bool template;
+
+  Color get colorValue => Color(color);
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'color': color,
+        'emoji': emoji,
+        'folder': folder,
+        'archived': archived,
+        'sections': [for (final s in sections) s.toJson()],
+        'order': order,
+        'view': view,
+        'template': template,
+      };
+
+  factory TaskList.fromJson(Map j) => TaskList(
+        id: j['id'] as String,
+        name: j['name'] as String? ?? '',
+        color: upColor((j['color'] as num?)?.toInt() ?? 0xFF70A6F5),
+        emoji: j['emoji'] as String? ?? '',
+        folder: j['folder'] as String?,
+        archived: j['archived'] == true,
+        sections: [for (final s in (j['sections'] as List? ?? const [])) Section.fromJson(s as Map)],
+        order: (j['order'] as num?)?.toDouble() ?? 0,
+        view: j['view'] as String? ?? 'list',
+        template: j['template'] == true,
+      );
+}
+
+enum HabitPart { any, morning, afternoon, evening }
+
+class Habit {
+  Habit({
+    required this.id,
+    required this.name,
+    this.emoji = '✨',
+    this.color = 0xFF62C37A,
+    List<int>? weekdays,
+    this.timesPerWeek = 0,
+    this.goal = 1,
+    this.unit = '',
+    this.part = HabitPart.any,
+    Map<String, int>? log,
+    Map<String, String>? notes,
+    this.archived = false,
+    required this.createdAt,
+    this.order = 0,
+    this.targetDays = 0,
+    this.everyDays = 0,
+    this.reminder,
+    Map<String, int>? mood,
+    this.start,
+    this.end,
+  })  : weekdays = weekdays ?? [],
+        log = log ?? {},
+        notes = notes ?? {},
+        mood = mood ?? {};
+
+  final String id;
+  String name;
+  String emoji;
+  int color;
+  List<int> weekdays;
+  int timesPerWeek;
+  int goal;
+  String unit;
+  HabitPart part;
+  Map<String, int> log;
+  Map<String, String> notes;
+  bool archived;
+  DateTime createdAt;
+  double order;
+  int targetDays;
+
+  int everyDays;
+
+  int? reminder;
+
+  Map<String, int> mood;
+  DateTime? start;
+  DateTime? end;
+
+  Color get colorValue => Color(color);
+
+  bool activeOn(DateTime d) {
+    final x = dateOnly(d);
+    if (start != null && x.isBefore(dateOnly(start!))) return false;
+    if (end != null && x.isAfter(dateOnly(end!))) return false;
+    return true;
+  }
+
+  bool scheduledOn(DateTime d) {
+    if (!activeOn(d)) return false;
+    if (everyDays > 1) return dateOnly(d).difference(dateOnly(start ?? createdAt)).inDays % everyDays == 0;
+    if (timesPerWeek > 0) return !weekGoalMet(d) || doneOn(d);
+    return weekdays.isEmpty || weekdays.contains(d.weekday);
+  }
+
+  int doneInWeek(DateTime d) {
+    final monday = dateOnly(d).subtract(Duration(days: d.weekday - 1));
+    var n = 0;
+    for (var i = 0; i < 7; i++) {
+      final x = monday.add(Duration(days: i));
+      if (x != dateOnly(d) && doneOn(x)) n++;
+    }
+    return n;
+  }
+
+  bool weekGoalMet(DateTime d) => timesPerWeek > 0 && doneInWeek(d) >= timesPerWeek;
+
+  int countOn(DateTime d) => log[dayKey(d)] ?? 0;
+
+  bool doneOn(DateTime d) => countOn(d) >= goal;
+
+  int currentStreak(DateTime today) {
+    var d = dateOnly(today);
+    if (!doneOn(d)) d = d.subtract(const Duration(days: 1));
+    var streak = 0;
+    final start = dateOnly(createdAt).subtract(const Duration(days: 3650));
+    while (!d.isBefore(start)) {
+      if (doneOn(d)) {
+        streak++;
+      } else if (scheduledOn(d)) {
+        break;
+      }
+      d = d.subtract(const Duration(days: 1));
+      if (log.isEmpty) break;
+    }
+    return streak;
+  }
+
+  int bestStreak() {
+    if (log.isEmpty) return 0;
+    final keys = log.keys.toList()..sort();
+    var d = DateTime.parse(keys.first);
+    final end = DateTime.parse(keys.last);
+    var best = 0;
+    var run = 0;
+    while (!d.isAfter(end)) {
+      if (doneOn(d)) {
+        run++;
+        if (run > best) best = run;
+      } else if (scheduledOn(d)) {
+        run = 0;
+      }
+      d = DateTime(d.year, d.month, d.day + 1);
+    }
+    return best;
+  }
+
+  double rate(DateTime today, {int days = 30}) {
+    var scheduled = 0;
+    var done = 0;
+    for (var i = 0; i < days; i++) {
+      final d = DateTime(today.year, today.month, today.day - i);
+      if (d.isBefore(dateOnly(createdAt))) break;
+      if (scheduledOn(d)) {
+        scheduled++;
+        if (doneOn(d)) done++;
+      }
+    }
+    return scheduled == 0 ? 0 : done / scheduled;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'emoji': emoji,
+        'color': color,
+        'weekdays': weekdays,
+        'timesPerWeek': timesPerWeek,
+        'goal': goal,
+        'unit': unit,
+        'part': part.name,
+        'log': log,
+        'notes': notes,
+        'archived': archived,
+        'createdAt': createdAt.toIso8601String(),
+        'order': order,
+        'targetDays': targetDays,
+        'everyDays': everyDays,
+        'reminder': reminder,
+        'mood': mood,
+        'start': start?.toIso8601String(),
+        'end': end?.toIso8601String(),
+      };
+
+  factory Habit.fromJson(Map j) => Habit(
+        id: j['id'] as String,
+        name: j['name'] as String? ?? '',
+        emoji: j['emoji'] as String? ?? '✨',
+        color: upColor((j['color'] as num?)?.toInt() ?? 0xFF62C37A),
+        weekdays: [for (final w in (j['weekdays'] as List? ?? const [])) (w as num).toInt()],
+        timesPerWeek: (j['timesPerWeek'] as num?)?.toInt() ?? 0,
+        goal: (j['goal'] as num?)?.toInt() ?? 1,
+        unit: j['unit'] as String? ?? '',
+        part: _enum(HabitPart.values, j['part'], HabitPart.any),
+        log: {for (final e in (j['log'] as Map? ?? const {}).entries) e.key as String: (e.value as num).toInt()},
+        notes: {for (final e in (j['notes'] as Map? ?? const {}).entries) e.key as String: e.value as String},
+        archived: j['archived'] == true,
+        createdAt: _date(j['createdAt']) ?? DateTime.now(),
+        order: (j['order'] as num?)?.toDouble() ?? 0,
+        targetDays: (j['targetDays'] as num?)?.toInt() ?? 0,
+        everyDays: (j['everyDays'] as num?)?.toInt() ?? 0,
+        reminder: (j['reminder'] as num?)?.toInt(),
+        mood: {for (final e in (j['mood'] as Map? ?? const {}).entries) e.key as String: (e.value as num).toInt()},
+        start: _date(j['start']),
+        end: _date(j['end']),
+      );
+}
