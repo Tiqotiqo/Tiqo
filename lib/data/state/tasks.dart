@@ -1,0 +1,377 @@
+part of '../app_state.dart';
+
+extension TaskOps on AppState {
+  double _nextOrder() {
+    var m = 0.0;
+    for (final t in tasks.values) {
+      if (t.order > m) m = t.order;
+    }
+    return m + 1;
+  }
+
+  void _log(Task t, String text) {
+    final now = DateTime.now();
+    final last = t.history.isEmpty ? null : t.history.last;
+    if (last != null && last.text == text && now.difference(last.at).inMinutes < 10) return;
+    t.history.add(TaskEvent(now, text));
+    if (t.history.length > 60) t.history.removeAt(0);
+  }
+
+  Task addParsed(ParsedTask p, {Sel? context, String? sectionId, String? parentId, bool asNote = false, DateTime? day}) {
+    final now = DateTime.now();
+    String? listId;
+    if (p.listName != null) {
+      final name = p.listName!.toLowerCase();
+      listId = lists.values.where((l) => !l.template && l.name.toLowerCase() == name).firstOrNull?.id;
+    }
+    listId ??= context?.listId;
+    if (listId == null && parentId != null) listId = tasks[parentId]?.listId;
+    var due = p.due;
+    final tags = [...p.tags];
+    if (context?.tag != null && !tags.contains(context!.tag)) tags.add(context.tag!);
+    if (due == null && parentId == null && !asNote) {
+      final today = dateOnly(now);
+      if (day != null) due = dateOnly(day);
+      if (context?.smart == SmartList.today) due = today;
+      if (context?.smart == SmartList.tomorrow) due = today.add(const Duration(days: 1));
+    }
+    final t = Task(
+      id: newId(),
+      title: p.title.isEmpty ? 'Sin título' : p.title,
+      due: due,
+      hasTime: p.hasTime,
+      priority: p.priority ?? Priority.none,
+      tags: tags,
+      listId: listId,
+      sectionId: sectionId,
+      parentId: parentId,
+      recurrence: p.recurrence,
+      duration: p.duration,
+      isNote: asNote || context?.smart == SmartList.notes,
+      createdAt: now,
+      updatedAt: now,
+      order: _nextOrder(),
+      reminders: p.reminders.isNotEmpty ? [...p.reminders] : (p.hasTime ? [...defaultReminders] : []),
+    );
+    _log(t, 'Creada');
+    _action('Crear tarea', () => _saveTask(t));
+    return t;
+  }
+
+  List<int> get defaultReminders => [for (final v in setting<List>('defaultReminders', const [0])) (v as num).toInt()];
+
+  Task addTask(Task t) {
+    if (t.history.isEmpty) _log(t, 'Creada');
+    _action('Crear tarea', () => _saveTask(t));
+    return t;
+  }
+
+  void update(Task t, void Function(Task t) change, {String label = 'Editar tarea'}) {
+    _action(label, () {
+      change(t);
+      _log(t, label == 'Editar tarea' ? 'Editada' : label);
+      _saveTask(t);
+    });
+  }
+
+  bool toggle(Task t) {
+    if (t.status == TaskStatus.open) {
+      complete(t);
+      return true;
+    }
+    _action('Reabrir tarea', () {
+      t.status = TaskStatus.open;
+      t.completedAt = null;
+      _log(t, 'Reabierta');
+      _saveTask(t);
+      _habitStep(t, -1, DateTime.now());
+    });
+    return false;
+  }
+
+  void _habitStep(Task t, int delta, DateTime day) {
+    final h = t.habitId == null ? null : habits[t.habitId];
+    if (h == null) return;
+    final k = dayKey(day);
+    final v = (h.log[k] ?? 0) + delta;
+    v <= 0 ? h.log.remove(k) : h.log[k] = v;
+    _saveHabit(h);
+  }
+
+  void complete(Task t) {
+    _action('Completar tarea', () {
+      final now = DateTime.now();
+      final next = advance(t, now, done: t.repeatDone);
+      if (t.recurrence != null && next != null) {
+        final copy = Task.fromJson({...t.toJson(), 'id': newId(), 'recurrence': null, 'reminders': <int>[], 'attachments': <Map>[]});
+        copy.status = TaskStatus.done;
+        copy.completedAt = now;
+        _log(copy, 'Completada');
+        _saveTask(copy);
+        final shift = t.start != null && t.due != null ? t.due!.difference(t.start!) : null;
+        t.due = next;
+        if (shift != null) t.start = next.subtract(shift);
+        t.repeatDone += 1;
+        for (final c in t.checklist) {
+          c.done = false;
+        }
+        _log(t, 'Repetición completada');
+      } else {
+        t.status = TaskStatus.done;
+        t.completedAt = now;
+        _log(t, 'Completada');
+        for (final s in subtasksOf(t.id)) {
+          if (s.isOpen) {
+            s.status = TaskStatus.done;
+            s.completedAt = now;
+            _saveTask(s);
+          }
+        }
+      }
+      _saveTask(t);
+      _habitStep(t, 1, now);
+    });
+  }
+
+  void setStage(Task t, int stage) {
+    if (t.stage == stage) return;
+    if (stage == 2) {
+      complete(t);
+      return;
+    }
+    _action(stage == 1 ? 'Empezar' : 'Por hacer', () {
+      if (t.status != TaskStatus.open) {
+        t.status = TaskStatus.open;
+        t.completedAt = null;
+        _habitStep(t, -1, DateTime.now());
+      }
+      t.started = stage == 1;
+      _log(t, stage == 1 ? 'En curso' : 'Por hacer');
+      _saveTask(t);
+    });
+  }
+
+  void skipOccurrence(Task t) {
+    final next = advance(t, DateTime.now(), done: t.repeatDone);
+    update(t, (t) {
+      if (next != null) t.due = next;
+    }, label: 'Saltar repetición');
+  }
+
+  void wontDo(Task t) => update(t, (t) {
+        t.status = TaskStatus.wontDo;
+        t.completedAt = DateTime.now();
+      }, label: 'No la haré');
+
+  void trash(Iterable<Task> list) {
+    _action('Mover a la papelera', () {
+      final now = DateTime.now();
+      for (final t in list.toList()) {
+        t.deletedAt = now;
+        _log(t, 'A la papelera');
+        _saveTask(t);
+        for (final s in subtasksOf(t.id)) {
+          s.deletedAt = now;
+          _saveTask(s);
+        }
+      }
+    });
+  }
+
+  void restore(Task t) => _action('Restaurar', () {
+        t.deletedAt = null;
+        if (t.listId != null && !lists.containsKey(t.listId)) t.listId = null;
+        _log(t, 'Restaurada');
+        _saveTask(t);
+        for (final s in tasks.values.where((x) => x.parentId == t.id).toList()) {
+          s.deletedAt = null;
+          _saveTask(s);
+        }
+      });
+
+  void purge(Task t) => _action('Borrar para siempre', () {
+        for (final s in tasks.values.where((x) => x.parentId == t.id).toList()) {
+          _removeTask(s.id);
+        }
+        _removeTask(t.id);
+      });
+
+  void emptyTrash() => _action('Vaciar papelera', () {
+        for (final t in tasks.values.where((t) => t.deletedAt != null).toList()) {
+          _removeTask(t.id);
+        }
+      });
+
+  Task duplicate(Task t, {String suffix = ' (copia)'}) {
+    final now = DateTime.now();
+    final c = _clone(t, now);
+    c.title = '${t.title}$suffix';
+    c.order = t.order + 0.01;
+    _action('Duplicar', () {
+      _saveTask(c);
+      _cloneSubtasks(t.id, c.id, now);
+    });
+    return c;
+  }
+
+  Task _clone(Task t, DateTime now) {
+    final c = Task.fromJson({
+      ...t.toJson(),
+      'id': newId(),
+      'createdAt': now.toIso8601String(),
+      'comments': <Map>[],
+      'history': <Map>[],
+      'attachments': <Map>[],
+    });
+    c.status = TaskStatus.open;
+    c.completedAt = null;
+    c.deletedAt = null;
+    c.focusMinutes = 0;
+    c.repeatDone = 0;
+    c.template = false;
+    for (final i in c.checklist) {
+      i.done = false;
+    }
+    _log(c, 'Creada');
+    return c;
+  }
+
+  void _cloneSubtasks(String from, String to, DateTime now) {
+    for (final s in subtasksOf(from)) {
+      final sc = _clone(s, now)..parentId = to;
+      _saveTask(sc);
+      _cloneSubtasks(s.id, sc.id, now);
+    }
+  }
+
+  void batch(String label, Iterable<Task> list, void Function(Task t) change) {
+    _action(label, () {
+      for (final t in list.toList()) {
+        change(t);
+        _log(t, label);
+        _saveTask(t);
+      }
+    });
+  }
+
+  void checklistToSubtasks(Task t) => _action('Convertir en subtareas', () {
+        final now = DateTime.now();
+        var o = 0.0;
+        for (final c in t.checklist) {
+          _saveTask(Task(
+            id: newId(),
+            title: c.title,
+            parentId: t.id,
+            listId: t.listId,
+            status: c.done ? TaskStatus.done : TaskStatus.open,
+            completedAt: c.done ? now : null,
+            createdAt: now,
+            updatedAt: now,
+            order: o++,
+          ));
+        }
+        t.checklist = [];
+        _saveTask(t);
+      });
+
+  void subtasksToChecklist(Task t) => _action('Convertir en checklist', () {
+        for (final s in subtasksOf(t.id)) {
+          t.checklist.add(ChecklistItem(id: newId(), title: s.title, done: s.isDone));
+          _removeTask(s.id);
+        }
+        _saveTask(t);
+      });
+
+  void reorderTask(Task t, double order) => update(t, (t) => t.order = order, label: 'Mover tarea');
+
+  void moveBefore(Task t, Task? before, List<Task> siblings) {
+    final rest = siblings.where((x) => x.id != t.id).toList();
+    var i = before == null ? rest.length : rest.indexWhere((x) => x.id == before.id);
+    if (i < 0) i = rest.length;
+    final double order;
+    if (rest.isEmpty) {
+      order = 0;
+    } else if (i == 0) {
+      order = rest.first.order - 1;
+    } else if (i == rest.length) {
+      order = rest.last.order + 1;
+    } else {
+      order = (rest[i - 1].order + rest[i].order) / 2;
+    }
+    reorderTask(t, order);
+  }
+
+  void setParent(Task child, Task? parent) {
+    if (parent != null) {
+      for (Task? p = parent; p != null; p = p.parentId == null ? null : tasks[p.parentId]) {
+        if (p.id == child.id) return;
+      }
+    }
+    update(child, (t) {
+      t.parentId = parent?.id;
+      if (parent != null) t.listId = parent.listId;
+    }, label: parent == null ? 'Sacar de la tarea' : 'Convertir en subtarea');
+  }
+
+  void addComment(Task t, String text) {
+    if (text.trim().isEmpty) return;
+    update(t, (t) => t.comments.add(TaskComment(id: newId(), text: text.trim(), at: DateTime.now())), label: 'Comentario');
+  }
+
+  void deleteComment(Task t, String id) => update(t, (t) => t.comments.removeWhere((c) => c.id == id), label: 'Borrar comentario');
+
+  void attach(Task t, String name, Uint8List bytes) {
+    final a = Attachment(id: newId(), name: name, size: bytes.length, added: DateTime.now());
+    _filesBox.put(a.id, bytes);
+    update(t, (t) => t.attachments.add(a), label: 'Adjuntar');
+  }
+
+  Uint8List? fileBytes(String id) => _filesBox.get(id);
+
+  void detach(Task t, Attachment a) => update(t, (t) => t.attachments.removeWhere((x) => x.id == a.id), label: 'Quitar adjunto');
+
+  void _dropFiles(Task t) {
+    for (final a in t.attachments) {
+      _filesBox.delete(a.id);
+    }
+  }
+
+  Task saveAsTemplate(Task t) {
+    final now = DateTime.now();
+    final c = _clone(t, now)
+      ..template = true
+      ..due = null
+      ..start = null
+      ..parentId = null;
+    _action('Guardar plantilla', () {
+      _saveTask(c);
+      _cloneSubtasks(t.id, c.id, now);
+    });
+    return c;
+  }
+
+  Task fromTemplate(Task tpl, {DateTime? due, String? listId}) {
+    final now = DateTime.now();
+    final c = _clone(tpl, now)
+      ..due = due
+      ..hasTime = false;
+    if (listId != null) c.listId = listId;
+    c.order = _nextOrder();
+    _action('Usar plantilla', () {
+      _saveTask(c);
+      _cloneSubtasks(tpl.id, c.id, now);
+    });
+    return c;
+  }
+
+  void deleteTemplate(Task tpl) => purge(tpl);
+
+  void convertNote(Task t) => update(t, (t) {
+        t.isNote = !t.isNote;
+        if (t.isNote) {
+          t.due = null;
+          t.recurrence = null;
+          t.reminders = [];
+        }
+      }, label: t.isNote ? 'Convertir en tarea' : 'Convertir en nota');
+}
