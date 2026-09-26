@@ -1,0 +1,108 @@
+part of '../app_state.dart';
+
+extension HabitFocusOps on AppState {
+  void saveHabit(Habit h, {String label = 'Guardar hábito'}) => _action(label, () => _saveHabit(h));
+
+  void deleteHabit(Habit h) => _action('Borrar hábito', () {
+        habits.remove(h.id);
+        _drop('habits', h.id);
+        for (final t in tasks.values.where((t) => t.habitId == h.id).toList()) {
+          t.habitId = null;
+          _saveTask(t);
+        }
+      });
+
+  void habitTap(Habit h, DateTime day, {int? set}) => _action('Marcar hábito', () {
+        final k = dayKey(day);
+        final c = h.log[k] ?? 0;
+        final v = set ?? (h.goal <= 1 ? (c >= 1 ? 0 : 1) : (c >= h.goal ? 0 : c + 1));
+        v <= 0 ? h.log.remove(k) : h.log[k] = v;
+        _saveHabit(h);
+      });
+
+  void habitNote(Habit h, DateTime day, String note) => _action('Nota de hábito', () {
+        final k = dayKey(day);
+        note.trim().isEmpty ? h.notes.remove(k) : h.notes[k] = note.trim();
+        _saveHabit(h);
+      });
+
+  void habitMood(Habit h, DateTime day, int? mood) => _action('Ánimo', () {
+        final k = dayKey(day);
+        mood == null ? h.mood.remove(k) : h.mood[k] = mood.clamp(1, 5);
+        _saveHabit(h);
+      });
+
+  void reorderHabits(List<Habit> ordered) => _action('Ordenar hábitos', () {
+        for (var i = 0; i < ordered.length; i++) {
+          ordered[i].order = i.toDouble();
+          _saveHabit(ordered[i]);
+        }
+      });
+
+  List<Habit> get activeHabits => habits.values.where((h) => !h.archived).toList()..sort((a, b) => a.order.compareTo(b.order));
+
+  void addSession(FocusSession s) => _action('Sesión de Focus', () {
+        sessions[s.id] = s;
+        _store('focus', s.id, s.toJson());
+        final t = s.taskId == null ? null : tasks[s.taskId];
+        if (t != null) {
+          t.focusMinutes += s.minutes;
+          _saveTask(t);
+        }
+        final h = s.habitId == null ? null : habits[s.habitId];
+        if (h != null && !h.doneOn(s.start)) {
+          final k = dayKey(s.start);
+          h.log[k] = (h.log[k] ?? 0) + 1;
+          _saveHabit(h);
+        }
+      });
+
+  void updateSession(FocusSession s, {int? minutes, String? note, DateTime? start, String? taskId, bool clearTask = false}) =>
+      _action('Editar sesión', () {
+        final oldTask = s.taskId == null ? null : tasks[s.taskId];
+        final oldMin = s.minutes;
+        if (minutes != null) s.minutes = minutes.clamp(1, 24 * 60);
+        if (note != null) s.note = note;
+        if (start != null) s.start = start;
+        if (clearTask) s.taskId = null;
+        if (taskId != null) s.taskId = taskId;
+        if (oldTask != null) {
+          oldTask.focusMinutes = (oldTask.focusMinutes - oldMin).clamp(0, 1 << 30);
+          _saveTask(oldTask);
+        }
+        final t = s.taskId == null ? null : tasks[s.taskId];
+        if (t != null) {
+          t.focusMinutes += s.minutes;
+          _saveTask(t);
+        }
+        _store('focus', s.id, s.toJson());
+      });
+
+  void deleteSession(FocusSession s) => _action('Borrar sesión', () {
+        final t = s.taskId == null ? null : tasks[s.taskId];
+        if (t != null) {
+          t.focusMinutes = (t.focusMinutes - s.minutes).clamp(0, 1 << 30);
+          _saveTask(t);
+        }
+        sessions.remove(s.id);
+        _drop('focus', s.id);
+      });
+
+  int focusMinutesOn(DateTime day) {
+    final d = dateOnly(day);
+    return sessions.values.where((s) => dateOnly(s.start) == d).fold(0, (a, s) => a + s.minutes);
+  }
+
+  int focusMinutesBetween(DateTime from, DateTime to) =>
+      sessions.values.where((s) => !s.start.isBefore(from) && s.start.isBefore(to)).fold(0, (a, s) => a + s.minutes);
+
+  void saveCountdown(Countdown c) => _action('Guardar cuenta atrás', () {
+        countdowns[c.id] = c;
+        _store('countdowns', c.id, c.toJson());
+      });
+
+  void deleteCountdown(Countdown c) => _action('Borrar cuenta atrás', () {
+        countdowns.remove(c.id);
+        _drop('countdowns', c.id);
+      });
+}
