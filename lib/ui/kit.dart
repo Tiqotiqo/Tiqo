@@ -190,3 +190,182 @@ class Hover extends StatefulWidget {
   @override
   State<Hover> createState() => _HoverState();
 }
+
+class _HoverState extends State<Hover> {
+  bool _h = false;
+  bool _down = false;
+  bool _focus = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = widget.color ?? Colors.transparent;
+    final hov = Color.alphaBlend(widget.hoverColor, base);
+    final bg = widget.on ? Color.alphaBlend(widget.onColor, base) : (_down ? Color.alphaBlend(widget.hoverColor, hov) : (_h ? hov : base));
+    final tap = widget.onTap;
+    return FocusableActionDetector(
+      enabled: tap != null,
+      mouseCursor: tap == null ? MouseCursor.defer : widget.cursor,
+      onShowHoverHighlight: (v) => setState(() => _h = v),
+      onShowFocusHighlight: (v) => setState(() => _focus = v),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+          tap?.call();
+          return null;
+        }),
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: tap == null ? null : (_) => setState(() => _down = true),
+        onTapUp: (_) => setState(() => _down = false),
+        onTapCancel: () => setState(() => _down = false),
+        onTap: tap,
+        onLongPress: widget.onLongPress,
+        onSecondaryTap: widget.onSecondaryTap,
+        child: FocusRing(
+          on: _focus,
+          r: widget.r,
+          child: AnimatedScale(
+            scale: _down ? widget.scale : 1,
+            duration: const Duration(milliseconds: 110),
+            curve: Curves.easeOut,
+            child: AnimatedContainer(
+              duration: _down ? const Duration(milliseconds: 60) : Mo.fast,
+              curve: Mo.ease,
+              padding: widget.padding,
+              decoration: sqBox(
+                color: bg,
+                r: widget.r,
+                shadow: !widget.depth
+                    ? null
+                    : (_h && !_down
+                        ? const [BoxShadow(color: Color(0x29000000), blurRadius: 2, offset: Offset(0, 1)), BoxShadow(color: Color(0x40000000), blurRadius: 26, offset: Offset(0, 12), spreadRadius: -8)]
+                        : kDepth),
+              ),
+              child: widget.builder(_h),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class IconBtn extends StatelessWidget {
+  const IconBtn(this.icon, {super.key, this.onTap, this.tip, this.size = 32, this.iconSize = 18, this.color, this.on = false, this.fill});
+  final IconData icon;
+  final VoidCallback? onTap;
+  final String? tip;
+  final double size;
+  final double iconSize;
+  final Color? color;
+  final bool on;
+  final Color? fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = Hover(
+      onTap: onTap,
+      r: R.sm,
+      on: on,
+      color: fill,
+      scale: .92,
+      builder: (h) => SizedBox(
+        width: size,
+        height: size,
+        child: Icon(icon, size: iconSize, color: onTap == null ? C.ghost : (color ?? (h || on ? C.text : C.faint))),
+      ),
+    );
+    return tip == null ? b : Tooltip(message: tip!, child: b);
+  }
+}
+
+class Panel extends StatelessWidget {
+  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(Sp.lg), this.r = R.md, this.blur = false, this.color, this.glow});
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final double r;
+
+  final bool blur;
+  final Color? color;
+
+  final Color? glow;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: sqBox(
+        r: r,
+        color: color ?? C.s3,
+        border: C.line,
+        shadow: [
+          ...kDepth,
+          if (glow != null) BoxShadow(color: glow!.withValues(alpha: .12), blurRadius: 32, offset: const Offset(0, 12), spreadRadius: -12),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+class PageHead extends StatelessWidget {
+  const PageHead({super.key, required this.title, this.sub, this.actions = const [], this.onMenu, this.leading, this.maxWidth});
+  final String title;
+
+  final double? maxWidth;
+  final String? sub;
+  final List<Widget> actions;
+  final VoidCallback? onMenu;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      if (c.maxWidth < 720 && actions.isNotEmpty) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          PageHead(title: title, sub: sub, onMenu: onMenu, leading: leading),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Sp.xl, 0, Sp.lg, Sp.md),
+            child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              for (final a in actions) a is SizedBox && (a.width ?? 0) > 100 ? SizedBox(width: min(a.width!, c.maxWidth - 36), child: a.child) : a,
+            ]),
+          ),
+        ]);
+      }
+      return _row();
+    });
+  }
+
+  Widget _row() {
+    Widget row = Padding(
+      padding: const EdgeInsets.fromLTRB(Sp.xl + 2, Sp.xl, Sp.xl + 2, Sp.lg),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        if (onMenu != null) ...[IconBtn(Ic.menu, onTap: onMenu), const SizedBox(width: 6)],
+        if (leading != null) ...[leading!, const SizedBox(width: Sp.md + 2)],
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, letterSpacing: -.5, color: C.text, height: 1.15)),
+            if (sub != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
+              ),
+          ]),
+        ),
+        ...actions,
+      ]),
+    );
+    if (maxWidth != null) {
+      row = Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth! + 2 * (Sp.xl + 2)), child: row));
+    }
+    if (!isWindowsDesktop) return row;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onPanStart: (_) => startWindowDrag(),
+      child: row,
+    );
+  }
+}
