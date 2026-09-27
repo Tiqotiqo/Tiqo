@@ -352,3 +352,85 @@ ThemeData buildTheme(Brightness b, Color accent, AppStyle style, {bool glass = f
     }),
   );
 }
+
+class SpringCurve extends Curve {
+  const SpringCurve({this.stiffness = 380, this.damping = 40});
+
+  final double stiffness;
+  final double damping;
+
+  @override
+  double transformInternal(double t) {
+    final desc = SpringDescription(mass: 1, stiffness: stiffness, damping: damping);
+    final settle = _settleCache.putIfAbsent(stiffness * 1000 + damping, () {
+      final sim = SpringSimulation(desc, 0, 1, 0);
+      var x = 0.0;
+      while (x < 3 && !sim.isDone(x)) {
+        x += 1 / 120;
+      }
+      return x;
+    });
+    return SpringSimulation(desc, 0, 1, 0).x(t * settle);
+  }
+}
+
+final _settleCache = <double, double>{};
+
+const spring = Mo.settle;
+const springBouncy = Mo.settle;
+const springMs = Mo.panel;
+
+class SpringPageTransitions extends PageTransitionsBuilder {
+  const SpringPageTransitions();
+
+  @override
+  Duration get transitionDuration => Mo.page;
+
+  @override
+  Duration get reverseTransitionDuration => Mo.fast;
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation,
+      Animation<double> secondaryAnimation, Widget child) {
+    final a = CurvedAnimation(parent: animation, curve: Mo.ease, reverseCurve: Curves.easeIn);
+    return FadeTransition(
+      opacity: a,
+      child: AnimatedBuilder(
+        animation: a,
+        child: child,
+        builder: (context, child) => Transform.translate(offset: Offset(0, (1 - a.value) * 8), child: child),
+      ),
+    );
+  }
+}
+
+class Glass extends StatelessWidget {
+  const Glass({super.key, required this.child, this.radius, this.blur = 24, this.opacity = .72, this.padding});
+
+  final Widget child;
+  final BorderRadius? radius;
+  final double blur;
+  final double opacity;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Tq.of(context);
+    final r = radius ?? BorderRadius.circular(t.radius + 8);
+    return ClipRRect(
+      borderRadius: r,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            borderRadius: r,
+            color: t.surface.withValues(alpha: t.surface.a * opacity),
+            border: Border.all(color: t.text.withValues(alpha: t.dark ? .08 : .06)),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
