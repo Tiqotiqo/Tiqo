@@ -369,3 +369,189 @@ class PageHead extends StatelessWidget {
     );
   }
 }
+
+class SegTabs<T> extends StatelessWidget {
+  const SegTabs({super.key, required this.items, required this.value, required this.onChanged, this.dense = false});
+  final List<(T, String, IconData?)> items;
+  final T value;
+  final ValueChanged<T> onChanged;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final idx = max(0, items.indexWhere((e) => e.$1 == value));
+    final h = dense ? 26.0 : 30.0;
+    return Container(
+      height: h + 6,
+      padding: const EdgeInsets.all(3),
+      decoration: sqBox(color: const Color(0x40000000), r: R.sm + 1, border: C.lineSoft),
+      child: LayoutBuilder(builder: (context, c) {
+        final intrinsic = !c.maxWidth.isFinite;
+        if (intrinsic) {
+          return Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final (v, label, icon) in items) _tab(v, label, icon, v == value, h),
+          ]);
+        }
+        final w = c.maxWidth / items.length;
+        return Stack(children: [
+          AnimatedPositioned(
+            duration: Mo.base,
+            curve: Mo.ease,
+            left: idx * w,
+            width: w,
+            top: 0,
+            bottom: 0,
+            child: DecoratedBox(decoration: sqBox(color: C.s7, r: R.xs)),
+          ),
+          Row(children: [for (final (v, label, icon) in items) Expanded(child: _tab(v, label, icon, v == value, h, bg: false))]),
+        ]);
+      }),
+    );
+  }
+
+  Widget _tab(T v, String label, IconData? icon, bool on, double h, {bool bg = true}) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            haptic();
+            onChanged(v);
+          },
+          child: LayoutBuilder(builder: (context, c) {
+            final narrow = label.isNotEmpty && c.maxWidth.isFinite && c.maxWidth < (icon != null ? 72 : 44);
+            return AnimatedContainer(
+            duration: Mo.base,
+            curve: Mo.ease,
+            height: h,
+            padding: EdgeInsets.symmetric(horizontal: narrow || label.isEmpty ? Sp.xs : Sp.md),
+            decoration: bg && on ? sqBox(color: C.s7, r: R.xs) : null,
+            child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+              if (icon != null && !narrow) Icon(icon, size: 14, color: on ? C.text : C.faint),
+              if (icon != null && !narrow && label.isNotEmpty) const SizedBox(width: 6),
+              if (label.isNotEmpty) Flexible(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: dense ? Fs.xs : Fs.sm, fontWeight: FontWeight.w500, color: on ? C.text : C.muted, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
+              ),
+            ]),
+          );
+          }),
+        ),
+      );
+}
+
+class Rolling extends StatelessWidget {
+  const Rolling(this.value, {super.key, this.style, this.suffix = ''});
+  final num value;
+  final TextStyle? style;
+  final String suffix;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: value.toDouble()),
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeOutExpo,
+      builder: (_, v, __) => Text(
+        '${value is int ? v.round() : v.toStringAsFixed(1)}$suffix',
+        style: (style ?? const TextStyle()).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+      ),
+    );
+  }
+}
+
+class StatTile extends StatelessWidget {
+  const StatTile({super.key, required this.label, required this.value, this.suffix = '', this.detail, this.color, this.icon});
+  final String label;
+  final num value;
+  final String suffix;
+  final String? detail;
+  final Color? color;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md + 2, Sp.lg, Sp.md + 2),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          if (icon != null) ...[Icon(icon, size: 14, color: color ?? C.faint), const SizedBox(width: 6)],
+          Expanded(
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w500)),
+          ),
+        ]),
+        const SizedBox(height: Sp.sm),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Rolling(value, suffix: suffix, style: const TextStyle(fontSize: Fs.x2 + 4, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.8)),
+        ),
+        if (detail != null) Text(detail!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
+      ]),
+    );
+  }
+}
+
+class HoldButton extends StatefulWidget {
+  const HoldButton({super.key, required this.label, required this.onConfirm, this.icon, this.color = C.red, this.ms = 900});
+  final String label;
+  final IconData? icon;
+  final Color color;
+  final VoidCallback onConfirm;
+  final int ms;
+
+  @override
+  State<HoldButton> createState() => _HoldButtonState();
+}
+
+class _HoldButtonState extends State<HoldButton> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(milliseconds: widget.ms))
+    ..addStatusListener((s) {
+      if (s == AnimationStatus.completed) {
+        haptic(true);
+        widget.onConfirm();
+        _c.value = 0;
+      }
+    });
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Mantén pulsado',
+      child: GestureDetector(
+        onTapDown: (_) => _c.forward(),
+        onTapUp: (_) => _c.reverse(),
+        onTapCancel: () => _c.reverse(),
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, __) => Transform.scale(
+            scale: 1 - _c.value * .04,
+            child: Container(
+              height: 40,
+              decoration: sqBox(color: widget.color.withValues(alpha: .12), r: 13, border: widget.color.withValues(alpha: .3)),
+              child: ClipSmoothRect(
+                radius: sq(13),
+                child: Stack(children: [
+                  FractionallySizedBox(widthFactor: _c.value.toDouble(), child: Container(color: widget.color.withValues(alpha: .35))),
+                  Center(
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (widget.icon != null) ...[Icon(widget.icon, size: 16, color: widget.color), const SizedBox(width: 8)],
+                      Text(widget.label, style: TextStyle(fontWeight: FontWeight.w500, color: widget.color, fontSize: Fs.sm, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
