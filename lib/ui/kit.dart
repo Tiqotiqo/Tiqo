@@ -555,3 +555,162 @@ class _HoldButtonState extends State<HoldButton> with SingleTickerProviderStateM
     );
   }
 }
+
+class Chip2 extends StatelessWidget {
+  const Chip2(this.label, {super.key, this.icon, this.color, this.onTap, this.on = false});
+  final String label;
+  final IconData? icon;
+  final Color? color;
+  final VoidCallback? onTap;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? C.faint;
+    return Hover(
+      onTap: onTap,
+      r: R.sm,
+      color: on ? (color == null ? C.s7 : c.withValues(alpha: .14)) : C.s4,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[Icon(icon, size: 13, color: c), const SizedBox(width: 6)],
+        Flexible(
+          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: on || h ? C.text : C.text2, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
+        ),
+      ]),
+    );
+  }
+}
+
+class Btn extends StatefulWidget {
+  const Btn(this.label, {super.key, this.icon, this.onTap, this.primary = false, this.dense = false, this.ghost = false, this.pill = false, this.danger = false});
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap;
+  final bool primary;
+  final bool dense;
+
+  final bool ghost;
+  final bool pill;
+
+  final bool danger;
+
+  @override
+  State<Btn> createState() => _BtnState();
+}
+
+class _BtnState extends State<Btn> {
+  bool _h = false;
+  bool _down = false;
+  bool _focus = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    final off = w.onTap == null;
+    final hot = _h && !off;
+    final fg = off
+        ? C.dim
+        : w.primary
+            ? C.onPrimary
+            : w.danger
+                ? C.red
+                : (hot || !w.ghost ? C.text : C.muted);
+    final bg = w.primary
+        ? (off ? C.s7 : (hot ? const Color(0xFFEDEDED) : C.primary))
+        : w.pill
+            ? (hot ? const Color(0xFF2E2E2E) : C.s7)
+            : (hot ? C.hover : Colors.transparent);
+    final r = w.pill ? 999.0 : R.sm;
+    final h = w.pill ? 40.0 : (w.dense ? 28.0 : 32.0);
+    return FocusableActionDetector(
+      enabled: !off,
+      mouseCursor: off ? MouseCursor.defer : SystemMouseCursors.click,
+      onShowHoverHighlight: (v) => setState(() => _h = v),
+      onShowFocusHighlight: (v) => setState(() => _focus = v),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+          w.onTap?.call();
+          return null;
+        }),
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: w.onTap,
+        onTapDown: off ? null : (_) => setState(() => _down = true),
+        onTapUp: (_) => setState(() => _down = false),
+        onTapCancel: () => setState(() => _down = false),
+        child: FocusRing(
+          on: _focus,
+          r: r,
+          child: AnimatedScale(
+            scale: _down ? .97 : 1,
+            duration: const Duration(milliseconds: 110),
+            curve: Curves.easeOut,
+            child: AnimatedContainer(
+              duration: Mo.fast,
+              curve: Mo.ease,
+              height: h,
+              padding: EdgeInsets.symmetric(horizontal: w.pill ? Sp.xl - 4 : (w.dense ? 10 : 12)),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(r),
+                border: w.primary || w.ghost || w.pill ? null : Border.all(color: hot ? C.lineStrong : C.line),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                if (w.icon != null) ...[
+                  Icon(w.icon, size: w.dense ? 14 : 15, color: w.primary || w.danger || off ? fg : (hot ? C.text : C.faint)),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(w.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: w.dense ? Fs.xs : Fs.sm, color: fg, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class MenuOpt<T> {
+  const MenuOpt(this.value, this.label, {this.icon, this.danger = false, this.divider = false});
+  final T value;
+  final String label;
+  final IconData? icon;
+  final bool danger;
+
+  final bool divider;
+}
+
+Future<T?> menuAt<T>(BuildContext context, Offset at, List<MenuOpt<T>> opts) {
+  final size = MediaQuery.sizeOf(context);
+  return showMenu<T>(
+    context: context,
+    position: RelativeRect.fromLTRB(at.dx, at.dy, size.width - at.dx, size.height - at.dy),
+    color: C.s5,
+    elevation: 0,
+    shadowColor: Colors.transparent,
+    menuPadding: const EdgeInsets.all(Sp.xs),
+    popUpAnimationStyle: const AnimationStyle(duration: Mo.fast, reverseDuration: Duration(milliseconds: 100)),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md - 2), side: const BorderSide(color: C.line)),
+    items: [
+      for (final o in opts) ...[
+        if (o.divider) const PopupMenuDivider(height: 9),
+        PopupMenuItem<T>(
+          value: o.value,
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(children: [
+            if (o.icon != null) ...[Icon(o.icon, size: 15, color: o.danger ? C.red : C.faint), const SizedBox(width: 10)],
+            Text(o.label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: o.danger ? C.red : C.text2, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
+          ]),
+        ),
+      ],
+    ],
+  );
+}
