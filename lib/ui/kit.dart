@@ -887,3 +887,158 @@ class Ticks extends StatelessWidget {
     );
   }
 }
+
+class Ring extends StatelessWidget {
+  const Ring({super.key, required this.value, this.size = 64, this.stroke = 7, this.color, this.child});
+  final double value;
+  final double size;
+  final double stroke;
+  final Color? color;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? Tq.of(context).accent;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: value.clamp(0, 1)),
+      duration: const Duration(milliseconds: 1000),
+      curve: Curves.easeOutCubic,
+      builder: (_, v, __) => SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(painter: _RingPainter(v, c, stroke), child: Center(child: child)),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.v, this.c, this.w);
+  final double v;
+  final Color c;
+  final double w;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final r = Rect.fromLTWH(w / 2, w / 2, s.width - w, s.height - w);
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(r, -pi / 2, pi * 2, false, p..color = Colors.white.withValues(alpha: .08));
+    if (v > 0) canvas.drawArc(r, -pi / 2, pi * 2 * v, false, p..color = c);
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter o) => o.v != v || o.c != c;
+}
+
+class BlockLoader extends StatefulWidget {
+  const BlockLoader({super.key, this.color, this.size = 5});
+  final Color? color;
+  final double size;
+  @override
+  State<BlockLoader> createState() => _BlockLoaderState();
+}
+
+class _BlockLoaderState extends State<BlockLoader> {
+  late final Timer _t;
+  int _i = 0;
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(milliseconds: 110), (_) => setState(() => _i++));
+  }
+
+  @override
+  void dispose() {
+    _t.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.color ?? Tq.of(context).accent;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      for (var k = 0; k < 4; k++)
+        Container(
+          width: widget.size,
+          height: widget.size,
+          margin: const EdgeInsets.only(right: 3),
+          color: c.withValues(alpha: (_i % 6) == k ? 1 : ((_i % 6) - 1 == k ? .5 : .15)),
+        ),
+    ]);
+  }
+}
+
+Future<T?> showSqDialog<T>(BuildContext context, {required Widget Function(BuildContext) builder, double width = 460}) => showGeneralDialog<T>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'cerrar',
+      barrierColor: Colors.transparent,
+      transitionDuration: Mo.slow,
+      pageBuilder: (ctx, _, __) => Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: width),
+          child: Padding(
+            padding: const EdgeInsets.all(Sp.xl),
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                decoration: sqBox(
+                  color: C.s5,
+                  r: R.xl + 4,
+                  border: C.line,
+                  shadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 48, offset: Offset(0, 24), spreadRadius: -8)],
+                ),
+                child: builder(ctx),
+              ),
+            ),
+          ),
+        ),
+      ),
+      transitionBuilder: (ctx, a, _, child) {
+        final v = CurvedAnimation(parent: a, curve: Mo.settle, reverseCurve: Curves.easeIn);
+        return Stack(children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: a,
+                builder: (_, __) => AppState.instance.setting<String>('backdrop', '').isNotEmpty &&
+                        AppState.instance.setting<String>('backdrop', '') != 'solid'
+                    ? ColoredBox(color: Colors.black.withValues(alpha: .55 * a.value))
+                    : BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 12 * a.value, sigmaY: 12 * a.value, tileMode: TileMode.mirror),
+                        child: ColoredBox(color: Colors.black.withValues(alpha: .36 * a.value)),
+                      ),
+              ),
+            ),
+          ),
+          FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: .97, end: 1.0).animate(v), child: child)),
+        ]);
+      },
+    );
+
+class Kbd extends StatelessWidget {
+  const Kbd(this.label, {super.key});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        constraints: const BoxConstraints(minWidth: 22),
+        height: 22,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: C.s4,
+          borderRadius: BorderRadius.circular(R.xs - 1),
+          border: Border.all(color: C.line),
+          boxShadow: const [BoxShadow(color: C.lineStrong, offset: Offset(0, 1.5))],
+        ),
+        child: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: C.muted, height: 1.2, leadingDistribution: TextLeadingDistribution.even)),
+      );
+}
+
+bool get reduceMotion => AppState.instance.reduceMotion;
+
+enum IconMotion { none, tilt, swing, lift, spin, pop, rise }
