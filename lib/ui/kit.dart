@@ -1042,3 +1042,171 @@ class Kbd extends StatelessWidget {
 bool get reduceMotion => AppState.instance.reduceMotion;
 
 enum IconMotion { none, tilt, swing, lift, spin, pop, rise }
+
+class MotionIcon extends StatefulWidget {
+  const MotionIcon(this.icon, {super.key, required this.hovered, this.motion = IconMotion.pop, this.size = 20, this.color});
+  final IconData icon;
+  final bool hovered;
+  final IconMotion motion;
+  final double size;
+  final Color? color;
+
+  static bool get enabled => AppState.instance.setting('iconMotion', true) && !AppState.instance.reduceMotion;
+
+  @override
+  State<MotionIcon> createState() => _MotionIconState();
+}
+
+class _MotionIconState extends State<MotionIcon> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+
+  @override
+  void didUpdateWidget(MotionIcon old) {
+    super.didUpdateWidget(old);
+    if (widget.hovered && !old.hovered && widget.motion != IconMotion.none && MotionIcon.enabled) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = Icon(widget.icon, size: widget.size, color: widget.color);
+    return AnimatedBuilder(
+      animation: _c,
+      child: icon,
+      builder: (context, child) {
+        final t = _c.value;
+        if (t == 0 || t == 1) return child!;
+        final s = sin(pi * Curves.easeOut.transform(t));
+        return switch (widget.motion) {
+          IconMotion.tilt => Transform.rotate(angle: -.2 * s, child: child),
+          IconMotion.swing => Transform.rotate(angle: sin(t * pi * 3) * (1 - t) * .28, alignment: Alignment.topCenter, child: child),
+          IconMotion.lift => Transform.translate(offset: Offset(0, -2.5 * s), child: child),
+          IconMotion.spin => Transform.rotate(angle: .7 * s, child: child),
+          IconMotion.pop => Transform.scale(scale: 1 + .14 * s, child: child),
+          IconMotion.rise => Transform.scale(scaleY: 1 + .2 * s, alignment: Alignment.bottomCenter, child: child),
+          IconMotion.none => child!,
+        };
+      },
+    );
+  }
+}
+
+class NewTile extends StatefulWidget {
+  const NewTile({super.key, required this.label, required this.onTap, this.sub, this.compact = false});
+  final String label;
+  final String? sub;
+
+  final bool compact;
+  final VoidCallback onTap;
+
+  @override
+  State<NewTile> createState() => _NewTileState();
+}
+
+class _NewTileState extends State<NewTile> {
+  bool _h = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: Hover(
+          onTap: widget.onTap,
+          r: R.lg,
+          hoverColor: const Color(0x08FFFFFF),
+          scale: .98,
+          builder: (h) => CustomPaint(
+            painter: _DashedRect(color: h ? C.lineStrong : C.line, r: widget.compact ? R.md : R.lg),
+            child: widget.compact
+                ? Center(
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      AnimatedRotation(
+                        turns: _h ? .25 : 0,
+                        duration: Mo.slow,
+                        curve: Mo.settle,
+                        child: Icon(Ic.plus, size: 15, color: h ? C.text : C.muted),
+                      ),
+                      const SizedBox(width: Sp.sm),
+                      Flexible(
+                        child: Text(widget.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: h ? C.text : C.muted)),
+                      ),
+                    ]),
+                  )
+                : Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                AnimatedContainer(
+                  duration: Mo.fast,
+                  width: 40,
+                  height: 40,
+                  decoration: sqBox(color: h ? C.s6 : C.s4, r: R.md, border: C.line),
+                  child: AnimatedRotation(
+                    turns: _h ? .25 : 0,
+                    duration: Mo.slow,
+                    curve: Mo.settle,
+                    child: Icon(Ic.plus, size: 18, color: h ? C.text : C.text2),
+                  ),
+                ),
+                const SizedBox(height: Sp.md),
+                Text(widget.label, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: h ? C.text : C.text2)),
+                if (widget.sub != null) ...[
+                  const SizedBox(height: 2),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Sp.lg),
+                    child: Text(widget.sub!, textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.4)),
+                  ),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+class CreateEmpty extends StatelessWidget {
+  const CreateEmpty({super.key, required this.label, required this.onTap, this.sub});
+  final String label;
+  final String? sub;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(Sp.xl),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: SizedBox(height: 200, child: NewTile(label: label, sub: sub, onTap: onTap)),
+          ),
+        ),
+      );
+}
+
+class _DashedRect extends CustomPainter {
+  _DashedRect({required this.color, required this.r});
+  final Color color;
+  final double r;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(.75), Radius.circular(r)));
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 9) {
+        canvas.drawPath(m.extractPath(d, min(d + 5, m.length)), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedRect o) => o.color != color || o.r != r;
+}
