@@ -714,3 +714,176 @@ Future<T?> menuAt<T>(BuildContext context, Offset at, List<MenuOpt<T>> opts) {
     ],
   );
 }
+
+Widget dialogActions(BuildContext ctx, {required String ok, String cancel = 'Cancelar', required VoidCallback onOk, VoidCallback? onCancel}) =>
+    Row(children: [
+      Expanded(child: Btn(cancel, pill: true, onTap: onCancel ?? () => Navigator.pop(ctx))),
+      const SizedBox(width: Sp.sm + 2),
+      Expanded(child: Btn(ok, pill: true, primary: true, onTap: onOk)),
+    ]);
+
+Future<bool> confirmSq(BuildContext context, String title, String body, {String ok = 'Borrar'}) async {
+  final r = await showSqDialog<bool>(
+    context,
+    width: 400,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.all(Sp.xl),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(title, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+        const SizedBox(height: Sp.sm),
+        Text(body, style: const TextStyle(color: C.muted, fontSize: Fs.md, height: 1.45)),
+        const SizedBox(height: Sp.xl),
+        dialogActions(ctx, ok: ok, onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
+      ]),
+    ),
+  );
+  return r == true;
+}
+
+Future<String?> askText(BuildContext context, String title, {String initial = '', String hint = '', String ok = 'Guardar'}) async {
+  final c = TextEditingController(text: initial);
+  final r = await showSqDialog<bool>(
+    context,
+    width: 400,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.all(Sp.xl),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(title, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+        const SizedBox(height: Sp.lg),
+        Field(controller: c, hint: hint, autofocus: true, onSubmit: (_) => Navigator.pop(ctx, true)),
+        const SizedBox(height: Sp.xl),
+        dialogActions(ctx, ok: ok, onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
+      ]),
+    ),
+  );
+  final t = c.text.trim();
+  c.dispose();
+  return r == true && t.isNotEmpty ? t : null;
+}
+
+class Field extends StatefulWidget {
+  const Field({super.key, this.controller, this.hint, this.onSubmit, this.onChanged, this.icon, this.autofocus = false, this.maxLines = 1, this.focus, this.obscure = false, this.mono = false, this.dense = false});
+  final TextEditingController? controller;
+
+  final bool dense;
+  final String? hint;
+  final ValueChanged<String>? onSubmit;
+  final ValueChanged<String>? onChanged;
+  final IconData? icon;
+  final bool autofocus;
+  final int? maxLines;
+  final FocusNode? focus;
+  final bool obscure;
+  final bool mono;
+
+  @override
+  State<Field> createState() => _FieldState();
+}
+
+class _FieldState extends State<Field> {
+  FocusNode? _own;
+  FocusNode get _node => widget.focus ?? (_own ??= FocusNode());
+  bool _on = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _node.addListener(_onFocus);
+  }
+
+  @override
+  void didUpdateWidget(Field old) {
+    super.didUpdateWidget(old);
+    if (old.focus != widget.focus) {
+      (old.focus ?? _own)?.removeListener(_onFocus);
+      _node.addListener(_onFocus);
+    }
+  }
+
+  void _onFocus() {
+    if (mounted && _node.hasFocus != _on) setState(() => _on = _node.hasFocus);
+  }
+
+  @override
+  void dispose() {
+    _node.removeListener(_onFocus);
+    _own?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    return AnimatedContainer(
+      duration: Mo.fast,
+      decoration: BoxDecoration(
+        color: w.dense ? Colors.transparent : C.s4,
+        borderRadius: BorderRadius.circular(R.sm),
+        border: Border.all(color: _on ? C.lineStrong : C.line),
+      ),
+      height: w.dense ? 32 : null,
+      padding: EdgeInsets.symmetric(horizontal: w.dense ? 10 : 12),
+      child: Row(crossAxisAlignment: w.maxLines == 1 ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
+        if (w.icon != null) ...[
+          Padding(padding: EdgeInsets.only(top: w.maxLines == 1 ? 0 : 11), child: Icon(w.icon, size: w.dense ? 14 : 16, color: _on ? C.muted : C.faint)),
+          SizedBox(width: w.dense ? 8 : 10),
+        ],
+        Expanded(
+          child: TextField(
+            controller: w.controller,
+            focusNode: _node,
+            autofocus: w.autofocus,
+            obscureText: w.obscure,
+            maxLines: w.obscure ? 1 : w.maxLines,
+            onSubmitted: w.onSubmit,
+            onChanged: w.onChanged,
+            style: TextStyle(color: C.text, fontSize: w.dense ? Fs.sm : Fs.md, fontWeight: FontWeight.w500, height: 1.35, leadingDistribution: TextLeadingDistribution.even, fontFamily: w.mono ? 'GeistMono' : null),
+            cursorColor: C.text,
+            cursorWidth: 1.5,
+            decoration: InputDecoration(
+              hintText: w.hint,
+              hintStyle: const TextStyle(color: C.faint, fontWeight: FontWeight.w500),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(vertical: w.dense ? 8 : 10),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class Ticks extends StatelessWidget {
+  const Ticks({super.key, required this.value, this.n = 24, this.color, this.height = 14});
+  final double value;
+  final int n;
+  final Color? color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? Tq.of(context).accent;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: value.clamp(0, 1)),
+      duration: const Duration(milliseconds: 800),
+      curve: Curves.easeOutCubic,
+      builder: (_, v, __) => Row(children: [
+        for (var i = 0; i < n; i++)
+          Expanded(
+            child: Container(
+              height: height,
+              margin: const EdgeInsets.symmetric(horizontal: 1.2),
+              decoration: BoxDecoration(
+                color: i < (v * n).round() ? c : Colors.white.withValues(alpha: .08),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
