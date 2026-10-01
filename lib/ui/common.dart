@@ -431,3 +431,119 @@ class SectionHeader extends StatelessWidget {
     return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: row));
   }
 }
+
+class Pill extends StatefulWidget {
+  const Pill({super.key, required this.label, this.icon, this.color, this.onTap, this.selected = false});
+
+  final String label;
+  final IconData? icon;
+  final Color? color;
+  final VoidCallback? onTap;
+  final bool selected;
+
+  @override
+  State<Pill> createState() => _PillState();
+}
+
+class _PillState extends State<Pill> {
+  bool _h = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    final c = w.color ?? C.muted;
+    final neutral = c.computeLuminance() > .7;
+    final bg = w.selected ? (neutral ? C.s7 : c.withValues(alpha: .14)) : (_h ? C.s6 : C.s4);
+    return MouseRegion(
+      cursor: w.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: Pressable(
+        onTap: w.onTap,
+        child: AnimatedContainer(
+          duration: Mo.fast,
+          curve: Mo.ease,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(R.sm),
+            border: Border.all(color: w.selected ? (neutral ? C.line : c.withValues(alpha: .3)) : C.lineSoft),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (w.icon != null) ...[Icon(w.icon, size: 14, color: w.selected ? (neutral ? C.text : c) : C.faint), const SizedBox(width: 6)],
+            Flexible(
+              child: Text(w.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: w.selected ? (neutral ? C.text : tagInk(c, true)) : C.text2, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+const listColors = C.palette;
+
+class ColorDots extends StatelessWidget {
+  const ColorDots({super.key, required this.value, required this.onChanged, this.colors = listColors, this.size = 26});
+
+  final int value;
+  final ValueChanged<int> onChanged;
+  final List<int> colors;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
+      for (final c in colors)
+        MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: Pressable(
+            onTap: () => onChanged(c),
+            child: AnimatedContainer(
+              duration: Mo.fast,
+              width: size + 6,
+              height: size + 6,
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: c == value ? C.text2 : Colors.transparent, width: 1.5),
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle),
+                child: c == value ? Icon(Ic.mCheckRounded, size: size * .5, color: onAccent(Color(c))) : null,
+              ),
+            ),
+          ),
+        ),
+    ]);
+  }
+}
+
+class EdgeFade extends StatelessWidget {
+  const EdgeFade({super.key, required this.child, this.top = 18, this.bottom = 64});
+  final Widget child;
+  final double top;
+  final double bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      final h = c.maxHeight.isFinite && c.maxHeight > 0 ? c.maxHeight : 800.0;
+      final t = (top / h).clamp(0.0, .3);
+      final b = (bottom / h).clamp(0.0, .4);
+      return ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (r) => LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: const [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
+          stops: [0, t, 1 - b, 1],
+        ).createShader(r),
+        child: child,
+      );
+    });
+  }
+}
