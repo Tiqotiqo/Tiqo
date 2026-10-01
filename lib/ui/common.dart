@@ -225,3 +225,209 @@ class _CheckBurstState extends State<CheckBurst> with TickerProviderStateMixin {
     );
   }
 }
+
+class _Particle {
+  _Particle(this.angle, this.speed, this.size, this.ring);
+  final double angle;
+  final double speed;
+  final double size;
+  final bool ring;
+}
+
+class _BurstPainter extends CustomPainter {
+  _BurstPainter(this.parts, this.t, this.color);
+  final List<_Particle> parts;
+  final double t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final ease = Curves.easeOutCubic.transform(t);
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2 * (1 - t)
+      ..color = color.withValues(alpha: (1 - t) * .6);
+    canvas.drawCircle(c, size.width * .18 + size.width * .2 * ease, ring);
+    for (final p in parts) {
+      final d = size.width * .16 + size.width * .26 * ease * p.speed;
+      final o = c + Offset(cos(p.angle), sin(p.angle)) * d;
+      final paint = Paint()..color = color.withValues(alpha: (1 - t).clamp(0, 1));
+      if (p.ring) {
+        canvas.drawCircle(o, p.size * (1 - t * .5), paint);
+      } else {
+        canvas.save();
+        canvas.translate(o.dx, o.dy);
+        canvas.rotate(p.angle + t * 3);
+        canvas.drawRRect(
+            RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: p.size * 2.4, height: p.size), const Radius.circular(1)),
+            paint);
+        canvas.restore();
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BurstPainter old) => old.t != t;
+}
+
+class Entrance extends StatefulWidget {
+  const Entrance({super.key, required this.child, this.delay = Duration.zero, this.offset = 8});
+
+  final Widget child;
+  final Duration delay;
+  final double offset;
+
+  @override
+  State<Entrance> createState() => _EntranceState();
+}
+
+class _EntranceState extends State<Entrance> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: Mo.slow);
+
+  @override
+  void initState() {
+    super.initState();
+    if (AppState.instance.reduceMotion) {
+      _c.value = 1;
+    } else if (widget.delay == Duration.zero) {
+      _c.forward();
+    } else {
+      Future.delayed(widget.delay, () {
+        if (mounted) _c.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (_, child) {
+        final v = spring.transform(_c.value);
+        return Opacity(
+          opacity: _c.value.clamp(0, 1),
+          child: Transform.translate(offset: Offset(0, (1 - v) * widget.offset), child: child),
+        );
+      },
+    );
+  }
+}
+
+class Pressable extends StatefulWidget {
+  const Pressable({super.key, required this.child, this.onTap, this.onLongPress, this.scale = .97});
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final double scale;
+
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _down = true),
+      onTapUp: (_) => setState(() => _down = false),
+      onTapCancel: () => setState(() => _down = false),
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+      child: AnimatedOpacity(
+        opacity: _down ? .85 : 1,
+        duration: const Duration(milliseconds: 90),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class EmptyState extends StatelessWidget {
+  const EmptyState({super.key, required this.icon, required this.title, this.subtitle, this.action});
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Entrance(
+        child: Padding(
+          padding: const EdgeInsets.all(Sp.x2),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 28, color: C.dim),
+              const SizedBox(height: Sp.md + 2),
+              Text(title, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text), textAlign: TextAlign.center),
+              if (subtitle != null) ...[
+                const SizedBox(height: Sp.xs + 2),
+                Text(subtitle!, style: const TextStyle(color: C.muted, fontSize: Fs.sm, height: 1.45), textAlign: TextAlign.center),
+              ],
+              if (action != null) ...[const SizedBox(height: Sp.lg), action!],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SectionHeader extends StatelessWidget {
+  const SectionHeader({super.key, required this.title, this.count, this.color, this.trailing, this.onTap, this.collapsed});
+
+  final String title;
+  final int? count;
+  final Color? color;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool? collapsed;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = Padding(
+      padding: const EdgeInsets.fromLTRB(6, Sp.lg, 6, Sp.sm - 2),
+      child: Row(children: [
+        if (collapsed != null)
+          AnimatedRotation(
+            turns: collapsed! ? -.25 : 0,
+            duration: Mo.base,
+            curve: Mo.ease,
+            child: const Icon(Ic.mExpandMoreRounded, size: 16, color: C.faint),
+          ),
+        const SizedBox(width: 2),
+        Expanded(
+          child: Row(children: [
+            Flexible(
+              child: Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.xs, color: color ?? C.faint, letterSpacing: .1)),
+            ),
+            if (count != null) ...[
+              const SizedBox(width: 6),
+              Text('$count', style: const TextStyle(color: C.dim, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()])),
+            ],
+          ]),
+        ),
+        if (trailing != null) ConstrainedBox(constraints: const BoxConstraints(maxWidth: 240), child: trailing!),
+      ]),
+    );
+    if (onTap == null) return row;
+    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: row));
+  }
+}
