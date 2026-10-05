@@ -320,3 +320,190 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
     );
   }
 }
+
+class _ShapeClip extends CustomClipper<Path> {
+  _ShapeClip(this.state) : super(reclip: state._morph);
+  final _DeskIslandState state;
+  @override
+  Path getClip(Size size) => state._shape.path();
+  @override
+  bool shouldReclip(_ShapeClip old) => true;
+}
+
+class _Panel extends StatefulWidget {
+  const _Panel({super.key, required this.tab, required this.accent, required this.tasks, required this.onTab, required this.onTyping, required this.mmss});
+  final String tab;
+  final Color accent;
+  final List<Task> tasks;
+  final ValueChanged<String> onTab;
+  final ValueChanged<bool> onTyping;
+  final String Function(int) mmss;
+
+  @override
+  State<_Panel> createState() => _PanelState();
+}
+
+class _PanelState extends State<_Panel> {
+  final _add = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() => widget.onTyping(_focus.hasFocus));
+  }
+
+  @override
+  void dispose() {
+    _add.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _submit(String t) {
+    if (t.trim().isEmpty) return;
+    final s = AppState.instance;
+    final p = parseQuick(t.trim(), DateTime.now(), listNames: [for (final l in s.activeLists) l.name]);
+    s.addParsed(p, context: const Sel.smart(SmartList.today));
+    _add.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = context.watch<FocusController>();
+    final a = widget.accent;
+    final now = DateTime.now();
+    Widget tab(String id, IconData icon, String label) {
+      final on = widget.tab == id;
+      return GestureDetector(
+        onTap: () => widget.onTab(id),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(color: on ? Colors.white.withValues(alpha: .1) : Colors.transparent, borderRadius: BorderRadius.circular(10)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 14, color: on ? Colors.white : Colors.white54),
+            const SizedBox(width: 6),
+            Text(label, style: TextStyle(color: on ? Colors.white : Colors.white54, fontWeight: FontWeight.w500, fontSize: 12.5)),
+          ]),
+        ),
+      );
+    }
+
+    Widget btn(IconData i, VoidCallback onTap, {bool big = false}) => GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: big ? 52 : 40,
+            height: big ? 52 : 40,
+            decoration: BoxDecoration(color: big ? a : Colors.white.withValues(alpha: .1), shape: BoxShape.circle),
+            child: Icon(i, size: big ? 22 : 17, color: big ? onAccent(a) : Colors.white),
+          ),
+        );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(26, 12, 26, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          height: 44,
+          child: Row(children: [
+            Text(fmtTime(now), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 20, fontWeight: FontWeight.w600)),
+            const SizedBox(width: 10),
+            Expanded(child: Text(fmtShortDay(now, now), style: const TextStyle(color: Colors.white54, fontWeight: FontWeight.w500))),
+            tab('today', Ic.sun, 'Hoy'),
+            const SizedBox(width: 4),
+            tab('focus', Ic.timer, 'Focus'),
+            const SizedBox(width: 6),
+            GestureDetector(onTap: DeskIslandHost.showApp, child: const Icon(Ic.maximize2, size: 15, color: Colors.white54)),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        if (widget.tab == 'focus')
+          Expanded(
+            child: Row(children: [
+              Expanded(
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(f.stopwatch ? 'Cronómetro' : (f.phase == FocusPhase.work ? 'Concentración' : 'Descanso'),
+                      style: const TextStyle(color: Colors.white54, fontWeight: FontWeight.w500)),
+                  Text(widget.mmss(f.stopwatch ? f.elapsed : f.remaining),
+                      style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 52, fontWeight: FontWeight.w500, height: 1.1)),
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(value: f.progress.clamp(0, 1), minHeight: 5, backgroundColor: Colors.white12, color: a),
+                  ),
+                ]),
+              ),
+              const SizedBox(width: 24),
+              btn(Ic.rotateCcw, f.reset),
+              const SizedBox(width: 10),
+              btn(f.running ? IcF.pause : IcF.play, () => f.running ? f.pause() : f.start(), big: true),
+              const SizedBox(width: 10),
+              btn(Ic.skipForward, f.skip),
+            ]),
+          )
+        else ...[
+          Container(
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: .07), borderRadius: BorderRadius.circular(14)),
+            child: Row(children: [
+              Icon(Ic.plus, size: 16, color: a),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: _add,
+                  focusNode: _focus,
+                  onSubmitted: _submit,
+                  cursorColor: a,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: 14),
+                  decoration: const InputDecoration(
+                    hintText: 'Añadir para hoy… (Intro)',
+                    hintStyle: TextStyle(color: Colors.white38),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
+                    isDense: true,
+                  ),
+                ),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 10),
+          if (widget.tasks.isEmpty)
+            const SizedBox(height: 52, child: Center(child: Text('Todo hecho por hoy', style: TextStyle(color: Colors.white54, fontWeight: FontWeight.w500))))
+          else
+            for (final t in widget.tasks.take(5))
+              SizedBox(
+                height: 40,
+                child: Row(children: [
+                  GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      AppState.instance.complete(t);
+                    },
+                    child: Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: Colors.white38, width: 1.6)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: 14))),
+                  if (t.hasTime) Text(fmtTime(t.due!), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white54, fontSize: 12)),
+                  const SizedBox(width: 10),
+                  GestureDetector(
+                    onTap: () {
+                      f.setTask(t.id);
+                      f.start();
+                      widget.onTab('focus');
+                    },
+                    child: const Icon(IcF.play, size: 14, color: Colors.white38),
+                  ),
+                ]),
+              ),
+        ],
+      ]),
+    );
+  }
+}
