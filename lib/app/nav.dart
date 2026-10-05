@@ -1,0 +1,173 @@
+import 'package:flutter/material.dart';
+
+import '../data/app_state.dart';
+
+enum Dest { home, today, upcoming, tasks, calendar, matrix, habits, focus, countdowns, stats, settings, personalize, notes, canvas, study, files, ai, board }
+
+class NavTab {
+  NavTab(this.dest, this.sel);
+  Dest dest;
+  Sel sel;
+}
+
+class Nav extends ChangeNotifier {
+  Nav._();
+  static final instance = Nav._();
+
+  final List<NavTab> tabs = [NavTab(Dest.home, const Sel.smart(SmartList.today))];
+  int tab = 0;
+
+  String? right = 'inbox';
+
+  void showRight(String r) {
+    right = r;
+    sidePanel = true;
+    openTask = null;
+    notifyListeners();
+  }
+
+  void setRight(String? r) {
+    right = right == r ? null : r;
+    sidePanel = right != null;
+    notifyListeners();
+  }
+
+  void _syncTab() {
+    if (tab < tabs.length) {
+      tabs[tab].dest = dest;
+      tabs[tab].sel = sel;
+    }
+  }
+
+  void newTab([Dest d = Dest.home]) {
+    _syncTab();
+    tabs.add(NavTab(d, const Sel.smart(SmartList.today)));
+    tab = tabs.length - 1;
+    dest = d;
+    sel = const Sel.smart(SmartList.today);
+    openTask = null;
+    notifyListeners();
+  }
+
+  void switchTab(int i) {
+    if (i == tab || i >= tabs.length) return;
+    _syncTab();
+    tab = i;
+    dest = tabs[i].dest;
+    sel = tabs[i].sel;
+    openTask = null;
+    selected.clear();
+    notifyListeners();
+  }
+
+  void closeTab(int i) {
+    if (tabs.length == 1) return;
+    _syncTab();
+    tabs.removeAt(i);
+    if (tab >= tabs.length) tab = tabs.length - 1;
+    if (i < tab) tab--;
+    dest = tabs[tab].dest;
+    sel = tabs[tab].sel;
+    openTask = null;
+    notifyListeners();
+  }
+
+  Dest dest = Dest.home;
+  bool sidePanel = true;
+  bool sidebar = true;
+  final List<(Dest, Sel)> _back = [];
+  final List<(Dest, Sel)> _forward = [];
+  Sel sel = const Sel.smart(SmartList.today);
+  String? openTask;
+  final Set<String> selected = {};
+  bool wide = false;
+  final quickAddFocus = FocusNode();
+  final GlobalKey<NavigatorState> navigatorKey = GlobalKey();
+
+  bool get selecting => selected.isNotEmpty;
+
+  @override
+  void notifyListeners() {
+    _syncTab();
+    super.notifyListeners();
+  }
+
+  bool get canBack => _back.isNotEmpty;
+  bool get canForward => _forward.isNotEmpty;
+
+  void _push() {
+    _back.add((dest, sel));
+    if (_back.length > 50) _back.removeAt(0);
+    _forward.clear();
+  }
+
+  void back() {
+    if (_back.isEmpty) return;
+    _forward.add((dest, sel));
+    final (d, s) = _back.removeLast();
+    dest = d;
+    sel = s;
+    selected.clear();
+    notifyListeners();
+  }
+
+  void forward() {
+    if (_forward.isEmpty) return;
+    _back.add((dest, sel));
+    final (d, s) = _forward.removeLast();
+    dest = d;
+    sel = s;
+    selected.clear();
+    notifyListeners();
+  }
+
+  void togglePanel() {
+    sidePanel = !sidePanel;
+    right = sidePanel ? (right ?? 'inbox') : null;
+    notifyListeners();
+  }
+
+  static const ownPanel = {Dest.focus, Dest.canvas, Dest.personalize, Dest.settings, Dest.ai, Dest.files, Dest.board, Dest.habits, Dest.countdowns, Dest.stats, Dest.study};
+  bool get hasSidebar => !ownPanel.contains(dest);
+
+  void toggleSidebar() {
+    sidebar = !sidebar;
+    notifyListeners();
+  }
+
+  void go(Dest d) {
+    if (dest == d) return;
+    _push();
+    dest = d;
+    selected.clear();
+    notifyListeners();
+  }
+
+  void select(Sel s) {
+    if (s.smart == SmartList.today) {
+      go(Dest.today);
+      return;
+    }
+    if (dest != Dest.tasks || sel != s) _push();
+    sel = s;
+    dest = Dest.tasks;
+    openTask = null;
+    selected.clear();
+    notifyListeners();
+  }
+
+  void open(String? id) {
+    openTask = id;
+    notifyListeners();
+  }
+
+  void toggleSelected(String id) {
+    selected.contains(id) ? selected.remove(id) : selected.add(id);
+    notifyListeners();
+  }
+
+  void clearSelection() {
+    selected.clear();
+    notifyListeners();
+  }
+}
