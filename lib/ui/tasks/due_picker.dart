@@ -210,3 +210,168 @@ Future<RecPick?> pickRecurrence(BuildContext context, Recurrence? current, DateT
     builder: (_) => _RecSheet(current: current, day: day),
   );
 }
+
+class _RecSheet extends StatefulWidget {
+  const _RecSheet({this.current, required this.day});
+  final Recurrence? current;
+  final DateTime day;
+
+  @override
+  State<_RecSheet> createState() => _RecSheetState();
+}
+
+class _RecSheetState extends State<_RecSheet> {
+  late Recurrence _r = widget.current ?? Recurrence(freq: RepeatFreq.weekly, weekdays: [widget.day.weekday]);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Tq.of(context);
+    final freqNames = {
+      RepeatFreq.daily: 'Diaria',
+      RepeatFreq.weekdays: 'Laborables',
+      RepeatFreq.weekly: 'Semanal',
+      RepeatFreq.monthly: 'Mensual',
+      RepeatFreq.yearly: 'Anual',
+    };
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Repetir', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            Pill(label: 'No repetir', onTap: () => Navigator.pop(context, RecPick(null, null))),
+            for (final f in RepeatFreq.values)
+              Pill(
+                label: freqNames[f]!,
+                selected: _r.freq == f,
+                color: t.accent,
+                onTap: () => setState(() => _r = _r.copyWith(freq: f)),
+              ),
+          ]),
+          if (_r.freq != RepeatFreq.weekdays) ...[
+            const SizedBox(height: 16),
+            Row(children: [
+              const Text('Cada'),
+              const SizedBox(width: 12),
+              IconButton.filledTonal(
+                  onPressed: _r.interval > 1 ? () => setState(() => _r = _r.copyWith(interval: _r.interval - 1)) : null,
+                  icon: const Icon(Ic.mRemove, size: 18)),
+              SizedBox(width: 36, child: Text('${_r.interval}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16))),
+              IconButton.filledTonal(
+                  onPressed: () => setState(() => _r = _r.copyWith(interval: _r.interval + 1)), icon: const Icon(Ic.mAdd, size: 18)),
+              const SizedBox(width: 12),
+              Text(switch (_r.freq) {
+                RepeatFreq.daily => _r.interval == 1 ? 'día' : 'días',
+                RepeatFreq.weekly => _r.interval == 1 ? 'semana' : 'semanas',
+                RepeatFreq.monthly => _r.interval == 1 ? 'mes' : 'meses',
+                _ => _r.interval == 1 ? 'año' : 'años',
+              }),
+            ]),
+          ],
+          if (_r.freq == RepeatFreq.weekly) ...[
+            const SizedBox(height: 12),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              for (var d = 1; d <= 7; d++)
+                Pressable(
+                  onTap: () {
+                    final w = [..._r.weekdays];
+                    w.contains(d) ? w.remove(d) : w.add(d);
+                    setState(() => _r = _r.copyWith(weekdays: w));
+                  },
+                  child: AnimatedContainer(
+                    duration: springMs,
+                    curve: spring,
+                    width: 38,
+                    height: 38,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: _r.weekdays.contains(d) ? C.primary : C.s4,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: _r.weekdays.contains(d) ? C.primary : C.line),
+                    ),
+                    child: Text(weekdayShort[d - 1],
+                        style: TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.sm, color: _r.weekdays.contains(d) ? C.onPrimary : C.text2)),
+                  ),
+                ),
+            ]),
+          ],
+          if (_r.freq == RepeatFreq.monthly) ...[
+            const SizedBox(height: 12),
+            Builder(builder: (context) {
+              final d = widget.day;
+              final pos = d.day > DateTime(d.year, d.month + 1, 0).day - 7 ? -1 : (d.day - 1) ~/ 7 + 1;
+              const posName = {1: 'primer', 2: 'segundo', 3: 'tercer', 4: 'cuarto', -1: 'último'};
+              final mode = _r.setPos != null ? 'pos' : (_r.monthDay == -1 ? 'last' : (_r.monthDay != null ? 'day' : 'same'));
+              return Wrap(spacing: 8, runSpacing: 8, children: [
+                Pill(label: 'El día ${d.day}', selected: mode == 'same' || mode == 'day', color: t.accent, onTap: () => setState(() => _r = _r.copyWith(clearMonthly: true).copyWith(monthDay: d.day))),
+                Pill(label: 'El último día', selected: mode == 'last', color: t.accent, onTap: () => setState(() => _r = _r.copyWith(clearMonthly: true).copyWith(monthDay: -1))),
+                Pill(
+                  label: 'El ${posName[pos]} ${weekdayLong[d.weekday - 1]}',
+                  selected: mode == 'pos',
+                  color: t.accent,
+                  onTap: () => setState(() => _r = _r.copyWith(clearMonthly: true).copyWith(setPos: pos, posWeekday: d.weekday)),
+                ),
+              ]);
+            }),
+          ],
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Contar desde que se completa'),
+            subtitle: Text('La siguiente fecha sale del día en que la marcas', style: TextStyle(color: t.muted, fontSize: 12)),
+            value: _r.fromCompletion,
+            onChanged: (v) => setState(() => _r = _r.copyWith(fromCompletion: v)),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Termina'),
+            trailing: Text(
+              _r.until != null
+                  ? fmtDay(_r.until!, DateTime.now())
+                  : _r.count != null
+                      ? 'Tras ${_r.count} veces'
+                      : 'Nunca',
+              style: TextStyle(color: t.muted),
+            ),
+            onTap: () async {
+              final choice = await showMenu<String>(
+                context: context,
+                position: const RelativeRect.fromLTRB(300, 500, 20, 0),
+                items: const [
+                  PopupMenuItem(value: 'never', child: Text('Nunca')),
+                  PopupMenuItem(value: 'date', child: Text('En una fecha')),
+                  PopupMenuItem(value: 'count', child: Text('Tras un número de veces')),
+                ],
+              );
+              if (!context.mounted) return;
+              if (choice == 'never') setState(() => _r = _r.copyWith(clearUntil: true, clearCount: true));
+              if (choice == 'date') {
+                final d = await showDatePicker(
+                    context: context, firstDate: DateTime.now(), lastDate: DateTime(2100), initialDate: DateTime.now().add(const Duration(days: 30)));
+                if (d != null) setState(() => _r = _r.copyWith(until: d, clearCount: true));
+              }
+              if (choice == 'count') {
+                setState(() => _r = _r.copyWith(count: 10, clearUntil: true));
+              }
+            },
+          ),
+          if (_r.count != null)
+            Slider(
+              value: _r.count!.toDouble().clamp(2, 100),
+              min: 2,
+              max: 100,
+              divisions: 98,
+              label: '${_r.count}',
+              onChanged: (v) => setState(() => _r = _r.copyWith(count: v.round())),
+            ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(onPressed: () => Navigator.pop(context, RecPick(_r.freq, _r)), child: Text(describeRecurrence(_r))),
+          ),
+        ]),
+      ),
+    );
+  }
+}
