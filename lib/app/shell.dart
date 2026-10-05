@@ -1,0 +1,584 @@
+import 'dart:math';
+import 'dart:ui';
+
+import 'package:figma_squircle/figma_squircle.dart';
+import 'package:flutter/gestures.dart' show kPrimaryMouseButton;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../data/app_state.dart';
+import '../ui/board/board_view.dart';
+import '../ui/calendar/calendar_view.dart';
+import '../ui/common.dart';
+import '../ui/countdowns/countdowns_view.dart';
+import '../ui/focus/focus_view.dart';
+import '../ui/habits/habits_view.dart';
+import '../ui/matrix/matrix_view.dart';
+import '../ui/search/command_palette.dart';
+import '../ui/settings/settings_view.dart';
+import '../ui/stats/stats_view.dart';
+import '../ui/tasks/quick_add.dart';
+import '../ui/tasks/task_detail.dart';
+import '../ui/tasks/tasks_view.dart';
+import '../ui/today/inbox_panel.dart';
+import '../ui/today/today_view.dart';
+import '../ui/today/upcoming_view.dart';
+import 'nav.dart';
+import 'rail.dart';
+import 'sidebar.dart';
+import 'theme.dart';
+import 'native/win_native.dart';
+import 'wallpaper.dart';
+import '../ui/lock.dart';
+import 'icons.dart';
+import 'topbar.dart';
+import '../ui/home/home_view.dart';
+import '../ui/kit.dart';
+import '../ui/notes/notes_view.dart';
+import '../ui/canvas/canvas_view.dart';
+import '../ui/study/study_view.dart';
+import '../ui/files/files_view.dart';
+import '../ui/ai/ai_view.dart';
+
+class Shell extends StatefulWidget {
+  const Shell({super.key});
+
+  static bool debugPalette = false;
+
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> {
+  final _scaffold = GlobalKey<ScaffoldState>();
+  final _rootFocus = FocusNode(debugLabel: 'root');
+
+  @override
+  void initState() {
+    super.initState();
+    if (Shell.debugPalette) {
+      Shell.debugPalette = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showCommandPalette(context);
+      });
+    }
+  }
+
+  bool get _editing {
+    final ctx = FocusManager.instance.primaryFocus?.context;
+    if (ctx == null) return false;
+    return ctx.widget is EditableText ||
+        ctx.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    final nav = Nav.instance;
+    final s = AppState.instance;
+    final ctrl =
+        HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed;
+    final k = e.logicalKey;
+    if (ctrl && k == LogicalKeyboardKey.keyT) {
+      nav.newTab();
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.keyW) {
+      nav.closeTab(nav.tab);
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.keyK) {
+      showCommandPalette(context);
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.keyL && AppLock.instance.enabled) {
+      AppLock.instance.lock();
+      return KeyEventResult.handled;
+    }
+    if (_editing) {
+      if (k == LogicalKeyboardKey.escape) {
+        FocusManager.instance.primaryFocus?.unfocus();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+    if (!ctrl && k == LogicalKeyboardKey.space && nav.dest == Dest.focus) {
+      final f = FocusController.instance;
+      f.running ? f.pause() : f.start();
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.keyZ) {
+      final label = s.undoLabel;
+      if (s.undo()) toast(context, 'Deshecho: $label');
+      return KeyEventResult.handled;
+    }
+    if (!ctrl && k == LogicalKeyboardKey.keyN) {
+      if (nav.dest != Dest.tasks && nav.dest != Dest.today) nav.go(Dest.today);
+      if (nav.wide) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => nav.quickAddFocus.requestFocus(),
+        );
+      } else {
+        showQuickAddSheet(
+          context,
+          nav.dest == Dest.today ? const Sel.smart(SmartList.today) : nav.sel,
+        );
+      }
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.escape) {
+      if (nav.selecting) {
+        nav.clearSelection();
+      } else if (nav.openTask != null) {
+        nav.open(null);
+      }
+      return KeyEventResult.handled;
+    }
+    if (ctrl) {
+      final map = {
+        LogicalKeyboardKey.digit1: () =>
+            nav.select(const Sel.smart(SmartList.today)),
+        LogicalKeyboardKey.digit2: () =>
+            nav.select(const Sel.smart(SmartList.tomorrow)),
+        LogicalKeyboardKey.digit3: () =>
+            nav.select(const Sel.smart(SmartList.week)),
+        LogicalKeyboardKey.digit4: () => nav.go(Dest.calendar),
+        LogicalKeyboardKey.digit5: () => nav.go(Dest.matrix),
+        LogicalKeyboardKey.digit6: () => nav.go(Dest.habits),
+        LogicalKeyboardKey.digit7: () => nav.go(Dest.focus),
+      };
+      final f = map[k];
+      if (f != null) {
+        f();
+        return KeyEventResult.handled;
+      }
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  void dispose() {
+    _rootFocus.dispose();
+    super.dispose();
+  }
+
+  Widget _page(Dest d, VoidCallback? menu) => switch (d) {
+    Dest.home => HomeView(onMenu: menu),
+    Dest.today => TodayView(onMenu: menu),
+    Dest.upcoming => UpcomingView(onMenu: menu),
+    Dest.tasks => TasksView(onMenu: menu),
+    Dest.calendar => CalendarView(onMenu: menu),
+    Dest.matrix => MatrixView(onMenu: menu),
+    Dest.habits => HabitsView(onMenu: menu),
+    Dest.focus => FocusView(onMenu: menu),
+    Dest.countdowns => CountdownsView(onMenu: menu),
+    Dest.stats => StatsView(onMenu: menu),
+    Dest.settings => SettingsView(onMenu: menu),
+    Dest.personalize => SettingsView(key: const ValueKey('apariencia'), onMenu: menu, initial: 'apariencia'),
+    Dest.notes => NotesView(onMenu: menu),
+    Dest.canvas => CanvasView(onMenu: menu),
+    Dest.study => StudyView(onMenu: menu),
+    Dest.files => FilesView(onMenu: menu),
+    Dest.ai => AiView(onMenu: menu),
+    Dest.board => BoardView(onMenu: menu),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = context.watch<Nav>();
+    context.watch<AppState>();
+    final tq = Tq.of(context);
+    return Focus(
+      focusNode: _rootFocus,
+      autofocus: true,
+      onKeyEvent: _onKey,
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final wide = c.maxWidth >= 900;
+          nav.wide = wide;
+          final current = ValueKey(nav.dest);
+          final content = AnimatedSwitcher(
+            duration: Mo.page,
+            reverseDuration: Mo.page,
+            layoutBuilder: (cur, prev) => Stack(fit: StackFit.expand, children: [...prev, ?cur]),
+            transitionBuilder: (child, a) {
+              final incoming = child.key == current;
+              if (!incoming) {
+                return FadeTransition(opacity: CurvedAnimation(parent: a, curve: const Interval(.55, 1, curve: Curves.easeOut)), child: child);
+              }
+              final c = CurvedAnimation(parent: a, curve: const Interval(.25, 1, curve: Mo.ease));
+              return FadeTransition(
+                opacity: c,
+                child: AnimatedBuilder(
+                  animation: c,
+                  child: child,
+                  builder: (_, child) => Transform.translate(offset: Offset(0, (1 - c.value) * 8), child: child),
+                ),
+              );
+            },
+            child: KeyedSubtree(
+              key: ValueKey(nav.dest),
+              child: _page(
+                nav.dest,
+                wide ? null : () => _scaffold.currentState?.openDrawer(),
+              ),
+            ),
+          );
+          if (wide &&
+              context.watch<AppState>().setting('layout', 'studio') ==
+                  'studio') {
+            final detail = nav.openTask != null;
+            final ai = nav.right == 'ai';
+            final panelW = ai
+                ? (c.maxWidth > 1500 ? 420.0 : 380.0)
+                : (c.maxWidth > 1400 ? 360.0 : 330.0);
+            final panelOn = (detail || nav.right != null) && c.maxWidth >= 1000;
+            final listW = c.maxWidth > 1300 ? 260.0 : 240.0;
+            final sideOn = nav.sidebar && nav.hasSidebar;
+            final wp = context.watch<Wallpaper>();
+            final glassy = wp.active;
+            final flat = context.watch<AppState>().setting('frame', 'cards') == 'flat';
+            final double gap = flat ? 0 : 8;
+            final double cardR = flat ? 0 : context.watch<AppState>().setting('cornerRadius', 20.0).clamp(R.md, 26.0);
+            final sideColor = flat ? C.s3 : kPanel;
+            final Widget rightChild = detail
+                ? TaskDetail(
+                    key: ValueKey(nav.openTask),
+                    id: nav.openTask!,
+                    onClose: () => nav.open(null),
+                  )
+                : ai
+                ? const AiView(key: ValueKey('ai'), compact: true)
+                : const InboxPanel(key: ValueKey('inbox'));
+            return Scaffold(
+              key: _scaffold,
+              backgroundColor: glassy ? Colors.transparent : (flat ? sideColor : kBackdrop),
+              body: Row(
+                children: [
+                  const Rail(),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        const AutoTopBar(),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 240),
+                                curve: Curves.easeOutCubic,
+                                width: sideOn ? listW : 0,
+                                child: ClipRect(
+                                  child: OverflowBox(
+                                    alignment: Alignment.centerLeft,
+                                    minWidth: listW,
+                                    maxWidth: listW,
+                                    child: FrameSlot(
+                                      padding: EdgeInsets.fromLTRB(0, 0, gap, gap),
+                                      r: cardR,
+                                      child: CardFrame(
+                                        r: cardR,
+                                        rim: !flat,
+                                        color: glassy ? Colors.transparent : sideColor,
+                                        child: cardFill(wp, const ListsPanel()),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: FrameSlot(
+                                  padding: EdgeInsets.only(bottom: gap),
+                                  r: cardR,
+                                  child: CardFrame(
+                                    r: cardR,
+                                    rim: !flat,
+                                    color: glassy ? Colors.transparent : kContent,
+                                    child: cardFill(wp, Material(type: MaterialType.transparency, child: content)),
+                                  ),
+                                ),
+                              ),
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 240),
+                                curve: Curves.easeOutCubic,
+                                width: panelOn ? panelW + gap : 0,
+                                child: ClipRect(
+                                  child: OverflowBox(
+                                    alignment: Alignment.centerLeft,
+                                    minWidth: panelW + gap,
+                                    maxWidth: panelW + gap,
+                                    child: FrameSlot(
+                                      padding: EdgeInsets.fromLTRB(gap, 0, 0, gap),
+                                      r: cardR,
+                                      child: CardFrame(
+                                        r: cardR,
+                                        rim: !flat,
+                                        color: glassy ? Colors.transparent : sideColor,
+                                        child: cardFill(
+                                          wp,
+                                          Material(
+                                            type: MaterialType.transparency,
+                                            child: AnimatedSwitcher(
+                                              duration: const Duration(
+                                                milliseconds: 220,
+                                              ),
+                                              transitionBuilder: (child, a) =>
+                                                  FadeTransition(
+                                                    opacity: a,
+                                                    child: child,
+                                                  ),
+                                              child: rightChild,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (!flat) const SizedBox(width: 8, height: double.infinity, child: ColoredBox(color: kBackdrop)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+          if (wide) {
+            final panelW = c.maxWidth > 1400 ? 400.0 : 360.0;
+            final detail = nav.openTask != null;
+            final panelOn = (detail || nav.sidePanel) && c.maxWidth >= 1100;
+            final sideW = context.watch<AppState>().setting('sideWidth', 264.0);
+            final right =
+                context.watch<AppState>().setting('sideSide', 'left') ==
+                'right';
+            return Scaffold(
+              key: _scaffold,
+              backgroundColor: tq.chrome,
+              body: SafeArea(
+                child: Column(
+                  children: [
+                    const AutoTopBar(),
+                    Expanded(
+                      child: Row(
+                        children: right
+                            ? [
+                                const SizedBox(width: 8),
+                                AnimatedContainer(
+                                  duration: springMs,
+                                  curve: spring,
+                                  width: panelOn ? panelW + 8 : 0,
+                                  child: ClipRect(
+                                    child: OverflowBox(
+                                      alignment: Alignment.centerLeft,
+                                      minWidth: panelW + 8,
+                                      maxWidth: panelW + 8,
+                                      child: Padding(
+                                        padding: right
+                                            ? const EdgeInsets.only(right: 8)
+                                            : const EdgeInsets.only(left: 8),
+                                        child: Paper(
+                                          child: AnimatedSwitcher(
+                                            duration: const Duration(
+                                              milliseconds: 280,
+                                            ),
+                                            switchInCurve: spring,
+                                            transitionBuilder: (child, a) =>
+                                                FadeTransition(
+                                                  opacity: a,
+                                                  child: SlideTransition(
+                                                    position: Tween(
+                                                      begin: const Offset(
+                                                        .04,
+                                                        0,
+                                                      ),
+                                                      end: Offset.zero,
+                                                    ).animate(a),
+                                                    child: child,
+                                                  ),
+                                                ),
+                                            child: detail
+                                                ? TaskDetail(
+                                                    key: ValueKey(nav.openTask),
+                                                    id: nav.openTask!,
+                                                    onClose: () =>
+                                                        nav.open(null),
+                                                  )
+                                                : const InboxPanel(
+                                                    key: ValueKey('inbox'),
+                                                  ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(child: Paper(child: content)),
+                                AnimatedContainer(
+                                  duration: springMs,
+                                  curve: spring,
+                                  width: nav.sidebar ? sideW : 64,
+                                  child: ClipRect(
+                                    child: AnimatedSwitcher(
+                                      duration: const Duration(
+                                        milliseconds: 260,
+                                      ),
+                                      child: nav.sidebar
+                                          ? OverflowBox(
+                                              key: const ValueKey('full'),
+                                              alignment: right
+                                                  ? Alignment.centerRight
+                                                  : Alignment.centerLeft,
+                                              minWidth: sideW,
+                                              maxWidth: sideW,
+                                              child: const Sidebar(),
+                                            )
+                                          : const SideRail(
+                                              key: ValueKey('rail'),
+                                            ),
+                                    ),
+                                  ),
+                                ),
+                              ]
+                            : [
+                                AnimatedContainer(
+                                  duration: springMs,
+                                  curve: spring,
+                                  width: nav.sidebar ? sideW : 64,
+                                  child: ClipRect(
+                                    child: AnimatedSwitcher(
+                                      duration: const Duration(
+                                        milliseconds: 260,
+                                      ),
+                                      child: nav.sidebar
+                                          ? OverflowBox(
+                                              key: const ValueKey('full'),
+                                              alignment: right
+                                                  ? Alignment.centerRight
+                                                  : Alignment.centerLeft,
+                                              minWidth: sideW,
+                                              maxWidth: sideW,
+                                              child: const Sidebar(),
+                                            )
+                                          : const SideRail(
+                                              key: ValueKey('rail'),
+                                            ),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(child: Paper(child: content)),
+                                AnimatedContainer(
+                                  duration: springMs,
+                                  curve: spring,
+                                  width: panelOn ? panelW + 8 : 0,
+                                  child: ClipRect(
+                                    child: OverflowBox(
+                                      alignment: Alignment.centerLeft,
+                                      minWidth: panelW + 8,
+                                      maxWidth: panelW + 8,
+                                      child: Padding(
+                                        padding: right
+                                            ? const EdgeInsets.only(right: 8)
+                                            : const EdgeInsets.only(left: 8),
+                                        child: Paper(
+                                          child: AnimatedSwitcher(
+                                            duration: const Duration(
+                                              milliseconds: 280,
+                                            ),
+                                            switchInCurve: spring,
+                                            transitionBuilder: (child, a) =>
+                                                FadeTransition(
+                                                  opacity: a,
+                                                  child: SlideTransition(
+                                                    position: Tween(
+                                                      begin: const Offset(
+                                                        .04,
+                                                        0,
+                                                      ),
+                                                      end: Offset.zero,
+                                                    ).animate(a),
+                                                    child: child,
+                                                  ),
+                                                ),
+                                            child: detail
+                                                ? TaskDetail(
+                                                    key: ValueKey(nav.openTask),
+                                                    id: nav.openTask!,
+                                                    onClose: () =>
+                                                        nav.open(null),
+                                                  )
+                                                : const InboxPanel(
+                                                    key: ValueKey('inbox'),
+                                                  ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ),
+              ),
+            );
+          }
+          return Scaffold(
+            key: _scaffold,
+            extendBody: true,
+            backgroundColor: tq.chrome,
+            drawer: Drawer(
+              width: 300,
+              backgroundColor: tq.chrome,
+              child: Sidebar(
+                onPicked: () => _scaffold.currentState?.closeDrawer(),
+              ),
+            ),
+            body: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Paper(
+                  radiusOverride: const BorderRadius.vertical(
+                    top: Radius.circular(26),
+                  ),
+                  child: content,
+                ),
+              ),
+            ),
+            floatingActionButton:
+                nav.dest == Dest.tasks ||
+                    nav.dest == Dest.calendar ||
+                    nav.dest == Dest.today ||
+                    nav.dest == Dest.upcoming
+                ? Padding(
+                    padding: const EdgeInsets.only(bottom: 70),
+                    child: FloatingActionButton(
+                      onPressed: () => showQuickAddSheet(
+                        context,
+                        nav.dest == Dest.today
+                            ? const Sel.smart(SmartList.today)
+                            : nav.sel,
+                      ),
+                      backgroundColor: tq.ink,
+                      foregroundColor: tq.bg,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Icon(Ic.mAddRounded, size: 28),
+                    ),
+                  )
+                : null,
+            bottomNavigationBar: const _BottomBar(),
+          );
+        },
+      ),
+    );
+  }
+}
