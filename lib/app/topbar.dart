@@ -1,0 +1,171 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../data/app_state.dart';
+import 'wallpaper.dart';
+import 'icons.dart';
+import 'native/win_native.dart';
+import 'nav.dart';
+import 'shell.dart' show DragArea;
+import 'sidebar.dart' show destIcons, smartIcons;
+import 'theme.dart';
+import '../ui/kit.dart';
+
+const kTopH = 42.0;
+
+class TopBar2 extends StatelessWidget {
+  const TopBar2({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = context.watch<Nav>();
+    final s = context.watch<AppState>();
+    (IconData, String) info(NavTab t) {
+      if (t.dest == Dest.tasks) {
+        return (
+          t.sel.smart != null
+              ? (smartIcons[t.sel.smart] ?? Ic.list)
+              : (t.sel.tag != null ? Ic.hash : Ic.list),
+          s.titleOf(t.sel),
+        );
+      }
+      return destIcons[t.dest] ?? (Ic.file, '');
+    }
+
+    return SizedBox(
+      height: kTopH,
+      child: Row(
+        children: [
+          const SizedBox(width: 4),
+          if (nav.hasSidebar) _Bare(Ic.panelLeft, 'Panel lateral', nav.toggleSidebar),
+          _Bare(Ic.chevronLeft, 'Atrás', nav.canBack ? nav.back : null),
+          _Bare(
+            Ic.chevronRight,
+            'Adelante',
+            nav.canForward ? nav.forward : null,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: LayoutBuilder(
+                    builder: (context, c) {
+                      final w = (c.maxWidth - 36) / nav.tabs.length;
+                      final tw = w.clamp(90.0, 210.0);
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < nav.tabs.length; i++)
+                            _Tab(
+                              key: ObjectKey(nav.tabs[i]),
+                              width: tw,
+                              icon: info(nav.tabs[i]).$1,
+                              label: info(nav.tabs[i]).$2,
+                              on: i == nav.tab,
+                              canClose: nav.tabs.length > 1,
+                              onTap: () => nav.switchTab(i),
+                              onClose: () => nav.closeTab(i),
+                            ),
+                          _Bare(
+                            Ic.plus,
+                            'Nueva pestaña (Ctrl T)',
+                            () => nav.newTab(),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+                const Expanded(child: DragArea(child: SizedBox.expand())),
+              ],
+            ),
+          ),
+          _Bare(
+            s.setting('topPinned', false) ? IcF.pin : Ic.pin,
+            s.setting('topPinned', false) ? 'Soltar barra' : 'Fijar barra',
+            () => s.setSetting('topPinned', !s.setting('topPinned', false)),
+            on: s.setting('topPinned', false),
+          ),
+          if (nav.dest != Dest.ai) _Bare(
+            nav.right == 'ai' ? IcF.sparkle : Ic.sparkle,
+            'Asistente',
+            () => nav.setRight('ai'),
+            on: nav.right == 'ai',
+          ),
+          _Bare(
+            Ic.panelRight,
+            'Panel derecho',
+            () {
+              if (nav.openTask != null) {
+                nav.open(null);
+                if (nav.right != null) nav.setRight(nav.right);
+                return;
+              }
+              nav.setRight(nav.right ?? 'inbox');
+            },
+            on: nav.right != null || nav.openTask != null,
+          ),
+          const SizedBox(width: 4),
+          if (isWindowsDesktop) ...[
+            _Win(Ic.minus, minimizeWindow),
+            _Win(Ic.square, toggleMaximizeWindow, small: true),
+            _Win(Ic.x, closeWindow, danger: true),
+          ] else
+            const SizedBox(width: 8),
+        ],
+      ),
+    );
+  }
+}
+
+class _Bare extends StatefulWidget {
+  const _Bare(this.icon, this.tip, this.onTap, {this.on = false});
+  final IconData icon;
+  final String tip;
+  final VoidCallback? onTap;
+  final bool on;
+  @override
+  State<_Bare> createState() => _BareState();
+}
+
+class _BareState extends State<_Bare> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) {
+    final en = widget.onTap != null;
+    return Tooltip(
+      message: widget.tip,
+      waitDuration: const Duration(milliseconds: 500),
+      child: MouseRegion(
+        cursor: en ? SystemMouseCursors.click : MouseCursor.defer,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            width: 32,
+            height: 30,
+            margin: const EdgeInsets.symmetric(horizontal: 1),
+            decoration: BoxDecoration(
+              color: (_h && en) || widget.on
+                  ? Colors.white.withValues(alpha: widget.on ? .1 : .07)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              widget.icon,
+              size: 16,
+              color: !en
+                  ? Colors.white24
+                  : (_h || widget.on ? Colors.white : Colors.white60),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
