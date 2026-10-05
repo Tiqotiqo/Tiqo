@@ -582,3 +582,193 @@ class _ShellState extends State<Shell> {
     );
   }
 }
+
+class Paper extends StatelessWidget {
+  const Paper({super.key, required this.child, this.radiusOverride});
+  final Widget child;
+  final BorderRadius? radiusOverride;
+
+  @override
+  Widget build(BuildContext context) {
+    final tq = Tq.of(context);
+    final wp = context.watch<Wallpaper>();
+    final radius =
+        radiusOverride ??
+        BorderRadius.circular(
+          context.watch<AppState>().setting('cornerRadius', 20.0),
+        );
+    if (!wp.active) {
+      return Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: tq.bg,
+          borderRadius: radius,
+          border: Border.all(color: tq.line),
+        ),
+        child: Material(type: MaterialType.transparency, child: child),
+      );
+    }
+    final shell = Stack(
+      fit: StackFit.expand,
+      children: [
+        if (wp.hasImage) const Backdrop(textured: true),
+        if (wp.blur > 0 && wp.hasImage)
+          BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: wp.blur, sigmaY: wp.blur),
+            child: const SizedBox.expand(),
+          ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.black.withValues(alpha: wp.panelDim * .8),
+                Colors.black.withValues(alpha: wp.panelDim),
+                Colors.black.withValues(alpha: min(.95, wp.panelDim * 1.25)),
+              ],
+            ),
+          ),
+        ),
+        Material(type: MaterialType.transparency, child: child),
+        IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(color: Colors.white.withValues(alpha: .11)),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.center,
+                colors: [
+                  Colors.white.withValues(alpha: .05),
+                  Colors.white.withValues(alpha: 0),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x55000000),
+            blurRadius: 30,
+            offset: Offset(0, 10),
+          ),
+        ],
+      ),
+      child: ClipRRect(borderRadius: radius, child: shell),
+    );
+  }
+}
+
+class WindowDots extends StatelessWidget {
+  const WindowDots({super.key});
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+class WindowControls extends StatefulWidget {
+  const WindowControls({super.key});
+
+  @override
+  State<WindowControls> createState() => _WindowControlsState();
+}
+
+class _WindowControlsState extends State<WindowControls> {
+  bool _near = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isWindowsDesktop || !Wallpaper.instance.hideTitle) {
+      return const SizedBox.shrink();
+    }
+    Widget b(IconData i, VoidCallback onTap, {bool danger = false}) =>
+        _WinBtn(icon: i, onTap: onTap, danger: danger);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _near = true),
+      onExit: (_) => setState(() => _near = false),
+      opaque: false,
+      child: SizedBox(
+        width: 170,
+        height: 46,
+        child: Align(
+          alignment: Alignment.topRight,
+          child: AnimatedOpacity(
+            opacity: _near ? 1 : 0,
+            duration: Duration(milliseconds: _near ? 160 : 420),
+            curve: Curves.easeOutCubic,
+            child: AnimatedSlide(
+              offset: _near ? Offset.zero : const Offset(0, -.25),
+              duration: const Duration(milliseconds: 420),
+              curve: springBouncy,
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(0, 8, 10, 0),
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: const Color(0xE61B1B1B),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.white.withValues(alpha: .1)),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x88000000), blurRadius: 18),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    b(Ic.minus, minimizeWindow),
+                    b(Ic.square, toggleMaximizeWindow),
+                    b(Ic.x, closeWindow, danger: true),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WinBtn extends StatefulWidget {
+  const _WinBtn({required this.icon, required this.onTap, this.danger = false});
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool danger;
+  @override
+  State<_WinBtn> createState() => _WinBtnState();
+}
+
+class _WinBtnState extends State<_WinBtn> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => setState(() => _h = true),
+    onExit: (_) => setState(() => _h = false),
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        width: 34,
+        height: 28,
+        decoration: BoxDecoration(
+          color: _h
+              ? (widget.danger
+                    ? const Color(0xFFED756E)
+                    : Colors.white.withValues(alpha: .1))
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Icon(
+          widget.icon,
+          size: 14,
+          color: Colors.white.withValues(alpha: _h ? 1 : .7),
+        ),
+      ),
+    ),
+  );
+}
