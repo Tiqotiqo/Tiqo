@@ -956,3 +956,187 @@ class TopBar extends StatelessWidget {
     );
   }
 }
+
+class _BottomBar extends StatelessWidget {
+  const _BottomBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = Nav.instance;
+    final tq = Tq.of(context);
+    final items = [
+      (Dest.today, Ic.sun, 'Hoy'),
+      (Dest.upcoming, Ic.calendarRange, 'Próximos'),
+      (Dest.calendar, Ic.calendarDays, 'Calendario'),
+      (Dest.habits, Ic.flame, 'Hábitos'),
+    ];
+    final more = !items.any((x) => x.$1 == nav.dest);
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+        child: Glass(
+          radius: BorderRadius.circular(tq.radius + 14),
+          child: SizedBox(
+            height: 62,
+            child: Row(
+              children: [
+                for (final (d, icon, label) in items)
+                  Expanded(
+                    child: _BarItem(
+                      icon: icon,
+                      label: label,
+                      on: nav.dest == d,
+                      onTap: () => nav.go(d),
+                    ),
+                  ),
+                Expanded(
+                  child: _BarItem(
+                    icon: Ic.layoutGrid,
+                    label: 'Más',
+                    on: more,
+                    onTap: () => showModalBottomSheet(
+                      context: context,
+                      builder: (ctx) => SafeArea(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final d in [
+                              Dest.tasks,
+                              Dest.focus,
+                              Dest.matrix,
+                              Dest.countdowns,
+                              Dest.stats,
+                              Dest.settings,
+                            ])
+                              ListTile(
+                                leading: Icon(destIcons[d]!.$1),
+                                title: Text(destIcons[d]!.$2),
+                                onTap: () {
+                                  Navigator.pop(ctx);
+                                  nav.go(d);
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BarItem extends StatelessWidget {
+  const _BarItem({
+    required this.icon,
+    required this.label,
+    required this.on,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tq = Tq.of(context);
+    return Pressable(
+      onTap: () {
+        haptic();
+        onTap();
+      },
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          AnimatedContainer(
+            duration: springMs,
+            curve: springBouncy,
+            padding: EdgeInsets.symmetric(
+              horizontal: on ? 18 : 10,
+              vertical: 4,
+            ),
+            decoration: BoxDecoration(
+              color: on ? tq.accent.withValues(alpha: .18) : Colors.transparent,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Icon(icon, size: 21, color: on ? tq.accent : tq.muted),
+          ),
+          const SizedBox(height: 3),
+          AnimatedDefaultTextStyle(
+            duration: springMs,
+            style: TextStyle(
+              fontFamily: appFont,
+              fontSize: 11,
+              fontWeight: on ? FontWeight.w500 : FontWeight.w500,
+              color: on ? tq.text : tq.muted,
+            ),
+            child: Text(label),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Widget glassPanel(Wallpaper wp, Widget child) {
+  if (!wp.active) return ColoredBox(color: kPanel, child: child);
+  final a = (.62 + wp.panelDim * .4).clamp(.78, .95);
+  final veil = ColoredBox(color: C.bg.withValues(alpha: wp.system ? a - .12 : a), child: child);
+  if (!wp.hasImage) return veil;
+  return BackdropFilter(filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28), child: veil);
+}
+
+Widget cardFill(Wallpaper wp, Widget child) {
+  if (!wp.active) return child;
+  if (!wp.hasImage) return glassPanel(wp, child);
+  return Stack(fit: StackFit.expand, children: [
+    const ColoredBox(color: C.bg),
+    const Backdrop(contentFrame: true),
+    IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: (.32 + wp.lum * .45).clamp(0, .8)))),
+    child,
+  ]);
+}
+
+class FrameSlot extends StatelessWidget {
+  const FrameSlot({super.key, required this.padding, required this.r, required this.child});
+  final EdgeInsets padding;
+  final double r;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _FrameHolePainter(padding, r),
+        child: Padding(padding: padding, child: child),
+      );
+}
+
+class _FrameHolePainter extends CustomPainter {
+  _FrameHolePainter(this.padding, this.r);
+  final EdgeInsets padding;
+  final double r;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final full = Offset.zero & size;
+    final hole = padding.deflateRect(full);
+    if (hole.width <= 0 || hole.height <= 0) {
+      canvas.drawRect(full, Paint()..color = kBackdrop);
+      return;
+    }
+    final path = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(full)
+      ..addPath(SmoothRectangleBorder(borderRadius: sq(r)).getOuterPath(hole.deflate(.5)), Offset.zero);
+    canvas.drawPath(path, Paint()..color = kBackdrop);
+  }
+
+  @override
+  bool shouldRepaint(_FrameHolePainter o) => o.padding != padding || o.r != r;
+}
