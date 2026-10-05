@@ -437,3 +437,257 @@ class _SidebarState extends State<Sidebar> {
     if (r != null) AppState.instance.setSetting('tagColor:${tag.toLowerCase()}', r);
   }
 }
+
+class _EssentialTile extends StatelessWidget {
+  const _EssentialTile({required this.e, required this.on, required this.count, required this.onTap, this.onDrop});
+  final Essential e;
+  final bool on;
+  final int? count;
+  final VoidCallback onTap;
+  final void Function(String id)? onDrop;
+
+  @override
+  Widget build(BuildContext context) {
+    final tq = Tq.of(context);
+    Widget tile(bool hot) => Pressable(
+          onTap: onTap,
+          scale: .95,
+          child: AnimatedContainer(
+            duration: springMs,
+            curve: spring,
+            decoration: BoxDecoration(
+              color: hot ? tq.accent.withValues(alpha: .25) : (on ? tq.chromeText.withValues(alpha: .14) : tq.chromeItem),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: on ? tq.chromeText.withValues(alpha: .22) : tq.chromeText.withValues(alpha: .04)),
+            ),
+            child: Stack(children: [
+              Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(e.icon, size: 18, color: on ? (e.dest == Dest.today ? tq.accent : tq.chromeText) : tq.chromeText.withValues(alpha: .75)),
+                  const SizedBox(height: 4),
+                  Text(e.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.fade,
+                      softWrap: false,
+                      style: TextStyle(fontSize: 11, fontWeight: on ? FontWeight.w500 : FontWeight.w500, color: on ? tq.chromeText : tq.chromeMuted)),
+                ]),
+              ),
+              if (count != null && count! > 0)
+                Positioned(
+                  top: 5,
+                  right: 7,
+                  child: Text('$count', style: TextStyle(fontFamily: 'GeistMono', fontSize: 10.5, color: tq.chromeMuted)),
+                ),
+            ]),
+          ),
+        );
+    if (onDrop == null) return tile(false);
+    return DragTarget<String>(onAcceptWithDetails: (d) => onDrop!(d.data), builder: (_, c, __) => tile(c.isNotEmpty));
+  }
+}
+
+class _PillGroup extends StatelessWidget {
+  const _PillGroup({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final tq = Tq.of(context);
+    return Container(
+      height: 32,
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      decoration: BoxDecoration(
+        color: tq.chromeItem,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: tq.chromeText.withValues(alpha: .06)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: children),
+    );
+  }
+}
+
+class _PillIcon extends StatelessWidget {
+  const _PillIcon({required this.icon, required this.tip, required this.onTap});
+  final IconData icon;
+  final String tip;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tq = Tq.of(context);
+    return Tooltip(
+      message: tip,
+      child: Pressable(
+        onTap: onTap,
+        child: SizedBox(
+          width: 32,
+          height: 32,
+          child: Icon(icon, size: 16, color: onTap == null ? tq.chromeMuted.withValues(alpha: .4) : tq.chromeText.withValues(alpha: .85)),
+        ),
+      ),
+    );
+  }
+}
+
+class _Footer extends StatelessWidget {
+  const _Footer({this.onPicked});
+  final VoidCallback? onPicked;
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = context.watch<Nav>();
+    final f = context.watch<FocusController>();
+    final tq = Tq.of(context);
+    Widget btn(IconData icon, String tip, VoidCallback onTap, {bool on = false}) => Tooltip(
+          message: tip,
+          child: Pressable(
+            onTap: () {
+              onTap();
+              onPicked?.call();
+            },
+            child: AnimatedContainer(
+              duration: springMs,
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(color: on ? tq.chromeItem : Colors.transparent, borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon, size: 16, color: on ? tq.chromeText : tq.chromeMuted),
+            ),
+          ),
+        );
+    final started = f.running || f.elapsed > 0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+      child: Row(children: [
+        btn(Ic.settings, 'Ajustes', () => nav.go(Dest.settings), on: nav.dest == Dest.settings),
+        btn(Ic.chartColumn, 'Resumen', () => nav.go(Dest.stats), on: nav.dest == Dest.stats),
+        if (nav.wide) btn(Ic.panelRight, 'Panel derecho', nav.togglePanel, on: nav.sidePanel),
+        const Spacer(),
+        AnimatedSwitcher(
+          duration: springMs,
+          transitionBuilder: (c, a) => FadeTransition(opacity: a, child: SizeTransition(sizeFactor: a, axis: Axis.horizontal, child: c)),
+          child: !started
+              ? const SizedBox.shrink()
+              : Pressable(
+                  key: const ValueKey('timer'),
+                  onTap: () => nav.go(Dest.focus),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(color: tq.chromeItem, borderRadius: BorderRadius.circular(12)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(color: f.running ? C.green : tq.chromeMuted, shape: BoxShape.circle),
+                      ),
+                      const SizedBox(width: 7),
+                      Text(
+                        _mmss(f.stopwatch ? f.elapsed : f.remaining),
+                        style: TextStyle(fontFamily: 'GeistMono', fontSize: 12.5, color: tq.chromeText, fontWeight: FontWeight.w500),
+                      ),
+                    ]),
+                  ),
+                ),
+        ),
+      ]),
+    );
+  }
+}
+
+String _mmss(int secs) => '${(secs ~/ 60).toString().padLeft(2, '0')}:${(secs % 60).toString().padLeft(2, '0')}';
+
+class SideRail extends StatelessWidget {
+  const SideRail({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = context.watch<Nav>();
+    final s = context.watch<AppState>();
+    final tq = Tq.of(context);
+    Widget icon(IconData i, String tip, bool on, VoidCallback onTap, {Color? color}) => Tooltip(
+          message: tip,
+          preferBelow: false,
+          child: Pressable(
+            onTap: onTap,
+            child: AnimatedContainer(
+              duration: springMs,
+              curve: spring,
+              width: 42,
+              height: 42,
+              margin: const EdgeInsets.symmetric(vertical: 3),
+              decoration: BoxDecoration(color: on ? tq.chromeItem : Colors.transparent, borderRadius: BorderRadius.circular(13)),
+              child: Icon(i, size: 19, color: color ?? (on ? tq.chromeText : tq.chromeMuted)),
+            ),
+          ),
+        );
+    return DecoratedBox(
+      decoration: BoxDecoration(color: tq.glass ? (tq.sysGlass ? null : Colors.black.withValues(alpha: .45)) : tq.chrome),
+      child: SafeArea(
+        right: false,
+        child: Column(children: [
+          const SizedBox(height: 10),
+          icon(Ic.panelLeftOpen, 'Expandir', false, nav.toggleSidebar),
+          icon(Ic.search, 'Buscar', false, () => showCommandPalette(context)),
+          const SizedBox(height: 6),
+          for (final e in _essentials) icon(e.icon, e.label, _isOn(nav, e), () => _go(nav, e)),
+          Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: SizedBox(width: 22, child: Divider(color: tq.chromeText.withValues(alpha: .12)))),
+          Expanded(
+            child: ListView(children: [
+              for (final l in s.activeLists)
+                Center(
+                  child: Tooltip(
+                    message: l.name,
+                    child: Pressable(
+                      onTap: () => nav.select(Sel.list(l.id)),
+                      child: AnimatedContainer(
+                        duration: springMs,
+                        width: 42,
+                        height: 38,
+                        margin: const EdgeInsets.symmetric(vertical: 2),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: nav.dest == Dest.tasks && nav.sel == Sel.list(l.id) ? tq.chromeItem : Colors.transparent,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: l.emoji.isNotEmpty
+                            ? Glyph(l.emoji, size: 16, color: l.colorValue)
+                            : Container(width: 10, height: 10, decoration: BoxDecoration(color: l.colorValue, borderRadius: BorderRadius.circular(3))),
+                      ),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+          icon(Ic.settings, 'Ajustes', nav.dest == Dest.settings, () => nav.go(Dest.settings)),
+          const SizedBox(height: 10),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Space extends StatelessWidget {
+  const _Space({required this.label, required this.on, required this.onTap});
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tq = Tq.of(context);
+    return Pressable(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: springMs,
+        curve: spring,
+        margin: const EdgeInsets.only(right: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        decoration: BoxDecoration(
+          color: on ? tq.chromeText.withValues(alpha: .16) : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: on ? tq.chromeText.withValues(alpha: .2) : tq.chromeText.withValues(alpha: .08)),
+        ),
+        child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: on ? tq.chromeText : tq.chromeMuted)),
+      ),
+    );
+  }
+}
