@@ -254,3 +254,114 @@ class Wallpaper extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+Future<Uint8List?> readFileBytes(String path) async {
+  if (kIsWeb) return null;
+  return readNativeFile(path);
+}
+
+Size windowLogicalSize() {
+  final v = WidgetsBinding.instance.platformDispatcher.views.firstOrNull;
+  if (v == null) return Size.zero;
+  return v.physicalSize / v.devicePixelRatio;
+}
+
+class Backdrop extends LeafRenderObjectWidget {
+  const Backdrop({super.key, this.textured = false, this.extraDim = 0, this.contentFrame = false});
+  final bool textured;
+  final bool contentFrame;
+  final double extraDim;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => RenderBackdrop(Wallpaper.instance, textured, contentFrame ? -1 : extraDim);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderBackdrop renderObject) {
+    renderObject
+      ..textured = textured
+      ..extraDim = contentFrame ? -1 : extraDim;
+  }
+}
+
+class RenderBackdrop extends RenderBox {
+  RenderBackdrop(this.w, this._textured, this._extraDim);
+  final Wallpaper w;
+  bool _textured;
+  double _extraDim;
+
+  set textured(bool v) {
+    if (v == _textured) return;
+    _textured = v;
+    markNeedsPaint();
+  }
+
+  set extraDim(double v) {
+    if (v == _extraDim) return;
+    _extraDim = v;
+    markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    w.addListener(markNeedsPaint);
+    w.origin.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    w.removeListener(markNeedsPaint);
+    w.origin.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  @override
+  bool get sizedByParent => true;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
+
+  @override
+  bool get isRepaintBoundary => true;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final img = w.image;
+    final prog = w.program;
+    final canvas = context.canvas;
+    final rect = offset & size;
+    if (img == null || w.system) return;
+    final local = localToGlobal(Offset.zero);
+    final o = local + w.origin.value;
+    final scr = w.desktop && w.screen != Size.zero ? w.screen : windowLogicalSize();
+    final tex = _textured ? w.texture : (w.rootTexture ? w.texture : 4);
+    final dim = _extraDim < 0 ? (w.rawBackDim * .6 + max(0.0, w.lum - .55) * .3).clamp(0.0, .9) : (w.backDim + _extraDim).clamp(0.0, .95);
+    if (prog == null) {
+      canvas.save();
+      canvas.clipRect(rect);
+      paintImage(canvas: canvas, rect: (offset - local - w.origin.value) & scr, image: img, fit: BoxFit.cover);
+      canvas.drawRect(rect, Paint()..color = Colors.black.withValues(alpha: dim));
+      canvas.restore();
+      return;
+    }
+    final sh = prog.fragmentShader()
+      ..setFloat(0, size.width)
+      ..setFloat(1, size.height)
+      ..setFloat(2, o.dx)
+      ..setFloat(3, o.dy)
+      ..setFloat(4, scr.width)
+      ..setFloat(5, scr.height)
+      ..setFloat(6, img.width.toDouble())
+      ..setFloat(7, img.height.toDouble())
+      ..setFloat(8, w.cell)
+      ..setFloat(9, w.dot)
+      ..setFloat(10, tex == 4 ? 0 : w.mix)
+      ..setFloat(11, dim)
+      ..setFloat(12, (tex == 4 ? 3 : tex).toDouble())
+      ..setImageSampler(0, img);
+    canvas.save();
+    canvas.translate(offset.dx, offset.dy);
+    canvas.drawRect(Offset.zero & size, Paint()..shader = sh);
+    canvas.restore();
+  }
+}
