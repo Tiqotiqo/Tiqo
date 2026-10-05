@@ -501,3 +501,254 @@ class _ListsPanelState extends State<ListsPanel> {
     );
   }
 }
+
+class _PanelSearch extends StatefulWidget {
+  const _PanelSearch({required this.onTap});
+  final VoidCallback onTap;
+  @override
+  State<_PanelSearch> createState() => _PanelSearchState();
+}
+
+class _PanelSearchState extends State<_PanelSearch> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: Sp.md - 2),
+            decoration: BoxDecoration(
+              color: _h ? C.hover : Colors.transparent,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: const Row(children: [
+              Icon(Ic.search, size: 15, color: kMuted),
+              SizedBox(width: 10),
+              Expanded(child: Text('Buscar', style: TextStyle(color: kMuted, fontSize: Fs.sm, fontWeight: FontWeight.w500))),
+              Text('Ctrl K', style: TextStyle(fontFamily: 'GeistMono', color: kFaint, fontSize: 11)),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _PanelSwitch extends StatelessWidget {
+  const _PanelSwitch({required this.value, required this.onChanged});
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    const items = [('lists', 'Listas'), ('tags', 'Etiquetas')];
+    return Container(
+      height: 34,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: Colors.black.withValues(alpha: .45), borderRadius: BorderRadius.circular(10)),
+      child: LayoutBuilder(builder: (context, c) {
+        final w = c.maxWidth / items.length;
+        final idx = items.indexWhere((e) => e.$1 == value);
+        return Stack(children: [
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            left: idx * w,
+            width: w,
+            top: 0,
+            bottom: 0,
+            child: Container(decoration: BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(8))),
+          ),
+          Row(children: [
+            for (final (k, label) in items)
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(k),
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: Center(
+                      child: AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 160),
+                        style: TextStyle(
+                          fontFamily: appFont,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: k == value ? Colors.white : kMuted,
+                        ),
+                        child: Text(label),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ]);
+      }),
+    );
+  }
+}
+
+class _PanelRow extends StatefulWidget {
+  const _PanelRow({
+    required this.lead,
+    required this.label,
+    required this.on,
+    required this.onTap,
+    this.depth = 0,
+    this.count,
+    this.open,
+    this.onChevron,
+    this.onMenu,
+    this.hint,
+  });
+  final Widget lead;
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+  final int depth;
+  final int? count;
+  final bool? open;
+  final VoidCallback? onChevron;
+  final VoidCallback? onMenu;
+  final String? hint;
+
+  static const double rowH = 34;
+  static const double padL = 6;
+  static const double chevronW = 16;
+  static const double iconW = 20;
+  static const double indent = 22;
+
+  @override
+  State<_PanelRow> createState() => _PanelRowState();
+}
+
+class _PanelRowState extends State<_PanelRow> {
+  bool _h = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = widget.on;
+    const lineX = _PanelRow.padL + _PanelRow.chevronW + _PanelRow.iconW / 2;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        onSecondaryTap: widget.onMenu,
+        onLongPress: widget.onMenu,
+        child: SizedBox(
+          height: _PanelRow.rowH,
+          child: Stack(children: [
+            for (var d = 0; d < widget.depth; d++)
+              Positioned(
+                left: lineX + d * _PanelRow.indent - .5,
+                top: 0,
+                bottom: 0,
+                child: Container(width: 1, color: C.line),
+              ),
+            Positioned.fill(
+              left: widget.depth * _PanelRow.indent,
+              child: AnimatedContainer(
+                duration: Mo.fast,
+                padding: const EdgeInsets.only(left: _PanelRow.padL, right: 10),
+                decoration: BoxDecoration(
+                  color: on ? C.active : (_h ? C.hover : Colors.transparent),
+                  borderRadius: BorderRadius.circular(R.sm),
+                ),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                  SizedBox(
+                    width: _PanelRow.chevronW,
+                    child: widget.open == null
+                        ? null
+                        : GestureDetector(
+                            onTap: widget.onChevron,
+                            child: AnimatedRotation(
+                              turns: widget.open! ? 0 : -.25,
+                              duration: const Duration(milliseconds: 160),
+                              child: const Icon(Ic.mExpandMoreRounded, size: 13, color: C.faint),
+                            ),
+                          ),
+                  ),
+                  SizedBox(width: _PanelRow.iconW, child: Center(child: widget.lead)),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(widget.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: Fs.sm,
+                          height: 1.2,
+                          fontWeight: FontWeight.w500,
+                          color: on || _h ? C.text : C.text2,
+                        )),
+                  ),
+                  if (widget.hint != null) ...[const SizedBox(width: Sp.sm), Text(widget.hint!, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]))],
+                  if (widget.count != null && widget.count! > 0)
+                    SizedBox(
+                      width: 24,
+                      child: Text('${widget.count}',
+                          textAlign: TextAlign.end,
+                          style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: on ? C.text2 : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
+                    ),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusLine extends StatelessWidget {
+  const _StatusLine();
+
+  @override
+  Widget build(BuildContext context) {
+    final f = context.watch<FocusController>();
+    final nav = Nav.instance;
+    final started = f.running || f.elapsed > 0;
+    final secs = f.stopwatch ? f.elapsed : f.remaining;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 6, 14, 16),
+      child: Row(children: [
+        AnimatedContainer(
+          duration: springMs,
+          width: 4,
+          height: started ? 22 : 12,
+          decoration: BoxDecoration(
+            color: f.running ? C.green : Colors.white.withValues(alpha: .2),
+            borderRadius: BorderRadius.circular(2),
+            
+          ),
+        ),
+        const SizedBox(width: 10),
+        if (started)
+          GestureDetector(
+            onTap: () => nav.go(Dest.focus),
+            child: Text(
+              '${(secs ~/ 60).toString().padLeft(2, '0')}:${(secs % 60).toString().padLeft(2, '0')}',
+              style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, color: C.text2, fontFeatures: const [FontFeature.tabularFigures()]),
+            ),
+          )
+        else
+          Flexible(child: Text('Listo para concentrarte', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint))),
+      ]),
+    );
+  }
+}
+
+class GlassCard extends StatelessWidget {
+  const GlassCard({super.key, required this.child, this.padding = EdgeInsets.zero, this.radius = 24});
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) => Padding(padding: padding, child: child);
+}
