@@ -772,3 +772,187 @@ class _WinBtnState extends State<_WinBtn> {
     ),
   );
 }
+
+class DragArea extends StatelessWidget {
+  const DragArea({super.key, required this.child});
+  final Widget child;
+  static DateTime _last = DateTime(0);
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isWindowsDesktop) return child;
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (e) {
+        if (e.buttons != kPrimaryMouseButton) return;
+        final now = DateTime.now();
+        if (now.difference(_last) < const Duration(milliseconds: 400)) {
+          _last = DateTime(0);
+          toggleMaximizeWindow();
+          return;
+        }
+        _last = now;
+        startWindowDrag();
+      },
+      child: child,
+    );
+  }
+}
+
+class TopBar extends StatelessWidget {
+  const TopBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = context.watch<Nav>();
+    final tq = Tq.of(context);
+    Widget round(
+      IconData icon,
+      String tip,
+      VoidCallback? onTap, {
+      bool on = false,
+    }) => Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Tooltip(
+        message: tip,
+        child: Pressable(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: springMs,
+            curve: spring,
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: on ? tq.chromeText : tq.chromeItem,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              icon,
+              size: 17,
+              color: on
+                  ? (tq.chromeText.computeLuminance() > .5
+                        ? Colors.black
+                        : Colors.white)
+                  : (onTap == null
+                        ? tq.chromeMuted.withValues(alpha: .4)
+                        : tq.chromeText),
+            ),
+          ),
+        ),
+      ),
+    );
+    return Container(
+      height: 56,
+      decoration: tq.glass && !tq.sysGlass
+          ? BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withValues(alpha: .5),
+                  Colors.black.withValues(alpha: .25),
+                ],
+              ),
+            )
+          : null,
+      child: Row(
+        children: [
+          const SizedBox(width: 14),
+          round(Ic.panelLeft, 'Barra lateral', nav.toggleSidebar),
+          round(Ic.squarePen, 'Nueva tarea (N)', () {
+            if (nav.dest != Dest.today && nav.dest != Dest.tasks) {
+              nav.go(Dest.today);
+            }
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => nav.quickAddFocus.requestFocus(),
+            );
+          }),
+          round(Ic.chevronLeft, 'Atrás', nav.canBack ? nav.back : null),
+          round(
+            Ic.chevronRight,
+            'Adelante',
+            nav.canForward ? nav.forward : null,
+          ),
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Pressable(
+                  scale: .99,
+                  onTap: () => showCommandPalette(context),
+                  child: Container(
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: tq.glass && !tq.sysGlass
+                          ? Colors.black.withValues(alpha: .32)
+                          : tq.chromeItem,
+                      borderRadius: BorderRadius.circular(20),
+                      border: tq.glass && !tq.sysGlass
+                          ? Border.all(
+                              color: Colors.white.withValues(alpha: .12),
+                            )
+                          : null,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Ic.search, size: 16, color: tq.chromeMuted),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Buscar o crear lo que sea…',
+                            style: TextStyle(
+                              color: tq.chromeMuted,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .08),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'Ctrl K',
+                            style: TextStyle(
+                              color: tq.chromeMuted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          round(
+            Ic.timer,
+            'Focus',
+            () => nav.go(Dest.focus),
+            on: nav.dest == Dest.focus,
+          ),
+          round(
+            Ic.calendarDays,
+            'Calendario',
+            () => nav.go(Dest.calendar),
+            on: nav.dest == Dest.calendar,
+          ),
+          round(
+            Ic.panelRight,
+            'Panel derecho',
+            nav.togglePanel,
+            on: nav.sidePanel,
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
+    );
+  }
+}
