@@ -1,0 +1,197 @@
+import 'package:flutter/material.dart';
+
+import '../../app/theme.dart';
+import '../../data/app_state.dart';
+import '../../data/models.dart';
+import '../../logic/nlp.dart';
+import '../../logic/recurrence.dart';
+import '../common.dart';
+import '../../app/icons.dart';
+
+class QuickAddController extends TextEditingController {
+  List<Token> tokens = [];
+  Color accent = Colors.blue;
+
+  void reparse() {
+    final p = parseQuick(text, DateTime.now(), listNames: [for (final l in AppState.instance.activeLists) l.name]);
+    tokens = p.tokens;
+  }
+
+  @override
+  TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) {
+    if (tokens.isEmpty || value.composing.isValid && withComposing) return super.buildTextSpan(context: context, style: style, withComposing: withComposing);
+    final spans = <TextSpan>[];
+    var i = 0;
+    for (final tk in tokens) {
+      if (tk.start > text.length || tk.end > text.length) break;
+      if (tk.start > i) spans.add(TextSpan(text: text.substring(i, tk.start)));
+      final c = switch (tk.kind) {
+        TokenKind.priority => C.red,
+        TokenKind.tag => C.green,
+        TokenKind.list => C.amber,
+        _ => accent,
+      };
+      spans.add(TextSpan(
+        text: text.substring(tk.start, tk.end),
+        style: TextStyle(color: c, backgroundColor: c.withValues(alpha: .14), fontWeight: FontWeight.w500),
+      ));
+      i = tk.end;
+    }
+    if (i < text.length) spans.add(TextSpan(text: text.substring(i)));
+    return TextSpan(style: style, children: spans);
+  }
+}
+
+class QuickAdd extends StatefulWidget {
+  const QuickAdd({super.key, required this.sel, this.sectionId, this.autofocus = false, this.onAdded, this.focusNode, this.compact = false, this.day, this.hint});
+
+  final DateTime? day;
+  final String? hint;
+
+  final Sel sel;
+  final String? sectionId;
+  final bool autofocus;
+  final bool compact;
+  final FocusNode? focusNode;
+  final void Function(Task t)? onAdded;
+
+  @override
+  State<QuickAdd> createState() => _QuickAddState();
+}
+
+class _QuickAddState extends State<QuickAdd> {
+  final _c = QuickAddController();
+  late final FocusNode _focus = widget.focusNode ?? FocusNode();
+  ParsedTask? _preview;
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.addListener(_changed);
+    _focus.addListener(() => setState(() => _focused = _focus.hasFocus));
+  }
+
+  void _changed() {
+    final p = parseQuick(_c.text, DateTime.now(), listNames: [for (final l in AppState.instance.activeLists) l.name]);
+    _c.tokens = p.tokens;
+    setState(() => _preview = _c.text.trim().isEmpty ? null : p);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    if (widget.focusNode == null) _focus.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final text = _c.text.trim();
+    if (text.isEmpty) return;
+    final p = parseQuick(text, DateTime.now(), listNames: [for (final l in AppState.instance.activeLists) l.name]);
+    if (p.due == null && widget.day != null) p.due = widget.day;
+    final t = AppState.instance.addParsed(p, context: widget.sel, sectionId: widget.sectionId);
+    haptic();
+    _c.clear();
+    _focus.requestFocus();
+    widget.onAdded?.call(t);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Tq.of(context);
+    _c.accent = t.accent;
+    final p = _preview;
+    final now = DateTime.now();
+    final chips = <Widget>[];
+    if (p != null) {
+      if (p.due != null) {
+        final fake = Task(id: '', title: '', due: p.due, hasTime: p.hasTime, createdAt: now, updatedAt: now);
+        chips.add(_chip(Ic.calendar, fmtDue(fake, now), t.accent));
+      }
+      if (p.recurrence != null) chips.add(_chip(Ic.repeat, describeRecurrence(p.recurrence!), t.accent));
+      if (p.duration != null) chips.add(_chip(Ic.timer, '${p.duration} min', t.accent));
+      if (p.priority != null) chips.add(_chip(Ic.flag, priorityNames[p.priority]!, priorityColor(p.priority!, t.muted)));
+      if (p.listName != null) chips.add(_chip(Ic.list, p.listName!, C.amber));
+      for (final tag in p.tags) {
+        chips.add(_chip(Ic.hash, tag, C.green));
+      }
+    }
+    return AnimatedContainer(
+      duration: springMs,
+      curve: spring,
+      decoration: BoxDecoration(
+        color: _focused ? C.s4 : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _focused ? C.lineStrong : C.line),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          const SizedBox(width: 13),
+          Icon(Ic.plus, size: 15, color: _focused ? C.text : C.faint),
+          Expanded(
+            child: TextField(
+              controller: _c,
+              focusNode: _focus,
+              autofocus: widget.autofocus,
+              onSubmitted: (_) => _submit(),
+              textInputAction: TextInputAction.done,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: C.text),
+              decoration: InputDecoration(
+                hintStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: C.faint),
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                hintText: widget.hint ?? (widget.compact ? 'Nueva tarea' : 'Nueva tarea: "Llamar a Ana mañana 17:00 #trabajo !alta"'),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
+              ),
+            ),
+          ),
+          if (p != null)
+            IconButton(
+              onPressed: _submit,
+              icon: Icon(Ic.mArrowUpwardRounded, color: t.accent),
+              tooltip: 'Añadir',
+            ),
+        ]),
+        AnimatedSize(
+          duration: springMs,
+          curve: spring,
+          alignment: Alignment.topCenter,
+          child: chips.isEmpty
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                  child: Align(alignment: Alignment.centerLeft, child: Wrap(spacing: 6, runSpacing: 6, children: chips)),
+                ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _chip(IconData icon, String label, Color c) => Entrance(
+        offset: 6,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(color: c.withValues(alpha: .14), borderRadius: BorderRadius.circular(999)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 12, color: c),
+            const SizedBox(width: 4),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: c, fontWeight: FontWeight.w500)),
+          ]),
+        ),
+      );
+}
+
+Future<void> showQuickAddSheet(BuildContext context, Sel sel) {
+  return showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(ctx).bottom),
+      child: QuickAdd(sel: sel, autofocus: true),
+    ),
+  );
+}
