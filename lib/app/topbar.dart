@@ -169,3 +169,182 @@ class _BareState extends State<_Bare> {
     );
   }
 }
+
+class _Tab extends StatefulWidget {
+  const _Tab({
+    super.key,
+    required this.width,
+    required this.icon,
+    required this.label,
+    required this.on,
+    required this.canClose,
+    required this.onTap,
+    required this.onClose,
+  });
+  final double width;
+  final IconData icon;
+  final String label;
+  final bool on;
+  final bool canClose;
+  final VoidCallback onTap;
+  final VoidCallback onClose;
+  @override
+  State<_Tab> createState() => _TabState();
+}
+
+class _TabState extends State<_Tab> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) {
+    final on = widget.on;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        onTertiaryTapUp: widget.canClose ? (_) => widget.onClose() : null,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          width: widget.width,
+          height: 32,
+          margin: const EdgeInsets.only(right: 2),
+          padding: const EdgeInsets.only(left: 12, right: 4),
+          decoration: BoxDecoration(
+            color: on
+                ? const Color(0xFF222222)
+                : (_h
+                      ? Colors.white.withValues(alpha: .05)
+                      : Colors.transparent),
+            borderRadius: BorderRadius.circular(9),
+            border: on
+                ? Border.all(color: Colors.white.withValues(alpha: .07))
+                : null,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                widget.icon,
+                size: 14,
+                color: on ? Tq.of(context).accent : Colors.white54,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.fade,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: on ? FontWeight.w500 : FontWeight.w500,
+                    color: on ? Colors.white : Colors.white60,
+                  ),
+                ),
+              ),
+              if (widget.canClose)
+                AnimatedOpacity(
+                  opacity: on || _h ? 1 : 0,
+                  duration: const Duration(milliseconds: 120),
+                  child: _Bare(Ic.x, 'Cerrar', widget.onClose),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Win extends StatefulWidget {
+  const _Win(this.icon, this.onTap, {this.danger = false, this.small = false});
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool danger;
+  final bool small;
+  @override
+  State<_Win> createState() => _WinState();
+}
+
+class _WinState extends State<_Win> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: SizedBox(
+          width: 40,
+          height: kTopH,
+          child: Center(
+            child: Icon(
+              widget.icon,
+              size: widget.small ? 12 : 14,
+              color: _h ? Colors.white : Colors.white54,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class AutoTopBar extends StatefulWidget {
+  const AutoTopBar({super.key});
+  @override
+  State<AutoTopBar> createState() => _AutoTopBarState();
+}
+
+class _AutoTopBarState extends State<AutoTopBar> {
+  bool _shown = false;
+  Timer? _hide;
+
+  void _set(bool v) {
+    _hide?.cancel();
+    if (v) {
+      if (!_shown) setState(() => _shown = true);
+      return;
+    }
+    _hide = Timer(const Duration(milliseconds: 380), () {
+      if (mounted && _shown) setState(() => _shown = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _hide?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pinned = context.watch<AppState>().setting('topPinned', false);
+    final shown = _shown || pinned;
+    return MouseRegion(
+      opaque: false,
+      onEnter: (_) => _set(true),
+      onExit: (_) => _set(false),
+      child: AnimatedContainer(
+        duration: shown ? Mo.page : Mo.panel,
+        curve: Mo.settle,
+        height: shown ? kTopH : Sp.sm,
+        color: context.watch<AppState>().setting('frame', 'cards') == 'flat' && !Wallpaper.instance.active ? C.s3 : kBackdrop,
+        child: ClipRect(
+          child: OverflowBox(
+            alignment: Alignment.bottomCenter,
+            minHeight: kTopH,
+            maxHeight: kTopH,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 160),
+              child: shown ? const TopBar2(key: ValueKey('bar')) : const DragArea(key: ValueKey('drag'), child: SizedBox.expand()),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
