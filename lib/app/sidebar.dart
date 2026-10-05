@@ -1,0 +1,439 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../data/app_state.dart';
+import '../data/models.dart';
+import '../ui/glyph.dart';
+import '../ui/common.dart';
+import '../ui/focus/focus_view.dart';
+import '../ui/lists/list_dialogs.dart';
+import '../ui/search/command_palette.dart';
+import 'nav.dart';
+import 'shell.dart';
+import 'theme.dart';
+import 'icons.dart';
+
+const smartIcons = {
+  SmartList.inbox: Ic.inbox,
+  SmartList.today: Ic.sun,
+  SmartList.tomorrow: Ic.sunrise,
+  SmartList.week: Ic.calendarRange,
+  SmartList.all: Ic.squareCheck,
+  SmartList.notes: Ic.stickyNote,
+  SmartList.completed: Ic.circleCheck,
+  SmartList.wontDo: Ic.ban,
+  SmartList.trash: Ic.trash2,
+};
+
+const destIcons = {
+  Dest.home: (Ic.house, 'Inicio'),
+  Dest.today: (Ic.sun, 'Hoy'),
+  Dest.upcoming: (Ic.calendarRange, 'Próximos'),
+  Dest.calendar: (Ic.calendarDays, 'Calendario'),
+  Dest.tasks: (Ic.squareCheck, 'Tareas'),
+  Dest.habits: (Ic.flame, 'Hábitos'),
+  Dest.board: (Ic.board, 'Canvas'),
+  Dest.focus: (Ic.timer, 'Focus'),
+  Dest.matrix: (Ic.layoutGrid, 'Matriz'),
+  Dest.countdowns: (Ic.hourglass, 'Cuentas atrás'),
+  Dest.stats: (Ic.chartColumn, 'Resumen'),
+  Dest.settings: (Ic.settings, 'Ajustes'),
+  Dest.personalize: (Ic.palette, 'Personalizar'),
+  Dest.notes: (Ic.notebook, 'Bóveda'),
+  Dest.canvas: (Ic.pencilLine, 'Lienzo'),
+  Dest.study: (Ic.student, 'Estudios'),
+  Dest.files: (Ic.file, 'Archivos'),
+  Dest.ai: (Ic.sparkle, 'Asistente'),
+};
+
+class Essential {
+  const Essential(this.id, this.icon, this.label, this.dest, {this.sel});
+  final String id;
+  final IconData icon;
+  final String label;
+  final Dest dest;
+  final Sel? sel;
+}
+
+const allEssentials = [
+  Essential('today', Ic.sun, 'Hoy', Dest.today),
+  Essential('upcoming', Ic.calendarRange, 'Próximos', Dest.upcoming),
+  Essential('calendar', Ic.calendarDays, 'Calendario', Dest.calendar),
+  Essential('inbox', Ic.inbox, 'Bandeja', Dest.tasks, sel: Sel.smart(SmartList.inbox)),
+  Essential('habits', Ic.flame, 'Hábitos', Dest.habits),
+  Essential('focus', Ic.timer, 'Focus', Dest.focus),
+  Essential('all', Ic.squareCheck, 'Todas', Dest.tasks, sel: Sel.smart(SmartList.all)),
+  Essential('matrix', Ic.layoutGrid, 'Matriz', Dest.matrix),
+  Essential('countdowns', Ic.hourglass, 'Cuentas', Dest.countdowns),
+  Essential('stats', Ic.chartColumn, 'Resumen', Dest.stats),
+];
+
+List<Essential> get _essentials {
+  final ids = AppState.instance.setting<List>('essentials', const ['today', 'upcoming', 'calendar', 'inbox', 'habits', 'focus']).cast<String>();
+  return [for (final id in ids) ...allEssentials.where((e) => e.id == id)];
+}
+
+bool _isOn(Nav nav, Essential e) => nav.dest == e.dest && (e.sel == null || nav.sel == e.sel);
+
+void _go(Nav nav, Essential e) => e.sel != null ? nav.select(e.sel!) : nav.go(e.dest);
+
+int? _count(AppState s, Essential e) => !s.setting('sideCounts', true) ? null : switch (e.dest) {
+      Dest.today => s.countFor(const Sel.smart(SmartList.today)),
+      Dest.tasks => s.countFor(e.sel ?? const Sel.smart(SmartList.inbox)),
+      Dest.habits => s.habits.values.where((h) => !h.archived && h.scheduledOn(DateTime.now()) && !h.doneOn(DateTime.now())).length,
+      _ => null,
+    };
+
+class Sidebar extends StatefulWidget {
+  const Sidebar({super.key, this.onPicked});
+  final VoidCallback? onPicked;
+
+  @override
+  State<Sidebar> createState() => _SidebarState();
+}
+
+class _SidebarState extends State<Sidebar> {
+  final Set<String> _closed = {'views', 'archived'};
+
+  void _toggle(String k) => setState(() => _closed.contains(k) ? _closed.remove(k) : _closed.add(k));
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final nav = context.watch<Nav>();
+    final tq = Tq.of(context);
+    final lists = s.activeLists;
+    final spaces = <String>{for (final l in lists) if (l.folder != null) l.folder!}.toList()..sort();
+    final space = s.setting<String>('space', '');
+    final folders = <String?, List<TaskList>>{};
+    for (final l in lists) {
+      if (space.isNotEmpty && l.folder != space) continue;
+      folders.putIfAbsent(space.isNotEmpty ? null : l.folder, () => []).add(l);
+    }
+    final archived = s.lists.values.where((l) => l.archived).toList();
+    final tags = s.allTags.where((t) => !t.contains('/')).toList();
+
+    void pick(VoidCallback f) {
+      f();
+      widget.onPicked?.call();
+    }
+
+    Widget row({
+      IconData? icon,
+      String? emoji,
+      Widget? lead,
+      required String label,
+      required bool on,
+      required VoidCallback onTap,
+      int? count,
+      void Function(String id)? onDrop,
+      VoidCallback? onMenu,
+      bool dim = false,
+    }) {
+      final r = GestureDetector(
+        onSecondaryTap: onMenu,
+        onLongPress: onMenu,
+        child: Pressable(
+          scale: .98,
+          onTap: () => pick(onTap),
+          child: AnimatedContainer(
+            duration: springMs,
+            curve: spring,
+            margin: const EdgeInsets.symmetric(vertical: 1),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: on ? tq.chromeItem : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: on ? tq.chromeText.withValues(alpha: .08) : Colors.transparent),
+            ),
+            child: Row(children: [
+              SizedBox(
+                width: 20,
+                child: lead ??
+                    (emoji != null && emoji.isNotEmpty
+                        ? Glyph(emoji, size: 16, color: on ? tq.chromeText : tq.chromeMuted)
+                        : Icon(icon, size: 16, color: on ? tq.chromeText : tq.chromeMuted)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(label,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: Fs.sm,
+                      fontWeight: on ? FontWeight.w500 : FontWeight.w500,
+                      letterSpacing: -.1,
+                      color: dim ? tq.chromeMuted : tq.chromeText.withValues(alpha: on ? 1 : .86),
+                    )),
+              ),
+              if (count != null && count > 0)
+                Text('$count', style: TextStyle(fontFamily: 'GeistMono', color: tq.chromeMuted, fontSize: 11.5)),
+            ]),
+          ),
+        ),
+      );
+      if (onDrop == null) return r;
+      return DragTarget<String>(
+        onAcceptWithDetails: (d) => onDrop(d.data),
+        builder: (_, cand, __) => AnimatedScale(scale: cand.isNotEmpty ? 1.04 : 1, duration: springMs, curve: springBouncy, child: r),
+      );
+    }
+
+    Widget header(String title, String key, {VoidCallback? onAdd}) => Padding(
+          padding: const EdgeInsets.fromLTRB(10, 14, 2, 2),
+          child: Row(children: [
+            GestureDetector(
+              onTap: () => _toggle(key),
+              behavior: HitTestBehavior.opaque,
+              child: Row(children: [
+                Text(title, style: TextStyle(color: tq.chromeMuted, fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: .1)),
+                const SizedBox(width: 2),
+                AnimatedRotation(
+                  turns: _closed.contains(key) ? -.25 : 0,
+                  duration: springMs,
+                  curve: spring,
+                  child: Icon(Ic.mExpandMoreRounded, size: 14, color: tq.chromeMuted),
+                ),
+              ]),
+            ),
+            const Spacer(),
+            if (onAdd != null)
+              SizedBox(
+                width: 28,
+                height: 28,
+                child: IconButton(padding: EdgeInsets.zero, onPressed: onAdd, icon: Icon(Ic.plus, size: 15, color: tq.chromeMuted)),
+              ),
+          ]),
+        );
+
+    Widget collapsible(String key, List<Widget> children) => AnimatedSize(
+          duration: springMs,
+          curve: spring,
+          alignment: Alignment.topCenter,
+          child: _closed.contains(key) ? const SizedBox(width: double.infinity) : Column(children: children),
+        );
+
+    void dropToList(String? listId, String taskId) {
+      final t = s.tasks[taskId];
+      if (t == null) return;
+      haptic(true);
+      s.update(t, (t) {
+        t.listId = listId;
+        t.sectionId = null;
+      }, label: 'Mover a lista');
+    }
+
+    void dropToDay(int days, String id) {
+      final t = s.tasks[id];
+      if (t == null) return;
+      final d = dateOnly(DateTime.now()).add(Duration(days: days));
+      haptic(true);
+      s.update(t, (t) {
+        final old = t.due;
+        t.due = old != null && t.hasTime ? DateTime(d.year, d.month, d.day, old.hour, old.minute) : d;
+      }, label: 'Cambiar fecha');
+    }
+
+    final views = [SmartList.all, SmartList.tomorrow, SmartList.week, SmartList.notes, SmartList.completed, SmartList.wontDo, SmartList.trash]
+        .where((x) => !s.hiddenSmart.contains(x.name));
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tq.glass ? null : tq.chrome,
+        gradient: tq.glass && !tq.sysGlass
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Colors.black.withValues(alpha: .5), Colors.black.withValues(alpha: .34), Colors.black.withValues(alpha: .55)],
+              )
+            : null,
+      ),
+      child: SafeArea(
+        right: false,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          DragArea(
+            child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 10, 8),
+            child: Row(children: [
+              const WindowDots(),
+              _PillGroup(children: [
+                _PillIcon(icon: Ic.panelLeft, tip: 'Compactar', onTap: nav.wide ? nav.toggleSidebar : widget.onPicked),
+              ]),
+              const SizedBox(width: 6),
+              if (nav.wide)
+                _PillGroup(children: [
+                  _PillIcon(icon: Ic.chevronLeft, tip: 'Atrás', onTap: nav.canBack ? nav.back : null),
+                  _PillIcon(icon: Ic.chevronRight, tip: 'Adelante', onTap: nav.canForward ? nav.forward : null),
+                ]),
+              const Spacer(),
+              _PillGroup(children: [
+                _PillIcon(
+                  icon: Ic.squarePen,
+                  tip: 'Nueva tarea (N)',
+                  onTap: () {
+                    widget.onPicked?.call();
+                    if (nav.dest != Dest.today && nav.dest != Dest.tasks) nav.go(Dest.today);
+                    WidgetsBinding.instance.addPostFrameCallback((_) => nav.quickAddFocus.requestFocus());
+                  },
+                ),
+              ]),
+            ]),
+          ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Pressable(
+              scale: .99,
+              onTap: () {
+                widget.onPicked?.call();
+                showCommandPalette(context);
+              },
+              child: Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 11),
+                decoration: BoxDecoration(
+                  color: tq.chromeItem,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: tq.chromeText.withValues(alpha: .06)),
+                ),
+                child: Row(children: [
+                  Icon(Ic.search, size: 15, color: tq.chromeMuted),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('Buscar o crear…', style: TextStyle(color: tq.chromeMuted, fontSize: 13.5))),
+                  Text('Ctrl K', style: TextStyle(fontFamily: 'GeistMono', color: tq.chromeMuted, fontSize: 11)),
+                ]),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 2),
+            child: GridView.count(
+              crossAxisCount: s.setting('essCols', 3),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 6,
+              crossAxisSpacing: 6,
+              childAspectRatio: switch (s.setting('essCols', 3)) { 2 => 2.0, 4 => 1.0, _ => 1.32 },
+              children: [
+                for (final e in _essentials)
+                  _EssentialTile(
+                    e: e,
+                    on: _isOn(nav, e),
+                    count: _count(s, e),
+                    onTap: () => pick(() => _go(nav, e)),
+                    onDrop: e.dest == Dest.today
+                        ? (id) => dropToDay(0, id)
+                        : e.sel?.smart == SmartList.inbox
+                            ? (id) => dropToList(null, id)
+                            : null,
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: EdgeFade(
+              top: 10,
+              bottom: 36,
+              child: ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 24), children: [
+                header('Listas', 'lists', onAdd: () => newListDialog(context)),
+                collapsible('lists', [
+                  for (final entry in folders.entries) ...[
+                    if (entry.key != null)
+                      row(
+                        lead: Icon(_closed.contains('f:${entry.key}') ? Ic.folder : Ic.folderOpen, size: 16, color: tq.chromeMuted),
+                        label: entry.key!,
+                        on: false,
+                        onTap: () => _toggle('f:${entry.key}'),
+                      ),
+                    collapsible('f:${entry.key}', [
+                      for (final l in entry.value)
+                        Padding(
+                          padding: EdgeInsets.only(left: entry.key == null ? 0 : 12),
+                          child: row(
+                            emoji: l.emoji,
+                            lead: l.emoji.isEmpty
+                                ? Center(child: Container(width: 9, height: 9, decoration: BoxDecoration(color: l.colorValue, borderRadius: BorderRadius.circular(3))))
+                                : null,
+                            label: l.name,
+                            on: nav.dest == Dest.tasks && nav.sel == Sel.list(l.id),
+                            count: s.countFor(Sel.list(l.id)),
+                            onTap: () => nav.select(Sel.list(l.id)),
+                            onDrop: (id) => dropToList(l.id, id),
+                            onMenu: () => editListDialog(context, l),
+                          ),
+                        ),
+                    ]),
+                  ],
+                  row(icon: Ic.plus, label: 'Nueva lista', on: false, dim: true, onTap: () => newListDialog(context)),
+                ]),
+                header('Vistas', 'views'),
+                collapsible('views', [
+                  for (final sm in views)
+                    row(
+                      icon: smartIcons[sm],
+                      label: smartNames[sm]!,
+                      on: nav.dest == Dest.tasks && nav.sel == Sel.smart(sm),
+                      count: sm == SmartList.tomorrow || sm == SmartList.week || sm == SmartList.all ? s.countFor(Sel.smart(sm)) : null,
+                      onTap: () => nav.select(Sel.smart(sm)),
+                      onDrop: sm == SmartList.tomorrow
+                          ? (id) => dropToDay(1, id)
+                          : sm == SmartList.trash
+                              ? (id) {
+                                  final t = s.tasks[id];
+                                  if (t != null) s.trash([t]);
+                                }
+                              : null,
+                    ),
+                  for (final d in [Dest.matrix, Dest.countdowns, Dest.stats])
+                    row(icon: destIcons[d]!.$1, label: destIcons[d]!.$2, on: nav.dest == d, onTap: () => nav.go(d)),
+                  if (archived.isNotEmpty)
+                    row(icon: Ic.archive, label: 'Archivadas (${archived.length})', on: false, onTap: () => _toggle('archived')),
+                  collapsible('archived', [
+                    for (final l in archived)
+                      row(emoji: l.emoji, icon: Ic.list, label: l.name, on: nav.sel == Sel.list(l.id), onTap: () => nav.select(Sel.list(l.id))),
+                  ]),
+                ]),
+                if (tags.isNotEmpty) ...[
+                  header('Etiquetas', 'tags'),
+                  collapsible('tags', [
+                    for (final tag in tags)
+                      row(
+                        lead: Center(child: Container(width: 8, height: 8, decoration: BoxDecoration(color: tagColor(tag), shape: BoxShape.circle))),
+                        label: tag,
+                        on: nav.dest == Dest.tasks && nav.sel == Sel.tag(tag),
+                        count: s.countFor(Sel.tag(tag)),
+                        onTap: () => nav.select(Sel.tag(tag)),
+                        onMenu: () => _tagColor(context, tag),
+                      ),
+                  ]),
+                ],
+              ]),
+            ),
+          ),
+          if (spaces.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 2),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  _Space(label: 'Todo', on: space.isEmpty, onTap: () => s.setSetting('space', '')),
+                  for (final sp in spaces) _Space(label: sp, on: space == sp, onTap: () => s.setSetting('space', sp)),
+                ]),
+              ),
+            ),
+          _Footer(onPicked: widget.onPicked),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _tagColor(BuildContext context, String tag) async {
+    final r = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Color de #$tag'),
+        content: ColorDots(value: tagColor(tag).toARGB32(), colors: tagPalette, onChanged: (c) => Navigator.pop(ctx, c)),
+      ),
+    );
+    if (r != null) AppState.instance.setSetting('tagColor:${tag.toLowerCase()}', r);
+  }
+}
