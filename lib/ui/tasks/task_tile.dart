@@ -1,0 +1,440 @@
+import 'dart:math';
+import 'package:flutter/material.dart';
+
+import '../../app/nav.dart';
+import '../../app/theme.dart';
+import '../../data/app_state.dart';
+import '../../data/models.dart';
+import '../common.dart';
+import '../dust.dart';
+import 'task_actions.dart';
+import 'task_detail.dart';
+import '../../app/icons.dart';
+import '../glyph.dart';
+import '../kit.dart';
+import '../focus/focus_view.dart';
+
+class TagPill extends StatelessWidget {
+  const TagPill(this.tag, {super.key, this.onTap});
+  final String tag;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tq = Tq.of(context);
+    final c = tagColor(tag);
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 20,
+        constraints: const BoxConstraints(maxWidth: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 7),
+        decoration: BoxDecoration(color: C.hover, borderRadius: BorderRadius.circular(R.xs), border: Border.all(color: C.line)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 6, height: 6, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+          const SizedBox(width: 5),
+          Flexible(child: Text(tag, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, height: 1, fontWeight: FontWeight.w500, color: tq.dark ? C.text2 : tq.text))),
+        ]),
+      ),
+    );
+  }
+}
+
+class MetaPill extends StatelessWidget {
+  const MetaPill({super.key, this.icon, this.emoji, required this.text, this.color, this.bg});
+  final IconData? icon;
+  final String? emoji;
+  final String text;
+  final Color? color;
+  final Color? bg;
+
+  @override
+  Widget build(BuildContext context) {
+    final tq = Tq.of(context);
+    final c = color ?? tq.muted;
+    return Container(
+      height: 20,
+      padding: const EdgeInsets.symmetric(horizontal: 7),
+      decoration: BoxDecoration(
+        color: bg ?? C.hover,
+        borderRadius: BorderRadius.circular(R.xs),
+        border: Border.all(color: C.line),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[Icon(icon, size: 12, color: c), const SizedBox(width: 4)],
+        Text(text, style: TextStyle(fontSize: 11.5, height: 1, fontWeight: FontWeight.w500, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
+      ]),
+    );
+  }
+}
+
+String? leftLabel(Task t, DateTime now) {
+  if (t.due == null || !t.isOpen) return null;
+  final target = t.hasTime ? t.due! : DateTime(t.due!.year, t.due!.month, t.due!.day, 23, 59);
+  final d = target.difference(now);
+  if (d.isNegative) return null;
+  if (d.inMinutes < 60) return 'en ${max(1, d.inMinutes)} min';
+  if (d.inHours < 24) return 'en ${d.inHours} h';
+  final days = dateOnly(t.due!).difference(dateOnly(now)).inDays;
+  if (days > 30) return null;
+  return 'en $days d';
+}
+
+List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool showDate = true, bool todayLabel = true}) {
+  final s = AppState.instance;
+  final tq = Tq.of(context);
+  final now = DateTime.now();
+  final out = <Widget>[];
+  if (t.recurrence != null) out.add(Icon(Ic.repeat, size: 12, color: tq.muted));
+  if (t.due != null && (showDate || t.hasTime)) {
+    final today = dateOnly(now);
+    final d = dateOnly(t.due!);
+    final diff = d.difference(today).inDays;
+    final hot = t.isOverdue(now) || diff == 0;
+    String day;
+    if (diff == 0) {
+      day = '';
+    } else if (diff == 1) {
+      day = 'Mañana';
+    } else if (diff == -1) {
+      day = 'Ayer';
+    } else {
+      day = fmtShortDay(t.due!, now);
+    }
+    if (!showDate) day = '';
+    out.add(Row(mainAxisSize: MainAxisSize.min, children: [
+      if (day.isNotEmpty) Text(day, style: TextStyle(fontSize: 12, color: t.isOverdue(now) && !t.hasTime ? C.red : tq.muted)),
+      if (day.isNotEmpty && t.hasTime) const SizedBox(width: 5),
+      if (t.hasTime)
+        Text(fmtTime(t.due!),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: hot && t.isOpen ? C.red : C.muted, fontFeatures: const [FontFeature.tabularFigures()])),
+      if (showDate && todayLabel && day.isEmpty && !t.hasTime) const Text('Hoy', style: TextStyle(fontSize: 12, color: C.amber, fontWeight: FontWeight.w500)),
+    ]));
+  }
+  final left = leftLabel(t, now);
+  if (left != null && !(t.due != null && dateOnly(t.due!) == dateOnly(now) && !t.hasTime)) out.add(MetaPill(text: left));
+  if (t.duration != null) out.add(MetaPill(icon: Ic.clock, text: t.duration! >= 60 ? '${t.duration! ~/ 60} h${t.duration! % 60 > 0 ? ' ${t.duration! % 60}' : ''}' : '${t.duration} min'));
+  if (s.isBlocked(t)) out.add(MetaPill(icon: Ic.lock, text: 'Bloqueada'));
+  final subs = s.subtasksOf(t.id);
+  if (t.checklist.isNotEmpty) {
+    out.add(MetaPill(icon: Ic.listChecks, text: '${t.checklist.where((c) => c.done).length}/${t.checklist.length}'));
+  }
+  if (subs.isNotEmpty) out.add(MetaPill(icon: Ic.gitBranch, text: '${subs.where((c) => c.isDone).length}/${subs.length}'));
+  if (t.focusMinutes > 0) out.add(MetaPill(icon: Ic.hourglass, text: '${t.focusMinutes} min'));
+  if (t.notes.isNotEmpty) out.add(Icon(Ic.alignLeft, size: 12, color: tq.muted));
+  if (t.reminders.isNotEmpty && t.due != null && t.isOpen) out.add(Icon(Ic.bell, size: 12, color: tq.muted));
+  if (t.attachments.isNotEmpty) out.add(MetaPill(icon: Ic.paperclip, text: '${t.attachments.length}'));
+  if (t.comments.isNotEmpty) out.add(MetaPill(icon: Ic.chatText, text: '${t.comments.length}'));
+  if (t.start != null && t.due != null && dateOnly(t.start!) != dateOnly(t.due!)) {
+    out.add(MetaPill(icon: Ic.calendarPlus, text: '${t.start!.day}/${t.start!.month} - ${t.due!.day}/${t.due!.month}'));
+  }
+  final list = s.listOf(t);
+  if (showList && list != null) out.add(_ListPill(icon: list.emoji.isEmpty ? Ic.list : glyphs[glyphKey(list.emoji)]!, name: list.name, color: list.colorValue));
+  for (final tag in t.tags.take(3)) {
+    out.add(TagPill(tag));
+  }
+  return out;
+}
+
+class TaskTile extends StatefulWidget {
+  const TaskTile({
+    super.key,
+    required this.task,
+    this.depth = 0,
+    this.showList = true,
+    this.showDate = true,
+    this.todayLabel = true,
+    this.dense = false,
+    this.draggable = false,
+    this.card = false,
+  });
+
+  final Task task;
+  final int depth;
+  final bool showList;
+  final bool showDate;
+  final bool todayLabel;
+  final bool dense;
+  final bool draggable;
+  final bool card;
+
+  @override
+  State<TaskTile> createState() => _TaskTileState();
+}
+
+class _TaskTileState extends State<TaskTile> {
+  bool _pending = false;
+  bool _expanded = true;
+  bool _hover = false;
+  final _dustKey = GlobalKey();
+
+  Task get t => widget.task;
+
+  @override
+  void initState() {
+    super.initState();
+    registerDust(widget.task.id, _dustKey);
+  }
+
+  @override
+  void didUpdateWidget(TaskTile old) {
+    super.didUpdateWidget(old);
+    if (old.task.id != widget.task.id) {
+      unregisterDust(old.task.id, _dustKey);
+      registerDust(widget.task.id, _dustKey);
+    }
+  }
+
+  @override
+  void dispose() {
+    unregisterDust(widget.task.id, _dustKey);
+    super.dispose();
+  }
+
+  void _check() {
+    final s = AppState.instance;
+    if (t.inTrash) return;
+    if (t.status != TaskStatus.open) {
+      s.toggle(t);
+      return;
+    }
+    setState(() => _pending = true);
+    Future.delayed(Duration(milliseconds: s.reduceMotion ? 0 : 480), () {
+      if (!mounted) {
+        s.complete(t);
+        return;
+      }
+      setState(() => _pending = false);
+      s.complete(t);
+      if (context.mounted) {
+        toast(context, t.recurrence != null && t.due != null ? 'Hecha. Siguiente: ${fmtDue(t, DateTime.now())}' : 'Tarea completada', undo: true);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tq = Tq.of(context);
+    final s = AppState.instance;
+    final nav = Nav.instance;
+    final done = t.status != TaskStatus.open || _pending;
+    final ring = t.priority == Priority.none ? C.dim : priorityColor(t.priority, tq.muted);
+    final subs = s.subtasksOf(t.id);
+    final selected = nav.selected.contains(t.id);
+    final isOpenInPanel = nav.wide && nav.openTask == t.id;
+    final progress = t.isOpen &&
+        (t.started || t.focusMinutes > 0 || subs.any((x) => x.isDone) || t.checklist.any((c) => c.done));
+    final meta = taskMeta(context, t, showList: widget.showList, showDate: widget.showDate, todayLabel: widget.todayLabel);
+
+    final body = RepaintBoundary(key: _dustKey, child: MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: AnimatedContainer(
+        duration: Mo.fast,
+        margin: EdgeInsets.only(left: widget.depth * 26.0, bottom: widget.card ? 8 : 2),
+        decoration: BoxDecoration(
+          color: selected || isOpenInPanel
+              ? C.active
+              : widget.card
+                  ? (_hover ? C.s6 : C.s4)
+                  : (_hover ? C.hover : Colors.transparent),
+          borderRadius: BorderRadius.circular(R.sm),
+          border: Border.all(color: widget.card ? C.line : Colors.transparent),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(R.sm),
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: Colors.transparent,
+            hoverColor: Colors.transparent,
+            focusColor: Colors.transparent,
+            onTap: () => nav.selecting ? nav.toggleSelected(t.id) : openTask(context, t),
+            onLongPress: () {
+              haptic(true);
+              nav.toggleSelected(t.id);
+            },
+            onSecondaryTapUp: (d) => showTaskMenu(context, t, d.globalPosition),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(4, widget.dense ? 1 : 3, 10, widget.dense ? 1 : 3),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (nav.selecting)
+                  SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: Center(
+                      child: AnimatedContainer(
+                      duration: Mo.fast,
+                      curve: Mo.ease,
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: selected ? tq.accent : Colors.transparent,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: selected ? tq.accent : C.dim, width: 1.5),
+                      ),
+                      child: selected ? Icon(Ic.mCheck, size: 12, color: onAccent(tq.accent)) : null,
+                    ),
+                    ),
+                  )
+                else if (t.isNote)
+                  SizedBox(width: 34, height: 34, child: Center(child: Icon(Ic.stickyNote, size: 16, color: tq.muted)))
+                else
+                  CheckBurst(checked: done, wontDo: t.status == TaskStatus.wontDo, color: ring, half: progress, onTap: _check, size: 16, square: false),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      AnimatedDefaultTextStyle(
+                        duration: Mo.base,
+                        style: TextStyle(
+                          fontFamily: appFont,
+                          fontSize: 14,
+                          height: 1.3,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: -.1,
+                          color: done ? C.faint : tq.text,
+                          decoration: done ? TextDecoration.lineThrough : TextDecoration.none,
+                          decorationColor: C.faint,
+                          decorationThickness: 1.2,
+                        ),
+                        child: Row(children: [
+                          if (t.pinned) const Padding(padding: EdgeInsets.only(right: 5), child: Icon(IcF.pin, size: 12, color: C.amber)),
+                          Flexible(child: Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                        ]),
+                      ),
+                      if (meta.isNotEmpty && !done && s.showDetails)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, bottom: 2),
+                          child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: meta),
+                        ),
+                      SizedBox(height: meta.isNotEmpty && !done && s.showDetails ? 4 : 8),
+                    ]),
+                  ),
+                ),
+                if (subs.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Hover(
+                      onTap: () => setState(() => _expanded = !_expanded),
+                      builder: (h) => SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: AnimatedRotation(
+                            turns: _expanded ? 0 : -.25,
+                            duration: Mo.base,
+                            curve: Mo.ease,
+                            child: Icon(Ic.mExpandMoreRounded, size: 18, color: h ? C.text : C.faint)),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    ));
+
+    Future<void> trash() async {
+      final messenger = ScaffoldMessenger.of(context);
+      await dissolve(context, [t]);
+      messenger.hideCurrentSnackBar();
+      if (context.mounted) toast(context, 'Movida a la papelera', undo: true);
+    }
+
+    Widget tile = t.inTrash
+        ? body
+        : Nav.instance.wide
+            ? _HoverActions(
+                actions: [
+                  (Ic.timer, 'Empezar Focus', () {
+                    FocusController.instance.setTask(t.id);
+                    FocusController.instance.start();
+                  }),
+                  (Ic.trash2, 'A la papelera', trash),
+                ],
+                child: body,
+              )
+            : ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Dismissible(
+            key: ValueKey('d-${t.id}'),
+            background: _SwipeBg(color: C.green, icon: Ic.mCheckRounded, left: true),
+            secondaryBackground: _SwipeBg(color: C.red, icon: Ic.trash2, left: false),
+            dismissThresholds: const {DismissDirection.startToEnd: .3, DismissDirection.endToStart: .4},
+            confirmDismiss: (dir) async {
+              haptic(true);
+              if (dir == DismissDirection.startToEnd) {
+                _check();
+                return false;
+              }
+              await trash();
+              return false;
+            },
+            child: body,
+          ),
+        );
+
+    if (widget.draggable && !t.inTrash) {
+      final inner = tile;
+      tile = DragTarget<String>(
+        onWillAcceptWithDetails: (d) => d.data != t.id && s.tasks[d.data]?.parentId == t.parentId,
+        onAcceptWithDetails: (d) {
+          final moved = s.tasks[d.data];
+          if (moved == null) return;
+          haptic(true);
+          final siblings = s.tasks.values
+              .where((x) => x.parentId == t.parentId && x.listId == t.listId && x.deletedAt == null && x.isOpen)
+              .toList()
+            ..sort((a, b) => a.order.compareTo(b.order));
+          if (moved.listId != t.listId || moved.sectionId != t.sectionId) {
+            s.update(moved, (m) {
+              m.listId = t.listId;
+              m.sectionId = t.sectionId;
+            }, label: 'Mover tarea');
+          }
+          s.moveBefore(moved, t, siblings);
+          if (s.sortBy != SortBy.manual) {
+            s.setSetting('sortBy', SortBy.manual.index);
+            toast(context, 'Orden cambiado a manual');
+          }
+        },
+        builder: (ctx, cand, _) => Column(mainAxisSize: MainAxisSize.min, children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            height: cand.isNotEmpty ? 3 : 0,
+            margin: EdgeInsets.only(left: widget.depth * 26.0 + 8, right: 8, bottom: cand.isNotEmpty ? 3 : 0),
+            decoration: BoxDecoration(color: tq.accent, borderRadius: BorderRadius.circular(2)),
+          ),
+          inner,
+        ]),
+      );
+    }
+
+    if (widget.draggable) {
+      tile = LongPressDraggable<String>(
+        data: t.id,
+        delay: const Duration(milliseconds: 220),
+        onDragStarted: () => haptic(true),
+        feedback: _DragFeedback(child: SizedBox(width: 300, child: Container(decoration: BoxDecoration(color: tq.bg, borderRadius: BorderRadius.circular(14)), child: body))),
+        childWhenDragging: Opacity(opacity: .3, child: body),
+        child: tile,
+      );
+    }
+
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      tile,
+      AnimatedSize(
+        duration: springMs,
+        curve: spring,
+        alignment: Alignment.topCenter,
+        child: subs.isEmpty || !_expanded
+            ? const SizedBox(width: double.infinity)
+            : Column(children: [
+                for (final sub in subs)
+                  if (sub.isOpen || s.showCompleted) TaskTile(key: ValueKey(sub.id), task: sub, depth: widget.depth + 1, showList: false, dense: true),
+              ]),
+      ),
+    ]);
+  }
+}
