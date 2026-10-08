@@ -197,3 +197,166 @@ class _NotesEditorState extends State<NotesEditor> {
     ]);
   }
 }
+
+class AttachmentsSection extends StatelessWidget {
+  const AttachmentsSection({super.key, required this.task});
+  final Task task;
+
+  Future<void> _add(BuildContext context) async {
+    final r = await FilePicker.platform.pickFiles(withData: true, allowMultiple: true);
+    if (r == null) return;
+    for (final f in r.files) {
+      final b = f.bytes;
+      if (b == null) continue;
+      if (b.length > 25 * 1024 * 1024) {
+        if (context.mounted) toast(context, '${f.name} pesa más de 25 MB');
+        continue;
+      }
+      AppState.instance.attach(task, f.name, b);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final tq = Tq.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SectionHeader(
+        title: 'Adjuntos',
+        count: task.attachments.isEmpty ? null : task.attachments.length,
+        trailing: Btn('Añadir', icon: Ic.plus, ghost: true, dense: true, onTap: () => _add(context)),
+      ),
+      if (task.attachments.any((a) => a.isImage))
+        SizedBox(
+          height: 96,
+          child: ListView(scrollDirection: Axis.horizontal, children: [
+            for (final a in task.attachments.where((a) => a.isImage))
+              if (s.fileBytes(a.id) != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: GestureDetector(
+                    onTap: () => openBytes(context, a.name, s.fileBytes(a.id)!),
+                    child: ClipRRect(borderRadius: BorderRadius.circular(R.md), child: Image.memory(s.fileBytes(a.id)!, height: 96, fit: BoxFit.cover)),
+                  ),
+                ),
+          ]),
+        ),
+      for (final a in task.attachments)
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(a.isImage ? Ic.imagePlus : (a.ext == 'pdf' ? Ic.pdf : Ic.file), size: 18, color: tq.muted),
+          title: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text('${fmtSize(a.size)} · ${DateFormat('d MMM', 'es').format(a.added)}', style: TextStyle(color: tq.muted, fontSize: 12)),
+          onTap: () {
+            final b = s.fileBytes(a.id);
+            if (b == null) {
+              toast(context, 'El archivo ya no está disponible');
+            } else {
+              openBytes(context, a.name, b);
+            }
+          },
+          trailing: PopupMenuButton<String>(
+            onSelected: (v) async {
+              if (v == 'save') {
+                final b = s.fileBytes(a.id);
+                if (b != null) await FilePicker.platform.saveFile(fileName: a.name, bytes: b);
+              }
+              if (v == 'remove') s.detach(task, a);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'save', child: Text('Guardar como…')),
+              PopupMenuItem(value: 'remove', child: Text('Quitar')),
+            ],
+          ),
+        ),
+    ]);
+  }
+}
+
+class CommentsSection extends StatefulWidget {
+  const CommentsSection({super.key, required this.task});
+  final Task task;
+
+  @override
+  State<CommentsSection> createState() => _CommentsSectionState();
+}
+
+class _CommentsSectionState extends State<CommentsSection> {
+  final _c = TextEditingController();
+  bool _history = false;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    AppState.instance.addComment(widget.task, _c.text);
+    _c.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tq = Tq.of(context);
+    final t = widget.task;
+    final fmt = DateFormat('d MMM, HH:mm', 'es');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SectionHeader(
+        title: _history ? 'Historial' : 'Comentarios',
+        count: _history ? (t.history.isEmpty ? null : t.history.length) : (t.comments.isEmpty ? null : t.comments.length),
+        trailing: TextButton(onPressed: () => setState(() => _history = !_history), child: Text(_history ? 'Comentarios' : 'Historial')),
+      ),
+      if (_history)
+        for (final e in t.history.reversed)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(children: [
+              Icon(Ic.dot, size: 14, color: tq.muted),
+              const SizedBox(width: 6),
+              Expanded(child: Text(e.text, style: const TextStyle(fontSize: 13))),
+              Text(fmt.format(e.at), style: TextStyle(color: tq.muted, fontSize: 12)),
+            ]),
+          )
+      else ...[
+        for (final c in t.comments)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(fmt.format(c.at), style: TextStyle(color: tq.muted, fontSize: Fs.xs)),
+                  const SizedBox(height: 2),
+                  SelectableText(c.text),
+                ]),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Borrar',
+                icon: Icon(Ic.mClose, size: 14, color: tq.muted),
+                onPressed: () => AppState.instance.deleteComment(t, c.id),
+              ),
+            ]),
+          ),
+        TextField(
+          controller: _c,
+          minLines: 1,
+          maxLines: 4,
+          textInputAction: TextInputAction.send,
+          decoration: InputDecoration(
+            hintText: 'Escribe un comentario',
+            isDense: true,
+            suffixIcon: IconButton(icon: const Icon(Ic.send, size: 16), onPressed: _send),
+          ),
+          onSubmitted: (_) => _send(),
+        ),
+      ],
+    ]);
+  }
+}
+
+void copyTaskLink(BuildContext context, Task t) {
+  Clipboard.setData(ClipboardData(text: '[${t.title}](${taskLink(t)})'));
+  toast(context, 'Enlace copiado');
+}
