@@ -1,0 +1,392 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import '../../app/nav.dart';
+import '../../app/theme.dart';
+import '../../data/app_state.dart';
+import '../../data/models.dart';
+import '../../logic/nlp.dart';
+import '../../logic/recurrence.dart';
+import '../common.dart';
+import '../kit.dart';
+import 'due_picker.dart';
+import 'task_actions.dart';
+import 'task_extras.dart';
+import 'task_tile.dart';
+import '../../app/icons.dart';
+
+void openTask(BuildContext context, Task t) {
+  final nav = Nav.instance;
+  if (nav.wide) {
+    nav.open(nav.openTask == t.id ? null : t.id);
+    return;
+  }
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => TaskDetailPage(id: t.id)));
+}
+
+class TaskDetailPage extends StatelessWidget {
+  const TaskDetailPage({super.key, required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Tq.of(context).bg,
+      body: SafeArea(child: TaskDetail(id: id, onClose: () => Navigator.of(context).maybePop())),
+    );
+  }
+}
+
+class TaskDetail extends StatefulWidget {
+  const TaskDetail({super.key, required this.id, required this.onClose});
+  final String id;
+  final VoidCallback onClose;
+
+  @override
+  State<TaskDetail> createState() => _TaskDetailState();
+}
+
+class _TaskDetailState extends State<TaskDetail> {
+  late final _title = TextEditingController();
+  late final _notes = TextEditingController();
+  final _newCheck = TextEditingController();
+  final _newSub = TextEditingController();
+  String? _loaded;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _notes.dispose();
+    _titleFocus.dispose();
+    _newCheck.dispose();
+    _newSub.dispose();
+    super.dispose();
+  }
+
+  void _sync(Task t) {
+    if (_loaded == t.id) {
+      if (_title.text != t.title && !_titleFocus.hasFocus) _title.text = t.title;
+      if (_notes.text != t.notes && !_notesFocused) _notes.text = t.notes;
+      return;
+    }
+    _loaded = t.id;
+    _title.text = t.title;
+    _notes.text = t.notes;
+  }
+
+  final _titleFocus = FocusNode();
+  bool get _notesFocused => FocusManager.instance.primaryFocus?.context?.widget is EditableText &&
+      (FocusManager.instance.primaryFocus!.context!.widget as EditableText).controller == _notes;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final task = s.tasks[widget.id];
+    final tq = Tq.of(context);
+    if (task == null) {
+      return const EmptyState(icon: Ic.squareDashed, title: 'Esta tarea ya no existe');
+    }
+    _sync(task);
+    final now = DateTime.now();
+    final color = s.colorOf(task);
+    final subs = s.subtasksOf(task.id);
+    final list = s.listOf(task);
+    final parent = task.parentId == null ? null : s.tasks[task.parentId];
+
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(Sp.md, Sp.sm, Sp.md, 0),
+        child: Row(children: [
+          IconBtn(Ic.mCloseRounded, onTap: widget.onClose, tip: 'Cerrar'),
+          const SizedBox(width: Sp.xs),
+          if (!task.isNote)
+            CheckBurst(
+              checked: task.status != TaskStatus.open,
+              wontDo: task.status == TaskStatus.wontDo,
+              color: task.priority == Priority.none ? color : priorityColor(task.priority, tq.muted),
+              onTap: () => s.toggle(task),
+            ),
+          const Spacer(),
+          IconBtn(
+            task.priority == Priority.none ? Ic.flag : IcF.flag,
+            tip: 'Prioridad',
+            color: task.priority == Priority.none ? null : priorityColor(task.priority, tq.muted),
+            onTap: () async {
+              final box = context.findRenderObject() as RenderBox?;
+              final p = await pickPriority(context, box?.localToGlobal(Offset(box.size.width - 120, 50)), task.priority);
+              if (p != null) s.update(task, (t) => t.priority = p);
+            },
+          ),
+          Builder(
+            builder: (bctx) => IconBtn(
+              Ic.ellipsis,
+              tip: 'Más',
+              onTap: () {
+                final box = bctx.findRenderObject() as RenderBox;
+                showTaskMenu(context, task, box.localToGlobal(Offset(0, box.size.height)));
+              },
+            ),
+          ),
+        ]),
+      ),
+      Expanded(
+        child: ListView(padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xs, Sp.xl, Sp.x3), children: [
+          if (parent != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => openTask(context, parent),
+                icon: const Icon(Ic.cornerLeftUp, size: 14),
+                label: Text(parent.title, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+          TextField(
+            controller: _title,
+            focusNode: _titleFocus,
+            maxLines: null,
+            style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, letterSpacing: -.5, height: 1.2, color: C.text),
+            decoration: const InputDecoration(
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              hintText: 'Título',
+              hintStyle: TextStyle(color: C.dim),
+              contentPadding: EdgeInsets.symmetric(vertical: Sp.sm),
+            ),
+            onChanged: (v) => s.update(task, (t) => t.title = v),
+          ),
+          const SizedBox(height: Sp.md),
+          _Prop(
+            icon: Ic.calendar,
+            label: 'Fecha',
+            value: task.due == null ? null : fmtDue(task, now),
+            valueColor: task.isOverdue(now) ? C.red : null,
+            empty: 'Sin fecha',
+            onTap: () async {
+              final d = await pickDue(context, due: task.due, hasTime: task.hasTime, recurrence: task.recurrence, duration: task.duration);
+              if (d != null) {
+                s.update(task, (t) {
+                  t.due = d.due;
+                  t.hasTime = d.hasTime;
+                  t.recurrence = d.recurrence;
+                  t.duration = d.duration;
+                });
+              }
+            },
+          ),
+          if (task.recurrence != null)
+            _Prop(icon: Ic.repeat, label: 'Repetir', value: describeRecurrence(task.recurrence!), onTap: () async {
+              final r = await pickRecurrence(context, task.recurrence, task.due ?? now);
+              if (r != null) s.update(task, (t) => t.recurrence = r.freq == null ? null : r.value);
+            }),
+          _Prop(
+            icon: Ic.list,
+            label: 'Lista',
+            value: list?.name ?? 'Bandeja de entrada',
+            dot: list?.colorValue.toARGB32(),
+            onTap: () async {
+              final l = await pickList(context, current: task.listId);
+              if (l != null) {
+                s.update(task, (t) {
+                  t.listId = l.isEmpty ? null : l;
+                  t.sectionId = null;
+                });
+              }
+            },
+          ),
+          if (list != null && list.sections.isNotEmpty)
+            Builder(
+              builder: (bctx) => _Prop(
+                icon: Ic.columns3,
+                label: 'Sección',
+                value: list.sections.where((x) => x.id == task.sectionId).firstOrNull?.name,
+                empty: 'Sin sección',
+                onTap: () async {
+                  final box = bctx.findRenderObject() as RenderBox;
+                  final r = await menuAt<String>(bctx, box.localToGlobal(Offset(112, box.size.height)), [
+                    MenuOpt('', 'Sin sección', icon: task.sectionId == null ? Ic.check : null),
+                    for (final sec in list.sections) MenuOpt(sec.id, sec.name, icon: task.sectionId == sec.id ? Ic.check : null),
+                  ]);
+                  if (r != null) s.update(task, (t) => t.sectionId = r.isEmpty ? null : r);
+                },
+              ),
+            ),
+          _Prop(
+            icon: Ic.tag,
+            label: 'Etiquetas',
+            empty: 'Añadir etiqueta',
+            onTap: () => _addTag(context, task),
+            child: task.tags.isEmpty
+                ? null
+                : Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final tag in task.tags)
+                      Pill(icon: Ic.hash, label: tag, color: tagColor(tag), selected: true, onTap: () => s.update(task, (t) => t.tags = [...t.tags]..remove(tag))),
+                  ]),
+          ),
+          Builder(
+            builder: (bctx) => _Prop(
+              icon: Ic.hourglass,
+              label: 'Estimación',
+              value: task.estimate > 0 ? '${task.focusMinutes} / ${task.estimate * 25} min' : null,
+              empty: 'Sin estimar',
+              onTap: () async {
+                final box = bctx.findRenderObject() as RenderBox;
+                final r = await menuAt<int>(bctx, box.localToGlobal(Offset(112, box.size.height)), [
+                  for (var i = 0; i <= 8; i++) MenuOpt(i, i == 0 ? 'Sin estimación' : '$i pomodoros · ${i * 25} min', icon: task.estimate == i ? Ic.check : null),
+                ]);
+                if (r != null) s.update(task, (t) => t.estimate = r);
+              },
+            ),
+          ),
+          Builder(builder: (_) {
+            final extras = taskExtraPills(context, task);
+            if (extras.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: Sp.sm),
+              child: Wrap(spacing: 6, runSpacing: 6, children: extras),
+            );
+          }),
+          if (s.isBlocked(task))
+            Padding(
+              padding: const EdgeInsets.only(top: Sp.md),
+              child: Row(children: [
+                const Icon(Ic.lock, size: 14, color: C.amber),
+                const SizedBox(width: Sp.sm),
+                Expanded(
+                    child: Text('Espera a: ${task.dependsOn.map((d) => s.tasks[d]?.title).whereType<String>().join(', ')}',
+                        maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: Fs.sm))),
+              ]),
+            ),
+          const SizedBox(height: Sp.lg),
+          NotesEditor(key: ValueKey('notes-${task.id}'), task: task, controller: _notes),
+          const SizedBox(height: 18),
+          SectionHeader(
+            title: 'Checklist',
+            count: task.checklist.isEmpty ? null : task.checklist.length,
+            trailing: task.checklist.isEmpty
+                ? null
+                : Btn('Pasar a subtareas', ghost: true, dense: true, onTap: () => s.checklistToSubtasks(task)),
+          ),
+          if (task.checklist.isNotEmpty)
+            ReorderableListView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false,
+              onReorder: (a, b) => s.update(task, (t) {
+                if (b > a) b--;
+                final item = t.checklist.removeAt(a);
+                t.checklist.insert(b, item);
+              }),
+              children: [
+                for (var i = 0; i < task.checklist.length; i++)
+                  _CheckRow(key: ValueKey(task.checklist[i].id), task: task, item: task.checklist[i], index: i, color: color),
+              ],
+            ),
+          TextField(
+            controller: _newCheck,
+            style: const TextStyle(fontSize: Fs.md, color: C.text),
+            decoration: _addField('Añadir elemento'),
+            onSubmitted: (v) {
+              if (v.trim().isEmpty) return;
+              s.update(task, (t) => t.checklist.add(ChecklistItem(id: newId(), title: v.trim())));
+              _newCheck.clear();
+            },
+          ),
+          const SizedBox(height: 10),
+          SectionHeader(
+            title: 'Subtareas',
+            count: subs.isEmpty ? null : subs.length,
+            trailing: subs.isEmpty ? null : Btn('Pasar a checklist', ghost: true, dense: true, onTap: () => s.subtasksToChecklist(task)),
+          ),
+          for (final sub in subs) TaskTile(key: ValueKey(sub.id), task: sub, showList: false, dense: true),
+          TextField(
+            controller: _newSub,
+            style: const TextStyle(fontSize: Fs.md, color: C.text),
+            decoration: _addField('Añadir subtarea'),
+            onSubmitted: (v) {
+              if (v.trim().isEmpty) return;
+              s.addParsed(parseQuick(v.trim(), DateTime.now(), listNames: [for (final l in s.activeLists) l.name]), parentId: task.id);
+              _newSub.clear();
+            },
+          ),
+          const SizedBox(height: 10),
+          SectionHeader(
+            title: 'Depende de',
+            trailing: Btn('Añadir', icon: Ic.plus, ghost: true, dense: true, onTap: () => _addDependency(context, task)),
+          ),
+          for (final d in task.dependsOn)
+            if (s.tasks[d] != null)
+              SizedBox(
+                height: 36,
+                child: Row(children: [
+                  Icon(s.tasks[d]!.isOpen ? Ic.lock : Ic.lockOpen, size: 15, color: C.faint),
+                  const SizedBox(width: Sp.sm + 2),
+                  Expanded(
+                    child: Text(s.tasks[d]!.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: Fs.md,
+                            color: s.tasks[d]!.isOpen ? C.text2 : C.faint,
+                            decoration: s.tasks[d]!.isOpen ? null : TextDecoration.lineThrough,
+                            decorationColor: C.faint)),
+                  ),
+                  IconBtn(Ic.mClose, size: 28, iconSize: 14, tip: 'Quitar', onTap: () => s.update(task, (t) => t.dependsOn = [...t.dependsOn]..remove(d))),
+                ]),
+              ),
+          const SizedBox(height: 10),
+          AttachmentsSection(task: task),
+          const SizedBox(height: 10),
+          CommentsSection(key: ValueKey('c-${task.id}'), task: task),
+          const SizedBox(height: Sp.xl),
+          Text(
+            'Creada ${DateFormat('d MMM y, HH:mm', 'es').format(task.createdAt)} · Editada ${DateFormat('d MMM, HH:mm', 'es').format(task.updatedAt)}'
+            '${task.completedAt != null ? ' · Hecha ${DateFormat('d MMM, HH:mm', 'es').format(task.completedAt!)}' : ''}',
+            style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()]),
+          ),
+        ]),
+      ),
+    ]);
+  }
+
+  Future<void> _addTag(BuildContext context, Task task) async {
+    final s = AppState.instance;
+    final c = TextEditingController();
+    final tags = s.allTags.where((x) => !task.tags.contains(x)).toList();
+    final r = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Etiqueta'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'nombre o padre/hija'), onSubmitted: (v) => Navigator.pop(ctx, v)),
+          if (tags.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(spacing: 6, runSpacing: 6, children: [for (final t in tags) ActionChip(label: Text('#$t'), onPressed: () => Navigator.pop(ctx, t))]),
+          ],
+        ]),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Añadir'))],
+      ),
+    );
+    final v = r?.trim().replaceAll('#', '').replaceAll(' ', '-');
+    if (v != null && v.isNotEmpty && !task.tags.contains(v)) s.update(task, (t) => t.tags = [...t.tags, v]);
+  }
+
+  Future<void> _addDependency(BuildContext context, Task task) async {
+    final s = AppState.instance;
+    final candidates = s.tasks.values.where((t) => t.isOpen && t.id != task.id && !task.dependsOn.contains(t.id) && !t.isNote).toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    final r = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SizedBox(
+        height: MediaQuery.sizeOf(ctx).height * .6,
+        child: ListView(children: [
+          for (final c in candidates.take(80)) ListTile(title: Text(c.title), subtitle: Text(s.listOf(c)?.name ?? 'Bandeja'), onTap: () => Navigator.pop(ctx, c.id)),
+        ]),
+      ),
+    );
+    if (r != null) s.update(task, (t) => t.dependsOn = [...t.dependsOn, r]);
+  }
+}
