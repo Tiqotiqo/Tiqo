@@ -527,3 +527,164 @@ class _AddRowState extends State<_AddRow> {
         ),
       );
 }
+
+class _Mini extends StatefulWidget {
+  const _Mini(this.icon, this.onTap);
+  final IconData icon;
+  final VoidCallback? onTap;
+  @override
+  State<_Mini> createState() => _MiniState();
+}
+
+class _MiniState extends State<_Mini> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(color: _h ? C.active : Colors.transparent, borderRadius: BorderRadius.circular(7)),
+            child: Icon(widget.icon, size: 14, color: _h ? bText : bMuted),
+          ),
+        ),
+      );
+}
+
+class BoardCard extends StatefulWidget {
+  const BoardCard({super.key, required this.task, this.lifted = false});
+  final Task task;
+  final bool lifted;
+  @override
+  State<BoardCard> createState() => _BoardCardState();
+}
+
+class _BoardCardState extends State<BoardCard> {
+  bool _h = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppState.instance;
+    final t = widget.task;
+    final now = DateTime.now();
+    final subs = s.subtasksOf(t.id);
+    final total = t.checklist.length + subs.length;
+    final doneN = t.checklist.where((c) => c.done).length + subs.where((x) => x.isDone).length;
+    Color? dueColor;
+    String? due;
+    if (t.due != null) {
+      final diff = dateOnly(t.due!).difference(dateOnly(now)).inDays;
+      due = diff == 0
+          ? 'Hoy'
+          : diff == 1
+              ? 'Mañana'
+              : diff == -1
+                  ? 'Ayer'
+                  : DateFormat('d MMM', 'es').format(t.due!);
+      dueColor = diff < 0 ? C.red : (diff == 0 ? C.amber : bMuted);
+    }
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: GestureDetector(
+        onTap: () => openTask(context, t),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+          decoration: BoxDecoration(
+            color: _h || widget.lifted ? bCardHover : bCard,
+            borderRadius: BorderRadius.circular(R.sm + 2),
+            border: Border.all(color: _h || widget.lifted ? C.lineStrong : bLine),
+            boxShadow: widget.lifted ? const [BoxShadow(color: Color(0x99000000), blurRadius: 28, offset: Offset(0, 14), spreadRadius: -6)] : null,
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (t.tags.isNotEmpty) ...[
+              Wrap(spacing: 5, runSpacing: 5, children: [
+                for (final tag in t.tags.take(3))
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: bLine), color: C.hover),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Container(width: 6, height: 6, decoration: BoxDecoration(color: tagColor(tag), shape: BoxShape.circle)),
+                      const SizedBox(width: 5),
+                      Text(tag, style: const TextStyle(color: C.text2, fontSize: 11.5, fontWeight: FontWeight.w500)),
+                    ]),
+                  ),
+              ]),
+              const SizedBox(height: 9),
+            ],
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => s.toggle(t),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2, right: 9),
+                  child: Container(
+                    width: 15,
+                    height: 15,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: t.isDone ? C.green : null,
+                      border: t.isDone ? null : Border.all(color: priorityColor(t.priority, C.dim), width: 1.5),
+                    ),
+                    child: t.isDone
+                        ? const Icon(Ic.check, size: 10, color: C.s1)
+                        : t.stage == 1
+                            ? CustomPaint(painter: _HalfPainter(priorityColor(t.priority, C.muted)))
+                            : null,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(t.title,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: t.isDone ? bMuted : bText,
+                      decoration: t.isDone ? TextDecoration.lineThrough : null,
+                      decorationColor: bFaint,
+                      fontSize: Fs.sm + .5,
+                      fontWeight: FontWeight.w500,
+                      height: 1.4,
+                    )),
+              ),
+            ]),
+            if (total > 0) ...[
+              const SizedBox(height: 10),
+              Row(children: [
+                const Icon(Ic.listChecks, size: 13, color: bMuted),
+                const SizedBox(width: 6),
+                Text('$doneN/$total', style: const TextStyle(color: bMuted, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()])),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(value: total == 0 ? 0 : doneN / total, minHeight: 3, backgroundColor: C.s7, color: C.blue),
+                  ),
+                ),
+              ]),
+            ],
+            const SizedBox(height: 10),
+            Row(children: [
+              Text(shortId(t), style: const TextStyle(fontFamily: 'GeistMono', color: bFaint, fontSize: 11.5)),
+              const SizedBox(width: 10),
+              _PrioBars(t.priority),
+              if (due != null && !t.isDone) ...[
+                const SizedBox(width: 10),
+                Icon(Ic.calendar, size: 12.5, color: dueColor),
+                const SizedBox(width: 5),
+                Text(t.hasTime ? '$due, ${fmtTime(t.due!)}' : due, style: TextStyle(color: dueColor, fontSize: 12, fontWeight: FontWeight.w500)),
+              ],
+              if (t.recurrence != null) ...[const SizedBox(width: 8), const Icon(Ic.repeat, size: 12.5, color: bMuted)],
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+}
