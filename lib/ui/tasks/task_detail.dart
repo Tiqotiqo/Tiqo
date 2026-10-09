@@ -390,3 +390,129 @@ class _TaskDetailState extends State<TaskDetail> {
     if (r != null) s.update(task, (t) => t.dependsOn = [...t.dependsOn, r]);
   }
 }
+
+class _CheckRow extends StatefulWidget {
+  const _CheckRow({super.key, required this.task, required this.item, required this.index, required this.color});
+  final Task task;
+  final ChecklistItem item;
+  final int index;
+  final Color color;
+
+  @override
+  State<_CheckRow> createState() => _CheckRowState();
+}
+
+class _CheckRowState extends State<_CheckRow> {
+  late final _c = TextEditingController(text: widget.item.title);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppState.instance;
+    final tq = Tq.of(context);
+    return Row(children: [
+      ReorderableDragStartListener(index: widget.index, child: Icon(Ic.mDragIndicator, size: 16, color: tq.muted)),
+      CheckBurst(
+        checked: widget.item.done,
+        color: widget.color,
+        size: 18,
+        square: true,
+        onTap: () => s.update(widget.task, (t) => t.checklist[widget.index].done = !t.checklist[widget.index].done),
+      ),
+      Expanded(
+        child: TextField(
+          controller: _c,
+          style: TextStyle(color: widget.item.done ? tq.muted : tq.text, decoration: widget.item.done ? TextDecoration.lineThrough : null),
+          decoration: const InputDecoration(filled: false, border: InputBorder.none, isDense: true),
+          onChanged: (v) => s.update(widget.task, (t) => t.checklist[widget.index].title = v),
+        ),
+      ),
+      IconButton(
+        visualDensity: VisualDensity.compact,
+        icon: Icon(Ic.mClose, size: 16, color: tq.muted),
+        onPressed: () => s.update(widget.task, (t) => t.checklist.removeAt(widget.index)),
+      ),
+    ]);
+  }
+}
+
+InputDecoration _addField(String hint) => InputDecoration(
+      filled: false,
+      hintText: hint,
+      hintStyle: const TextStyle(color: C.faint, fontSize: Fs.md),
+      border: InputBorder.none,
+      enabledBorder: InputBorder.none,
+      focusedBorder: InputBorder.none,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(vertical: Sp.sm + 2),
+      prefixIcon: const Icon(Ic.plus, size: 15, color: C.faint),
+      prefixIconConstraints: const BoxConstraints(minWidth: 26, minHeight: 20),
+    );
+
+class _Prop extends StatelessWidget {
+  const _Prop({required this.icon, required this.label, required this.onTap, this.value, this.empty = '—', this.valueColor, this.dot, this.child});
+  final IconData icon;
+  final String label;
+  final String? value;
+  final String empty;
+  final Color? valueColor;
+  final int? dot;
+  final Widget? child;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          width: 112,
+          height: 32,
+          child: Row(children: [
+            Icon(icon, size: 15, color: C.faint),
+            const SizedBox(width: Sp.sm + 2),
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint))),
+          ]),
+        ),
+        Expanded(
+          child: Hover(
+            onTap: onTap,
+            padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+            builder: (h) => ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 32),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: child != null
+                    ? Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: child)
+                    : Row(children: [
+                        if (dot != null) ...[
+                          Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(dot!), shape: BoxShape.circle)),
+                          const SizedBox(width: Sp.sm),
+                        ],
+                        Expanded(
+                          child: Text(
+                            value ?? empty,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: Fs.sm,
+                              fontWeight: FontWeight.w500,
+                              color: value == null ? (h ? C.muted : C.dim) : (valueColor ?? C.text2),
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ),
+                      ]),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
