@@ -160,3 +160,207 @@ class _Tab extends StatefulWidget {
   @override
   State<_Tab> createState() => _TabState();
 }
+
+class _TabState extends State<_Tab> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.on ? bText : (_h ? bText : (widget.faint ? bFaint : bMuted));
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: Mo.fast,
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          margin: const EdgeInsets.only(right: 4),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: widget.on ? C.text : Colors.transparent, width: 1.5)),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(widget.on ? widget.icon : widget.icon, size: 15, color: c),
+            const SizedBox(width: 6),
+            Text(widget.label, style: TextStyle(color: c, fontSize: Fs.sm, height: 1, fontWeight: widget.on ? FontWeight.w600 : FontWeight.w500)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterButton extends StatelessWidget {
+  const _FilterButton({required this.prio, required this.onPrio});
+  final Priority? prio;
+  final ValueChanged<Priority?> onPrio;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<int>(
+      tooltip: 'Filtrar por prioridad',
+      color: C.s3,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: bLine)),
+      onSelected: (i) => onPrio(i < 0 ? null : Priority.values[i]),
+      itemBuilder: (_) => [
+        PopupMenuItem(value: -1, height: 36, child: _menuRow('Todas', prio == null, null)),
+        for (final p in [Priority.high, Priority.medium, Priority.low, Priority.none])
+          PopupMenuItem(value: p.index, height: 36, child: _menuRow(priorityNames[p]!, prio == p, priorityColor(p, bMuted))),
+      ],
+      child: IgnorePointer(
+        child: ShadButton.ghost(
+          size: ShadButtonSize.sm,
+          leading: Icon(Ic.slidersHorizontal, size: 14, color: prio == null ? bMuted : bText),
+          onPressed: () {},
+          child: Text(prio == null ? 'Filtro' : priorityNames[prio]!, style: TextStyle(fontSize: 13, color: prio == null ? bMuted : bText, fontWeight: FontWeight.w500)),
+        ),
+      ),
+    );
+  }
+}
+
+Widget _menuRow(String label, bool on, Color? dot) => Row(children: [
+      if (dot != null) ...[Container(width: 7, height: 7, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)), const SizedBox(width: 10)],
+      Expanded(child: Text(label, style: const TextStyle(fontSize: 13, color: bText, fontWeight: FontWeight.w500))),
+      if (on) const Icon(Ic.check, size: 14, color: bText),
+    ]);
+
+class _SortButton extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    const opts = [(SortBy.smart, 'Inteligente'), (SortBy.date, 'Fecha'), (SortBy.priority, 'Prioridad'), (SortBy.title, 'Título'), (SortBy.created, 'Creación')];
+    final cur = opts.firstWhere((o) => o.$1 == s.sortBy, orElse: () => opts.first).$2;
+    return PopupMenuButton<SortBy>(
+      tooltip: 'Ordenar',
+      color: C.s3,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: bLine)),
+      onSelected: (v) => s.setSetting('sortBy', v.index),
+      itemBuilder: (_) => [for (final (by, label) in opts) PopupMenuItem(value: by, height: 36, child: _menuRow(label, s.sortBy == by, null))],
+      child: IgnorePointer(
+        child: ShadButton.ghost(
+          size: ShadButtonSize.sm,
+          leading: const Icon(Ic.arrowDownUp, size: 14, color: bMuted),
+          onPressed: () {},
+          child: Flexible(child: Text('Orden: $cur', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: bMuted, fontWeight: FontWeight.w500))),
+        ),
+      ),
+    );
+  }
+}
+
+class Board extends StatelessWidget {
+  const Board({super.key, required this.sel, required this.filter});
+  final Sel sel;
+  final bool Function(Task) filter;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final list = sel.listId == null ? null : s.lists[sel.listId];
+    final bySection = list != null && list.sections.isNotEmpty && s.setting('boardBy', 'status') == 'section';
+    final cols = bySection ? _sectionCols(s, list) : _statusCols(s);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (list != null && list.sections.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(28, 4, 20, 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              width: 280,
+              child: SegTabs<String>(
+                dense: true,
+                items: const [('status', 'Por estado', Ic.circleDashed), ('section', 'Por sección', Ic.columns3)],
+                value: bySection ? 'section' : 'status',
+                onChanged: (v) => s.setSetting('boardBy', v),
+              ),
+            ),
+          ),
+        ),
+      Expanded(
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(28, 8, 20, 20),
+          children: [
+            ...cols,
+            if (bySection)
+              Align(
+                alignment: Alignment.topLeft,
+                child: ShadButton.ghost(
+                  size: ShadButtonSize.sm,
+                  leading: const Icon(Ic.plus, size: 14, color: bMuted),
+                  onPressed: () => addSectionDialog(context, list),
+                  child: const Text('Añadir columna', style: TextStyle(fontSize: 13, color: bMuted)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ]);
+  }
+
+  List<Widget> _statusCols(AppState s) {
+    final all = s.tasksFor(sel).where((t) => !t.inTrash && t.parentId == null).where(filter).toList();
+    final open = all.where((t) => t.isOpen);
+    final since = DateTime.now().subtract(const Duration(days: 14));
+    final done = all.where((t) => t.isDone && (t.completedAt?.isAfter(since) ?? false)).toList()
+      ..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
+    return [
+      _Column(
+        sel: sel,
+        title: 'Por hacer',
+        hint: 'Lo que toca empezar',
+        icon: Ic.circleDashed,
+        color: bMuted,
+        tasks: open.where((t) => t.stage == 0).toList(),
+        accept: (t) => s.setStage(t, 0),
+      ),
+      _Column(
+        sel: sel,
+        title: 'En curso',
+        hint: 'Lo que tienes entre manos',
+        icon: Ic.timer,
+        color: C.amber,
+        tasks: open.where((t) => t.stage == 1).toList(),
+        accept: (t) => s.setStage(t, 1),
+        onAdded: (t) => s.setStage(t, 1),
+      ),
+      _Column(
+        sel: sel,
+        title: 'Hecho',
+        hint: 'Terminado estas dos semanas',
+        icon: Ic.circleCheck,
+        color: C.green,
+        tasks: done,
+        accept: (t) => s.setStage(t, 2),
+        canAdd: false,
+      ),
+    ];
+  }
+
+  List<Widget> _sectionCols(AppState s, TaskList list) {
+    final tasks = s.tasksFor(Sel.list(list.id)).where((t) => t.isOpen && t.parentId == null).where(filter).toList();
+    final known = list.sections.map((x) => x.id).toSet();
+    final loose = tasks.where((t) => t.sectionId == null || !known.contains(t.sectionId)).toList();
+    void move(Task t, String? id) {
+      if (t.sectionId != id) s.update(t, (t) => t.sectionId = id, label: 'Mover columna');
+    }
+
+    return [
+      if (loose.isNotEmpty)
+        _Column(sel: Sel.list(list.id), title: 'Sin sección', icon: Ic.circleDashed, color: bMuted, tasks: loose, accept: (t) => move(t, null)),
+      for (final sec in list.sections)
+        _Column(
+          sel: Sel.list(list.id),
+          sectionId: sec.id,
+          title: sec.name,
+          icon: Ic.mRadioButtonUnchecked,
+          color: bMuted,
+          tasks: tasks.where((t) => t.sectionId == sec.id).toList(),
+          accept: (t) => move(t, sec.id),
+          onDelete: () => s.updateList(list, (l) => l.sections.removeWhere((x) => x.id == sec.id)),
+        ),
+    ];
+  }
+}
