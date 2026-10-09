@@ -688,3 +688,73 @@ class _BoardCardState extends State<BoardCard> {
     );
   }
 }
+
+class _PrioBars extends StatelessWidget {
+  const _PrioBars(this.p);
+  final Priority p;
+  @override
+  Widget build(BuildContext context) {
+    final n = switch (p) {
+      Priority.high => 3,
+      Priority.medium => 2,
+      Priority.low => 1,
+      Priority.none => 0,
+    };
+    final c = p == Priority.high ? C.red : C.text2;
+    return Tooltip(
+      message: priorityNames[p]!,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        for (var i = 0; i < 3; i++)
+          Container(
+            width: 3,
+            height: 5.0 + i * 3,
+            margin: const EdgeInsets.only(right: 1.5),
+            decoration: BoxDecoration(color: i < n ? c : C.s6, borderRadius: BorderRadius.circular(1)),
+          ),
+      ]),
+    );
+  }
+}
+
+class _DropHole extends StatelessWidget {
+  const _DropHole({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        foregroundPainter: _DashPainter(),
+        child: Opacity(opacity: 0, child: child),
+      );
+}
+
+class _HalfPainter extends CustomPainter {
+  _HalfPainter(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Rect.fromCircle(center: size.center(Offset.zero), radius: size.shortestSide / 2 - 2.5);
+    canvas.drawArc(r, -1.5708, 3.1416, true, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_HalfPainter o) => o.color != color;
+}
+
+class _DashPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(.75), const Radius.circular(R.sm + 2)));
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = C.lineStrong;
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 9) {
+        canvas.drawPath(m.extractPath(d, d + 5), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashPainter o) => false;
+}
