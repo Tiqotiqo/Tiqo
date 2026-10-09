@@ -364,3 +364,166 @@ class Board extends StatelessWidget {
     ];
   }
 }
+
+class _Column extends StatefulWidget {
+  const _Column({
+    required this.sel,
+    required this.title,
+    required this.icon,
+    required this.color,
+    required this.tasks,
+    required this.accept,
+    this.hint,
+    this.sectionId,
+    this.onAdded,
+    this.onDelete,
+    this.canAdd = true,
+  });
+  final Sel sel;
+  final String title;
+  final String? hint;
+  final IconData icon;
+  final Color color;
+  final List<Task> tasks;
+  final void Function(Task) accept;
+  final String? sectionId;
+  final void Function(Task)? onAdded;
+  final VoidCallback? onDelete;
+  final bool canAdd;
+  @override
+  State<_Column> createState() => _ColumnState();
+}
+
+class _ColumnState extends State<_Column> {
+  bool _adding = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppState.instance;
+    return DragTarget<String>(
+      onWillAcceptWithDetails: (d) => !widget.tasks.any((t) => t.id == d.data),
+      onAcceptWithDetails: (d) {
+        final t = s.tasks[d.data];
+        if (t != null) widget.accept(t);
+      },
+      builder: (ctx, cand, _) => AnimatedContainer(
+        duration: Mo.fast,
+        width: 300,
+        margin: const EdgeInsets.only(right: 12),
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+        decoration: BoxDecoration(
+          color: cand.isNotEmpty ? C.s2 : bCol,
+          borderRadius: BorderRadius.circular(R.md),
+          border: Border.all(color: cand.isNotEmpty ? widget.color.withValues(alpha: .45) : bLine),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            height: 42,
+            child: Row(children: [
+              const SizedBox(width: 6),
+              Icon(widget.icon, size: 15, color: widget.color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Row(children: [
+                  Flexible(
+                    child: Text(widget.title,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: bText, fontSize: Fs.sm, height: 1, fontWeight: FontWeight.w600)),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    height: 18,
+                    constraints: const BoxConstraints(minWidth: 18),
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: C.active, borderRadius: BorderRadius.circular(R.xs)),
+                    child: Text('${widget.tasks.length}',
+                        style: const TextStyle(color: C.muted, fontSize: 11, height: 1, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+                  ),
+                ]),
+              ),
+              if (widget.canAdd) _Mini(Ic.plus, () => setState(() => _adding = true)),
+              if (widget.onDelete != null)
+                PopupMenuButton<String>(
+                  tooltip: 'Columna',
+                  color: C.s5,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md - 2), side: const BorderSide(color: C.line)),
+                  onSelected: (v) {
+                    if (v == 'delete') widget.onDelete!();
+                  },
+                  itemBuilder: (_) => const [PopupMenuItem(value: 'delete', height: 36, child: Text('Borrar columna', style: TextStyle(fontSize: 13)))],
+                  child: const IgnorePointer(child: _Mini(Ic.ellipsis, null)),
+                ),
+            ]),
+          ),
+          if (widget.hint != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
+              child: Text(widget.hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: bFaint, fontSize: Fs.xs)),
+            ),
+          Expanded(
+            child: ListView(padding: EdgeInsets.zero, children: [
+              for (final t in widget.tasks)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Draggable<String>(
+                    data: t.id,
+                    feedback: Material(color: Colors.transparent, child: SizedBox(width: 282, child: Transform.rotate(angle: -.02, child: BoardCard(task: t, lifted: true)))),
+                    childWhenDragging: _DropHole(child: BoardCard(task: t)),
+                    child: BoardCard(task: t),
+                  ),
+                ),
+              if (widget.tasks.isEmpty && !widget.canAdd)
+                Container(
+                  height: 64,
+                  margin: const EdgeInsets.only(bottom: 8),
+                  alignment: Alignment.center,
+                  child: CustomPaint(
+                    painter: _DashPainter(),
+                    child: const SizedBox.expand(child: Center(child: Text('Arrastra aquí', style: TextStyle(color: bFaint, fontSize: Fs.xs)))),
+                  ),
+                ),
+              if (_adding)
+                TapRegion(
+                  onTapOutside: (_) => setState(() => _adding = false),
+                  child: QuickAdd(sel: widget.sel, sectionId: widget.sectionId, compact: true, autofocus: true, onAdded: widget.onAdded),
+                )
+              else if (widget.canAdd)
+                _AddRow(onTap: () => setState(() => _adding = true)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _AddRow extends StatefulWidget {
+  const _AddRow({required this.onTap});
+  final VoidCallback onTap;
+  @override
+  State<_AddRow> createState() => _AddRowState();
+}
+
+class _AddRowState extends State<_AddRow> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(color: _h ? C.hover : Colors.transparent, borderRadius: BorderRadius.circular(8)),
+            child: Row(children: [
+              Icon(Ic.plus, size: 14, color: _h ? bText : bMuted),
+              const SizedBox(width: 8),
+              Text('Añadir tarea', style: TextStyle(color: _h ? bText : bMuted, fontSize: 13, fontWeight: FontWeight.w500)),
+            ]),
+          ),
+        ),
+      );
+}
