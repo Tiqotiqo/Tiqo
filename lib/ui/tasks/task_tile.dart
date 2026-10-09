@@ -438,3 +438,117 @@ class _TaskTileState extends State<TaskTile> {
     ]);
   }
 }
+
+class _DragFeedback extends StatefulWidget {
+  const _DragFeedback({required this.child});
+  final Widget child;
+
+  @override
+  State<_DragFeedback> createState() => _DragFeedbackState();
+}
+
+class _DragFeedbackState extends State<_DragFeedback> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: Mo.slow)..forward();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, child) {
+        final v = Mo.settle.transform(_c.value);
+        return Transform.rotate(angle: -.02 * v, child: Transform.scale(scale: 1 + .02 * v, child: child));
+      },
+      child: Material(
+        color: Colors.transparent,
+        elevation: 18,
+        shadowColor: Colors.black45,
+        borderRadius: BorderRadius.circular(R.sm),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _SwipeBg extends StatelessWidget {
+  const _SwipeBg({required this.color, required this.icon, required this.left});
+  final Color color;
+  final IconData icon;
+  final bool left;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 2),
+      decoration: BoxDecoration(color: color.withValues(alpha: .14), borderRadius: BorderRadius.circular(R.sm)),
+      alignment: left ? Alignment.centerLeft : Alignment.centerRight,
+      padding: const EdgeInsets.symmetric(horizontal: Sp.xl),
+      child: Icon(icon, size: 18, color: color),
+    );
+  }
+}
+
+class _HoverActions extends StatefulWidget {
+  const _HoverActions({required this.child, required this.actions});
+  final Widget child;
+  final List<(IconData, String, VoidCallback)> actions;
+  @override
+  State<_HoverActions> createState() => _HoverActionsState();
+}
+
+class _HoverActionsState extends State<_HoverActions> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: Stack(children: [
+        widget.child,
+        Positioned(
+          right: 8,
+          top: 0,
+          bottom: 0,
+          child: IgnorePointer(
+            ignoring: !_h,
+            child: AnimatedOpacity(
+              opacity: _h ? 1 : 0,
+              duration: Mo.fast,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: C.s5,
+                    borderRadius: BorderRadius.circular(R.sm + 2),
+                    border: Border.all(color: C.line),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    for (final (icon, tip, onTap) in widget.actions) IconBtn(icon, tip: tip, size: 28, iconSize: 14, onTap: onTap),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _ListPill extends StatelessWidget {
+  const _ListPill({required this.icon, required this.name, required this.color});
+  final IconData icon;
+  final String name;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 12, color: color),
+        const SizedBox(width: 4),
+        Text(name, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: C.muted)),
+      ]);
+}
