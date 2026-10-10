@@ -321,3 +321,178 @@ class _TasksViewState extends State<TasksView> {
     return EdgeFade(child: ListView(padding: EdgeInsets.fromLTRB(side, 6, side, 120), children: children));
   }
 }
+
+class _SelectionBar extends StatelessWidget {
+  const _SelectionBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = Nav.instance;
+    final s = AppState.instance;
+    final tq = Tq.of(context);
+    final tasks = [for (final id in nav.selected) s.tasks[id]].whereType<Task>().toList();
+    return Padding(
+      padding: EdgeInsets.fromLTRB(nav.wide ? 24 : 12, 4, nav.wide ? 24 : 12, 4),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: BoxDecoration(color: tq.accent.withValues(alpha: .14), borderRadius: BorderRadius.circular(tq.radius)),
+        child: Row(children: [
+          IconButton(onPressed: nav.clearSelection, icon: const Icon(Ic.mClose)),
+          Text('${tasks.length}', style: const TextStyle(fontWeight: FontWeight.w500)),
+          const Spacer(),
+          IconButton(
+            tooltip: 'Completar',
+            icon: const Icon(Ic.mCheckCircleOutline),
+            onPressed: () {
+              for (final t in tasks) {
+                if (t.isOpen) s.complete(t);
+              }
+              nav.clearSelection();
+            },
+          ),
+          IconButton(
+            tooltip: 'Fecha',
+            icon: const Icon(Ic.calendar),
+            onPressed: () async {
+              final d = await pickDue(context);
+              if (d == null) return;
+              s.batch('Cambiar fecha', tasks, (t) {
+                t.due = d.due;
+                t.hasTime = d.hasTime;
+                if (d.recurrence != null) t.recurrence = d.recurrence;
+              });
+              nav.clearSelection();
+            },
+          ),
+          IconButton(
+            tooltip: 'Prioridad',
+            icon: const Icon(Ic.flag),
+            onPressed: () async {
+              final p = await pickPriority(context, null, Priority.none);
+              if (p == null) return;
+              s.batch('Cambiar prioridad', tasks, (t) => t.priority = p);
+              nav.clearSelection();
+            },
+          ),
+          IconButton(
+            tooltip: 'Mover',
+            icon: const Icon(Ic.folderInput),
+            onPressed: () async {
+              final l = await pickList(context);
+              if (l == null) return;
+              s.batch('Mover', tasks, (t) {
+                t.listId = l.isEmpty ? null : l;
+                t.sectionId = null;
+              });
+              nav.clearSelection();
+            },
+          ),
+          IconButton(
+            tooltip: 'Etiqueta',
+            icon: const Icon(Ic.hash),
+            onPressed: () async {
+              final c = TextEditingController();
+              final tag = await showDialog<String>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Añadir etiqueta'),
+                  content: TextField(controller: c, autofocus: true, onSubmitted: (v) => Navigator.pop(ctx, v)),
+                  actions: [FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Añadir'))],
+                ),
+              );
+              final v = tag?.trim().replaceAll('#', '').replaceAll(' ', '-');
+              if (v == null || v.isEmpty) return;
+              s.batch('Añadir etiqueta', tasks, (t) {
+                if (!t.tags.contains(v)) t.tags = [...t.tags, v];
+              });
+              nav.clearSelection();
+            },
+          ),
+          IconButton(
+            tooltip: 'Fijar arriba',
+            icon: const Icon(Ic.pin),
+            onPressed: () {
+              final pin = tasks.any((t) => !t.pinned);
+              s.batch(pin ? 'Fijar' : 'Desfijar', tasks, (t) => t.pinned = pin);
+              nav.clearSelection();
+            },
+          ),
+          IconButton(
+            tooltip: 'Borrar',
+            icon: const Icon(Ic.trash2, color: C.red),
+            onPressed: () async {
+              nav.clearSelection();
+              await dissolve(context, tasks);
+              if (!context.mounted) return;
+              toast(context, '${tasks.length} a la papelera', undo: true);
+            },
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class KanbanBoard extends StatelessWidget {
+  const KanbanBoard({super.key, required this.list});
+  final TaskList list;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final tq = Tq.of(context);
+    final tasks = s.tasksFor(Sel.list(list.id)).where((t) => t.isOpen).toList();
+    final known = list.sections.map((x) => x.id).toSet();
+    final cols = <(Section?, List<Task>)>[
+      (null, tasks.where((t) => t.sectionId == null || !known.contains(t.sectionId)).toList()),
+      for (final sec in list.sections) (sec, tasks.where((t) => t.sectionId == sec.id).toList()),
+    ];
+    return ListView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.fromLTRB(Nav.instance.wide ? 24 : 12, 8, 12, 24),
+      children: [
+        for (final (sec, ts) in cols)
+          DragTarget<String>(
+            onAcceptWithDetails: (d) {
+              final t = s.tasks[d.data];
+              if (t != null && t.sectionId != sec?.id) {
+                haptic(true);
+                s.update(t, (t) => t.sectionId = sec?.id, label: 'Mover columna');
+              }
+            },
+            builder: (ctx, cand, _) => AnimatedContainer(
+              duration: springMs,
+              curve: spring,
+              width: 290,
+              margin: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: cand.isNotEmpty ? tq.accent.withValues(alpha: .1) : tq.surface2.withValues(alpha: tq.surface2.a * (tq.dark ? .5 : .7)),
+                borderRadius: BorderRadius.circular(tq.radius + 4),
+                border: Border.all(color: cand.isNotEmpty ? tq.accent.withValues(alpha: .5) : Colors.transparent),
+              ),
+              child: Column(children: [
+                SectionHeader(title: sec?.name ?? 'Sin sección', count: ts.length),
+                Expanded(
+                  child: ListView(children: [
+                    for (final t in ts) TaskTile(key: ValueKey(t.id), task: t, showList: false, draggable: true),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: QuickAdd(sel: Sel.list(list.id), sectionId: sec?.id, compact: true),
+                    ),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        SizedBox(
+          width: 200,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: TextButton.icon(onPressed: () => addSectionDialog(context, list), icon: const Icon(Ic.mAdd), label: const Text('Añadir columna')),
+          ),
+        ),
+      ],
+    );
+  }
+}
