@@ -262,3 +262,142 @@ class _TodayViewState extends State<TodayView> {
     );
   }
 }
+
+class _DayCell extends StatefulWidget {
+  const _DayCell({required this.day, required this.today, required this.selected, required this.onTap});
+  final DateTime day;
+  final DateTime today;
+  final DateTime selected;
+  final ValueChanged<DateTime> onTap;
+
+  @override
+  State<_DayCell> createState() => _DayCellState();
+}
+
+class _DayCellState extends State<_DayCell> {
+  bool _h = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.read<AppState>();
+    final d = widget.day;
+    final on = d == widget.selected;
+    final isToday = d == widget.today;
+    final has = s.tasks.values.any((t) => t.isOpen && t.due != null && dateOnly(t.due!) == d && !t.isNote);
+    final weekend = d.weekday >= 6;
+    return DragTarget<String>(
+      onAcceptWithDetails: (det) {
+        final t = s.tasks[det.data];
+        if (t == null) return;
+        haptic(true);
+        s.update(t, (t) {
+          final o = t.due;
+          t.due = o != null && t.hasTime ? DateTime(d.year, d.month, d.day, o.hour, o.minute) : d;
+        }, label: 'Cambiar fecha');
+      },
+      builder: (ctx, cand, _) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: Pressable(
+          onTap: () => widget.onTap(d),
+          child: AnimatedContainer(
+            duration: Mo.fast,
+            curve: Mo.ease,
+            width: 46,
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            decoration: BoxDecoration(
+              color: on ? C.s7 : (cand.isNotEmpty ? C.active : (_h ? C.hover : Colors.transparent)),
+              borderRadius: BorderRadius.circular(R.md),
+            ),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(
+                toBeginningOfSentenceCase(DateFormat('E', 'es').format(d).replaceAll('.', '')),
+                maxLines: 1,
+                overflow: TextOverflow.clip,
+                style: TextStyle(fontSize: Fs.xs - 1, fontWeight: FontWeight.w500, color: on ? C.muted : (weekend ? C.dim : C.faint)),
+              ),
+              const SizedBox(height: 2),
+              Text('${d.day}',
+                  style: TextStyle(
+                      fontSize: Fs.lg + 1,
+                      fontWeight: FontWeight.w600,
+                      height: 1.1,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: isToday ? C.amber : (on ? C.text : C.text2))),
+              const SizedBox(height: 4),
+              Container(
+                width: 4,
+                height: 4,
+                decoration: BoxDecoration(color: has ? (on ? C.text2 : C.dim) : Colors.transparent, shape: BoxShape.circle),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class HabitRow extends StatelessWidget {
+  const HabitRow({super.key, required this.habit, required this.day});
+  final Habit habit;
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppState.instance;
+    final h = habit;
+    final count = h.countOn(day);
+    final done = h.doneOn(day);
+    final streak = h.currentStreak(dateOnly(DateTime.now()));
+    final meta = <String>[
+      h.weekdays.isEmpty ? 'Diario' : '${h.weekdays.length} días/sem',
+      if (h.goal > 1) '$count/${h.goal}${h.unit.isEmpty ? '' : ' ${h.unit}'}',
+      '${(h.rate(DateTime.now()) * 100).round()} %',
+    ];
+    return Hover(
+      onTap: () {
+        HabitNav.open.value = h.id;
+        Nav.instance.go(Dest.habits);
+      },
+      r: R.sm,
+      padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.sm, Sp.md, Sp.sm),
+      builder: (_) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        CheckBurst(
+          checked: done,
+          color: h.colorValue,
+          fill: h.colorValue,
+          half: count > 0 && !done,
+          size: 21,
+          onTap: () => s.habitTap(h, day),
+        ),
+        const SizedBox(width: Sp.xs),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(h.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: Fs.md,
+                    fontWeight: FontWeight.w500,
+                    color: done ? C.faint : C.text,
+                    decoration: done ? TextDecoration.lineThrough : null,
+                    decorationColor: C.faint)),
+            const SizedBox(height: 2),
+            Text(meta.join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+          ]),
+        ),
+        if (streak > 0) ...[
+          const SizedBox(width: Sp.sm),
+          const Icon(Ic.flame, size: 14, color: C.amber),
+          const SizedBox(width: 3),
+          Text('$streak', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.amber, fontFeatures: [FontFeature.tabularFigures()])),
+        ],
+      ]),
+    );
+  }
+}
