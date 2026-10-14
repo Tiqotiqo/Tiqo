@@ -1,0 +1,458 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import '../../app/nav.dart';
+import '../../app/theme.dart';
+import '../../data/app_state.dart';
+import '../../data/models.dart';
+import '../common.dart';
+import '../kit.dart';
+import '../tasks/quick_add.dart';
+import '../tasks/task_detail.dart';
+import '../tasks/task_tile.dart';
+import '../../app/icons.dart';
+import 'calendars_dialog.dart';
+
+enum CalMode { month, week, threeDays, day, agenda, year }
+
+class CalendarView extends StatefulWidget {
+  const CalendarView({super.key, this.onMenu});
+  final VoidCallback? onMenu;
+
+  @override
+  State<CalendarView> createState() => _CalendarViewState();
+}
+
+class _CalendarViewState extends State<CalendarView> {
+  DateTime _focus = dateOnly(DateTime.now());
+  DateTime _selected = dateOnly(DateTime.now());
+  late CalMode _mode = CalMode.values[AppState.instance.setting('calMode', 0).clamp(0, CalMode.values.length - 1)];
+  bool _side = true;
+
+  void _setMode(CalMode m) {
+    _mode = m;
+    AppState.instance.setSetting('calMode', m.index);
+  }
+
+  List<Task> _on(AppState s, DateTime d) {
+    final r = s.tasks.values.where((t) {
+      if (t.deletedAt != null || t.due == null || t.isNote || t.template) return false;
+      final end = dateOnly(t.due!);
+      if (end == d) return true;
+      final b = t.start == null ? null : dateOnly(t.start!);
+      return b != null && !d.isBefore(b) && d.isBefore(end);
+    }).toList();
+    r.sort(s.compareFor(SortBy.date));
+    return r;
+  }
+
+  void _shift(int dir) {
+    setState(() {
+      switch (_mode) {
+        case CalMode.month:
+          _focus = DateTime(_focus.year, _focus.month + dir, 1);
+        case CalMode.week:
+          _focus = _focus.add(Duration(days: 7 * dir));
+          _selected = _selected.add(Duration(days: 7 * dir));
+        case CalMode.threeDays:
+          _focus = _focus.add(Duration(days: 3 * dir));
+          _selected = _focus;
+        case CalMode.day:
+          _focus = _focus.add(Duration(days: dir));
+          _selected = _focus;
+        case CalMode.agenda:
+          _focus = _focus.add(Duration(days: 14 * dir));
+        case CalMode.year:
+          _focus = DateTime(_focus.year + dir, _focus.month, 1);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final tq = Tq.of(context);
+    final wide = Nav.instance.wide;
+    final title = switch (_mode) {
+      CalMode.month => toBeginningOfSentenceCase(DateFormat('MMMM y', 'es').format(_focus)),
+      CalMode.day => fmtDay(_focus, DateTime.now()),
+      CalMode.year => '${_focus.year}',
+      _ => toBeginningOfSentenceCase(DateFormat('MMMM y', 'es').format(_focus)),
+    };
+    final views = SegTabs<CalMode>(
+      dense: true,
+      items: const [
+        (CalMode.day, 'Día', null),
+        (CalMode.threeDays, '3 días', null),
+        (CalMode.week, 'Semana', null),
+        (CalMode.month, 'Mes', null),
+        (CalMode.agenda, 'Agenda', null),
+        (CalMode.year, 'Año', null),
+      ],
+      value: _mode,
+      onChanged: (v) => setState(() {
+        _setMode(v);
+        if (_mode == CalMode.day || _mode == CalMode.threeDays) _focus = _selected;
+      }),
+    );
+    final nav = Row(mainAxisSize: MainAxisSize.min, children: [
+      IconBtn(Ic.chevronLeft, tip: 'Anterior', size: 30, iconSize: 16, onTap: () => _shift(-1)),
+      Btn('Hoy', dense: true, onTap: () => setState(() {
+        _focus = dateOnly(DateTime.now());
+        _selected = _focus;
+      })),
+      IconBtn(Ic.chevronRight, tip: 'Siguiente', size: 30, iconSize: 16, onTap: () => _shift(1)),
+    ]);
+    final tools = Row(mainAxisSize: MainAxisSize.min, children: [
+      IconBtn(Ic.magic, tip: 'Planificar el día en los huecos libres', onTap: () {
+        final n = s.autoSchedule(_selected);
+        toast(context, n == 0 ? 'Nada que colocar ese día' : '$n ${n == 1 ? 'tarea colocada' : 'tareas colocadas'}', undo: n > 0);
+      }),
+      IconBtn(Ic.calendarStar, tip: 'Calendarios', onTap: () => showCalendars(context)),
+      if (wide && (_mode == CalMode.week || _mode == CalMode.day || _mode == CalMode.threeDays || _mode == CalMode.month))
+        IconBtn(_side ? Ic.panelRightClose : Ic.panelRight, tip: _mode == CalMode.month ? 'Panel del día' : 'Pendientes sin hora', on: _side, onTap: () => setState(() => _side = !_side)),
+    ]);
+    return Column(children: [
+      Padding(
+        padding: EdgeInsets.fromLTRB(wide ? Sp.xl + 2 : Sp.md, Sp.xl, wide ? Sp.lg + 2 : Sp.sm, Sp.md),
+        child: LayoutBuilder(builder: (context, c) {
+          final one = c.maxWidth >= 920;
+          final head = Row(children: [
+            if (widget.onMenu != null) ...[IconBtn(Ic.menu, onTap: widget.onMenu), const SizedBox(width: 6)],
+            Expanded(
+              child: Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.5, height: 1.15)),
+            ),
+            nav,
+            if (one) ...[const SizedBox(width: Sp.md), SizedBox(width: 444, child: views)],
+            const SizedBox(width: Sp.sm),
+            tools,
+          ]);
+          if (one) return head;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            head,
+            const SizedBox(height: Sp.md),
+            SingleChildScrollView(scrollDirection: Axis.horizontal, child: SizedBox(width: 444, child: views)),
+          ]);
+        }),
+      ),
+      Expanded(
+        child: AnimatedSwitcher(
+          duration: Mo.base,
+          child: KeyedSubtree(
+            key: ValueKey('$_mode-${_mode == CalMode.month ? _focus.month : _focus.day}'),
+            child: switch (_mode) {
+              CalMode.month => _month(context, s, tq, wide),
+              CalMode.week => _withSide(s, wide, _TimeGrid(days: _weekDays(s), tasksOn: (d) => _on(s, d))),
+              CalMode.threeDays => _withSide(s, wide, _TimeGrid(days: [for (var i = 0; i < 3; i++) _focus.add(Duration(days: i))], tasksOn: (d) => _on(s, d))),
+              CalMode.day => _withSide(s, wide, _TimeGrid(days: [_focus], tasksOn: (d) => _on(s, d))),
+              CalMode.agenda => _agenda(context, s, tq),
+              CalMode.year => _year(context, s, tq),
+            },
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _withSide(AppState s, bool wide, Widget grid) {
+    if (!wide || !_side) return grid;
+    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(child: grid),
+      SizedBox(width: 260, child: _Unscheduled(day: _selected)),
+    ]);
+  }
+
+  Widget _year(BuildContext context, AppState s, Tq tq) {
+    final today = dateOnly(DateTime.now());
+    final counts = <DateTime, int>{};
+    for (final t in s.tasks.values) {
+      if (t.deletedAt != null || t.due == null || t.isNote || t.template) continue;
+      final d = dateOnly(t.due!);
+      if (d.year == _focus.year) counts[d] = (counts[d] ?? 0) + 1;
+    }
+    return LayoutBuilder(builder: (context, c) {
+      final cols = c.maxWidth > 1100 ? 4 : (c.maxWidth > 700 ? 3 : 2);
+      return GridView.count(
+        crossAxisCount: cols,
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
+        childAspectRatio: 1.05,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        children: [
+          for (var m = 1; m <= 12; m++)
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => setState(() {
+                _focus = DateTime(_focus.year, m, 1);
+                _setMode(CalMode.month);
+              }),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(toBeginningOfSentenceCase(DateFormat('MMMM', 'es').format(DateTime(_focus.year, m)))!, style: const TextStyle(fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 6),
+                  Expanded(
+                    child: Builder(builder: (_) {
+                      final first = DateTime(_focus.year, m, 1);
+                      final offset = (first.weekday - s.weekStart) % 7;
+                      final n = DateTime(_focus.year, m + 1, 0).day;
+                      return GridView.count(
+                        crossAxisCount: 7,
+                        physics: const NeverScrollableScrollPhysics(),
+                        children: [
+                          for (var i = 0; i < offset; i++) const SizedBox(),
+                          for (var d = 1; d <= n; d++)
+                            Builder(builder: (_) {
+                              final day = DateTime(_focus.year, m, d);
+                              final k = counts[day] ?? 0;
+                              return GestureDetector(
+                                onTap: () => setState(() {
+                                  _selected = day;
+                                  _focus = day;
+                                  _setMode(CalMode.day);
+                                }),
+                                child: Container(
+                                  margin: const EdgeInsets.all(1),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: day == today ? tq.accent : (k > 0 ? tq.accent.withValues(alpha: (.12 + k * .08).clamp(.12, .5)) : null),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text('$d', style: TextStyle(fontSize: 10, color: day == today ? onAccent(tq.accent) : tq.text)),
+                                ),
+                              );
+                            }),
+                        ],
+                      );
+                    }),
+                  ),
+                ]),
+              ),
+            ),
+        ],
+      );
+    });
+  }
+
+  List<DateTime> _weekDays(AppState s) {
+    final ws = s.weekStart;
+    final start = _selected.subtract(Duration(days: (_selected.weekday - ws) % 7));
+    return [for (var i = 0; i < 7; i++) DateTime(start.year, start.month, start.day + i)];
+  }
+
+  Widget _month(BuildContext context, AppState s, Tq tq, bool wide) {
+    final ws = s.weekStart;
+    final first = DateTime(_focus.year, _focus.month, 1);
+    final start = first.subtract(Duration(days: (first.weekday - ws) % 7));
+    final today = dateOnly(DateTime.now());
+    final grid = Container(
+      decoration: sqBox(color: C.s3, r: R.lg, border: C.line),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: [
+      SizedBox(
+        height: 34,
+        child: Row(children: [
+          if (s.weekNumbers) const SizedBox(width: 26),
+          for (var i = 0; i < 7; i++)
+            Expanded(
+              child: Center(
+                child: Text(weekdayShort[(ws - 1 + i) % 7], style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
+              ),
+            ),
+        ]),
+      ),
+      const Divider(height: 1, thickness: 1, color: C.lineSoft),
+      Expanded(
+        child: Column(children: [
+          for (var w = 0; w < 6; w++)
+            Expanded(
+              child: Row(children: [
+                if (s.weekNumbers)
+                  Container(
+                    width: 26,
+                    padding: const EdgeInsets.only(top: 8),
+                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: w < 5 ? C.lineSoft : Colors.transparent))),
+                    child: Text('${isoWeek(DateTime(start.year, start.month, start.day + w * 7 + (8 - ws) % 7))}',
+                        textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
+                  ),
+                for (var i = 0; i < 7; i++)
+                  Builder(builder: (_) {
+                    final d = DateTime(start.year, start.month, start.day + w * 7 + i);
+                    final items = _on(s, d);
+                    final evs = s.eventsOn(d);
+                    final inMonth = d.month == _focus.month;
+                    final isSel = d == _selected;
+                    final isToday = d == today;
+                    return Expanded(
+                      child: DragTarget<String>(
+                        onAcceptWithDetails: (det) {
+                          final t = s.tasks[det.data];
+                          if (t == null) return;
+                          haptic(true);
+                          s.update(t, (t) {
+                            final o = t.due;
+                            t.due = o != null && t.hasTime ? DateTime(d.year, d.month, d.day, o.hour, o.minute) : d;
+                          }, label: 'Cambiar fecha');
+                        },
+                        builder: (ctx, cand, _) => GestureDetector(
+                          onTap: () => setState(() => _selected = d),
+                          onDoubleTap: () => setState(() {
+                            _selected = d;
+                            _focus = d;
+                            _mode = CalMode.day;
+                          }),
+                          child: AnimatedContainer(
+                            duration: Mo.fast,
+                            curve: Mo.ease,
+                            padding: const EdgeInsets.fromLTRB(4, 4, 4, 2),
+                            decoration: BoxDecoration(
+                              color: cand.isNotEmpty
+                                  ? C.active
+                                  : isSel
+                                      ? C.hover
+                                      : (inMonth ? Colors.transparent : const Color(0x14000000)),
+                              border: Border(
+                                right: BorderSide(color: i < 6 ? C.lineSoft : Colors.transparent),
+                                bottom: BorderSide(color: w < 5 ? C.lineSoft : Colors.transparent),
+                              ),
+                            ),
+                            clipBehavior: Clip.hardEdge,
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Container(
+                                width: 24,
+                                height: 24,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: isToday ? C.primary : null,
+                                  shape: BoxShape.circle,
+                                  border: isSel && !isToday ? Border.all(color: C.lineStrong) : null,
+                                ),
+                                child: Text('${d.day}',
+                                    style: TextStyle(
+                                        fontSize: Fs.xs,
+                                        fontWeight: isToday ? FontWeight.w600 : FontWeight.w500,
+                                        fontFeatures: const [FontFeature.tabularFigures()],
+                                        color: isToday ? C.onPrimary : (inMonth ? C.text2 : C.dim))),
+                              ),
+                              const SizedBox(height: 3),
+                              if (wide)
+                                Expanded(
+                                  child: ClipRect(
+                                    child: OverflowBox(
+                                    alignment: Alignment.topCenter,
+                                    maxHeight: double.infinity,
+                                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                      for (final e in evs.take(2)) GestureDetector(onTap: () => showEvent(context, e), child: _EventChip(event: e)),
+                                      for (final t in items.take(4 - evs.take(2).length))
+                                        Draggable<String>(
+                                          data: t.id,
+                                          feedback: Material(
+                                            color: Colors.transparent,
+                                            child: _CalChip(task: t, width: 140),
+                                          ),
+                                          child: GestureDetector(onTap: () => openTask(context, t), child: _CalChip(task: t)),
+                                        ),
+                                      if (items.length + evs.take(2).length > 4)
+                                        Padding(
+                                          padding: const EdgeInsets.only(left: 4, top: 1),
+                                          child: Text('+${items.length + evs.take(2).length - 4} más', style: const TextStyle(fontSize: 11, color: C.faint)),
+                                        ),
+                                    ]),
+                                    ),
+                                  ),
+                                )
+                              else
+                                Wrap(spacing: 2, runSpacing: 2, children: [
+                                  for (final t in items.take(4))
+                                    Container(
+                                      width: 5,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                          color: t.isOpen ? s.colorOf(t) : C.ghost, shape: BoxShape.circle),
+                                    ),
+                                ]),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+              ]),
+            ),
+        ]),
+      ),
+    ]),
+    );
+    final selEvents = s.eventsOn(_selected);
+    final selTasks = _on(s, _selected);
+    final dayList = Container(
+      decoration: sqBox(color: C.s3, r: R.lg, border: C.line),
+      padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.md, Sp.sm, Sp.sm),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.xs),
+          child: Row(children: [
+            Expanded(
+              child: Text(toBeginningOfSentenceCase(fmtDay(_selected, DateTime.now())),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
+            ),
+            Text('${selTasks.length + selEvents.length}', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+          ]),
+        ),
+        Expanded(
+          child: ListView(children: [
+            for (final e in selEvents) _EventRow(event: e),
+            for (final t in selTasks) TaskTile(key: ValueKey(t.id), task: t, draggable: true, showDate: false),
+            if (selEvents.isEmpty && selTasks.isEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(Sp.sm, Sp.md, Sp.sm, Sp.md),
+                child: Text('Día libre. Escribe abajo para añadir algo.', style: TextStyle(fontSize: Fs.sm, color: C.faint)),
+              ),
+            const SizedBox(height: 6),
+            _DayQuickAdd(day: _selected),
+          ]),
+        ),
+      ]),
+    );
+    if (wide) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(Sp.xl - 4, 0, Sp.xl - 4, Sp.lg),
+        child: LayoutBuilder(builder: (context, c) {
+          final side = _side && c.maxWidth - 300 - Sp.md >= 640;
+          return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(flex: 3, child: grid),
+            if (side) ...[const SizedBox(width: Sp.md), SizedBox(width: 300, child: dayList)],
+          ]);
+        }),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, 90),
+      child: Column(children: [
+        SizedBox(height: 330, child: grid),
+        const SizedBox(height: Sp.sm),
+        Expanded(child: dayList),
+      ]),
+    );
+  }
+
+  Widget _agenda(BuildContext context, AppState s, Tq tq) {
+    final days = [for (var i = 0; i < 30; i++) _focus.add(Duration(days: i))];
+    final any = days.any((d) => _on(s, d).isNotEmpty || s.eventsOn(d).isNotEmpty);
+    if (!any) return const EmptyState(icon: Ic.calendar, title: 'Nada en los próximos 30 días', subtitle: 'Las tareas con fecha y tus eventos aparecerán aquí.');
+    return ListView(padding: const EdgeInsets.fromLTRB(Sp.xl - 4, 0, Sp.xl - 4, 100), children: [
+      for (final d in days)
+        if (_on(s, d).isNotEmpty || s.eventsOn(d).isNotEmpty) ...[
+          SectionHeader(title: fmtDay(d, DateTime.now()), count: _on(s, d).length + s.eventsOn(d).length, color: d == dateOnly(DateTime.now()) ? C.amber : null),
+          for (final e in s.eventsOn(d)) _EventRow(event: e),
+          for (final t in _on(s, d)) TaskTile(key: ValueKey('${dayKey(d)}-${t.id}'), task: t, showDate: false),
+        ],
+    ]);
+  }
+}
