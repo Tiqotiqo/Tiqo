@@ -456,3 +456,207 @@ class _CalendarViewState extends State<CalendarView> {
     ]);
   }
 }
+
+List<(int, int)> layoutLanes(List<(DateTime, DateTime)> spans) {
+  final out = List<(int, int)>.filled(spans.length, (0, 1));
+  var group = <int>[];
+  var laneEnds = <DateTime>[];
+  var groupEnd = DateTime(0);
+  void flush() {
+    for (final i in group) {
+      out[i] = (out[i].$1, laneEnds.length);
+    }
+    group = [];
+    laneEnds = [];
+  }
+
+  for (var i = 0; i < spans.length; i++) {
+    final (s, e0) = spans[i];
+    final e = e0.isAfter(s) ? e0 : s.add(const Duration(minutes: 15));
+    if (group.isNotEmpty && !s.isBefore(groupEnd)) flush();
+    var lane = laneEnds.indexWhere((end) => !end.isAfter(s));
+    if (lane < 0) {
+      lane = laneEnds.length;
+      laneEnds.add(e);
+    } else {
+      laneEnds[lane] = e;
+    }
+    out[i] = (lane, 1);
+    group.add(i);
+    if (e.isAfter(groupEnd)) groupEnd = e;
+  }
+  flush();
+  return out;
+}
+
+class _EventChip extends StatelessWidget {
+  const _EventChip({required this.event});
+  final CalEvent event;
+
+  @override
+  Widget build(BuildContext context) => _Pill(
+        color: Color(event.color),
+        text: event.allDay ? event.title : '${fmtTime(event.start)} ${event.title}',
+      );
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({required this.color, required this.text, this.done = false, this.width});
+  final Color color;
+  final String text;
+  final bool done;
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: width,
+        height: 20,
+        margin: const EdgeInsets.only(bottom: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(color: done ? Colors.transparent : color.withValues(alpha: .1), borderRadius: BorderRadius.circular(R.xs)),
+        child: Row(children: [
+          Container(width: 6, height: 6, decoration: BoxDecoration(color: done ? C.ghost : color, shape: BoxShape.circle)),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                height: 1.1,
+                color: done ? C.faint : C.text2,
+                decoration: done ? TextDecoration.lineThrough : null,
+                decorationColor: C.faint,
+              ),
+            ),
+          ),
+        ]),
+      );
+}
+
+class _EventRow extends StatelessWidget {
+  const _EventRow({required this.event});
+  final CalEvent event;
+
+  @override
+  Widget build(BuildContext context) => Hover(
+        onTap: () => showEvent(context, event),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: Sp.sm),
+        builder: (_) => Row(children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(event.color), shape: BoxShape.circle)),
+          const SizedBox(width: Sp.md),
+          Expanded(child: Text(event.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text))),
+          const SizedBox(width: Sp.sm),
+          Text(event.allDay ? 'Todo el día' : '${fmtTime(event.start)} – ${fmtTime(event.end)}',
+              style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+        ]),
+      );
+}
+
+class _EventBlock extends StatelessWidget {
+  const _EventBlock({required this.event});
+  final CalEvent event;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Color(event.color);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(7, 5, 6, 5),
+      decoration: BoxDecoration(color: Color.alphaBlend(c.withValues(alpha: .1), C.s4), borderRadius: BorderRadius.circular(R.sm), border: Border.all(color: C.line)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(width: 6, height: 6, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+          const SizedBox(width: 5),
+          Expanded(child: Text(event.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: C.text))),
+        ]),
+        Flexible(
+          child: Text('${fmtTime(event.start)} – ${fmtTime(event.end)}',
+              maxLines: 1, overflow: TextOverflow.clip, style: const TextStyle(fontSize: 11, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Unscheduled extends StatelessWidget {
+  const _Unscheduled({required this.day});
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final d = dateOnly(day);
+    final items = s.tasks.values
+        .where((t) => t.isOpen && !t.isNote && !t.template && !t.hasTime && (t.due == null || !dateOnly(t.due!).isAfter(d)))
+        .toList()
+      ..sort(s.compareFor(SortBy.smart));
+    final planned = s.plannedMinutes(d);
+    final free = s.freeSlots(d).fold<int>(0, (a, x) => a + x.$2.difference(x.$1).inMinutes);
+    return Container(
+      margin: const EdgeInsets.only(left: Sp.sm, right: Sp.md, bottom: Sp.md),
+      padding: const EdgeInsets.all(Sp.md),
+      decoration: sqBox(color: C.s3, r: R.lg, border: C.line),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Sin programar', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+        const SizedBox(height: 2),
+        const Text('Arrástralas a la rejilla para darles hora', style: TextStyle(fontSize: Fs.xs, color: C.faint)),
+        if (planned > free && free > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('Planificado ${planned ~/ 60} h ${planned % 60} min y quedan ${free ~/ 60} h ${free % 60} min libres',
+                style: const TextStyle(fontSize: 12, color: C.amber)),
+          ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: items.isEmpty
+              ? const Center(child: Text('Todo tiene hora', style: TextStyle(color: C.faint, fontSize: Fs.sm)))
+              : ListView(children: [
+                  for (final t in items.take(80))
+                    Draggable<String>(
+                      data: t.id,
+                      feedback: Material(color: Colors.transparent, child: _CalChip(task: t, width: 200)),
+                      childWhenDragging: Opacity(opacity: .4, child: _CalChip(task: t)),
+                      child: GestureDetector(
+                        onTap: () => openTask(context, t),
+                        child: Padding(padding: const EdgeInsets.only(bottom: 3), child: _CalChip(task: t)),
+                      ),
+                    ),
+                ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class _DayQuickAdd extends StatelessWidget {
+  const _DayQuickAdd({required this.day});
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) {
+    return QuickAdd(
+      key: ValueKey(day),
+      sel: const Sel.smart(SmartList.inbox),
+      compact: true,
+      onAdded: (t) {
+        if (t.due == null) AppState.instance.update(t, (t) => t.due = day, label: 'Crear tarea');
+      },
+    );
+  }
+}
+
+class _CalChip extends StatelessWidget {
+  const _CalChip({required this.task, this.width});
+  final Task task;
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) => _Pill(
+        color: AppState.instance.colorOf(task),
+        text: task.hasTime ? '${fmtTime(task.due!)} ${task.title}' : task.title,
+        done: !task.isOpen,
+        width: width,
+      );
+}
