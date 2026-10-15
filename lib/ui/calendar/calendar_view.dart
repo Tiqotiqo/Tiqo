@@ -660,3 +660,272 @@ class _CalChip extends StatelessWidget {
         width: width,
       );
 }
+
+class _TimeGrid extends StatefulWidget {
+  const _TimeGrid({required this.days, required this.tasksOn});
+  final List<DateTime> days;
+  final List<Task> Function(DateTime) tasksOn;
+
+  @override
+  State<_TimeGrid> createState() => _TimeGridState();
+}
+
+class _TimeGridState extends State<_TimeGrid> {
+  static const hourH = 56.0;
+  late final _scroll = ScrollController(initialScrollOffset: hourH * 7.5);
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppState.instance;
+    final tq = Tq.of(context);
+    final now = DateTime.now();
+    final today = dateOnly(now);
+    return Column(children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(width: 48),
+        for (final d in widget.days)
+          Expanded(
+            child: Builder(builder: (context) {
+              final isToday = d == today;
+              final allDay = [
+                for (final e in s.eventsOn(d).where((e) => e.allDay)) Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: GestureDetector(onTap: () => showEvent(context, e), child: _EventChip(event: e)),
+                ),
+                for (final t in widget.tasksOn(d).where((t) => !t.hasTime)) Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Draggable<String>(
+                    data: t.id,
+                    feedback: Material(color: Colors.transparent, child: _CalChip(task: t, width: 140)),
+                    child: GestureDetector(onTap: () => openTask(context, t), child: _CalChip(task: t)),
+                  ),
+                ),
+              ];
+              return Column(children: [
+                SizedBox(
+                  height: 40,
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Flexible(
+                      child: Text(weekdayShort[d.weekday - 1],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: isToday ? C.text : C.muted, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: isToday ? C.text : Colors.transparent, shape: BoxShape.circle),
+                      child: Text('${d.day}',
+                          style: TextStyle(
+                            fontSize: Fs.md,
+                            fontWeight: FontWeight.w600,
+                            height: 1,
+                            color: isToday ? C.onPrimary : C.text,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          )),
+                    ),
+                  ]),
+                ),
+                SizedBox(
+                  height: 62,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    ...allDay.take(allDay.length > 2 ? 1 : 2),
+                    if (allDay.length > 2)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text('+${allDay.length - 1} más', style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                      ),
+                  ]),
+                ),
+              ]);
+            }),
+          ),
+      ]),
+      Divider(color: tq.line),
+      Expanded(
+        child: SingleChildScrollView(
+          controller: _scroll,
+          child: SizedBox(
+            height: hourH * 24,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(
+                width: 48,
+                child: Stack(children: [
+                  for (var h = 1; h < 24; h++)
+                    Positioned(
+                      top: h * hourH - 7,
+                      right: 6,
+                      child: Text('${h.toString().padLeft(2, '0')}:00', style: const TextStyle(fontSize: 11, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                    ),
+                ]),
+              ),
+              for (final d in widget.days)
+                Expanded(
+                  child: LayoutBuilder(builder: (ctx, c) {
+                    final timed = widget.tasksOn(d).where((t) => t.hasTime && dateOnly(t.due!) == d).toList();
+                    final evs = s.eventsOn(d).where((e) => !e.allDay).toList();
+                    final spans = <(DateTime, DateTime, Object)>[
+                      for (final t in timed) (t.due!, t.due!.add(Duration(minutes: t.duration ?? 30)), t),
+                      for (final e in evs) (e.start.isBefore(d) ? d : e.start, e.end, e),
+                    ]..sort((a, b) => a.$1.compareTo(b.$1));
+                    final lanes = layoutLanes([for (final x in spans) (x.$1, x.$2)]);
+                    return DragTarget<String>(
+                      onAcceptWithDetails: (det) {
+                        final box = ctx.findRenderObject() as RenderBox;
+                        final local = box.globalToLocal(det.offset);
+                        final mins = ((local.dy / hourH) * 60 / 15).round() * 15;
+                        final t = s.tasks[det.data];
+                        if (t == null) return;
+                        haptic(true);
+                        s.update(t, (t) {
+                          t.due = DateTime(d.year, d.month, d.day).add(Duration(minutes: mins.clamp(0, 24 * 60 - 15)));
+                          t.hasTime = true;
+                          t.duration ??= 30;
+                        }, label: 'Mover bloque');
+                      },
+                      builder: (_, cand, __) => GestureDetector(
+                        onTapUp: (det) async {
+                          final mins = ((det.localPosition.dy / hourH) * 60 / 30).floor() * 30;
+                          final when = DateTime(d.year, d.month, d.day).add(Duration(minutes: mins));
+                          await _newAt(context, when);
+                        },
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: cand.isNotEmpty ? tq.accent.withValues(alpha: .06) : Colors.transparent,
+                            border: Border(left: BorderSide(color: tq.line)),
+                          ),
+                          child: Stack(children: [
+                            for (var h = 1; h < 24; h++)
+                              Positioned(top: h * hourH, left: 0, right: 0, child: Container(height: 1, color: tq.line.withValues(alpha: tq.line.a * .5))),
+                            if (d == today)
+                              Positioned(
+                                top: (now.hour + now.minute / 60) * hourH,
+                                left: 0,
+                                right: 0,
+                                child: Container(height: 2, color: C.red),
+                              ),
+                            for (var i = 0; i < spans.length; i++)
+                              Builder(builder: (_) {
+                                final (start, end, item) = spans[i];
+                                final (lane, count) = lanes[i];
+                                final w = (c.maxWidth - 4) / count;
+                                final mins = end.difference(start).inMinutes.clamp(15, 24 * 60);
+                                return Positioned(
+                                  top: (start.hour + start.minute / 60) * hourH,
+                                  left: 2 + lane * w,
+                                  width: w - 2,
+                                  height: min(max(20.0, mins / 60 * hourH), max(14.0, hourH * 24 - (start.hour + start.minute / 60) * hourH)),
+                                  child: switch (item) {
+                                    Task t => _Block(task: t, width: w),
+                                    CalEvent e => GestureDetector(onTap: () => showEvent(context, e), child: _EventBlock(event: e)),
+                                    _ => const SizedBox(),
+                                  },
+                                );
+                              }),
+                          ]),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  Future<void> _newAt(BuildContext context, DateTime when) async {
+    final c = TextEditingController();
+    final r = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Nueva tarea · ${fmtTime(when)}'),
+        content: TextField(controller: c, autofocus: true, onSubmitted: (v) => Navigator.pop(ctx, v)),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Crear'))],
+      ),
+    );
+    if (r == null || r.trim().isEmpty) return;
+    final now = DateTime.now();
+    AppState.instance.addTask(Task(
+      id: newId(),
+      title: r.trim(),
+      due: when,
+      hasTime: true,
+      duration: 30,
+      createdAt: now,
+      updatedAt: now,
+    ));
+  }
+}
+
+class _Block extends StatefulWidget {
+  const _Block({required this.task, required this.width});
+  final Task task;
+  final double width;
+
+  @override
+  State<_Block> createState() => _BlockState();
+}
+
+class _BlockState extends State<_Block> {
+  double? _dragH;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppState.instance;
+    final tq = Tq.of(context);
+    final t = widget.task;
+    final c = s.colorOf(t);
+    final body = Container(
+      padding: const EdgeInsets.fromLTRB(6, 3, 4, 3),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: t.isOpen ? .22 : .08),
+        borderRadius: BorderRadius.circular(6),
+        border: Border(left: BorderSide(color: c, width: 3)),
+      ),
+      child: Text(
+        '${fmtTime(t.due!)} ${t.title}',
+        maxLines: 3,
+        overflow: TextOverflow.fade,
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: t.isOpen ? tq.text : tq.muted),
+      ),
+    );
+    return Stack(clipBehavior: Clip.none, children: [
+      Positioned.fill(
+        bottom: _dragH == null ? 0 : null,
+        child: Draggable<String>(
+          data: t.id,
+          feedback: Material(color: Colors.transparent, child: SizedBox(width: widget.width - 4, height: 40, child: body)),
+          childWhenDragging: Opacity(opacity: .3, child: body),
+          child: GestureDetector(onTap: () => openTask(context, t), child: body),
+        ),
+      ),
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: -4,
+        height: 10,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.resizeUpDown,
+          child: GestureDetector(
+            onVerticalDragUpdate: (d) => setState(() => _dragH = (_dragH ?? 0) + d.delta.dy),
+            onVerticalDragEnd: (_) {
+              final add = ((_dragH ?? 0) / _TimeGridState.hourH * 60 / 15).round() * 15;
+              _dragH = null;
+              s.update(t, (t) => t.duration = ((t.duration ?? 30) + add).clamp(15, 12 * 60), label: 'Cambiar duración');
+            },
+          ),
+        ),
+      ),
+    ]);
+  }
+}
