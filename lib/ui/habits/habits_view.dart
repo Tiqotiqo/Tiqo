@@ -859,3 +859,78 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     ]);
   }
 }
+
+class _NoteField extends StatefulWidget {
+  const _NoteField({required this.habit});
+  final Habit habit;
+
+  @override
+  State<_NoteField> createState() => _NoteFieldState();
+}
+
+class _NoteFieldState extends State<_NoteField> {
+  late final _c = TextEditingController(text: widget.habit.notes[dayKey(DateTime.now())] ?? '');
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Field(
+      controller: _c,
+      maxLines: null,
+      hint: 'Nota de hoy: cómo fue, cómo te sentiste',
+      onChanged: (v) {
+        final h = widget.habit;
+        final k = dayKey(DateTime.now());
+        if (v.trim().isEmpty) {
+          h.notes.remove(k);
+        } else {
+          h.notes[k] = v;
+        }
+        AppState.instance.saveHabit(h, label: 'Nota del hábito');
+      },
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.value, required this.icon, this.color});
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.md, Sp.md, Sp.md),
+        decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line), boxShadow: kDepth),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Row(children: [
+            Icon(icon, size: 14, color: color ?? C.faint),
+            const SizedBox(width: 6),
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500))),
+          ]),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: Fs.x2, color: C.text, height: 1.1, letterSpacing: -.5, fontFeatures: [FontFeature.tabularFigures()])),
+          ),
+        ]),
+      );
+}
+
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(Sp.xs + 2),
+        decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.lg), border: Border.all(color: C.line), boxShadow: kDepth),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      );
+}
