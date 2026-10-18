@@ -634,3 +634,228 @@ Future<void> editHabit(BuildContext context, Habit? h) async {
     HabitNav.open.value = null;
   }
 }
+
+class HabitDetailPage extends StatefulWidget {
+  const HabitDetailPage({super.key, required this.id});
+  final String id;
+
+  @override
+  State<HabitDetailPage> createState() => _HabitDetailPageState();
+}
+
+const _moodIcons = [Ic.cloudRain, Ic.cloud, Ic.cloudSun, Ic.sun, Ic.sparkle];
+const _moodNames = ['Muy mal', 'Mal', 'Normal', 'Bien', 'Genial'];
+
+class _HabitDetailPageState extends State<HabitDetailPage> {
+  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+
+  String _freq(Habit h) {
+    if (h.timesPerWeek > 0) return '${h.timesPerWeek} veces por semana';
+    if (h.everyDays > 1) return 'Cada ${h.everyDays} días';
+    if (h.weekdays.isNotEmpty && h.weekdays.length < 7) return [for (final d in h.weekdays) weekdayShort[d - 1]].join(' · ');
+    return 'Todos los días';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final h = s.habits[widget.id];
+    if (h == null) return const SizedBox();
+    final today = dateOnly(DateTime.now());
+    final first = _month;
+    final lead = (first.weekday - s.weekStart) % 7;
+    final daysIn = DateTime(first.year, first.month + 1, 0).day;
+    final total = h.log.values.fold<int>(0, (a, b) => a + b);
+    final doneDays = h.log.keys.where((k) => h.doneOn(DateTime.parse(k))).length;
+    final mood = h.mood[dayKey(today)];
+    final color = h.colorValue;
+    final doneToday = h.doneOn(today);
+
+    Widget card({required Widget child, EdgeInsets padding = const EdgeInsets.all(Sp.lg)}) => Container(
+          padding: padding,
+          decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.lg), border: Border.all(color: C.line), boxShadow: kDepth),
+          child: child,
+        );
+    Widget title(String t, {Widget? trailing}) => Padding(
+          padding: const EdgeInsets.only(bottom: Sp.md),
+          child: Row(children: [
+            Expanded(child: Text(t, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text))),
+            ?trailing,
+          ]),
+        );
+
+    final calendar = card(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        title(
+          toBeginningOfSentenceCase(DateFormat('MMMM y', 'es').format(_month)),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconBtn(Ic.chevronLeft, size: 28, iconSize: 14, tip: 'Mes anterior', onTap: () => setState(() => _month = DateTime(_month.year, _month.month - 1))),
+            IconBtn(Ic.chevronRight, size: 28, iconSize: 14, tip: 'Mes siguiente', onTap: () => setState(() => _month = DateTime(_month.year, _month.month + 1))),
+          ]),
+        ),
+        Row(children: [
+          for (var i = 0; i < 7; i++)
+            Expanded(child: Text(weekdayShort[(s.weekStart - 1 + i) % 7], textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: C.dim))),
+        ]),
+        const SizedBox(height: Sp.sm),
+        for (var w = 0; w * 7 < lead + daysIn; w++)
+          Row(children: [
+            for (var i = 0; i < 7; i++)
+              Expanded(
+                child: Builder(builder: (_) {
+                  final n = w * 7 + i - lead + 1;
+                  if (n < 1 || n > daysIn) return const SizedBox(height: 40);
+                  final d = DateTime(first.year, first.month, n);
+                  final done = h.doneOn(d);
+                  final part = h.countOn(d) > 0 && !done;
+                  final future = d.isAfter(today);
+                  return MouseRegion(
+                    cursor: future ? MouseCursor.defer : SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: future ? null : () => s.habitTap(h, d, set: done ? 0 : h.goal),
+                      child: Center(
+                        child: AnimatedContainer(
+                          duration: Mo.fast,
+                          width: 34,
+                          height: 34,
+                          margin: const EdgeInsets.symmetric(vertical: 3),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: done ? color.withValues(alpha: .9) : (part ? color.withValues(alpha: .25) : Colors.transparent),
+                            borderRadius: BorderRadius.circular(R.sm),
+                            border: d == today ? Border.all(color: C.text2, width: 1.2) : null,
+                          ),
+                          child: Text('$n',
+                              style: TextStyle(
+                                fontSize: Fs.xs,
+                                fontWeight: FontWeight.w600,
+                                color: done ? onAccent(color) : (future ? C.dim : C.text2),
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                              )),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+          ]),
+        if (h.targetDays > 0) ...[
+          const SizedBox(height: Sp.md),
+          Row(children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(minHeight: 4, value: (doneDays / h.targetDays).clamp(0, 1), color: color, backgroundColor: C.s5),
+              ),
+            ),
+            const SizedBox(width: Sp.md),
+            Text('$doneDays de ${h.targetDays} días', style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+          ]),
+        ],
+      ]),
+    );
+
+    final stats = GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: Sp.sm + 2,
+      crossAxisSpacing: Sp.sm + 2,
+      childAspectRatio: 1.7,
+      children: [
+        _Stat(label: 'Racha', value: '${h.currentStreak(today)}', icon: IcF.flame, color: C.amber),
+        _Stat(label: 'Mejor racha', value: '${h.bestStreak()}', icon: Ic.trophy),
+        _Stat(label: 'Últimos 30 días', value: '${(h.rate(today) * 100).round()} %', icon: Ic.chartPie),
+        _Stat(label: h.unit.isEmpty || h.goal <= 1 ? 'Veces en total' : 'Total de ${h.unit}', value: '$total', icon: Ic.sigma),
+      ],
+    );
+
+    final todayCard = card(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        title('Hoy'),
+        Btn(doneToday ? 'Hecho hoy' : 'Marcar hecho', icon: doneToday ? IcF.circleCheck : Ic.circleCheck, primary: !doneToday, onTap: () => s.habitTap(h, today, set: doneToday ? 0 : h.goal)),
+        const SizedBox(height: Sp.lg),
+        const Text('¿Cómo te ha ido?', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
+        const SizedBox(height: Sp.xs),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          for (var m = 1; m <= 5; m++)
+            IconBtn(_moodIcons[m - 1], tip: _moodNames[m - 1], on: mood == m, color: mood == m ? C.text : null, onTap: () => s.habitMood(h, today, mood == m ? null : m)),
+        ]),
+        const SizedBox(height: Sp.sm),
+        _NoteField(habit: h),
+      ]),
+    );
+
+    final history = h.notes.isEmpty
+        ? null
+        : card(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              title('Notas', trailing: Text('${h.notes.length}', style: const TextStyle(fontSize: Fs.xs, color: C.faint))),
+              for (final k in (h.notes.keys.toList()..sort((a, b) => b.compareTo(a))).take(30))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Sp.md),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(toBeginningOfSentenceCase(DateFormat("EEEE d 'de' MMMM", 'es').format(DateTime.parse(k))), style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
+                        const SizedBox(height: 3),
+                        Text(h.notes[k]!, style: const TextStyle(fontSize: Fs.md, color: C.text2, height: 1.45)),
+                      ]),
+                    ),
+                    if (h.mood[k] != null) ...[
+                      const SizedBox(width: Sp.md),
+                      Tooltip(message: _moodNames[h.mood[k]! - 1], child: Icon(_moodIcons[h.mood[k]! - 1], size: 16, color: C.faint)),
+                    ],
+                  ]),
+                ),
+            ]),
+          );
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      PageHead(
+        title: h.name,
+        sub: [_freq(h), if (h.goal > 1) '${h.goal} ${h.unit.isEmpty ? 'veces' : h.unit} al día'].join(' · '),
+        leading: IconBtn(Ic.chevronLeft, tip: 'Hábitos', onTap: () => HabitNav.open.value = null),
+        actions: [
+          Glyph(h.emoji, color: color, size: 16, boxed: true),
+          const SizedBox(width: Sp.sm),
+          Btn('Editar', icon: Ic.pencil, dense: true, onTap: () => editHabit(context, h)),
+        ],
+      ),
+      Expanded(
+        child: LayoutBuilder(builder: (context, box) {
+          final wide = box.maxWidth >= 860;
+          return ListView(padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xs, Sp.xl, Sp.x3), children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 980),
+                child: wide
+                    ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(child: calendar),
+                        const SizedBox(width: Sp.lg),
+                        SizedBox(
+                          width: 320,
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            stats,
+                            const SizedBox(height: Sp.lg),
+                            todayCard,
+                            if (history != null) ...[const SizedBox(height: Sp.lg), history],
+                          ]),
+                        ),
+                      ])
+                    : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        stats,
+                        const SizedBox(height: Sp.lg),
+                        todayCard,
+                        const SizedBox(height: Sp.lg),
+                        calendar,
+                        if (history != null) ...[const SizedBox(height: Sp.lg), history],
+                      ]),
+              ),
+            ),
+          ]);
+        }),
+      ),
+    ]);
+  }
+}
