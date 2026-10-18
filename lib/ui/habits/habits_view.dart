@@ -288,3 +288,349 @@ class _Consistency extends StatelessWidget {
     });
   }
 }
+
+class _WeekStrip extends StatelessWidget {
+  const _WeekStrip({required this.habit});
+  final Habit habit;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = dateOnly(DateTime.now());
+    final c = habit.colorValue;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 6; i >= 0; i--)
+        Builder(builder: (_) {
+          final d = today.subtract(Duration(days: i));
+          final done = habit.doneOn(d);
+          final partial = habit.countOn(d) > 0 && !done;
+          final sched = habit.scheduledOn(d);
+          return Tooltip(
+            message: '${toBeginningOfSentenceCase(DateFormat('EEEE d', 'es').format(d))} · ${done ? 'hecho' : (partial ? 'a medias' : (sched ? 'sin hacer' : 'descanso'))}',
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () => AppState.instance.habitTap(habit, d, set: done ? 0 : habit.goal),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 8),
+                  child: AnimatedContainer(
+                    duration: Mo.fast,
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: done ? c : (partial ? c.withValues(alpha: .3) : (sched ? C.s4 : Colors.transparent)),
+                      borderRadius: BorderRadius.circular(R.xs - 1),
+                      border: d == today ? Border.all(color: C.text2, width: 1.2) : (sched || done ? null : Border.all(color: C.line)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+    ]);
+  }
+}
+
+class _HabitButton extends StatefulWidget {
+  const _HabitButton({required this.habit, required this.count, required this.done, required this.color, required this.onTap});
+  final Habit habit;
+  final int count;
+  final bool done;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  State<_HabitButton> createState() => _HabitButtonState();
+}
+
+class _HabitButtonState extends State<_HabitButton> {
+  bool _h = false;
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = widget.habit.goal;
+    final v = g <= 0 ? 0.0 : (widget.count / g).clamp(0.0, 1.0);
+    final c = widget.color;
+    return Tooltip(
+      message: widget.done ? 'Desmarcar' : (g > 1 ? 'Sumar uno · mantén pulsado para escribir' : 'Marcar como hecho'),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => setState(() => _down = true),
+          onTapUp: (_) => setState(() => _down = false),
+          onTapCancel: () => setState(() => _down = false),
+          onTap: () {
+            haptic(!widget.done);
+            widget.onTap();
+          },
+          onLongPress: g > 1
+              ? () async {
+                  final r = await askText(context, widget.habit.name, initial: '${widget.count}', hint: widget.habit.unit.isEmpty ? 'Cantidad' : 'Cantidad en ${widget.habit.unit}');
+                  final n = int.tryParse(r ?? '');
+                  if (n != null) AppState.instance.habitTap(widget.habit, DateTime.now(), set: n);
+                }
+              : null,
+          child: AnimatedOpacity(
+            opacity: _down ? .8 : 1,
+            duration: const Duration(milliseconds: 90),
+            child: SizedBox(
+              width: 34,
+              height: 34,
+              child: Stack(alignment: Alignment.center, children: [
+                TweenAnimationBuilder<double>(
+                  tween: Tween(end: widget.done ? 0 : v),
+                  duration: Mo.slow,
+                  curve: Mo.ease,
+                  builder: (_, x, __) => CustomPaint(size: const Size(34, 34), painter: _RingPainter(x, c, _h ? C.faint : C.dim)),
+                ),
+                AnimatedContainer(
+                  duration: Mo.base,
+                  curve: Mo.ease,
+                  width: widget.done ? 34 : 0,
+                  height: widget.done ? 34 : 0,
+                  decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+                ),
+                AnimatedSwitcher(
+                  duration: Mo.fast,
+                  child: widget.done
+                      ? Icon(Ic.mCheckRounded, key: const ValueKey('d'), size: 19, color: onAccent(c))
+                      : g > 1
+                          ? Text('${widget.count}',
+                              key: const ValueKey('n'),
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: widget.count > 0 ? C.text : C.faint, fontFeatures: const [FontFeature.tabularFigures()]))
+                          : Icon(Ic.mCheckRounded, key: const ValueKey('o'), size: 16, color: _h ? C.muted : Colors.transparent),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.v, this.color, this.track);
+  final double v;
+  final Color color;
+  final Color track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Rect.fromLTWH(1, 1, size.width - 2, size.height - 2);
+    canvas.drawArc(r, 0, pi * 2, false, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..color = track);
+    if (v > 0) {
+      canvas.drawArc(r, -pi / 2, pi * 2 * v.clamp(0, 1), false, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2
+        ..strokeCap = StrokeCap.round
+        ..color = color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter o) => o.v != v || o.color != color || o.track != track;
+}
+
+class _Gallery extends StatelessWidget {
+  const _Gallery();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(padding: const EdgeInsets.all(Sp.xl), children: [
+      const EmptyState(icon: Ic.flame, title: 'Empieza un hábito', subtitle: 'Elige uno de la galería o crea el tuyo con «Nuevo hábito».'),
+      Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Wrap(spacing: Sp.sm, runSpacing: Sp.sm, alignment: WrapAlignment.center, children: [
+            for (final (name, emoji, color, goal, unit) in habitPresets)
+              Hover(
+                onTap: () => AppState.instance.saveHabit(Habit(id: newId(), name: name, emoji: emoji, color: color, goal: goal, unit: unit, createdAt: DateTime.now())),
+                color: C.s4,
+                padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
+                builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
+                  Glyph(emoji, color: Color(color), size: 15),
+                  const SizedBox(width: Sp.sm),
+                  Text(name, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text : C.text2)),
+                ]),
+              ),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
+const habitGlyphs = ['star', 'drop', 'book', 'leaf', 'person', 'moon', 'phoneOff', 'student', 'walk', 'apple', 'pen', 'barbell', 'music', 'brain', 'sun', 'coffee', 'money', 'heart', 'fire', 'target'];
+
+Future<void> editHabit(BuildContext context, Habit? h) async {
+  final s = AppState.instance;
+  final name = TextEditingController(text: h?.name ?? '');
+  final unit = TextEditingController(text: h?.unit ?? '');
+  var emoji = h?.emoji ?? 'star';
+  var color = h?.color ?? listColors[6];
+  var goal = h?.goal ?? 1;
+  var days = [...?h?.weekdays];
+  var part = h?.part ?? HabitPart.any;
+  var freq = (h?.everyDays ?? 0) > 1 ? 'every' : ((h?.timesPerWeek ?? 0) > 0 ? 'times' : 'days');
+  var times = (h?.timesPerWeek ?? 0) > 0 ? h!.timesPerWeek : 3;
+  var every = (h?.everyDays ?? 0) > 1 ? h!.everyDays : 2;
+  int? reminder = h?.reminder;
+  DateTime? end = h?.end;
+  var target = h?.targetDays ?? 0;
+  final r = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+      final tq = Tq.of(ctx);
+      return Padding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(ctx).bottom),
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(h == null ? 'Nuevo hábito' : 'Editar hábito', style: Theme.of(ctx).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            TextField(controller: name, autofocus: h == null, decoration: const InputDecoration(hintText: 'Nombre')),
+            const SizedBox(height: 12),
+            GlyphPicker(value: emoji, color: Color(color), onChanged: (k) => set(() => emoji = k), keys: habitGlyphs),
+            const SizedBox(height: 12),
+            ColorDots(value: color, onChanged: (c) => set(() => color = c)),
+            const SizedBox(height: 16),
+            Text('Frecuencia', style: TextStyle(color: tq.muted, fontWeight: FontWeight.w500)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, children: [
+              Pill(label: 'Días concretos', selected: freq == 'days', color: Color(color), onTap: () => set(() => freq = 'days')),
+              Pill(label: 'Veces por semana', selected: freq == 'times', color: Color(color), onTap: () => set(() => freq = 'times')),
+              Pill(label: 'Cada X días', selected: freq == 'every', color: Color(color), onTap: () => set(() => freq = 'every')),
+            ]),
+            const SizedBox(height: 10),
+            if (freq == 'times')
+              Row(children: [
+                Text('$times veces a la semana'),
+                const Spacer(),
+                IconButton.filledTonal(onPressed: times > 1 ? () => set(() => times--) : null, icon: const Icon(Ic.mRemove, size: 18)),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(onPressed: times < 6 ? () => set(() => times++) : null, icon: const Icon(Ic.mAdd, size: 18)),
+              ]),
+            if (freq == 'every')
+              Row(children: [
+                Text('Cada $every días'),
+                const Spacer(),
+                IconButton.filledTonal(onPressed: every > 2 ? () => set(() => every--) : null, icon: const Icon(Ic.mRemove, size: 18)),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(onPressed: every < 60 ? () => set(() => every++) : null, icon: const Icon(Ic.mAdd, size: 18)),
+              ]),
+            if (freq == 'days')
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              for (var d = 1; d <= 7; d++)
+                Pressable(
+                  onTap: () => set(() => days.contains(d) ? days.remove(d) : days.add(d)),
+                  child: AnimatedContainer(
+                    duration: springMs,
+                    curve: spring,
+                    width: 38,
+                    height: 38,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: days.isEmpty || days.contains(d) ? Color(color) : tq.surface2, shape: BoxShape.circle),
+                    child: Text(weekdayShort[d - 1],
+                        style: TextStyle(fontWeight: FontWeight.w500, color: days.isEmpty || days.contains(d) ? onAccent(Color(color)) : tq.text)),
+                  ),
+                ),
+            ]),
+            if (freq == 'days') Text(days.isEmpty ? 'Todos los días' : '${days.length} días a la semana', style: const TextStyle(color: C.muted, fontSize: Fs.xs)),
+            const SizedBox(height: 16),
+            Row(children: [
+              const Text('Objetivo diario'),
+              const Spacer(),
+              IconButton.filledTonal(onPressed: goal > 1 ? () => set(() => goal--) : null, icon: const Icon(Ic.mRemove, size: 18)),
+              SizedBox(width: 44, child: Text('$goal', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16))),
+              IconButton.filledTonal(onPressed: () => set(() => goal++), icon: const Icon(Ic.mAdd, size: 18)),
+            ]),
+            if (goal > 1) TextField(controller: unit, decoration: const InputDecoration(hintText: 'Unidad (vasos, páginas…)')),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, children: [
+              for (final p in HabitPart.values)
+                Pill(label: _partNames[p]!, selected: part == p, color: Color(color), onTap: () => set(() => part = p)),
+            ]),
+            const SizedBox(height: 12),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Ic.bell, size: 18),
+              title: Text(reminder == null ? 'Sin aviso' : 'Aviso a las ${(reminder! ~/ 60).toString().padLeft(2, '0')}:${(reminder! % 60).toString().padLeft(2, '0')}'),
+              trailing: reminder == null ? null : IconButton(icon: const Icon(Ic.mClose, size: 16), onPressed: () => set(() => reminder = null)),
+              onTap: () async {
+                final t = await showTimePicker(context: ctx, initialTime: TimeOfDay(hour: (reminder ?? 540) ~/ 60, minute: (reminder ?? 540) % 60));
+                if (t != null) set(() => reminder = t.hour * 60 + t.minute);
+              },
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Ic.target, size: 18),
+              title: Text(target == 0 ? 'Sin objetivo de días' : 'Objetivo: $target días'),
+              onTap: () async {
+                final v = await showDialog<int>(
+                  context: ctx,
+                  builder: (c2) => SimpleDialog(title: const Text('Objetivo de días'), children: [
+                    for (final n in [0, 7, 21, 30, 66, 100, 365])
+                      SimpleDialogOption(onPressed: () => Navigator.pop(c2, n), child: Text(n == 0 ? 'Sin objetivo' : '$n días')),
+                  ]),
+                );
+                if (v != null) set(() => target = v);
+              },
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Ic.calendarX, size: 18),
+              title: Text(end == null ? 'Sin fecha de fin' : 'Termina el ${DateFormat('d MMM y', 'es').format(end!)}'),
+              trailing: end == null ? null : IconButton(icon: const Icon(Ic.mClose, size: 16), onPressed: () => set(() => end = null)),
+              onTap: () async {
+                final d = await showDatePicker(context: ctx, firstDate: DateTime.now(), lastDate: DateTime(2100), initialDate: end ?? DateTime.now().add(const Duration(days: 30)));
+                if (d != null) set(() => end = d);
+              },
+            ),
+            const SizedBox(height: 20),
+            Row(children: [
+              if (h != null) ...[
+                TextButton(onPressed: () => Navigator.pop(ctx, 'delete'), child: const Text('Borrar', style: TextStyle(color: C.red))),
+                TextButton(onPressed: () => Navigator.pop(ctx, 'archive'), child: const Text('Archivar')),
+              ],
+              const Spacer(),
+              FilledButton(onPressed: () => Navigator.pop(ctx, 'ok'), child: const Text('Guardar')),
+            ]),
+          ]),
+        ),
+      );
+    }),
+  );
+  if (!context.mounted) return;
+  if (r == 'ok' && name.text.trim().isNotEmpty) {
+    final x = h ?? Habit(id: newId(), name: '', createdAt: DateTime.now(), order: s.habits.length.toDouble());
+    x
+      ..name = name.text.trim()
+      ..emoji = emoji
+      ..color = color
+      ..goal = goal
+      ..unit = unit.text.trim()
+      ..weekdays = freq == 'days' && days.length < 7 ? days : []
+      ..timesPerWeek = freq == 'times' ? times : 0
+      ..everyDays = freq == 'every' ? every : 0
+      ..reminder = reminder
+      ..end = end
+      ..targetDays = target
+      ..part = part;
+    s.saveHabit(x);
+  } else if (r == 'delete' && h != null) {
+    s.deleteHabit(h);
+    HabitNav.open.value = null;
+    toast(context, 'Hábito borrado', undo: true);
+  } else if (r == 'archive' && h != null) {
+    s.saveHabit(h..archived = true, label: 'Archivar hábito');
+    HabitNav.open.value = null;
+  }
+}
