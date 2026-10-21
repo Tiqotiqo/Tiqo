@@ -1,0 +1,208 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import '../../app/nav.dart';
+import '../../data/app_state.dart';
+import '../../data/models.dart';
+import '../common.dart';
+import '../../app/icons.dart';
+import '../glyph.dart';
+import '../kit.dart';
+
+const _glyphs = ['confetti', 'cake', 'plane', 'ring', 'student', 'beach', 'tree', 'heart', 'flag', 'calendar', 'rocket', 'baby', 'gift'];
+
+class CountdownsView extends StatelessWidget {
+  const CountdownsView({super.key, this.onMenu});
+  final VoidCallback? onMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final wide = Nav.instance.wide;
+    final today = DateTime.now();
+    final items = s.countdowns.values.toList()..sort((a, b) => a.daysFrom(today).abs().compareTo(b.daysFrom(today).abs()));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      PageHead(
+        title: 'Cuentas atrás',
+        sub: items.isEmpty ? null : '${items.length} ${items.length == 1 ? 'fecha' : 'fechas'}',
+        onMenu: onMenu,
+      ),
+      Expanded(
+        child: items.isEmpty
+            ? CreateEmpty(label: 'Nueva cuenta atrás', sub: 'Cumpleaños, viajes, aniversarios o «días desde»', onTap: () => _edit(context, null))
+            : GridView.builder(
+                padding: EdgeInsets.fromLTRB(wide ? Sp.xl + 2 : Sp.md, Sp.xs, wide ? Sp.xl + 2 : Sp.md, 120),
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisSpacing: Sp.md, crossAxisSpacing: Sp.md, childAspectRatio: 1.15),
+                itemCount: items.length + 1,
+                itemBuilder: (_, i) => i == 0
+                    ? NewTile(label: 'Nueva', onTap: () => _edit(context, null))
+                    : Entrance(delay: Duration(milliseconds: i * 40), child: _Card(c: items[i - 1], onTap: () => _edit(context, items[i - 1]))),
+              ),
+      ),
+    ]);
+  }
+
+  Future<void> _edit(BuildContext context, Countdown? c) async {
+    final s = AppState.instance;
+    final title = TextEditingController(text: c?.title ?? '');
+    var date = c?.date ?? DateTime.now().add(const Duration(days: 30));
+    var yearly = c?.yearly ?? false;
+    var emoji = c?.emoji ?? 'confetti';
+    var color = c?.color ?? listColors[4];
+    final r = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(Sp.xl, 0, Sp.xl, Sp.xl + MediaQuery.viewInsetsOf(ctx).bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(c == null ? 'Nueva cuenta atrás' : 'Editar cuenta atrás',
+                style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+            const SizedBox(height: Sp.lg),
+            Field(controller: title, autofocus: c == null, hint: 'Título: «Viaje a Roma», «Cumple de Ana»…'),
+            const SizedBox(height: Sp.md),
+            Row(children: [
+              Btn(DateFormat('d MMMM y', 'es').format(date), icon: Ic.calendar, onTap: () async {
+                final d = await showDatePicker(context: ctx, firstDate: DateTime(1900), lastDate: DateTime(2200), initialDate: date);
+                if (d != null) set(() => date = d);
+              }),
+              const Spacer(),
+              const Text('Cada año', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2)),
+              const SizedBox(width: Sp.sm),
+              Switch(value: yearly, onChanged: (v) => set(() => yearly = v), materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
+            ]),
+            const SizedBox(height: Sp.lg),
+            GlyphPicker(value: emoji, color: Color(color), onChanged: (k) => set(() => emoji = k), keys: _glyphs),
+            const SizedBox(height: Sp.md),
+            ColorDots(value: color, onChanged: (v) => set(() => color = v)),
+            const SizedBox(height: Sp.xl),
+            Row(children: [
+              if (c != null) Btn('Borrar', icon: Ic.trash2, ghost: true, danger: true, onTap: () => Navigator.pop(ctx, 'delete')),
+              const Spacer(),
+              Btn(c == null ? 'Crear' : 'Guardar', primary: true, onTap: () => Navigator.pop(ctx, 'ok')),
+            ]),
+          ]),
+        );
+      }),
+    );
+    if (r == 'ok' && title.text.trim().isNotEmpty) {
+      final x = c ?? Countdown(id: newId(), title: '', date: date);
+      x
+        ..title = title.text.trim()
+        ..date = date
+        ..yearly = yearly
+        ..emoji = emoji
+        ..color = color;
+      s.saveCountdown(x);
+    } else if (r == 'delete' && c != null) {
+      s.deleteCountdown(c);
+      if (context.mounted) toast(context, 'Borrada', undo: true);
+    }
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.c, required this.onTap});
+  final Countdown c;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final days = c.daysFrom(now);
+    final date = c.nextDate(now);
+    final color = Color(c.color);
+    final n = days.abs();
+    final near = days > 0 && days <= 30 ? (30 - days) / 30 : (days == 0 ? 1.0 : 0.0);
+    return Hover(
+      onTap: onTap,
+      r: R.lg,
+      color: C.s3,
+      hoverColor: C.hover,
+      scale: .98,
+      depth: true,
+      padding: const EdgeInsets.all(Sp.lg),
+      builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _Page(date: date, color: color),
+          const Spacer(),
+          if (days == 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: C.amber.withValues(alpha: .14), borderRadius: BorderRadius.circular(999)),
+              child: const Text('Hoy', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.amber)),
+            )
+          else
+            Glyph(c.emoji, color: h ? color : C.faint, size: 16),
+        ]),
+        const Spacer(),
+        Text(c.title.isEmpty ? 'Sin título' : c.title,
+            maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.lg, height: 1.25)),
+        const SizedBox(height: Sp.xs),
+        Row(children: [
+          Expanded(
+            child: Text.rich(
+              TextSpan(children: [
+                if (days == 0) const TextSpan(text: 'Es hoy', style: TextStyle(color: C.amber))
+                else ...[
+                  TextSpan(text: days > 0 ? 'en ' : 'hace '),
+                  TextSpan(text: '$n ${n == 1 ? 'día' : 'días'}', style: const TextStyle(color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
+                ],
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500),
+            ),
+          ),
+          if (c.yearly) const Tooltip(message: 'Cada año', child: Icon(Ic.repeat, size: 13, color: C.faint)),
+        ]),
+        const SizedBox(height: Sp.md),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: SizedBox(
+            height: 3,
+            child: Stack(children: [
+              const Positioned.fill(child: ColoredBox(color: C.s5)),
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: near),
+                duration: Mo.panel,
+                curve: Mo.settle,
+                builder: (_, v, __) => Positioned.fill(
+                  child: Align(alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: v, heightFactor: 1, child: ColoredBox(color: color.withValues(alpha: .85)))),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Page extends StatelessWidget {
+  const _Page({required this.date, required this.color});
+  final DateTime date;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 52,
+        decoration: sqBox(color: C.s5, r: R.md - 2, border: C.line),
+        clipBehavior: Clip.antiAlias,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            height: 18,
+            alignment: Alignment.center,
+            color: color.withValues(alpha: .22),
+            child: Text(DateFormat('MMM', 'es').format(date).replaceAll('.', '').toUpperCase(),
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: color, letterSpacing: .6, height: 1)),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text('${date.day}',
+                style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, height: 1.1, fontFeatures: [FontFeature.tabularFigures()])),
+          ),
+        ]),
+      );
+}
