@@ -675,3 +675,230 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
     if (r != null) FocusController.instance.setTask(r.isEmpty ? null : r);
   }
 }
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.value, required this.label});
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(children: [
+        Text(value, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+        const SizedBox(height: 2),
+        Text(label, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+      ]),
+    );
+  }
+}
+
+class _RoundGlass extends StatelessWidget {
+  const _RoundGlass({required this.icon, required this.tip, required this.visible, required this.onTap});
+  final IconData icon;
+  final String tip;
+  final bool visible;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedOpacity(
+      opacity: visible ? 1 : 0,
+      duration: springMs,
+      child: IgnorePointer(
+        ignoring: !visible,
+        child: Tooltip(
+          message: tip,
+          child: Hover(
+            onTap: onTap,
+            r: 26,
+            color: C.s4,
+            builder: (h) => Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: h ? C.lineStrong : C.line)),
+              child: Icon(icon, size: 20, color: h ? C.text : C.text2),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PlayButton extends StatelessWidget {
+  const _PlayButton({required this.f, required this.color});
+  final FocusController f;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final locked = f.running && f.strict && f.phase == FocusPhase.work && !f.stopwatch;
+    return Pressable(
+      onTap: () {
+        haptic(true);
+        f.running ? f.pause() : f.start();
+      },
+      child: AnimatedContainer(
+        duration: Mo.base,
+        curve: Mo.ease,
+        width: 76,
+        height: 76,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: color,
+          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10), spreadRadius: -6)],
+        ),
+        child: AnimatedSwitcher(
+          duration: Mo.fast,
+          transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
+          child: Padding(
+            key: ValueKey('${f.running}$locked'),
+            padding: EdgeInsets.only(left: !f.running && !locked ? 3 : 0),
+            child: Icon(locked ? IcF.lock : (f.running ? IcF.pause : IcF.play), size: 28, color: onAccent(color)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+void openZen(BuildContext context) {
+  Navigator.of(context).push(PageRouteBuilder(
+    opaque: true,
+    transitionDuration: Mo.panel,
+    reverseTransitionDuration: Mo.base,
+    pageBuilder: (_, __, ___) => const _Zen(),
+    transitionsBuilder: (_, a, __, child) => FadeTransition(
+      opacity: a,
+      child: ScaleTransition(scale: Tween(begin: 1.02, end: 1.0).animate(CurvedAnimation(parent: a, curve: Mo.settle)), child: child),
+    ),
+  ));
+}
+
+class _Zen extends StatefulWidget {
+  const _Zen();
+
+  @override
+  State<_Zen> createState() => _ZenState();
+}
+
+class _ZenState extends State<_Zen> {
+  bool _ui = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = context.watch<FocusController>();
+    final tq = Tq.of(context);
+    final glass = tq.glass;
+    final fg = glass || tq.dark ? C.text : tq.text;
+    final color = phaseColor(f, tq);
+    return Scaffold(
+      backgroundColor: glass ? Colors.transparent : (tq.dark ? C.bg : tq.bg),
+      body: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.of(context).maybePop(),
+          const SingleActivator(LogicalKeyboardKey.space): () => f.running ? f.pause() : f.start(),
+        },
+        child: Focus(
+          autofocus: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _ui = !_ui),
+            child: LayoutBuilder(builder: (context, c) {
+              return Stack(children: [
+                if (glass)
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(colors: [Colors.black.withValues(alpha: .05), Colors.black.withValues(alpha: .5)], radius: 1.1),
+                      ),
+                    ),
+                  ),
+                Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(phaseLabel(f), style: TextStyle(fontSize: Fs.sm, letterSpacing: .2, fontWeight: FontWeight.w500, color: fg.withValues(alpha: .7))),
+                    const SizedBox(height: 24),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: min(c.maxWidth * .8, 900)),
+                      child: DotMatrixText(text: _clock(f.stopwatch ? f.elapsed : f.remaining), on: fg, off: fg.withValues(alpha: .08), glow: f.running ? color : null, maxPitch: 34),
+                    ),
+                    const SizedBox(height: 20),
+                    DotProgress(value: f.progress, color: color, count: ((c.maxWidth * .8) / 12).floor().clamp(12, 60), running: f.running),
+                  ]),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 48,
+                  child: AnimatedOpacity(
+                    opacity: _ui ? 1 : 0,
+                    duration: springMs,
+                    child: IgnorePointer(
+                      ignoring: !_ui,
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Ic.minimize2, color: fg.withValues(alpha: .8))),
+                        const SizedBox(width: 18),
+                        IconButton.filled(
+                          style: IconButton.styleFrom(backgroundColor: C.primary, foregroundColor: C.onPrimary, fixedSize: const Size(64, 64)),
+                          onPressed: () => f.running ? f.pause() : f.start(),
+                          icon: Icon(f.running ? Ic.pause : Ic.play, size: 26),
+                        ),
+                        const SizedBox(width: 18),
+                        IconButton(onPressed: f.stopwatch ? null : f.skip, icon: Icon(Ic.skipForward, color: fg.withValues(alpha: .8))),
+                      ]),
+                    ),
+                  ),
+                ),
+              ]);
+            }),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Settings extends StatelessWidget {
+  const _Settings({required this.f});
+  final FocusController f;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppState.instance;
+    Widget stepper(String label, String key, int value, int minV, int maxV, int step) => SizedBox(
+          height: 40,
+          child: Row(children: [
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.text))),
+            IconBtn(Ic.minus, size: 28, iconSize: 14, tip: 'Menos', onTap: value > minV && !f.running ? () => s.setSetting(key, value - step) : null),
+            SizedBox(
+              width: 44,
+              child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+            ),
+            IconBtn(Ic.plus, size: 28, iconSize: 14, tip: 'Más', onTap: value < maxV && !f.running ? () => s.setSetting(key, value + step) : null),
+          ]),
+        );
+    Widget toggle(String label, bool v, ValueChanged<bool> on) => SizedBox(
+          height: 40,
+          child: Row(children: [
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.text))),
+            Transform.scale(scale: .8, alignment: Alignment.centerRight, child: Switch(value: v, onChanged: on, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap)),
+          ]),
+        );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xs, Sp.sm, Sp.xs),
+      decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
+      child: Column(children: [
+        stepper('Concentración (min)', 'pomoWork', f.workMin, 5, 180, 5),
+        stepper('Descanso corto', 'pomoShort', f.shortMin, 1, 30, 1),
+        stepper('Descanso largo', 'pomoLong', f.longMin, 5, 60, 5),
+        stepper('Largo cada', 'pomoLongEvery', f.longEvery, 2, 8, 1),
+        stepper('Objetivo diario (min)', 'focusGoal', s.setting('focusGoal', 120), 15, 600, 15),
+        toggle('Modo estricto (no se puede pausar)', f.strict, (v) => s.setSetting('pomoStrict', v)),
+        toggle('Empezar lo siguiente solo', f.autoNext, (v) => s.setSetting('pomoAuto', v)),
+        toggle('Pantalla siempre encendida', f.keepAwake, (v) => s.setSetting('pomoAwake', v)),
+      ]),
+    );
+  }
+}
