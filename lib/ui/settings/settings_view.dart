@@ -526,3 +526,223 @@ class _SettingsViewState extends State<SettingsView> {
     }
   }
 }
+
+class _Page extends StatelessWidget {
+  const _Page({required this.scroll, required this.title, required this.sub, required this.items, required this.showSec, this.onMenu, this.top});
+  final ScrollController scroll;
+  final String title;
+  final String sub;
+  final List<_It> items;
+  final bool showSec;
+  final VoidCallback? onMenu;
+  final Widget? top;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    String? lastSec;
+    for (var i = 0; i < items.length; i++) {
+      final it = items[i];
+      final head = showSec ? (it.sec != lastSec ? _secs.firstWhere((x) => x.id == it.sec).name : null) : it.group;
+      lastSec = it.sec;
+      if (head != null) {
+        rows.add(Padding(
+          padding: EdgeInsets.only(top: rows.isEmpty ? 0 : Sp.x2, bottom: Sp.xs),
+          child: Text(head, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+        ));
+      } else if (rows.isNotEmpty) {
+        rows.add(const Divider(height: 1, thickness: 1, color: C.lineSoft));
+      }
+      rows.add(_Row(it));
+    }
+    if (items.isEmpty) {
+      rows.add(const Padding(
+        padding: EdgeInsets.only(top: Sp.x3),
+        child: EmptyState(icon: Ic.search, title: 'Nada por aquí', subtitle: 'Prueba con otra palabra: «fondo», «PIN», «semana»…'),
+      ));
+    }
+    return EdgeFade(
+      top: 0,
+      bottom: 40,
+      child: ListView(
+        controller: scroll,
+        padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xl + 4, Sp.xl, Sp.x3 * 2),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 820),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  if (onMenu != null) ...[IconBtn(Ic.menu, onTap: onMenu), const SizedBox(width: 6)],
+                  Expanded(child: Text(title, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.5))),
+                ]),
+                const SizedBox(height: Sp.xs),
+                Text(sub, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
+                const SizedBox(height: Sp.xl),
+                ?top,
+                ...rows,
+              ]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Row extends StatefulWidget {
+  const _Row(this.it);
+  final _It it;
+
+  @override
+  State<_Row> createState() => _RowState();
+}
+
+class _RowState extends State<_Row> {
+  bool _h = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final it = widget.it;
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      AnimatedDefaultTextStyle(
+        duration: Mo.fast,
+        style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: _h ? Colors.white : C.text, height: 1.3),
+        child: Text(it.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+      ),
+      if (it.sub != null) ...[
+        const SizedBox(height: 3),
+        Text(it.sub!, style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.4)),
+      ],
+    ]);
+    final body = LayoutBuilder(builder: (context, c) {
+      final wide = c.maxWidth >= 600;
+      final labelW = (c.maxWidth * .38).clamp(200.0, 280.0);
+      Widget? control = it.control;
+      if (!wide || control == null) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: Sp.lg),
+          child: it.block || control == null
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  text,
+                  if (control != null) ...[const SizedBox(height: Sp.md), Align(alignment: Alignment.centerLeft, child: control)],
+                ])
+              : Row(children: [Expanded(child: text), const SizedBox(width: Sp.lg), control]),
+        );
+      }
+      final link = control is _Chevron;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: Sp.lg),
+        child: Row(crossAxisAlignment: it.block ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
+          SizedBox(width: labelW, child: text),
+          const SizedBox(width: Sp.x2),
+          Expanded(child: Align(alignment: link ? Alignment.centerRight : Alignment.centerLeft, child: control)),
+        ]),
+      );
+    });
+    if (it.onTap == null) return body;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: it.onTap, child: body),
+    );
+  }
+}
+
+class _Chevron extends StatelessWidget {
+  const _Chevron();
+  @override
+  Widget build(BuildContext context) => const Icon(Ic.chevronRight, size: 16, color: C.faint);
+}
+
+class _Switch extends StatelessWidget {
+  const _Switch(this.value, this.onChanged);
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Transform.scale(
+        scale: .82,
+        alignment: Alignment.centerLeft,
+        child: Switch(value: value, onChanged: onChanged, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
+      );
+}
+
+class _Slide extends StatelessWidget {
+  const _Slide({required this.value, required this.min, required this.max, required this.onChanged, this.divisions, this.fmt});
+  final double value;
+  final double min;
+  final double max;
+  final int? divisions;
+  final String Function(double)? fmt;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 250,
+        child: Row(children: [
+          Expanded(
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(overlayShape: SliderComponentShape.noOverlay, showValueIndicator: ShowValueIndicator.never),
+              child: Slider(value: value.clamp(min, max), min: min, max: max, divisions: divisions, onChanged: onChanged),
+            ),
+          ),
+          const SizedBox(width: Sp.md),
+          SizedBox(
+            width: 46,
+            child: Text(fmt?.call(value) ?? (max <= 1 ? '${(value * 100).round()} %' : value.toStringAsFixed(1)),
+                textAlign: TextAlign.end, style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: C.muted, fontFeatures: [ui.FontFeature.tabularFigures()])),
+          ),
+        ]),
+      );
+}
+
+class _Seg<T> extends StatelessWidget {
+  const _Seg({required this.items, required this.value, required this.onChanged});
+  final List<(T, String)> items;
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final longest = items.fold<int>(0, (m, e) => e.$2.length > m ? e.$2.length : m);
+    final each = (longest * 7.5 + 26).clamp(40.0, 110.0);
+    return SizedBox(
+      width: each * items.length + 6,
+      child: SegTabs<T>(dense: true, items: [for (final (v, l) in items) (v, l, null)], value: value, onChanged: onChanged),
+    );
+  }
+}
+
+class _Select<T> extends StatelessWidget {
+  const _Select({required this.value, required this.items, required this.onChanged});
+  final T value;
+  final List<(T, String)> items;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = items.firstWhere((e) => e.$1 == value, orElse: () => items.first).$2;
+    return Builder(builder: (bc) {
+      return Hover(
+        onTap: () async {
+          final box = bc.findRenderObject() as RenderBox;
+          final at = box.localToGlobal(Offset(0, box.size.height + 4));
+          final v = await menuAt<T>(bc, at, [for (final (v, l) in items) MenuOpt(v, l, icon: v == value ? Ic.check : null)]);
+          if (v != null) onChanged(v);
+        },
+        color: C.s4,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        builder: (h) => SizedBox(
+          height: 30,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(label, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text)),
+            const SizedBox(width: 6),
+            Icon(Ic.mExpandMoreRounded, size: 16, color: h ? C.text : C.faint),
+          ]),
+        ),
+      );
+    });
+  }
+}
