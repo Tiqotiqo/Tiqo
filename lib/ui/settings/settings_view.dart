@@ -1,0 +1,528 @@
+import 'dart:convert';
+import 'dart:ui' as ui;
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../../app/icons.dart';
+import '../../app/sidebar.dart' show allEssentials;
+import '../../app/theme.dart';
+import '../../app/wallpaper.dart';
+import '../../data/app_state.dart';
+import '../../data/models.dart';
+import '../../logic/reminders.dart';
+import '../../app/nav.dart';
+import '../../data/vault.dart';
+import '../ai/ai_cover.dart';
+import '../home/home_view.dart' show shrinkImage;
+import '../calendar/calendars_dialog.dart';
+import '../common.dart';
+import '../kit.dart';
+import '../lock.dart';
+import '../tasks/task_extras.dart' show pickReminder;
+import 'managers.dart';
+
+class _Sec {
+  const _Sec(this.id, this.name, this.icon, this.sub);
+  final String id;
+  final String name;
+  final IconData icon;
+  final String sub;
+}
+
+const _secs = [
+  _Sec('apariencia', 'Apariencia', Ic.palette, 'Letra, color, tamaño y movimiento'),
+  _Sec('fondo', 'Fondo', Ic.appWindow, 'Liso, invisible o con imagen'),
+  _Sec('barra', 'Barra lateral', Ic.panelLeft, 'Lado, ancho y accesos fijos'),
+  _Sec('tareas', 'Tareas y calendario', Ic.listChecks, 'Cómo se ven tus tareas y tu semana'),
+  _Sec('avisos', 'Recordatorios', Ic.bell, 'Cuándo y cómo te avisa Tiqo'),
+  _Sec('asistente', 'Asistente', Ic.sparkle, 'Portada del chat y cuentas de IA'),
+  _Sec('organizar', 'Organización', Ic.hash, 'Etiquetas, plantillas y calendarios'),
+  _Sec('seguridad', 'Seguridad', Ic.lockKey, 'Bloqueo con PIN'),
+  _Sec('datos', 'Tus datos', Ic.archive, 'Copias, importar y exportar'),
+  _Sec('atajos', 'Atajos', Ic.lightning, 'Todo se puede hacer con teclado'),
+  _Sec('acerca', 'Acerca de', Ic.shieldCheck, 'Tiqo, privado y sin conexión'),
+];
+
+class _It {
+  const _It(this.sec, this.title, {this.sub, this.control, this.block = false, this.onTap, this.group});
+  final String sec;
+  final String title;
+  final String? sub;
+  final Widget? control;
+  final bool block;
+  final VoidCallback? onTap;
+
+  final String? group;
+}
+
+class SettingsView extends StatefulWidget {
+  const SettingsView({super.key, this.onMenu, this.initial = 'apariencia'});
+
+  static String? debugSec;
+  final VoidCallback? onMenu;
+  final String initial;
+
+  @override
+  State<SettingsView> createState() => _SettingsViewState();
+}
+
+class _SettingsViewState extends State<SettingsView> {
+  late String _sec = SettingsView.debugSec ?? widget.initial;
+  final _q = TextEditingController();
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _q.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _go(String id) {
+    setState(() {
+      _sec = id;
+      _q.clear();
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  static String _fold(String s) => s
+      .toLowerCase()
+      .replaceAll(RegExp('[áà]'), 'a')
+      .replaceAll(RegExp('[éè]'), 'e')
+      .replaceAll(RegExp('[íì]'), 'i')
+      .replaceAll(RegExp('[óò]'), 'o')
+      .replaceAll(RegExp('[úùü]'), 'u');
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final w = context.watch<Wallpaper>();
+    final items = _items(context, s, w);
+    final q = _fold(_q.text.trim());
+    final searching = q.isNotEmpty;
+    final shown = searching
+        ? items.where((i) => _fold('${i.title} ${i.sub ?? ''} ${_secs.firstWhere((x) => x.id == i.sec).name}').contains(q)).toList()
+        : items.where((i) => i.sec == _sec).toList();
+    final sec = _secs.firstWhere((x) => x.id == _sec, orElse: () => _secs.first);
+
+    return LayoutBuilder(builder: (context, c) {
+      final two = c.maxWidth >= 760;
+      final page = _Page(
+        scroll: _scroll,
+        title: searching ? 'Resultados' : sec.name,
+        sub: searching ? '${shown.length} ajustes con «${_q.text.trim()}»' : sec.sub,
+        items: shown,
+        showSec: searching,
+        onMenu: two ? null : widget.onMenu,
+        top: two
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(bottom: Sp.lg),
+                child: SizedBox(
+                  height: 32,
+                  child: ListView(scrollDirection: Axis.horizontal, children: [
+                    for (final x in _secs) Padding(padding: const EdgeInsets.only(right: 6), child: Pill(label: x.name, selected: x.id == _sec && !searching, onTap: () => _go(x.id))),
+                  ]),
+                ),
+              ),
+      );
+      if (!two) return page;
+      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          width: 236,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(Sp.md, Sp.lg, Sp.xs, Sp.lg),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.xs, Sp.sm, Sp.md + 2),
+                child: Row(children: [
+                  if (widget.onMenu != null) ...[IconBtn(Ic.menu, onTap: widget.onMenu), const SizedBox(width: 4)],
+                  const Text('Ajustes', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
+                ]),
+              ),
+              Field(controller: _q, hint: 'Buscar ajustes', icon: Ic.search, dense: true, onChanged: (_) => setState(() {})),
+              const SizedBox(height: Sp.md),
+              Expanded(
+                child: ListView(children: [
+                  for (final x in _secs)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Hover(
+                        onTap: () => _go(x.id),
+                        on: x.id == _sec && !searching,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        builder: (h) {
+                          final on = x.id == _sec && !searching;
+                          return SizedBox(
+                            height: 34,
+                            child: Row(children: [
+                              Icon(x.icon, size: 16, color: on || h ? C.text : C.faint),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(x.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: on ? C.text : C.text2)),
+                              ),
+                            ]),
+                          );
+                        },
+                      ),
+                    ),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+        Expanded(child: page),
+      ]);
+    });
+  }
+
+  List<_It> _items(BuildContext context, AppState s, Wallpaper w) {
+    void setW(String k, Object v) => k.startsWith('bd') || k == 'hideTitle' || k == 'accentAuto' ? w.set(k, v) : s.setSetting(k, v);
+    final shownEss = s.setting<List>('essentials', const ['today', 'upcoming', 'calendar', 'inbox', 'habits', 'focus']).cast<String>();
+
+    return [
+      _It('apariencia', 'Letra', sub: 'Geist recta por defecto. Nunito gruesa si la quieres con más cuerpo.', block: true, control: _Thumbs(children: [
+        for (final (f, name) in const [('Geist', 'Geist'), ('NunitoHeavy', 'Nunito gruesa'), ('Inter', 'Inter')])
+          _Thumb(
+            label: name,
+            on: appFont == f,
+            onTap: () => s.setSetting('font', f),
+            child: Center(child: Text('Aa', style: TextStyle(fontFamily: f, fontSize: 30, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.5))),
+          ),
+      ])),
+      _It('apariencia', 'Tamaño de texto', sub: 'Escala todo el texto de la app.',
+          control: _Slide(value: textScale, min: .85, max: 1.3, divisions: 9, fmt: (v) => '${(v * 100).round()} %', onChanged: (v) => s.setSetting('textScale', v))),
+      _It('apariencia', 'Color de acento', sub: 'Para la acción principal y lo elegido. El color de verdad lo pone tu contenido.', block: true, control: Opacity(
+        opacity: w.active && w.useAutoAccent ? .4 : 1,
+        child: ColorDots(
+          value: s.accent.toARGB32(),
+          colors: accents,
+          onChanged: (c) {
+            s.setSetting('accent', c);
+            if (w.useAutoAccent) w.set('accentAuto', false);
+          },
+        ),
+      )),
+      _It('apariencia', 'Esquinas', sub: 'Lo redondeadas que son las tarjetas grandes.',
+          control: _Slide(value: s.setting('cornerRadius', 20.0), min: 6, max: 30, divisions: 12, fmt: (v) => '${v.round()}', onChanged: (v) => s.setSetting('cornerRadius', v))),
+      _It('apariencia', 'Reducir movimiento', sub: 'Sin partículas ni desplazamientos; los fundidos duran lo mínimo.',
+          control: _Switch(s.reduceMotion, (v) => s.setSetting('reduceMotion', v))),
+      _It('apariencia', 'Animar iconos', sub: 'Cada icono del riel hace un gesto pequeño al pasar el ratón.',
+          control: _Switch(s.setting('iconMotion', true), (v) => s.setSetting('iconMotion', v))),
+
+      _It('fondo', 'Fondo', sub: 'Oscuro liso, Invisible (deja ver tu escritorio difuminado) o una imagen.', block: true, control: _Thumbs(children: [
+        _Thumb(label: 'Oscuro', on: w.kind == 'solid', onTap: () => w.setKind('solid'), child: const _MiniApp()),
+        if (systemGlassSupported && w.desktopPath != null)
+          _Thumb(label: 'Invisible', on: w.kind == 'desktop', onTap: () => w.setKind('desktop'), child: const _MiniApp(glass: true)),
+        if (systemGlassSupported)
+          _Thumb(label: 'Cristal real', on: w.kind == 'acrylic', onTap: () => w.setKind('acrylic'), child: const _MiniApp(glass: true, frosted: true)),
+        for (final k in skies) _Thumb(label: k.name, on: w.kind == k.id, onTap: () => w.setKind(k.id), child: _SkyThumb(k.sky)),
+        _Thumb(
+          label: 'Tu imagen',
+          on: w.kind == 'custom',
+          onTap: () => _pickImage(context),
+          child: w.kind == 'custom' && w.image != null
+              ? RawImage(image: w.image, fit: BoxFit.cover)
+              : const Center(child: Icon(Ic.imagePlus, size: 20, color: C.faint)),
+        ),
+      ])),
+      _It('asistente', 'Portada', sub: 'Arriba del chat vacío, fundida hacia abajo. Sin foto por defecto.', block: true, control: _Thumbs(children: [
+        _Thumb(label: 'Ninguna', on: aiCoverKind(s) == 'none', onTap: () => s.setSetting('aiCover', 'none'), child: const ColoredBox(color: C.s1)),
+        _Thumb(label: 'Suave', on: aiCoverKind(s) == 'soft', onTap: () => s.setSetting('aiCover', 'soft'), child: const ColoredBox(color: C.s1, child: AiCover(kind: 'soft'))),
+        _Thumb(
+          label: 'Tu foto',
+          on: aiCoverKind(s) == 'photo',
+          onTap: () async {
+            if (Vault.instance.blob('aiCover') != null && aiCoverKind(s) != 'photo') {
+              s.setSetting('aiCover', 'photo');
+              return;
+            }
+            try {
+              final r = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
+              final b = r?.files.single.bytes;
+              if (b == null) return;
+              Vault.instance.setBlob('aiCover', base64Encode(await shrinkImage(b, 1800)));
+              s.setSetting('aiCover', 'photo');
+            } catch (_) {
+              if (context.mounted) toast(context, 'No se pudo abrir esa imagen');
+            }
+          },
+          child: Vault.instance.blob('aiCover') != null
+              ? const ColoredBox(color: C.s1, child: AiCover(kind: 'photo'))
+              : const Center(child: Icon(Ic.imagePlus, size: 20, color: C.faint)),
+        ),
+      ])),
+      if (Vault.instance.blob('aiCover') != null)
+        _It('asistente', 'Cambiar foto', sub: 'Elige otra imagen para la portada.', control: Btn('Elegir', icon: Ic.imagePlus, dense: true, onTap: () async {
+          try {
+            final r = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
+            final b = r?.files.single.bytes;
+            if (b == null) return;
+            Vault.instance.setBlob('aiCover', base64Encode(await shrinkImage(b, 1800)));
+            s.setSetting('aiCover', 'photo');
+          } catch (_) {}
+        })),
+      _It('asistente', 'Cuentas', sub: aiAccounts(s).isEmpty
+          ? 'Guarda varias (proveedor, clave y modelo) y cambia entre ellas desde la caja de escribir.'
+          : '${aiAccounts(s).length} guardadas${activeAiAccount(s) == null ? '' : ' · en uso: ${activeAiAccount(s)}'}',
+          control: Btn('Abrir asistente', icon: Ic.sparkle, dense: true, onTap: () => Nav.instance.go(Dest.ai))),
+
+      _It('apariencia', 'Tarjetas', sub: 'Paneles separados con esquinas, o una sola superficie como Obsidian.', block: true, control: _Thumbs(children: [
+        _Thumb(label: 'Con tarjetas', on: s.setting('frame', 'cards') == 'cards', onTap: () => s.setSetting('frame', 'cards'), child: const _MiniLayout(flat: false)),
+        _Thumb(label: 'Sin tarjetas', on: s.setting('frame', 'cards') == 'flat', onTap: () => s.setSetting('frame', 'flat'), child: const _MiniLayout(flat: true)),
+      ])),
+      _It('fondo', 'Diseño', sub: 'Estudio: tarjetas sobre el marco. Invisible: todo sobre el fondo.',
+          control: _Seg<String>(items: const [('studio', 'Estudio'), ('glass', 'Invisible')], value: s.setting('layout', 'studio'), onChanged: (v) => s.setSetting('layout', v))),
+      if (w.kind == 'desktop')
+        _It('fondo', 'He cambiado el fondo de Windows', sub: 'Vuelve a leer tu escritorio.', control: Btn('Volver a leer', icon: Ic.refreshCw, dense: true, onTap: () => w.refreshDesktop())),
+      if (w.active)
+        _It('fondo', 'Color del fondo (camaleón)', sub: 'El acento sale de tu fondo.', control: _Switch(w.useAutoAccent, (v) => w.set('accentAuto', v))),
+      if (w.hasImage) ...[
+        _It('fondo', 'Tipo', group: 'Textura', sub: 'Puntos finos o ASCII encima de la imagen.',
+            control: _Seg<int>(items: [for (var i = 0; i < textureNames.length; i++) (i, textureNames[i])], value: w.texture, onChanged: (v) => w.set('bdTexture:${w.kind}', v))),
+        if (w.texture != 4) ...[
+          _It('fondo', 'Tamaño', control: _Slide(value: w.cell, min: 2, max: 14, divisions: 12, fmt: (v) => '${v.round()} px', onChanged: (v) => setW('bdCell:${w.kind}', v))),
+          _It('fondo', 'Grosor', control: _Slide(value: w.dot, min: .3, max: 1, onChanged: (v) => setW('bdDot', v))),
+          _It('fondo', 'Intensidad', control: _Slide(value: w.mix, min: 0, max: 1, onChanged: (v) => setW('bdMix', v))),
+          _It('fondo', 'Textura en todo el fondo', sub: 'También detrás de la barra lateral.', control: _Switch(w.rootTexture, (v) => w.set('bdRootTexture', v))),
+        ],
+        _It('fondo', 'Oscurecer fondo', group: 'Luz', control: _Slide(value: w.rawBackDim, min: 0, max: .8, onChanged: (v) => setW('bdBackDim', v))),
+        _It('fondo', 'Oscurecer paneles', control: _Slide(value: w.rawPanelDim, min: 0, max: .9, onChanged: (v) => setW('bdPanelDim', v))),
+        _It('fondo', 'Desenfoque', control: _Slide(value: w.blur, min: 0, max: 30, fmt: (v) => '${v.round()}', onChanged: (v) => setW('bdBlur', v))),
+      ],
+
+      _It('barra', 'Lado', sub: 'Dónde va el panel de listas.',
+          control: _Seg<String>(items: const [('left', 'Izquierda'), ('right', 'Derecha')], value: s.setting('sideSide', 'left'), onChanged: (v) => s.setSetting('sideSide', v))),
+      _It('barra', 'Ancho', control: _Slide(value: s.setting('sideWidth', 264.0), min: 210, max: 340, divisions: 13, fmt: (v) => '${v.round()}', onChanged: (v) => s.setSetting('sideWidth', v))),
+      _It('barra', 'Columnas de accesos', sub: 'Cuántos accesos fijos caben por fila.',
+          control: _Seg<int>(items: const [(2, '2'), (3, '3'), (4, '4')], value: s.setting('essCols', 3), onChanged: (v) => s.setSetting('essCols', v))),
+      _It('barra', 'Accesos fijos', sub: 'Lo que tienes siempre a mano arriba del panel.', block: true, control: Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final e in allEssentials)
+          Pill(
+            icon: e.icon,
+            label: e.label,
+            selected: shownEss.contains(e.id),
+            onTap: () {
+              final next = [...shownEss];
+              next.contains(e.id) ? next.remove(e.id) : next.add(e.id);
+              s.setSetting('essentials', next);
+            },
+          ),
+      ])),
+      _It('barra', 'Contadores', sub: 'El número de tareas junto a cada lista.', control: _Switch(s.setting('sideCounts', true), (v) => s.setSetting('sideCounts', v))),
+      if (systemGlassSupported)
+        _It('barra', 'Ocultar barra de título de Windows', sub: 'Botones propios de la ventana arriba.', control: _Switch(w.hideTitle, (v) => w.set('hideTitle', v))),
+
+      _It('tareas', 'Mostrar completadas', sub: 'Las tareas hechas se quedan al final de la lista.', control: _Switch(s.showCompleted, (v) => s.setSetting('showCompleted', v))),
+      _It('tareas', 'Mostrar detalles en las tareas', sub: 'Fecha, etiquetas, subtareas…', control: _Switch(s.showDetails, (v) => s.setSetting('showDetails', v))),
+      _It('tareas', 'La semana empieza en', group: 'Calendario',
+          control: _Select<int>(value: s.weekStart, items: const [(1, 'Lunes'), (6, 'Sábado'), (7, 'Domingo')], onChanged: (v) => s.setSetting('weekStart', v))),
+      _It('tareas', 'Formato de 24 horas', control: _Switch(s.use24h, (v) => s.setSetting('use24h', v))),
+      _It('tareas', 'Números de semana', control: _Switch(s.weekNumbers, (v) => s.setSetting('weekNumbers', v))),
+      _It('tareas', 'Exámenes en el calendario', sub: 'Los exámenes de tus asignaturas salen en el calendario con su color.',
+          control: _Switch(s.setting('examsInCalendar', true), (v) => s.setSetting('examsInCalendar', v))),
+      _It('tareas', 'Listas inteligentes visibles', group: 'Listas', sub: 'Las que aparecen en el panel.', block: true, control: Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final sm in SmartList.values)
+          Pill(
+            label: smartNames[sm]!,
+            selected: !s.hiddenSmart.contains(sm.name),
+            onTap: () {
+              final h = [...s.hiddenSmart];
+              h.contains(sm.name) ? h.remove(sm.name) : h.add(sm.name);
+              s.setSetting('hiddenSmart', h);
+            },
+          ),
+      ])),
+
+      _It('avisos', 'Recordatorio por defecto', sub: 'En las tareas con hora. Puedes elegir varios.', control: Row(mainAxisSize: MainAxisSize.min, children: [
+        Btn(s.defaultReminders.isEmpty ? 'Ninguno' : s.defaultReminders.map((m) => describeReminder(m)).join(', '), dense: true, onTap: () async {
+          final m = await pickReminder(context, allDay: false);
+          if (m == null) return;
+          final cur = [...s.defaultReminders];
+          cur.contains(m) ? cur.remove(m) : cur.add(m);
+          s.setSetting('defaultReminders', cur..sort());
+        }),
+        if (s.defaultReminders.isNotEmpty) ...[const SizedBox(width: 4), IconBtn(Ic.x, size: 28, iconSize: 14, tip: 'Quitar', onTap: () => s.setSetting('defaultReminders', <int>[]))],
+      ])),
+      _It('avisos', 'Hora de aviso de tareas sin hora', sub: 'Para las tareas de todo el día.', control: Btn(_hm(s.setting('allDayReminder', 9 * 60)), dense: true, onTap: () async {
+        final v = s.setting('allDayReminder', 9 * 60);
+        final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: v ~/ 60, minute: v % 60));
+        if (t != null) s.setSetting('allDayReminder', t.hour * 60 + t.minute);
+      })),
+      _It('avisos', 'Resumen diario', sub: 'Un aviso con lo que tienes para hoy.', control: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (s.setting('dailyDigest', -1) >= 0) ...[
+          Btn(_hm(s.setting('dailyDigest', -1)), dense: true, onTap: () async {
+            final v = s.setting('dailyDigest', 8 * 60);
+            final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: v ~/ 60, minute: v % 60));
+            if (t != null) s.setSetting('dailyDigest', t.hour * 60 + t.minute);
+          }),
+          const SizedBox(width: Sp.sm),
+        ],
+        _Switch(s.setting('dailyDigest', -1) >= 0, (v) => s.setSetting('dailyDigest', v ? 8 * 60 : -1)),
+      ])),
+      _It('avisos', 'Sonido y parpadeo al avisar', control: _Switch(s.setting('reminderSound', true), (v) => s.setSetting('reminderSound', v))),
+
+      _It('organizar', 'Etiquetas', sub: '${s.allTags.length} · renombrar, colores, unir y borrar', control: const _Chevron(),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TagsManager()))),
+      _It('organizar', 'Plantillas y filtros', sub: '${s.templates.length + s.listTemplates.length} plantillas · ${s.filters.length} filtros', control: const _Chevron(),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TemplatesManager()))),
+      _It('organizar', 'Calendarios externos', sub: '${s.sources.length} conectados · Google, Outlook, iCloud por .ics', control: const _Chevron(), onTap: () => showCalendars(context)),
+
+      _It('seguridad', 'Bloquear con PIN', sub: 'Al abrir y tras un rato fuera.', control: _Switch(AppLock.instance.enabled, (v) async {
+        if (!v) {
+          AppLock.instance.setPin(null);
+          setState(() {});
+          return;
+        }
+        final pin = await _askPin(context);
+        if (pin != null) AppLock.instance.setPin(pin);
+        if (mounted) setState(() {});
+      })),
+      if (AppLock.instance.enabled)
+        _It('seguridad', 'Bloquear tras', control: _Select<int>(
+          value: s.setting('lockAfter', 5),
+          items: const [(0, 'Al salir'), (1, '1 min'), (5, '5 min'), (15, '15 min'), (60, '1 hora')],
+          onChanged: (v) => s.setSetting('lockAfter', v),
+        )),
+
+      _It('datos', 'Exportar copia', group: 'Copia completa', sub: 'Todo en un JSON: tareas, hábitos, Focus, bóveda, estudios, lienzos, adjuntos y ajustes.',
+          control: Btn('Exportar', icon: Ic.download, dense: true, onTap: () => _export(context))),
+      _It('datos', 'Importar copia', sub: 'Une la copia con lo que ya tienes.', control: Btn('Importar', icon: Ic.upload, dense: true, onTap: () => _import(context))),
+      _It('datos', 'Copiar todo como JSON', control: Btn('Copiar', icon: Ic.clipboardCopy, dense: true, onTap: () {
+        Clipboard.setData(ClipboardData(text: s.exportJson()));
+        toast(context, 'Copiado');
+      })),
+      _It('datos', 'Exportar tareas (CSV)', group: 'Tareas', sub: 'Para Excel, Sheets u otras apps.',
+          control: Btn('Exportar', icon: Ic.fileSpreadsheet, dense: true, onTap: () => _save(context, 'tiqo-tareas.csv', s.exportCsv(), 'csv'))),
+      _It('datos', 'Importar CSV', sub: 'Copias de TickTick, Todoist, Microsoft To Do o cualquier tabla con título.',
+          control: Btn('Importar', icon: Ic.upload, dense: true, onTap: () => _importCsv(context))),
+      _It('datos', 'Resumen de la semana', sub: 'Lo hecho y lo pendiente, en Markdown.', control: Btn('Copiar', icon: Ic.calendarDays, dense: true, onTap: () {
+        final today = dateOnly(DateTime.now());
+        final from = today.subtract(Duration(days: (today.weekday - s.weekStart) % 7));
+        Clipboard.setData(ClipboardData(text: s.summary(from, today.add(const Duration(days: 1)))));
+        toast(context, 'Resumen copiado');
+      })),
+
+      for (final (k, d) in const [
+        ('N', 'Nueva tarea'),
+        ('Ctrl K', 'Buscar y comandos'),
+        ('Ctrl Z', 'Deshacer'),
+        ('Ctrl 1…7', 'Hoy, Mañana, 7 días, Calendario, Matriz, Hábitos, Focus'),
+        ('Ctrl T', 'Nueva pestaña'),
+        ('Ctrl W', 'Cerrar pestaña'),
+        ('Ctrl L', 'Bloquear (si hay PIN)'),
+        ('Esc', 'Cerrar detalle o selección'),
+      ])
+        _It('atajos', d, control: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (final (i, part) in k.split(' ').indexed) ...[if (i > 0) const SizedBox(width: 4), Kbd(part)],
+        ])),
+
+      const _It('acerca', 'Privado y sin conexión', sub: 'Sin anuncios ni rastreo. Todo se guarda en este dispositivo.'),
+      const _It('acerca', 'Versión', control: Text('0.1.0', style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: C.muted))),
+    ];
+  }
+
+  Future<void> _pickImage(BuildContext context) async {
+    try {
+      final r = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
+      final bytes = r?.files.single.bytes;
+      if (bytes == null) return;
+      final ok = await Wallpaper.instance.setCustom(bytes);
+      if (!ok && context.mounted) toast(context, 'No se pudo abrir esa imagen');
+    } catch (e) {
+      if (context.mounted) toast(context, 'No se pudo abrir: $e');
+    }
+  }
+
+  static String _hm(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+
+  Future<String?> _askPin(BuildContext context) async {
+    final a = TextEditingController();
+    final b = TextEditingController();
+    String? out;
+    await showSqDialog<void>(
+      context,
+      width: 380,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(Sp.xl),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Nuevo PIN', style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+          const SizedBox(height: Sp.xs + 2),
+          const Text('De 4 a 8 cifras.', style: TextStyle(color: C.muted, fontSize: Fs.md)),
+          const SizedBox(height: Sp.lg),
+          Field(controller: a, hint: 'PIN', autofocus: true, obscure: true),
+          const SizedBox(height: Sp.sm),
+          Field(controller: b, hint: 'Repítelo', obscure: true),
+          const SizedBox(height: Sp.xl),
+          dialogActions(ctx, ok: 'Guardar PIN', onOk: () {
+            final ok = RegExp(r'^\d{4,8}$').hasMatch(a.text) && a.text == b.text;
+            if (!ok) {
+              toast(ctx, a.text == b.text ? 'El PIN son de 4 a 8 cifras' : 'Los dos PIN no coinciden');
+              return;
+            }
+            out = a.text;
+            Navigator.pop(ctx);
+          }),
+        ]),
+      ),
+    );
+    a.dispose();
+    b.dispose();
+    return out;
+  }
+
+  Future<void> _save(BuildContext context, String name, String text, String ext) async {
+    try {
+      final r = await FilePicker.platform.saveFile(fileName: name, bytes: Uint8List.fromList(utf8.encode(text)), type: FileType.custom, allowedExtensions: [ext]);
+      if (context.mounted && r != null) toast(context, 'Guardado');
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (context.mounted) toast(context, 'No se pudo guardar; copiado al portapapeles');
+    }
+  }
+
+  Future<void> _importCsv(BuildContext context) async {
+    try {
+      final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'txt'], withData: true);
+      final bytes = r?.files.single.bytes;
+      if (bytes == null) return;
+      final n = AppState.instance.importCsv(utf8.decode(bytes, allowMalformed: true));
+      if (context.mounted) toast(context, n == 0 ? 'No se encontraron tareas en el archivo' : '$n tareas importadas', undo: n > 0);
+    } catch (e) {
+      if (context.mounted) toast(context, 'No se pudo importar: $e');
+    }
+  }
+
+  Future<void> _export(BuildContext context) async {
+    final s = AppState.instance;
+    final bytes = Uint8List.fromList(utf8.encode(s.exportJson()));
+    final d = DateTime.now();
+    final name = 'tiqo-${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}.json';
+    try {
+      final r = await FilePicker.platform.saveFile(fileName: name, bytes: bytes, type: FileType.custom, allowedExtensions: ['json']);
+      if (context.mounted && r != null) toast(context, 'Copia guardada');
+    } catch (e) {
+      await Clipboard.setData(ClipboardData(text: s.exportJson()));
+      if (context.mounted) toast(context, 'No se pudo guardar; copiado al portapapeles');
+    }
+  }
+
+  Future<void> _import(BuildContext context) async {
+    try {
+      final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json'], withData: true);
+      final bytes = r?.files.single.bytes;
+      if (bytes == null) return;
+      final n = AppState.instance.importJson(utf8.decode(bytes));
+      if (context.mounted) toast(context, '$n elementos importados', undo: true);
+    } catch (e) {
+      if (context.mounted) toast(context, 'No se pudo importar: $e');
+    }
+  }
+}
