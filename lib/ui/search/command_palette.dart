@@ -1,0 +1,312 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../app/icons.dart';
+import '../../app/nav.dart';
+import '../../app/sidebar.dart';
+import '../../app/theme.dart';
+import '../../data/app_state.dart';
+import '../../data/vault.dart';
+import '../../logic/nlp.dart';
+import '../common.dart';
+import '../kit.dart';
+import '../lists/list_dialogs.dart';
+import '../notes/notes_view.dart';
+import '../tasks/task_detail.dart';
+import '../calendar/calendars_dialog.dart';
+import '../canvas/canvas_view.dart' show CanvasNav;
+import '../focus/focus_view.dart' show FocusController;
+import '../lists/filter_dialog.dart';
+import '../lock.dart';
+import '../review/day_review.dart';
+import '../tasks/task_extras.dart' show resolveTaskLink;
+
+class _Cmd {
+  _Cmd(this.group, this.icon, this.label, this.run, {this.hint, this.color});
+  final String group;
+  final IconData icon;
+  final String label;
+  final String? hint;
+  final Color? color;
+  final void Function(BuildContext) run;
+}
+
+Future<void> showCommandPalette(BuildContext context) {
+  return showGeneralDialog(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Cerrar',
+    barrierColor: Colors.black.withValues(alpha: .4),
+    transitionDuration: Mo.slow,
+    transitionBuilder: (ctx, a, _, child) {
+      final v = CurvedAnimation(parent: a, curve: Mo.settle, reverseCurve: Curves.easeIn);
+      return FadeTransition(
+        opacity: a,
+        child: ScaleTransition(scale: Tween(begin: .97, end: 1.0).animate(v), alignment: Alignment.topCenter, child: child),
+      );
+    },
+    pageBuilder: (ctx, _, __) => const _Palette(),
+  );
+}
+
+class _Palette extends StatefulWidget {
+  const _Palette();
+
+  @override
+  State<_Palette> createState() => _PaletteState();
+}
+
+class _PaletteState extends State<_Palette> {
+  final _q = TextEditingController();
+  final _scroll = ScrollController();
+  int _index = 0;
+
+  @override
+  void dispose() {
+    _q.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  List<_Cmd> _commands(BuildContext context) {
+    final s = AppState.instance;
+    final v = Vault.instance;
+    final nav = Nav.instance;
+    final q = _q.text.trim();
+    final ql = q.toLowerCase();
+    final out = <_Cmd>[];
+    final linked = q.isEmpty ? null : resolveTaskLink(q);
+    if (linked != null) {
+      out.add(_Cmd('Abrir', Ic.link, linked.title, (c) => openTask(Nav.instance.navigatorKey.currentContext ?? c, linked)));
+    }
+    if (q.isNotEmpty) {
+      final p = parseQuick(q, DateTime.now(), listNames: [for (final l in s.activeLists) l.name]);
+      out.add(_Cmd('Crear', Ic.plus, 'Tarea: ${p.title}', (c) {
+        s.addParsed(p, context: nav.sel);
+        toast(c, 'Tarea creada', undo: true);
+      }, hint: 'Intro'));
+      out.add(_Cmd('Crear', Ic.notebook, 'Nota: $q', (_) {
+        final n = v.byTitle(q) ?? v.newNote(title: q);
+        NoteNav.instance.openNote(n.id);
+        nav.go(Dest.notes);
+      }));
+    }
+    final base = <_Cmd>[
+      for (final e in destIcons.entries) _Cmd('Ir a', e.value.$1, e.value.$2, (_) => nav.go(e.key)),
+      for (final sm in SmartList.values)
+        if (sm != SmartList.today) _Cmd('Ir a', smartIcons[sm]!, smartNames[sm]!, (_) => nav.select(Sel.smart(sm))),
+      for (final l in s.activeLists) _Cmd('Ir a', Ic.list, 'Lista: ${l.name}', (_) => nav.select(Sel.list(l.id)), color: l.colorValue),
+      for (final f in s.filterList) _Cmd('Ir a', Ic.funnel, 'Filtro: ${f.name}', (_) => nav.select(Sel.filter(f.id))),
+      for (final t in s.allTags) _Cmd('Ir a', Ic.hash, 'Etiqueta: $t', (_) => nav.select(Sel.tag(t)), color: tagColor(t)),
+      _Cmd('Acciones', Ic.listPlus, 'Nueva lista', (c) => newListDialog(c)),
+      _Cmd('Acciones', Ic.funnel, 'Nuevo filtro', (c) => filterDialog(c)),
+      _Cmd('Acciones', Ic.bookmark, 'Añadir desde plantilla', (c) => insertTemplate(c, nav.sel)),
+      _Cmd('Acciones', Ic.timer, 'Empezar Focus', (_) {
+        nav.go(Dest.focus);
+        FocusController.instance.start();
+      }),
+      _Cmd('Acciones', Ic.magic, 'Planificar hoy en los huecos libres', (c) {
+        final n = s.autoSchedule(DateTime.now());
+        toast(c, n == 0 ? 'Nada que colocar hoy' : '$n tareas colocadas', undo: n > 0);
+      }),
+      _Cmd('Acciones', Ic.sun, 'Repaso del día', (c) => showDayReview(c)),
+      _Cmd('Acciones', Ic.calendarStar, 'Calendarios externos', (c) => showCalendars(c)),
+      if (AppLock.instance.enabled) _Cmd('Acciones', Ic.lockKey, 'Bloquear', (_) => AppLock.instance.lock(), hint: 'Ctrl L'),
+      _Cmd('Acciones', Ic.undo2, 'Deshacer${s.undoLabel != null ? ': ${s.undoLabel}' : ''}', (_) => s.undo(), hint: 'Ctrl Z'),
+      _Cmd('Acciones', Ic.graph, 'Ver el grafo de notas', (_) {
+        NoteNav.instance.setMode('graph');
+        nav.go(Dest.notes);
+      }),
+      _Cmd('Acciones', Ic.panelLeft, 'Mostrar u ocultar el panel lateral', (_) => nav.toggleSidebar()),
+    ];
+    out.addAll(base.where((c) => ql.isEmpty || c.label.toLowerCase().contains(ql)).take(q.isEmpty ? 14 : 7));
+    if (q.isNotEmpty) {
+      for (final t in s.search(q).take(10)) {
+        out.add(_Cmd('Tareas', t.isOpen ? Ic.mRadioButtonUnchecked : IcF.circleCheck, t.title, (c) {
+          nav.select(t.listId != null ? Sel.list(t.listId!) : const Sel.smart(SmartList.all));
+          openTask(Nav.instance.navigatorKey.currentContext ?? c, t);
+        }, hint: s.listOf(t)?.name ?? 'Bandeja', color: s.colorOf(t)));
+      }
+      for (final k in v.sketches.values.where((k) => k.title.toLowerCase().contains(ql)).take(5)) {
+        out.add(_Cmd('Lienzos', Ic.pencilLine, k.title, (_) {
+          CanvasNav.open = k.id;
+          nav.go(Dest.home);
+          nav.go(Dest.canvas);
+        }));
+      }
+      for (final n in v.notes.values.where((n) => '${n.title} ${n.body}'.toLowerCase().contains(ql)).take(8)) {
+        out.add(_Cmd('Notas', Ic.stickyNote, n.title.isEmpty ? 'Sin título' : n.title, (_) {
+          NoteNav.instance.openNote(n.id);
+          nav.go(Dest.notes);
+        }, hint: n.folder.isEmpty ? null : n.folder));
+      }
+    }
+    return out;
+  }
+
+  void _run(BuildContext context, _Cmd c) {
+    Navigator.of(context).pop();
+    c.run(Nav.instance.navigatorKey.currentContext ?? context);
+  }
+
+  void _move(int d, int n) {
+    if (n == 0) return;
+    setState(() => _index = (_index + d) % n);
+    final y = _index * 40.0;
+    if (_scroll.hasClients && (y < _scroll.offset || y > _scroll.offset + 330)) {
+      _scroll.animateTo((y - 150).clamp(0, _scroll.position.maxScrollExtent), duration: Mo.base, curve: Mo.ease);
+    }
+  }
+
+  Widget _label(String text, String q, bool on) {
+    final base = TextStyle(color: on ? C.text : C.text2, fontWeight: FontWeight.w500, fontSize: Fs.md);
+    final i = q.isEmpty ? -1 : text.toLowerCase().indexOf(q.toLowerCase());
+    if (i < 0) return Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: base);
+    return Text.rich(
+      TextSpan(style: base, children: [
+        TextSpan(text: text.substring(0, i)),
+        TextSpan(text: text.substring(i, i + q.length), style: TextStyle(color: C.text, backgroundColor: C.amber.withValues(alpha: .22))),
+        TextSpan(text: text.substring(i + q.length)),
+      ]),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cmds = _commands(context);
+    final q = _q.text.trim();
+    if (_index >= cmds.length) _index = cmds.isEmpty ? 0 : cmds.length - 1;
+    final rows = <Widget>[];
+    String? group;
+    for (var i = 0; i < cmds.length; i++) {
+      final c = cmds[i];
+      if (c.group != group) {
+        group = c.group;
+        rows.add(Padding(
+          padding: EdgeInsets.fromLTRB(Sp.md, rows.isEmpty ? Sp.sm : Sp.lg, Sp.md, Sp.xs + 2),
+          child: Text(group, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+        ));
+      }
+      final on = i == _index;
+      rows.add(MouseRegion(
+        onEnter: (_) => setState(() => _index = i),
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: () => _run(context, c),
+          child: AnimatedContainer(
+            duration: Mo.fast,
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: Sp.md),
+            decoration: sqBox(color: on ? C.active : Colors.transparent, r: R.sm),
+            child: Row(children: [
+              Icon(c.icon, size: 16, color: c.color ?? (on ? C.text : C.faint)),
+              const SizedBox(width: Sp.md),
+              Expanded(
+                child: Row(children: [
+              Flexible(child: _label(c.label, q, on)),
+              if (c.hint != null) ...[
+                const Text('  ·  ', style: TextStyle(color: C.dim, fontSize: Fs.xs)),
+                Flexible(
+                  flex: 0,
+                  child: Text(c.hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
+                ),
+              ],
+                ]),
+              ),
+              AnimatedOpacity(
+                opacity: on ? 1 : 0,
+                duration: Mo.fast,
+                child: const Padding(padding: EdgeInsets.only(left: Sp.sm), child: Text('Abrir  ↵', style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500))),
+              ),
+            ]),
+          ),
+        ),
+      ));
+    }
+    return Align(
+      alignment: const Alignment(0, -.55),
+      child: Padding(
+        padding: const EdgeInsets.all(Sp.lg),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 620, maxHeight: 540),
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              decoration: sqBox(
+                color: C.s5,
+                r: R.xl,
+                border: C.line,
+                shadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 48, offset: Offset(0, 24), spreadRadius: -8)],
+              ),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(1, cmds.length),
+                    const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-1, cmds.length),
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(Sp.lg + 2, Sp.xs, Sp.lg, Sp.xs),
+                    child: Row(children: [
+                      const Icon(Ic.search, color: C.faint, size: 18),
+                      const SizedBox(width: Sp.md),
+                      Expanded(
+                        child: TextField(
+                          controller: _q,
+                          autofocus: true,
+                          cursorColor: C.text,
+                          style: const TextStyle(fontSize: Fs.lg, color: C.text, fontWeight: FontWeight.w500),
+                          onChanged: (_) => setState(() => _index = 0),
+                          onSubmitted: (_) {
+                            if (cmds.isNotEmpty) _run(context, cmds[_index]);
+                          },
+                          decoration: const InputDecoration(
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            hintText: 'Busca, crea una tarea o salta a cualquier sitio…',
+                            hintStyle: TextStyle(color: C.faint, fontWeight: FontWeight.w500),
+                            contentPadding: EdgeInsets.symmetric(vertical: Sp.lg),
+                          ),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+                const Divider(height: 1, thickness: 1, color: C.lineSoft),
+                Flexible(
+                  child: cmds.isEmpty
+                      ? const Padding(
+                          padding: EdgeInsets.all(Sp.x2),
+                          child: Text('Nada con ese nombre. Pulsa Intro para crearlo como tarea.', textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
+                        )
+                      : ListView(controller: _scroll, shrinkWrap: true, padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), children: rows),
+                ),
+                const Divider(height: 1, thickness: 1, color: C.lineSoft),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(Sp.lg, Sp.md - 2, Sp.lg, Sp.md),
+                  child: Row(children: [
+                    Kbd('esc'),
+                    Text('  para salir', style: TextStyle(color: C.faint, fontSize: Fs.xs)),
+                    SizedBox(width: Sp.lg),
+                    Expanded(
+                      child: Text('Prueba "mañana 18:00 #casa"',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(color: C.dim, fontSize: Fs.xs)),
+                    ),
+                    SizedBox(width: Sp.lg),
+                    Kbd('↑'),
+                    SizedBox(width: 4),
+                    Kbd('↓'),
+                    Text('  para moverte', style: TextStyle(color: C.faint, fontSize: Fs.xs)),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
