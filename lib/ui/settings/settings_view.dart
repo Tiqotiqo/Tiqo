@@ -746,3 +746,169 @@ class _Select<T> extends StatelessWidget {
     });
   }
 }
+
+class _Thumbs extends StatelessWidget {
+  const _Thumbs({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: Sp.md, runSpacing: Sp.md, children: children);
+}
+
+class _Thumb extends StatefulWidget {
+  const _Thumb({required this.label, required this.on, required this.onTap, required this.child});
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_Thumb> createState() => _ThumbState();
+}
+
+class _ThumbState extends State<_Thumb> {
+  bool _h = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: Pressable(
+        onTap: w.onTap,
+        child: SizedBox(
+          width: 128,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            AnimatedContainer(
+              duration: Mo.fast,
+              height: 80,
+              decoration: sqBox(color: C.s1, r: R.md, border: w.on ? C.text2 : (_h ? C.lineStrong : C.line), bw: w.on ? 1.5 : 1),
+              child: Stack(fit: StackFit.expand, children: [
+                Padding(padding: const EdgeInsets.all(1.5), child: SqClip(r: R.md - 1.5, child: w.child)),
+                if (w.on)
+                  Positioned(
+                    right: 6,
+                    top: 6,
+                    child: Container(
+                      width: 16,
+                      height: 16,
+                      decoration: const BoxDecoration(color: C.text, shape: BoxShape.circle),
+                      child: const Icon(Ic.mCheckRounded, size: 11, color: C.onPrimary),
+                    ),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: Sp.sm),
+            Text(w.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: w.on ? C.text : C.muted)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniApp extends StatelessWidget {
+  const _MiniApp({this.glass = false, this.frosted = false});
+  final bool glass;
+  final bool frosted;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double w, [double o = .22]) => Container(width: w, height: 4, decoration: BoxDecoration(color: Colors.white.withValues(alpha: o), borderRadius: BorderRadius.circular(2)));
+    return Stack(fit: StackFit.expand, children: [
+      if (glass)
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: frosted ? const [Color(0xFF3A3F55), Color(0xFF6B5A4A)] : const [Color(0xFF2F3A44), Color(0xFF4F4436), Color(0xFF26302A)],
+            ),
+          ),
+        )
+      else
+        const ColoredBox(color: C.bg),
+      if (glass) ColoredBox(color: const Color(0xFF0B0B0D).withValues(alpha: frosted ? .55 : .7)),
+      Padding(
+        padding: const EdgeInsets.all(6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(width: 10, child: Column(children: [for (var i = 0; i < 4; i++) Padding(padding: const EdgeInsets.only(bottom: 5), child: Container(width: 5, height: 5, decoration: BoxDecoration(color: Colors.white.withValues(alpha: i == 0 ? .5 : .18), shape: BoxShape.circle)))])),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(color: glass ? Colors.white.withValues(alpha: .05) : C.s2, borderRadius: BorderRadius.circular(5), border: Border.all(color: C.line)),
+              padding: const EdgeInsets.all(7),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                bar(34, .5),
+                const SizedBox(height: 7),
+                bar(56),
+                const SizedBox(height: 4),
+                bar(44),
+                const SizedBox(height: 4),
+                bar(50),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    ]);
+  }
+}
+
+final Map<int, Future<ui.Image?>> _thumbs = {};
+
+class _SkyThumb extends StatelessWidget {
+  const _SkyThumb(this.kind);
+  final int kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = _thumbs.putIfAbsent(kind, () => Wallpaper.instance.renderSky(kind, const Size(256, 160)));
+    return FutureBuilder<ui.Image?>(
+      future: f,
+      builder: (_, snap) => snap.data == null ? const ColoredBox(color: C.s3) : RawImage(image: snap.data, fit: BoxFit.cover),
+    );
+  }
+}
+
+class _MiniLayout extends StatelessWidget {
+  const _MiniLayout({required this.flat});
+  final bool flat;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = flat ? 0.0 : 3.0;
+    final r = flat ? 0.0 : 4.0;
+    Widget lines(int n) => Padding(
+          padding: const EdgeInsets.all(6),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var i = 0; i < n; i++)
+              Container(
+                margin: const EdgeInsets.only(bottom: 4),
+                width: i == 0 ? 22 : 14 + (i * 7) % 18,
+                height: 3,
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: i == 0 ? .35 : .16), borderRadius: BorderRadius.circular(2)),
+              ),
+          ]),
+        );
+    BoxDecoration box(Color c) => BoxDecoration(
+          color: c,
+          borderRadius: BorderRadius.circular(r),
+          border: flat ? null : Border.all(color: const Color(0x14FFFFFF)),
+        );
+    return Container(
+      color: kBackdrop,
+      padding: EdgeInsets.fromLTRB(0, g + 2, g, g),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const SizedBox(width: 12),
+        Expanded(flex: 3, child: Container(decoration: box(flat ? C.s3 : C.s1), child: lines(4))),
+        SizedBox(width: g),
+        Expanded(flex: 6, child: Container(decoration: box(C.s2), child: lines(5))),
+        SizedBox(width: g),
+        Expanded(flex: 3, child: Container(decoration: box(flat ? C.s3 : C.s1), child: lines(3))),
+      ]),
+    );
+  }
+}
