@@ -208,3 +208,105 @@ bool matchesQuery(Note n, String query) {
   }
   return (list, kept.where((e) => keep.contains(e.a) && keep.contains(e.b)).toList());
 }
+
+class GraphSim {
+  GraphSim(this.nodes, this.edges, this.s) {
+    _index = {for (final n in nodes) n.id: n};
+    final fresh = nodes.where((n) => n.pos == Offset.zero).toList();
+    if (fresh.isEmpty) return;
+    final adj = <String, List<String>>{};
+    for (final e in edges) {
+      adj.putIfAbsent(e.a, () => []).add(e.b);
+      adj.putIfAbsent(e.b, () => []).add(e.a);
+    }
+    final order = <GraphNode>[];
+    final seen = <String>{};
+    for (final start in [...fresh]..sort((a, b) => b.degree.compareTo(a.degree))) {
+      if (!seen.add(start.id)) continue;
+      final queue = [start];
+      for (var i = 0; i < queue.length; i++) {
+        order.add(queue[i]);
+        for (final id in adj[queue[i].id] ?? const <String>[]) {
+          final n = _index[id];
+          if (n != null && n.pos == Offset.zero && seen.add(id)) queue.add(n);
+        }
+      }
+    }
+    for (var i = 0; i < order.length; i++) {
+      final a = i * 2.399963;
+      final r = 14 * sqrt(i + .5);
+      order[i].pos = Offset(cos(a) * r, sin(a) * r) + Offset(i * 1e-3, -i * 1e-3);
+    }
+  }
+
+  final List<GraphNode> nodes;
+  final List<GraphEdge> edges;
+  final GraphSettings s;
+  late final Map<String, GraphNode> _index;
+  double alpha = 1;
+  double alphaTarget = 0;
+  static const alphaMin = 0.001;
+  static const alphaDecay = 0.0228;
+  static const velocityDecay = 0.4;
+
+  bool get active => alpha > alphaMin || alphaTarget > 0;
+
+  void reheat([double a = 0.5]) => alpha = max(alpha, a);
+
+  void tick() {
+    alpha += (alphaTarget - alpha) * alphaDecay;
+    final n = nodes.length;
+    if (n == 0) return;
+    final linkK = s.linkForce;
+    for (final e in edges) {
+      final a = _index[e.a], b = _index[e.b];
+      if (a == null || b == null) continue;
+      var d = (b.pos + b.vel) - (a.pos + a.vel);
+      var l = d.distance;
+      if (l < 1e-6) {
+        d = const Offset(1e-3, 1e-3);
+        l = d.distance;
+      }
+      final strength = linkK / max(1, min(a.degree, b.degree));
+      final f = (l - s.linkDistance * .32) / l * alpha * strength;
+      final shift = d * f;
+      final total = a.degree + b.degree;
+      final bias = total == 0 ? .5 : a.degree / total;
+      b.vel -= shift * bias;
+      a.vel += shift * (1 - bias);
+    }
+    final repel = s.repelForce * 70;
+    for (var i = 0; i < n; i++) {
+      final a = nodes[i];
+      for (var j = i + 1; j < n; j++) {
+        final b = nodes[j];
+        var d = b.pos - a.pos;
+        var l2 = d.dx * d.dx + d.dy * d.dy;
+        if (l2 < 1) {
+          d = Offset(i.isEven ? 1 : -1, j.isEven ? 1 : -1);
+          l2 = 2;
+        }
+        if (l2 > 900 * 900) continue;
+        final f = repel * alpha / l2;
+        a.vel -= d * f;
+        b.vel += d * f;
+      }
+    }
+    final c = s.centerForce * 0.07 * alpha;
+    for (final node in nodes) {
+      if (node.fixed) {
+        node.vel = Offset.zero;
+        continue;
+      }
+      node.vel -= node.pos * c;
+      node.vel *= (1 - velocityDecay);
+      node.pos += node.vel;
+    }
+  }
+
+  void warmUp([int ticks = 120]) {
+    for (var i = 0; i < ticks && active; i++) {
+      tick();
+    }
+  }
+}
