@@ -288,3 +288,465 @@ class _FileRow extends StatelessWidget {
     );
   }
 }
+
+class _FileCard extends StatefulWidget {
+  const _FileCard({required this.e, required this.onTap, required this.onMenu});
+  final Map<String, dynamic> e;
+  final VoidCallback onTap;
+  final void Function(Offset) onMenu;
+  @override
+  State<_FileCard> createState() => _FileCardState();
+}
+
+class _FileCardState extends State<_FileCard> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.e;
+    final (icon, c) = fileKind(e['name']);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
+        child: AnimatedContainer(
+          duration: Mo.fast,
+          curve: Mo.ease,
+          padding: const EdgeInsets.all(Sp.xs + 2),
+          decoration: BoxDecoration(
+            color: _h ? C.s4 : C.s3,
+            borderRadius: BorderRadius.circular(R.md + 2),
+            border: Border.all(color: _h ? C.lineStrong : C.line),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(color: C.s1, borderRadius: BorderRadius.circular(R.sm + 1)),
+                child: Stack(children: [
+                  Center(child: Icon(icon, size: 28, color: c)),
+                  Positioned(
+                    left: Sp.sm,
+                    top: Sp.sm,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.xs - 1)),
+                      child: Text(_ext(e['name']).toUpperCase(), style: const TextStyle(fontSize: 11, color: kMuted, fontWeight: FontWeight.w500, height: 1.2)),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.xs + 2, Sp.sm + 2, Sp.xs + 2, Sp.xs),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.sm)),
+                const SizedBox(height: 3),
+                Text('${fmtSize((e['size'] as num?)?.toInt() ?? 0)} · ${_when(e['at'])}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()])),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _Pill extends StatefulWidget {
+  const _Pill(this.label, {required this.on, required this.onTap, this.count});
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+  final int? count;
+  @override
+  State<_Pill> createState() => _PillState();
+}
+
+class _PillState extends State<_Pill> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            margin: const EdgeInsets.only(right: 4),
+            height: 30,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: widget.on ? C.s7 : (_h ? C.hover : Colors.transparent),
+              borderRadius: BorderRadius.circular(R.sm),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(widget.label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: widget.on || _h ? kText : kMuted)),
+              if (widget.count != null) ...[
+                const SizedBox(width: 6),
+                Text('${widget.count}', style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()])),
+              ],
+            ]),
+          ),
+        ),
+      );
+}
+
+class FileViewer extends StatefulWidget {
+  const FileViewer({super.key, required this.name, required this.bytes, this.path, required this.onBack, this.onOpenOther});
+  final String name;
+  final Uint8List bytes;
+  final String? path;
+  final VoidCallback onBack;
+  final VoidCallback? onOpenOther;
+
+  @override
+  State<FileViewer> createState() => _FileViewerState();
+}
+
+class _FileViewerState extends State<FileViewer> {
+  final _pdf = PdfViewerController();
+  PdfTextSearcher? _search;
+  final _imgCtl = TransformationController();
+  final _query = TextEditingController();
+  PdfDocument? _doc;
+  int _page = 1;
+  bool _thumbs = true;
+  bool _searching = false;
+  bool _wrap = false;
+
+  bool get _isPdf => _ext(widget.name) == 'pdf';
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _pdf.addListener(_changed);
+    _imgCtl.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    _search?.removeListener(_changed);
+    _search?.dispose();
+    _pdf.removeListener(_changed);
+    _imgCtl.dispose();
+    _query.dispose();
+    super.dispose();
+  }
+
+  double get _zoom => _isPdf ? (_pdf.isReady ? _pdf.currentZoom : 1) : _imgCtl.value.getMaxScaleOnAxis();
+
+  void _zoomBy(bool up) {
+    if (_isPdf) {
+      if (!_pdf.isReady) return;
+      up ? _pdf.zoomUp() : _pdf.zoomDown();
+    } else {
+      final s = (_zoom * (up ? 1.25 : .8)).clamp(.2, 8.0);
+      _imgCtl.value = Matrix4.diagonal3Values(s, s, 1);
+    }
+  }
+
+  void _fit() {
+    if (_isPdf) {
+      if (!_pdf.isReady) return;
+      _pdf.goTo(_pdf.calcMatrixFitWidthForPage(pageNumber: _page));
+    } else {
+      _imgCtl.value = Matrix4.identity();
+    }
+  }
+
+  void _goPage(int p) {
+    if (!_pdf.isReady) return;
+    _pdf.goToPage(pageNumber: p.clamp(1, _pdf.pageCount));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color) = fileKind(widget.name);
+    final e = _ext(widget.name);
+    final zoomable = _isPdf || _img.contains(e);
+    final pages = _isPdf && _pdf.isReady ? _pdf.pageCount : 0;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
+          if (_isPdf) setState(() => _searching = true);
+        },
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (_searching) {
+            setState(() => _searching = false);
+            _search?.resetTextSearch();
+          } else {
+            widget.onBack();
+          }
+        },
+      },
+      child: Focus(
+        autofocus: true,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.md),
+            child: SizedBox(
+              height: 36,
+              child: Row(children: [
+                IconBtn(Ic.chevronLeft, size: 32, iconSize: 17, tip: 'Volver a Archivos (Esc)', onTap: widget.onBack),
+                const SizedBox(width: Sp.sm),
+                Container(width: 32, height: 32, alignment: Alignment.center, decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.sm)), child: Icon(icon, size: 16, color: color)),
+                const SizedBox(width: Sp.md),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Tooltip(
+                      message: widget.name,
+                      waitDuration: const Duration(milliseconds: 600),
+                      child: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: kText, fontSize: Fs.md, height: 1.25)),
+                    ),
+                    Text([e.toUpperCase(), fmtSize(widget.bytes.length), if (pages > 0) '$pages ${pages == 1 ? 'página' : 'páginas'}'].join(' · '),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: kFaint, height: 1.3, fontFeatures: [FontFeature.tabularFigures()])),
+                  ]),
+                ),
+                const SizedBox(width: Sp.md),
+                if (_isPdf && pages > 0) IconBtn(Ic.panelLeft, iconSize: 16, tip: _thumbs ? 'Ocultar miniaturas' : 'Ver miniaturas', on: _thumbs, onTap: () => setState(() => _thumbs = !_thumbs)),
+                if (_text.contains(e) && e != 'md') IconBtn(Ic.alignLeft, iconSize: 16, tip: 'Ajustar líneas', on: _wrap, onTap: () => setState(() => _wrap = !_wrap)),
+                if (_isPdf) IconBtn(Ic.search, iconSize: 16, tip: 'Buscar (Ctrl+F)', on: _searching, onTap: () => setState(() => _searching = !_searching)),
+                Builder(
+                  builder: (b) => IconBtn(Ic.ellipsis, iconSize: 16, tip: 'Más', onTap: () async {
+                    final box = b.findRenderObject() as RenderBox;
+                    final r = await menuAt(b, box.localToGlobal(Offset(0, box.size.height + 4)), [
+                      if (widget.path != null) const MenuOpt('system', 'Abrir con la app del sistema', icon: Ic.appWindow),
+                      const MenuOpt('save', 'Guardar una copia…', icon: Ic.download),
+                      if (e == 'md' || e == 'markdown') const MenuOpt('vault', 'Pasar a la bóveda', icon: Ic.notebook),
+                      if (widget.onOpenOther != null) const MenuOpt('other', 'Abrir otro archivo', icon: Ic.folderOpen, divider: true),
+                    ]);
+                    if (!mounted) return;
+                    switch (r) {
+                      case 'system':
+                        await openExternal(widget.path!);
+                      case 'save':
+                        await FilePicker.platform.saveFile(fileName: widget.name, bytes: widget.bytes);
+                      case 'vault':
+                        Vault.instance.newNote(title: widget.name.replaceAll(RegExp(r'\.(md|markdown)$'), ''), body: utf8.decode(widget.bytes, allowMalformed: true));
+                        if (context.mounted) toast(context, 'Nota creada en la bóveda');
+                      case 'other':
+                        widget.onOpenOther!();
+                    }
+                  }),
+                ),
+              ]),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.md, 0, Sp.md, Sp.md),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(R.md),
+                child: ColoredBox(
+                  color: C.bg,
+                  child: Stack(children: [
+                    Positioned.fill(child: _body(e)),
+                    if (zoomable)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: Sp.lg,
+                        child: Center(
+                          child: _FloatBar(children: [
+                            if (_isPdf && pages > 0) ...[
+                              IconBtn(Ic.chevronLeft, size: 30, iconSize: 15, tip: 'Página anterior', onTap: _page > 1 ? () => _goPage(_page - 1) : null),
+                              _PageBox(page: _page, count: pages, onSubmit: _goPage),
+                              IconBtn(Ic.chevronRight, size: 30, iconSize: 15, tip: 'Página siguiente', onTap: _page < pages ? () => _goPage(_page + 1) : null),
+                              const _BarGap(),
+                            ],
+                            IconBtn(Ic.minus, size: 30, iconSize: 15, tip: 'Alejar', onTap: () => _zoomBy(false)),
+                            SizedBox(
+                              width: 50,
+                              child: Text('${(_zoom * 100).round()} %',
+                                  textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xs, color: kText2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+                            ),
+                            IconBtn(Ic.plus, size: 30, iconSize: 15, tip: 'Acercar', onTap: () => _zoomBy(true)),
+                            const _BarGap(),
+                            IconBtn(Ic.maximize2, size: 30, iconSize: 15, tip: _isPdf ? 'Ajustar al ancho' : 'Tamaño original', onTap: _fit),
+                          ]),
+                        ),
+                      ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _body(String e) {
+    if (_isPdf) return _pdfBody();
+    if (_img.contains(e)) {
+      return InteractiveViewer(
+        transformationController: _imgCtl,
+        minScale: .2,
+        maxScale: 8,
+        boundaryMargin: const EdgeInsets.all(400),
+        child: Center(child: Padding(padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xl, Sp.xl, Sp.x3 + Sp.xl), child: Image.memory(widget.bytes, filterQuality: FilterQuality.medium))),
+      );
+    }
+    final text = utf8.decode(widget.bytes, allowMalformed: true);
+    if (e == 'md' || e == 'markdown') {
+      return Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 780),
+          child: Markdown(data: text, styleSheet: mdStyle(context), padding: const EdgeInsets.fromLTRB(32, 28, 32, 60)),
+        ),
+      );
+    }
+    if (_text.contains(e) || !text.contains('\u0000')) {
+      final lines = text.split('\n');
+      final list = ListView.builder(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        itemCount: lines.length,
+        itemBuilder: (_, i) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 56, child: Text('${i + 1}', textAlign: TextAlign.end, style: const TextStyle(fontFamily: 'GeistMono', fontSize: 12, color: C.dim, height: 1.65))),
+          const SizedBox(width: 18),
+          if (_wrap)
+            Expanded(child: SelectableText(lines[i], style: const TextStyle(fontFamily: 'GeistMono', fontSize: 13, color: kText2, height: 1.65)))
+          else
+            SelectableText(lines[i], style: const TextStyle(fontFamily: 'GeistMono', fontSize: 13, color: kText2, height: 1.65)),
+        ]),
+      );
+      return Scrollbar(
+        child: _wrap
+            ? list
+            : SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SizedBox(width: max(1200, lines.fold<int>(0, (a, l) => max(a, l.length)) * 8.2 + 120), child: list),
+              ),
+      );
+    }
+    return const Center(child: EmptyState(icon: Ic.file, title: 'Formato sin vista previa', subtitle: 'Ábrelo con la app del sistema desde el menú de arriba'));
+  }
+
+  Widget _pdfBody() {
+    final viewer = PdfViewer.data(
+      widget.bytes,
+      sourceName: widget.name,
+      controller: _pdf,
+      params: PdfViewerParams(
+        backgroundColor: C.bg,
+        margin: Sp.xl,
+        pageDropShadow: const BoxShadow(color: Color(0x59000000), blurRadius: 24, offset: Offset(0, 8), spreadRadius: -4),
+        loadingBannerBuilder: (_, _, _) => const Center(child: BlockLoader()),
+        pagePaintCallbacks: [(c, r, p) => _search?.pageTextMatchPaintCallback(c, r, p)],
+        onViewerReady: (doc, c) => setState(() {
+          _doc = doc;
+          _page = c.pageNumber ?? 1;
+          _search ??= PdfTextSearcher(_pdf)..addListener(_changed);
+          Future.delayed(const Duration(milliseconds: 80), () {
+            if (mounted) _fit();
+          });
+        }),
+        onPageChanged: (p) {
+          if (p != null && p != _page) setState(() => _page = p);
+        },
+        viewerOverlayBuilder: (context, size, handleLinkTap) => [
+          PdfViewerScrollThumb(
+            controller: _pdf,
+            orientation: ScrollbarOrientation.right,
+            thumbSize: const Size(40, 24),
+            thumbBuilder: (context, thumbSize, pageNumber, controller) => Container(
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: C.s5, borderRadius: BorderRadius.circular(R.xs), border: Border.all(color: C.line)),
+              child: Text('${pageNumber ?? ''}', style: const TextStyle(fontSize: 11, color: kText2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+            ),
+          ),
+        ],
+      ),
+    );
+    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (_thumbs && _doc != null)
+        Container(
+          width: 148,
+          color: C.s1,
+          child: EdgeFade(
+            top: 12,
+            bottom: 24,
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.lg, Sp.lg, Sp.xl),
+              itemCount: _doc!.pages.length,
+              itemBuilder: (_, i) => _Thumb(
+                doc: _doc!,
+                n: i + 1,
+                on: _page == i + 1,
+                onTap: () => _goPage(i + 1),
+              ),
+            ),
+          ),
+        ),
+      Expanded(
+        child: Stack(children: [
+          viewer,
+          if (_searching)
+            Positioned(
+              top: 12,
+              right: 22,
+              child: Container(
+                width: 340,
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: Sp.xs),
+                decoration: BoxDecoration(
+                  color: C.s5,
+                  borderRadius: BorderRadius.circular(R.md - 2),
+                  border: Border.all(color: C.line),
+                  boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10), spreadRadius: -6)],
+                ),
+                child: Row(children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _query,
+                      autofocus: true,
+                      onChanged: (t) => t.trim().isEmpty ? _search?.resetTextSearch() : _search?.startTextSearch(t.trim(), goToFirstMatch: true),
+                      onSubmitted: (_) => _search?.goToNextMatch(),
+                      style: const TextStyle(fontSize: Fs.sm, color: kText),
+                      cursorColor: C.text,
+                      decoration: const InputDecoration(
+                        hintText: 'Buscar en el PDF',
+                        hintStyle: TextStyle(color: kFaint, fontSize: Fs.sm),
+                        prefixIcon: Icon(Ic.search, size: 15, color: kFaint),
+                        prefixIconConstraints: BoxConstraints(minWidth: 32),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(vertical: 10),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    _search == null
+                        ? ''
+                        : _search!.isSearching && _search!.matches.isEmpty
+                            ? '…'
+                            : (_search!.matches.isEmpty ? (_query.text.isEmpty ? '' : '0') : '${(_search!.currentIndex ?? 0) + 1}/${_search!.matches.length}'),
+                    style: const TextStyle(fontSize: Fs.xs, color: kMuted, fontFeatures: [FontFeature.tabularFigures()]),
+                  ),
+                  const SizedBox(width: Sp.xs),
+                  IconBtn(Ic.chevronLeft, size: 26, iconSize: 13, tip: 'Anterior', onTap: _search?.hasMatches == true ? () => _search!.goToPrevMatch() : null),
+                  IconBtn(Ic.chevronRight, size: 26, iconSize: 13, tip: 'Siguiente', onTap: _search?.hasMatches == true ? () => _search!.goToNextMatch() : null),
+                  IconBtn(Ic.x, size: 26, iconSize: 13, tip: 'Cerrar', onTap: () {
+                    _search?.resetTextSearch();
+                    _query.clear();
+                    setState(() => _searching = false);
+                  }),
+                ]),
+              ),
+            ),
+        ]),
+      ),
+    ]);
+  }
+}
