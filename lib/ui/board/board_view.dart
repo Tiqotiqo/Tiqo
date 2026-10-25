@@ -1071,3 +1071,233 @@ class _BoardEditorState extends State<BoardEditor> {
     );
   }
 }
+
+class _Swatch extends StatelessWidget {
+  const _Swatch({required this.color, required this.onTap});
+  final Color? color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Hover(
+        onTap: onTap,
+        r: 999,
+        scale: .85,
+        builder: (h) => SizedBox.square(
+          dimension: 26,
+          child: Center(
+            child: Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                color: color ?? Colors.transparent,
+                shape: BoxShape.circle,
+                border: Border.all(color: color == null ? C.text2 : Colors.transparent, width: 1.4),
+              ),
+              child: color == null ? const Icon(Icons.close_rounded, size: 9, color: C.text2) : null,
+            ),
+          ),
+        ),
+      );
+}
+
+class _Card extends StatefulWidget {
+  const _Card({required this.node, required this.on, required this.editing, required this.onText, required this.onDoneEditing});
+  final Map<String, dynamic> node;
+  final bool on;
+  final bool editing;
+  final ValueChanged<String> onText;
+  final VoidCallback onDoneEditing;
+
+  @override
+  State<_Card> createState() => _CardState();
+}
+
+class _CardState extends State<_Card> {
+  late final _c = TextEditingController(text: widget.node['text'] as String? ?? '');
+  final _f = FocusNode();
+
+  @override
+  void didUpdateWidget(_Card old) {
+    super.didUpdateWidget(old);
+    if (widget.editing && !old.editing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _f.requestFocus());
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.editing) WidgetsBinding.instance.addPostFrameCallback((_) => _f.requestFocus());
+    _f.addListener(() {
+      if (!_f.hasFocus && widget.editing) widget.onDoneEditing();
+    });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    _f.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.node;
+    final color = _color(n['color']);
+    final type = n['type'] as String;
+    final file = n['file'] as String? ?? '';
+    final image = type == 'file' && _isImage(file);
+    return AnimatedContainer(
+      duration: Mo.fast,
+      curve: Mo.ease,
+      decoration: BoxDecoration(
+        color: color == null ? C.s3 : Color.alphaBlend(color.withValues(alpha: .08), C.s3),
+        borderRadius: BorderRadius.circular(R.md),
+        border: Border.all(
+          color: widget.on ? C.text.withValues(alpha: .7) : (color?.withValues(alpha: .45) ?? C.line),
+          width: widget.on ? 1.5 : 1,
+        ),
+        boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 14, offset: Offset(0, 6), spreadRadius: -6)],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: switch (type) {
+        'link' => _link(n['url'] as String? ?? ''),
+        'file' when image => _image(file),
+        'file' when file.endsWith('.md') => _note(file),
+        'file' => _file(file),
+        _ => _text(),
+      },
+    );
+  }
+
+  Widget _text() {
+    if (widget.editing) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, Sp.md),
+        child: TextField(
+          controller: _c,
+          focusNode: _f,
+          maxLines: null,
+          expands: true,
+          onChanged: widget.onText,
+          textAlignVertical: TextAlignVertical.top,
+          style: const TextStyle(fontSize: Fs.md, height: 1.5, color: C.text, fontWeight: FontWeight.w500),
+          cursorColor: C.text,
+          cursorWidth: 1.6,
+          decoration: const InputDecoration(
+            hintText: 'Escribe… (Markdown)',
+            hintStyle: TextStyle(color: C.faint),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+            isCollapsed: true,
+          ),
+        ),
+      );
+    }
+    final t = widget.node['text'] as String? ?? '';
+    if (t.trim().isEmpty) {
+      return const Center(child: Text('Doble clic para escribir', style: TextStyle(color: C.faint, fontSize: Fs.sm)));
+    }
+    return SingleChildScrollView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, Sp.md),
+      child: MarkdownBody(data: t, styleSheet: mdStyle(context)),
+    );
+  }
+
+  Widget _note(String file) {
+    final title = file.split('/').last.replaceAll(RegExp(r'\.md$'), '');
+    final note = Vault.instance.byTitle(title);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.md, Sp.sm),
+        child: Row(children: [
+          const Icon(Ic.notebook, size: 15, color: C.text2),
+          const SizedBox(width: Sp.sm),
+          Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md))),
+          if (note?.folder.isNotEmpty ?? false) Text(note!.folder, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+        ]),
+      ),
+      Container(height: 1, color: C.lineSoft),
+      Expanded(
+        child: note == null
+            ? const Center(child: Text('Esta nota ya no está en la bóveda', style: TextStyle(color: C.faint, fontSize: Fs.sm)))
+            : ShaderMask(
+                shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Colors.white, Colors.transparent], stops: [0, .78, 1]).createShader(r),
+                blendMode: BlendMode.dstIn,
+                child: SingleChildScrollView(
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, Sp.md),
+                  child: MarkdownBody(data: _wiki(note.body.length > 1400 ? note.body.substring(0, 1400) : note.body), styleSheet: mdStyle(context)),
+                ),
+              ),
+      ),
+    ]);
+  }
+
+  Widget _image(String path) {
+    final f = File(path);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(
+        child: f.existsSync()
+            ? Image.file(f, fit: BoxFit.cover, filterQuality: FilterQuality.medium)
+            : const Center(child: Icon(Ic.imagePlus, size: 22, color: C.faint)),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(Sp.md, Sp.sm, Sp.md, Sp.sm),
+        child: Text(path.split(RegExp(r'[\\/]')).last, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
+      ),
+    ]);
+  }
+
+  Widget _file(String path) {
+    final (icon, color) = fileKind(path);
+    final f = File(path);
+    final size = f.existsSync() ? f.lengthSync() : null;
+    return Padding(
+      padding: const EdgeInsets.all(Sp.lg),
+      child: Row(children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: sqBox(color: color.withValues(alpha: .12), r: R.sm, border: color.withValues(alpha: .25)),
+          child: Icon(icon, size: 18, color: color),
+        ),
+        const SizedBox(width: Sp.md),
+        Expanded(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(path.split(RegExp(r'[\/]')).last, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md)),
+            const SizedBox(height: 2),
+            Text(size == null ? 'No se encuentra el archivo' : '${path.split('.').last.toUpperCase()} · ${size < 1024 * 1024 ? '${(size / 1024).ceil()} KB' : '${(size / 1048576).toStringAsFixed(1)} MB'} · doble clic para abrir',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _link(String url) {
+    final u = Uri.tryParse(url);
+    return Padding(
+      padding: const EdgeInsets.all(Sp.lg),
+      child: Row(children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: sqBox(color: C.s5, r: R.sm, border: C.line),
+          child: const Icon(Ic.link, size: 16, color: C.text2),
+        ),
+        const SizedBox(width: Sp.md),
+        Expanded(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(u?.host.replaceFirst('www.', '') ?? url, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md)),
+            const SizedBox(height: 2),
+            Text(url, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
