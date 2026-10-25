@@ -750,3 +750,137 @@ class _FileViewerState extends State<FileViewer> {
     ]);
   }
 }
+
+class _FloatBar extends StatelessWidget {
+  const _FloatBar({required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: Sp.xs),
+        decoration: BoxDecoration(
+          color: C.s5.withValues(alpha: .96),
+          borderRadius: BorderRadius.circular(R.md),
+          border: Border.all(color: C.line),
+          boxShadow: const [BoxShadow(color: Color(0x73000000), blurRadius: 28, offset: Offset(0, 12), spreadRadius: -8)],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: children),
+      );
+}
+
+class _BarGap extends StatelessWidget {
+  const _BarGap();
+  @override
+  Widget build(BuildContext context) => Container(width: 1, height: 18, margin: const EdgeInsets.symmetric(horizontal: Sp.xs + 2), color: C.line);
+}
+
+class _Thumb extends StatefulWidget {
+  const _Thumb({required this.doc, required this.n, required this.on, required this.onTap});
+  final PdfDocument doc;
+  final int n;
+  final bool on;
+  final VoidCallback onTap;
+  @override
+  State<_Thumb> createState() => _ThumbState();
+}
+
+class _ThumbState extends State<_Thumb> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.doc.pages[widget.n - 1];
+    final on = widget.on;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Sp.md + 2),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: Column(children: [
+            AnimatedContainer(
+              duration: Mo.fast,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(R.xs + 1),
+                border: Border.all(color: on ? C.text2 : (_h ? C.lineStrong : Colors.transparent), width: 1.5),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(R.xs - 3),
+                child: AspectRatio(
+                  aspectRatio: p.width / p.height,
+                  child: Opacity(opacity: on || _h ? 1 : .82, child: PdfPageView(document: widget.doc, pageNumber: widget.n, maximumDpi: 60, backgroundColor: Colors.white)),
+                ),
+              ),
+            ),
+            const SizedBox(height: Sp.xs + 2),
+            Text('${widget.n}', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: on ? kText : kFaint, fontFeatures: const [FontFeature.tabularFigures()])),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _PageBox extends StatefulWidget {
+  const _PageBox({required this.page, required this.count, required this.onSubmit});
+  final int page;
+  final int count;
+  final ValueChanged<int> onSubmit;
+  @override
+  State<_PageBox> createState() => _PageBoxState();
+}
+
+class _PageBoxState extends State<_PageBox> {
+  late final _c = TextEditingController(text: '${widget.page}');
+  final _f = FocusNode();
+
+  @override
+  void didUpdateWidget(_PageBox old) {
+    super.didUpdateWidget(old);
+    if (!_f.hasFocus && old.page != widget.page) _c.text = '${widget.page}';
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    _f.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(
+          width: 34,
+          child: TextField(
+            controller: _c,
+            focusNode: _f,
+            textAlign: TextAlign.center,
+            keyboardType: TextInputType.number,
+            onSubmitted: (t) {
+              final p = int.tryParse(t);
+              if (p != null) widget.onSubmit(p);
+              _f.unfocus();
+            },
+            cursorColor: C.text,
+            style: const TextStyle(fontSize: Fs.xs, color: kText, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]),
+            decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false, isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 6)),
+          ),
+        ),
+        Text('/ ${widget.count}', style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()])),
+        const SizedBox(width: Sp.xs + 2),
+      ]);
+}
+
+void openBytes(BuildContext context, String name, Uint8List bytes) {
+  Navigator.of(context).push(PageRouteBuilder(
+    transitionDuration: Mo.page,
+    reverseTransitionDuration: Mo.fast,
+    pageBuilder: (ctx, _, _) => Scaffold(
+      backgroundColor: kContent,
+      body: SafeArea(child: FileViewer(name: name, bytes: bytes, onBack: () => Navigator.pop(ctx))),
+    ),
+    transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: CurvedAnimation(parent: a, curve: Mo.ease), child: child),
+  ));
+}
