@@ -1370,3 +1370,282 @@ extension on _VaultPanelState {
     }
   }
 }
+
+typedef _Row = (int depth, bool on, _TreeRow Function(_Guide));
+
+class _Guide {
+  const _Guide({this.pass = const {}, this.last = true, this.lit = const {}, this.litElbow = false, this.accent = Colors.white});
+  final Set<int> pass;
+  final bool last;
+  final Set<int> lit;
+  final bool litElbow;
+  final Color accent;
+}
+
+_Guide _guideFor(List<_Row> rows, int i, Color accent) {
+  final d = rows[i].$1;
+  bool continues(int level) {
+    for (var j = i + 1; j < rows.length; j++) {
+      if (rows[j].$1 < level) return false;
+      if (rows[j].$1 == level) return true;
+    }
+    return false;
+  }
+
+  final lit = <int>{};
+  var litElbow = false;
+  final active = rows.indexWhere((r) => r.$2);
+  if (active >= 0 && rows[active].$1 > 0) {
+    final da = rows[active].$1;
+    var parent = active - 1;
+    while (parent >= 0 && rows[parent].$1 >= da) {
+      parent--;
+    }
+    if (i > parent && i < active && d > da - 1) lit.add(da);
+    if (i == active) litElbow = true;
+  }
+  return _Guide(
+    pass: {
+      for (var l = 1; l < d; l++)
+        if (continues(l)) l,
+    },
+    last: !continues(d),
+    lit: lit,
+    litElbow: litElbow,
+    accent: accent,
+  );
+}
+
+class _GuidePainter extends CustomPainter {
+  _GuidePainter(this.depth, this.g);
+  final int depth;
+  final _Guide g;
+
+  static const indent = 20.0;
+  static double x(int level) => indent * (level - 1) + 27;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (depth == 0) return;
+    final base = Paint()
+      ..color = const Color(0x24FFFFFF)
+      ..strokeWidth = 1.2
+      ..style = PaintingStyle.stroke;
+    final lit = Paint()
+      ..color = g.accent
+      ..strokeWidth = 1.6
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    final mid = size.height / 2;
+    for (final l in g.pass) {
+      canvas.drawLine(Offset(x(l), 0), Offset(x(l), size.height), g.lit.contains(l) ? lit : base);
+    }
+    final lx = x(depth);
+    const r = 6.0;
+    final endX = indent * depth + 16;
+    if (!g.last) canvas.drawLine(Offset(lx, mid - r), Offset(lx, size.height), g.lit.contains(depth) ? lit : base);
+    canvas.drawPath(
+      Path()
+        ..moveTo(lx, 0)
+        ..lineTo(lx, mid - r)
+        ..quadraticBezierTo(lx, mid, lx + r, mid)
+        ..lineTo(endX, mid),
+      g.litElbow ? lit : base,
+    );
+    if (g.lit.contains(depth)) canvas.drawLine(Offset(lx, 0), Offset(lx, size.height), lit);
+    if (g.litElbow) canvas.drawCircle(Offset(endX + 1, mid), 2, Paint()..color = g.accent);
+  }
+
+  @override
+  bool shouldRepaint(_GuidePainter o) => true;
+}
+
+class _TreeRow extends StatelessWidget {
+  const _TreeRow({
+    required this.guide,
+    required this.depth,
+    required this.icon,
+    required this.label,
+    required this.on,
+    required this.onTap,
+    this.count,
+    this.iconColor,
+    this.chevron,
+    this.onDouble,
+    this.onSecondary,
+  });
+  final void Function(Offset at)? onSecondary;
+  final _Guide guide;
+  final int depth;
+  final IconData icon;
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+  final VoidCallback? onDouble;
+  final int? count;
+  final Color? iconColor;
+  final bool? chevron;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onDoubleTap: onDouble,
+      onSecondaryTapUp: onSecondary == null ? null : (d) => onSecondary!(d.globalPosition),
+      child: Hover(
+        onTap: onTap,
+        r: 10,
+        padding: const EdgeInsets.fromLTRB(6, 0, 8, 0),
+        builder: (h) => CustomPaint(
+          painter: _GuidePainter(depth, guide),
+          child: SizedBox(
+            height: 34,
+            child: Row(
+              children: [
+                SizedBox(width: _GuidePainter.indent * depth),
+                if (chevron != null)
+                  AnimatedRotation(
+                    turns: chevron! ? 0 : -.25,
+                    duration: springMs,
+                    curve: spring,
+                    child: const Icon(Ic.mExpandMoreRounded, size: 13, color: kFaint),
+                  )
+                else
+                  const SizedBox(width: 13),
+                const SizedBox(width: 6),
+                Icon(icon, size: 16, color: iconColor ?? (on ? C.text2 : C.faint)),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: Fs.sm,
+                      fontWeight: FontWeight.w500,
+                      color: on || h ? C.text : C.text2,
+                    ),
+                  ),
+                ),
+                if (count != null)
+                  Container(
+                    constraints: const BoxConstraints(minWidth: 20),
+                    height: 18,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.xs)),
+                    child: Text(
+                      '$count',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: C.faint, height: 1, fontFeatures: [FontFeature.tabularFigures()]),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NewNoteBtn extends StatefulWidget {
+  const _NewNoteBtn({required this.onTap});
+  final VoidCallback onTap;
+  @override
+  State<_NewNoteBtn> createState() => _NewNoteBtnState();
+}
+
+class _NewNoteBtnState extends State<_NewNoteBtn> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    cursor: SystemMouseCursors.click,
+    onEnter: (_) => setState(() => _h = true),
+    onExit: (_) => setState(() => _h = false),
+    child: GestureDetector(
+      onTap: widget.onTap,
+      child: AnimatedContainer(
+        duration: Mo.fast,
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: Sp.md),
+        decoration: BoxDecoration(
+          color: _h ? C.hover : Colors.transparent,
+          borderRadius: BorderRadius.circular(R.sm),
+          border: Border.all(color: _h ? C.lineStrong : C.line),
+        ),
+        child: Row(
+          children: [
+            Icon(Ic.squarePen, size: 16, color: _h ? C.text : C.faint),
+            const SizedBox(width: Sp.sm + 2),
+            const Expanded(
+              child: Text('Nueva nota', style: TextStyle(fontWeight: FontWeight.w500, color: C.text, fontSize: Fs.sm)),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _CoverEdit extends StatefulWidget {
+  const _CoverEdit({required this.note});
+  final Note note;
+  @override
+  State<_CoverEdit> createState() => _CoverEditState();
+}
+
+class _CoverEditState extends State<_CoverEdit> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => setState(() => _h = true),
+    onExit: (_) => setState(() => _h = false),
+    child: Stack(
+      children: [
+        noteCover(widget.note, height: 160, r: R.lg),
+        Positioned(
+          right: 10,
+          bottom: 10,
+          child: AnimatedOpacity(
+            opacity: _h ? 1 : 0,
+            duration: Mo.fast,
+            child: Container(
+              decoration: BoxDecoration(color: C.s5.withValues(alpha: .9), borderRadius: BorderRadius.circular(R.sm), border: Border.all(color: C.line)),
+              child: Btn('Cambiar portada', icon: Ic.imagePlus, dense: true, ghost: true, onTap: () => pickCover(context, widget.note)),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<void> noteToTask(BuildContext context, Note n) async {
+  final title = n.title.isEmpty ? 'Sin título' : n.title;
+  final c = TextEditingController(text: 'Repasar $title ');
+  final text = await showSqDialog<String>(
+    context,
+    width: 440,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.all(Sp.lg),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Crear tarea', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
+        const SizedBox(height: 4),
+        Text('Queda enlazada a «$title». Puedes poner fecha: «mañana 18:00», «el viernes»…', style: const TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.4)),
+        const SizedBox(height: Sp.md),
+        Field(controller: c, icon: Ic.squareCheck, autofocus: true, onSubmit: (t) => Navigator.pop(ctx, t)),
+        const SizedBox(height: Sp.lg),
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          Btn('Cancelar', ghost: true, onTap: () => Navigator.pop(ctx)),
+          const SizedBox(width: Sp.sm),
+          Btn('Crear tarea', primary: true, onTap: () => Navigator.pop(ctx, c.text)),
+        ]),
+      ]),
+    ),
+  );
+  if (text == null || text.trim().isEmpty) return;
+  final s = AppState.instance;
+  final p = parseQuick(text.trim(), DateTime.now(), listNames: [for (final l in s.activeLists) l.name]);
+  final t = s.addParsed(p, context: const Sel.smart(SmartList.inbox));
+  s.update(t, (x) => x.notes = [if (x.notes.isNotEmpty) x.notes, 'Nota: [[$title]]'].join('\n\n'), label: 'Enlazar nota');
+  if (context.mounted) toast(context, p.due == null ? 'Tarea creada en la bandeja' : 'Tarea creada para ${DateFormat("EEEE d", 'es').format(p.due!)}');
+}
