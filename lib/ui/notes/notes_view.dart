@@ -1114,3 +1114,259 @@ class MdController extends TextEditingController {
     if (i < s.length) out.add(TextSpan(text: s.substring(i), style: st));
   }
 }
+
+class VaultPanel extends StatefulWidget {
+  const VaultPanel({super.key, this.onPicked});
+  final VoidCallback? onPicked;
+
+  @override
+  State<VaultPanel> createState() => _VaultPanelState();
+}
+
+class _VaultPanelState extends State<VaultPanel> {
+  String _tab = 'folders';
+  final Set<String> _closed = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final v = context.watch<Vault>();
+    final nn = context.watch<NoteNav>();
+    final tq = Tq.of(context);
+
+    final byFolder = <String, List<Note>>{for (final f in v.folders) f: []};
+    for (final n in v.notes.values) {
+      byFolder.putIfAbsent(n.folder, () => []).add(n);
+    }
+    for (final l in byFolder.values) {
+      l.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    }
+    final folders = byFolder.keys.where((f) => f.isNotEmpty).toList()..sort();
+    final tags = <String, int>{};
+    for (final n in v.notes.values) {
+      for (final t in n.tags.toSet()) {
+        tags[t] = (tags[t] ?? 0) + 1;
+      }
+    }
+
+    _Row noteRow(Note n, int depth) {
+      final on = nn.open == n.id;
+      return (
+        depth,
+        on,
+        (g) => _TreeRow(
+          guide: g,
+          depth: depth,
+          icon: on ? Ic.notebook : Ic.stickyNote,
+          label: n.title.isEmpty ? 'Sin título' : n.title,
+          on: on,
+          onSecondary: (at) => _noteMenu(context, n, at),
+          onTap: () {
+            nn.openNote(n.id);
+            Nav.instance.go(Dest.notes);
+            widget.onPicked?.call();
+          },
+        ),
+      );
+    }
+
+    final specs = <_Row>[];
+    if (_tab == 'folders') {
+      for (final f in folders) {
+        final open = !_closed.contains(f);
+        final depth = '/'.allMatches(f).length;
+        final on = nn.folder == f && nn.open == null;
+        specs.add((
+          depth,
+          on,
+          (g) => _TreeRow(
+            guide: g,
+            depth: depth,
+            icon: open ? IcF.folderOpen : IcF.folder,
+            iconColor: C.amber,
+            label: f.split('/').last,
+            count: byFolder[f]!.length,
+            on: on,
+            chevron: open,
+            onTap: () => setState(() => open ? _closed.add(f) : _closed.remove(f)),
+            onDouble: () => nn.filter(folder: f),
+            onSecondary: (at) => _folderMenu(context, f, at),
+          ),
+        ));
+        if (open) {
+          for (final n in byFolder[f]!) {
+            specs.add(noteRow(n, depth + 1));
+          }
+        }
+      }
+      for (final n in byFolder[''] ?? const <Note>[]) {
+        specs.add(noteRow(n, 0));
+      }
+    }
+    final rows = <Widget>[for (final (i, sp) in specs.indexed) sp.$3(_guideFor(specs, i, tq.accent))];
+    if (_tab != 'folders') {
+      final ts = tags.keys.toList()..sort();
+      for (final t in ts) {
+        rows.add(
+          _TreeRow(
+            guide: const _Guide(),
+            depth: 0,
+            icon: Ic.hash,
+            iconColor: tagColor(t),
+            label: t,
+            count: tags[t],
+            on: nn.tag == t,
+            onTap: () {
+              nn.filter(tag: t);
+              Nav.instance.go(Dest.notes);
+            },
+          ),
+        );
+      }
+      if (ts.isEmpty) {
+        rows.add(
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('Escribe #etiqueta en una nota', style: TextStyle(color: kFaint)),
+          ),
+        );
+      }
+    }
+
+    return ColoredBox(
+      color: Colors.transparent,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 20, 10, 10),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Bóveda',
+                    style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2),
+                  ),
+                ),
+                IconBtn(Ic.graph, tip: 'Grafo', onTap: () => nn.setMode('graph')),
+                IconBtn(Ic.panelLeftClose, tip: 'Ocultar panel', onTap: Nav.instance.toggleSidebar),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: _NewNoteBtn(onTap: () => nn.openNote(v.newNote(folder: nn.folder ?? '').id)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+            child: SegTabs<String>(
+              dense: true,
+              items: const [('folders', 'Carpetas', Ic.folder), ('tags', 'Etiquetas', Ic.hash)],
+              value: _tab,
+              onChanged: (t) => setState(() => _tab = t),
+            ),
+          ),
+          Expanded(
+            child: EdgeFade(
+              top: 6,
+              bottom: 30,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onSecondaryTapUp: _tab == 'folders' ? (d) => _rootMenu(context, d.globalPosition) : null,
+                child: ListView(padding: const EdgeInsets.fromLTRB(6, 4, 6, 20), children: rows),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 4, 14, 16),
+            child: Row(
+              children: [
+                const Icon(Ic.notebook, size: 14, color: C.dim),
+                const SizedBox(width: Sp.sm),
+                Flexible(
+                  child: Text(
+                    '${v.notes.length} notas · ${v.notes.values.fold<int>(0, (a, n) => a + n.links.length)} enlaces',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+extension on _VaultPanelState {
+  void _openNew(String folder) {
+    final v = Vault.instance;
+    NoteNav.instance.openNote(v.newNote(folder: folder).id);
+    Nav.instance.go(Dest.notes);
+    widget.onPicked?.call();
+  }
+
+  Future<void> _newFolder(String parent) async {
+    final name = await askText(context, parent.isEmpty ? 'Nueva carpeta' : 'Nueva carpeta en ${parent.split('/').last}', hint: 'Nombre', ok: 'Crear');
+    if (name == null || name.trim().isEmpty) return;
+    final path = parent.isEmpty ? name.trim() : '$parent/${name.trim()}';
+    Vault.instance.addNoteFolder(path);
+    _closed.remove(parent);
+  }
+
+  Future<void> _rootMenu(BuildContext context, Offset at) async {
+    final r = await menuAt(context, at, const [
+      MenuOpt('note', 'Nueva nota', icon: Ic.squarePen),
+      MenuOpt('folder', 'Nueva carpeta', icon: Ic.folder),
+    ]);
+    if (r == 'note') _openNew('');
+    if (r == 'folder') await _newFolder('');
+  }
+
+  Future<void> _folderMenu(BuildContext context, String f, Offset at) async {
+    final v = Vault.instance;
+    final r = await menuAt(context, at, const [
+      MenuOpt('note', 'Nueva nota aquí', icon: Ic.squarePen),
+      MenuOpt('folder', 'Nueva subcarpeta', icon: Ic.folder),
+      MenuOpt('rename', 'Renombrar', icon: Ic.pencil, divider: true),
+      MenuOpt('delete', 'Borrar carpeta', icon: Ic.trash2, danger: true),
+    ]);
+    if (!context.mounted) return;
+    switch (r) {
+      case 'note':
+        _openNew(f);
+      case 'folder':
+        await _newFolder(f);
+      case 'rename':
+        final name = await askText(context, 'Renombrar carpeta', initial: f.split('/').last, ok: 'Renombrar');
+        if (name == null || name.trim().isEmpty) return;
+        final parent = f.contains('/') ? f.substring(0, f.lastIndexOf('/')) : '';
+        v.renameNoteFolder(f, parent.isEmpty ? name.trim() : '$parent/${name.trim()}');
+      case 'delete':
+        final n = v.notes.values.where((x) => x.folder == f || x.folder.startsWith('$f/')).length;
+        if (n == 0 || await confirmSq(context, '¿Borrar la carpeta ${f.split('/').last}?', 'Sus $n notas no se borran: pasan a la carpeta de arriba.')) {
+          v.deleteNoteFolder(f);
+        }
+    }
+  }
+
+  Future<void> _noteMenu(BuildContext context, Note n, Offset at) async {
+    final v = Vault.instance;
+    final r = await menuAt(context, at, const [
+      MenuOpt('open', 'Abrir', icon: Ic.maximize2),
+      MenuOpt('sibling', 'Nueva nota en esta carpeta', icon: Ic.squarePen),
+      MenuOpt('delete', 'Borrar nota', icon: Ic.trash2, danger: true, divider: true),
+    ]);
+    if (!context.mounted) return;
+    switch (r) {
+      case 'open':
+        NoteNav.instance.openNote(n.id);
+        Nav.instance.go(Dest.notes);
+      case 'sibling':
+        _openNew(n.folder);
+      case 'delete':
+        if (await confirmSq(context, '¿Borrar «${n.title.isEmpty ? 'Sin título' : n.title}»?', 'No se puede deshacer.')) v.deleteNote(n);
+    }
+  }
+}
