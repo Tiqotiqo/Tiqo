@@ -1,0 +1,297 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:file_picker/file_picker.dart';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import '../../app/icons.dart';
+import '../../app/nav.dart';
+import '../../app/theme.dart';
+import '../../data/app_state.dart';
+import '../../data/vault.dart';
+import '../../logic/nlp.dart' show parseQuick;
+import '../common.dart';
+import '../kit.dart';
+import 'graph_view.dart';
+
+class NoteNav extends ChangeNotifier {
+  NoteNav._();
+  static final instance = NoteNav._();
+  String? open;
+  String mode = 'split';
+  String? folder;
+  String? tag;
+
+  String? lastNote;
+
+  void openNote(String? id) {
+    open = id;
+    if (id != null) lastNote = id;
+    if (id != null && mode == 'graph') mode = 'split';
+    notifyListeners();
+  }
+
+  void setMode(String m) {
+    mode = m;
+    notifyListeners();
+  }
+
+  void filter({String? folder, String? tag}) {
+    this.folder = folder;
+    this.tag = tag;
+    open = null;
+    if (mode == 'graph') mode = 'split';
+    notifyListeners();
+  }
+}
+
+const coverGradients = [
+  [Color(0xFF70A6F5), Color(0xFF2D2F3D)],
+  [Color(0xFFA0ACBE), Color(0xFF2F3033)],
+  [Color(0xFFE68AAF), Color(0xFF382F31)],
+  [Color(0xFFED756E), Color(0xFF3B2D28)],
+  [Color(0xFFF1944F), Color(0xFF392F28)],
+  [Color(0xFFEBBD57), Color(0xFF3A3426)],
+  [Color(0xFF62C37A), Color(0xFF33352E)],
+  [Color(0xFF49C7C0), Color(0xFF2D3532)],
+];
+
+final _coverCache = <String, Uint8List>{};
+
+Uint8List? coverImage(Note n) {
+  final b = Vault.instance.blob('cover:${n.id}');
+  if (b == null) return null;
+  return _coverCache.putIfAbsent('${n.id}:${b.length}:${b.hashCode}', () => base64Decode(b));
+}
+
+Widget noteCover(Note n, {double height = 90, double r = 16, bool placeholder = true}) {
+  final img = coverImage(n);
+  if (img != null) {
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: SqClip(r: r, child: Image.memory(img, fit: BoxFit.cover, gaplessPlayback: true)),
+    );
+  }
+  if (n.cover < 0) {
+    return placeholder ? SizedBox(height: height, child: DecoratedBox(decoration: sqBox(color: C.s4, r: r))) : const SizedBox.shrink();
+  }
+  return NoteCover(index: n.cover, height: height, r: r);
+}
+
+Future<void> pickCover(BuildContext context, Note n) => showSqDialog(
+  context,
+  width: 440,
+  builder: (ctx) {
+    final v = Vault.instance;
+    void set(int i) {
+      v.setBlob('cover:${n.id}', null);
+      v.updateNote(n, (x) => x.cover = i);
+      Navigator.pop(ctx);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Portada', style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.3)),
+          const SizedBox(height: 4),
+          const Text('Elige un degradado o sube una imagen tuya.', style: TextStyle(color: kMuted, fontSize: Fs.sm)),
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, c) {
+              final w = (c.maxWidth - 3 * 8) / 4;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (var i = 0; i < coverGradients.length; i++)
+                    Hover(
+                      onTap: () => set(i),
+                      r: 10,
+                      builder: (h) => Container(
+                        width: w,
+                        height: 52,
+                        foregroundDecoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: n.cover == i && coverImage(n) == null ? C.text2 : (h ? C.lineStrong : Colors.transparent),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: NoteCover(index: i, height: 52, r: 10),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Btn(
+                'Subir imagen',
+                icon: Ic.imagePlus,
+                onTap: () async {
+                  final r = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
+                  final b = r?.files.single.bytes;
+                  if (b == null) return;
+                  if (b.length > 6 * 1024 * 1024) {
+                    if (ctx.mounted) toast(ctx, 'La imagen pesa demasiado (máximo 6 MB)');
+                    return;
+                  }
+                  v.setBlob('cover:${n.id}', base64Encode(b));
+                  v.updateNote(n, (x) => x.cover = x.cover < 0 ? 0 : x.cover);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+              ),
+              const SizedBox(width: 8),
+              Btn('Sin portada', icon: Ic.x, ghost: true, onTap: () => set(-1)),
+            ],
+          ),
+        ],
+      ),
+    );
+  },
+);
+
+class NoteCover extends StatelessWidget {
+  const NoteCover({super.key, required this.index, this.height = 90, this.r = 16});
+  final int index;
+  final double height;
+  final double r;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = coverGradients[index % coverGradients.length];
+    return SizedBox(
+      height: height,
+      child: SqClip(
+        r: r,
+        child: CustomPaint(painter: _CoverPainter(g, index), size: Size.infinite),
+      ),
+    );
+  }
+}
+
+class _CoverPainter extends CustomPainter {
+  _CoverPainter(this.g, this.seed);
+  final List<Color> g;
+  final int seed;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final rect = Offset.zero & s;
+    canvas.drawRect(rect, Paint()..shader = LinearGradient(colors: g, begin: Alignment.topLeft, end: Alignment.bottomRight).createShader(rect));
+    final rnd = Random(seed * 7 + 3);
+    final cx = s.width * (.2 + rnd.nextDouble() * .6), cy = s.height * (.3 + rnd.nextDouble() * .5);
+    const cell = 7.0;
+    final p = Paint()..color = Colors.black.withValues(alpha: .38);
+    for (var y = cell / 2; y < s.height; y += cell) {
+      for (var x = cell / 2; x < s.width; x += cell) {
+        final d = sqrt(pow(x - cx, 2) + pow((y - cy) * 1.6, 2)) / max(s.width, 1);
+        final r = (cell * .5) * (.25 + d * 1.4).clamp(.15, 1.0);
+        canvas.drawCircle(Offset(x, y), r, p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CoverPainter o) => o.seed != seed;
+}
+
+class NotesView extends StatefulWidget {
+  const NotesView({super.key, this.onMenu});
+  final VoidCallback? onMenu;
+
+  @override
+  State<NotesView> createState() => _NotesViewState();
+}
+
+class _NotesViewState extends State<NotesView> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final v = context.watch<Vault>();
+    final nn = context.watch<NoteNav>();
+    final note = nn.open == null ? null : v.notes[nn.open];
+    if (nn.mode == 'graph') {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _TopBar(note: note, onMenu: widget.onMenu),
+          const Expanded(
+            child: Padding(padding: EdgeInsets.fromLTRB(14, 0, 14, 14), child: NoteGraph()),
+          ),
+        ],
+      );
+    }
+    if (note == null) {
+      var list = v.notes.values.toList()
+        ..sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) != 0 ? (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) : b.updated.compareTo(a.updated));
+      if (nn.folder != null) list = list.where((n) => n.folder == nn.folder).toList();
+      if (nn.tag != null) list = list.where((n) => n.tags.contains(nn.tag)).toList();
+      if (_q.isNotEmpty) list = list.where((n) => '${n.title} ${n.body}'.toLowerCase().contains(_q.toLowerCase())).toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHead(
+            title: nn.folder ?? (nn.tag != null ? '#${nn.tag}' : 'Bóveda'),
+            sub: '${v.notes.length} notas · ${v.folders.length} carpetas',
+            onMenu: widget.onMenu,
+            actions: [
+              SizedBox(
+                width: 220,
+                child: Field(hint: 'Buscar en notas', icon: Ic.search, dense: true, onChanged: (t) => setState(() => _q = t)),
+              ),
+              const SizedBox(width: 8),
+              Btn('Grafo', icon: Ic.graph, onTap: () => nn.setMode('graph')),
+              const SizedBox(width: 8),
+              Btn('Nueva nota', icon: Ic.plus, onTap: () => nn.openNote(v.newNote(folder: nn.folder ?? '').id)),
+            ],
+          ),
+          Expanded(
+            child: list.isEmpty
+                ? const EmptyState(icon: Ic.notebook, title: 'Sin notas aquí', subtitle: 'Crea una con el botón de arriba')
+                : LayoutBuilder(
+                    builder: (context, c) {
+                      final cols = max(1, (c.maxWidth / 290).floor());
+                      return GridView.builder(
+                        padding: const EdgeInsets.fromLTRB(22, 6, 22, 40),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: cols,
+                          mainAxisSpacing: 14,
+                          crossAxisSpacing: 14,
+                          mainAxisExtent: 238,
+                        ),
+                        itemCount: list.length,
+                        itemBuilder: (_, i) => Entrance(
+                          delay: Duration(milliseconds: min(i, 12) * 30),
+                          child: _NoteCard(note: list[i]),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _TopBar(note: note, onMenu: widget.onMenu),
+        Expanded(
+          child: _NoteBody(key: ValueKey(note.id), note: note),
+        ),
+      ],
+    );
+  }
+}
