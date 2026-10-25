@@ -1301,3 +1301,153 @@ class _CardState extends State<_Card> {
     );
   }
 }
+
+class _GroupFrame extends StatelessWidget {
+  const _GroupFrame({required this.node, required this.on});
+  final Map<String, dynamic> node;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _color(node['color']);
+    final label = (node['label'] as String?) ?? '';
+    return Stack(clipBehavior: Clip.none, children: [
+      Positioned.fill(
+        child: AnimatedContainer(
+          duration: Mo.fast,
+          decoration: BoxDecoration(
+            color: (color ?? Colors.white).withValues(alpha: color == null ? .025 : .06),
+            borderRadius: BorderRadius.circular(R.lg + 2),
+            border: Border.all(color: on ? C.text.withValues(alpha: .6) : (color?.withValues(alpha: .4) ?? C.line), width: on ? 1.5 : 1),
+          ),
+        ),
+      ),
+      if (label.isNotEmpty)
+        Positioned(
+          left: 0,
+          top: -30,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(color: color?.withValues(alpha: .16) ?? C.s5, borderRadius: BorderRadius.circular(999), border: Border.all(color: C.line)),
+            child: Text(label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: color ?? C.text2)),
+          ),
+        ),
+    ]);
+  }
+}
+
+class _Dots extends CustomPainter {
+  _Dots(this.pan, this.zoom);
+  final Offset pan;
+  final double zoom;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = C.bg);
+    var g = 24.0 * zoom;
+    while (g < 16) {
+      g *= 2;
+    }
+    final ox = pan.dx % g, oy = pan.dy % g;
+    final pts = <Offset>[];
+    for (var x = ox; x < size.width; x += g) {
+      for (var y = oy; y < size.height; y += g) {
+        pts.add(Offset(x, y));
+      }
+    }
+    canvas.drawPoints(PointMode.points, pts, Paint()
+      ..color = const Color(0xFF333333)
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round);
+  }
+
+  @override
+  bool shouldRepaint(_Dots o) => o.pan != pan || o.zoom != zoom;
+}
+
+class _Edges extends CustomPainter {
+  _Edges(this.nodes, this.edges, this.selected, this.linkFrom, this.linkTo);
+  final List<Map<String, dynamic>> nodes;
+  final List<Map<String, dynamic>> edges;
+  final String? selected;
+  final (String, String)? linkFrom;
+  final Offset? linkTo;
+
+  static Offset _dir(String side) => switch (side) {
+        'top' => const Offset(0, -1),
+        'bottom' => const Offset(0, 1),
+        'left' => const Offset(-1, 0),
+        _ => const Offset(1, 0),
+      };
+
+  static (Offset, Offset, Offset, Offset) _curve(Rect a, String sa, Rect b, String sb) {
+    final p0 = _BoardEditorState._anchor(a, sa), p3 = _BoardEditorState._anchor(b, sb);
+    final k = ((p3 - p0).distance * .4).clamp(12.0, 160.0);
+    return (p0, p0 + _dir(sa) * k, p3 + _dir(sb) * k, p3);
+  }
+
+  static Offset mid(Rect a, String sa, Rect b, String sb) {
+    final (p0, p1, p2, p3) = _curve(a, sa, b, sb);
+    return (p0 + p1 * 3 + p2 * 3 + p3) / 8;
+  }
+
+  void _arrow(Canvas canvas, Offset tip, Offset from, Paint p) {
+    final d = (tip - from);
+    final u = d / max(d.distance, .001);
+    final n = Offset(-u.dy, u.dx);
+    final path = Path()
+      ..moveTo(tip.dx, tip.dy)
+      ..lineTo((tip - u * 11 + n * 5.5).dx, (tip - u * 11 + n * 5.5).dy)
+      ..lineTo((tip - u * 11 - n * 5.5).dx, (tip - u * 11 - n * 5.5).dy)
+      ..close();
+    canvas.drawPath(path, Paint()..color = p.color);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(_o, _o);
+    final byId = {for (final n in nodes) n['id']: n};
+    for (final e in edges) {
+      final a = byId[e['fromNode']], b = byId[e['toNode']];
+      if (a == null || b == null) continue;
+      final ra = _rectOf(a), rb = _rectOf(b);
+      final sa = e['fromSide'] as String? ?? _BoardEditorState._sideNear(ra, rb.center);
+      final sb = e['toSide'] as String? ?? _BoardEditorState._sideNear(rb, ra.center);
+      final (p0, p1, p2, p3) = _curve(ra, sa, rb, sb);
+      final on = e['id'] == selected;
+      final c = _color(e['color']) ?? (on ? C.text : const Color(0xFF6A6A6A));
+      final paint = Paint()
+        ..color = c
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = on ? 2.2 : 1.6
+        ..strokeCap = StrokeCap.round;
+      final end = p3 + _dir(sb) * 2;
+      canvas.drawPath(Path()
+        ..moveTo(p0.dx, p0.dy)
+        ..cubicTo(p1.dx, p1.dy, p2.dx, p2.dy, end.dx, end.dy), paint);
+      if ((e['toEnd'] ?? 'arrow') == 'arrow') _arrow(canvas, end, p2, paint);
+      if (e['fromEnd'] == 'arrow') _arrow(canvas, p0, p1, paint);
+    }
+    final lf = linkFrom, lt = linkTo;
+    if (lf != null && lt != null && byId[lf.$1] != null) {
+      final p0 = _BoardEditorState._anchor(_rectOf(byId[lf.$1]!), lf.$2);
+      final p1 = p0 + _dir(lf.$2) * max(40.0, (lt - p0).distance * .4);
+      final path = Path()
+        ..moveTo(p0.dx, p0.dy)
+        ..quadraticBezierTo(p1.dx, p1.dy, lt.dx, lt.dy);
+      final paint = Paint()
+        ..color = C.text2
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6;
+      for (final m in path.computeMetrics()) {
+        for (var d = 0.0; d < m.length; d += 10) {
+          canvas.drawPath(m.extractPath(d, min(d + 6, m.length)), paint);
+        }
+      }
+      canvas.drawCircle(lt, 4, Paint()..color = C.text2);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Edges o) => true;
+}
