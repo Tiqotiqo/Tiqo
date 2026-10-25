@@ -320,3 +320,105 @@ class _BarState extends State<_Bar> {
     );
   }
 }
+
+class _HeadPainter extends CustomPainter {
+  _HeadPainter(this.first, this.days, this.dw, this.today, this.muted, this.text, this.accent);
+  final DateTime first;
+  final int days;
+  final double dw;
+  final DateTime today;
+  final Color muted, text, accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final month = DateFormat('MMM y', 'es');
+    final step = dw < 24 ? 7 : 1;
+    for (var i = 0; i < days; i++) {
+      final d = first.add(Duration(days: i));
+      final x = i * dw;
+      if (d.day == 1 || i == 0) {
+        final tp = TextPainter(text: TextSpan(text: month.format(d), style: TextStyle(color: text, fontSize: Fs.xs, fontWeight: FontWeight.w500)), textDirection: TextDirection.ltr)
+          ..layout();
+        tp.paint(canvas, Offset(x + 4, 4));
+      }
+      if (i % step != 0 && d != today) continue;
+      final isToday = d == today;
+      final tp = TextPainter(
+        text: TextSpan(
+          text: '${d.day}',
+          style: TextStyle(color: isToday ? accent : (d.weekday > 5 ? muted.withValues(alpha: .75) : muted), fontSize: Fs.xs, fontWeight: isToday ? FontWeight.w600 : FontWeight.w500),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(x + (dw - tp.width) / 2, 24));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HeadPainter o) => o.first != first || o.dw != dw || o.days != days;
+}
+
+class _GridPainter extends CustomPainter {
+  _GridPainter(this.first, this.days, this.dw, this.today, this.rows, this.line, this.accent);
+  final DateTime first;
+  final int days;
+  final double dw;
+  final DateTime today;
+  final int rows;
+  final Color line, accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = line;
+    final weekend = Paint()..color = line.withValues(alpha: line.a * .5);
+    for (var i = 0; i < days; i++) {
+      final d = first.add(Duration(days: i));
+      if (d.weekday > 5) canvas.drawRect(Rect.fromLTWH(i * dw, 0, dw, size.height), weekend);
+      if (d.weekday == 1 || dw >= 30) canvas.drawLine(Offset(i * dw, 0), Offset(i * dw, size.height), p);
+    }
+    for (var r = 1; r <= rows; r++) {
+      canvas.drawLine(Offset(0, r * _rowH), Offset(size.width, r * _rowH), p);
+    }
+    final tx = today.difference(first).inDays * dw + dw / 2;
+    canvas.drawLine(Offset(tx, 0), Offset(tx, size.height), Paint()
+      ..color = accent
+      ..strokeWidth = 1.5);
+  }
+
+  @override
+  bool shouldRepaint(_GridPainter o) => o.first != first || o.dw != dw || o.rows != rows || o.days != days;
+}
+
+class _DepPainter extends CustomPainter {
+  _DepPainter(this.links, this.color);
+  final List<(Offset, Offset)> links;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = 1.3
+      ..style = PaintingStyle.stroke;
+    for (final (a, b) in links) {
+      final midX = a.dx + 10;
+      final path = Path()
+        ..moveTo(a.dx, a.dy)
+        ..lineTo(midX, a.dy)
+        ..lineTo(midX, b.dy)
+        ..lineTo(b.dx - 2, b.dy);
+      canvas.drawPath(path, p);
+      canvas.drawPath(
+        Path()
+          ..moveTo(b.dx - 2, b.dy)
+          ..lineTo(b.dx - 8, b.dy - 4)
+          ..lineTo(b.dx - 8, b.dy + 4)
+          ..close(),
+        Paint()..color = color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DepPainter o) => true;
+}
