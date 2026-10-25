@@ -1,0 +1,322 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show DateFormat;
+import 'package:provider/provider.dart';
+
+import '../../app/icons.dart';
+import '../../app/theme.dart';
+import '../../data/app_state.dart';
+import '../../data/models.dart';
+import '../common.dart';
+import '../tasks/task_detail.dart';
+
+class TimelineView extends StatefulWidget {
+  const TimelineView({super.key, required this.tasks});
+  final List<Task> tasks;
+
+  @override
+  State<TimelineView> createState() => _TimelineViewState();
+}
+
+const _rowH = 38.0;
+const _headH = 46.0;
+const _leftW = 230.0;
+
+class _TimelineViewState extends State<TimelineView> {
+  final _h = ScrollController();
+  final _head = ScrollController();
+  double _dw = 40;
+  bool _jumped = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _h.addListener(() {
+      if (_head.hasClients && _head.offset != _h.offset) _head.jumpTo(_h.offset);
+    });
+  }
+
+  @override
+  void dispose() {
+    _h.dispose();
+    _head.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    context.watch<AppState>();
+    final tq = Tq.of(context);
+    final today = dateOnly(DateTime.now());
+    final rows = [...widget.tasks.where((t) => !t.isNote)]
+      ..sort((a, b) {
+        final x = a.begin, y = b.begin;
+        if (x == null && y == null) return a.order.compareTo(b.order);
+        if (x == null) return 1;
+        if (y == null) return -1;
+        return x.compareTo(y);
+      });
+    var first = today.subtract(const Duration(days: 14));
+    var last = today.add(const Duration(days: 60));
+    for (final t in rows) {
+      final b = t.begin, e = t.due;
+      if (b != null && dateOnly(b).isBefore(first)) first = dateOnly(b).subtract(const Duration(days: 7));
+      if (e != null && dateOnly(e).isAfter(last)) last = dateOnly(e).add(const Duration(days: 14));
+    }
+    final days = last.difference(first).inDays + 1;
+    double xOf(DateTime d) => dateOnly(d).difference(first).inDays * _dw;
+    if (!_jumped) {
+      _jumped = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_h.hasClients) _h.jumpTo((xOf(today) - 3 * _dw).clamp(0, _h.position.maxScrollExtent));
+      });
+    }
+    final index = {for (var i = 0; i < rows.length; i++) rows[i].id: i};
+
+    final header = SizedBox(
+      height: _headH,
+      child: Row(children: [
+        SizedBox(
+          width: _leftW,
+          child: Row(children: [
+            const SizedBox(width: 12),
+            Expanded(child: Text('${rows.length} tareas', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: tq.muted, fontSize: 12))),
+            IconButton(tooltip: 'Alejar', iconSize: 16, visualDensity: VisualDensity.compact, onPressed: _dw > 16 ? () => setState(() => _dw = (_dw * .75).clamp(16, 120)) : null, icon: const Icon(Ic.minus)),
+            IconButton(tooltip: 'Acercar', iconSize: 16, visualDensity: VisualDensity.compact, onPressed: _dw < 120 ? () => setState(() => _dw = (_dw / .75).clamp(16, 120)) : null, icon: const Icon(Ic.plus)),
+            IconButton(
+              tooltip: 'Hoy',
+              iconSize: 16,
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _h.animateTo((xOf(today) - 3 * _dw).clamp(0, _h.position.maxScrollExtent), duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic),
+              icon: const Icon(Ic.calendar),
+            ),
+          ]),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            controller: _head,
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            child: SizedBox(
+              width: days * _dw,
+              child: CustomPaint(painter: _HeadPainter(first, days, _dw, today, tq.muted, tq.text, C.amber)),
+            ),
+          ),
+        ),
+      ]),
+    );
+
+    if (rows.isEmpty) {
+      return Column(children: [header, const Expanded(child: EmptyState(icon: Ic.timeline, title: 'Sin tareas', subtitle: 'Añade tareas con fecha para verlas aquí'))]);
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      header,
+      Divider(height: 1, color: tq.line),
+      Expanded(
+        child: SingleChildScrollView(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(
+              width: _leftW,
+              child: Column(children: [
+                for (final t in rows)
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => openTask(context, t),
+                    child: SizedBox(
+                      height: _rowH,
+                      child: Row(children: [
+                        const SizedBox(width: 12),
+                        Icon(t.isOpen ? Ic.circleDashed : Ic.circleCheck, size: 13, color: t.priority == Priority.none ? tq.muted : priorityColor(t.priority, tq.muted)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(t.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: Fs.sm, color: t.isOpen ? tq.text : tq.muted, decoration: t.isOpen ? null : TextDecoration.lineThrough)),
+                        ),
+                        const SizedBox(width: 8),
+                      ]),
+                    ),
+                  ),
+                  ),
+              ]),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                controller: _h,
+                scrollDirection: Axis.horizontal,
+                child: SizedBox(
+                  width: days * _dw,
+                  height: rows.length * _rowH,
+                  child: Stack(children: [
+                    Positioned.fill(child: CustomPaint(painter: _GridPainter(first, days, _dw, today, rows.length, tq.line, C.amber))),
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: _DepPainter([
+                          for (final t in rows)
+                            for (final d in t.dependsOn)
+                              if (index[d] != null && rows[index[d]!].due != null && t.begin != null)
+                                (
+                                  Offset(xOf(rows[index[d]!].due!) + _dw, index[d]! * _rowH + _rowH / 2),
+                                  Offset(xOf(t.begin!), index[t.id]! * _rowH + _rowH / 2),
+                                ),
+                        ], tq.muted),
+                      ),
+                    ),
+                    for (var i = 0; i < rows.length; i++)
+                      if (rows[i].begin == null)
+                        Positioned(
+                          left: 0,
+                          top: i * _rowH,
+                          width: days * _dw,
+                          height: _rowH,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTapUp: (d) {
+                              final day = first.add(Duration(days: (d.localPosition.dx / _dw).floor()));
+                              AppState.instance.update(rows[i], (t) => t.due = day, label: 'Programar');
+                            },
+                            child: Center(child: Text('Toca un día para programarla', style: const TextStyle(color: C.faint, fontSize: Fs.xs))),
+                          ),
+                        )
+                      else
+                        _Bar(
+                          key: ValueKey(rows[i].id),
+                          task: rows[i],
+                          top: i * _rowH,
+                          left: xOf(rows[i].begin!),
+                          width: ((rows[i].due ?? rows[i].begin!).difference(dateOnly(rows[i].begin!)).inDays + 1).clamp(1, 3650) * _dw,
+                          dw: _dw,
+                          color: AppState.instance.colorOf(rows[i]),
+                        ),
+                  ]),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _Bar extends StatefulWidget {
+  const _Bar({super.key, required this.task, required this.top, required this.left, required this.width, required this.dw, required this.color});
+  final Task task;
+  final double top, left, width, dw;
+  final Color color;
+
+  @override
+  State<_Bar> createState() => _BarState();
+}
+
+class _BarState extends State<_Bar> {
+  double _dx = 0;
+  double _dl = 0;
+  double _dr = 0;
+
+  void _commit({int move = 0, int startShift = 0, int endShift = 0}) {
+    final s = AppState.instance;
+    final t = widget.task;
+    if (move == 0 && startShift == 0 && endShift == 0) return;
+    s.update(t, (t) {
+      final b = t.begin!;
+      var start = DateTime(b.year, b.month, b.day + move + startShift, b.hour, b.minute);
+      final e = t.due ?? b;
+      var end = DateTime(e.year, e.month, e.day + move + endShift, e.hour, e.minute);
+      if (dateOnly(end).isBefore(dateOnly(start))) end = DateTime(start.year, start.month, start.day, e.hour, e.minute);
+      if (startShift != 0 && dateOnly(start).isAfter(dateOnly(end))) start = end;
+      t.due = end;
+      t.start = dateOnly(start) == dateOnly(end) ? null : dateOnly(start);
+    }, label: 'Mover en la línea de tiempo');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.task;
+    final left = widget.left + _dx + _dl;
+    final width = (widget.width - _dl + _dr).clamp(widget.dw * .6, 1e6);
+    const handle = 8.0;
+    return Positioned(
+      top: widget.top + 6,
+      left: left,
+      width: width,
+      height: _rowH - 12,
+      child: GestureDetector(
+        onTap: () => openTask(context, t),
+        onHorizontalDragUpdate: (d) => setState(() => _dx += d.delta.dx),
+        onHorizontalDragEnd: (_) {
+          final n = (_dx / widget.dw).round();
+          setState(() => _dx = 0);
+          _commit(move: n);
+        },
+        child: Tooltip(
+          message: '${t.title}\n${t.begin == null ? '' : DateFormat('d MMM', 'es').format(t.begin!)} - ${t.due == null ? '' : DateFormat('d MMM', 'es').format(t.due!)}',
+          waitDuration: const Duration(milliseconds: 600),
+          child: Container(
+            decoration: BoxDecoration(
+              color: t.isOpen ? C.s4 : C.s2,
+              borderRadius: BorderRadius.circular(R.xs),
+              border: Border.all(color: C.line),
+            ),
+            child: Stack(children: [
+              Positioned.fill(
+                left: handle,
+                right: handle,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Row(children: [
+                    Container(width: 6, height: 6, decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle)),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(t.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: t.isOpen ? C.text : C.faint, decoration: t.isOpen ? null : TextDecoration.lineThrough, decorationColor: C.faint)),
+                    ),
+                  ]),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: handle,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.resizeLeftRight,
+                  child: GestureDetector(
+                    onHorizontalDragUpdate: (d) => setState(() => _dl += d.delta.dx),
+                    onHorizontalDragEnd: (_) {
+                      final n = (_dl / widget.dw).round();
+                      setState(() => _dl = 0);
+                      _commit(startShift: n);
+                    },
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: handle,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.resizeLeftRight,
+                  child: GestureDetector(
+                    onHorizontalDragUpdate: (d) => setState(() => _dr += d.delta.dx),
+                    onHorizontalDragEnd: (_) {
+                      final n = (_dr / widget.dw).round();
+                      setState(() => _dr = 0);
+                      _commit(endShift: n);
+                    },
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
