@@ -295,3 +295,246 @@ class _NotesViewState extends State<NotesView> {
     );
   }
 }
+
+class _NoteCard extends StatelessWidget {
+  const _NoteCard({required this.note});
+  final Note note;
+
+  @override
+  Widget build(BuildContext context) {
+    final snippet = note.body.replaceAll(RegExp(r'[#>*`\[\]_-]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    return GestureDetector(
+      onSecondaryTapUp: (d) => _menu(context, d.globalPosition),
+      child: Hover(
+      onTap: () => NoteNav.instance.openNote(note.id),
+      r: R.lg,
+      color: C.s3,
+      hoverColor: C.hover,
+      padding: const EdgeInsets.all(Sp.sm),
+      builder: (h) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Stack(
+            children: [
+              noteCover(note, height: 92, r: R.md),
+              if (note.pinned) const Positioned(top: Sp.sm, right: Sp.sm, child: Icon(IcF.pin, size: 14, color: C.text)),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.md, Sp.xs, Sp.xs),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  note.title.isEmpty ? 'Sin título' : note.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: kText),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  snippet.isEmpty ? 'Vacía' : snippet,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: Fs.sm, color: kMuted, height: 1.4),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    if (note.folder.isNotEmpty) ...[
+                      const Icon(Ic.folder, size: 12, color: kFaint),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          note.folder,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Text(
+                      DateFormat('d MMM', 'es').format(note.updated),
+                      style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]),
+                    ),
+                    const Spacer(),
+                    if (note.links.isNotEmpty) ...[
+                      const Icon(Ic.link, size: 12, color: kFaint),
+                      const SizedBox(width: 3),
+                      Text(
+                        '${note.links.length}',
+                        style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      ),
+    );
+  }
+
+  Future<void> _menu(BuildContext context, Offset at) async {
+    final v = Vault.instance;
+    final r = await menuAt(context, at, [
+      const MenuOpt('open', 'Abrir', icon: Ic.maximize2),
+      MenuOpt('pin', note.pinned ? 'Desfijar' : 'Fijar', icon: Ic.pin),
+      const MenuOpt('cover', 'Cambiar portada…', icon: Ic.imagePlus),
+      const MenuOpt('delete', 'Borrar nota', icon: Ic.trash2, danger: true, divider: true),
+    ]);
+    if (!context.mounted || r == null) return;
+    switch (r) {
+      case 'open':
+        NoteNav.instance.openNote(note.id);
+      case 'pin':
+        v.updateNote(note, (n) => n.pinned = !n.pinned);
+      case 'cover':
+        await pickCover(context, note);
+      case 'delete':
+        if (await confirmSq(context, '¿Borrar esta nota?', '«${note.title.isEmpty ? 'Sin título' : note.title}» se borrará para siempre.')) v.deleteNote(note);
+    }
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.note, this.onMenu});
+  final Note? note;
+  final VoidCallback? onMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    final nn = context.watch<NoteNav>();
+    final v = Vault.instance;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 14, 10),
+      child: Row(
+        children: [
+          if (onMenu != null) IconBtn(Ic.menu, onTap: onMenu),
+          IconBtn(
+            Ic.chevronLeft,
+            tip: 'Todas las notas',
+            onTap: () => nn.filter(folder: nn.folder, tag: nn.tag),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (note == null || nn.mode == 'graph')
+                  const Flexible(
+                    child: Text(
+                      'Bóveda',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: kFaint, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                if (note != null && nn.mode != 'graph' && note!.folder.isNotEmpty) ...[
+                  Flexible(
+                    child: Text(
+                      note!.folder,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: kFaint, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+                if (note != null && nn.mode != 'graph') ...[
+                  if (note!.folder.isNotEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6),
+                      child: Icon(Ic.chevronRight, size: 12, color: kFaint),
+                    ),
+                  Flexible(
+                    flex: 2,
+                    child: Text(
+                      note!.title.isEmpty ? 'Sin título' : note!.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: kText, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+                if (nn.mode == 'graph') ...[
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(Ic.chevronRight, size: 12, color: kFaint),
+                  ),
+                  const Flexible(
+                    child: Text(
+                      'Grafo',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: kText, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 372,
+            child: SegTabs<String>(
+              dense: true,
+              items: [('edit', 'Editar', Ic.pencil), ('split', 'Dividir', Ic.columns3), ('read', 'Leer', Ic.book), ('graph', 'Grafo', Ic.graph)],
+              value: nn.mode,
+              onChanged: (m) {
+                if (m != 'graph' && note == null) {
+                  nn.openNote(v.notes.values.first.id);
+                }
+                nn.setMode(m);
+              },
+            ),
+          ),
+          if (note != null) ...[
+            const SizedBox(width: 8),
+            IconBtn(note!.pinned ? IcF.pin : Ic.pin, tip: note!.pinned ? 'Desfijar' : 'Fijar', onTap: () => v.updateNote(note!, (n) => n.pinned = !n.pinned)),
+            IconBtn(Ic.squareCheck, tip: 'Crear tarea desde esta nota', onTap: () => noteToTask(context, note!)),
+            IconBtn(Ic.imagePlus, tip: 'Portada', onTap: () => pickCover(context, note!)),
+            IconBtn(Ic.trash2, tip: 'Borrar nota', onTap: () => _confirmDelete(context, note!)),
+          ],
+          IconBtn(
+            Ic.plus,
+            tip: 'Nueva nota',
+            onTap: () => nn.openNote(v.newNote(folder: note?.folder ?? nn.folder ?? '').id),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDelete(BuildContext context, Note n) => showSqDialog(
+    context,
+    width: 380,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            '¿Borrar esta nota?',
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: kText),
+          ),
+          const SizedBox(height: 6),
+          Text('«${n.title.isEmpty ? 'Sin título' : n.title}» se borrará para siempre.', style: const TextStyle(color: kMuted)),
+          const SizedBox(height: 18),
+          HoldButton(
+            label: 'Mantén para borrar',
+            icon: Ic.trash2,
+            onConfirm: () {
+              Navigator.pop(ctx);
+              NoteNav.instance.openNote(null);
+              Vault.instance.deleteNote(n);
+            },
+          ),
+        ],
+      ),
+    ),
+  );
+}
