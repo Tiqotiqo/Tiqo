@@ -538,3 +538,331 @@ class _TopBar extends StatelessWidget {
     ),
   );
 }
+
+class _NoteBody extends StatefulWidget {
+  const _NoteBody({super.key, required this.note});
+  final Note note;
+
+  @override
+  State<_NoteBody> createState() => _NoteBodyState();
+}
+
+class _NoteBodyState extends State<_NoteBody> {
+  late final _title = TextEditingController(text: widget.note.title);
+  late final _body = MdController(text: widget.note.body);
+  final _focus = FocusNode();
+  String? _linkQuery;
+  String? _titleBefore;
+
+  @override
+  void initState() {
+    super.initState();
+    _body.addListener(_onBody);
+  }
+
+  void _onBody() {
+    final sel = _body.selection;
+    String? q;
+    if (sel.isValid && sel.isCollapsed) {
+      final before = _body.text.substring(0, sel.baseOffset);
+      final m = RegExp(r'\[\[([^\]\n]*)$').firstMatch(before);
+      q = m?.group(1);
+    }
+    if (q != _linkQuery) setState(() => _linkQuery = q);
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _body.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _save() => Vault.instance.updateNote(widget.note, (n) {
+    n.title = _title.text.trim();
+    n.body = _body.text;
+  });
+
+  void _insertLink(String title) {
+    final sel = _body.selection.baseOffset;
+    final before = _body.text.substring(0, sel);
+    final start = before.lastIndexOf('[[');
+    final after = _body.text.substring(sel);
+    final closes = after.startsWith(']]');
+    final t = '${_body.text.substring(0, start)}[[$title]]${closes ? after.substring(2) : after}';
+    _body.value = TextEditingValue(
+      text: t,
+      selection: TextSelection.collapsed(offset: start + title.length + 4),
+    );
+    _save();
+    _focus.requestFocus();
+  }
+
+  void _toggleCheck(int idx) {
+    final re = RegExp(r'^(\s*[-*] \[)( |x|X)(\])', multiLine: true);
+    final ms = re.allMatches(_body.text).toList();
+    if (idx >= ms.length) return;
+    final m = ms[idx];
+    final on = m.group(2) != ' ';
+    final t = _body.text.replaceRange(m.start + m.group(1)!.length, m.start + m.group(1)!.length + 1, on ? ' ' : 'x');
+    _body.text = t;
+    haptic(!on);
+    _save();
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final nn = context.watch<NoteNav>();
+    final v = context.watch<Vault>();
+    final n = widget.note;
+    final mode = nn.mode;
+    final suggestions = _linkQuery == null
+        ? const <Note>[]
+        : (v.notes.values.where((o) => o.id != n.id && o.title.toLowerCase().contains(_linkQuery!.toLowerCase())).take(6).toList());
+
+    final editor = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Focus(
+          onFocusChange: (on) {
+            if (on) {
+              _titleBefore = widget.note.title;
+            } else if (_titleBefore != null && _titleBefore != widget.note.title) {
+              final n = Vault.instance.renameLinks(_titleBefore!, widget.note.title);
+              if (n > 0) toast(context, 'Enlaces actualizados en $n ${n == 1 ? 'nota' : 'notas'}');
+              _titleBefore = null;
+            }
+          },
+          child: TextField(
+            controller: _title,
+            onChanged: (_) => _save(),
+            style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.8),
+            cursorColor: Tq.of(context).accent,
+            decoration: const InputDecoration(
+              hintText: 'Sin título',
+              hintStyle: TextStyle(color: kFaint),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+              isDense: true,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 12,
+          runSpacing: 4,
+          children: [
+            _Meta(Ic.folder, n.folder.isEmpty ? 'Sin carpeta' : n.folder, onTap: () => _pickFolder(context)),
+            _Meta(Ic.clock, DateFormat("d MMM, HH:mm", 'es').format(n.updated)),
+            _Meta(Ic.alignLeft, '${n.words} palabras'),
+          ],
+        ),
+        const SizedBox(height: 24),
+        AnimatedSize(
+          duration: springMs,
+          curve: spring,
+          child: suggestions.isEmpty && _linkQuery == null
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final s in suggestions) Chip2(s.title.isEmpty ? 'Sin título' : s.title, icon: Ic.notebook, onTap: () => _insertLink(s.title)),
+                      if (_linkQuery != null && _linkQuery!.trim().isNotEmpty && v.byTitle(_linkQuery!) == null)
+                        Chip2(
+                          'Crear «${_linkQuery!.trim()}»',
+                          icon: Ic.plus,
+                          color: Tq.of(context).accent,
+                          on: true,
+                          onTap: () {
+                            v.newNote(title: _linkQuery!.trim(), folder: n.folder);
+                            _insertLink(_linkQuery!.trim());
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+        Expanded(
+          child: Shortcuts(
+            shortcuts: const {SingleActivator(LogicalKeyboardKey.keyB, control: true): _WrapIntent('**')},
+            child: Actions(
+              actions: {
+                _WrapIntent: CallbackAction<_WrapIntent>(
+                  onInvoke: (i) {
+                    final s = _body.selection;
+                    if (!s.isValid) return null;
+                    final t = _body.text.replaceRange(s.start, s.end, '${i.mark}${s.textInside(_body.text)}${i.mark}');
+                    _body.value = TextEditingValue(
+                      text: t,
+                      selection: TextSelection.collapsed(offset: s.end + i.mark.length * 2),
+                    );
+                    _save();
+                    return null;
+                  },
+                ),
+              },
+              child: TextField(
+                controller: _body,
+                focusNode: _focus,
+                onChanged: (_) {
+                  _save();
+                  if (mode != 'edit') setState(() {});
+                },
+                maxLines: null,
+                expands: true,
+                textAlignVertical: TextAlignVertical.top,
+                style: const TextStyle(fontSize: 15.5, height: 1.6, color: kText, fontWeight: FontWeight.w500),
+                cursorColor: C.text,
+                cursorWidth: 1.6,
+                cursorHeight: 19,
+                cursorRadius: const Radius.circular(1),
+                decoration: const InputDecoration(
+                  hintText: 'Escribe en Markdown. [[ para enlazar, # para etiquetar…',
+                  hintStyle: TextStyle(color: kFaint),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    var checkIdx = 0;
+    final preview = ListView(
+      padding: const EdgeInsets.only(bottom: 40),
+      children: [
+        if (mode == 'read') ...[
+          if (n.cover >= 0 || coverImage(n) != null) ...[
+            _CoverEdit(note: n),
+            const SizedBox(height: 18),
+          ],
+          Text(
+            n.title.isEmpty ? 'Sin título' : n.title,
+            style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.8),
+          ),
+          const SizedBox(height: 14),
+        ],
+        MarkdownBody(
+          data: _linkify(_body.text),
+          selectable: false,
+          onTapLink: (text, href, title) {
+            if (href == null) return;
+            if (href.startsWith('tiqo:')) {
+              final name = Uri.decodeComponent(href.substring(5));
+              final target = v.byTitle(name) ?? v.newNote(title: name, folder: n.folder);
+              nn.openNote(target.id);
+            }
+          },
+          checkboxBuilder: (on) {
+            final idx = checkIdx++;
+            return GestureDetector(
+              onTap: () => _toggleCheck(idx),
+              child: Padding(
+                padding: const EdgeInsets.only(right: 8, top: 2),
+                child: Container(
+                  width: 18,
+                  height: 18,
+                  decoration: sqBox(color: on ? Tq.of(context).accent : Colors.transparent, r: 5, border: on ? null : Colors.white38, bw: 1.6),
+                  child: on ? Icon(Ic.check, size: 12, color: onAccent(Tq.of(context).accent)) : null,
+                ),
+              ),
+            );
+          },
+          styleSheet: mdStyle(context),
+        ),
+        const SizedBox(height: 26),
+        _Links(note: n),
+      ],
+    );
+
+    final pad = EdgeInsets.fromLTRB(mode == 'read' ? 0 : 28, 4, 28, 0);
+    return switch (mode) {
+      'edit' => Padding(
+        padding: pad,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 820), child: editor),
+              ),
+            ),
+            const SizedBox(width: 20),
+            SizedBox(
+              width: 240,
+              child: SingleChildScrollView(child: _Links(note: n)),
+            ),
+          ],
+        ),
+      ),
+      'read' => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 28), child: preview),
+        ),
+      ),
+      _ => Padding(
+        padding: const EdgeInsets.fromLTRB(28, 4, 14, 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: Padding(padding: const EdgeInsets.only(top: 18), child: editor)),
+            const SizedBox(width: 18),
+            Expanded(
+              child: Panel(padding: const EdgeInsets.fromLTRB(22, 18, 22, 0), child: preview),
+            ),
+          ],
+        ),
+      ),
+    };
+  }
+
+  Future<void> _pickFolder(BuildContext context) async {
+    final v = Vault.instance;
+    final ctrl = TextEditingController(text: widget.note.folder);
+    await showSqDialog(
+      context,
+      width: 400,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Carpeta',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: kText),
+            ),
+            const SizedBox(height: 12),
+            Field(controller: ctrl, hint: 'Nombre (usa / para subcarpetas)', autofocus: true, icon: Ic.folder, onSubmit: (_) => Navigator.pop(ctx)),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [for (final f in v.folders) Chip2(f, icon: Ic.folder, onTap: () => ctrl.text = f)],
+            ),
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Btn('Guardar', primary: true, onTap: () => Navigator.pop(ctx)),
+            ),
+          ],
+        ),
+      ),
+    );
+    v.updateNote(widget.note, (n) => n.folder = ctrl.text.trim());
+  }
+}
