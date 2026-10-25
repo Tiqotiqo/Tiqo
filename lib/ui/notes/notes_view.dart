@@ -866,3 +866,251 @@ class _NoteBodyState extends State<_NoteBody> {
     v.updateNote(widget.note, (n) => n.folder = ctrl.text.trim());
   }
 }
+
+class _WrapIntent extends Intent {
+  const _WrapIntent(this.mark);
+  final String mark;
+}
+
+String _linkify(String body) => body.replaceAllMapped(Note.linkRe, (m) {
+  final target = m.group(1)!.trim();
+  final label = (m.group(2)?.substring(1) ?? target).trim();
+  return '[$label](tiqo:${Uri.encodeComponent(target)})';
+});
+
+MarkdownStyleSheet mdStyle(BuildContext context) {
+  final a = Tq.of(context).accent;
+  const base = TextStyle(fontSize: 15.5, height: 1.65, color: kText, fontWeight: FontWeight.w500);
+  return MarkdownStyleSheet(
+    p: base,
+    h1: base.copyWith(fontSize: 28, fontWeight: FontWeight.w600, height: 1.3, letterSpacing: -.5),
+    h2: base.copyWith(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3),
+    h3: base.copyWith(fontSize: 18, fontWeight: FontWeight.w600),
+    h4: base.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
+    strong: const TextStyle(fontWeight: FontWeight.w500),
+    em: const TextStyle(fontStyle: FontStyle.italic),
+    a: TextStyle(color: a, fontWeight: FontWeight.w500, decoration: TextDecoration.underline, decorationColor: a.withValues(alpha: .4)),
+    code: TextStyle(fontFamily: 'GeistMono', fontSize: 13.5, color: Color.lerp(a, Colors.white, .5), backgroundColor: Colors.white.withValues(alpha: .07)),
+    codeblockDecoration: sqBox(color: Colors.black.withValues(alpha: .4), r: 12, border: kLine),
+    codeblockPadding: const EdgeInsets.all(14),
+    blockquoteDecoration: BoxDecoration(
+      border: Border(left: BorderSide(color: a, width: 3)),
+      color: a.withValues(alpha: .06),
+    ),
+    blockquotePadding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+    blockquote: base.copyWith(color: kMuted),
+    listBullet: base.copyWith(color: kMuted),
+    horizontalRuleDecoration: const BoxDecoration(
+      border: Border(top: BorderSide(color: kLine, width: 1.5)),
+    ),
+    tableBorder: TableBorder.all(color: kLine),
+    tableHead: base.copyWith(fontWeight: FontWeight.w600),
+    tableBody: base,
+    h1Padding: const EdgeInsets.only(top: 8, bottom: 2),
+    h2Padding: const EdgeInsets.only(top: 10),
+  );
+}
+
+class _Links extends StatelessWidget {
+  const _Links({required this.note});
+  final Note note;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = context.watch<Vault>();
+    final back = v.backlinks(note);
+    final out = note.links.toSet().toList();
+    final tags = note.tags.toSet().toList();
+    Widget head(String t, int n) => Padding(
+      padding: const EdgeInsets.only(bottom: Sp.sm, top: Sp.xs),
+      child: Text.rich(
+        TextSpan(children: [
+          TextSpan(text: t),
+          TextSpan(text: '  $n', style: const TextStyle(color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
+        ]),
+        style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        head('Enlaces entrantes', back.length),
+        if (back.isEmpty) const Text('Ninguna nota enlaza aquí todavía. Escribe [[título]] en otra nota.', style: TextStyle(color: kFaint, fontSize: Fs.sm, height: 1.4)),
+        for (final b in back)
+          Hover(
+            onTap: () => NoteNav.instance.openNote(b.id),
+            r: 10,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            builder: (h) => Row(
+              children: [
+                Icon(Ic.cornerLeftUp, size: 14, color: Tq.of(context).accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    b.title.isEmpty ? 'Sin título' : b.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w500, color: kText),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 14),
+        head('Enlaces salientes', out.length),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final l in out)
+              Chip2(
+                l,
+                icon: v.byTitle(l) == null ? Ic.circleDashed : Ic.link,
+                onTap: () {
+                  final t = v.byTitle(l) ?? v.newNote(title: l, folder: note.folder);
+                  NoteNav.instance.openNote(t.id);
+                },
+              ),
+          ],
+        ),
+        if (tags.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          head('Etiquetas', tags.length),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final t in tags)
+                Chip2(
+                  '#$t',
+                  color: tagColor(t),
+                  on: true,
+                  onTap: () => NoteNav.instance.filter(tag: t),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Meta extends StatelessWidget {
+  const _Meta(this.icon, this.text, {this.onTap});
+  final IconData icon;
+  final String text;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Hover(
+    onTap: onTap,
+    r: 8,
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+    builder: (h) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: kFaint),
+        const SizedBox(width: 5),
+        Text(
+          text,
+          style: const TextStyle(fontSize: Fs.xs, color: kMuted, fontWeight: FontWeight.w500),
+        ),
+      ],
+    ),
+  );
+}
+
+class MdController extends TextEditingController {
+  MdController({super.text});
+
+  static final _inline = RegExp(r'(\[\[[^\]]+\]\])|(\*\*[^*\n]+\*\*)|(`[^`\n]+`)|((?<![\w#])#[\p{L}\d_/-]+)|(\*[^*\n]+\*)', unicode: true);
+
+  @override
+  TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) {
+    final a = Tq.of(context).accent;
+    final base = style ?? const TextStyle();
+    final spans = <InlineSpan>[];
+    final lines = text.split('\n');
+    for (var li = 0; li < lines.length; li++) {
+      final line = lines[li];
+      var ls = base;
+      final h = RegExp(r'^(#{1,6}) ').firstMatch(line);
+      if (h != null) {
+        final lvl = h.group(1)!.length;
+        ls = base.copyWith(fontSize: [26.0, 21.0, 18.0, 16.5, 16.0, 15.5][lvl - 1], fontWeight: FontWeight.w600, height: 1.4);
+        spans.add(
+          TextSpan(
+            text: h.group(0),
+            style: ls.copyWith(color: kFaint),
+          ),
+        );
+        _inlineSpans(line.substring(h.end), ls, a, spans);
+      } else if (line.startsWith('> ')) {
+        spans.add(
+          TextSpan(
+            text: '> ',
+            style: base.copyWith(color: a, fontWeight: FontWeight.w600),
+          ),
+        );
+        _inlineSpans(line.substring(2), base.copyWith(color: kMuted, fontStyle: FontStyle.italic), a, spans);
+      } else if (RegExp(r'^\s*[-*] \[( |x|X)\] ').hasMatch(line)) {
+        final m = RegExp(r'^\s*[-*] \[( |x|X)\] ').firstMatch(line)!;
+        final done = m.group(1) != ' ';
+        spans.add(
+          TextSpan(
+            text: m.group(0),
+            style: base.copyWith(color: a, fontFamily: 'GeistMono', fontSize: 14),
+          ),
+        );
+        _inlineSpans(
+          line.substring(m.end),
+          done ? base.copyWith(color: kMuted, decoration: TextDecoration.lineThrough, decorationColor: kMuted) : base,
+          a,
+          spans,
+        );
+      } else if (RegExp(r'^\s*([-*]|\d+\.) ').hasMatch(line)) {
+        final m = RegExp(r'^\s*([-*]|\d+\.) ').firstMatch(line)!;
+        spans.add(
+          TextSpan(
+            text: m.group(0),
+            style: base.copyWith(color: a, fontWeight: FontWeight.w600),
+          ),
+        );
+        _inlineSpans(line.substring(m.end), base, a, spans);
+      } else if (line.startsWith('```')) {
+        spans.add(
+          TextSpan(
+            text: line,
+            style: base.copyWith(fontFamily: 'GeistMono', color: kFaint, fontSize: 13.5),
+          ),
+        );
+      } else {
+        _inlineSpans(line, base, a, spans);
+      }
+      if (li < lines.length - 1) spans.add(TextSpan(text: '\n', style: base));
+    }
+    return TextSpan(style: base, children: spans);
+  }
+
+  void _inlineSpans(String s, TextStyle st, Color a, List<InlineSpan> out) {
+    var i = 0;
+    for (final m in _inline.allMatches(s)) {
+      if (m.start > i) out.add(TextSpan(text: s.substring(i, m.start), style: st));
+      final t = m.group(0)!;
+      final TextStyle x;
+      if (m.group(1) != null) {
+        x = st.copyWith(color: a, fontWeight: FontWeight.w600, backgroundColor: a.withValues(alpha: .1));
+      } else if (m.group(2) != null) {
+        x = st.copyWith(fontWeight: FontWeight.w600);
+      } else if (m.group(3) != null) {
+        x = st.copyWith(fontFamily: 'GeistMono', fontSize: 14, color: Color.lerp(a, Colors.white, .5), backgroundColor: Colors.white.withValues(alpha: .07));
+      } else if (m.group(4) != null) {
+        x = st.copyWith(color: tagColor(t.substring(1)), fontWeight: FontWeight.w600);
+      } else {
+        x = st.copyWith(fontStyle: FontStyle.italic);
+      }
+      out.add(TextSpan(text: t, style: x));
+      i = m.end;
+    }
+    if (i < s.length) out.add(TextSpan(text: s.substring(i), style: st));
+  }
+}
