@@ -458,3 +458,236 @@ class _AddCardState extends State<_AddCard> {
         ),
       );
 }
+
+class _DashPainter extends CustomPainter {
+  _DashPainter(this.c);
+  final Color c;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(.5), const Radius.circular(R.lg)));
+    final p = Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 9) {
+        canvas.drawPath(m.extractPath(d, min(d + 5, m.length)), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashPainter o) => o.c != c;
+}
+
+class _Label extends StatelessWidget {
+  const _Label(this.t);
+  final String t;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(left: 2, bottom: 10),
+        child: Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: kMuted)),
+      );
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty(this.t);
+  final String t;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+        child: Center(child: Text(t, style: const TextStyle(color: kFaint, fontSize: 13))),
+      );
+}
+
+class _Box extends StatelessWidget {
+  const _Box({required this.child, this.padding = const EdgeInsets.all(16)});
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: padding,
+        decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.lg), border: Border.all(color: C.line), boxShadow: kDepth),
+        child: child,
+      );
+}
+
+class _Info extends StatelessWidget {
+  const _Info(this.icon, this.text, {this.trailing, this.color});
+  final IconData icon;
+  final String text;
+  final String? trailing;
+  final Color? color;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 7),
+        child: Row(children: [
+          Icon(icon, size: 13, color: kFaint),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: kText2))),
+          if (trailing != null) ...[const SizedBox(width: Sp.sm), Text(trailing!, style: TextStyle(fontSize: Fs.xs, color: color ?? kMuted, fontFeatures: const [FontFeature.tabularFigures()]))],
+        ]),
+      );
+}
+
+class _SubjectCard extends StatefulWidget {
+  const _SubjectCard({required this.s, required this.onTap});
+  final Subject s;
+  final VoidCallback onTap;
+  @override
+  State<_SubjectCard> createState() => _SubjectCardState();
+}
+
+class _SubjectCardState extends State<_SubjectCard> {
+  bool _h = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final ex = s.nextExam;
+    final days = ex == null ? null : _daysTo(ex.date);
+    final cls = s.nextClass(DateTime.now());
+    final banner = s.layout != 'compact';
+    final meta = [if (s.teacher.isNotEmpty) s.teacher, if (s.room.isNotEmpty) s.room].join(' · ');
+    final review = s.dueForReview(DateTime.now()).length;
+    final avg = s.average;
+    final head = Row(children: [
+      if (!banner) ...[_IconBadge(s, size: 40), const SizedBox(width: 12)],
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w500, color: kText)),
+          const SizedBox(height: 2),
+          Text(meta.isEmpty ? '${s.topics.length} temas · ${s.items.length} materiales' : meta,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: kMuted)),
+        ]),
+      ),
+    ]);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        onSecondaryTapUp: (d) => _subjectMenu(context, s, d.globalPosition),
+        child: _CardShell(
+          hover: _h,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (banner)
+              Stack(clipBehavior: Clip.none, children: [
+                SubjectCover(s: s, height: 96, radius: 0),
+                Positioned(left: Sp.lg, bottom: -18, child: _IconBadge(s, size: 38)),
+                if (days != null && days <= 14)
+                  Positioned(
+                    right: Sp.sm + 2,
+                    top: Sp.sm + 2,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 3),
+                      decoration: BoxDecoration(color: const Color(0xE6161616), borderRadius: BorderRadius.circular(R.xs)),
+                      child: Text(days == 0 ? 'Examen hoy' : 'Examen ${_inDays(days)}',
+                          style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: days <= 7 ? _warn : C.text2)),
+                    ),
+                  ),
+              ]),
+            Padding(
+              padding: EdgeInsets.fromLTRB(Sp.lg, banner ? Sp.xl + 4 : Sp.lg, Sp.lg, Sp.lg),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                head,
+                const SizedBox(height: Sp.md + 2),
+                _TopicBar(s),
+                const SizedBox(height: Sp.xs),
+                _Info(Ic.exam, ex == null ? 'Sin exámenes a la vista' : '${ex.title.toLowerCase().contains(ex.kind.toLowerCase()) ? ex.title : '${ex.kind} · ${ex.title}'} · ${DateFormat('d MMM', 'es').format(ex.date)}',
+                    trailing: days == null ? null : _inDays(days), color: days != null && days <= 7 ? _warn : null),
+                if (cls != null)
+                  _Info(Ic.clock, 'Clase el ${_days[cls.$2.day - 1].toLowerCase()} a las ${_hm(cls.$2.start)}', trailing: '${_hm(cls.$2.end - cls.$2.start)} h')
+                else
+                  _Info(Ic.rotateCcw, review == 0 ? 'Nada que repasar hoy' : '$review ${review == 1 ? 'tema' : 'temas'} para repasar',
+                      trailing: avg == null ? '${(s.minutes / 60).toStringAsFixed(1)} h' : 'media ${avg.toStringAsFixed(1)}'),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _CardShell extends StatelessWidget {
+  const _CardShell({required this.child, this.hover = false});
+  final Widget child;
+  final bool hover;
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+        duration: Mo.fast,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: hover ? C.s4 : C.s3,
+          borderRadius: BorderRadius.circular(R.lg),
+          border: Border.all(color: hover ? C.lineStrong : C.line),
+        ),
+        child: child,
+      );
+}
+
+class _TopicBar extends StatelessWidget {
+  const _TopicBar(this.s);
+  final Subject s;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Expanded(
+          child: SizedBox(
+            height: 6,
+            child: s.topics.isEmpty
+                ? Container(decoration: BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(3)))
+                : ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      for (var i = 3; i >= 0; i--)
+                        if (s.topics.any((t) => t.status == i))
+                          Expanded(flex: s.topics.where((t) => t.status == i).length, child: ColoredBox(color: i == 0 ? const Color(0x14FFFFFF) : topicColors[i])),
+                    ]),
+                  ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text('${(s.progress * 100).round()} %', style: const TextStyle(fontSize: Fs.xs, color: kMuted, fontFeatures: [FontFeature.tabularFigures()])),
+      ]);
+}
+
+class _SubjectRow extends StatelessWidget {
+  const _SubjectRow({required this.s, required this.onTap});
+  final Subject s;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final ex = s.nextExam;
+    final days = ex == null ? null : _daysTo(ex.date);
+    return GestureDetector(
+      onSecondaryTapUp: (d) => _subjectMenu(context, s, d.globalPosition),
+      child: Hover(
+        onTap: onTap,
+        r: 10,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        builder: (h) => Row(children: [
+          _IconBadge(s, size: 34),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 3,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: 14)),
+              Text([if (s.teacher.isNotEmpty) s.teacher, '${s.topics.length} temas'].join(' · '), style: const TextStyle(color: kMuted, fontSize: 12)),
+            ]),
+          ),
+          Expanded(flex: 2, child: _TopicBar(s)),
+          const SizedBox(width: 20),
+          SizedBox(
+            width: 170,
+            child: Text(ex == null ? 'Sin exámenes' : '${ex.title} · ${_inDays(days!)}',
+                maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: TextStyle(fontSize: Fs.sm, color: days != null && days <= 7 ? _warn : kMuted)),
+          ),
+          const SizedBox(width: 8),
+          Icon(Ic.chevronRight, size: 14, color: h ? kText : kFaint),
+        ]),
+      ),
+    );
+  }
+}
