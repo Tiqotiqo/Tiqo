@@ -851,3 +851,140 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
     );
   }
 }
+
+class _GraphPainter extends CustomPainter {
+  _GraphPainter({
+    required this.nodes,
+    required this.edges,
+    required this.scale,
+    required this.pan,
+    required this.s,
+    required this.accent,
+    required this.hovered,
+    required this.neighbors,
+    required this.focus,
+    required this.radius,
+  });
+
+  final List<GraphNode> nodes;
+  final List<GraphEdge> edges;
+  final double scale;
+  final Offset pan;
+  final GraphSettings s;
+  final Color accent;
+  final String? hovered;
+  final Set<String> neighbors;
+  final String? focus;
+  final double Function(GraphNode) radius;
+
+  static final Map<String, TextPainter> _labels = {};
+
+  Color _c(String k, Color d) => s.colors[k] != null ? Color(s.colors[k]!) : d;
+
+  TextPainter _label(String text) {
+    final color = _c('text', _G.text);
+    return _labels.putIfAbsent(
+    '${color.toARGB32()}|$text',
+    () => TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(fontSize: Fs.xs, color: color),
+      ),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+      ellipsis: '…',
+    )..layout(maxWidth: 200),
+  );
+  }
+
+  Color _nodeColor(GraphNode n) {
+    if (n.group != null && n.group! < s.groups.length) return Color(s.groups[n.group!].color);
+    if (n.tint != null && n.kind == GraphKind.note) return Color(n.tint!);
+    return switch (n.kind) {
+      GraphKind.tag => _c('tag', _G.tag),
+      GraphKind.ghost => _c('ghost', _G.ghost),
+      GraphKind.note => _c('node', _G.node),
+    };
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bg = _c('bg', _G.bg);
+    canvas.drawRect(Offset.zero & size, Paint()..color = bg);
+    canvas.save();
+    canvas.translate(pan.dx, pan.dy);
+    canvas.scale(scale);
+    final byId = {for (final n in nodes) n.id: n};
+    final highlight = hovered != null;
+    final thick = s.linkThickness / scale.clamp(.5, 2.5);
+    final edgePaint = Paint()..strokeCap = StrokeCap.round;
+    for (final e in edges) {
+      final a = byId[e.a], b = byId[e.b];
+      if (a == null || b == null) continue;
+      final on = highlight && (e.a == hovered || e.b == hovered);
+      final d = b.pos - a.pos;
+      final l = d.distance;
+      if (l < .1) continue;
+      final u = d / l;
+      edgePaint
+        ..color = on ? accent : _c('line', _G.line).withValues(alpha: highlight ? .35 : 1)
+        ..strokeWidth = (on ? 1.5 : 1) * thick;
+      final end = b.pos - u * (radius(b) + (s.arrows ? 1 : 0));
+      canvas.drawLine(a.pos + u * radius(a), end, edgePaint);
+      if (s.arrows) {
+        final ah = 4 + 3 * thick;
+        final side = Offset(-u.dy, u.dx) * ah * .5;
+        final back = end - u * ah;
+        canvas.drawPath(
+          Path()
+            ..moveTo(end.dx, end.dy)
+            ..lineTo((back + side).dx, (back + side).dy)
+            ..lineTo((back - side).dx, (back - side).dy)
+            ..close(),
+          Paint()..color = edgePaint.color,
+        );
+      }
+    }
+    final textOpacity = ((scale - .3 + s.textFade * .12) / .25).clamp(0.0, 1.0);
+    final fill = Paint();
+    for (final n in nodes) {
+      final r = radius(n);
+      final isHover = n.id == hovered;
+      final near = neighbors.contains(n.id);
+      final dim = highlight && !near;
+      var c = _nodeColor(n);
+      if (isHover || (n.id == focus && !highlight)) c = accent;
+      if (dim) c = c.withValues(alpha: .22);
+      if (n.kind == GraphKind.ghost) {
+        canvas.drawCircle(n.pos, r, fill..color = bg);
+        canvas.drawCircle(
+          n.pos,
+          r,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2 / scale.clamp(.5, 2)
+            ..color = c,
+        );
+      } else {
+        if (isHover) canvas.drawCircle(n.pos, r + 5, fill..color = accent.withValues(alpha: .18));
+        canvas.drawCircle(n.pos, r, fill..color = c);
+      }
+      final alpha = isHover || (highlight && near) ? 1.0 : (dim ? textOpacity * .15 : textOpacity);
+      if (alpha <= .02) continue;
+      final tp = _label(n.label);
+      final inv = 1 / scale.clamp(.65, 10);
+      canvas.save();
+      canvas.translate(n.pos.dx, n.pos.dy + r + 4);
+      canvas.scale(inv);
+      final rect = Offset(-tp.width / 2, 0) & tp.size;
+      canvas.saveLayer(rect.inflate(2), Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
+      tp.paint(canvas, rect.topLeft);
+      canvas.restore();
+      canvas.restore();
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_GraphPainter o) => true;
+}
