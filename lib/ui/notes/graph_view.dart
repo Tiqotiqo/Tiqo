@@ -1,0 +1,853 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../../app/icons.dart';
+import '../../app/theme.dart';
+import '../../data/app_state.dart';
+import '../../data/vault.dart';
+import '../../logic/graph_model.dart';
+import '../common.dart';
+import '../kit.dart';
+import 'notes_view.dart';
+
+abstract final class _G {
+  static const bg = C.s2;
+  static const line = Color(0xFF333333);
+  static const node = C.muted;
+  static const ghost = C.dim;
+  static const tag = C.green;
+  static const text = C.text2;
+  static const panel = C.s5;
+  static const field = C.s4;
+  static const panelLine = C.line;
+  static const muted = C.muted;
+  static const faint = C.faint;
+}
+
+const _groupColors = [0xFF70A6F5, 0xFFA0ACBE, 0xFFE68AAF, 0xFFED756E, 0xFFF1944F, 0xFFEBBD57, 0xFF62C37A, 0xFF49C7C0];
+const _palette = [
+  ..._groupColors,
+  0xFFA3A3A3, //
+  0xFFFFFFFF, 0xFFD4D4D4, 0xFFA3A3A3, 0xFF6F6F6F, 0xFF333333, 0xFF1E2230, 0xFF1B1B1B, 0xFF000000,
+];
+
+int coverColor(Note n) => coverGradients[n.cover.abs() % coverGradients.length][0].toARGB32();
+
+class NoteGraph extends StatefulWidget {
+  const NoteGraph({super.key});
+
+  static bool debugPanel = false;
+
+  @override
+  State<NoteGraph> createState() => _NoteGraphState();
+}
+
+class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMixin {
+  late GraphSettings _s = GraphSettings.fromJson(_loadSettings());
+  late final Ticker _ticker = createTicker(_onTick);
+  GraphSim? _sim;
+  final Map<String, Offset> _keepPos = {};
+  String _signature = '';
+
+  double _scale = 1;
+  Offset _pan = Offset.zero;
+  Size _size = Size.zero;
+  bool _fitted = false;
+
+  String? _hover;
+  String? _dragNode;
+  Offset? _downAt;
+  bool _moved = false;
+  bool _panning = false;
+  bool _panel = NoteGraph.debugPanel;
+  final Set<String> _sections = {
+    'filters',
+    if (NoteGraph.debugPanel) ...['colors'],
+  };
+  final _focus = FocusNode();
+
+  double? _reveal;
+  List<GraphNode> _chrono = [];
+
+  static Map? _loadSettings() {
+    final raw = AppState.instance.setting<String?>('graph', null);
+    if (raw == null) return null;
+    try {
+      return jsonDecode(raw) as Map;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _saveSettings() => AppState.instance.setSetting('graph', jsonEncode(_s.toJson()));
+
+  void _wake() {
+    if (!_ticker.isActive) _ticker.start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  String? get _focusNote => NoteNav.instance.open ?? NoteNav.instance.lastNote;
+
+  void _rebuild(Vault v) {
+    var h = v.notes.length;
+    for (final n in v.notes.values) {
+      h = h * 31 ^ n.updated.millisecondsSinceEpoch;
+    }
+    final sig = '$h|${jsonEncode(_s.toJson())}|${_s.local ? _focusNote : ''}';
+    if (sig == _signature && _sim != null) return;
+    _signature = sig;
+    for (final n in _sim?.nodes ?? const <GraphNode>[]) {
+      _keepPos[n.id] = n.pos;
+    }
+    final (nodes, edges) = buildGraph(v.notes.values, _s, focus: _focusNote);
+    if (_s.coverColors) {
+      for (final n in nodes) {
+        final note = n.noteId == null ? null : v.notes[n.noteId];
+        if (note != null) n.tint = coverColor(note);
+      }
+    } else {
+      final folders = {for (final n in v.notes.values) if (n.folder.isNotEmpty) n.folder.split('/').first}.toList()..sort();
+      for (final n in nodes) {
+        final note = n.noteId == null ? null : v.notes[n.noteId];
+        if (note == null || note.folder.isEmpty) continue;
+        n.tint = _groupColors[folders.indexOf(note.folder.split('/').first) % _groupColors.length];
+      }
+    }
+    var fresh = 0;
+    for (final n in nodes) {
+      final p = _keepPos[n.id];
+      if (p != null) {
+        n.pos = p;
+      } else {
+        fresh++;
+      }
+    }
+    _sim = GraphSim(nodes, edges, _s);
+    if (fresh > nodes.length / 2) {
+      _sim!.warmUp(400);
+      _fitted = false;
+    } else {
+      _sim!.alpha = .35;
+    }
+    _wake();
+  }
+
+  void _onTick(Duration _) {
+    final sim = _sim;
+    if (sim == null || !mounted) return;
+    var changed = false;
+    if (sim.active) {
+      sim.tick();
+      changed = true;
+    }
+    if (_reveal != null) {
+      _reveal = _reveal! + 1 / 360;
+      if (_reveal! >= 1) _reveal = null;
+      changed = true;
+    }
+    if (!_fitted && _size != Size.zero && sim.nodes.isNotEmpty) {
+      _fit();
+      _fitted = true;
+      changed = true;
+    }
+    if (changed) {
+      setState(() {});
+    } else {
+      _ticker.stop();
+    }
+  }
+
+  void _fit() {
+    final ns = _sim?.nodes ?? const <GraphNode>[];
+    if (ns.isEmpty || _size == Size.zero) return;
+    var r = Rect.fromCircle(center: ns.first.pos, radius: 1);
+    for (final n in ns) {
+      r = r.expandToInclude(Rect.fromCircle(center: n.pos, radius: 1));
+    }
+    r = r.inflate(90);
+    _scale = min(_size.width / r.width, _size.height / r.height).clamp(.15, 1.6);
+    _pan = Offset(_size.width / 2, _size.height / 2) - r.center * _scale;
+  }
+
+  Offset _toWorld(Offset p) => (p - _pan) / _scale;
+
+  double _radius(GraphNode n) => min(18.0, 4.5 + 2.2 * sqrt(n.degree.toDouble())) * _s.nodeSize;
+
+  List<GraphNode> get _visible {
+    final ns = _sim?.nodes ?? const <GraphNode>[];
+    if (_reveal == null) return ns;
+    final shown = _chrono.take((_chrono.length * _reveal!).ceil()).map((n) => n.id).toSet();
+    return ns.where((n) => shown.contains(n.id)).toList();
+  }
+
+  GraphNode? _hit(Offset screen) {
+    final w = _toWorld(screen);
+    GraphNode? best;
+    var bestD = double.infinity;
+    for (final n in _visible) {
+      final d = (n.pos - w).distance;
+      if (d <= _radius(n) + 6 / _scale && d < bestD) {
+        best = n;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
+  GraphNode? _byId(String? id) => id == null ? null : _sim?.nodes.where((x) => x.id == id).firstOrNull;
+
+  void _zoomAt(Offset at, double factor) {
+    final w = _toWorld(at);
+    setState(() {
+      _scale = (_scale * factor).clamp(.08, 6.0);
+      _pan = at - w * _scale;
+    });
+  }
+
+  void _openNode(GraphNode n) {
+    if (n.kind == GraphKind.note) {
+      NoteNav.instance.openNote(n.noteId);
+    } else if (n.kind == GraphKind.tag) {
+      NoteNav.instance.filter(tag: n.label.substring(1));
+    } else {
+      NoteNav.instance.openNote(Vault.instance.newNote(title: n.label).id);
+    }
+  }
+
+  Future<void> _menu(GraphNode n, Offset at) async {
+    final size = MediaQuery.sizeOf(context);
+    final r = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(at.dx, at.dy, size.width - at.dx, size.height - at.dy),
+      color: _G.panel,
+      items: [
+        PopupMenuItem(
+          value: 'open',
+          height: 36,
+          child: Text(n.kind == GraphKind.ghost ? 'Crear nota' : (n.kind == GraphKind.tag ? 'Ver notas con la etiqueta' : 'Abrir')),
+        ),
+        if (n.kind == GraphKind.note) ...[
+          const PopupMenuItem(value: 'local', height: 36, child: Text('Ver su grafo local')),
+          const PopupMenuItem(value: 'link', height: 36, child: Text('Copiar enlace')),
+          const PopupMenuItem(
+            value: 'delete',
+            height: 36,
+            child: Text('Borrar nota', style: TextStyle(color: C.red)),
+          ),
+        ],
+      ],
+    );
+    if (!mounted || r == null) return;
+    switch (r) {
+      case 'open':
+        _openNode(n);
+      case 'local':
+        NoteNav.instance.lastNote = n.noteId;
+        _set(() {
+          _s.local = true;
+          _fitted = false;
+        }, forces: true);
+      case 'link':
+        Clipboard.setData(ClipboardData(text: '[[${n.label}]]'));
+      case 'delete':
+        final note = Vault.instance.notes[n.noteId];
+        if (note == null) return;
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text('¿Borrar «${note.title}»?'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Borrar')),
+            ],
+          ),
+        );
+        if (ok == true) Vault.instance.deleteNote(note);
+    }
+  }
+
+  void _animate() {
+    final ns = [...?_sim?.nodes]..sort((a, b) => (a.created ?? DateTime(2000)).compareTo(b.created ?? DateTime(2000)));
+    setState(() {
+      _chrono = ns;
+      _reveal = 0;
+    });
+    _wake();
+  }
+
+  void _set(VoidCallback f, {bool forces = false}) {
+    setState(f);
+    _saveSettings();
+    if (forces) _sim?.reheat(.6);
+    _wake();
+  }
+
+  KeyEventResult _key(KeyEvent e) {
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
+    final step = HardwareKeyboard.instance.isShiftPressed ? 140.0 : 40.0;
+    final c = Offset(_size.width / 2, _size.height / 2);
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.equal || k == LogicalKeyboardKey.add || k == LogicalKeyboardKey.numpadAdd) {
+      _zoomAt(c, 1.2);
+    } else if (k == LogicalKeyboardKey.minus || k == LogicalKeyboardKey.numpadSubtract) {
+      _zoomAt(c, 1 / 1.2);
+    } else if (k == LogicalKeyboardKey.arrowLeft) {
+      setState(() => _pan += Offset(step, 0));
+    } else if (k == LogicalKeyboardKey.arrowRight) {
+      setState(() => _pan -= Offset(step, 0));
+    } else if (k == LogicalKeyboardKey.arrowUp) {
+      setState(() => _pan += Offset(0, step));
+    } else if (k == LogicalKeyboardKey.arrowDown) {
+      setState(() => _pan -= Offset(0, step));
+    } else if (k == LogicalKeyboardKey.escape && _panel) {
+      setState(() => _panel = false);
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = context.watch<Vault>();
+    context.watch<NoteNav>();
+    final accent = _s.colors['accent'] != null ? Color(_s.colors['accent']!) : Tq.of(context).accent;
+    _rebuild(v);
+    final sim = _sim!;
+    final hovered = _hover ?? _dragNode;
+    final neighbors = <String>{if (hovered != null) hovered};
+    if (hovered != null) {
+      for (final e in sim.edges) {
+        if (e.a == hovered) neighbors.add(e.b);
+        if (e.b == hovered) neighbors.add(e.a);
+      }
+    }
+    final hoverNode = _byId(_hover);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(R.lg),
+      child: Focus(
+        focusNode: _focus,
+        autofocus: true,
+        onKeyEvent: (_, e) => _key(e),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  _size = c.biggest;
+                  return MouseRegion(
+                    cursor: _dragNode != null ? SystemMouseCursors.grabbing : (_hover != null ? SystemMouseCursors.click : SystemMouseCursors.basic),
+                    onHover: (e) {
+                      final h = _hit(e.localPosition)?.id;
+                      if (h != _hover) setState(() => _hover = h);
+                    },
+                    onExit: (_) => setState(() => _hover = null),
+                    child: Listener(
+                      onPointerSignal: (e) {
+                        if (e is PointerScrollEvent) _zoomAt(e.localPosition, e.scrollDelta.dy > 0 ? 1 / 1.12 : 1.12);
+                      },
+                      onPointerDown: (e) {
+                        _focus.requestFocus();
+                        final n = _hit(e.localPosition);
+                        if (e.buttons == kSecondaryMouseButton) {
+                          if (n != null) _menu(n, e.position);
+                          return;
+                        }
+                        _downAt = e.localPosition;
+                        _moved = false;
+                        if (n != null) {
+                          _dragNode = n.id;
+                          n.fixed = true;
+                          sim.alphaTarget = .3;
+                          sim.reheat(.3);
+                          _wake();
+                        } else {
+                          _panning = true;
+                        }
+                      },
+                      onPointerMove: (e) {
+                        if (_downAt == null) return;
+                        if ((e.localPosition - _downAt!).distance > 4) _moved = true;
+                        final n = _byId(_dragNode);
+                        if (n != null) {
+                          n.pos = _toWorld(e.localPosition);
+                          n.vel = Offset.zero;
+                          setState(() {});
+                        } else if (_panning) {
+                          setState(() => _pan += e.delta);
+                        }
+                      },
+                      onPointerUp: (e) {
+                        final n = _byId(_dragNode);
+                        if (n != null) {
+                          n.fixed = false;
+                          sim.alphaTarget = 0;
+                          if (!_moved) _openNode(n);
+                        }
+                        _dragNode = null;
+                        _panning = false;
+                        _downAt = null;
+                      },
+                      child: CustomPaint(
+                        size: Size.infinite,
+                        painter: _GraphPainter(
+                          nodes: _visible,
+                          edges: sim.edges,
+                          scale: _scale,
+                          pan: _pan,
+                          s: _s,
+                          accent: accent,
+                          hovered: hovered,
+                          neighbors: neighbors,
+                          focus: _s.local ? _focusNote : NoteNav.instance.open,
+                          radius: _radius,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            Positioned(
+              top: 12,
+              right: 12,
+              child: _panel
+                  ? _settingsPanel(sim, accent)
+                  : Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(color: _G.panel, borderRadius: BorderRadius.circular(R.sm + 3), border: Border.all(color: _G.panelLine)),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconBtn(Ic.maximize2, tip: 'Encuadrar', size: 30, iconSize: 16, onTap: () => setState(_fit)),
+                          IconBtn(Ic.settings, tip: 'Ajustes del grafo', size: 30, iconSize: 16, onTap: () => setState(() => _panel = true)),
+                        ],
+                      ),
+                    ),
+            ),
+            if (_s.local)
+              Positioned(
+                left: 14,
+                bottom: 12,
+                child: IgnorePointer(
+                  child: Text('Grafo local · profundidad ${_s.depth} · ${sim.nodes.length} notas', style: const TextStyle(fontSize: Fs.xs, color: _G.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                ),
+              ),
+            if (hoverNode != null && hoverNode.kind == GraphKind.note) Positioned(left: 14, top: 12, child: IgnorePointer(child: _preview(hoverNode))),
+            if (sim.nodes.isEmpty)
+              EmptyState(icon: Ic.graph, title: 'Nada que mostrar', subtitle: 'Ninguna nota cumple estos filtros. Prueba a quitar alguno en Ajustes del grafo.'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _preview(GraphNode n) {
+    final note = Vault.instance.notes[n.noteId];
+    if (note == null) return const SizedBox();
+    final body = note.body.replaceAll(Note.linkRe, '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    return Container(
+      width: 248,
+      padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md - 2, Sp.md, Sp.md - 2),
+      decoration: BoxDecoration(
+        color: _G.panel,
+        borderRadius: BorderRadius.circular(R.md),
+        border: Border.all(color: _G.panelLine),
+        boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10), spreadRadius: -6)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            n.label,
+            style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          if (note.folder.isNotEmpty) Text(note.folder, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: _G.faint)),
+          if (body.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              body,
+              style: const TextStyle(fontSize: Fs.xs, height: 1.4, color: _G.muted),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+          const SizedBox(height: 6),
+          Text('${n.degree} conexiones · ${note.words} palabras', style: const TextStyle(fontSize: Fs.xs, color: _G.faint, fontFeatures: [FontFeature.tabularFigures()])),
+        ],
+      ),
+    );
+  }
+
+  Widget _colorRow(String label, String key, Color def) {
+    final cur = _s.colors[key] != null ? Color(_s.colors[key]!) : def;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: _G.text))),
+          Builder(
+            builder: (ctx) => MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () => _pickColor(ctx, key, cur),
+                child: Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(color: cur, shape: BoxShape.circle, border: Border.all(color: C.lineStrong)),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickColor(BuildContext ctx, String key, Color cur) async {
+    final box = ctx.findRenderObject() as RenderBox;
+    final at = box.localToGlobal(Offset(box.size.width, box.size.height + 4));
+    final size = MediaQuery.sizeOf(context);
+    final r = await showMenu<int>(
+      context: context,
+      position: RelativeRect.fromLTRB(at.dx - 196, at.dy, size.width - at.dx, size.height - at.dy),
+      color: _G.panel,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md - 2), side: const BorderSide(color: _G.panelLine)),
+      items: [
+        PopupMenuItem<int>(
+          enabled: false,
+          padding: const EdgeInsets.all(10),
+          child: Builder(
+            builder: (mctx) => SizedBox(
+              width: 176,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final c in _palette)
+                    GestureDetector(
+                      onTap: () => Navigator.pop(mctx, c),
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: Container(
+                          width: 18,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: Color(c),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: c == cur.toARGB32() ? C.text : C.line, width: c == cur.toARGB32() ? 2 : 1),
+                          ),
+                        ),
+                      ),
+                    ),
+                ]),
+                const SizedBox(height: 10),
+                GestureDetector(
+                  onTap: () => Navigator.pop(mctx, -1),
+                  child: const MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: Text('Por defecto', style: TextStyle(fontSize: Fs.sm, color: _G.muted)),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ],
+    );
+    if (r == null) return;
+    _set(() => r == -1 ? _s.colors.remove(key) : _s.colors[key] = r);
+  }
+
+  Widget _section(String key, String title, List<Widget> children) {
+    final open = _sections.contains(key);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => open ? _sections.remove(key) : _sections.add(key)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: Sp.md - 2),
+              child: Row(
+                children: [
+                  AnimatedRotation(
+                    turns: open ? 0 : -.25,
+                    duration: Mo.fast,
+                    curve: Mo.ease,
+                    child: const Icon(Ic.mExpandMoreRounded, size: 14, color: _G.faint),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    title,
+                    style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: Mo.base,
+          curve: Mo.ease,
+          alignment: Alignment.topCenter,
+          child: open
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+        Container(height: 1, color: C.lineSoft),
+      ],
+    );
+  }
+
+  Widget _toggle(String label, bool value, ValueChanged<bool> onChanged, Color accent) => MouseRegion(
+    cursor: SystemMouseCursors.click,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onChanged(!value),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: _G.text)),
+            ),
+            const SizedBox(width: Sp.sm),
+            AnimatedContainer(
+              duration: Mo.fast,
+              curve: Mo.ease,
+              width: 30,
+              height: 17,
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(color: value ? accent : C.s7, borderRadius: BorderRadius.circular(9)),
+              child: AnimatedAlign(
+                duration: Mo.fast,
+                curve: Mo.ease,
+                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+                child: Container(
+                  width: 13,
+                  height: 13,
+                  decoration: BoxDecoration(color: value ? onAccent(accent) : C.faint, shape: BoxShape.circle),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _slider(String label, double value, double lo, double hi, ValueChanged<double> onChanged, Color accent) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: _G.text)),
+        SliderTheme(
+          data: SliderThemeData(
+            trackHeight: 3,
+            activeTrackColor: accent,
+            inactiveTrackColor: C.s7,
+            thumbColor: C.text,
+            overlayColor: Colors.transparent,
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+            padding: EdgeInsets.zero,
+          ),
+          child: SizedBox(
+            height: 22,
+            child: Slider(value: value.clamp(lo, hi), min: lo, max: hi, onChanged: onChanged),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  InputDecoration _field(String hint) => InputDecoration(
+    hintText: hint,
+    hintStyle: const TextStyle(color: _G.faint, fontSize: Fs.sm),
+    isDense: true,
+    filled: true,
+    fillColor: _G.field,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(R.xs),
+      borderSide: const BorderSide(color: _G.panelLine),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(R.xs),
+      borderSide: const BorderSide(color: _G.panelLine),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(R.xs),
+      borderSide: const BorderSide(color: C.lineStrong),
+    ),
+  );
+
+  Widget _settingsPanel(GraphSim sim, Color accent) {
+    return Container(
+      width: 272,
+      constraints: BoxConstraints(maxHeight: max(200, _size.height - 24)),
+      decoration: BoxDecoration(
+        color: _G.panel,
+        borderRadius: BorderRadius.circular(R.md),
+        border: Border.all(color: _G.panelLine),
+        boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 32, offset: Offset(0, 14), spreadRadius: -8)],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.sm, Sp.sm, Sp.xs),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Ajustes del grafo',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text),
+                  ),
+                ),
+                IconBtn(Ic.rotateCcw, tip: 'Restaurar ajustes', size: 28, iconSize: 15, onTap: () => _set(() => _s = GraphSettings()..groups = _s.groups, forces: true)),
+                IconBtn(Ic.x, tip: 'Cerrar', size: 28, iconSize: 15, onTap: () => setState(() => _panel = false)),
+              ],
+            ),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _section('filters', 'Filtros', [
+                    TextFormField(
+                      key: ValueKey('q${_s.search.isEmpty}'),
+                      initialValue: _s.search,
+                      style: const TextStyle(fontSize: Fs.sm, color: _G.text),
+                      cursorColor: C.text,
+                      decoration: _field('Buscar: texto, tag:#x, path:carpeta'),
+                      onChanged: (t) => _set(() => _s.search = t, forces: true),
+                    ),
+                    const SizedBox(height: 6),
+                    _toggle('Etiquetas', _s.tags, (v) => _set(() => _s.tags = v, forces: true), accent),
+                    _toggle('Solo notas que existen', _s.existingOnly, (v) => _set(() => _s.existingOnly = v, forces: true), accent),
+                    _toggle('Huérfanas', _s.orphans, (v) => _set(() => _s.orphans = v, forces: true), accent),
+                    _toggle(
+                      'Grafo local de la nota abierta',
+                      _s.local,
+                      (v) => _set(() {
+                        _s.local = v;
+                        _fitted = false;
+                      }, forces: true),
+                      accent,
+                    ),
+                    if (_s.local) _slider('Profundidad: ${_s.depth}', _s.depth.toDouble(), 1, 5, (v) => _set(() => _s.depth = v.round(), forces: true), accent),
+                  ]),
+                  _section('groups', 'Grupos', [
+                    for (var i = 0; i < _s.groups.length; i++)
+                      Padding(
+                        key: ObjectKey(_s.groups[i]),
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          children: [
+                            PopupMenuButton<int>(
+                              tooltip: 'Color',
+                              color: _G.panel,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md - 2), side: const BorderSide(color: _G.panelLine)),
+                              onSelected: (c) => _set(() => _s.groups[i].color = c),
+                              itemBuilder: (_) => [
+                                for (final c in _groupColors)
+                                  PopupMenuItem(
+                                    value: c,
+                                    height: 32,
+                                    child: CircleAvatar(radius: 8, backgroundColor: Color(c)),
+                                  ),
+                              ],
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: CircleAvatar(radius: 8, backgroundColor: Color(_s.groups[i].color)),
+                              ),
+                            ),
+                            Expanded(
+                              child: TextFormField(
+                                initialValue: _s.groups[i].query,
+                                style: const TextStyle(fontSize: Fs.sm, color: _G.text),
+                                cursorColor: C.text,
+                                decoration: _field('tag:#x, path:carpeta…'),
+                                onChanged: (t) => _set(() => _s.groups[i].query = t),
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            IconBtn(Ic.x, tip: 'Quitar grupo', size: 28, iconSize: 14, onTap: () => _set(() => _s.groups.removeAt(i))),
+                          ],
+                        ),
+                      ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Btn('Nuevo grupo', icon: Ic.plus, dense: true, ghost: true,
+                          onTap: () => _set(() => _s.groups.add(GraphGroup('', _groupColors[_s.groups.length % _groupColors.length])))),
+                    ),
+                  ]),
+                  _section('colors', 'Colores', [
+                    _toggle('Color de la portada de cada nota', _s.coverColors, (v) => _set(() => _s.coverColors = v, forces: true), accent),
+                    const SizedBox(height: 4),
+                    _colorRow('Notas', 'node', _G.node),
+                    _colorRow('Enlaces', 'line', _G.line),
+                    _colorRow('Etiquetas', 'tag', _G.tag),
+                    _colorRow('Notas sin crear', 'ghost', _G.ghost),
+                    _colorRow('Resaltado', 'accent', Tq.of(context).accent),
+                    _colorRow('Texto', 'text', _G.text),
+                    _colorRow('Fondo', 'bg', _G.bg),
+                    if (_s.colors.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: Sp.xs),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Btn('Colores por defecto', icon: Ic.rotateCcw, dense: true, ghost: true, onTap: () => _set(() => _s.colors = {})),
+                        ),
+                      ),
+                  ]),
+                  _section('display', 'Visualización', [
+                    _toggle('Flechas', _s.arrows, (v) => _set(() => _s.arrows = v), accent),
+                    _slider('Umbral de desvanecimiento del texto', _s.textFade, -3, 3, (v) => _set(() => _s.textFade = v), accent),
+                    _slider('Tamaño de los nodos', _s.nodeSize, .2, 4, (v) => _set(() => _s.nodeSize = v), accent),
+                    _slider('Grosor de los enlaces', _s.linkThickness, .2, 4, (v) => _set(() => _s.linkThickness = v), accent),
+                    const SizedBox(height: 10),
+                    SizedBox(width: double.infinity, child: Btn('Animar', icon: IcF.play, primary: true, onTap: _animate)),
+                  ]),
+                  _section('forces', 'Fuerzas', [
+                    _slider('Fuerza central', _s.centerForce, 0, 1, (v) => _set(() => _s.centerForce = v, forces: true), accent),
+                    _slider('Fuerza de repulsión', _s.repelForce, 0, 20, (v) => _set(() => _s.repelForce = v, forces: true), accent),
+                    _slider('Fuerza de los enlaces', _s.linkForce, 0, 1, (v) => _set(() => _s.linkForce = v, forces: true), accent),
+                    _slider('Distancia de los enlaces', _s.linkDistance, 30, 500, (v) => _set(() => _s.linkDistance = v, forces: true), accent),
+                  ]),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
