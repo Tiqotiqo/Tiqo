@@ -245,3 +245,216 @@ class _CoverPainter extends CustomPainter {
   @override
   bool shouldRepaint(_CoverPainter o) => o.c != c || o.style != style;
 }
+
+class _IconBadge extends StatelessWidget {
+  const _IconBadge(this.s, {this.size = 40});
+  final Subject s;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final c = Color(s.color);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Color.lerp(c, const Color(0xFF1D1D1D), .78),
+        borderRadius: BorderRadius.circular(size * .28),
+        border: Border.all(color: c.withValues(alpha: .35)),
+      ),
+      child: Icon(subjectIcon(s), size: size * .5, color: Color.lerp(c, Colors.white, .35)),
+    );
+  }
+}
+
+class StudyView extends StatefulWidget {
+  const StudyView({super.key, this.onMenu});
+  final VoidCallback? onMenu;
+
+  @override
+  State<StudyView> createState() => _StudyViewState();
+}
+
+class _StudyViewState extends State<StudyView> {
+  String? _open = StudyNav.open;
+
+  @override
+  void initState() {
+    super.initState();
+    if (StudyNav.debugNew) {
+      StudyNav.debugNew = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) editSubject(context, null);
+      });
+    }
+    StudyNav.open = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = context.watch<Vault>();
+    final st = context.watch<AppState>();
+    final sub = _open == null ? null : v.subjects[_open];
+    if (sub != null) return _SubjectPage(key: ValueKey(sub.id), s: sub, onBack: () => setState(() => _open = null));
+    final grid = st.setting('studyGrid', true);
+    final subs = v.subjects.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+    final today = dateOnly(DateTime.now());
+    final exams = [
+      for (final s in subs)
+        for (final e in s.exams)
+          if (!e.date.isBefore(today)) (s, e),
+    ]..sort((a, b) => a.$2.date.compareTo(b.$2.date));
+    final topics = subs.fold<int>(0, (a, s) => a + s.topics.length);
+    final mastered = subs.fold<int>(0, (a, s) => a + s.topics.where((t) => t.status == 3).length);
+    final review = [
+      for (final s in subs)
+        for (final t in s.dueForReview(DateTime.now())) (s, t),
+    ];
+    final week = subs.fold<int>(0, (a, s) {
+      var m = 0;
+      for (var i = 0; i < 7; i++) {
+        m += s.log[dayKey(DateTime.now().subtract(Duration(days: i)))] ?? 0;
+      }
+      return a + m;
+    });
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      PageHead(
+        title: 'Estudios',
+        sub: '${subs.length} ${subs.length == 1 ? 'asignatura' : 'asignaturas'} · ${exams.length} ${exams.length == 1 ? 'examen' : 'exámenes'} por venir',
+        onMenu: widget.onMenu,
+        actions: [
+          SizedBox(
+            width: 92,
+            child: SegTabs<bool>(dense: true, items: const [(true, '', Ic.layoutGrid), (false, '', Ic.list)], value: grid, onChanged: (v) => st.setSetting('studyGrid', v)),
+          ),
+          if (!grid && subs.isNotEmpty) ...[const SizedBox(width: Sp.sm), Btn('Nueva asignatura', icon: Ic.plus, onTap: () => editSubject(context, null))],
+        ],
+      ),
+      Expanded(
+        child: subs.isEmpty
+            ? CreateEmpty(label: 'Nueva asignatura', sub: 'Con portada, horario, temas, materiales y exámenes', onTap: () => editSubject(context, null))
+            : ListView(padding: const EdgeInsets.fromLTRB(Sp.xl + 2, Sp.xs, Sp.xl + 2, Sp.x3), children: [
+                Builder(builder: (context) {
+                  final next = exams.isEmpty ? null : exams.first;
+                  return _Box(
+                    padding: const EdgeInsets.symmetric(horizontal: Sp.xl, vertical: Sp.lg),
+                    child: Wrap(spacing: Sp.x2, runSpacing: Sp.md, children: [
+                      _Stat(IcF.circleCheck, '$mastered / $topics', 'temas dominados'),
+                      _Stat(Ic.rotateCcw, '${review.length}', 'para repasar hoy', color: review.isEmpty ? null : C.amber),
+                      _Stat(Ic.clock, '${(week / 60).toStringAsFixed(1)} h', 'esta semana'),
+                      _Stat(Ic.exam, next == null ? '—' : _inDays(_daysTo(next.$2.date)), next == null ? 'sin exámenes' : 'examen de ${next.$1.name}',
+                          color: next != null && _daysTo(next.$2.date) <= 7 ? _warn : null),
+                    ]),
+                  );
+                }),
+                const SizedBox(height: 22),
+                if (grid)
+                  LayoutBuilder(builder: (context, c) {
+                    final cols = max(1, (c.maxWidth / 280).floor());
+                    final w = (c.maxWidth - (cols - 1) * Sp.lg) / cols;
+                    return Wrap(spacing: Sp.lg, runSpacing: Sp.lg, children: [
+                      for (var i = 0; i < subs.length; i++)
+                        SizedBox(width: w, child: _SubjectCard(s: subs[i], onTap: () => setState(() => _open = subs[i].id))),
+                      SizedBox(width: w, height: 214, child: NewTile(label: 'Nueva asignatura', sub: 'Portada, horario, temas y exámenes', onTap: () => editSubject(context, null))),
+                    ]);
+                  })
+                else
+                  _Box(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Column(children: [for (final s in subs) _SubjectRow(s: s, onTap: () => setState(() => _open = s.id))]),
+                  ),
+                const SizedBox(height: 26),
+                LayoutBuilder(builder: (context, c) {
+                  final examsBox = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    const _Label('Próximos exámenes'),
+                    _Box(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: exams.isEmpty
+                          ? const _Empty('Sin exámenes a la vista')
+                          : Column(children: [for (final (s, e) in exams.take(8)) _ExamRow(s: s, e: e, onTap: () => setState(() => _open = s.id))]),
+                    ),
+                  ]);
+                  final reviewBox = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    const _Label('Para repasar hoy'),
+                    _Box(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: review.isEmpty
+                          ? const _Empty('Nada que repasar hoy')
+                          : Column(children: [for (final (s, t) in review.take(10)) _ReviewRow(s: s, t: t)]),
+                    ),
+                  ]);
+                  if (c.maxWidth < 760) return Column(children: [examsBox, const SizedBox(height: 18), reviewBox]);
+                  return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(flex: 3, child: examsBox),
+                    const SizedBox(width: 16),
+                    Expanded(flex: 2, child: reviewBox),
+                  ]);
+                }),
+              ]),
+      ),
+    ]);
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat(this.icon, this.value, this.label, {this.color});
+  final IconData icon;
+  final String value;
+  final String label;
+  final Color? color;
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 150, maxWidth: 240),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 16, color: color ?? C.faint),
+          const SizedBox(width: Sp.sm + 2),
+          Flexible(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: color ?? C.text, fontFeatures: const [FontFeature.tabularFigures()])),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+            ]),
+          ),
+        ]),
+      );
+}
+
+class _AddCard extends StatefulWidget {
+  const _AddCard({required this.onTap});
+  final VoidCallback onTap;
+  @override
+  State<_AddCard> createState() => _AddCardState();
+}
+
+class _AddCardState extends State<_AddCard> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: CustomPaint(
+            painter: _DashPainter(_h ? C.lineStrong : C.line),
+            child: AnimatedContainer(
+              duration: Mo.fast,
+              height: 214,
+              decoration: BoxDecoration(color: _h ? C.hover : Colors.transparent, borderRadius: BorderRadius.circular(R.lg)),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: const BoxDecoration(color: C.s4, shape: BoxShape.circle),
+                  child: Icon(Ic.plus, size: 18, color: _h ? C.text : C.muted),
+                ),
+                const SizedBox(height: Sp.md),
+                Text('Nueva asignatura', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: _h ? C.text : C.muted)),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
