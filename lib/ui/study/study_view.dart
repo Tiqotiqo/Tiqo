@@ -2033,3 +2033,243 @@ class _SubjectPageState extends State<_SubjectPage> {
     ]);
   }
 }
+
+class _ActionCard extends StatefulWidget {
+  const _ActionCard({required this.icon, required this.title, required this.sub, required this.onTap});
+  final IconData icon;
+  final String title;
+  final String sub;
+  final VoidCallback onTap;
+  @override
+  State<_ActionCard> createState() => _ActionCardState();
+}
+
+class _ActionCardState extends State<_ActionCard> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: C.s2,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _h ? C.lineStrong : C.line),
+            ),
+            child: Row(children: [
+              Icon(widget.icon, size: 18, color: _h ? kText : kMuted),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(widget.title, style: const TextStyle(color: kText, fontWeight: FontWeight.w500, fontSize: Fs.md)),
+                  const SizedBox(height: 2),
+                  Text(widget.sub, style: const TextStyle(color: kFaint, fontSize: 12)),
+                ]),
+              ),
+              Icon(Ic.chevronRight, size: 14, color: _h ? kText : kFaint),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _PillTab extends StatefulWidget {
+  const _PillTab(this.label, {required this.on, required this.onTap, this.count});
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+  final int? count;
+  @override
+  State<_PillTab> createState() => _PillTabState();
+}
+
+class _PillTabState extends State<_PillTab> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            margin: const EdgeInsets.only(right: 4),
+            height: 30,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: widget.on ? C.active : (_h ? C.hover : Colors.transparent),
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: Colors.transparent),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(widget.label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: widget.on || _h ? kText : kMuted)),
+              if (widget.count != null) ...[
+                const SizedBox(width: 6),
+                Text('${widget.count}', style: const TextStyle(fontFamily: 'GeistMono', fontSize: 11, color: kFaint)),
+              ],
+            ]),
+          ),
+        ),
+      );
+}
+
+class _NumBox extends StatelessWidget {
+  const _NumBox({required this.value, required this.hint, required this.onChanged, this.strong = false});
+  final double? value;
+  final String hint;
+  final ValueChanged<double?> onChanged;
+  final bool strong;
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 66,
+        height: 30,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: C.line)),
+        alignment: Alignment.center,
+        child: TextFormField(
+          initialValue: value == null ? '' : value!.toString().replaceAll(RegExp(r'\.0$'), ''),
+          onChanged: (t) => onChanged(double.tryParse(t.replaceAll(',', '.').replaceAll('%', ''))),
+          textAlign: TextAlign.center,
+          style: TextStyle(fontFamily: 'GeistMono', fontSize: 13, color: kText, fontWeight: strong ? FontWeight.w600 : FontWeight.w400),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: const TextStyle(color: kFaint, fontSize: Fs.xs),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 6),
+          ),
+        ),
+      );
+}
+
+class _TopicRow extends StatelessWidget {
+  const _TopicRow({required this.t, required this.index, required this.onChanged, required this.onDelete, required this.open, required this.onToggle, this.items = 0});
+  final Topic t;
+  final int index;
+  final VoidCallback onChanged;
+  final VoidCallback onDelete;
+  final bool open;
+  final VoidCallback onToggle;
+  final int items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Hover(
+      r: 10,
+      onTap: onToggle,
+      cursor: SystemMouseCursors.basic,
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+      builder: (h) => Row(children: [
+        ReorderableDragStartListener(index: index, child: Icon(Ic.mDragIndicator, size: 16, color: h ? kMuted : Colors.transparent)),
+        AnimatedRotation(
+          turns: open ? .25 : 0,
+          duration: const Duration(milliseconds: 160),
+          child: const Icon(Ic.chevronRight, size: 13, color: kFaint),
+        ),
+        const SizedBox(width: 8),
+        for (var i = 1; i <= 3; i++)
+          GestureDetector(
+            onTap: () {
+              t.status = t.status == i ? i - 1 : i;
+              t.last = DateTime.now();
+              onChanged();
+            },
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 16,
+                height: 16,
+                margin: const EdgeInsets.only(right: 4),
+                decoration: BoxDecoration(
+                  color: t.status >= i ? topicColors[t.status] : Colors.transparent,
+                  borderRadius: BorderRadius.circular(5),
+                  border: t.status >= i ? null : Border.all(color: C.lineStrong),
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(t.name,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14, color: t.status == 0 ? kText.withValues(alpha: .8) : kText)),
+        ),
+        if (items > 0) ...[
+          const Icon(Ic.paperclip, size: 12, color: kFaint),
+          const SizedBox(width: 3),
+          Text('$items', style: const TextStyle(fontFamily: 'GeistMono', fontSize: 11, color: kFaint)),
+          const SizedBox(width: 12),
+        ],
+        if (t.note.isNotEmpty) ...[const Icon(Ic.stickyNote, size: 12, color: kFaint), const SizedBox(width: 12)],
+        SizedBox(
+          width: 70,
+          child: Text(topicStates[t.status], textAlign: TextAlign.end, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: t.status == 0 ? kFaint : topicColors[t.status])),
+        ),
+        const SizedBox(width: 10),
+        Tooltip(
+          message: 'Ejercicios: bien / hechos',
+          child: Row(children: [
+            IconBtn(Ic.minus, size: 24, iconSize: 12, onTap: t.exercises == 0
+                ? null
+                : () {
+                    t.exercises--;
+                    t.exercisesOk = min(t.exercisesOk, t.exercises);
+                    onChanged();
+                  }),
+            SizedBox(
+              width: 40,
+              child: Text('${t.exercisesOk}/${t.exercises}', textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'GeistMono', fontSize: 11.5, color: kMuted)),
+            ),
+            IconBtn(Ic.plus, size: 24, iconSize: 12, tip: 'Ejercicio fallado', onTap: () {
+              t.exercises++;
+              onChanged();
+            }),
+            IconBtn(Ic.check, size: 24, iconSize: 12, tip: 'Ejercicio bien', onTap: () {
+              t.exercises++;
+              t.exercisesOk++;
+              onChanged();
+            }),
+          ]),
+        ),
+        SizedBox(
+          width: 52,
+          child: Text(t.last == null ? '' : DateFormat('d MMM', 'es').format(t.last!), textAlign: TextAlign.end, style: const TextStyle(fontFamily: 'GeistMono', fontSize: 11, color: kFaint)),
+        ),
+        Opacity(
+          opacity: h ? 1 : 0,
+          child: Builder(
+            builder: (b) => IconBtn(Ic.ellipsis, size: 24, iconSize: 13, tip: 'Opciones del tema', onTap: () async {
+              final box = b.findRenderObject() as RenderBox;
+              final r = await menuAt(b, box.localToGlobal(Offset(0, box.size.height + 4)), const [
+                MenuOpt('rename', 'Renombrar', icon: Ic.pencil),
+                MenuOpt('delete', 'Quitar tema', icon: Ic.trash2, danger: true, divider: true),
+              ]);
+              if (!b.mounted) return;
+              if (r == 'rename') {
+                final v = await askText(b, 'Renombrar tema', initial: t.name);
+                if (v != null) {
+                  t.name = v;
+                  onChanged();
+                }
+              } else if (r == 'delete') {
+                onDelete();
+              }
+            }),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+extension _IfEmpty on String {
+  String ifEmpty(String o) => isEmpty ? o : this;
+}
