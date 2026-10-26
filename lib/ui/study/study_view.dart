@@ -691,3 +691,297 @@ class _SubjectRow extends StatelessWidget {
     );
   }
 }
+
+class _ExamRow extends StatelessWidget {
+  const _ExamRow({required this.s, required this.e, this.onTap});
+  final Subject s;
+  final Exam e;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    final days = _daysTo(e.date);
+    final ready = _ready(s, e);
+    return Hover(
+      onTap: onTap,
+      r: 10,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      builder: (h) => Row(children: [
+        SizedBox(
+          width: 40,
+          child: Column(children: [
+            Text(DateFormat('d', 'es').format(e.date), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: kText, height: 1.1, fontFeatures: [FontFeature.tabularFigures()])),
+            Text(DateFormat('MMM', 'es').format(e.date), style: const TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.xs, color: kFaint)),
+          ]),
+        ),
+        Container(width: 7, height: 7, margin: const EdgeInsets.symmetric(horizontal: Sp.md), decoration: BoxDecoration(color: Color(s.color), shape: BoxShape.circle)),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(e.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.md)),
+            Text('${s.name} · ${e.kind}${e.weight == null ? '' : ' · ${e.weight!.round()} %'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12)),
+          ]),
+        ),
+        SizedBox(width: 90, child: Ticks(value: ready, n: 10, height: 8, color: Color(s.color))),
+        SizedBox(
+          width: 74,
+          child: Text(_inDays(days), textAlign: TextAlign.end, style: TextStyle(fontSize: Fs.xs, color: days <= 7 ? _warn : kMuted, fontFeatures: const [FontFeature.tabularFigures()])),
+        ),
+      ]),
+    );
+  }
+}
+
+double _ready(Subject s, Exam e) {
+  final ts = e.topicIds.isEmpty ? s.topics : s.topics.where((t) => e.topicIds.contains(t.id)).toList();
+  return ts.isEmpty ? 0 : ts.fold<int>(0, (a, t) => a + t.status) / (ts.length * 3);
+}
+
+class _ReviewRow extends StatelessWidget {
+  const _ReviewRow({required this.s, required this.t});
+  final Subject s;
+  final Topic t;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+        child: Row(children: [
+          Container(width: 7, height: 7, decoration: BoxDecoration(color: Color(s.color), shape: BoxShape.circle)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kText, fontWeight: FontWeight.w500, fontSize: 13)),
+              Text('${s.name} · ${topicStates[t.status].toLowerCase()} el ${DateFormat('d MMM', 'es').format(t.last!)}', style: const TextStyle(color: kMuted, fontSize: 12)),
+            ]),
+          ),
+          Btn('Repasado', dense: true, onTap: () {
+            t.last = DateTime.now();
+            Vault.instance.saveSubject(s);
+          }),
+        ]),
+      );
+}
+
+Future<void> _subjectMenu(BuildContext context, Subject s, Offset at) async {
+  final r = await menuAt(context, at, const [
+    MenuOpt('edit', 'Editar asignatura', icon: Ic.pencil),
+    MenuOpt('delete', 'Borrar asignatura', icon: Ic.trash2, danger: true, divider: true),
+  ]);
+  if (!context.mounted || r == null) return;
+  if (r == 'edit') {
+    await editSubject(context, s);
+  } else if (await confirmSq(context, '¿Borrar ${s.name}?', 'Se borran sus temas, exámenes, materiales y registro de tiempo.')) {
+    _deleteSubject(s);
+  }
+}
+
+void _deleteSubject(Subject s) {
+  final v = Vault.instance;
+  for (final i in s.items.where((i) => i.kind == 'file')) {
+    v.setBlob(i.ref, null);
+  }
+  v.setBlob('subject:${s.id}', null);
+  v.deleteSubject(s);
+}
+
+Future<Subject?> editSubject(BuildContext context, Subject? s) async {
+  final v = Vault.instance;
+  final draft = Subject(
+    id: s?.id ?? v.newId(),
+    name: s?.name ?? '',
+    color: s?.color ?? subjectColors[v.subjects.length % subjectColors.length],
+    icon: s?.icon ?? 'book',
+    teacher: s?.teacher ?? '',
+    room: s?.room ?? '',
+    about: s?.about ?? '',
+    goal: s?.goal,
+    cover: s?.cover ?? 0,
+    layout: s?.layout ?? 'banner',
+    slots: [for (final x in s?.slots ?? const <StudySlot>[]) StudySlot(x.day, x.start, x.end)],
+  );
+  String? image = v.blob('subject:${draft.id}');
+  final name = TextEditingController(text: draft.name);
+  final teacher = TextEditingController(text: draft.teacher);
+  final room = TextEditingController(text: draft.room);
+  final about = TextEditingController(text: draft.about);
+  final goal = TextEditingController(text: draft.goal == null ? '' : draft.goal!.toString().replaceAll(RegExp(r'\.0$'), ''));
+  final ok = await showSqDialog<bool>(
+    context,
+    width: 600,
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+      Widget label(String t) => Padding(
+            padding: const EdgeInsets.only(top: 18, bottom: 8),
+            child: Text(t, style: const TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500)),
+          );
+      final preview = Subject(id: draft.id, name: name.text.isEmpty ? 'Asignatura' : name.text, color: draft.color, icon: draft.icon, cover: draft.cover, layout: draft.layout);
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .88),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 20, 22, 0),
+            child: Text(s == null ? 'Nueva asignatura' : 'Editar asignatura', style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText)),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 14, 22, 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Center(
+                  child: SizedBox(
+                    width: 300,
+                    child: _CardShell(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        if (draft.layout != 'compact')
+                          Stack(clipBehavior: Clip.none, children: [
+                            if (image != null)
+                              SizedBox(height: 96, child: Image.memory(base64Decode(image!), fit: BoxFit.cover, width: double.infinity, gaplessPlayback: true))
+                            else
+                              SubjectCover(s: preview, height: 96, radius: 0),
+                            Positioned(left: Sp.lg, bottom: -18, child: _IconBadge(preview, size: 38)),
+                          ]),
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(Sp.lg, draft.layout != 'compact' ? Sp.xl + 4 : Sp.lg, Sp.lg, Sp.lg),
+                          child: Row(children: [
+                            if (draft.layout == 'compact') ...[_IconBadge(preview, size: 38), const SizedBox(width: Sp.md)],
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(preview.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w500, color: C.text)),
+                                const SizedBox(height: 2),
+                                Text([if (teacher.text.trim().isNotEmpty) teacher.text.trim(), if (room.text.trim().isNotEmpty) room.text.trim()].join(' · ').ifEmpty('Así se verá en Estudios'),
+                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.muted)),
+                              ]),
+                            ),
+                          ]),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: Sp.xl),
+                Field(controller: name, hint: 'Nombre: Matemáticas, Historia…', autofocus: s == null, onChanged: (_) => set(() {})),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(child: Field(controller: teacher, hint: 'Profesor o profesora', icon: Ic.student, onChanged: (_) => set(() {}))),
+                  const SizedBox(width: 10),
+                  Expanded(child: Field(controller: room, hint: 'Aula o enlace de clase', icon: Ic.house, onChanged: (_) => set(() {}))),
+                ]),
+                label('Icono'),
+                LayoutBuilder(builder: (_, box) {
+                  final per = max(1, ((box.maxWidth + 6) / 42).floor());
+                  final all = subjectIcons.entries.toList();
+                  final shown = all.take((all.length ~/ per) * per).toList();
+                  if (!shown.any((e) => e.key == draft.icon)) {
+                    final sel = all.where((e) => e.key == draft.icon).firstOrNull;
+                    if (sel != null) shown[shown.length - 1] = sel;
+                  }
+                  return Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final e in shown)
+                    Tooltip(
+                      message: e.key,
+                      waitDuration: const Duration(milliseconds: 700),
+                      child: Hover(
+                        onTap: () => set(() => draft.icon = e.key),
+                        r: R.sm,
+                        color: draft.icon == e.key ? C.s7 : null,
+                        builder: (h) => SizedBox(width: 36, height: 36, child: Icon(e.value, size: 18, color: draft.icon == e.key || h ? kText : kFaint)),
+                      ),
+                    ),
+                  ]);
+                }),
+                label('Color'),
+                ColorDots(value: draft.color, colors: subjectColors, onChanged: (c) => set(() => draft.color = c)),
+                label('Portada'),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final (i, n) in [(0, 'Degradado'), (1, 'Trama'), (2, 'Rayas'), (-1, 'Liso')])
+                    Chip2(n, on: image == null && draft.cover == i, color: kText, onTap: () => set(() {
+                      draft.cover = i;
+                      image = null;
+                    })),
+                  Chip2('Subir imagen', icon: Ic.imagePlus, on: image != null, color: kText, onTap: () async {
+                    final r = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
+                    final b = r?.files.single.bytes;
+                    if (b == null) return;
+                    if (b.length > 6 * 1024 * 1024) {
+                      if (ctx.mounted) toast(ctx, 'La imagen pesa demasiado (máximo 6 MB)');
+                      return;
+                    }
+                    set(() => image = base64Encode(b));
+                  }),
+                ]),
+                label('Disposición de la tarjeta'),
+                SegTabs<String>(
+                  dense: true,
+                  items: const [('banner', 'Con portada', Ic.imagePlus), ('compact', 'Compacta', Ic.list)],
+                  value: draft.layout,
+                  onChanged: (l) => set(() => draft.layout = l),
+                ),
+                label('Horario de clases'),
+                for (var i = 0; i < draft.slots.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(children: [
+                      for (var d = 1; d <= 7; d++)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: Chip2(_days[d - 1], on: draft.slots[i].day == d, color: kText, onTap: () => set(() => draft.slots[i].day = d)),
+                        ),
+                      const Spacer(),
+                      for (final start in [true, false]) ...[
+                        Btn(_hm(start ? draft.slots[i].start : draft.slots[i].end), dense: true, onTap: () async {
+                          final m = start ? draft.slots[i].start : draft.slots[i].end;
+                          final t = await showTimePicker(context: ctx, initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60));
+                          if (t == null) return;
+                          set(() {
+                            final v = t.hour * 60 + t.minute;
+                            if (start) {
+                              final len = draft.slots[i].end - draft.slots[i].start;
+                              draft.slots[i].start = v;
+                              draft.slots[i].end = min(24 * 60 - 1, v + max(30, len));
+                            } else {
+                              draft.slots[i].end = max(v, draft.slots[i].start + 15);
+                            }
+                          });
+                        }),
+                        if (start) const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Text('–', style: TextStyle(color: kFaint))),
+                      ],
+                      IconBtn(Ic.x, size: 28, iconSize: 13, tip: 'Quitar', onTap: () => set(() => draft.slots.removeAt(i))),
+                    ]),
+                  ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Btn('Añadir clase', icon: Ic.plus, dense: true, ghost: true, onTap: () => set(() => draft.slots.add(StudySlot(draft.slots.isEmpty ? 1 : min(7, draft.slots.last.day + 1), 540, 600)))),
+                ),
+                label('Nota que quieres sacar'),
+                Row(children: [
+                  SizedBox(width: 160, child: Field(controller: goal, hint: 'Ej. 8,5', icon: Ic.target, mono: true)),
+                  const SizedBox(width: 12),
+                  const Expanded(child: Text('Con los pesos de los exámenes, Tiqo te dice qué nota te hace falta.', style: TextStyle(fontSize: Fs.xs, color: kFaint, height: 1.4))),
+                ]),
+                label('Descripción'),
+                Field(controller: about, hint: 'Qué es, cómo se evalúa, enlaces del curso…', maxLines: 4),
+              ]),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 10, 22, 20),
+            child: dialogActions(ctx, ok: s == null ? 'Crear asignatura' : 'Guardar', onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
+          ),
+        ]),
+      );
+    }),
+  );
+  if (ok != true || name.text.trim().isEmpty) return null;
+  final target = s ?? v.newSubject(name.text.trim(), color: draft.color, icon: draft.icon);
+  target
+    ..name = name.text.trim()
+    ..color = draft.color
+    ..icon = draft.icon
+    ..teacher = teacher.text.trim()
+    ..room = room.text.trim()
+    ..about = about.text.trim()
+    ..goal = double.tryParse(goal.text.replaceAll(',', '.'))
+    ..cover = draft.cover
+    ..layout = draft.layout;
+  target.slots
+    ..clear()
+    ..addAll(draft.slots);
+  v.setBlob('subject:${target.id}', image);
+  v.saveSubject(target);
+  return target;
+}
