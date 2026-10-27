@@ -397,3 +397,64 @@ class _Agenda extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
   }
 }
+
+class _AgendaRow extends StatefulWidget {
+  const _AgendaRow({required this.t, required this.today});
+  final Task t;
+  final DateTime today;
+  @override
+  State<_AgendaRow> createState() => _AgendaRowState();
+}
+
+class _AgendaRowState extends State<_AgendaRow> {
+  bool _h = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    final late = t.isOpen && (dateOnly(t.due!).isBefore(widget.today) || t.isOverdue(DateTime.now()));
+    final when = dateOnly(t.due!).isBefore(widget.today) ? fmtDay(t.due!, DateTime.now()) : (t.hasTime ? fmtTime(t.due!) : '');
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => openTask(context, t),
+        child: AnimatedContainer(
+          duration: Mo.fast,
+          height: 34,
+          padding: const EdgeInsets.only(left: 8, right: 4),
+          decoration: BoxDecoration(color: _h ? _box : Colors.transparent, borderRadius: BorderRadius.circular(R.sm)),
+          child: Row(children: [
+            SizedBox(
+              width: 52,
+              child: Text(when,
+                  maxLines: 1,
+                  overflow: TextOverflow.fade,
+                  softWrap: false,
+                  style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: late ? C.red : _faint)),
+            ),
+            Expanded(
+              child: Text(t.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: t.isOpen ? kText : _faint,
+                    fontSize: Fs.md,
+                    fontWeight: FontWeight.w500,
+                    decoration: t.isOpen ? null : TextDecoration.lineThrough,
+                    decorationColor: _faint,
+                  )),
+            ),
+            AnimatedOpacity(
+              opacity: _h ? 1 : 0,
+              duration: Mo.fast,
+              child: IconBtn(t.isOpen ? Ic.check : Ic.rotateCcw, tip: t.isOpen ? 'Completar' : 'Reabrir', size: 26, iconSize: 14, onTap: () => AppState.instance.toggle(t)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
