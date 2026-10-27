@@ -644,3 +644,269 @@ class _EmptyCards extends StatefulWidget {
   @override
   State<_EmptyCards> createState() => _EmptyCardsState();
 }
+
+class _EmptyCardsState extends State<_EmptyCards> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: Mo.fast,
+            height: 110,
+            decoration: BoxDecoration(
+              color: _h ? _box : Colors.transparent,
+              borderRadius: BorderRadius.circular(R.md),
+              border: Border.all(color: _boxLine),
+            ),
+            child: const Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Ic.plus, size: 18, color: _muted),
+                SizedBox(height: 8),
+                Text('Crea tu primera tarjeta', style: TextStyle(color: kText, fontWeight: FontWeight.w500, fontSize: Fs.md)),
+                SizedBox(height: 2),
+                Text('Notas rápidas, accesos a una asignatura, nota o lista…', style: TextStyle(color: _faint, fontSize: Fs.sm)),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+(IconData, String)? linkInfo(Map? link) {
+  if (link == null) return null;
+  final id = link['id'] as String?;
+  switch (link['t']) {
+    case 'dest':
+      final d = Dest.values.where((x) => x.name == id).firstOrNull;
+      final i = d == null ? null : destIcons[d];
+      return i == null ? null : (i.$1, i.$2);
+    case 'note':
+      final n = Vault.instance.notes[id];
+      return n == null ? null : (Ic.stickyNote, n.title.isEmpty ? 'Sin título' : n.title);
+    case 'subject':
+      final s = Vault.instance.subjects[id];
+      return s == null ? null : (Ic.student, s.name);
+    case 'list':
+      final l = AppState.instance.lists[id];
+      return l == null ? null : (Ic.list, l.name);
+    case 'task':
+      final t = AppState.instance.tasks[id];
+      return t == null || t.inTrash ? null : (Ic.squareCheckBig, t.title);
+  }
+  return null;
+}
+
+void openLink(BuildContext context, Map link) {
+  final nav = Nav.instance;
+  final id = link['id'] as String?;
+  switch (link['t']) {
+    case 'dest':
+      final d = Dest.values.where((x) => x.name == id).firstOrNull;
+      if (d != null) nav.go(d);
+    case 'note':
+      NoteNav.instance.openNote(id);
+      nav.go(Dest.notes);
+    case 'subject':
+      StudyNav.open = id;
+      nav.go(Dest.study);
+    case 'list':
+      if (id != null) nav.select(Sel.list(id));
+    case 'task':
+      final t = AppState.instance.tasks[id];
+      if (t != null) openTask(context, t);
+  }
+}
+
+class _Card extends StatefulWidget {
+  const _Card({required this.card, required this.index, this.dragging = false});
+  final Map<String, dynamic> card;
+  final int index;
+  final bool dragging;
+  @override
+  State<_Card> createState() => _CardState();
+}
+
+class _CardState extends State<_Card> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.card;
+    final color = Color(c['color'] ?? _cardColors.first);
+    final img = c['img'] as String?;
+    final title = (c['title'] as String? ?? '').trim();
+    final body = (c['body'] as String? ?? '').trim();
+    final link = c['link'] as Map?;
+    final info = linkInfo(link);
+    return MouseRegion(
+      cursor: info != null ? SystemMouseCursors.click : SystemMouseCursors.grab,
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: GestureDetector(
+        onTap: () => info != null ? openLink(context, link!) : _editCard(context, widget.index),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: _h || widget.dragging ? C.hover : _box,
+            borderRadius: BorderRadius.circular(R.md),
+            border: Border.all(color: _h || widget.dragging ? C.lineStrong : _boxLine),
+            boxShadow: widget.dragging ? const [BoxShadow(color: Color(0x99000000), blurRadius: 30, offset: Offset(0, 12))] : kDepth,
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            if (img != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(R.sm),
+                  child: SizedBox(
+                    height: (c['imgH'] as num? ?? 108).toDouble(),
+                    width: double.infinity,
+                    child: Image.memory(
+                      base64Decode(img),
+                      fit: c['imgFit'] == 'contain' ? BoxFit.contain : BoxFit.cover,
+                      alignment: Alignment(0, (c['imgY'] as num? ?? 0).toDouble()),
+                      gaplessPlayback: true,
+                    ),
+                  ),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 6, 4, 4),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(title.isEmpty ? 'Sin título' : title,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kText, fontSize: 14, fontWeight: FontWeight.w500)),
+                  ),
+                  AnimatedOpacity(
+                    opacity: _h ? 1 : 0,
+                    duration: const Duration(milliseconds: 120),
+                    child: GestureDetector(
+                      onTap: () => _editCard(context, widget.index),
+                      child: const MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: Padding(padding: EdgeInsets.all(3), child: Icon(Ic.pencil, size: 13, color: _muted)),
+                      ),
+                    ),
+                  ),
+                ]),
+                if (body.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(body, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: Fs.sm, height: 1.45)),
+                ],
+                if (info != null) ...[
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Icon(info.$1, size: 13, color: _h ? kText : _muted),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(info.$2,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: _h ? kText : _muted, fontSize: 12, fontWeight: FontWeight.w500)),
+                    ),
+                    AnimatedSlide(
+                      offset: _h ? Offset.zero : const Offset(-.4, 0),
+                      duration: const Duration(milliseconds: 160),
+                      child: Icon(Ic.chevronRight, size: 13, color: _h ? kText : _faint),
+                    ),
+                  ]),
+                ],
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+Future<Map<String, dynamic>?> _pickLink(BuildContext context) async {
+  final v = Vault.instance;
+  final s = AppState.instance;
+  final q = ValueNotifier('');
+  final groups = <(String, IconData, List<(String, String, IconData)>)>[
+    ('Apartados', Ic.squaresFour, [for (final e in destIcons.entries) if (e.key != Dest.home) ('dest', e.key.name, e.value.$1)]),
+    ('Notas', Ic.stickyNote, [for (final n in v.notes.values) ('note', n.id, Ic.stickyNote)]),
+    ('Asignaturas', Ic.student, [for (final x in v.subjects.values) ('subject', x.id, Ic.student)]),
+    ('Listas', Ic.list, [for (final l in s.activeLists) ('list', l.id, Ic.list)]),
+    ('Tareas', Ic.squareCheckBig, [for (final t in s.tasks.values) if (t.isOpen && !t.isNote) ('task', t.id, Ic.squareCheckBig)]),
+  ];
+  return showSqDialog<Map<String, dynamic>>(
+    context,
+    width: 440,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.all(18),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Enlazar con…', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: kText)),
+        const SizedBox(height: 12),
+        Field(hint: 'Buscar', icon: Ic.search, autofocus: true, onChanged: (t) => q.value = t.toLowerCase()),
+        const SizedBox(height: 10),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 380),
+          child: ValueListenableBuilder<String>(
+            valueListenable: q,
+            builder: (_, query, __) {
+              final rows = <Widget>[];
+              for (final (name, _, items) in groups) {
+                final found = [
+                  for (final (t, id, icon) in items)
+                    if ((linkInfo({'t': t, 'id': id})?.$2 ?? '').toLowerCase().contains(query)) (t, id, icon),
+                ];
+                if (found.isEmpty) continue;
+                rows.add(Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 10, 6, 4),
+                  child: Text(name, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: _faint)),
+                ));
+                for (final (t, id, icon) in found.take(query.isEmpty ? 6 : 20)) {
+                  rows.add(_PickRow(icon: icon, label: linkInfo({'t': t, 'id': id})!.$2, onTap: () => Navigator.pop(ctx, {'t': t, 'id': id})));
+                }
+              }
+              return ListView(shrinkWrap: true, children: rows);
+            },
+          ),
+        ),
+      ]),
+    ),
+  );
+}
+
+class _PickRow extends StatefulWidget {
+  const _PickRow({required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  @override
+  State<_PickRow> createState() => _PickRowState();
+}
+
+class _PickRowState extends State<_PickRow> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 110),
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(color: _h ? _box : Colors.transparent, borderRadius: BorderRadius.circular(8)),
+            child: Row(children: [
+              Icon(widget.icon, size: 14, color: _h ? kText : _muted),
+              const SizedBox(width: 10),
+              Expanded(child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: _h ? kText : kText.withValues(alpha: .85), fontSize: Fs.md, fontWeight: FontWeight.w500))),
+            ]),
+          ),
+        ),
+      );
+}
