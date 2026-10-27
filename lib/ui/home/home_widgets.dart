@@ -230,3 +230,170 @@ class _LinksState extends State<_Links> {
     ]);
   }
 }
+
+class _Hole extends StatelessWidget {
+  const _Hole();
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _HolePainter(),
+        child: const SizedBox.expand(),
+      );
+}
+
+class _HolePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rr = RRect.fromRectAndRadius((Offset.zero & size).deflate(.75), const Radius.circular(R.md));
+    canvas.drawRRect(rr, Paint()..color = const Color(0x08FFFFFF));
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = C.lineStrong;
+    for (final m in (Path()..addRRect(rr)).computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 9) {
+        canvas.drawPath(m.extractPath(d, d + 5), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HolePainter o) => false;
+}
+
+class _LinkTile extends StatefulWidget {
+  const _LinkTile({required this.link, this.onRemove, this.lifted = false});
+  final Map<String, dynamic> link;
+  final VoidCallback? onRemove;
+  final bool lifted;
+  @override
+  State<_LinkTile> createState() => _LinkTileState();
+}
+
+class _LinkTileState extends State<_LinkTile> {
+  bool _h = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final info = _linkTile(widget.link);
+    if (info == null) return const SizedBox.shrink();
+    final (icon, label, sub) = info;
+    final on = _h || widget.lifted;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => openLink(context, widget.link),
+        onSecondaryTapUp: widget.onRemove == null
+            ? null
+            : (d) async {
+                final p = d.globalPosition;
+                final size = MediaQuery.sizeOf(context);
+                final r = await showMenu<String>(
+                  context: context,
+                  position: RelativeRect.fromLTRB(p.dx, p.dy, size.width - p.dx, size.height - p.dy),
+                  items: const [PopupMenuItem(value: 'remove', height: 36, child: Text('Quitar de Accesos', style: TextStyle(fontSize: 13)))],
+                );
+                if (r == 'remove') widget.onRemove!();
+              },
+        child: AnimatedContainer(
+          duration: Mo.fast,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: on ? Color.alphaBlend(C.hover, _box) : _box,
+            borderRadius: BorderRadius.circular(R.md),
+            border: Border.all(color: on ? C.lineStrong : _boxLine),
+            boxShadow: widget.lifted ? const [BoxShadow(color: Color(0x99000000), blurRadius: 24, offset: Offset(0, 10))] : kDepth,
+          ),
+          child: Row(children: [
+            Icon(icon, size: 17, color: on ? kText : _muted),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kText, fontSize: Fs.md, fontWeight: FontWeight.w500)),
+                const SizedBox(height: 2),
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _Agenda extends StatelessWidget {
+  const _Agenda({required this.byDay, required this.onDay});
+  final Map<DateTime, List<Task>> byDay;
+  final ValueChanged<DateTime> onDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = dateOnly(DateTime.now());
+    final rows = <Widget>[];
+    final free = <DateTime>[];
+    final overdue = [
+      for (final e in byDay.entries)
+        if (e.key.isBefore(today)) ...e.value.where((t) => t.isOpen),
+    ];
+    final f = DateFormat('EEE d', 'es');
+
+    Widget head(String a, String b, {VoidCallback? onTap}) => Padding(
+          padding: EdgeInsets.only(top: rows.isEmpty ? 0 : 18, bottom: 6),
+          child: GestureDetector(
+            onTap: onTap,
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: a, style: const TextStyle(color: kText, fontWeight: FontWeight.w600)),
+              TextSpan(text: '  $b', style: const TextStyle(color: _faint, fontWeight: FontWeight.w500)),
+            ]), style: const TextStyle(fontSize: Fs.sm)),
+          ),
+        );
+
+    void flushFree() {
+      if (free.isEmpty) return;
+      rows.add(Padding(
+        padding: EdgeInsets.only(top: rows.isEmpty ? 0 : 18),
+        child: Text(
+          free.length == 1 ? '${toBeginningOfSentenceCase(f.format(free.first))}  sin nada' : '${toBeginningOfSentenceCase(f.format(free.first))} a ${f.format(free.last)}  sin nada',
+          style: const TextStyle(color: _faint, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+        ),
+      ));
+      free.clear();
+    }
+
+    for (var i = 0; i < 7; i++) {
+      final d = today.add(Duration(days: i));
+      final ts = [if (i == 0) ...overdue, ...(byDay[d] ?? const <Task>[])]
+        ..sort((x, y) {
+          if (x.isOpen != y.isOpen) return x.isOpen ? -1 : 1;
+          return x.due!.compareTo(y.due!);
+        });
+      if (ts.isEmpty && i > 0) {
+        free.add(d);
+        continue;
+      }
+      flushFree();
+      final cap = i == 0 ? 6 : 3;
+      rows.add(head(
+        i == 0 ? 'Hoy' : (i == 1 ? 'Mañana' : toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(d))),
+        i < 2 ? toBeginningOfSentenceCase(f.format(d)) : '${d.day}',
+        onTap: () => onDay(d),
+      ));
+      if (ts.isEmpty) {
+        rows.add(const Padding(
+          padding: EdgeInsets.symmetric(vertical: 6),
+          child: Text('Nada para hoy.', style: TextStyle(color: _faint, fontSize: 13)),
+        ));
+      }
+      for (final t in ts.take(cap)) {
+        rows.add(_AgendaRow(t: t, today: today));
+      }
+      if (ts.length > cap) {
+        rows.add(Align(alignment: Alignment.centerLeft, child: _TextBtn(label: '${ts.length - cap} más', onTap: () => onDay(d))));
+      }
+    }
+    flushFree();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+  }
+}
