@@ -248,3 +248,219 @@ class _CanvasViewState extends State<CanvasView> {
     ]);
   }
 }
+
+class _Tab extends StatefulWidget {
+  const _Tab(this.label, {this.icon, required this.count, required this.on, required this.onTap, this.onMenu});
+  final String label;
+  final IconData? icon;
+  final int count;
+  final bool on;
+  final VoidCallback onTap;
+  final void Function(Offset at)? onMenu;
+
+  @override
+  State<_Tab> createState() => _TabState();
+}
+
+class _TabState extends State<_Tab> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          onSecondaryTapUp: widget.onMenu == null ? null : (d) => widget.onMenu!(d.globalPosition),
+          child: AnimatedContainer(
+            duration: Mo.fast,
+            curve: Mo.ease,
+            margin: const EdgeInsets.only(right: Sp.xs),
+            height: 30,
+            padding: const EdgeInsets.only(left: 10, right: 6),
+            decoration: BoxDecoration(
+              color: widget.on ? C.s7 : (_h ? C.hover : Colors.transparent),
+              borderRadius: BorderRadius.circular(R.sm),
+              border: Border.all(color: widget.on ? C.lineSoft : Colors.transparent),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (widget.icon != null) ...[
+                Icon(widget.on ? (widget.icon == Ic.folder ? IcF.folder : (widget.icon == Ic.pin ? IcF.pin : widget.icon)) : widget.icon, size: 14, color: widget.on ? kText : C.faint),
+                const SizedBox(width: 6),
+              ],
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 160),
+                child: Text(widget.label,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: widget.on || _h ? kText : kMuted)),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                constraints: const BoxConstraints(minWidth: 20),
+                height: 18,
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: widget.on ? C.s4 : C.lineSoft, borderRadius: BorderRadius.circular(R.xs)),
+                child: Text('${widget.count}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: C.muted, height: 1, fontFeatures: [FontFeature.tabularFigures()])),
+              ),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _SortBtn extends StatelessWidget {
+  const _SortBtn({required this.value, required this.onChanged});
+  final String value;
+  final ValueChanged<String> onChanged;
+  static const _labels = {'recent': 'Editados', 'created': 'Creados', 'name': 'Nombre'};
+
+  @override
+  Widget build(BuildContext context) => Builder(
+        builder: (ctx) => Btn(_labels[value] ?? 'Editados', icon: Ic.arrowDownUp, dense: true, ghost: true, onTap: () async {
+          final box = ctx.findRenderObject() as RenderBox;
+          final at = box.localToGlobal(Offset(0, box.size.height + 4));
+          final r = await menuAt(ctx, at, [for (final e in _labels.entries) MenuOpt(e.key, e.value, icon: e.key == value ? Ic.check : null)]);
+          if (r != null) onChanged(r);
+        }),
+      );
+}
+
+class _Thumb extends StatelessWidget {
+  const _Thumb(this.s);
+  final Sketch s;
+
+  @override
+  Widget build(BuildContext context) {
+    if (s.thumb != null) {
+      return ColorFiltered(
+        colorFilter: md.exDarkFilter,
+        child: ColoredBox(
+          color: Colors.white,
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Image.memory(base64Decode(s.thumb!), fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium),
+          ),
+        ),
+      );
+    }
+    if (s.elements.isNotEmpty) {
+      return ColoredBox(
+        color: C.s2,
+        child: CustomPaint(painter: _SketchPainter(s.elements, null, Matrix4.identity(), fit: true), size: Size.infinite),
+      );
+    }
+    return const ColoredBox(
+      color: C.s1,
+      child: CustomPaint(painter: _Dots(), child: Center(child: Icon(Ic.pencilLine, size: 20, color: C.dim))),
+    );
+  }
+}
+
+class _Dots extends CustomPainter {
+  const _Dots();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = const Color(0x14FFFFFF);
+    const step = 14.0;
+    for (var y = step / 2; y < size.height; y += step) {
+      for (var x = step / 2; x < size.width; x += step) {
+        canvas.drawCircle(Offset(x, y), .9, p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Dots o) => false;
+}
+
+String _when(DateTime d) {
+  final now = DateTime.now();
+  final diff = now.difference(d);
+  if (diff.inMinutes < 1) return 'ahora';
+  if (diff.inHours < 1) return 'hace ${diff.inMinutes} min';
+  if (dateOnly(d) == dateOnly(now)) return 'hoy, ${DateFormat('HH:mm').format(d)}';
+  if (dateOnly(d) == dateOnly(now).subtract(const Duration(days: 1))) return 'ayer';
+  return DateFormat(d.year == now.year ? 'd MMM' : 'd MMM y', 'es').format(d);
+}
+
+class _SketchCard extends StatefulWidget {
+  const _SketchCard({required this.s, required this.onTap, required this.onMenu, this.showFolder = false});
+  final Sketch s;
+  final VoidCallback onTap;
+  final void Function(Offset at) onMenu;
+  final bool showFolder;
+
+  @override
+  State<_SketchCard> createState() => _SketchCardState();
+}
+
+class _SketchCardState extends State<_SketchCard> {
+  bool _h = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
+        child: AnimatedContainer(
+          duration: Mo.fast,
+          curve: Mo.ease,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: _h ? C.s3 : C.s2,
+            borderRadius: BorderRadius.circular(R.lg),
+            border: Border.all(color: _h ? C.lineStrong : C.line),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: Stack(fit: StackFit.expand, children: [
+                ClipRRect(borderRadius: BorderRadius.circular(R.lg - 6), child: _Thumb(s)),
+                Positioned(
+                  right: 6,
+                  top: 6,
+                  child: AnimatedOpacity(
+                    opacity: _h ? 1 : 0,
+                    duration: Mo.fast,
+                    child: Builder(
+                      builder: (ctx) => IconBtn(Ic.ellipsis, size: 28, iconSize: 16, fill: C.s5, color: C.text2, tip: 'Opciones', onTap: () {
+                        final b = ctx.findRenderObject() as RenderBox;
+                        widget.onMenu(b.localToGlobal(Offset(0, b.size.height + 4)));
+                      }),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.md - 2, Sp.sm, Sp.xs + 2),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  if (s.pinned) ...[const Icon(IcF.pin, size: 13, color: C.amber), const SizedBox(width: 6)],
+                  Expanded(
+                    child: Text(s.title.isEmpty ? 'Sin título' : s.title,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.md, height: 1.3)),
+                  ),
+                ]),
+                const SizedBox(height: 3),
+                Row(children: [
+                  if (widget.showFolder && s.folder.isNotEmpty) ...[
+                    const Icon(Ic.folder, size: 12, color: C.faint),
+                    const SizedBox(width: 4),
+                    Flexible(child: Text(s.folder, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint))),
+                    const Text('  ·  ', style: TextStyle(fontSize: Fs.xs, color: C.dim)),
+                  ],
+                  Text(_when(s.updated), maxLines: 1, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                ]),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
