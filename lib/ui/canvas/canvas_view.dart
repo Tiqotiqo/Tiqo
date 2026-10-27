@@ -464,3 +464,221 @@ class _SketchCardState extends State<_SketchCard> {
     );
   }
 }
+
+class _NewCard extends StatefulWidget {
+  const _NewCard({required this.onTap});
+  final VoidCallback onTap;
+  @override
+  State<_NewCard> createState() => _NewCardState();
+}
+
+class _NewCardState extends State<_NewCard> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: Mo.fast,
+            curve: Mo.ease,
+            decoration: BoxDecoration(
+              color: _h ? C.hover : Colors.transparent,
+              borderRadius: BorderRadius.circular(R.lg),
+              border: Border.all(color: _h ? C.lineStrong : C.line),
+            ),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              AnimatedContainer(
+                duration: Mo.fast,
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(color: _h ? C.s7 : C.s4, shape: BoxShape.circle, border: Border.all(color: C.lineSoft)),
+                child: Icon(Ic.plus, size: 18, color: _h ? kText : kMuted),
+              ),
+              const SizedBox(height: Sp.md),
+              Text('Nuevo lienzo', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: _h ? kText : kMuted)),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _SketchRow extends StatelessWidget {
+  const _SketchRow({required this.s, required this.onTap, required this.onMenu});
+  final Sketch s;
+  final VoidCallback onTap;
+  final void Function(Offset at) onMenu;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onSecondaryTapUp: (d) => onMenu(d.globalPosition),
+        child: Hover(
+          onTap: onTap,
+          r: R.md,
+          padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 6),
+          builder: (h) => Row(children: [
+            SizedBox(width: 64, height: 44, child: ClipRRect(borderRadius: BorderRadius.circular(R.xs), child: _Thumb(s))),
+            const SizedBox(width: Sp.md + 2),
+            if (s.pinned) ...[const Icon(IcF.pin, size: 13, color: C.amber), const SizedBox(width: 6)],
+            Expanded(child: Text(s.title.isEmpty ? 'Sin título' : s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.md))),
+            SizedBox(width: 160, child: Text(s.folder.isEmpty ? '' : s.folder, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: kMuted))),
+            SizedBox(width: 110, child: Text(_when(s.updated), textAlign: TextAlign.end, style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]))),
+            const SizedBox(width: 6),
+            Opacity(
+              opacity: h ? 1 : 0,
+              child: Builder(
+                builder: (ctx) => IconBtn(Ic.ellipsis, size: 28, iconSize: 15, onTap: () {
+                  final b = ctx.findRenderObject() as RenderBox;
+                  onMenu(b.localToGlobal(Offset(0, b.size.height + 4)));
+                }),
+              ),
+            ),
+          ]),
+        ),
+      );
+}
+
+Rect _bounds(Map<String, dynamic> e) {
+  switch (e['t']) {
+    case 'pen':
+      final p = (e['p'] as List).cast<num>();
+      var l = double.infinity, t = double.infinity, r = -double.infinity, b = -double.infinity;
+      for (var i = 0; i + 1 < p.length; i += 2) {
+        l = min(l, p[i].toDouble());
+        r = max(r, p[i].toDouble());
+        t = min(t, p[i + 1].toDouble());
+        b = max(b, p[i + 1].toDouble());
+      }
+      return l.isFinite ? Rect.fromLTRB(l, t, r, b) : Rect.zero;
+    case 'text':
+      final lines = (e['v'] as String).split('\n');
+      final sz = (e['sz'] as num).toDouble();
+      return Rect.fromLTWH((e['x'] as num).toDouble(), (e['y'] as num).toDouble(), lines.map((l) => l.length).reduce(max) * sz * .55, lines.length * sz * 1.3);
+    default:
+      return Rect.fromPoints(Offset((e['x1'] as num).toDouble(), (e['y1'] as num).toDouble()), Offset((e['x2'] as num).toDouble(), (e['y2'] as num).toDouble()));
+  }
+}
+
+class _SketchPainter extends CustomPainter {
+  _SketchPainter(this.els, this.selected, this.m, {this.fit = false});
+  final List<Map<String, dynamic>> els;
+  final int? selected;
+  final Matrix4 m;
+  final bool fit;
+  final Color accent = Colors.white;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    if (fit) {
+      if (els.isEmpty) {
+        canvas.restore();
+        return;
+      }
+      var r = _bounds(els.first);
+      for (final e in els) {
+        r = r.expandToInclude(_bounds(e));
+      }
+      r = r.inflate(20);
+      final s = min(size.width / max(r.width, 1), size.height / max(r.height, 1));
+      canvas.translate(size.width / 2, size.height / 2);
+      canvas.scale(s);
+      canvas.translate(-r.center.dx, -r.center.dy);
+    } else {
+      canvas.transform(m.storage);
+    }
+    for (var i = 0; i < els.length; i++) {
+      _draw(canvas, els[i]);
+      if (i == selected) {
+        canvas.drawRRect(
+            RRect.fromRectAndRadius(_bounds(els[i]).inflate(8), const Radius.circular(6)),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.4
+              ..color = accent);
+      }
+    }
+    canvas.restore();
+  }
+
+  void _draw(Canvas c, Map<String, dynamic> e) {
+    final color = Color(e['c'] as int);
+    final w = (e['w'] as num?)?.toDouble() ?? 2;
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final rnd = Random((e['s'] as int?) ?? 1);
+    double j() => (rnd.nextDouble() - .5) * 2.2;
+    switch (e['t']) {
+      case 'pen':
+        final pts = (e['p'] as List).cast<num>();
+        if (pts.length < 4) {
+          c.drawCircle(Offset(pts[0].toDouble(), pts[1].toDouble()), w / 2, p..style = PaintingStyle.fill);
+          return;
+        }
+        final path = Path()..moveTo(pts[0].toDouble(), pts[1].toDouble());
+        for (var i = 2; i + 3 < pts.length; i += 2) {
+          final mx = (pts[i] + pts[i + 2]) / 2, my = (pts[i + 1] + pts[i + 3]) / 2;
+          path.quadraticBezierTo(pts[i].toDouble(), pts[i + 1].toDouble(), mx.toDouble(), my.toDouble());
+        }
+        path.lineTo(pts[pts.length - 2].toDouble(), pts.last.toDouble());
+        c.drawPath(path, p);
+      case 'text':
+        final tp = TextPainter(
+          text: TextSpan(text: e['v'], style: TextStyle(color: color, fontSize: (e['sz'] as num).toDouble(), fontWeight: FontWeight.w500, fontFamily: appFont, height: 1.3)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(c, Offset((e['x'] as num).toDouble(), (e['y'] as num).toDouble()));
+      default:
+        final r = Rect.fromPoints(Offset((e['x1'] as num).toDouble(), (e['y1'] as num).toDouble()), Offset((e['x2'] as num).toDouble(), (e['y2'] as num).toDouble()));
+        final fill = e['f'] == true;
+        final fp = Paint()..color = color.withValues(alpha: .16);
+        Path shape;
+        switch (e['t']) {
+          case 'rect':
+            shape = Path()..addRRect(RRect.fromRectAndRadius(r, Radius.circular(min(12, r.shortestSide / 4))));
+          case 'ellipse':
+            shape = Path()..addOval(r);
+          case 'diamond':
+            shape = Path()
+              ..moveTo(r.center.dx, r.top)
+              ..lineTo(r.right, r.center.dy)
+              ..lineTo(r.center.dx, r.bottom)
+              ..lineTo(r.left, r.center.dy)
+              ..close();
+          default:
+            final a = Offset((e['x1'] as num).toDouble(), (e['y1'] as num).toDouble());
+            final b = Offset((e['x2'] as num).toDouble(), (e['y2'] as num).toDouble());
+            for (var k = 0; k < 2; k++) {
+              final mid = Offset.lerp(a, b, .5)! + Offset(j() * 2, j() * 2);
+              c.drawPath(Path()
+                ..moveTo(a.dx + j(), a.dy + j())
+                ..quadraticBezierTo(mid.dx, mid.dy, b.dx + j(), b.dy + j()), p..strokeWidth = k == 0 ? w : w * .6);
+            }
+            if (e['t'] == 'arrow') {
+              final ang = atan2(b.dy - a.dy, b.dx - a.dx);
+              final len = 12 + w * 2.5;
+              for (final s in [-.45, .45]) {
+                c.drawLine(b, b - Offset(cos(ang + s), sin(ang + s)) * len, p..strokeWidth = w);
+              }
+            }
+            return;
+        }
+        if (fill) c.drawPath(shape, fp);
+        for (var k = 0; k < 2; k++) {
+          c.save();
+          c.translate(j(), j());
+          c.drawPath(shape, p..strokeWidth = k == 0 ? w : w * .55);
+          c.restore();
+        }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SketchPainter o) => true;
+}
