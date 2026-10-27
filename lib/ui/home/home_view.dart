@@ -395,3 +395,252 @@ class _Options extends StatelessWidget {
     );
   }
 }
+
+class _Banner extends StatefulWidget {
+  const _Banner();
+  @override
+  State<_Banner> createState() => _BannerState();
+}
+
+class _BannerState extends State<_Banner> {
+  bool _h = false;
+  String? _src;
+  Uint8List? _bytes;
+
+  @override
+  Widget build(BuildContext context) {
+    final src = context.watch<Vault>().blob('banner');
+    if (src != _src) {
+      _src = src;
+      _bytes = src == null ? null : base64Decode(src);
+    }
+    _defaultBanner ??= Wallpaper.instance.renderSky(0, const Size(1800, 900));
+    return LayoutBuilder(
+      builder: (context, c) {
+        final h = (c.maxWidth * .26).clamp(150.0, 250.0);
+        return MouseRegion(
+          onEnter: (_) => setState(() => _h = true),
+          onExit: (_) => setState(() => _h = false),
+          child: SizedBox(
+            height: h,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(R.lg),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  const ColoredBox(color: C.s2),
+                  if (_bytes != null)
+                    Image.memory(
+                      _bytes!,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                    )
+                  else
+                    FutureBuilder<ui.Image?>(
+                      future: _defaultBanner,
+                      builder: (_, snap) => snap.data == null
+                          ? const SizedBox.shrink()
+                          : RawImage(image: snap.data, fit: BoxFit.cover, alignment: Alignment.topCenter),
+                    ),
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(R.lg),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: .07),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: 12,
+                    bottom: 12,
+                    child: AnimatedOpacity(
+                      opacity: _h ? 1 : 0,
+                      duration: const Duration(milliseconds: 160),
+                      child: IgnorePointer(
+                        ignoring: !_h,
+                        child: GestureDetector(
+                          onTap: () async {
+                            final b = await _pickImage(context, 2000);
+                            if (b != null) {
+                              Vault.instance.setBlob('banner', base64Encode(b));
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: .6),
+                              borderRadius: BorderRadius.circular(R.sm),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: .12),
+                              ),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Ic.imagePlus,
+                                  size: 14,
+                                  color: Colors.white,
+                                ),
+                                SizedBox(width: 7),
+                                Text(
+                                  'Cambiar portada',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: Fs.sm,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Cards extends StatefulWidget {
+  const _Cards();
+  @override
+  State<_Cards> createState() => _CardsState();
+}
+
+class _CardsState extends State<_Cards> {
+  int? _over;
+
+  void _move(int from, int to) {
+    final l = Vault.instance.homeCards;
+    if (from == to || from < 0 || from >= l.length) return;
+    final c = l.removeAt(from);
+    l.insert(to.clamp(0, l.length), c);
+    Vault.instance.saveHomeCards(l);
+  }
+
+  double _estimate(Map<String, dynamic> c, double w) {
+    var h = 50.0;
+    if (c['img'] != null) h += (c['imgH'] as num? ?? 108).toDouble() + 4;
+    final body = (c['body'] as String? ?? '').trim();
+    if (body.isNotEmpty) h += min(4, (body.length * 6.6 / max(60, w - 28)).ceil() + '\n'.allMatches(body).length) * 18 + 6;
+    if (c['link'] != null) h += 30;
+    return h;
+  }
+
+  Widget _item(List<Map<String, dynamic>> cards, int i, double w) => DragTarget<int>(
+        onWillAcceptWithDetails: (d) {
+          if (d.data != i) setState(() => _over = i);
+          return d.data != i;
+        },
+        onLeave: (_) => setState(() => _over = null),
+        onAcceptWithDetails: (d) {
+          setState(() => _over = null);
+          _move(d.data, i);
+        },
+        builder: (_, __, ___) => Draggable<int>(
+          data: i,
+          feedback: Material(
+            color: Colors.transparent,
+            child: SizedBox(width: w, child: _Card(card: cards[i], index: i, dragging: true)),
+          ),
+          childWhenDragging: Opacity(opacity: .2, child: _Card(card: cards[i], index: i)),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            padding: EdgeInsets.only(top: _over == i ? 10 : 0),
+            child: Stack(clipBehavior: Clip.none, children: [
+              _Card(card: cards[i], index: i),
+              if (_over == i)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: -7,
+                  child: Container(height: 2, decoration: BoxDecoration(color: Colors.white70, borderRadius: BorderRadius.circular(2))),
+                ),
+            ]),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = context.watch<Vault>().homeCards;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionHead(
+          tabs: [context.watch<AppState>().setting('homeCardsTitle', 'Tarjetas')],
+          onTab: (_) => renameCards(context),
+          trailing: cards.isEmpty ? null : _TextBtn(icon: Ic.plus, label: 'Nueva', onTap: () => _editCard(context, null)),
+        ),
+        const SizedBox(height: 12),
+        if (cards.isEmpty)
+          _EmptyCards(onTap: () => _editCard(context, null))
+        else
+          LayoutBuilder(builder: (context, c) {
+            final cols = c.maxWidth > 640 ? 3 : (c.maxWidth > 380 ? 2 : 1);
+            const gap = 12.0;
+            final w = (c.maxWidth - gap * (cols - 1)) / cols;
+            final hs = [for (final c in cards) _estimate(c, w) + gap];
+            List<List<int>>? pack(double limit) {
+              final out = <List<int>>[[]];
+              var used = 0.0;
+              for (var i = 0; i < hs.length; i++) {
+                if (used + hs[i] > limit + .5 && out.last.isNotEmpty) {
+                  out.add([]);
+                  used = 0;
+                }
+                out.last.add(i);
+                used += hs[i];
+              }
+              return out.length <= cols ? out : null;
+            }
+
+            var lo = hs.reduce(max), hi = hs.fold<double>(0, (a, b) => a + b);
+            for (var it = 0; it < 30 && hi - lo > 1; it++) {
+              final mid = (lo + hi) / 2;
+              if (pack(mid) != null) {
+                hi = mid;
+              } else {
+                lo = mid;
+              }
+            }
+            final colItems = pack(hi) ?? [List.generate(cards.length, (i) => i)];
+            while (colItems.length < cols) {
+              colItems.add([]);
+            }
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (var k = 0; k < cols; k++) ...[
+                if (k > 0) const SizedBox(width: gap),
+                SizedBox(
+                  width: w,
+                  child: Column(children: [
+                    for (final i in colItems[k]) Padding(padding: const EdgeInsets.only(bottom: gap), child: _item(cards, i, w)),
+                  ]),
+                ),
+              ],
+            ]);
+          }),
+      ],
+    );
+  }
+}
+
+class _EmptyCards extends StatefulWidget {
+  const _EmptyCards({required this.onTap});
+  final VoidCallback onTap;
+  @override
+  State<_EmptyCards> createState() => _EmptyCardsState();
+}
