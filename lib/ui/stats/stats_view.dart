@@ -256,3 +256,303 @@ class _Label extends StatelessWidget {
   Widget build(BuildContext context) =>
       Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text));
 }
+
+class _Head extends StatelessWidget {
+  const _Head(this.title, {this.sub, this.trailing});
+  final String title;
+  final String? sub;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text))),
+          if (trailing != null) Text(trailing!, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: _tab)),
+        ]),
+        if (sub != null) ...[
+          const SizedBox(height: 3),
+          Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.4)),
+        ],
+      ]);
+}
+
+class _KeyRow extends StatelessWidget {
+  const _KeyRow({required this.icon, required this.label, required this.value, this.hint, this.last = false});
+  final IconData icon;
+  final String label;
+  final String value;
+  final String? hint;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 44,
+        decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: C.lineSoft))),
+        child: Row(children: [
+          Icon(icon, size: 16, color: C.faint),
+          const SizedBox(width: Sp.md),
+          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
+          if (hint != null) ...[
+            Text(hint!, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: _tab)),
+            const SizedBox(width: Sp.md),
+          ],
+          Text(value, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, fontFeatures: _tab)),
+        ]),
+      );
+}
+
+class _Overdue extends StatelessWidget {
+  const _Overdue({required this.n});
+  final int n;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xs + 2, Sp.xs + 2, Sp.xs + 2),
+        decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
+        child: Row(children: [
+          const Icon(Ic.triangleAlert, size: 16, color: C.red),
+          const SizedBox(width: Sp.sm + 2),
+          Expanded(child: Text(n == 1 ? 'Tienes 1 tarea vencida' : 'Tienes $n tareas vencidas', style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
+          Btn('Ver', dense: true, ghost: true, onTap: () => Nav.instance.select(const Sel.smart(SmartList.today))),
+        ]),
+      );
+}
+
+class _Bars extends StatelessWidget {
+  const _Bars({required this.values, required this.color, this.labels, this.highlight = -1, this.unit = '', this.height = 140, this.average = false});
+  final List<int> values;
+  final Color color;
+  final List<String>? labels;
+  final int highlight;
+  final String unit;
+  final double height;
+  final bool average;
+
+  @override
+  Widget build(BuildContext context) {
+    final step = values.length > 31 ? (values.length / 30).ceil() : 1;
+    final shown = <int>[];
+    for (var i = 0; i < values.length; i += step) {
+      shown.add(values.skip(i).take(step).fold(0, (a, b) => a + b));
+    }
+    final hi = step == 1 ? highlight : (highlight < 0 ? -1 : shown.length - 1);
+    final peak = shown.fold<int>(0, max);
+    final top = max(1, peak);
+    final avg = shown.isEmpty ? 0.0 : shown.fold<int>(0, (a, b) => a + b) / shown.length;
+    final labelH = labels == null ? 0.0 : 20.0;
+    final plotH = height - labelH;
+    if (peak == 0) {
+      return SizedBox(
+        height: height,
+        child: const Center(child: Text('Aún no hay nada en este periodo', style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500))),
+      );
+    }
+    final gap = shown.length > 20 ? 2.0 : (shown.length > 10 ? 4.0 : 8.0);
+
+    return SizedBox(
+      height: height,
+      child: Stack(children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          child: Row(children: [
+            Text(peak == 0 ? '0' : '$peak$unit', style: const TextStyle(fontSize: 11, color: C.dim, fontFeatures: _tab)),
+            const SizedBox(width: Sp.sm),
+            const Expanded(child: Divider(height: 1, thickness: 1, color: C.lineSoft)),
+          ]),
+        ),
+        Positioned(left: 0, right: 0, top: plotH - 1, child: const Divider(height: 1, thickness: 1, color: C.line)),
+        if (average && avg > 0)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 14 + (plotH - 15) * (1 - avg / top),
+            child: Tooltip(message: 'Media: ${avg.toStringAsFixed(1)}$unit', child: const SizedBox(height: 1, child: CustomPaint(painter: _Dash()))),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (var i = 0; i < shown.length; i++)
+              Expanded(
+                child: Tooltip(
+                  message: '${shown[i]}$unit',
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: gap / 2),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: shown[i] / top),
+                        duration: Mo.panel,
+                        curve: Mo.ease,
+                        builder: (_, v, __) => Container(
+                          height: shown[i] == 0 ? 2 : max(3.0, (plotH - 15) * v),
+                          decoration: BoxDecoration(
+                            color: shown[i] == 0 ? C.s4 : (i == hi ? color : color.withValues(alpha: .28)),
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(3), bottom: Radius.circular(1)),
+                          ),
+                        ),
+                      ),
+                      if (labels != null)
+                        SizedBox(
+                          height: labelH,
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Text(labels![i],
+                                maxLines: 1,
+                                overflow: TextOverflow.clip,
+                                style: TextStyle(fontSize: 11, color: i == hi ? C.text2 : C.faint, fontWeight: i == hi ? FontWeight.w600 : FontWeight.w400)),
+                          ),
+                        ),
+                    ]),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Dash extends CustomPainter {
+  const _Dash();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = C.dim
+      ..strokeWidth = 1;
+    for (double x = 0; x < size.width; x += 7) {
+      canvas.drawLine(Offset(x, 0), Offset(min(x + 3, size.width), 0), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Dash old) => false;
+}
+
+class _Ranking extends StatelessWidget {
+  const _Ranking({required this.title, required this.m, required this.total, required this.color, this.sorted = true});
+  final String title;
+  final Map<String, int> m;
+  final int total;
+  final Color Function(String) color;
+  final bool sorted;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = m.entries.toList();
+    if (sorted) entries.sort((a, b) => b.value.compareTo(a.value));
+    final top = entries.isEmpty ? 1 : entries.map((e) => e.value).reduce(max);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _Head(title),
+      const SizedBox(height: Sp.md),
+      if (entries.isEmpty) const Text('Nada todavía.', style: TextStyle(fontSize: Fs.sm, color: C.faint)),
+      for (final e in entries.take(6))
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: Sp.xs + 2),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Container(width: 7, height: 7, decoration: BoxDecoration(color: color(e.key), shape: BoxShape.circle)),
+              const SizedBox(width: Sp.sm),
+              Expanded(child: Text(e.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
+              Text('${e.value}', style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text, fontFeatures: _tab)),
+              SizedBox(
+                width: 44,
+                child: Text('${(e.value / max(1, total) * 100).round()} %', textAlign: TextAlign.end, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: _tab)),
+              ),
+            ]),
+            const SizedBox(height: Sp.xs + 2),
+            LayoutBuilder(
+              builder: (_, c) => Stack(children: [
+                Container(height: 4, decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(2))),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: e.value / top),
+                  duration: Mo.panel,
+                  curve: Mo.ease,
+                  builder: (_, v, __) => Container(width: c.maxWidth * v, height: 4, decoration: BoxDecoration(color: color(e.key).withValues(alpha: .8), borderRadius: BorderRadius.circular(2))),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+    ]);
+  }
+}
+
+class _YearHeat extends StatelessWidget {
+  const _YearHeat({required this.data, required this.today, required this.color, required this.empty});
+  final Map<DateTime, int> data;
+  final DateTime today;
+  final Color color;
+  final Color empty;
+
+  @override
+  Widget build(BuildContext context) {
+    final peak = data.values.fold<int>(1, max);
+    final start = today.subtract(Duration(days: 52 * 7 + today.weekday - 1));
+    Color shade(int n) => n == 0 ? empty : color.withValues(alpha: .25 + .75 * n / peak);
+    return LayoutBuilder(builder: (context, c) {
+      final cell = ((c.maxWidth - 53 * 3) / 53).clamp(6.0, 18.0);
+      final col = cell + 3;
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          reverse: true,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(
+              height: 18,
+              width: col * 53,
+              child: Stack(children: [
+                for (var w = 0; w < 53; w++)
+                  if (start.add(Duration(days: w * 7)).day <= 7)
+                    Positioned(
+                      left: w * col,
+                      child: Text(DateFormat('MMM', 'es').format(start.add(Duration(days: w * 7))).replaceAll('.', ''),
+                          style: const TextStyle(fontSize: 11, color: C.faint)),
+                    ),
+              ]),
+            ),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (var w = 0; w < 53; w++)
+                Column(children: [
+                  for (var d = 0; d < 7; d++)
+                    Builder(builder: (_) {
+                      final day = start.add(Duration(days: w * 7 + d));
+                      if (day.isAfter(today)) return SizedBox(width: col, height: col);
+                      final n = data[day] ?? 0;
+                      return Tooltip(
+                        message: '${DateFormat('d MMM y', 'es').format(day)} · $n ${n == 1 ? 'completada' : 'completadas'}',
+                        child: Container(
+                          width: cell,
+                          height: cell,
+                          margin: const EdgeInsets.all(1.5),
+                          decoration: BoxDecoration(
+                            color: shade(n),
+                            borderRadius: BorderRadius.circular(2.5),
+                            border: day == today ? Border.all(color: C.amber, width: 1) : null,
+                          ),
+                        ),
+                      );
+                    }),
+                ]),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: Sp.md),
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          const Text('Menos', style: TextStyle(fontSize: 11, color: C.faint)),
+          const SizedBox(width: 6),
+          for (final f in [0, 1, 2, 3, 4])
+            Container(
+              width: 10,
+              height: 10,
+              margin: const EdgeInsets.symmetric(horizontal: 1.5),
+              decoration: BoxDecoration(color: f == 0 ? empty : color.withValues(alpha: .25 + .75 * f / 4), borderRadius: BorderRadius.circular(2)),
+            ),
+          const SizedBox(width: 6),
+          const Text('Más', style: TextStyle(fontSize: 11, color: C.faint)),
+        ]),
+      ]);
+    });
+  }
+}
