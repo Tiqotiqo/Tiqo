@@ -1228,3 +1228,252 @@ class _CalendarState extends State<_Calendar> {
     );
   }
 }
+
+class _DayCell extends StatefulWidget {
+  const _DayCell({
+    required this.day,
+    required this.inMonth,
+    required this.today,
+    required this.selected,
+    required this.tasks,
+    required this.accent,
+    required this.onTap,
+  });
+  final DateTime day;
+  final bool inMonth;
+  final DateTime today;
+  final DateTime selected;
+  final List<Task> tasks;
+  final Color accent;
+  final ValueChanged<DateTime> onTap;
+  @override
+  State<_DayCell> createState() => _DayCellState();
+}
+
+class _DayCellState extends State<_DayCell> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) {
+    final isToday = widget.day == widget.today;
+    final sel = widget.day == widget.selected;
+    final busy = widget.tasks.any((t) => t.isOpen);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => widget.onTap(widget.day),
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: AnimatedContainer(
+            duration: Mo.fast,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isToday ? C.s5 : (sel || _h ? C.s4 : Colors.transparent),
+              borderRadius: BorderRadius.circular(R.sm),
+              border: Border.all(color: sel && !isToday ? C.lineStrong : Colors.transparent),
+            ),
+            child: Text(
+              '${widget.day.day}',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isToday || busy ? FontWeight.w600 : FontWeight.w500,
+                color: !widget.inMonth ? _faint.withValues(alpha: .45) : (isToday || busy ? kText : _faint),
+                fontFeatures: const [ui.FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Side extends StatelessWidget {
+  const _Side({required this.day});
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final f = context.watch<FocusController>();
+    final now = DateTime.now();
+    final today = dateOnly(now);
+    final todayOpen =
+        s.tasks.values
+            .where(
+              (t) =>
+                  t.isOpen &&
+                  !t.isNote &&
+                  t.due != null &&
+                  !dateOnly(t.due!).isAfter(today),
+            )
+            .toList()
+          ..sort((a, b) => a.due!.compareTo(b.due!));
+    final overdue = todayOpen.where((t) => t.isLate(now)).length;
+    final habits = s.habits.values
+        .where((h) => !h.archived && h.scheduledOn(now))
+        .toList();
+    final habitsDone = habits.where((h) => h.doneOn(now)).length;
+    final weekStart = today.subtract(Duration(days: today.weekday - 1));
+    final doneWeek = s.tasks.values
+        .where(
+          (t) =>
+              t.isDone &&
+              t.completedAt != null &&
+              !dateOnly(t.completedAt!).isBefore(weekStart),
+        )
+        .length;
+    final focusToday = s.sessions.values
+        .where((x) => dateOnly(x.start) == today)
+        .fold<int>(0, (a, b) => a + b.minutes);
+    final focusWeek = s.sessions.values
+        .where((x) => !dateOnly(x.start).isBefore(weekStart))
+        .fold<int>(0, (a, b) => a + b.minutes);
+    final next =
+        todayOpen
+            .where(
+              (t) =>
+                  t.hasTime &&
+                  t.due!.isAfter(now.subtract(const Duration(minutes: 5))),
+            )
+            .firstOrNull ??
+        todayOpen.firstOrNull;
+
+    String phrase() {
+      if (todayOpen.isEmpty) {
+        return 'No tienes nada pendiente para hoy. Buen momento para adelantar o descansar.';
+      }
+      if (overdue > 0) {
+        return 'Tienes $overdue ${overdue == 1 ? 'tarea vencida' : 'tareas vencidas'}. Empieza por ahí y el resto irá solo.';
+      }
+      return 'Hoy tienes ${todayOpen.length} ${todayOpen.length == 1 ? 'tarea' : 'tareas'}. Ve una a una.';
+    }
+
+    Widget row(IconData icon, String label, String value, {Color? color}) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: Row(
+            children: [
+              Icon(icon, size: 15, color: color ?? _muted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: color ?? C.text2,
+                    fontSize: Fs.sm,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Text(
+                value,
+                style: TextStyle(
+                  color: color ?? kText,
+                  fontSize: Fs.sm,
+                  fontWeight: FontWeight.w500,
+                  fontFeatures: const [ui.FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        );
+
+    String mins(int m) => m < 60
+        ? '$m min'
+        : '${m ~/ 60} h ${m % 60 == 0 ? '' : '${m % 60} min'}'.trim();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _Clock(),
+        const SizedBox(height: 18),
+        Text(
+          phrase(),
+          style: const TextStyle(color: _muted, fontSize: Fs.sm, height: 1.5),
+        ),
+        const SizedBox(height: 16),
+        _SideBox(
+          left: Text(
+            mins(focusToday),
+            style: const TextStyle(
+              color: kText,
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          right: f.running ? 'Focus en marcha' : 'Focus hoy',
+        ),
+        const SizedBox(height: 8),
+        _SideBox(
+          onTap: next == null ? null : () => openTask(context, next),
+          left: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  next?.title ?? 'Nada pendiente',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: kText,
+                    fontSize: Fs.md,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          right: next == null
+              ? ''
+              : (next.hasTime ? fmtTime(next.due!) : 'Siguiente'),
+        ),
+        const SizedBox(height: Sp.lg),
+        row(Ic.squareCheckBig, 'Pendientes hoy', '${todayOpen.length}'),
+        row(Ic.flame, 'Hábitos', '$habitsDone / ${habits.length}'),
+        row(Ic.circleCheck, 'Hechas esta semana', '$doneWeek'),
+        row(Ic.timer, 'Focus esta semana', mins(focusWeek)),
+        if (overdue > 0)
+          row(
+            Ic.triangleAlert,
+            'Vencidas',
+            '$overdue',
+            color: C.red,
+          ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: _OutlineBtn('Nueva tarea', icon: Ic.plus, () {
+                Nav.instance.go(Dest.today);
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => Nav.instance.quickAddFocus.requestFocus(),
+                );
+              }),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _OutlineBtn(
+                f.running ? 'Pausar' : 'Focus',
+                icon: f.running ? IcF.pause : IcF.play,
+                primary: true,
+                () {
+                  if (f.running) {
+                    f.pause();
+                  } else {
+                    if (next != null && f.taskId == null) f.setTask(next.id);
+                    f.start();
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
