@@ -1,0 +1,162 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../app/icons.dart';
+import '../app/nav.dart';
+import '../app/native/win_native.dart';
+import '../data/app_state.dart';
+import '../logic/reminders.dart';
+import 'common.dart' show fmtTime;
+import 'kit.dart';
+
+class AlertLayer extends StatefulWidget {
+  const AlertLayer({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<AlertLayer> createState() => _AlertLayerState();
+}
+
+class _AlertLayerState extends State<AlertLayer> {
+  int _seen = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    Reminders.instance.addListener(_changed);
+    Reminders.instance.start();
+  }
+
+  @override
+  void dispose() {
+    Reminders.instance.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    final n = Reminders.instance.pending.length;
+    if (n > _seen && AppState.instance.setting('reminderSound', true)) {
+      SystemSound.play(SystemSoundType.alert);
+      flashWindow();
+    }
+    _seen = n;
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = Reminders.instance.pending;
+    return Stack(children: [
+      widget.child,
+      Positioned(
+        right: Sp.lg,
+        bottom: Sp.lg,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            if (items.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Sp.xs),
+                child: Btn('Cerrar los ${items.length}', ghost: true, dense: true, onTap: () {
+                  for (final a in [...items]) {
+                    Reminders.instance.dismiss(a);
+                  }
+                }),
+              ),
+            for (final a in items.take(4)) _AlertCard(key: ValueKey(a.key), alert: a),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _AlertCard extends StatelessWidget {
+  const _AlertCard({super.key, required this.alert});
+  final Alert alert;
+
+  Future<void> _snooze(BuildContext context) async {
+    final box = context.findRenderObject() as RenderBox;
+    final at = box.localToGlobal(Offset(0, box.size.height + 4));
+    final d = await menuAt<Duration>(context, at, const [
+      MenuOpt(Duration(minutes: 5), '5 minutos', icon: Ic.clock),
+      MenuOpt(Duration(minutes: 15), '15 minutos', icon: Ic.clock),
+      MenuOpt(Duration(hours: 1), '1 hora', icon: Ic.clock),
+      MenuOpt(Duration(hours: 3), '3 horas', icon: Ic.clock),
+      MenuOpt(Duration(days: 1), 'Mañana', icon: Ic.sunrise),
+    ]);
+    if (d != null) Reminders.instance.snooze(alert, d);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = Reminders.instance;
+    final detail = [if (alert.body.trim().isNotEmpty) alert.body.trim(), fmtTime(alert.at)].join(' · ');
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Mo.slow,
+      curve: Mo.settle,
+      builder: (_, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, (1 - v) * 12), child: child)),
+      child: Container(
+        width: 344,
+        margin: const EdgeInsets.only(top: Sp.sm),
+        padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.md + 2, Sp.sm, Sp.md),
+        decoration: BoxDecoration(
+          color: C.s5,
+          borderRadius: BorderRadius.circular(R.lg),
+          border: Border.all(color: C.line),
+          boxShadow: const [BoxShadow(color: Color(0x73000000), blurRadius: 36, offset: Offset(0, 16), spreadRadius: -8)],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 32,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(color: C.s7, shape: BoxShape.circle),
+              child: Icon(alert.habitId != null ? Ic.flame : Ic.bell, size: 16, color: C.amber),
+            ),
+            const SizedBox(width: Sp.md),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(alert.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, height: 1.3)),
+                  const SizedBox(height: 2),
+                  Text(detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                ]),
+              ),
+            ),
+            const SizedBox(width: Sp.xs),
+            IconBtn(Ic.x, size: 26, iconSize: 14, tip: 'Cerrar', onTap: () => r.dismiss(alert)),
+          ]),
+          const SizedBox(height: Sp.md),
+          Padding(
+            padding: const EdgeInsets.only(left: 44, right: Sp.xs + 2),
+            child: Row(children: [
+              if (alert.taskId != null) Builder(builder: (bc) => Btn('Posponer', icon: Ic.clock, dense: true, onTap: () => _snooze(bc))),
+              const Spacer(),
+              if (alert.taskId != null)
+                Btn('Abrir', ghost: true, dense: true, onTap: () {
+                  Nav.instance.open(alert.taskId);
+                  r.dismiss(alert);
+                }),
+              if (alert.habitId != null)
+                Btn('Ver', ghost: true, dense: true, onTap: () {
+                  Nav.instance.go(Dest.habits);
+                  r.dismiss(alert);
+                }),
+              if (alert.taskId != null || alert.habitId != null) ...[
+                const SizedBox(width: Sp.xs + 2),
+                Btn('Hecho', icon: Ic.check, primary: true, dense: true, onTap: () => r.done(alert)),
+              ],
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
