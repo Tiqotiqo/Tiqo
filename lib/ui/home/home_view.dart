@@ -910,3 +910,321 @@ class _PickRowState extends State<_PickRow> {
         ),
       );
 }
+
+Future<void> _editCard(BuildContext context, int? index) async {
+  final v = Vault.instance;
+  final cards = v.homeCards;
+  final card = index == null ? <String, dynamic>{'color': _cardColors.first} : Map<String, dynamic>.from(cards[index]);
+  final title = TextEditingController(text: card['title'] ?? '');
+  final body = TextEditingController(text: card['body'] ?? '');
+  final res = await showSqDialog<String>(
+    context,
+    width: 460,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) {
+        final info = linkInfo(card['link'] as Map?);
+        return Padding(
+          padding: const EdgeInsets.all(20),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(index == null ? 'Nueva tarjeta' : 'Editar tarjeta', style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: kText)),
+              const SizedBox(height: 14),
+              if (card['img'] != null) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(R.sm),
+                  child: SizedBox(
+                    height: (card['imgH'] as num? ?? 108).toDouble(),
+                    width: double.infinity,
+                    child: Image.memory(
+                      base64Decode(card['img']),
+                      fit: card['imgFit'] == 'contain' ? BoxFit.contain : BoxFit.cover,
+                      alignment: Alignment(0, (card['imgY'] as num? ?? 0).toDouble()),
+                      gaplessPlayback: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _Slide(
+                  label: 'Altura',
+                  value: (card['imgH'] as num? ?? 108).toDouble(),
+                  min: 60,
+                  max: 300,
+                  text: '${(card['imgH'] as num? ?? 108).round()} px',
+                  onChanged: (x) => set(() => card['imgH'] = x.roundToDouble()),
+                ),
+                if (card['imgFit'] != 'contain')
+                  _Slide(
+                    label: 'Posición',
+                    value: (card['imgY'] as num? ?? 0).toDouble(),
+                    min: -1,
+                    max: 1,
+                    text: (card['imgY'] as num? ?? 0) < -.33 ? 'Arriba' : ((card['imgY'] as num? ?? 0) > .33 ? 'Abajo' : 'Centro'),
+                    onChanged: (x) => set(() => card['imgY'] = x),
+                  ),
+                Row(children: [
+                  const SizedBox(width: 70, child: Text('Ajuste', style: TextStyle(color: _muted, fontSize: Fs.sm, fontWeight: FontWeight.w500))),
+                  _Choice('Rellenar', card['imgFit'] != 'contain', () => set(() => card['imgFit'] = 'cover')),
+                  const SizedBox(width: 6),
+                  _Choice('Completa', card['imgFit'] == 'contain', () => set(() => card['imgFit'] = 'contain')),
+                ]),
+                const SizedBox(height: 12),
+              ],
+              Field(controller: title, hint: 'Título', autofocus: index == null),
+              const SizedBox(height: 8),
+              Field(controller: body, hint: 'Texto (opcional)', maxLines: 5),
+              const SizedBox(height: 12),
+              Container(
+                height: 40,
+                padding: const EdgeInsets.only(left: 12, right: 4),
+                decoration: BoxDecoration(color: Colors.black.withValues(alpha: .25), borderRadius: BorderRadius.circular(R.sm), border: Border.all(color: _boxLine)),
+                child: Row(children: [
+                  Icon(info?.$1 ?? Ic.link, size: 14, color: info == null ? _faint : kText),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(info == null ? 'Sin enlace' : info.$2,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: info == null ? _faint : kText, fontSize: Fs.md, fontWeight: FontWeight.w500)),
+                  ),
+                  if (info != null) _TextBtn(label: 'Quitar', onTap: () => set(() => card.remove('link'))),
+                  _TextBtn(
+                    label: info == null ? 'Enlazar' : 'Cambiar',
+                    onTap: () async {
+                      final l = await _pickLink(ctx);
+                      if (l != null) set(() => card['link'] = l);
+                    },
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              Row(children: [
+                for (final c in _cardColors)
+                  GestureDetector(
+                    onTap: () => set(() => card['color'] = c),
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        margin: const EdgeInsets.only(right: 8),
+                        decoration: BoxDecoration(
+                          color: Color(c),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: card['color'] == c ? Colors.white : Colors.transparent, width: 2),
+                        ),
+                      ),
+                    ),
+                  ),
+                const Spacer(),
+                _TextBtn(
+                  icon: Ic.imagePlus,
+                  label: card['img'] == null ? 'Imagen' : 'Quitar imagen',
+                  onTap: () async {
+                    if (card['img'] != null) {
+                      set(() => card.remove('img'));
+                      return;
+                    }
+                    final b = await _pickImage(ctx, 900);
+                    if (b != null) set(() => card['img'] = base64Encode(b));
+                  },
+                ),
+              ]),
+              const SizedBox(height: 18),
+              Row(children: [
+                if (index != null) _TextBtn(icon: Ic.trash2, label: 'Borrar', onTap: () => Navigator.pop(ctx, 'delete')),
+                const Spacer(),
+                _TextBtn(label: 'Cancelar', onTap: () => Navigator.pop(ctx)),
+                const SizedBox(width: 8),
+                Btn('Guardar', primary: true, dense: true, onTap: () => Navigator.pop(ctx, 'save')),
+              ]),
+            ]),
+          ),
+        );
+      },
+    ),
+  );
+  if (res == 'delete' && index != null) {
+    cards.removeAt(index);
+    v.saveHomeCards(cards);
+  } else if (res == 'save') {
+    card['title'] = title.text.trim();
+    card['body'] = body.text.trim();
+    if (index == null) {
+      cards.add(card);
+    } else {
+      cards[index] = card;
+    }
+    v.saveHomeCards(cards);
+  }
+}
+
+class _Calendar extends StatefulWidget {
+  const _Calendar({required this.day, required this.onDay});
+  final DateTime day;
+  final ValueChanged<DateTime> onDay;
+  @override
+  State<_Calendar> createState() => _CalendarState();
+}
+
+class _CalendarState extends State<_Calendar> {
+  late DateTime _anchor = widget.day;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final month = s.setting('homeCalMode', 'agenda') == 'month';
+    final today = dateOnly(DateTime.now());
+    final a = Tq.of(context).accent;
+
+    final byDay = <DateTime, List<Task>>{};
+    for (final t in s.tasks.values) {
+      if (t.inTrash || t.isNote || t.due == null) continue;
+      byDay.putIfAbsent(dateOnly(t.due!), () => []).add(t);
+    }
+
+    final String title;
+    final Widget grid;
+    if (month) {
+      final first = DateTime(_anchor.year, _anchor.month, 1);
+      final start = first.subtract(Duration(days: first.weekday - 1));
+      title = toBeginningOfSentenceCase(
+        DateFormat('MMMM y', 'es').format(first),
+      );
+      grid = Column(
+        children: [
+          Row(
+            children: [
+              for (final w in weekdayShort)
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      w,
+                      style: const TextStyle(
+                        color: _faint,
+                        fontSize: Fs.xs,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (var r = 0; r < 6; r++)
+            Row(
+              children: [
+                for (var c = 0; c < 7; c++)
+                  Expanded(
+                    child: _DayCell(
+                      day: start.add(Duration(days: r * 7 + c)),
+                      inMonth:
+                          start.add(Duration(days: r * 7 + c)).month ==
+                          first.month,
+                      today: today,
+                      selected: widget.day,
+                      tasks:
+                          byDay[start.add(Duration(days: r * 7 + c))] ??
+                          const [],
+                      accent: a,
+                      onTap: widget.onDay,
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      );
+    } else {
+      final start = _anchor.subtract(Duration(days: _anchor.weekday - 1));
+      final end = start.add(const Duration(days: 6));
+      title = start.month == end.month
+          ? '${start.day} – ${end.day} ${DateFormat('MMMM', 'es').format(end)}'
+          : '${start.day} ${DateFormat('MMM', 'es').format(start)} – ${end.day} ${DateFormat('MMM', 'es').format(end)}';
+      grid = _Agenda(
+        byDay: byDay,
+        onDay: (d) {
+          s.setSetting('homeCalMode', 'month');
+          setState(() => _anchor = d);
+          widget.onDay(d);
+        },
+      );
+    }
+
+    void shift(int dir) => setState(
+      () => _anchor = month
+          ? DateTime(_anchor.year, _anchor.month + dir, 1)
+          : _anchor.add(Duration(days: 7 * dir)),
+    );
+
+    final dayTasks = (byDay[widget.day] ?? const <Task>[]).toList()
+      ..sort((x, y) {
+        if (x.isOpen != y.isOpen) return x.isOpen ? -1 : 1;
+        return x.due!.compareTo(y.due!);
+      });
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionHead(
+          tabs: const ['Agenda', 'Mes'],
+          selected: month ? 1 : 0,
+          onTab: (i) => s.setSetting('homeCalMode', i == 1 ? 'month' : 'agenda'),
+          trailing: !month ? _TextBtn(label: 'Abrir calendario', icon: Ic.calendar, onTap: () => Nav.instance.go(Dest.calendar)) : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  color: kText,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(width: 8),
+              _Mini(Ic.chevronLeft, () => shift(-1)),
+              _Mini(Ic.chevronRight, () => shift(1)),
+              const SizedBox(width: 4),
+              _TextBtn(
+                label: 'Hoy',
+                onTap: () {
+                  setState(() => _anchor = today);
+                  widget.onDay(today);
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        grid,
+        if (month) ...[
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            Text(
+              fmtDay(widget.day, DateTime.now()),
+              style: const TextStyle(
+                color: kText,
+                fontSize: Fs.md,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '${dayTasks.where((t) => t.isOpen).length} pendientes',
+              style: const TextStyle(color: _faint, fontSize: Fs.sm),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        if (dayTasks.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Text(
+              'Nada para este día',
+              style: TextStyle(color: _faint, fontSize: 13),
+            ),
+          )
+        else
+          for (final t in dayTasks.take(6)) _AgendaRow(t: t, today: today),
+        ],
+      ],
+    );
+  }
+}
