@@ -1477,3 +1477,326 @@ class _Side extends StatelessWidget {
     );
   }
 }
+
+class _SideBox extends StatefulWidget {
+  const _SideBox({required this.left, required this.right, this.onTap});
+  final Widget left;
+  final String right;
+  final VoidCallback? onTap;
+  @override
+  State<_SideBox> createState() => _SideBoxState();
+}
+
+class _SideBoxState extends State<_SideBox> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    cursor: widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+    onEnter: (_) => setState(() => _h = true),
+    onExit: (_) => setState(() => _h = false),
+    child: GestureDetector(
+      onTap: widget.onTap,
+      child: AnimatedContainer(
+        duration: Mo.fast,
+        height: 46,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: _h && widget.onTap != null ? Color.alphaBlend(C.hover, _box) : _box,
+          borderRadius: BorderRadius.circular(R.sm),
+          border: Border.all(color: _boxLine),
+          boxShadow: kDepth,
+        ),
+        child: Row(
+          children: [
+            Expanded(child: widget.left),
+            const SizedBox(width: 8),
+            Text(
+              widget.right,
+              style: const TextStyle(color: _faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [ui.FontFeature.tabularFigures()]),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _SectionHead extends StatelessWidget {
+  const _SectionHead({
+    required this.tabs,
+    this.selected = 0,
+    this.onTab,
+    this.trailing,
+  });
+  final List<String> tabs;
+  final int selected;
+  final ValueChanged<int>? onTab;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    if (tabs.length == 1) {
+      return SizedBox(
+        height: 28,
+        child: Row(children: [
+          Tooltip(
+            message: onTab == null ? '' : 'Doble clic para cambiar el nombre',
+            child: GestureDetector(
+              onDoubleTap: onTab == null ? null : () => onTab!(0),
+              child: Text(tabs.first, style: const TextStyle(color: kText, fontSize: Fs.md, fontWeight: FontWeight.w600)),
+            ),
+          ),
+          const Spacer(),
+          ?trailing,
+        ]),
+      );
+    }
+    return Row(
+      children: [
+        for (var i = 0; i < tabs.length; i++)
+          GestureDetector(
+            onTap: onTab == null ? null : () => onTab!(i),
+            child: MouseRegion(
+              cursor: onTab == null
+                  ? MouseCursor.defer
+                  : SystemMouseCursors.click,
+              child: AnimatedContainer(
+                duration: Mo.fast,
+                margin: const EdgeInsets.only(right: 4),
+                height: 28,
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: Sp.md),
+                decoration: BoxDecoration(
+                  color: i == selected ? C.s4 : Colors.transparent,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: i == selected ? C.line : Colors.transparent,
+                  ),
+                ),
+                child: Text(
+                  tabs[i],
+                  style: TextStyle(
+                    color: i == selected ? kText : _muted,
+                    fontSize: Fs.sm,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        const Spacer(),
+        if (trailing != null)
+          Flexible(
+            flex: 6,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FittedBox(fit: BoxFit.scaleDown, child: trailing!),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _TextBtn extends StatefulWidget {
+  const _TextBtn({this.icon, required this.label, required this.onTap});
+  final IconData? icon;
+  final String label;
+  final VoidCallback onTap;
+  @override
+  State<_TextBtn> createState() => _TextBtnState();
+}
+
+class _TextBtnState extends State<_TextBtn> {
+  bool _h = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    cursor: SystemMouseCursors.click,
+    onEnter: (_) => setState(() => _h = true),
+    onExit: (_) => setState(() => _h = false),
+    child: GestureDetector(
+      onTap: widget.onTap,
+      child: AnimatedContainer(
+        duration: Mo.fast,
+        height: 28,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: _h ? _box : Colors.transparent,
+          borderRadius: BorderRadius.circular(R.sm),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (widget.icon != null) ...[
+              Icon(widget.icon, size: 14, color: _h ? kText : _muted),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              widget.label,
+              style: TextStyle(
+                color: _h ? kText : _muted,
+                fontSize: Fs.sm,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _Mini extends StatelessWidget {
+  const _Mini(this.icon, this.onTap);
+  final IconData icon;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) =>
+      IconBtn(icon, size: 26, iconSize: 13, onTap: onTap);
+}
+
+class _OutlineBtn extends StatefulWidget {
+  const _OutlineBtn(this.label, this.onTap, {this.icon, this.primary = false});
+  final String label;
+  final VoidCallback onTap;
+  final IconData? icon;
+  final bool primary;
+  @override
+  State<_OutlineBtn> createState() => _OutlineBtnState();
+}
+
+class _OutlineBtnState extends State<_OutlineBtn> {
+  bool _h = false;
+  bool _down = false;
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.primary;
+    final fg = p ? C.onPrimary : kText;
+    final bg = p ? (_h ? const Color(0xFFEDEDED) : C.primary) : (_h ? Color.alphaBlend(C.hover, _box) : _box);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        onTapDown: (_) => setState(() => _down = true),
+        onTapUp: (_) => setState(() => _down = false),
+        onTapCancel: () => setState(() => _down = false),
+        child: AnimatedOpacity(
+          opacity: _down ? .85 : 1,
+          duration: const Duration(milliseconds: 90),
+          child: AnimatedContainer(
+            duration: Mo.fast,
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: Sp.md),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(R.sm),
+              border: p ? null : Border.all(color: _h ? C.lineStrong : C.line),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (widget.icon != null) ...[
+                  Icon(widget.icon, size: 14, color: p ? fg : (_h ? kText : _muted)),
+                  const SizedBox(width: Sp.sm - 1),
+                ],
+                Flexible(
+                  child: Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: fg, fontSize: Fs.sm, fontWeight: FontWeight.w600, height: 1.2),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> renameCards(BuildContext context) async {
+  final s = AppState.instance;
+  final ctrl = TextEditingController(text: s.setting('homeCardsTitle', 'Tarjetas'));
+  final ok = await showSqDialog<bool>(
+    context,
+    width: 380,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Nombre de la sección', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: kText)),
+        const SizedBox(height: 12),
+        Field(controller: ctrl, autofocus: true, hint: 'Tarjetas', onSubmit: (_) => Navigator.pop(ctx, true)),
+        const SizedBox(height: 16),
+        Row(children: [
+          const Spacer(),
+          _TextBtn(label: 'Cancelar', onTap: () => Navigator.pop(ctx)),
+          const SizedBox(width: 8),
+          Btn('Guardar', primary: true, dense: true, onTap: () => Navigator.pop(ctx, true)),
+        ]),
+      ]),
+    ),
+  );
+  if (ok == true) s.setSetting('homeCardsTitle', ctrl.text.trim().isEmpty ? 'Tarjetas' : ctrl.text.trim());
+}
+
+class _Slide extends StatelessWidget {
+  const _Slide({required this.label, required this.value, required this.min, required this.max, required this.text, required this.onChanged});
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final String text;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 34,
+        child: Row(children: [
+          SizedBox(width: 70, child: Text(label, style: const TextStyle(color: _muted, fontSize: Fs.sm, fontWeight: FontWeight.w500))),
+          Expanded(
+            child: SliderTheme(
+              data: SliderThemeData(
+                trackHeight: 3,
+                activeTrackColor: Colors.white70,
+                inactiveTrackColor: Colors.white12,
+                thumbColor: Colors.white,
+                overlayShape: SliderComponentShape.noOverlay,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+              ),
+              child: Slider(value: value.clamp(min, max), min: min, max: max, onChanged: onChanged),
+            ),
+          ),
+          SizedBox(width: 58, child: Text(text, textAlign: TextAlign.end, style: const TextStyle(color: _faint, fontSize: 12))),
+        ]),
+      );
+}
+
+class _Choice extends StatelessWidget {
+  const _Choice(this.label, this.on, this.onTap);
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: AnimatedContainer(
+            duration: Mo.fast,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: on ? C.active : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: on ? C.lineStrong : _boxLine),
+            ),
+            child: Text(label, style: TextStyle(color: on ? kText : _muted, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+          ),
+        ),
+      );
+}
