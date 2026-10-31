@@ -1,0 +1,1 @@
+void logErrorsTo(String path) {}
