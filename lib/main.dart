@@ -1,0 +1,227 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'ui/settings/settings_view.dart';
+import 'ui/habits/habits_view.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:provider/provider.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+import 'app/desk/host.dart';
+import 'app/nav.dart';
+import 'app/shell.dart';
+import 'app/theme.dart';
+import 'app/wallpaper.dart';
+import 'data/app_state.dart';
+import 'data/demo.dart';
+import 'data/vault.dart';
+import 'logic/debug_log.dart';
+import 'logic/assistant.dart';
+import 'logic/calendars.dart';
+import 'ui/notes/graph_view.dart';
+import 'ui/study/study_view.dart' show StudyNav;
+import 'ui/files/files_view.dart' show FilesNav;
+import 'ui/notes/notes_view.dart';
+import 'ui/alerts.dart';
+import 'ui/canvas/canvas_view.dart' show CanvasNav;
+import 'ui/board/board_view.dart' show BoardNav;
+import 'ui/canvas/draw_board.dart';
+import 'ui/lock.dart';
+import 'ui/focus/focus_view.dart';
+
+Future<void> main([List<String> args = const []]) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('es');
+  Intl.defaultLocale = 'es';
+  final dataArg = kDebugMode ? args.where((a) => a.startsWith('--data=')).firstOrNull : null;
+  final state = await AppState.load(path: dataArg?.substring(7));
+  if (dataArg != null) logErrorsTo('${dataArg.substring(7)}/errors.log');
+  if (kDebugMode && args.contains('--demo')) seedDemo(state);
+  await Vault.instance.load();
+  for (final a in args) {
+    if (a.startsWith('--dest=')) {
+      final d = Dest.values.where((x) => x.name == a.substring(7)).firstOrNull;
+      if (d != null) Nav.instance.go(d);
+    }
+    if (a.startsWith('--sketch-scene=') && kDebugMode) {
+      final f = File(a.substring(15));
+      if (f.existsSync()) DrawBoard.debugScene = f.readAsStringSync();
+    }
+    if (a.startsWith('--sketch-tool=') && kDebugMode) DrawBoard.debugTool = a.substring(14);
+    if (a == '--sketch') {
+      final k = Vault.instance.sketches.values.firstOrNull ?? Vault.instance.newSketch();
+      CanvasNav.open = k.id;
+      Nav.instance.go(Dest.canvas);
+    }
+    if (a == '--palette' && kDebugMode) Shell.debugPalette = true;
+    if (a == '--graph-panel' && kDebugMode) NoteGraph.debugPanel = true;
+    if (a == '--boards' && kDebugMode) {
+      seedDemoNotes(Vault.instance);
+      if (Vault.instance.boards.isEmpty) seedDemoBoard(Vault.instance);
+      Nav.instance.go(Dest.board);
+    }
+    if (a == '--board' && kDebugMode) {
+      seedDemoNotes(Vault.instance);
+      final b = Vault.instance.boards.values.firstOrNull ?? seedDemoBoard(Vault.instance);
+      BoardNav.open = b.id;
+      Nav.instance.go(Dest.board);
+    }
+    if (a.startsWith('--backdrop=') && kDebugMode) state.setSetting('backdrop', a.substring(11));
+    if (a.startsWith('--layout=') && kDebugMode) state.setSetting('layout', a.substring(9));
+    if (a == '--top' && kDebugMode) state.setSetting('topPinned', true);
+    if (a == '--flat' && kDebugMode) state.setSetting('frame', 'flat');
+    if (a.startsWith('--set=') && kDebugMode) {
+      final kv = a.substring(6).split('=');
+      if (kv.length == 2) {
+        final v = kv[1];
+        state.setSetting(kv[0], v == 'true' ? true : (v == 'false' ? false : (int.tryParse(v) ?? double.tryParse(v) ?? v)));
+      }
+    }
+    if (a == '--task' && kDebugMode) {
+      final t = state.tasks.values.where((t) => t.isOpen).firstOrNull;
+      if (t != null) Nav.instance.openTask = t.id;
+    }
+    if (a.startsWith('--habit=') && kDebugMode) {
+      HabitNav.open.value = state.habits.values.where((x) => x.name == a.substring(8)).firstOrNull?.id;
+      Nav.instance.go(Dest.habits);
+    }
+    if (a == '--new-subject' && kDebugMode) {
+      StudyNav.debugNew = true;
+      Nav.instance.go(Dest.study);
+    }
+    if (a.startsWith('--settings=') && kDebugMode) {
+      SettingsView.debugSec = a.substring(11);
+      Nav.instance.go(Dest.settings);
+    }
+    if (a.startsWith('--right=') && kDebugMode) {
+      final r = a.substring(8);
+      Nav.instance.right = r == 'none' ? null : r;
+      Nav.instance.sidePanel = r != 'none';
+    }
+    if (a.startsWith('--study') && kDebugMode) {
+      seedDemoStudy(Vault.instance);
+      if (a.startsWith('--study=')) StudyNav.open = Vault.instance.subjects.values.where((x) => x.name == a.substring(8)).firstOrNull?.id;
+      Nav.instance.go(Dest.study);
+    }
+    if (a.startsWith('--subject-tab=') && kDebugMode) StudyNav.tab = a.substring(14);
+    if (a.startsWith('--file=') && kDebugMode) {
+      FilesNav.open = a.substring(7);
+      Nav.instance.go(Dest.files);
+    }
+    if (a.startsWith('--note=') && kDebugMode) {
+      seedDemoNotes(Vault.instance);
+      NoteNav.instance.openNote(Vault.instance.byTitle(a.substring(7))?.id);
+      Nav.instance.go(Dest.notes);
+    }
+    if (a == '--graph' && kDebugMode) {
+      seedDemoNotes(Vault.instance);
+      NoteNav.instance.mode = 'graph';
+      Nav.instance.go(Dest.notes);
+    }
+    if (a == '--kanban=todo' && kDebugMode) {
+      state.setView(const Sel.smart(SmartList.all), 'kanban');
+      Nav.instance.select(const Sel.smart(SmartList.all));
+    }
+    if (a == '--kanban' && kDebugMode) {
+      final l = state.lists.values.where((x) => x.sections.isNotEmpty).firstOrNull;
+      if (l != null) {
+        state.updateList(l, (x) => x.view = 'kanban');
+        Nav.instance.select(Sel.list(l.id));
+      }
+    }
+    if (a.startsWith('--list=')) {
+      final l = state.lists.values.where((x) => x.name.toLowerCase() == a.substring(7).toLowerCase()).firstOrNull;
+      if (l != null) Nav.instance.select(Sel.list(l.id));
+    }
+  }
+  FocusController.instance.restore();
+  await Wallpaper.instance.init();
+  await Wallpaper.instance.prepareWindow();
+  if (state.setting('mcpOn', false)) startMcp();
+  syncStale();
+  (DeskIslandHost.supported ? runWidget : runApp)(MultiProvider(
+    providers: [
+      ChangeNotifierProvider.value(value: state),
+      ChangeNotifierProvider.value(value: Nav.instance),
+      ChangeNotifierProvider.value(value: FocusController.instance),
+      ChangeNotifierProvider.value(value: Wallpaper.instance),
+      ChangeNotifierProvider.value(value: Vault.instance),
+      ChangeNotifierProvider.value(value: NoteNav.instance),
+    ],
+    child: DeskIslandHost.supported ? const DeskIslandViews(app: TiqoApp()) : const TiqoApp(),
+  ));
+}
+
+class TiqoApp extends StatelessWidget {
+  const TiqoApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final wp = context.watch<Wallpaper>();
+    final glass = wp.active;
+    final sys = wp.system;
+    final studio = s.setting('layout', 'studio') == 'studio';
+    final accent = wp.active && wp.useAutoAccent && wp.autoAccent != null ? wp.autoAccent! : s.accent;
+    return MaterialApp(
+      title: 'Tiqo',
+      debugShowCheckedModeBanner: false,
+      navigatorKey: Nav.instance.navigatorKey,
+      themeMode: ThemeMode.dark,
+      theme: buildTheme(Brightness.light, accent, s.style, glass: glass, sysGlass: sys),
+      darkTheme: buildTheme(Brightness.dark, accent, s.style, glass: glass, sysGlass: sys),
+      builder: (context, child) {
+        Wallpaper.instance.applyWindow(Theme.of(context).brightness == Brightness.dark);
+        return Stack(children: [
+        Positioned.fill(child: wp.active ? (wp.hasImage ? const Backdrop() : const SizedBox.expand()) : ColoredBox(color: studio ? Colors.black : Tq.of(context).chrome)),
+        if (wp.hasImage && !studio)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Colors.black.withValues(alpha: .28), Colors.black.withValues(alpha: .08), Colors.black.withValues(alpha: .35)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (child != null)
+          CallbackShortcuts(
+            bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => Nav.instance.navigatorKey.currentState?.maybePop()},
+            child: ShadTheme(
+              data: ShadThemeData(
+                brightness: Brightness.dark,
+                colorScheme: const ShadZincColorScheme.dark(
+                  background: Color(0xFF171717),
+                  card: Color(0xFF1B1B1B),
+                  popover: Color(0xFF1B1B1B),
+                  border: Color(0xFF2A2A2A),
+                  input: Color(0xFF2A2A2A),
+                  mutedForeground: Color(0xFFA3A3A3),
+                ),
+                textTheme: ShadTextTheme(family: appFont),
+              ),
+              child: MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)), child: child),
+            ),
+          ),
+      ]);
+      },
+      themeAnimationCurve: Curves.easeOutCubic,
+      themeAnimationDuration: const Duration(milliseconds: 350),
+      locale: const Locale('es'),
+      supportedLocales: const [Locale('es'), Locale('en')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: const LockGate(child: AlertLayer(child: Shell())),
+    );
+  }
+}
