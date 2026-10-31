@@ -243,3 +243,109 @@ String runTool(String name, Map<String, dynamic> a) {
   }
   return 'Herramienta desconocida: $name';
 }
+
+String _system() {
+  final now = DateTime.now();
+  return 'Eres el asistente de Tiqo, una app de productividad. Responde en castellano, corto y claro. '
+      'Hoy es ${now.toIso8601String().substring(0, 16)}.\n'
+      'Para actuar sobre la app, escribe al final una o varias líneas exactamente así:\n'
+      '<tiqo>{"tool":"add_task","args":{"text":"..."}}</tiqo>\n'
+      'Herramientas: ${toolDefs.map((t) => '${t['name']} (${t['description']})').join('; ')}.\n'
+      'Solo usa herramientas si el usuario lo pide o es claramente útil. Tareas de hoy:\n${runTool('list_tasks', {'filter': 'today'})}';
+}
+
+final _actRe = RegExp(r'<tiqo>(.*?)</tiqo>', dotAll: true);
+
+Future<(String, List<String>)> askAssistant(List<ChatMsg> history) async {
+  final s = AppState.instance;
+  final p = providerById(s.setting('aiProvider', 'anthropic'));
+  final key = s.setting<String>('aiKey:${p.id}', '');
+  final model = s.setting<String>('aiModel:${p.id}', p.model);
+  final base = s.setting<String>('aiBase:${p.id}', p.base);
+  if (p.needsKey && key.isEmpty) return ('Añade tu clave de ${p.name} en la configuración (arriba a la derecha).', <String>[]);
+  final msgs = [for (final m in history.length > 30 ? history.sublist(history.length - 30) : history) {'role': m.role, 'content': m.text}];
+  late final (int, String) r;
+  if (p.kind == 'anthropic') {
+    r = await postJson(
+      '$base/messages',
+      {
+        'x-api-key': key,
+        'anthropic-version': '2026-10-21',
+        'anthropic-beta': 'server-side-fallback-2026-07-01',
+      },
+      jsonEncode({'model': model, 'max_tokens': 16000, 'system': _system(), 'messages': msgs, 'fallbacks': 'default'}),
+    );
+  } else {
+    r = await postJson(
+      '$base/chat/completions',
+      {if (key.isNotEmpty) 'Authorization': 'Bearer $key'},
+      jsonEncode({
+        'model': model,
+        'messages': [
+          {'role': 'system', 'content': _system()},
+          ...msgs,
+        ],
+      }),
+    );
+  }
+  final (code, body) = r;
+  if (code < 200 || code >= 300) {
+    var msg = body;
+    try {
+      final j = jsonDecode(body);
+      msg = j['error']?['message'] ?? body;
+    } catch (_) {}
+    return ('Error ${code == 0 ? 'de conexión' : code}: $msg', <String>[]);
+  }
+  String text;
+  try {
+    final j = jsonDecode(body);
+    if (p.kind == 'anthropic') {
+      if (j['stop_reason'] == 'refusal') return ('El modelo ha rechazado esta petición.', <String>[]);
+      text = [for (final b in (j['content'] as List)) if (b['type'] == 'text') b['text']].join('\n');
+    } else {
+      text = j['choices'][0]['message']['content'] ?? '';
+    }
+  } catch (e) {
+    return ('Respuesta rara del proveedor: $e', <String>[]);
+  }
+  final done = <String>[];
+  for (final m in _actRe.allMatches(text)) {
+    try {
+      final a = jsonDecode(m.group(1)!.trim());
+      done.add(runTool(a['tool'], Map<String, dynamic>.from(a['args'] ?? {})));
+    } catch (_) {}
+  }
+  return (text.replaceAll(_actRe, '').trim(), done);
+}
+
+Future<Map<String, dynamic>> mcpHandle(Map<String, dynamic> m) async {
+  final id = m['id'];
+  Map<String, dynamic> ok(Object r) => {'jsonrpc': '2.0', 'id': id, 'result': r};
+  switch (m['method']) {
+    case 'initialize':
+      return ok({
+        'protocolVersion': (m['params']?['protocolVersion'] as String?) ?? '2025-06-18',
+        'capabilities': {'tools': {}},
+        'serverInfo': {'name': 'tiqo', 'version': '0.8.0'},
+      });
+    case 'ping':
+      return ok({});
+    case 'tools/list':
+      return ok({'tools': toolDefs});
+    case 'tools/call':
+      final name = m['params']?['name'] as String? ?? '';
+      final args = Map<String, dynamic>.from(m['params']?['arguments'] ?? {});
+      final out = runTool(name, args);
+      return ok({
+        'content': [
+          {'type': 'text', 'text': out},
+        ],
+        'isError': out.startsWith('Herramienta desconocida'),
+      });
+    default:
+      return {'jsonrpc': '2.0', 'id': id, 'error': {'code': -32601, 'message': 'Método no encontrado'}};
+  }
+}
+
+Future<String?> startMcp() => McpHost.start(AppState.instance.setting('mcpPort', 7341), mcpHandle);
