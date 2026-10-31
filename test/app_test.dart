@@ -1,0 +1,391 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:tiqo/app/nav.dart';
+import 'package:tiqo/app/wallpaper.dart';
+import 'package:tiqo/data/app_state.dart';
+import 'package:tiqo/data/models.dart';
+import 'package:tiqo/data/demo.dart';
+import 'package:tiqo/data/vault.dart';
+import 'package:tiqo/ui/notes/notes_view.dart';
+import 'package:tiqo/main.dart';
+import 'package:tiqo/ui/focus/focus_view.dart';
+import 'package:tiqo/ui/canvas/draw_board.dart';
+import 'package:tiqo/ui/board/board_view.dart';
+
+AppState? _state;
+
+Future<AppState> _load() async {
+  if (_state != null) return _state!;
+  await initializeDateFormatting('es');
+  Intl.defaultLocale = 'es';
+  final dir = await Directory.systemTemp.createTemp('tiqo_test');
+  _state = await AppState.load(path: dir.path);
+  await Vault.instance.load();
+  return _state!;
+}
+
+Future<AppState> _boot(WidgetTester tester, Size size) async {
+  late AppState s;
+  await tester.runAsync(() async {
+    s = await _load();
+  });
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  Nav.instance.dest = Dest.today;
+  Nav.instance.sel = const Sel.smart(SmartList.today);
+  Nav.instance.openTask = null;
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: s),
+        ChangeNotifierProvider.value(value: Nav.instance),
+        ChangeNotifierProvider.value(value: FocusController.instance),
+        ChangeNotifierProvider.value(value: Wallpaper.instance),
+        ChangeNotifierProvider.value(value: Vault.instance),
+        ChangeNotifierProvider.value(value: NoteNav.instance),
+      ],
+      child: const TiqoApp(),
+    ),
+  );
+  await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+  return s;
+}
+
+void main() {
+  testWidgets('escritorio: crear tarea con lenguaje natural y recorrer todo', (tester) async {
+    final s = await _boot(tester, const Size(1400, 900));
+    expect(find.text('Hoy'), findsWidgets);
+    await tester.enterText(find.byType(TextField).first, 'Llamar a Ana hoy a las 23:59 ~trabajo #clientes !alta');
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    final t = s.tasks.values.firstWhere((t) => t.title == 'Llamar a Ana');
+    expect(t.priority, Priority.high);
+    expect(t.tags, ['clientes']);
+    expect(s.lists[t.listId]!.name, 'Trabajo');
+    expect(find.text('Llamar a Ana'), findsWidgets);
+
+    await tester.tap(find.text('Llamar a Ana').first);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    expect(Nav.instance.openTask, t.id);
+
+    for (final d in Dest.values) {
+      Nav.instance.go(d);
+      await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+      final ex = tester.takeException();
+      if (ex is FlutterError) debugPrint(ex.toStringDeep());
+      expect(ex, isNull, reason: '$d');
+    }
+    for (final sm in SmartList.values) {
+      Nav.instance.select(Sel.smart(sm));
+      await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    }
+    final work = s.lists.values.firstWhere((l) => l.name == 'Trabajo');
+    Nav.instance.select(Sel.list(work.id));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    s.updateList(work, (l) => l.view = 'kanban');
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    expect(find.text('Por hacer'), findsWidgets);
+
+    s.complete(t);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    expect(s.tasks[t.id]!.isDone, true);
+    s.undo();
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    expect(s.tasks[t.id]!.isOpen, true);
+  });
+
+  testWidgets('móvil: todas las pantallas', (tester) async {
+    await _boot(tester, const Size(400, 860));
+    for (final d in Dest.values) {
+      Nav.instance.go(d);
+      await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+      final ex = tester.takeException();
+      if (ex is FlutterError) debugPrint(ex.toStringDeep());
+      expect(ex, isNull, reason: '$d');
+    }
+    Nav.instance.go(Dest.tasks);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    expect(find.byType(BottomSheet), findsOneWidget);
+  });
+
+  testWidgets('escritorio: vistas nuevas sin errores', (tester) async {
+    final s = await _boot(tester, const Size(1500, 950));
+    Future<void> settle(String why) async {
+      await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+      final ex = tester.takeException();
+      if (ex is FlutterError) debugPrint(ex.toStringDeep());
+      expect(ex, isNull, reason: why);
+    }
+
+    final now = DateTime.now();
+    final a = s.addTask(
+      Task(id: newId(), title: 'Bloque A', due: DateTime(now.year, now.month, now.day, 10), hasTime: true, duration: 90, createdAt: now, updatedAt: now),
+    );
+    s.addTask(
+      Task(id: newId(), title: 'Bloque B', due: DateTime(now.year, now.month, now.day, 10, 30), hasTime: true, duration: 30, createdAt: now, updatedAt: now),
+    );
+    s.addTask(
+      Task(
+        id: newId(),
+        title: 'Varios días',
+        start: DateTime(now.year, now.month, now.day),
+        due: DateTime(now.year, now.month, now.day + 4),
+        dependsOn: [a.id],
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    for (final mode in [0, 1, 2, 3, 4, 5]) {
+      s.setSetting('calMode', mode);
+      Nav.instance.go(Dest.stats);
+      await settle('salir del calendario');
+      Nav.instance.go(Dest.calendar);
+      await settle('calendario modo $mode');
+    }
+    for (final v in ['timeline', 'list']) {
+      s.setView(const Sel.smart(SmartList.all), v);
+      Nav.instance.select(const Sel.smart(SmartList.all));
+      await settle('vista $v');
+    }
+    for (final g in GroupBy.values) {
+      s.setSetting('groupBy', g.index);
+      await settle('agrupar $g');
+    }
+    s.setSetting('groupBy', 0);
+    final f = s.saveFilter(SavedFilter(id: newId(), name: 'Todo lo de hoy', when: 'today'));
+    Nav.instance.select(Sel.filter(f.id));
+    await settle('filtro');
+    Nav.instance.open(a.id);
+    await settle('detalle con extras');
+    s.addComment(a, 'Primer comentario');
+    await settle('comentario');
+    Nav.instance.go(Dest.stats);
+    await settle('estadísticas');
+  });
+
+  testWidgets('lienzo: abre markdraw y convierte un dibujo antiguo', (tester) async {
+    await _boot(tester, const Size(1400, 900));
+    final sk = Sketch(
+      id: newId(),
+      title: 'Antiguo',
+      elements: [
+        {'t': 'rect', 'c': 0xFFF4F4F6, 'w': 2.5, 'x1': 10, 'y1': 10, 'x2': 120, 'y2': 80, 's': 3},
+        {'t': 'arrow', 'c': 0xFFFF6B5B, 'w': 2.5, 'x1': 130, 'y1': 40, 'x2': 260, 'y2': 40, 's': 4},
+        {'t': 'text', 'c': 0xFFF4F4F6, 'x': 20, 'y': 100, 'v': 'Hola', 'sz': 20},
+        {
+          't': 'pen',
+          'c': 0xFFF4F4F6,
+          'w': 2.5,
+          'p': [0, 0, 10, 10, 20, 5],
+          's': 5,
+        },
+      ],
+    );
+    Vault.instance.sketches[sk.id] = sk;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: Scaffold(
+          body: DrawBoard(sketch: sk, onBack: () {}),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.takeException(), isNull);
+    expect(sk.scene, isNotNull);
+    final els = (jsonDecode(sk.scene!) as Map)['elements'] as List;
+    expect(els.map((e) => e['type']).toSet(), containsAll(['rectangle', 'arrow', 'text', 'freedraw']));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  test('repetición crea copia hecha y avanza fecha', () async {
+    final s = await _load();
+    final now = DateTime.now();
+    final t = s.addTask(
+      Task(
+        id: newId(),
+        title: 'Regar',
+        due: DateTime(now.year, now.month, now.day),
+        recurrence: const Recurrence(freq: RepeatFreq.daily),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    s.complete(t);
+    expect(t.isOpen, true);
+    expect(t.due, DateTime(now.year, now.month, now.day + 1));
+    expect(s.tasks.values.where((x) => x.title == 'Regar' && x.isDone).length, 1);
+  });
+
+  test('tablero por estado: por hacer, en curso, hecho y vuelta', () async {
+    final s = await _load();
+    final now = DateTime.now();
+    final t = s.addTask(Task(id: newId(), title: 'Pintar', createdAt: now, updatedAt: now));
+    expect(t.stage, 0);
+    s.setStage(t, 1);
+    expect((t.stage, t.isOpen), (1, true));
+    s.setStage(t, 2);
+    expect((t.stage, t.isDone), (2, true));
+    s.setStage(t, 1);
+    expect((t.stage, t.isOpen, t.completedAt), (1, true, null));
+    s.setStage(t, 0);
+    expect((t.stage, t.started), (0, false));
+    expect(Task.fromJson(jsonDecode(jsonEncode((t..started = true).toJson())) as Map).started, true);
+  });
+
+  testWidgets('grafo: ajustes, filtros, grupos, local y animación', (tester) async {
+    final s = await _boot(tester, const Size(1400, 900));
+    Future<void> settle() => tester.pumpAndSettle(const Duration(milliseconds: 16), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 30));
+    seedDemoNotes(Vault.instance);
+    NoteNav.instance.mode = 'graph';
+    Nav.instance.go(Dest.notes);
+    await settle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('Ajustes del grafo'));
+    await settle();
+    expect(find.text('Filtros'), findsOneWidget);
+    await tester.tap(find.text('Etiquetas').last);
+    await settle();
+    expect(s.setting<String?>('graph', null), contains('"tags":true'));
+    for (final t in ['Grupos', 'Visualización', 'Fuerzas']) {
+      await tester.tap(find.text(t));
+      await settle();
+    }
+    await tester.tap(find.text('Nuevo grupo'));
+    await settle();
+    await tester.enterText(find.widgetWithText(TextFormField, '').last, 'tag:#tema');
+    await settle();
+    expect(s.setting<String?>('graph', null), contains('tag:#tema'));
+    await tester.ensureVisible(find.text('Animar'));
+    await tester.tap(find.text('Animar'));
+    await settle();
+    NoteNav.instance.lastNote = Vault.instance.byTitle('Física')!.id;
+    await tester.ensureVisible(find.text('Grafo local de la nota abierta'));
+    await tester.tap(find.text('Grafo local de la nota abierta'));
+    await settle();
+    expect(find.textContaining('Grafo local · profundidad 1'), findsOneWidget);
+    await tester.tap(find.byTooltip('Restaurar ajustes'));
+    await settle();
+    expect(s.setting<String?>('graph', null), contains('"local":false'));
+    expect(tester.takeException(), isNull);
+    NoteNav.instance.mode = 'split';
+  });
+
+  testWidgets('estudios, lienzo, matriz y archivos: rediseño sin errores', (tester) async {
+    final s = await _boot(tester, const Size(1500, 950));
+    Future<void> settle(String why) async {
+      await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+      final ex = tester.takeException();
+      if (ex is FlutterError) debugPrint(ex.toStringDeep());
+      expect(ex, isNull, reason: why);
+    }
+
+    final v = Vault.instance;
+    final sub = v.newSubject('Física', color: 0xFF6C8CFF, icon: 'physics')
+      ..teacher = 'Prof. Ruiz'
+      ..room = 'Aula 2.1'
+      ..goal = 7
+      ..about = 'Mecánica y ondas';
+    sub.slots.add(StudySlot(1, 540, 600));
+    sub.topics.addAll([Topic(id: v.newId(), name: 'Cinemática', status: 2, last: DateTime.now().subtract(const Duration(days: 9))), Topic(id: v.newId(), name: 'Dinámica')]);
+    sub.exams.add(Exam(id: v.newId(), title: 'Parcial 1', date: DateTime.now().add(const Duration(days: 5)), kind: 'Parcial', weight: 40));
+    sub.exams.add(Exam(id: v.newId(), title: 'Final', date: DateTime.now().add(const Duration(days: 40)), kind: 'Final', weight: 60));
+    sub.items.add(StudyItem(id: v.newId(), kind: 'link', title: 'campus', ref: 'https://example.org', topicId: sub.topics.first.id));
+    v.saveSubject(sub);
+    v.newSubject('Historia').layout = 'compact';
+    Nav.instance.go(Dest.study);
+    await settle('estudios: vista general');
+    s.setSetting('studyGrid', false);
+    await settle('estudios: lista');
+    s.setSetting('studyGrid', true);
+    await settle('estudios: tarjetas');
+    await tester.tap(find.text('Física').first);
+    await settle('asignatura: resumen');
+    for (final t in ['Temas', 'Materiales', 'Evaluación', 'Tareas', 'Estudiar con IA', 'Tiempo', 'Resumen']) {
+      await tester.tap(find.text(t).hitTestable().first);
+      await settle('asignatura: $t');
+    }
+    await tester.tap(find.text('Temas').hitTestable().first);
+    await settle('temas');
+    await tester.tap(find.text('Cinemática').hitTestable().first);
+    await settle('tema desplegado');
+    expect(find.text('campus'), findsOneWidget);
+
+    Nav.instance.go(Dest.canvas);
+    await settle('lienzo vacío o galería');
+    final sk = v.newSketch(folder: 'Clase');
+    v.newSketch().pinned = true;
+    await settle('galería con carpetas');
+    s.setSetting('canvasGrid', false);
+    await settle('galería en lista');
+    s.setSetting('canvasGrid', true);
+    v.deleteSketch(sk);
+
+    s.addTask(Task(id: newId(), title: 'Urgente de verdad', due: DateTime.now(), priority: Priority.high, createdAt: DateTime.now(), updatedAt: DateTime.now()));
+    Nav.instance.go(Dest.matrix);
+    await settle('matriz');
+
+    Nav.instance.go(Dest.files);
+    await settle('archivos');
+  });
+
+  testWidgets('canvas: abre un tablero, pinta tarjetas y deshace', (tester) async {
+    await _boot(tester, const Size(1400, 900));
+    final v = Vault.instance;
+    seedDemoNotes(v);
+    final b = seedDemoBoard(v);
+    BoardNav.open = b.id;
+    Nav.instance.go(Dest.board);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Temas'), findsOneWidget);
+    expect(find.text('antes de'), findsOneWidget);
+    final before = b.nodes.length;
+    final surface = tester.getRect(find.byType(BoardEditor));
+    await tester.tapAt(surface.bottomLeft + const Offset(60, -160));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(surface.bottomLeft + const Offset(60, -160));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tapAt(surface.topRight + const Offset(-60, 120));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    expect(b.nodes.length, before + 1);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    expect(b.nodes.length, before);
+    final edges = b.edges.length;
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(find.text('Objetivo')));
+    await mouse.moveTo(tester.getCenter(find.text('Objetivo')));
+    await tester.pump();
+    final handles = find.byWidgetPredicate((w) => w is Container && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).shape == BoxShape.circle && (w.decoration as BoxDecoration).border != null && w.constraints?.maxWidth == 10);
+    expect(handles, findsNWidgets(4));
+    final from = tester.getCenter(handles.at(1)); // derecha
+    final to = tester.getCenter(find.text('Regla de la cadena con raíces'));
+    final drag = await tester.startGesture(from, kind: PointerDeviceKind.mouse);
+    for (var i = 1; i <= 12; i++) {
+      await drag.moveTo(Offset.lerp(from, to, i / 12)!);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await drag.up();
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    expect(tester.takeException(), isNull);
+    expect(b.edges.length, edges + 1);
+    await mouse.removePointer();
+    Nav.instance.go(Dest.today);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+  });
+}
