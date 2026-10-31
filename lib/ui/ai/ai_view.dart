@@ -331,3 +331,207 @@ class _AiViewState extends State<AiView> {
     ]));
   }
 }
+
+class _Config extends StatefulWidget {
+  const _Config();
+  @override
+  State<_Config> createState() => _ConfigState();
+}
+
+class _ConfigState extends State<_Config> {
+  String? _mcpError;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final p = providerById(s.setting('aiProvider', 'anthropic'));
+    Widget label(String t) => Padding(
+          padding: const EdgeInsets.fromLTRB(2, Sp.lg + 2, 0, Sp.sm),
+          child: Text(t, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+        );
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xs, Sp.lg, Sp.lg),
+      child: ListView(children: [
+        label('Cuentas'),
+        for (final a in aiAccounts(s))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Hover(
+              onTap: () => useAiAccount(s, a),
+              on: activeAiAccount(s) == a.name,
+              r: R.sm,
+              padding: const EdgeInsets.only(left: Sp.md, right: 2),
+              builder: (h) => SizedBox(
+                height: 36,
+                child: Row(children: [
+                  Icon(activeAiAccount(s) == a.name ? Ic.check : Ic.sparkle, size: 14, color: activeAiAccount(s) == a.name ? C.text : C.faint),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text))),
+                  Text(providerById(a.provider).name, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                  IconBtn(Ic.trash2, tip: 'Quitar cuenta', size: 28, iconSize: 13, onTap: () => saveAiAccounts(s, aiAccounts(s)..removeWhere((x) => x.name == a.name))),
+                ]),
+              ),
+            ),
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Btn('Guardar esta configuración', icon: Ic.plus, dense: true, onTap: () async {
+            final name = await _askName(context, '${p.name} ${aiAccounts(s).length + 1}');
+            if (name == null || name.isEmpty) return;
+            saveAiAccounts(s, [...aiAccounts(s)..removeWhere((x) => x.name == name), currentAiAccount(s, name)]);
+            s.setSetting('aiAccount', name);
+          }),
+        ),
+        label('Proveedor'),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final x in providers) Pill(label: x.name, selected: x.id == p.id, onTap: () => s.setSetting('aiProvider', x.id)),
+        ]),
+        if (p.needsKey || p.id == 'custom') ...[
+          label('Clave de API'),
+          Field(
+            key: ValueKey('k${p.id}'),
+            controller: TextEditingController(text: s.setting<String>('aiKey:${p.id}', '')),
+            hint: 'Se guarda solo en este equipo',
+            icon: Ic.lock,
+            obscure: true,
+            mono: true,
+            onChanged: (t) => s.setSetting('aiKey:${p.id}', t.trim()),
+          ),
+        ],
+        label('Modelo'),
+        Field(
+          key: ValueKey('m${p.id}'),
+          controller: TextEditingController(text: s.setting<String>('aiModel:${p.id}', p.model)),
+          mono: true,
+          icon: Ic.sparkle,
+          onChanged: (t) => s.setSetting('aiModel:${p.id}', t.trim()),
+        ),
+        label('Dirección'),
+        Field(
+          key: ValueKey('b${p.id}'),
+          controller: TextEditingController(text: s.setting<String>('aiBase:${p.id}', p.base)),
+          mono: true,
+          icon: Ic.link,
+          onChanged: (t) => s.setSetting('aiBase:${p.id}', t.trim()),
+        ),
+        const SizedBox(height: Sp.sm),
+        const Text('El asistente puede crear y completar tareas, leer y crear notas y ver tus estudios.', style: TextStyle(color: C.faint, fontSize: Fs.xs, height: 1.45)),
+        label('Servidor MCP'),
+        Text(
+          netSupported
+              ? 'Deja que otras herramientas (Claude, Cursor…) lean y creen tareas en Tiqo. Solo escucha en este equipo.'
+              : 'Disponible en la app de escritorio.',
+          style: const TextStyle(color: C.faint, fontSize: Fs.xs, height: 1.45),
+        ),
+        const SizedBox(height: Sp.md),
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: McpHost.running ? C.green : C.ghost, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: Sp.sm + 2),
+          Expanded(
+            child: Text(McpHost.running ? 'Activo en el puerto ${McpHost.port}' : 'Apagado',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text)),
+          ),
+          Btn(McpHost.running ? 'Parar' : 'Encender', dense: true, primary: !McpHost.running, onTap: !netSupported
+              ? null
+              : () async {
+                  if (McpHost.running) {
+                    await McpHost.stop();
+                    s.setSetting('mcpOn', false);
+                  } else {
+                    _mcpError = await startMcp();
+                    s.setSetting('mcpOn', _mcpError == null);
+                  }
+                  if (mounted) setState(() {});
+                }),
+        ]),
+        if (_mcpError != null) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: Text(_mcpError!, style: const TextStyle(color: C.red, fontSize: Fs.xs))),
+        if (McpHost.running) ...[
+          const SizedBox(height: Sp.md),
+          Hover(
+            onTap: () {
+              Clipboard.setData(ClipboardData(text: '{"mcpServers": {"tiqo": {"type": "http", "url": "http://127.0.0.1:${McpHost.port}/mcp"}}}'));
+              toast(context, 'Configuración copiada');
+            },
+            r: R.sm,
+            color: C.s4,
+            padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm + 2),
+            builder: (h) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              Expanded(
+                child: Text('http://127.0.0.1:${McpHost.port}/mcp', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: C.text2)),
+              ),
+              const SizedBox(width: Sp.sm),
+              Icon(Ic.copy, size: 15, color: h ? C.text : C.faint),
+            ]),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+class _Answer extends StatelessWidget {
+  const _Answer({required this.text, required this.onConfig});
+  final String text;
+  final VoidCallback onConfig;
+
+  @override
+  Widget build(BuildContext context) {
+    final noKey = text.startsWith('Añade tu clave');
+    final error = noKey || text.startsWith('Error ') || text.startsWith('Respuesta rara');
+    return Padding(
+      padding: const EdgeInsets.only(top: Sp.md, bottom: Sp.sm),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [
+          Icon(Ic.sparkle, size: 14, color: C.text2),
+          SizedBox(width: 6),
+          Text('Tiqo', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2)),
+        ]),
+        const SizedBox(height: Sp.sm),
+        if (!error)
+          MarkdownBody(data: text, selectable: true, styleSheet: mdStyle(context))
+        else
+          Container(
+            padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.md),
+            decoration: sqBox(color: C.s4, r: R.md, border: C.line),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              Icon(noKey ? Ic.lock : Ic.triangleAlert, size: 16, color: noKey ? C.text2 : C.red),
+              const SizedBox(width: Sp.md - 2),
+              Expanded(
+                child: Text(noKey ? 'Falta tu clave para usar el asistente.' : text,
+                    style: const TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w500, height: 1.4)),
+              ),
+              if (noKey) ...[const SizedBox(width: Sp.sm), Btn('Añadir clave', dense: true, primary: true, onTap: onConfig)],
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
+Future<String?> _askName(BuildContext context, String initial) {
+  final ctrl = TextEditingController(text: initial);
+  return showSqDialog<String>(
+    context,
+    width: 380,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.all(Sp.lg + 2),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Nombre de la cuenta', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
+        const SizedBox(height: Sp.xs),
+        const Text('Por ejemplo «Trabajo» o «Personal». Guarda proveedor, clave y modelo.', style: TextStyle(fontSize: Fs.xs, color: C.faint)),
+        const SizedBox(height: Sp.md),
+        Field(controller: ctrl, autofocus: true, onSubmit: (v) => Navigator.pop(ctx, v.trim())),
+        const SizedBox(height: Sp.lg),
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          Btn('Cancelar', dense: true, onTap: () => Navigator.pop(ctx)),
+          const SizedBox(width: Sp.sm),
+          Btn('Guardar', dense: true, primary: true, onTap: () => Navigator.pop(ctx, ctrl.text.trim())),
+        ]),
+      ]),
+    ),
+  );
+}
