@@ -210,6 +210,7 @@ class Task {
     this.habitId,
     this.template = false,
     this.started = false,
+    this.milestone = false,
   })  : tags = tags ?? [],
         checklist = checklist ?? [],
         dependsOn = dependsOn ?? [],
@@ -255,6 +256,8 @@ class Task {
   bool template;
 
   bool started;
+
+  bool milestone;
 
   DateTime? get begin => start ?? due;
 
@@ -306,6 +309,7 @@ class Task {
         'habitId': habitId,
         'template': template,
         'started': started,
+        if (milestone) 'milestone': true,
       };
 
   factory Task.fromJson(Map j) => Task(
@@ -342,6 +346,7 @@ class Task {
         habitId: j['habitId'] as String?,
         template: j['template'] == true,
         started: j['started'] == true,
+        milestone: j['milestone'] == true,
       );
 
   Task copy() => Task.fromJson(toJson());
