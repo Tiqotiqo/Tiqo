@@ -142,7 +142,7 @@ class _TasksViewState extends State<TasksView> {
             child: kanban
                 ? Board(sel: sel, filter: _keep)
                 : timeline
-                    ? TimelineView(tasks: all.where((t) => !t.inTrash).toList())
+                    ? TimelineView(tasks: all.where((t) => !t.inTrash).toList(), sections: list?.sections ?? const [])
                     : _buildList(context, s, sel, all, tq, nav),
           ),
         ),

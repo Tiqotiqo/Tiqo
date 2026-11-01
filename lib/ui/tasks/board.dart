@@ -118,7 +118,7 @@ class TasksHeader extends StatelessWidget {
           child: Row(children: [
           tab('Lista', Ic.list, view == 'list', () => s.setView(sel, 'list')),
           tab('Tablero', Ic.columns3, view == 'kanban', () => s.setView(sel, 'kanban')),
-          tab('Línea de tiempo', Ic.timeline, view == 'timeline', () => s.setView(sel, 'timeline')),
+          tab('Cronograma', Ic.timeline, view == 'timeline', () => s.setView(sel, 'timeline')),
           if (list != null)
             _Tab(label: 'Sección', icon: Ic.plus, on: false, faint: true, onTap: () => addSectionDialog(context, list)),
         ]),
