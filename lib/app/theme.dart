@@ -318,6 +318,9 @@ ThemeData buildTheme(Brightness b, Color accent, AppStyle style, {bool glass = f
     popupMenuTheme: PopupMenuThemeData(
       color: C.s5,
       elevation: 0,
+      menuPadding: const EdgeInsets.all(Sp.xs),
+      labelTextStyle: WidgetStatePropertyAll(TextStyle(color: C.text2, fontSize: Fs.sm, fontFamily: appFont, fontWeight: FontWeight.w500)),
+      textStyle: TextStyle(color: C.text2, fontSize: Fs.sm, fontFamily: appFont, fontWeight: FontWeight.w500),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm + 2), side: const BorderSide(color: C.line)),
     ),
     snackBarTheme: SnackBarThemeData(
