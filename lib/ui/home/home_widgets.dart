@@ -413,7 +413,10 @@ class _AgendaRowState extends State<_AgendaRow> {
   Widget build(BuildContext context) {
     final t = widget.t;
     final late = t.isOpen && (dateOnly(t.due!).isBefore(widget.today) || t.isOverdue(DateTime.now()));
-    final when = dateOnly(t.due!).isBefore(widget.today) ? fmtDay(t.due!, DateTime.now()) : (t.hasTime ? fmtTime(t.due!) : '');
+    final ago = widget.today.difference(dateOnly(t.due!)).inHours ~/ 24;
+    final when = dateOnly(t.due!).isBefore(widget.today)
+        ? (ago <= 1 ? 'Ayer' : DateFormat('d MMM', 'es').format(t.due!).replaceAll('.', ''))
+        : (t.hasTime ? fmtTime(t.due!) : '');
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _h = true),
@@ -435,6 +438,7 @@ class _AgendaRowState extends State<_AgendaRow> {
                   softWrap: false,
                   style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: late ? C.red : _faint)),
             ),
+            const SizedBox(width: 6),
             Expanded(
               child: Text(t.title,
                   maxLines: 1,
