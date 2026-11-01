@@ -1,44 +1,104 @@
+import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:provider/provider.dart';
 
 import '../../app/icons.dart';
-import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
+import '../kit.dart';
 import '../tasks/task_detail.dart';
 
 class TimelineView extends StatefulWidget {
-  const TimelineView({super.key, required this.tasks});
+  const TimelineView({super.key, required this.tasks, this.sections = const []});
   final List<Task> tasks;
+
+  final List<Section> sections;
 
   @override
   State<TimelineView> createState() => _TimelineViewState();
 }
 
-const _rowH = 38.0;
-const _headH = 46.0;
-const _leftW = 230.0;
+const _rowH = 32.0;
+const _headH = 52.0;
+const _barH = 22.0;
+const _labels = {'move': 'Mover en el cronograma', 'start': 'Cambiar inicio', 'end': 'Cambiar fin', 'link': 'Unir tareas'};
 
-class _TimelineViewState extends State<TimelineView> {
+const _zooms = {'day': 40.0, 'week': 16.0, 'month': 5.0};
+
+enum _Kind { group, task }
+
+class _Row {
+  _Row.group(this.key, this.label, this.color, this.count) : kind = _Kind.group, task = null;
+  _Row.task(this.task, this.key, this.color) : kind = _Kind.task, label = '', count = 0;
+  final _Kind kind;
+  final Task? task;
+  final String key;
+  final String label;
+  final Color color;
+  final int count;
+}
+
+class _TimelineViewState extends State<TimelineView> with TickerProviderStateMixin {
   final _h = ScrollController();
   final _head = ScrollController();
-  double _dw = 40;
+  final _v = ScrollController();
+  final _left = ScrollController();
+  final Set<String> _collapsed = {};
+  late final AnimationController _zoomAnim = AnimationController(vsync: this, duration: const Duration(milliseconds: 360));
+  late final AnimationController _settle = AnimationController(vsync: this, duration: const Duration(milliseconds: 120));
+  double _zoomFrom = _zooms['week']!;
+  double _zoomTo = _zooms['week']!;
+  DateTime? _anchor;
+  double _anchorX = 0;
   bool _jumped = false;
+
+  String? _dragId;
+  String _dragMode = 'move';
+  double _dragPx = 0;
+  double _settleFrom = 0, _settleTo = 0;
+
+  String? _linkFrom;
+  Offset? _linkAt;
+
+  int _hoverRow = -1;
+  double? _hoverX;
+  String? _hoverBar;
+  String? _message;
+  bool _messageBad = false;
+  int _made = 0;
 
   @override
   void initState() {
     super.initState();
+    final z = _zooms[AppState.instance.setting('timelineZoom', 'week')] ?? _zooms['week']!;
+    _zoomFrom = _zoomTo = z;
     _h.addListener(() {
       if (_head.hasClients && _head.offset != _h.offset) _head.jumpTo(_h.offset);
     });
+    _v.addListener(() {
+      if (_left.hasClients && _left.offset != _v.offset) _left.jumpTo(_v.offset);
+    });
+    _left.addListener(() {
+      if (_v.hasClients && _v.offset != _left.offset) _v.jumpTo(_left.offset);
+    });
+    _zoomAnim.addListener(_keepAnchor);
+    _settle.addListener(() => setState(() => _dragPx = lerpDouble(_settleFrom, _settleTo, Curves.easeOut.transform(_settle.value))!));
   }
 
   @override
   void dispose() {
     _h.dispose();
     _head.dispose();
+    _v.dispose();
+    _left.dispose();
+    _zoomAnim.dispose();
+    _settle.dispose();
     super.dispose();
   }
 
