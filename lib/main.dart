@@ -132,6 +132,11 @@ Future<void> main([List<String> args = const []]) async {
         Nav.instance.select(Sel.list(l.id));
       }
     }
+    if (a == '--timeline' && kDebugMode) {
+      seedDemoProject(state);
+      final l = state.lists.values.where((x) => x.name == 'Lanzamiento de la app').firstOrNull;
+      if (l != null) Nav.instance.select(Sel.list(l.id));
+    }
     if (a.startsWith('--list=')) {
       final l = state.lists.values.where((x) => x.name.toLowerCase() == a.substring(7).toLowerCase()).firstOrNull;
       if (l != null) Nav.instance.select(Sel.list(l.id));
