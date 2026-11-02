@@ -12,6 +12,7 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../logic/stats.dart';
 import '../common.dart';
+import '../glyph.dart';
 import '../kit.dart';
 
 const _weekdays = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
@@ -37,7 +38,7 @@ class _StatsViewState extends State<StatsView> {
     final s = context.watch<AppState>();
     final tq = Tq.of(context);
     final st = Stats(s, _days);
-    final labels = _days <= 7 ? [for (var i = 0; i < _days; i++) weekdayShort[st.from.add(Duration(days: i)).weekday - 1]] : null;
+    final labels = _days <= 7 ? [for (var i = 0; i < _days; i++) weekdayShort[addDays(st.from, i).weekday - 1]] : null;
     final prioNames = ['Sin prioridad', 'Baja', 'Media', 'Alta'];
     final onTime = st.done.isEmpty ? null : (st.onTime / st.done.length * 100).round();
 
@@ -122,7 +123,19 @@ class _StatsViewState extends State<StatsView> {
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             _Head('Focus por día', trailing: _hm(st.focusTotal)),
                             const SizedBox(height: Sp.lg),
-                            _Bars(values: st.focusPerDay, color: C.amber, labels: labels, highlight: _days - 1, unit: ' min', height: 132),
+                            if (st.focusTotal == 0)
+                              SizedBox(
+                                height: 132,
+                                child: Center(
+                                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                    const Text('Sin sesiones en este periodo', style: TextStyle(color: C.faint, fontSize: Fs.sm)),
+                                    const SizedBox(height: Sp.md),
+                                    Btn('Empezar una sesión', icon: IcF.play, dense: true, onTap: () => Nav.instance.go(Dest.focus)),
+                                  ]),
+                                ),
+                              )
+                            else
+                              _Bars(values: st.focusPerDay, color: C.amber, labels: labels, highlight: _days - 1, unit: ' min', height: 132),
                           ]),
                         ),
                         _Card(
@@ -146,6 +159,92 @@ class _StatsViewState extends State<StatsView> {
                         ),
                         const SizedBox(height: Sp.md),
                       ],
+
+                      two(
+                        _Card(
+                          child: Builder(builder: (context) {
+                            final today = st.today;
+                            final monday = addDays(today, -(today.weekday - 1));
+                            final made = List.filled(12, 0.0), done = List.filled(12, 0.0);
+                            int wk(DateTime d) => 11 - ((dateOnly(monday).difference(dateOnly(addDays(d, -(d.weekday - 1)))).inHours / 24 / 7).round());
+                            for (final t in s.tasks.values) {
+                              if (t.isNote) continue;
+                              final a = wk(t.createdAt);
+                              if (a >= 0 && a < 12) made[a]++;
+                              if (t.isDone && t.completedAt != null) {
+                                final b = wk(t.completedAt!);
+                                if (b >= 0 && b < 12) done[b]++;
+                              }
+                            }
+                            final totalDone = done.fold<double>(0, (a, b) => a + b), totalMade = made.fold<double>(0, (a, b) => a + b);
+                            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              _Head('Últimas 12 semanas',
+                                  sub: totalMade == 0 && totalDone == 0
+                                      ? 'Aún no hay movimiento.'
+                                      : (totalDone >= totalMade ? 'Completas más de lo que apuntas: tu lista se vacía.' : 'Apuntas más de lo que completas: tu lista crece.')),
+                              const SizedBox(height: Sp.lg),
+                              SizedBox(height: 150, child: _Line(a: done, b: made, color: C.text2)),
+                              const SizedBox(height: Sp.md),
+                              Row(children: [
+                                _Legend(color: C.text2, label: 'Hechas ${totalDone.round()}'),
+                                const SizedBox(width: Sp.lg),
+                                _Legend(color: C.faint, label: 'Creadas ${totalMade.round()}', dashed: true),
+                              ]),
+                            ]);
+                          }),
+                        ),
+                        _Card(
+                          child: Builder(builder: (context) {
+                            final hs = s.activeHabits;
+                            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                              _Head('Hábitos', trailing: hs.isEmpty ? null : '${(st.habitRate * 100).round()} %'),
+                              const SizedBox(height: Sp.md),
+                              if (hs.isEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: Sp.xl),
+                                  child: Column(children: [
+                                    const Text('Sin hábitos todavía', style: TextStyle(color: C.faint, fontSize: Fs.sm)),
+                                    const SizedBox(height: Sp.md),
+                                    Btn('Crear hábito', icon: Ic.plus, dense: true, onTap: () => Nav.instance.go(Dest.habits)),
+                                  ]),
+                                )
+                              else
+                                for (final h in hs.take(7))
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: Sp.md),
+                                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                      Row(children: [
+                                        Glyph(h.emoji, size: 13, color: h.colorValue),
+                                        const SizedBox(width: Sp.sm),
+                                        Expanded(child: Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
+                                        if (h.currentStreak(st.today) > 1) ...[
+                                          const Icon(IcF.flame, size: 12, color: C.amber),
+                                          const SizedBox(width: 3),
+                                          Text('${h.currentStreak(st.today)}', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: _tab)),
+                                          const SizedBox(width: Sp.md),
+                                        ],
+                                        Text('${(h.rate(st.today, days: _days) * 100).round()} %', style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w600, fontFeatures: _tab)),
+                                      ]),
+                                      const SizedBox(height: 5),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(3),
+                                        child: SizedBox(
+                                          height: 5,
+                                          child: Stack(children: [
+                                            const Positioned.fill(child: ColoredBox(color: Color(0x12FFFFFF))),
+                                            FractionallySizedBox(widthFactor: h.rate(st.today, days: _days).clamp(0, 1), child: ColoredBox(color: h.colorValue)),
+                                          ]),
+                                        ),
+                                      ),
+                                    ]),
+                                  ),
+                            ]);
+                          }),
+                        ),
+                        fa: 3,
+                        fb: 2,
+                      ),
+                      const SizedBox(height: Sp.md),
 
                       _Card(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -202,7 +301,7 @@ class _StatsViewState extends State<StatsView> {
                           Row(children: [
                             const Expanded(child: _Label('Lo hecho')),
                             Btn('Copiar resumen', icon: Ic.copy, dense: true, ghost: true, onTap: () {
-                              Clipboard.setData(ClipboardData(text: s.summary(st.from, st.today.add(const Duration(days: 1)))));
+                              Clipboard.setData(ClipboardData(text: s.summary(st.from, addDays(st.today, 1))));
                               toast(context, 'Resumen copiado');
                             }),
                           ]),
@@ -238,6 +337,100 @@ class _StatsViewState extends State<StatsView> {
       ),
     ]);
   }
+}
+
+class _Line extends StatelessWidget {
+  const _Line({required this.a, required this.b, required this.color});
+  final List<double> a, b;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 700),
+        curve: Mo.settle,
+        builder: (_, t, _) => CustomPaint(size: Size.infinite, painter: _LinePainter(a, b, color, t)),
+      );
+}
+
+class _LinePainter extends CustomPainter {
+  _LinePainter(this.a, this.b, this.color, this.t);
+  final List<double> a, b;
+  final Color color;
+  final double t;
+
+  Path _smooth(List<Offset> p) {
+    final path = Path()..moveTo(p.first.dx, p.first.dy);
+    for (var i = 0; i < p.length - 1; i++) {
+      final c = (p[i].dx + p[i + 1].dx) / 2;
+      path.cubicTo(c, p[i].dy, c, p[i + 1].dy, p[i + 1].dx, p[i + 1].dy);
+    }
+    return path;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final top = [...a, ...b, 1.0].reduce(max);
+    const pad = 16.0;
+    final h = size.height - pad;
+    List<Offset> pts(List<double> v) => [for (var i = 0; i < v.length; i++) Offset(i / (v.length - 1) * size.width, h - h * (v[i] / top) * t + 4)];
+    final grid = Paint()..color = const Color(0x0DFFFFFF);
+    for (var i = 1; i <= 3; i++) {
+      canvas.drawLine(Offset(0, h * i / 3 + 4), Offset(size.width, h * i / 3 + 4), grid);
+    }
+    final pa = pts(a), pb = pts(b);
+    final dash = Paint()
+      ..color = C.faint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+    for (final m in _smooth(pb).computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 7) {
+        canvas.drawPath(m.extractPath(d, d + 3.5), dash);
+      }
+    }
+    final line = _smooth(pa);
+    final area = Path.from(line)
+      ..lineTo(size.width, h + 4)
+      ..lineTo(0, h + 4)
+      ..close();
+    canvas.drawPath(
+        area,
+        Paint()
+          ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color.withValues(alpha: .22), color.withValues(alpha: 0)])
+              .createShader(Offset.zero & size));
+    canvas.drawPath(
+        line,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeCap = StrokeCap.round);
+    canvas.drawCircle(pa.last, 4, Paint()..color = color);
+    canvas.drawCircle(pa.last, 7, Paint()..color = color.withValues(alpha: .18));
+  }
+
+  @override
+  bool shouldRepaint(_LinePainter o) => o.t != t || o.a != a || o.b != b;
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend({required this.color, required this.label, this.dashed = false});
+  final Color color;
+  final String label;
+  final bool dashed;
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(
+          width: 16,
+          height: 2,
+          child: dashed
+              ? Row(children: [for (var i = 0; i < 3; i++) ...[if (i > 0) const SizedBox(width: 2), Container(width: 4, height: 2, color: color)]])
+              : ColoredBox(color: color),
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+      ]);
 }
 
 class _Card extends StatelessWidget {
@@ -489,7 +682,7 @@ class _YearHeat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final peak = data.values.fold<int>(1, max);
-    final start = today.subtract(Duration(days: 52 * 7 + today.weekday - 1));
+    final start = addDays(today, -(52 * 7 + today.weekday - 1));
     Color shade(int n) => n == 0 ? empty : color.withValues(alpha: .25 + .75 * n / peak);
     return LayoutBuilder(builder: (context, c) {
       final cell = ((c.maxWidth - 53 * 3) / 53).clamp(6.0, 18.0);
@@ -504,10 +697,10 @@ class _YearHeat extends StatelessWidget {
               width: col * 53,
               child: Stack(children: [
                 for (var w = 0; w < 53; w++)
-                  if (start.add(Duration(days: w * 7)).day <= 7)
+                  if (addDays(start, w * 7).day <= 7)
                     Positioned(
                       left: w * col,
-                      child: Text(DateFormat('MMM', 'es').format(start.add(Duration(days: w * 7))).replaceAll('.', ''),
+                      child: Text(DateFormat('MMM', 'es').format(addDays(start, w * 7)).replaceAll('.', ''),
                           style: const TextStyle(fontSize: 11, color: C.faint)),
                     ),
               ]),
@@ -517,7 +710,7 @@ class _YearHeat extends StatelessWidget {
                 Column(children: [
                   for (var d = 0; d < 7; d++)
                     Builder(builder: (_) {
-                      final day = start.add(Duration(days: w * 7 + d));
+                      final day = addDays(start, w * 7 + d);
                       if (day.isAfter(today)) return SizedBox(width: col, height: col);
                       final n = data[day] ?? 0;
                       return Tooltip(
