@@ -34,7 +34,7 @@ class MatrixView extends StatelessWidget {
   static int get _minPrio => AppState.instance.setting('mxImportant', 2);
   static List<String> get _lists => [for (final v in AppState.instance.setting<List>('mxLists', const [])) v as String];
 
-  static bool urgent(Task t, DateTime today) => t.due != null && !dateOnly(t.due!).isAfter(today.add(Duration(days: _days)));
+  static bool urgent(Task t, DateTime today) => t.due != null && !dateOnly(t.due!).isAfter(addDays(today, _days));
   static bool important(Task t) => t.priority.index >= _minPrio;
 
   @override
@@ -114,7 +114,7 @@ class _QuadCardState extends State<_QuadCard> {
     if (q.imp && !MatrixView.important(t)) t.priority = Priority.values[minP.clamp(1, 3)];
     if (!q.imp && MatrixView.important(t)) t.priority = Priority.values[(minP - 1).clamp(0, 3)];
     if (q.urg && !MatrixView.urgent(t, today)) t.due = today;
-    if (!q.urg && MatrixView.urgent(t, today)) t.due = today.add(Duration(days: MatrixView._days + 6));
+    if (!q.urg && MatrixView.urgent(t, today)) t.due = addDays(today, MatrixView._days + 6);
   }
 
   void _add(String text) {
