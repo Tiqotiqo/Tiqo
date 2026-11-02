@@ -8,6 +8,7 @@ import '../../data/models.dart';
 import '../common.dart';
 import '../../app/icons.dart';
 import '../glyph.dart';
+import '../empty.dart';
 import '../kit.dart';
 
 const _glyphs = ['confetti', 'cake', 'plane', 'ring', 'student', 'beach', 'tree', 'heart', 'flag', 'calendar', 'rocket', 'baby', 'gift'];
@@ -30,7 +31,17 @@ class CountdownsView extends StatelessWidget {
       ),
       Expanded(
         child: items.isEmpty
-            ? CreateEmpty(label: 'Nueva cuenta atrás', sub: 'Cumpleaños, viajes, aniversarios o «días desde»', onTap: () => _edit(context, null))
+            ? EmptyHero(
+                icon: Ic.hourglass,
+                title: 'Cuenta los días',
+                body: 'Cumpleaños, viajes, exámenes, aniversarios… o los días que llevas desde algo. Las fechas que importan, siempre a la vista.',
+                action: 'Nueva cuenta atrás',
+                onAction: () => _edit(context, null),
+                examples: [
+                  for (final (t, e, d) in const [('Cumpleaños', 'cake', 30), ('Viaje', 'plane', 45), ('Examen', 'student', 14), ('Vacaciones', 'beach', 90), ('Aniversario', 'heart', 60)])
+                    EmptyExample(t, () => _edit(context, null, title: t, emoji: e, days: d)),
+                ],
+              )
             : GridView.builder(
                 padding: EdgeInsets.fromLTRB(wide ? Sp.xl + 2 : Sp.md, Sp.xs, wide ? Sp.xl + 2 : Sp.md, 120),
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisSpacing: Sp.md, crossAxisSpacing: Sp.md, childAspectRatio: 1.15),
@@ -43,12 +54,12 @@ class CountdownsView extends StatelessWidget {
     ]);
   }
 
-  Future<void> _edit(BuildContext context, Countdown? c) async {
+  Future<void> _edit(BuildContext context, Countdown? c, {String? title, String? emoji, int? days}) async {
     final s = AppState.instance;
-    final title = TextEditingController(text: c?.title ?? '');
-    var date = c?.date ?? DateTime.now().add(const Duration(days: 30));
+    final titleC = TextEditingController(text: c?.title ?? title ?? '');
+    var date = c?.date ?? addDays(DateTime.now(), days ?? 30);
     var yearly = c?.yearly ?? false;
-    var emoji = c?.emoji ?? 'confetti';
+    var glyph = c?.emoji ?? emoji ?? 'confetti';
     var color = c?.color ?? listColors[4];
     final r = await showModalBottomSheet<String>(
       context: context,
@@ -60,7 +71,7 @@ class CountdownsView extends StatelessWidget {
             Text(c == null ? 'Nueva cuenta atrás' : 'Editar cuenta atrás',
                 style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
             const SizedBox(height: Sp.lg),
-            Field(controller: title, autofocus: c == null, hint: 'Título: «Viaje a Roma», «Cumple de Ana»…'),
+            Field(controller: titleC, autofocus: c == null, hint: 'Título: «Viaje a Roma», «Cumple de Ana»…'),
             const SizedBox(height: Sp.md),
             Row(children: [
               Btn(DateFormat('d MMMM y', 'es').format(date), icon: Ic.calendar, onTap: () async {
@@ -73,7 +84,7 @@ class CountdownsView extends StatelessWidget {
               Switch(value: yearly, onChanged: (v) => set(() => yearly = v), materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
             ]),
             const SizedBox(height: Sp.lg),
-            GlyphPicker(value: emoji, color: Color(color), onChanged: (k) => set(() => emoji = k), keys: _glyphs),
+            GlyphPicker(value: glyph, color: Color(color), onChanged: (k) => set(() => glyph = k), keys: _glyphs),
             const SizedBox(height: Sp.md),
             ColorDots(value: color, onChanged: (v) => set(() => color = v)),
             const SizedBox(height: Sp.xl),
@@ -86,13 +97,13 @@ class CountdownsView extends StatelessWidget {
         );
       }),
     );
-    if (r == 'ok' && title.text.trim().isNotEmpty) {
+    if (r == 'ok' && titleC.text.trim().isNotEmpty) {
       final x = c ?? Countdown(id: newId(), title: '', date: date);
       x
-        ..title = title.text.trim()
+        ..title = titleC.text.trim()
         ..date = date
         ..yearly = yearly
-        ..emoji = emoji
+        ..emoji = glyph
         ..color = color;
       s.saveCountdown(x);
     } else if (r == 'delete' && c != null) {
