@@ -15,10 +15,12 @@ import '../kit.dart';
 import '../tasks/task_detail.dart';
 
 class TimelineView extends StatefulWidget {
-  const TimelineView({super.key, required this.tasks, this.sections = const []});
+  const TimelineView({super.key, required this.tasks, this.sections = const [], this.listId});
   final List<Task> tasks;
 
   final List<Section> sections;
+
+  final String? listId;
 
   @override
   State<TimelineView> createState() => _TimelineViewState();
@@ -65,6 +67,9 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
 
   String? _linkFrom;
   Offset? _linkAt;
+
+  int? _newA, _newB;
+  String? _newSection;
 
   int _hoverRow = -1;
   double? _hoverX;
@@ -219,6 +224,23 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
     _settleFrom = _dragPx;
     _settleTo = target;
     _settle.forward(from: 0).whenComplete(() => _commit(t));
+  }
+
+  Future<void> _create(DateTime start, DateTime end) async {
+    final title = await askText(context, 'Nueva tarea', hint: 'Nombre de la tarea', ok: 'Crear');
+    if (title == null || !mounted) return;
+    final now = DateTime.now();
+    AppState.instance.addTask(Task(
+      id: newId(),
+      title: title,
+      listId: widget.listId,
+      sectionId: _newSection,
+      start: dateOnly(start) == dateOnly(end) ? null : start,
+      due: end,
+      createdAt: now,
+      updatedAt: now,
+    ));
+    _say(dateOnly(start) == dateOnly(end) ? '«$title» creada el ${_d(end)}' : '«$title» creada: ${_d(start)} → ${_d(end)}');
   }
 
   void _say(String m, {bool bad = false}) => setState(() {
@@ -475,16 +497,31 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
       ),
       const Divider(height: 1, thickness: 1, color: C.lineSoft),
       Expanded(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child: LayoutBuilder(builder: (context, box) {
+        final fullH = math.max(canvasH + _rowH * 3, box.maxHeight);
+        final lastSec = order.lastWhere((k) => secIds.contains(k), orElse: () => '');
+        _newSection = group == 'section' && lastSec.isNotEmpty ? lastSec : null;
+        return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SizedBox(
             width: leftW,
             child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
               child: ListView.builder(
                 controller: _left,
-                itemCount: rows.length,
+                itemCount: rows.length + 2,
                 itemExtent: _rowH,
-                itemBuilder: (context, i) => _leftRow(context, rows[i], i, bad, today),
+                padding: EdgeInsets.only(bottom: math.max(0, fullH - (rows.length + 2) * _rowH)),
+                itemBuilder: (context, i) => i < rows.length
+                    ? _leftRow(context, rows[i], i, bad, today)
+                    : i == rows.length
+                        ? _newRow(context, today)
+                        : const Padding(
+                            padding: EdgeInsets.only(left: 28, right: Sp.md),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text('o arrastra en el hueco de la derecha', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.dim, fontSize: Fs.xs)),
+                            ),
+                          ),
               ),
             ),
           ),
@@ -516,9 +553,29 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                         }),
                         child: SizedBox(
                           width: canvasW,
-                          height: canvasH,
+                          height: fullH,
                           child: Stack(clipBehavior: Clip.none, children: [
                             Positioned.fill(child: CustomPaint(painter: _GridPainter(first, days, dw, today, _zoomKey, _hoverRow, rows.length))),
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              top: rows.length * _rowH,
+                              bottom: 0,
+                              child: MouseRegion(
+                                cursor: SystemMouseCursors.precise,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onHorizontalDragStart: (d) => setState(() => _newA = _newB = (d.localPosition.dx / _dw).floor()),
+                                  onHorizontalDragUpdate: (d) => setState(() => _newB = (d.localPosition.dx / _dw).floor()),
+                                  onHorizontalDragEnd: (_) {
+                                    final a = math.min(_newA!, _newB!), b = math.max(_newA!, _newB!);
+                                    setState(() => _newA = _newB = null);
+                                    _create(_plus(first, a), _plus(first, b));
+                                  },
+                                ),
+                              ),
+                            ),
+                            if (_newA != null && _newB != null) _ghost(first, rows.length),
                             for (var i = 0; i < rows.length; i++)
                               if (rows[i].kind == _Kind.group && rows[i].key != '_undated') _groupBar(groups[rows[i].key]!, i, first),
                             Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _LinkPainter(links)))),
@@ -542,7 +599,8 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
               ),
             ),
           ),
-        ]),
+        ]);
+        }),
       ),
       _statusBar(hint, hintBad),
     ]);
@@ -559,12 +617,12 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
           onChanged: (v) => AppState.instance.setSetting('timelineGroup', v),
         ),
         const SizedBox(width: Sp.md),
-        if (count > 0)
-          Flexible(
-            child: Text('$pct % hecho',
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
-          ),
-        const Spacer(),
+        Expanded(
+          child: count == 0
+              ? const SizedBox()
+              : Text('$pct % hecho',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+        ),
         SegTabs<String>(
           dense: true,
           items: const [('day', 'Día', null), ('week', 'Semana', null), ('month', 'Mes', null)],
@@ -573,6 +631,8 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
         ),
         const SizedBox(width: Sp.sm),
         Btn('Hoy', icon: Ic.calendar, dense: true, onTap: _goToday),
+        const SizedBox(width: Sp.xs),
+        IconBtn(Ic.list, tip: 'Vista simple (la de siempre)', size: 30, iconSize: 16, onTap: () => AppState.instance.setSetting('timelineStyle', 'simple')),
       ]),
     );
   }
@@ -639,6 +699,50 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
       ),
     );
   }
+
+  Widget _ghost(DateTime first, int row) {
+    final a = math.min(_newA!, _newB!), b = math.max(_newA!, _newB!);
+    final n = b - a + 1;
+    final l = a * _dw, w = n * _dw;
+    final top = row * _rowH + (_rowH - _barH) / 2;
+    final s = _plus(first, a), e = _plus(first, b);
+    return Positioned(
+      left: l,
+      top: top - 26,
+      width: math.max(w, 200),
+      height: _barH + 26,
+      child: IgnorePointer(
+        child: Stack(clipBehavior: Clip.none, children: [
+          Positioned(
+            left: 0,
+            top: 0,
+            height: 20,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(color: C.primary, borderRadius: BorderRadius.circular(R.xs), boxShadow: kDepth),
+              alignment: Alignment.center,
+              child: Text(n == 1 ? _d(e) : '${_d(s)} → ${_d(e)} · $n días',
+                  style: const TextStyle(fontSize: 11, color: C.onPrimary, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
+            ),
+          ),
+          Positioned(left: 0, top: 26, width: w, height: _barH, child: CustomPaint(painter: _DashedBox(C.text2))),
+        ]),
+      ),
+    );
+  }
+
+  Widget _newRow(BuildContext context, DateTime today) => Hover(
+        r: 0,
+        onTap: () => _create(today, today),
+        builder: (h) => Padding(
+          padding: const EdgeInsets.only(left: 26, right: Sp.md),
+          child: Row(children: [
+            Icon(Ic.plus, size: 14, color: h ? C.text : C.faint),
+            const SizedBox(width: Sp.sm + 2),
+            Text('Nueva tarea', style: TextStyle(color: h ? C.text : C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+          ]),
+        ),
+      );
 
   Widget _groupBar(List<Task> tasks, int row, DateTime first) {
     var a = dateOnly(tasks.first.begin!), b = dateOnly(tasks.first.due ?? tasks.first.begin!);
