@@ -19,10 +19,13 @@ import 'package:tiqo/main.dart';
 import 'package:tiqo/ui/focus/focus_view.dart';
 import 'package:tiqo/ui/canvas/draw_board.dart';
 import 'package:tiqo/ui/board/board_view.dart';
+import 'package:tiqo/ui/ascii/ascii_field.dart';
+import 'package:tiqo/ui/timeline/timeline_view.dart';
 
 AppState? _state;
 
 Future<AppState> _load() async {
+  AsciiMotion.enabled = false;
   if (_state != null) return _state!;
   await initializeDateFormatting('es');
   Intl.defaultLocale = 'es';
@@ -243,6 +246,42 @@ void main() {
     s.setStage(t, 0);
     expect((t.stage, t.started), (0, false));
     expect(Task.fromJson(jsonDecode(jsonEncode((t..started = true).toJson())) as Map).started, true);
+  });
+
+  testWidgets('cronograma: arrastrar una barra, conflicto, deshacer y unir', (tester) async {
+    final s = await _boot(tester, const Size(1500, 950));
+    Future<void> settle() => tester.pumpAndSettle(const Duration(milliseconds: 16), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 10));
+    seedDemoProject(s);
+    final l = s.lists.values.firstWhere((x) => x.name == 'Lanzamiento de la app');
+    s.setSetting('timelineZoom', 'day');
+    Nav.instance.go(Dest.tasks);
+    Nav.instance.select(Sel.list(l.id));
+    await settle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Cronograma'), findsOneWidget);
+    expect(find.textContaining('empieza antes de que acabe'), findsWidgets);
+    final t = s.tasks.values.firstWhere((x) => x.title == 'Kit de prensa');
+    final before = dateOnly(t.due!);
+    final bar = find.text('Kit de prensa').last;
+    await tester.ensureVisible(bar);
+    await settle();
+    await tester.timedDrag(bar, const Offset(121, 0), const Duration(milliseconds: 300));
+    await settle();
+    expect(dateOnly(t.due!).difference(before).inDays, 3);
+    expect(find.textContaining('· 10 días'), findsWidgets);
+    await tester.tap(find.text('Deshacer'));
+    await settle();
+    expect(dateOnly(s.tasks[t.id]!.due!), before);
+    expect(Task.fromJson(jsonDecode(jsonEncode((t.copy()..milestone = true).toJson())) as Map).milestone, true);
+    for (final z in ['Semana', 'Mes', 'Día']) {
+      await tester.tap(find.descendant(of: find.byType(TimelineView), matching: find.text(z)));
+      await settle();
+    }
+    for (final g in ['Lista', 'Sin grupos', 'Sección']) {
+      await tester.tap(find.descendant(of: find.byType(TimelineView), matching: find.text(g)));
+      await settle();
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('grafo: ajustes, filtros, grupos, local y animación', (tester) async {
