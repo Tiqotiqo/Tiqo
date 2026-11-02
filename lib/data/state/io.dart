@@ -1,5 +1,8 @@
 part of '../app_state.dart';
 
+bool _secret(String k) => k.startsWith('aiKey:') || k == 'aiAccounts' || k == 'pinHash' || k == 'pinSalt';
+bool _volatile(String k) => k == 'focusState' || k == 'firedReminders' || k.startsWith('snooze:');
+
 extension ImportExport on AppState {
   String exportJson({bool full = true}) {
     final vault = Vault.instance;
@@ -19,7 +22,7 @@ extension ImportExport on AppState {
       if (full)
         'settings': {
           for (final e in _settingsMap.entries)
-            if (e.value is num || e.value is String || e.value is bool || e.value is List) e.key: e.value,
+            if ((e.value is num || e.value is String || e.value is bool || e.value is List) && !_secret(e.key)) e.key: e.value,
         },
       if (full) 'files': {for (final k in _filesBox.keys) k.toString(): base64Encode(_filesBox.get(k)!)},
     });
@@ -59,7 +62,7 @@ extension ImportExport on AppState {
     final settings = j['settings'];
     if (settings is Map) {
       for (final e in settings.entries) {
-        if (e.key != 'seeded') _settings.put(e.key, e.value);
+        if (e.key != 'seeded' && !_secret('${e.key}') && !_volatile('${e.key}')) _settings.put(e.key, e.value);
       }
     }
     final vault = j['vault'];
@@ -224,7 +227,7 @@ extension ImportExport on AppState {
         .toList()
       ..sort((a, b) => a.completedAt!.compareTo(b.completedAt!));
     final pending = tasks.values.where((t) => t.isOpen && !t.isNote && !t.template && t.due != null && t.due!.isBefore(to)).toList();
-    final b = StringBuffer('# Resumen ${from.day}/${from.month} - ${to.subtract(const Duration(days: 1)).day}/${to.subtract(const Duration(days: 1)).month}\n\n');
+    final b = StringBuffer('# Resumen ${from.day}/${from.month} - ${addDays(to, -1).day}/${addDays(to, -1).month}\n\n');
     final byList = <String, List<Task>>{};
     for (final t in done) {
       byList.putIfAbsent(listOf(t)?.name ?? 'Bandeja de entrada', () => []).add(t);
