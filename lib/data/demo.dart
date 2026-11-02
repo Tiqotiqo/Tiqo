@@ -70,6 +70,57 @@ void seedDemo(AppState s) {
   );
   add('Onboarding en móvil', sections[1].id, ['diseño'], Priority.high, d(-1), check: [('Pantalla 1', true), ('Pantalla 2', false)]);
   add('Notas de la reunión semanal', sections[2].id, ['contenido'], Priority.none, d(1));
+  seedDemoProject(s);
+}
+
+void seedDemoProject(AppState s) {
+  if (s.lists.values.any((l) => l.name == 'Lanzamiento de la app')) return;
+  final l = s.addList('Lanzamiento de la app', color: 0xFFAA95E8, emoji: 'rocket', folder: 'Proyectos');
+  final phases = [Section(id: newId(), name: 'Diseño'), Section(id: newId(), name: 'Desarrollo'), Section(id: newId(), name: 'Lanzamiento')];
+  s.updateList(l, (x) {
+    x.sections.addAll(phases);
+    x.view = 'timeline';
+  });
+  final now = DateTime.now();
+  DateTime d(int days) => DateTime(now.year, now.month, now.day + days);
+  final ids = <String, String>{};
+  var order = 0.0;
+  void add(String key, String title, int phase, int from, int to, {List<String> after = const [], List<(String, bool)> check = const [], bool done = false, bool milestone = false}) {
+    final id = newId();
+    ids[key] = id;
+    s.addTask(Task(
+      id: id,
+      title: title,
+      listId: l.id,
+      sectionId: phases[phase].id,
+      start: milestone || from == to ? null : d(from),
+      due: d(to),
+      status: done ? TaskStatus.done : TaskStatus.open,
+      completedAt: done ? d(to) : null,
+      checklist: [for (final (t, c) in check) ChecklistItem(id: newId(), title: t, done: c)],
+      dependsOn: [for (final a in after) ids[a]!],
+      milestone: milestone,
+      order: order++,
+      createdAt: now,
+      updatedAt: now,
+    ));
+  }
+
+  add('nav', 'Modelo de navegación', 0, -24, -14, done: true);
+  add('visual', 'Repaso visual', 0, -20, -3, check: [('Colores', true), ('Iconos', true), ('Tipografía', true), ('Tarjetas', true), ('Estados', true), ('Ajustes', false)]);
+  add('proto', 'Prueba del prototipo', 0, -9, -3, after: ['nav'], check: [('Guion', true), ('5 personas', true), ('Notas', true), ('Conclusiones', false), ('Cambios', false)]);
+  add('handoff', 'Entrega de diseño', 0, 1, 1, after: ['visual', 'proto'], milestone: true);
+  add('api', 'Contratos de la API', 1, -18, -6, done: true);
+  add('sync', 'Sincronización sin conexión', 1, -5, 12, after: ['api'], check: [('Cola', true), ('Conflictos', false), ('Pruebas', false), ('Migración', false), ('Docs', false)]);
+  add('pay', 'Pagos con Stripe', 1, -5, 12, after: ['api'], check: [('Claves', true), ('Pantalla', true), ('Webhooks', false), ('Recibos', false), ('Errores', false), ('Pruebas', false)]);
+  add('onb', 'Bienvenida', 1, -2, 7, after: ['handoff'], check: [('Pantalla 1', false), ('Pantalla 2', false)]);
+  add('ios', 'App de iOS', 1, -5, 20, after: ['api'], check: [('Base', true), ('Tareas', false), ('Calendario', false), ('Ajustes', false)]);
+  add('android', 'App de Android', 1, 3, 22, after: ['api']);
+  add('beta', 'Beta cerrada', 2, 25, 25, after: ['sync', 'ios', 'android'], milestone: true);
+  add('press', 'Kit de prensa', 2, 9, 18);
+  add('store', 'Revisión de las tiendas', 2, 26, 32, after: ['beta']);
+  add('campaign', 'Campaña de lanzamiento', 2, 20, 33, after: ['press']);
+  add('launch', 'Lanzamiento', 2, 35, 35, after: ['store', 'campaign'], milestone: true);
 }
 
 void seedDemoNotes(Vault v) {
