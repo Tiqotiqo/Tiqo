@@ -33,7 +33,7 @@ extension TaskOps on AppState {
       final today = dateOnly(now);
       if (day != null) due = dateOnly(day);
       if (context?.smart == SmartList.today) due = today;
-      if (context?.smart == SmartList.tomorrow) due = today.add(const Duration(days: 1));
+      if (context?.smart == SmartList.tomorrow) due = addDays(today, 1);
     }
     final t = Task(
       id: newId(),
@@ -80,11 +80,12 @@ extension TaskOps on AppState {
       return true;
     }
     _action('Reabrir tarea', () {
+      final day = t.completedAt ?? DateTime.now();
       t.status = TaskStatus.open;
       t.completedAt = null;
       _log(t, 'Reabierta');
       _saveTask(t);
-      _habitStep(t, -1, DateTime.now());
+      _habitStep(t, -1, day);
     });
     return false;
   }
@@ -99,8 +100,13 @@ extension TaskOps on AppState {
   }
 
   void complete(Task t) {
+    if (!t.isOpen) return;
     _action('Completar tarea', () {
       final now = DateTime.now();
+      final r = t.recurrence;
+      if (r != null && t.due != null && r.monthDay == null && r.setPos == null && (r.freq == RepeatFreq.monthly || r.freq == RepeatFreq.yearly)) {
+        t.recurrence = r.copyWith(monthDay: t.due!.day);
+      }
       final next = advance(t, now, done: t.repeatDone);
       if (t.recurrence != null && next != null) {
         final copy = Task.fromJson({...t.toJson(), 'id': newId(), 'recurrence': null, 'reminders': <int>[], 'attachments': <Map>[]});
@@ -108,12 +114,19 @@ extension TaskOps on AppState {
         copy.completedAt = now;
         _log(copy, 'Completada');
         _saveTask(copy);
-        final shift = t.start != null && t.due != null ? t.due!.difference(t.start!) : null;
+        final shift = t.start != null && t.due != null ? DateTime.utc(t.due!.year, t.due!.month, t.due!.day).difference(DateTime.utc(t.start!.year, t.start!.month, t.start!.day)).inDays : null;
         t.due = next;
-        if (shift != null) t.start = next.subtract(shift);
+        if (shift != null) t.start = dateOnly(addDays(next, -shift));
         t.repeatDone += 1;
         for (final c in t.checklist) {
           c.done = false;
+        }
+        for (final sub in subtasksOf(t.id)) {
+          if (!sub.isOpen && sub.deletedAt == null) {
+            sub.status = TaskStatus.open;
+            sub.completedAt = null;
+            _saveTask(sub);
+          }
         }
         _log(t, 'Repetición completada');
       } else {
@@ -141,9 +154,10 @@ extension TaskOps on AppState {
     }
     _action(stage == 1 ? 'Empezar' : 'Por hacer', () {
       if (t.status != TaskStatus.open) {
+        final day = t.completedAt ?? DateTime.now();
         t.status = TaskStatus.open;
         t.completedAt = null;
-        _habitStep(t, -1, DateTime.now());
+        _habitStep(t, -1, day);
       }
       t.started = stage == 1;
       _log(t, stage == 1 ? 'En curso' : 'Por hacer');
@@ -158,10 +172,16 @@ extension TaskOps on AppState {
     }, label: 'Saltar repetición');
   }
 
-  void wontDo(Task t) => update(t, (t) {
-        t.status = TaskStatus.wontDo;
-        t.completedAt = DateTime.now();
-      }, label: 'No la haré');
+  void wontDo(Task t) {
+    if (t.recurrence != null && advance(t, DateTime.now(), done: t.repeatDone) != null) {
+      skipOccurrence(t);
+      return;
+    }
+    update(t, (t) {
+      t.status = TaskStatus.wontDo;
+      t.completedAt = DateTime.now();
+    }, label: 'No la haré');
+  }
 
   void trash(Iterable<Task> list) {
     _action('Mover a la papelera', () {
