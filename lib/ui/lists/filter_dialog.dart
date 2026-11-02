@@ -127,6 +127,6 @@ Future<Task?> insertTemplate(BuildContext context, Sel sel, {DateTime? day}) asy
   return s.fromTemplate(
     tpl,
     listId: sel.listId ?? tpl.listId,
-    due: day ?? (sel.smart == SmartList.today ? today : (sel.smart == SmartList.tomorrow ? today.add(const Duration(days: 1)) : null)),
+    due: day ?? (sel.smart == SmartList.today ? today : (sel.smart == SmartList.tomorrow ? addDays(today, 1) : null)),
   );
 }
