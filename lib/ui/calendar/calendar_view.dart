@@ -55,16 +55,16 @@ class _CalendarViewState extends State<CalendarView> {
         case CalMode.month:
           _focus = DateTime(_focus.year, _focus.month + dir, 1);
         case CalMode.week:
-          _focus = _focus.add(Duration(days: 7 * dir));
-          _selected = _selected.add(Duration(days: 7 * dir));
+          _focus = addDays(_focus, 7 * dir);
+          _selected = addDays(_selected, 7 * dir);
         case CalMode.threeDays:
-          _focus = _focus.add(Duration(days: 3 * dir));
+          _focus = addDays(_focus, 3 * dir);
           _selected = _focus;
         case CalMode.day:
-          _focus = _focus.add(Duration(days: dir));
+          _focus = addDays(_focus, dir);
           _selected = _focus;
         case CalMode.agenda:
-          _focus = _focus.add(Duration(days: 14 * dir));
+          _focus = addDays(_focus, 14 * dir);
         case CalMode.year:
           _focus = DateTime(_focus.year + dir, _focus.month, 1);
       }
@@ -149,7 +149,7 @@ class _CalendarViewState extends State<CalendarView> {
             child: switch (_mode) {
               CalMode.month => _month(context, s, tq, wide),
               CalMode.week => _withSide(s, wide, _TimeGrid(days: _weekDays(s), tasksOn: (d) => _on(s, d))),
-              CalMode.threeDays => _withSide(s, wide, _TimeGrid(days: [for (var i = 0; i < 3; i++) _focus.add(Duration(days: i))], tasksOn: (d) => _on(s, d))),
+              CalMode.threeDays => _withSide(s, wide, _TimeGrid(days: [for (var i = 0; i < 3; i++) addDays(_focus, i)], tasksOn: (d) => _on(s, d))),
               CalMode.day => _withSide(s, wide, _TimeGrid(days: [_focus], tasksOn: (d) => _on(s, d))),
               CalMode.agenda => _agenda(context, s, tq),
               CalMode.year => _year(context, s, tq),
@@ -242,14 +242,14 @@ class _CalendarViewState extends State<CalendarView> {
 
   List<DateTime> _weekDays(AppState s) {
     final ws = s.weekStart;
-    final start = _selected.subtract(Duration(days: (_selected.weekday - ws) % 7));
+    final start = addDays(_selected, -((_selected.weekday - ws) % 7));
     return [for (var i = 0; i < 7; i++) DateTime(start.year, start.month, start.day + i)];
   }
 
   Widget _month(BuildContext context, AppState s, Tq tq, bool wide) {
     final ws = s.weekStart;
     final first = DateTime(_focus.year, _focus.month, 1);
-    final start = first.subtract(Duration(days: (first.weekday - ws) % 7));
+    final start = addDays(first, -((first.weekday - ws) % 7));
     final today = dateOnly(DateTime.now());
     final grid = Container(
       decoration: sqBox(color: C.s3, r: R.lg, border: C.line),
@@ -443,7 +443,7 @@ class _CalendarViewState extends State<CalendarView> {
   }
 
   Widget _agenda(BuildContext context, AppState s, Tq tq) {
-    final days = [for (var i = 0; i < 30; i++) _focus.add(Duration(days: i))];
+    final days = [for (var i = 0; i < 30; i++) addDays(_focus, i)];
     final any = days.any((d) => _on(s, d).isNotEmpty || s.eventsOn(d).isNotEmpty);
     if (!any) return const EmptyState(icon: Ic.calendar, title: 'Nada en los próximos 30 días', subtitle: 'Las tareas con fecha y tus eventos aparecerán aquí.');
     return ListView(padding: const EdgeInsets.fromLTRB(Sp.xl - 4, 0, Sp.xl - 4, 100), children: [
