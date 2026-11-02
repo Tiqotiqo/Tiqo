@@ -46,7 +46,7 @@ class _UpcomingViewState extends State<UpcomingView> {
 
   String _dayName(DateTime d, DateTime today) {
     if (d == today) return 'Hoy';
-    if (d == today.add(const Duration(days: 1))) return 'Mañana';
+    if (d == addDays(today, 1)) return 'Mañana';
     return toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(d));
   }
 
@@ -57,7 +57,7 @@ class _UpcomingViewState extends State<UpcomingView> {
     final nav = Nav.instance;
     final columns = s.setting('upcomingColumns', true) && nav.wide;
     final today = dateOnly(DateTime.now());
-    final days = [for (var i = 0; i < 30; i++) _start.add(Duration(days: i))];
+    final days = [for (var i = 0; i < 30; i++) addDays(_start, i)];
     final end = days.last;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHeader(
@@ -72,8 +72,8 @@ class _UpcomingViewState extends State<UpcomingView> {
             SoftButton(icon: Ic.list, tooltip: 'Lista', on: !columns, onTap: () => s.setSetting('upcomingColumns', false)),
           ],
           if (_start != today) SoftButton(label: 'Hoy', onTap: () => setState(() => _start = today)),
-          SoftButton(icon: Ic.chevronLeft, onTap: () => setState(() => _start = _start.subtract(const Duration(days: 7)))),
-          SoftButton(icon: Ic.chevronRight, onTap: () => setState(() => _start = _start.add(const Duration(days: 7)))),
+          SoftButton(icon: Ic.chevronLeft, onTap: () => setState(() => _start = addDays(_start, -7))),
+          SoftButton(icon: Ic.chevronRight, onTap: () => setState(() => _start = addDays(_start, 7))),
         ],
       ),
       Expanded(
