@@ -61,7 +61,7 @@ extension CalendarOps on AppState {
               id: 'exam:${sub.id}:${x.id}',
               title: '${x.kind} · ${sub.name}${x.title.isNotEmpty && x.title != x.kind ? ': ${x.title}' : ''}',
               start: d0,
-              end: d0.add(const Duration(days: 1)),
+              end: addDays(d0, 1),
               allDay: true,
               calendar: 'exams',
               color: sub.color,
@@ -71,7 +71,7 @@ extension CalendarOps on AppState {
 
   List<CalEvent> eventsOn(DateTime day) {
     final d0 = dateOnly(day);
-    final d1 = d0.add(const Duration(days: 1));
+    final d1 = addDays(d0, 1);
     return [
       ...events.values.where((e) => (sources[e.calendar]?.visible ?? true) && e.start.isBefore(d1) && (e.end.isAfter(d0) || e.start == d0)),
       ...examsOn(d0),

@@ -209,7 +209,7 @@ class AppState extends ChangeNotifier {
   }
 
   void _purgeOldTrash() {
-    final limit = DateTime.now().subtract(const Duration(days: 30));
+    final limit = addDays(DateTime.now(), -30);
     for (final t in tasks.values.where((t) => t.deletedAt != null && t.deletedAt!.isBefore(limit)).toList()) {
       _dropFiles(t);
       tasks.remove(t.id);
