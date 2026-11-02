@@ -12,10 +12,16 @@ extension HabitFocusOps on AppState {
         }
       });
 
-  void habitTap(Habit h, DateTime day, {int? set}) => _action('Marcar hábito', () {
+  void habitTap(Habit h, DateTime day, {int? set}) => _action(h.quit ? 'Recaída' : 'Marcar hábito', () {
         final k = dayKey(day);
         final c = h.log[k] ?? 0;
-        final v = set ?? (h.goal <= 1 ? (c >= 1 ? 0 : 1) : (c >= h.goal ? 0 : c + 1));
+        final g = h.goalOn(day);
+        final int v;
+        if (h.quit) {
+          v = set != null ? (set >= g ? 0 : set) : (c > h.limit ? 0 : h.limit + 1);
+        } else {
+          v = set ?? (g <= 1 ? (c >= 1 ? 0 : 1) : (c >= g ? 0 : c + 1));
+        }
         v <= 0 ? h.log.remove(k) : h.log[k] = v;
         _saveHabit(h);
       });
@@ -52,10 +58,12 @@ extension HabitFocusOps on AppState {
         final h = s.habitId == null ? null : habits[s.habitId];
         if (h != null && !h.doneOn(s.start)) {
           final k = dayKey(s.start);
-          h.log[k] = (h.log[k] ?? 0) + 1;
+          h.log[k] = (h.log[k] ?? 0) + _focusAmount(h, s);
           _saveHabit(h);
         }
       });
+
+  int _focusAmount(Habit h, FocusSession s) => h.timed ? s.minutes : 1;
 
   void updateSession(FocusSession s, {int? minutes, String? note, DateTime? start, String? taskId, bool clearTask = false}) =>
       _action('Editar sesión', () {
@@ -79,6 +87,13 @@ extension HabitFocusOps on AppState {
       });
 
   void deleteSession(FocusSession s) => _action('Borrar sesión', () {
+        final h = s.habitId == null ? null : habits[s.habitId];
+        if (h != null) {
+          final k = dayKey(s.start);
+          final v = (h.log[k] ?? 0) - _focusAmount(h, s);
+          v <= 0 ? h.log.remove(k) : h.log[k] = v;
+          _saveHabit(h);
+        }
         final t = s.taskId == null ? null : tasks[s.taskId];
         if (t != null) {
           t.focusMinutes = (t.focusMinutes - s.minutes).clamp(0, 1 << 30);
@@ -104,5 +119,19 @@ extension HabitFocusOps on AppState {
   void deleteCountdown(Countdown c) => _action('Borrar cuenta atrás', () {
         countdowns.remove(c.id);
         _drop('countdowns', c.id);
+      });
+}
+
+extension HabitExtras on AppState {
+  void habitSkip(Habit h, DateTime day) => saveHabit(h..skips = (h.skips.contains(dayKey(day)) ? (h.skips..remove(dayKey(day))) : (h.skips..add(dayKey(day)))), label: 'Saltar día');
+
+  void habitPause(Habit h, DateTime from, DateTime to) => saveHabit(h..pauses.add([dayKey(from), dayKey(to)]), label: 'Pausar hábito');
+
+  void habitUnpause(Habit h, List<String> p) => saveHabit(h..pauses.removeWhere((x) => x.join() == p.join()), label: 'Quitar pausa');
+
+  void habitSet(Habit h, DateTime day, int value) => _action('Cambiar día', () {
+        final k = dayKey(day);
+        value <= 0 ? h.log.remove(k) : h.log[k] = value;
+        _saveHabit(h);
       });
 }
