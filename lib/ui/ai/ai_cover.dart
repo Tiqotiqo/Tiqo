@@ -8,9 +8,10 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../../logic/assistant.dart';
+import '../ascii/ascii_field.dart';
 
 String aiCoverKind(AppState s) {
-  final k = s.setting('aiCover', 'soft');
+  final k = s.setting('aiCover', 'ascii');
   return k == 'photo' && Vault.instance.blob('aiCover') == null ? 'soft' : k;
 }
 
@@ -28,7 +29,9 @@ class AiCover extends StatelessWidget {
     final img = k == 'photo' ? Vault.instance.blob('aiCover') : null;
     final Widget art = img != null
         ? Image.memory(base64Decode(img), fit: BoxFit.cover, gaplessPlayback: true)
-        : CustomPaint(painter: _SoftPainter(Tq.of(context).accent));
+        : k == 'ascii'
+            ? AsciiField(tint: Color.lerp(const Color(0xFFD9D6CF), Tq.of(context).accent, .15)!, cell: kind == null ? 12 : 6, stars: kind == null, ink: .8)
+            : CustomPaint(painter: _SoftPainter(Tq.of(context).accent));
     return ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (r) => LinearGradient(
