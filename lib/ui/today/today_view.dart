@@ -110,7 +110,7 @@ class _TodayViewState extends State<TodayView> {
   void _setDay(DateTime d) {
     setState(() {
       _day = dateOnly(d);
-      if (_day.isBefore(_stripStart) || _day.isAfter(_stripStart.add(const Duration(days: 20)))) _stripStart = _day;
+      if (_day.isBefore(_stripStart) || _day.isAfter(addDays(_stripStart, 20))) _stripStart = _day;
     });
   }
 
@@ -138,7 +138,7 @@ class _TodayViewState extends State<TodayView> {
 
     final title = isToday
         ? 'Hoy'
-        : _day == today.add(const Duration(days: 1))
+        : _day == addDays(today, 1)
             ? 'Mañana'
             : toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(_day));
 
@@ -151,8 +151,8 @@ class _TodayViewState extends State<TodayView> {
         actions: [
           SoftButton(icon: Ic.listChecks, tooltip: 'Repaso del día', onTap: () => showDayReview(context)),
           if (!isToday) SoftButton(label: 'Hoy', onTap: () => _setDay(today)),
-          SoftButton(icon: Ic.chevronLeft, tooltip: 'Día anterior', onTap: () => _setDay(_day.subtract(const Duration(days: 1)))),
-          SoftButton(icon: Ic.chevronRight, tooltip: 'Día siguiente', onTap: () => _setDay(_day.add(const Duration(days: 1)))),
+          SoftButton(icon: Ic.chevronLeft, tooltip: 'Día anterior', onTap: () => _setDay(addDays(_day, -1))),
+          SoftButton(icon: Ic.chevronRight, tooltip: 'Día siguiente', onTap: () => _setDay(addDays(_day, 1))),
         ],
       ),
       const SizedBox(height: Sp.xs),
@@ -167,7 +167,7 @@ class _TodayViewState extends State<TodayView> {
             padding: EdgeInsets.symmetric(horizontal: side - 3),
             itemCount: 60,
             itemBuilder: (_, i) => _DayCell(
-              day: _stripStart.add(Duration(days: i)),
+              day: addDays(_stripStart, i),
               today: today,
               selected: _day,
               onTap: _setDay,
