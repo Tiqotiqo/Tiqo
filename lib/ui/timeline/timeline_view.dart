@@ -1045,81 +1045,177 @@ class _HeadPainter extends CustomPainter {
     for (final (a, b, label) in spans) {
       if (b < off || a > off + size.width) continue;
       final tp = TextPainter(
-        text: TextSpan(
-          text: '${d.day}',
-          style: TextStyle(color: isToday ? accent : (d.weekday > 5 ? muted.withValues(alpha: .75) : muted), fontSize: Fs.xs, fontWeight: isToday ? FontWeight.w600 : FontWeight.w500),
-        ),
+        text: TextSpan(text: label, style: const TextStyle(color: C.text2, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(x + (dw - tp.width) / 2, 24));
+      final x = math.min(math.max(a, off) + 8, b - tp.width - 8);
+      if (x < a) continue;
+      tp.paint(canvas, Offset(x, 8));
     }
+    if (month) {
+      for (var k = 0; k < days; k++) {
+        final d = _plus(first, k);
+        if (d.day == 1) _text(canvas, _cap(DateFormat('MMM', 'es').format(d).replaceAll('.', '')), Offset(k * dw + 6, 30));
+      }
+    }
+    if (!month) {
+      for (var i = 0; i < days; i++) {
+        final d = _plus(first, i);
+        if (d == today) continue;
+        final show = zoom == 'day' || d.weekday == 1;
+        if (!show) continue;
+        _text(canvas, '${d.day}', Offset(i * dw + (zoom == 'day' ? dw / 2 : 0), 30), color: d.weekday > 5 ? C.dim : C.faint, center: zoom == 'day');
+      }
+    }
+    final tx = _days(first, today) * dw + dw / 2;
+    final tp = TextPainter(
+      text: const TextSpan(text: 'Hoy', style: TextStyle(color: C.onPrimary, fontSize: 11, fontWeight: FontWeight.w700)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final pill = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(tx, 37), width: tp.width + 14, height: 18), const Radius.circular(6));
+    canvas.drawRRect(pill, Paint()..color = C.amber);
+    tp.paint(canvas, Offset(tx - tp.width / 2, 37 - tp.height / 2));
   }
 
   @override
-  bool shouldRepaint(_HeadPainter o) => o.first != first || o.dw != dw || o.days != days;
+  bool shouldRepaint(_HeadPainter o) => o.scroll != scroll || o.first != first || o.dw != dw || o.days != days || o.zoom != zoom || o.today != today;
 }
 
 class _GridPainter extends CustomPainter {
-  _GridPainter(this.first, this.days, this.dw, this.today, this.rows, this.line, this.accent);
+  _GridPainter(this.first, this.days, this.dw, this.today, this.zoom, this.hoverRow, this.rows);
   final DateTime first;
   final int days;
   final double dw;
   final DateTime today;
-  final int rows;
-  final Color line, accent;
+  final String zoom;
+  final int hoverRow, rows;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final p = Paint()..color = line;
-    final weekend = Paint()..color = line.withValues(alpha: line.a * .5);
+    final weekend = Paint()..color = const Color(0x06FFFFFF);
+    final line = Paint()..color = C.lineSoft;
     for (var i = 0; i < days; i++) {
-      final d = first.add(Duration(days: i));
-      if (d.weekday > 5) canvas.drawRect(Rect.fromLTWH(i * dw, 0, dw, size.height), weekend);
-      if (d.weekday == 1 || dw >= 30) canvas.drawLine(Offset(i * dw, 0), Offset(i * dw, size.height), p);
+      final d = _plus(first, i);
+      final x = i * dw;
+      if (zoom != 'month' && d.weekday > 5) canvas.drawRect(Rect.fromLTWH(x, 0, dw, size.height), weekend);
+      final mark = zoom == 'day' ? d.weekday == 1 : (zoom == 'week' ? d.weekday == 1 : d.day == 1);
+      if (mark) canvas.drawLine(Offset(x, 0), Offset(x, size.height), line);
     }
-    for (var r = 1; r <= rows; r++) {
-      canvas.drawLine(Offset(0, r * _rowH), Offset(size.width, r * _rowH), p);
-    }
-    final tx = today.difference(first).inDays * dw + dw / 2;
-    canvas.drawLine(Offset(tx, 0), Offset(tx, size.height), Paint()
-      ..color = accent
-      ..strokeWidth = 1.5);
+    if (hoverRow >= 0 && hoverRow < rows) canvas.drawRect(Rect.fromLTWH(0, hoverRow * _rowH, size.width, _rowH), Paint()..color = C.hover);
+    final tx = _days(first, today) * dw + dw / 2;
+    canvas.drawLine(
+        Offset(tx, 0),
+        Offset(tx, size.height),
+        Paint()
+          ..color = C.amber.withValues(alpha: .55)
+          ..strokeWidth = 1);
   }
 
   @override
-  bool shouldRepaint(_GridPainter o) => o.first != first || o.dw != dw || o.rows != rows || o.days != days;
+  bool shouldRepaint(_GridPainter o) => o.first != first || o.dw != dw || o.days != days || o.zoom != zoom || o.hoverRow != hoverRow || o.rows != rows;
 }
 
-class _DepPainter extends CustomPainter {
-  _DepPainter(this.links, this.color);
-  final List<(Offset, Offset)> links;
+class _Link {
+  _Link(this.from, this.to, this.bad, this.hot);
+  final Rect from, to;
+  final bool bad, hot;
+}
+
+class _LinkPainter extends CustomPainter {
+  _LinkPainter(this.links);
+  final List<_Link> links;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sorted = [...links]..sort((a, b) => (a.bad ? 2 : (a.hot ? 1 : 0)).compareTo(b.bad ? 2 : (b.hot ? 1 : 0)));
+    for (final l in sorted) {
+      final color = l.bad ? C.red.withValues(alpha: .9) : (l.hot ? C.text2.withValues(alpha: .8) : const Color(0x3DFFFFFF));
+      final p = Paint()
+        ..color = color
+        ..strokeWidth = l.bad || l.hot ? 1.3 : 1
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round;
+      final a = l.from.centerRight;
+      final b = l.to.centerLeft;
+      final pts = <Offset>[a];
+      const out = 8.0;
+      if (b.dx - 6 >= a.dx + out) {
+        final mx = a.dx + out;
+        pts.addAll([Offset(mx, a.dy), Offset(mx, b.dy), b]);
+      } else {
+        final gapY = b.dy > a.dy ? l.to.top - (_rowH - _barH) / 2 : l.to.bottom + (_rowH - _barH) / 2;
+        pts.addAll([Offset(a.dx + out, a.dy), Offset(a.dx + out, gapY), Offset(b.dx - out - 2, gapY), Offset(b.dx - out - 2, b.dy), b]);
+      }
+      canvas.drawPath(_rounded(pts, 4), p);
+      final tip = Path()
+        ..moveTo(b.dx, b.dy)
+        ..lineTo(b.dx - 5, b.dy - 3.5)
+        ..lineTo(b.dx - 5, b.dy + 3.5)
+        ..close();
+      canvas.drawPath(tip, Paint()..color = color);
+    }
+  }
+
+  static Path _rounded(List<Offset> pts, double radius) {
+    final path = Path()..moveTo(pts.first.dx, pts.first.dy);
+    for (var i = 1; i < pts.length - 1; i++) {
+      final p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
+      final d1 = (p1 - p0).distance, d2 = (p2 - p1).distance;
+      final r = math.min(radius, math.min(d1, d2) / 2);
+      if (r <= .5) {
+        path.lineTo(p1.dx, p1.dy);
+        continue;
+      }
+      final a = p1 - (p1 - p0) / d1 * r;
+      final b = p1 + (p2 - p1) / d2 * r;
+      path.lineTo(a.dx, a.dy);
+      path.quadraticBezierTo(p1.dx, p1.dy, b.dx, b.dy);
+    }
+    path.lineTo(pts.last.dx, pts.last.dy);
+    return path;
+  }
+
+  @override
+  bool shouldRepaint(_LinkPainter o) => true;
+}
+
+class _DraftLink extends CustomPainter {
+  _DraftLink(this.a, this.b);
+  final Offset a, b;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = C.text2
+      ..strokeWidth = 1.3
+      ..style = PaintingStyle.stroke;
+    final mx = (a.dx + b.dx) / 2;
+    canvas.drawPath(Path()..moveTo(a.dx, a.dy)..cubicTo(mx, a.dy, mx, b.dy, b.dx, b.dy), p);
+    canvas.drawCircle(b, 3, Paint()..color = C.text2);
+  }
+
+  @override
+  bool shouldRepaint(_DraftLink o) => o.a != a || o.b != b;
+}
+
+class _DashedBox extends CustomPainter {
+  _DashedBox(this.color);
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()
       ..color = color
-      ..strokeWidth = 1.3
-      ..style = PaintingStyle.stroke;
-    for (final (a, b) in links) {
-      final midX = a.dx + 10;
-      final path = Path()
-        ..moveTo(a.dx, a.dy)
-        ..lineTo(midX, a.dy)
-        ..lineTo(midX, b.dy)
-        ..lineTo(b.dx - 2, b.dy);
-      canvas.drawPath(path, p);
-      canvas.drawPath(
-        Path()
-          ..moveTo(b.dx - 2, b.dy)
-          ..lineTo(b.dx - 8, b.dy - 4)
-          ..lineTo(b.dx - 8, b.dy + 4)
-          ..close(),
-        Paint()..color = color,
-      );
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(R.xs)));
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 6) {
+        canvas.drawPath(m.extractPath(d, d + 3), p);
+      }
     }
   }
 
   @override
-  bool shouldRepaint(_DepPainter o) => true;
+  bool shouldRepaint(_DashedBox o) => o.color != color;
 }
