@@ -7,23 +7,37 @@ void seedDemo(AppState s) {
   final today = DateTime.now();
   const done = ['Leer tema 2', 'Correo a la tutora', 'Ejercicios de derivadas', 'Comprar fruta', 'Resumen de historia', 'Gimnasio', 'Repasar vocabulario', 'Llamar al banco', 'Ordenar apuntes', 'Práctica de física'];
   for (var i = 0; i < 26; i++) {
-    final day = today.subtract(Duration(days: i % 14 + (i % 3 == 0 ? 0 : 1)));
+    final day = addDays(today, -(i % 14 + (i % 3 == 0 ? 0 : 1)));
     final at = DateTime(day.year, day.month, day.day, 9 + (i * 5) % 11, (i * 17) % 60);
-    s.addTask(Task(id: newId(), title: done[i % done.length], status: TaskStatus.done, completedAt: at, due: at, createdAt: at.subtract(const Duration(days: 1)), updatedAt: at));
+    s.addTask(Task(id: newId(), title: done[i % done.length], status: TaskStatus.done, completedAt: at, due: at, createdAt: addDays(at, -1), updatedAt: at));
   }
   for (final (name, glyph, color, every) in [('Leer 20 minutos', 'book', 0xFF70A6F5, 1), ('Ejercicio', 'barbell', 0xFFED756E, 2), ('Meditar', 'leaf', 0xFF62C37A, 1)]) {
     final log = <String, int>{
       for (var i = 1; i < 60; i++)
-        if ((i * 7 + name.length) % 10 < (every == 1 ? 7 : 5)) dayKey(today.subtract(Duration(days: i))): 1,
+        if ((i * 7 + name.length) % 10 < (every == 1 ? 7 : 5)) dayKey(addDays(today, -i)): 1,
     };
-    s.saveHabit(Habit(id: newId(), name: name, emoji: glyph, color: color, log: log, createdAt: today.subtract(const Duration(days: 60)), order: 1));
+    s.saveHabit(Habit(id: newId(), name: name, emoji: glyph, color: color, log: log, createdAt: addDays(today, -60), order: 1));
   }
+  s.saveHabit(Habit(
+    id: newId(),
+    name: 'Sin azúcar',
+    emoji: 'apple',
+    color: 0xFFE68AAF,
+    quit: true,
+    why: 'Quiero dormir mejor y no tener bajones por la tarde',
+    area: 'Salud',
+    part: HabitPart.afternoon,
+    log: {for (final i in [9, 17, 23]) dayKey(addDays(today, -i)): 1},
+    pauses: [[dayKey(addDays(today, -31)), dayKey(addDays(today, -27))]],
+    createdAt: addDays(today, -40),
+    order: 2,
+  ));
   for (final (t, d, e, c, y) in [
     ('Viaje a Lisboa', 12, 'plane', 0xFF70A6F5, false),
     ('Cumpleaños de Ana', 47, 'cake', 0xFFED756E, true),
     ('Entrega del proyecto', 3, 'flag', 0xFFEBBD57, false),
   ]) {
-    s.saveCountdown(Countdown(id: newId(), title: t, date: today.add(Duration(days: d)), emoji: e, color: c, yearly: y));
+    s.saveCountdown(Countdown(id: newId(), title: t, date: addDays(today, d), emoji: e, color: c, yearly: y));
   }
   final l = s.addList('Rediseño web', color: 0xFF70A6F5, emoji: 'code', folder: 'Proyectos');
   final sections = [Section(id: newId(), name: 'Por hacer'), Section(id: newId(), name: 'En curso'), Section(id: newId(), name: 'Revisión')];
@@ -166,11 +180,11 @@ void seedDemoNotes(Vault v) {
     'Lecturas': ('Personal', 'Pendiente de ordenar. #lectura'),
     'Ideas sueltas': ('Personal', ''),
   };
-  final base = DateTime.now().subtract(const Duration(days: 120));
+  final base = addDays(DateTime.now(), -120);
   var i = 0;
   for (final e in map.entries) {
     final n = v.newNote(title: e.key, body: e.value.$2, folder: e.value.$1, silent: true);
-    n.created = base.add(Duration(days: i * 3));
+    n.created = addDays(base, i * 3);
     i++;
   }
 }
@@ -195,18 +209,18 @@ void seedDemoStudy(Vault v) {
     s.slots.addAll([StudySlot(r.$6, 540 + k * 60, 600 + k * 60), StudySlot(r.$6 + 2, 660, 750)]);
     var j = 0;
     for (final t in r.$7) {
-      s.topics.add(Topic(id: v.newId(), name: t, status: (j + k) % 4, last: now.subtract(Duration(days: 3 + j * 4))));
+      s.topics.add(Topic(id: v.newId(), name: t, status: (j + k) % 4, last: addDays(now, -(3 + j * 4))));
       j++;
     }
     final e = r.$8;
-    s.exams.add(Exam(id: v.newId(), title: e.$1, date: now.add(Duration(days: e.$3)), kind: e.$2, weight: e.$4, topicIds: [s.topics.first.id, s.topics[1].id]));
-    s.exams.add(Exam(id: v.newId(), title: 'Final', date: now.add(Duration(days: e.$3 + 40)), kind: 'Final', weight: 100 - e.$4));
-    s.exams.add(Exam(id: v.newId(), title: 'Control', date: now.subtract(const Duration(days: 20)), kind: 'Test', weight: 0, grade: 6.5 + k * .7));
+    s.exams.add(Exam(id: v.newId(), title: e.$1, date: addDays(now, e.$3), kind: e.$2, weight: e.$4, topicIds: [s.topics.first.id, s.topics[1].id]));
+    s.exams.add(Exam(id: v.newId(), title: 'Final', date: addDays(now, e.$3 + 40), kind: 'Final', weight: 100 - e.$4));
+    s.exams.add(Exam(id: v.newId(), title: 'Control', date: addDays(now, -20), kind: 'Test', weight: 0, grade: 6.5 + k * .7));
     s.exams.removeLast();
     s.items.add(StudyItem(id: v.newId(), kind: 'link', title: 'Campus virtual', ref: 'https://example.org', topicId: s.topics.first.id));
     s.items.add(StudyItem(id: v.newId(), kind: 'link', title: 'Vídeo de repaso', ref: 'https://example.org/video'));
     for (var d = 0; d < 14; d++) {
-      if ((d + k) % 3 != 0) s.log[now.subtract(Duration(days: d)).toIso8601String().substring(0, 10)] = 20 + ((d * 17 + k * 11) % 70);
+      if ((d + k) % 3 != 0) s.log[addDays(now, -d).toIso8601String().substring(0, 10)] = 20 + ((d * 17 + k * 11) % 70);
     }
     v.saveSubject(s);
     k++;
