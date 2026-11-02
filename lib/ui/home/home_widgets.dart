@@ -1,73 +1,5 @@
 part of 'home_view.dart';
 
-class _Clock extends StatefulWidget {
-  const _Clock();
-  @override
-  State<_Clock> createState() => _ClockState();
-}
-
-class _ClockState extends State<_Clock> {
-  late DateTime _now = DateTime.now();
-  Timer? _t;
-
-  @override
-  void initState() {
-    super.initState();
-    _t = Timer.periodic(const Duration(seconds: 5), (_) {
-      final n = DateTime.now();
-      if (mounted && n.minute != _now.minute) setState(() => _now = n);
-    });
-  }
-
-  @override
-  void dispose() {
-    _t?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final day = (_now.hour * 60 + _now.minute) / (24 * 60);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Text(
-          DateFormat('HH:mm').format(_now),
-          style: const TextStyle(
-            color: kText,
-            fontSize: 52,
-            height: 1,
-            fontWeight: FontWeight.w500,
-            letterSpacing: -2.4,
-            fontFeatures: [ui.FontFeature.tabularFigures()],
-          ),
-        ),
-      ),
-      const SizedBox(height: 10),
-      Text(
-        toBeginningOfSentenceCase(DateFormat("EEEE, d 'de' MMMM", 'es').format(_now)),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: _muted, fontSize: Fs.md, fontWeight: FontWeight.w500),
-      ),
-      const SizedBox(height: 14),
-      Tooltip(
-        message: '${(day * 100).round()} % del día',
-        child: SizedBox(
-          height: 2,
-          child: LayoutBuilder(
-            builder: (_, c) => Stack(children: [
-              Container(width: c.maxWidth, color: C.s5),
-              Container(width: c.maxWidth * day, color: C.text2),
-            ]),
-          ),
-        ),
-      ),
-    ]);
-  }
-}
-
 List<Map<String, dynamic>> _defaultLinks() {
   final v = Vault.instance;
   final s = AppState.instance;
@@ -93,7 +25,7 @@ List<Map<String, dynamic>> _defaultLinks() {
             return n == 0 ? 'Al día' : '$n para hoy';
           }(),
         'calendar' => () {
-            final end = today.add(const Duration(days: 7));
+            final end = addDays(today, 7);
             final n = s.tasks.values.where((t) => t.isOpen && !t.isNote && t.due != null && !dateOnly(t.due!).isBefore(today) && dateOnly(t.due!).isBefore(end)).length;
             return n == 0 ? 'Semana libre' : '$n esta semana';
           }(),
@@ -167,11 +99,9 @@ class _LinksState extends State<_Links> {
       order.insert(_to!, _from!);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _SectionHead(
-        tabs: const ['Accesos'],
-        trailing: Vault.instance.homeLinks == null ? null : _TextBtn(label: 'Restablecer', onTap: () => _save(_defaultLinks())),
-      ),
-      const SizedBox(height: 12),
+      if (Vault.instance.homeLinks != null)
+        Align(alignment: Alignment.centerRight, child: _TextBtn(label: 'Restablecer', onTap: () => _save(_defaultLinks()))),
+      const SizedBox(height: 4),
       LayoutBuilder(builder: (context, c) {
         final cols = max(2, min(4, ((c.maxWidth + _gap) / 190).floor()));
         final w = (c.maxWidth - _gap * (cols - 1)) / cols;
@@ -363,7 +293,7 @@ class _Agenda extends StatelessWidget {
     }
 
     for (var i = 0; i < 7; i++) {
-      final d = today.add(Duration(days: i));
+      final d = addDays(today, i);
       final ts = [if (i == 0) ...overdue, ...(byDay[d] ?? const <Task>[])]
         ..sort((x, y) {
           if (x.isOpen != y.isOpen) return x.isOpen ? -1 : 1;
