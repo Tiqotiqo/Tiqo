@@ -49,8 +49,13 @@ class McpHost {
     }
     _s!.listen((req) async {
       final res = req.response;
-      res.headers.set('Access-Control-Allow-Origin', 'http://localhost');
       try {
+        final ct = req.headers.contentType?.mimeType;
+        if (req.headers.value('origin') != null || (req.method == 'POST' && ct != 'application/json')) {
+          res.statusCode = 403;
+          await res.close();
+          return;
+        }
         if (req.method == 'GET') {
           res.statusCode = 405;
         } else if (req.method == 'POST') {
