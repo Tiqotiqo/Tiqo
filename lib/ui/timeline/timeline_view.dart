@@ -535,213 +535,515 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                               ),
                           ]),
                         ),
-                        const SizedBox(width: 8),
-                      ]),
-                    ),
-                  ),
-                  ),
-              ]),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                controller: _h,
-                scrollDirection: Axis.horizontal,
-                child: SizedBox(
-                  width: days * _dw,
-                  height: rows.length * _rowH,
-                  child: Stack(children: [
-                    Positioned.fill(child: CustomPaint(painter: _GridPainter(first, days, _dw, today, rows.length, tq.line, C.amber))),
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: _DepPainter([
-                          for (final t in rows)
-                            for (final d in t.dependsOn)
-                              if (index[d] != null && rows[index[d]!].due != null && t.begin != null)
-                                (
-                                  Offset(xOf(rows[index[d]!].due!) + _dw, index[d]! * _rowH + _rowH / 2),
-                                  Offset(xOf(t.begin!), index[t.id]! * _rowH + _rowH / 2),
-                                ),
-                        ], tq.muted),
                       ),
                     ),
-                    for (var i = 0; i < rows.length; i++)
-                      if (rows[i].begin == null)
-                        Positioned(
-                          left: 0,
-                          top: i * _rowH,
-                          width: days * _dw,
-                          height: _rowH,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTapUp: (d) {
-                              final day = first.add(Duration(days: (d.localPosition.dx / _dw).floor()));
-                              AppState.instance.update(rows[i], (t) => t.due = day, label: 'Programar');
-                            },
-                            child: Center(child: Text('Toca un día para programarla', style: const TextStyle(color: C.faint, fontSize: Fs.xs))),
-                          ),
-                        )
-                      else
-                        _Bar(
-                          key: ValueKey(rows[i].id),
-                          task: rows[i],
-                          top: i * _rowH,
-                          left: xOf(rows[i].begin!),
-                          width: ((rows[i].due ?? rows[i].begin!).difference(dateOnly(rows[i].begin!)).inDays + 1).clamp(1, 3650) * _dw,
-                          dw: _dw,
-                          color: AppState.instance.colorOf(rows[i]),
-                        ),
-                  ]),
+                  ),
                 ),
               ),
             ),
+          ),
+        ]),
+      ),
+      _statusBar(hint, hintBad),
+    ]);
+  }
+
+  Widget _toolbar(BuildContext context, int count, int pct, String group, bool canSection) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xs, Sp.lg, Sp.sm),
+      child: Row(children: [
+        SegTabs<String>(
+          dense: true,
+          items: [if (canSection) ('section', 'Sección', null), ('list', 'Lista', null), ('none', 'Sin grupos', null)],
+          value: group,
+          onChanged: (v) => AppState.instance.setSetting('timelineGroup', v),
+        ),
+        const SizedBox(width: Sp.md),
+        if (count > 0)
+          Flexible(
+            child: Text('$pct % hecho',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+          ),
+        const Spacer(),
+        SegTabs<String>(
+          dense: true,
+          items: const [('day', 'Día', null), ('week', 'Semana', null), ('month', 'Mes', null)],
+          value: _zoomKey,
+          onChanged: _setZoom,
+        ),
+        const SizedBox(width: Sp.sm),
+        Btn('Hoy', icon: Ic.calendar, dense: true, onTap: _goToday),
+      ]),
+    );
+  }
+
+  Widget _leftRow(BuildContext context, _Row r, int i, Set<String> bad, DateTime today) {
+    final hot = i == _hoverRow;
+    if (r.kind == _Kind.group) {
+      final open = !_collapsed.contains(r.key);
+      return MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hoverRow = i),
+        onExit: (_) => setState(() => _hoverRow = -1),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => open ? _collapsed.add(r.key) : _collapsed.remove(r.key)),
+          child: Container(
+            color: hot ? C.hover : null,
+            padding: const EdgeInsets.only(left: Sp.sm, right: Sp.md),
+            child: Row(children: [
+              AnimatedRotation(turns: open ? .25 : 0, duration: Mo.base, curve: Mo.ease, child: const Icon(Ic.chevronRight, size: 14, color: C.faint)),
+              const SizedBox(width: 6),
+              Expanded(child: Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w600))),
+              Text('${r.count}', style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()])),
+            ]),
+          ),
+        ),
+      );
+    }
+    final t = r.task!;
+    final late = t.isOpen && t.due != null && dateOnly(t.due!).isBefore(today);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hoverRow = i),
+      onExit: (_) => setState(() => _hoverRow = -1),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => openTask(context, t),
+        onSecondaryTapUp: (d) => _menu(context, t, d.globalPosition),
+        child: Container(
+          color: hot ? C.hover : null,
+          padding: const EdgeInsets.only(left: 28, right: Sp.md),
+          child: Row(children: [
+            _StatusDot(color: r.color, progress: _progress(t), done: t.isDone, milestone: t.milestone),
+            const SizedBox(width: Sp.sm + 2),
+            Expanded(
+              child: Row(children: [
+                Flexible(
+                  child: Text(t.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: Fs.sm, color: t.isDone ? C.faint : C.text2, decoration: t.isDone ? TextDecoration.lineThrough : null, decorationColor: C.faint)),
+                ),
+                if (bad.contains(t.id)) ...[
+                  const SizedBox(width: 6),
+                  const Tooltip(message: 'Empieza antes de que acabe una tarea de la que depende', child: Icon(Ic.triangleAlert, size: 13, color: C.red)),
+                ],
+              ]),
+            ),
+            const SizedBox(width: Sp.sm),
+            if (t.due != null)
+              Text(_d(t.due!), style: TextStyle(color: late ? C.red : C.faint, fontSize: Fs.xs, fontFeatures: const [FontFeature.tabularFigures()])),
           ]),
         ),
       ),
-    ]);
-  }
-}
-
-class _Bar extends StatefulWidget {
-  const _Bar({super.key, required this.task, required this.top, required this.left, required this.width, required this.dw, required this.color});
-  final Task task;
-  final double top, left, width, dw;
-  final Color color;
-
-  @override
-  State<_Bar> createState() => _BarState();
-}
-
-class _BarState extends State<_Bar> {
-  double _dx = 0;
-  double _dl = 0;
-  double _dr = 0;
-
-  void _commit({int move = 0, int startShift = 0, int endShift = 0}) {
-    final s = AppState.instance;
-    final t = widget.task;
-    if (move == 0 && startShift == 0 && endShift == 0) return;
-    s.update(t, (t) {
-      final b = t.begin!;
-      var start = DateTime(b.year, b.month, b.day + move + startShift, b.hour, b.minute);
-      final e = t.due ?? b;
-      var end = DateTime(e.year, e.month, e.day + move + endShift, e.hour, e.minute);
-      if (dateOnly(end).isBefore(dateOnly(start))) end = DateTime(start.year, start.month, start.day, e.hour, e.minute);
-      if (startShift != 0 && dateOnly(start).isAfter(dateOnly(end))) start = end;
-      t.due = end;
-      t.start = dateOnly(start) == dateOnly(end) ? null : dateOnly(start);
-    }, label: 'Mover en la línea de tiempo');
+    );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final t = widget.task;
-    final left = widget.left + _dx + _dl;
-    final width = (widget.width - _dl + _dr).clamp(widget.dw * .6, 1e6);
-    const handle = 8.0;
+  Widget _groupBar(List<Task> tasks, int row, DateTime first) {
+    var a = dateOnly(tasks.first.begin!), b = dateOnly(tasks.first.due ?? tasks.first.begin!);
+    var w = 0.0, done = 0.0;
+    for (final t in tasks) {
+      final (s, e) = _span(t);
+      if (s.isBefore(a)) a = s;
+      if (e.isAfter(b)) b = e;
+      final n = _days(s, e) + 1.0;
+      w += n;
+      done += n * _progress(t);
+    }
+    final l = _days(first, a) * _dw;
+    final width = (_days(a, b) + 1) * _dw;
+    final p = w == 0 ? 0.0 : done / w;
     return Positioned(
-      top: widget.top + 6,
-      left: left,
+      left: l,
+      top: row * _rowH + _rowH / 2 - 2,
       width: width,
-      height: _rowH - 12,
-      child: GestureDetector(
-        onTap: () => openTask(context, t),
-        onHorizontalDragUpdate: (d) => setState(() => _dx += d.delta.dx),
-        onHorizontalDragEnd: (_) {
-          final n = (_dx / widget.dw).round();
-          setState(() => _dx = 0);
-          _commit(move: n);
-        },
-        child: Tooltip(
-          message: '${t.title}\n${t.begin == null ? '' : DateFormat('d MMM', 'es').format(t.begin!)} - ${t.due == null ? '' : DateFormat('d MMM', 'es').format(t.due!)}',
-          waitDuration: const Duration(milliseconds: 600),
-          child: Container(
-            decoration: BoxDecoration(
-              color: t.isOpen ? C.s4 : C.s2,
-              borderRadius: BorderRadius.circular(R.xs),
-              border: Border.all(color: C.line),
+      height: 4,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(2)),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: p.clamp(0, 1),
+              child: DecoratedBox(decoration: BoxDecoration(color: const Color(0x52FFFFFF), borderRadius: BorderRadius.circular(2))),
             ),
-            child: Stack(children: [
-              Positioned.fill(
-                left: handle,
-                right: handle,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Row(children: [
-                    Container(width: 6, height: 6, decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle)),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(t.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: t.isOpen ? C.text : C.faint, decoration: t.isOpen ? null : TextDecoration.lineThrough, decorationColor: C.faint)),
-                    ),
-                  ]),
-                ),
-              ),
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: handle,
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.resizeLeftRight,
-                  child: GestureDetector(
-                    onHorizontalDragUpdate: (d) => setState(() => _dl += d.delta.dx),
-                    onHorizontalDragEnd: (_) {
-                      final n = (_dl / widget.dw).round();
-                      setState(() => _dl = 0);
-                      _commit(startShift: n);
-                    },
-                  ),
-                ),
-              ),
-              Positioned(
-                right: 0,
-                top: 0,
-                bottom: 0,
-                width: handle,
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.resizeLeftRight,
-                  child: GestureDetector(
-                    onHorizontalDragUpdate: (d) => setState(() => _dr += d.delta.dx),
-                    onHorizontalDragEnd: (_) {
-                      final n = (_dr / widget.dw).round();
-                      setState(() => _dr = 0);
-                      _commit(endShift: n);
-                    },
-                  ),
-                ),
-              ),
-            ]),
           ),
         ),
       ),
     );
   }
+
+  Widget _undatedRow(Task t, int row, DateTime first, double w) {
+    final hot = row == _hoverRow && _hoverX != null;
+    final day = hot ? (_hoverX! / _dw).floor() : 0;
+    return Positioned(
+      left: 0,
+      top: row * _rowH,
+      width: w,
+      height: _rowH,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (d) {
+            final at = _plus(first, (d.localPosition.dx / _dw).floor());
+            AppState.instance.update(t, (t) => t.due = at, label: 'Programar');
+            _say('«${t.title}» programada el ${_d(at)}');
+          },
+          child: Stack(children: [
+            if (hot)
+              Positioned(
+                left: day * _dw,
+                top: (_rowH - _barH) / 2,
+                width: math.max(_dw, 14),
+                height: _barH,
+                child: CustomPaint(painter: _DashedBox(C.lineStrong)),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _bar(BuildContext context, Task t, int row, DateTime first, Color color, bool conflict, List<_Row> rows, Map<String, int> rowOf) {
+    final r = _rect(t, row, first);
+    final p = _progress(t);
+    final hot = _hoverBar == t.id || _dragId == t.id;
+    final dragging = _dragId == t.id;
+    final (s, e) = _span(t);
+    final days = _days(s, e) + 1;
+    final label = t.title;
+    final measured = _measured(t);
+    final inside = !t.milestone && r.width >= 96;
+
+    Widget body;
+    if (t.milestone) {
+      body = Center(
+        child: Transform.rotate(
+          angle: math.pi / 4,
+          child: Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: t.isDone ? color.withValues(alpha: .45) : color,
+              borderRadius: BorderRadius.circular(2),
+              border: conflict ? Border.all(color: C.red, width: 1.4) : null,
+              boxShadow: hot ? [BoxShadow(color: color.withValues(alpha: .35), blurRadius: 8)] : null,
+            ),
+          ),
+        ),
+      );
+    } else {
+      final base = Color.alphaBlend(color.withValues(alpha: t.isDone ? .10 : .16), C.s2);
+      final fill = Color.alphaBlend(color.withValues(alpha: t.isDone ? .22 : .34), C.s2);
+      body = AnimatedContainer(
+        duration: Mo.fast,
+        decoration: BoxDecoration(
+          color: base,
+          borderRadius: BorderRadius.circular(R.xs),
+          border: Border.all(color: conflict ? C.red.withValues(alpha: .9) : color.withValues(alpha: hot ? .75 : .40), width: conflict ? 1.3 : 1),
+          boxShadow: dragging ? const [BoxShadow(color: Color(0x66000000), blurRadius: 14, offset: Offset(0, 6))] : null,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(R.xs - 1),
+          child: Stack(children: [
+            if (p > 0)
+              Positioned(left: 0, top: 0, bottom: 0, width: r.width * p, child: ColoredBox(color: fill)),
+            if (inside)
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text(label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: t.isDone ? C.muted : C.text, height: 1.2)),
+                    ),
+                    if (measured) Text('${(p * 100).round()} %', style: const TextStyle(fontSize: 11, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+      );
+    }
+
+    final outside = inside
+        ? null
+        : Positioned(
+            left: r.right + 8,
+            top: r.top,
+            height: _barH,
+            child: IgnorePointer(
+              child: Center(
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: label, style: TextStyle(color: t.isDone ? C.muted : C.text2, fontWeight: FontWeight.w600)),
+                    TextSpan(text: '  ${_d(e)}', style: const TextStyle(color: C.faint)),
+                  ]),
+                  style: const TextStyle(fontSize: Fs.xs),
+                ),
+              ),
+            ),
+          );
+
+    Widget edge(String mode) => MouseRegion(
+          cursor: SystemMouseCursors.resizeLeftRight,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragStart: (_) => setState(() {
+              _dragId = t.id;
+              _dragMode = mode;
+              _dragPx = 0;
+              _message = null;
+            }),
+            onHorizontalDragUpdate: (d) => setState(() => _dragPx += d.delta.dx),
+            onHorizontalDragEnd: (_) => _endDrag(t),
+          ),
+        );
+
+    final pill = dragging
+        ? Positioned(
+            left: r.left + r.width / 2 - 90,
+            width: 180,
+            top: r.top - 26,
+            height: 20,
+            child: IgnorePointer(
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  height: 20,
+                  decoration: BoxDecoration(color: C.primary, borderRadius: BorderRadius.circular(R.xs), boxShadow: kDepth),
+                  alignment: Alignment.center,
+                  child: Text(
+                    t.milestone || days == 1 ? _d(e) : '${_d(s)} → ${_d(e)} · $days días',
+                    style: const TextStyle(fontSize: 11, color: C.onPrimary, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : null;
+
+    return Positioned.fill(
+      child: Stack(clipBehavior: Clip.none, children: [
+        ?outside,
+        Positioned.fromRect(
+          rect: r,
+          child: MouseRegion(
+            onEnter: (_) => setState(() => _hoverBar = t.id),
+            onExit: (_) => setState(() => _hoverBar = _hoverBar == t.id ? null : _hoverBar),
+            cursor: dragging ? SystemMouseCursors.grabbing : SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: () => openTask(context, t),
+              onSecondaryTapUp: (d) => _menu(context, t, d.globalPosition),
+              onHorizontalDragStart: (_) => setState(() {
+                _dragId = t.id;
+                _dragMode = 'move';
+                _dragPx = 0;
+                _message = null;
+              }),
+              onHorizontalDragUpdate: (d) => setState(() => _dragPx += d.delta.dx),
+              onHorizontalDragEnd: (_) => _endDrag(t),
+              child: Stack(clipBehavior: Clip.none, children: [
+                Positioned.fill(child: body),
+                if (!t.milestone) ...[
+                  Positioned(left: -2, top: 0, bottom: 0, width: 8, child: edge('start')),
+                  Positioned(right: -2, top: 0, bottom: 0, width: 8, child: edge('end')),
+                ],
+              ]),
+            ),
+          ),
+        ),
+        if ((hot && _dragId == null) || _linkFrom == t.id)
+          Positioned(
+            left: r.right + (t.milestone ? 2 : 3),
+            top: r.center.dy - 6,
+            width: 12,
+            height: 12,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.precise,
+              onEnter: (_) => setState(() => _hoverBar = t.id),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onPanStart: (d) => setState(() {
+                  _linkFrom = t.id;
+                  _linkAt = r.centerRight + const Offset(9, 0) + d.localPosition - const Offset(6, 6);
+                }),
+                onPanUpdate: (d) => setState(() => _linkAt = (_linkAt ?? r.centerRight) + d.delta),
+                onPanEnd: (_) {
+                  final at = _linkAt;
+                  Task? to;
+                  if (at != null) {
+                    final i = (at.dy / _rowH).floor();
+                    if (i >= 0 && i < rows.length && rows[i].task?.begin != null) {
+                      final c = rows[i].task!;
+                      if (_rect(c, i, first).inflate(6).contains(at)) to = c;
+                    }
+                  }
+                  setState(() {
+                    _linkFrom = null;
+                    _linkAt = null;
+                  });
+                  if (to != null) _link(t, to);
+                },
+                child: Center(
+                  child: Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: C.s2, border: Border.all(color: C.text2, width: 1.4)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ?pill,
+      ]),
+    );
+  }
+
+  Widget _statusBar(String text, bool bad) {
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.fromLTRB(Sp.lg, 0, Sp.sm, 0),
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.lineSoft))),
+      child: Row(children: [
+        if (bad) ...[const Icon(Ic.triangleAlert, size: 14, color: C.red), const SizedBox(width: Sp.sm)],
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: Mo.fast,
+            layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
+            child: Text(text,
+                key: ValueKey(text),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: bad ? C.red : C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
+          ),
+        ),
+        Btn('Deshacer', icon: Ic.undo2, dense: true, ghost: true, onTap: _canUndo ? _undo : null),
+        Btn('Restablecer', icon: Ic.rotateCcw, dense: true, ghost: true, onTap: _canUndo ? _reset : null),
+      ]),
+    );
+  }
 }
 
+class _StatusDot extends StatelessWidget {
+  const _StatusDot({required this.color, required this.progress, required this.done, required this.milestone});
+  final Color color;
+  final double progress;
+  final bool done;
+  final bool milestone;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(width: 14, height: 14, child: CustomPaint(painter: _DotPainter(color, progress, done, milestone)));
+}
+
+class _DotPainter extends CustomPainter {
+  _DotPainter(this.color, this.progress, this.done, this.milestone);
+  final Color color;
+  final double progress;
+  final bool done, milestone;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    if (milestone) {
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(math.pi / 4);
+      final r = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 8, height: 8), const Radius.circular(1.5));
+      canvas.drawRRect(r, Paint()..color = done ? color.withValues(alpha: .5) : color);
+      canvas.restore();
+      return;
+    }
+    const r = 5.5;
+    if (done) {
+      canvas.drawCircle(c, r, Paint()..color = color.withValues(alpha: .55));
+      final p = Path()
+        ..moveTo(c.dx - 2.4, c.dy + .1)
+        ..lineTo(c.dx - .6, c.dy + 1.9)
+        ..lineTo(c.dx + 2.6, c.dy - 1.6);
+      canvas.drawPath(
+          p,
+          Paint()
+            ..color = C.s2
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round);
+      return;
+    }
+    canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..color = color.withValues(alpha: .85)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4);
+    if (progress > 0) {
+      canvas.drawArc(Rect.fromCircle(center: c, radius: r - 2.2), -math.pi / 2, math.pi * 2 * progress, true, Paint()..color = color.withValues(alpha: .85));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotPainter o) => o.color != color || o.progress != progress || o.done != done || o.milestone != milestone;
+}
+
+const _phaseColors = [0xFFAA95E8, 0xFF70A6F5, 0xFF49C7C0, 0xFFEBBD57, 0xFFE68AAF, 0xFFA0ACBE];
+Color _phase(Color base, int i) {
+  final rest = [for (final c in _phaseColors) if (c != base.toARGB32()) c];
+  return Color(rest[(i - 1) % rest.length]);
+}
+
+int _days(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
+
+DateTime _plus(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
+
+String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
 class _HeadPainter extends CustomPainter {
-  _HeadPainter(this.first, this.days, this.dw, this.today, this.muted, this.text, this.accent);
+  _HeadPainter(this.first, this.days, this.dw, this.today, this.zoom, this.scroll) : super(repaint: scroll);
   final DateTime first;
   final int days;
   final double dw;
   final DateTime today;
-  final Color muted, text, accent;
+  final String zoom;
+  final ScrollController scroll;
+
+  void _text(Canvas canvas, String s, Offset at, {Color color = C.faint, FontWeight w = FontWeight.w500, double size = Fs.xs, bool center = false}) {
+    final tp = TextPainter(
+      text: TextSpan(text: s, style: TextStyle(color: color, fontSize: size, fontWeight: w, fontFeatures: const [FontFeature.tabularFigures()])),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, center ? at - Offset(tp.width / 2, 0) : at);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final month = DateFormat('MMM y', 'es');
-    final step = dw < 24 ? 7 : 1;
-    for (var i = 0; i < days; i++) {
-      final d = first.add(Duration(days: i));
-      final x = i * dw;
-      if (d.day == 1 || i == 0) {
-        final tp = TextPainter(text: TextSpan(text: month.format(d), style: TextStyle(color: text, fontSize: Fs.xs, fontWeight: FontWeight.w500)), textDirection: TextDirection.ltr)
-          ..layout();
-        tp.paint(canvas, Offset(x + 4, 4));
+    final month = zoom == 'month';
+    final off = scroll.hasClients ? scroll.offset : 0.0;
+    final spans = <(double, double, String)>[];
+    var i = 0;
+    while (i < days) {
+      final d = _plus(first, i);
+      final DateTime next;
+      final String label;
+      if (month) {
+        final q = (d.month - 1) ~/ 3;
+        next = DateTime(d.year, q * 3 + 4, 1);
+        label = 'T${q + 1} ${d.year}';
+      } else {
+        next = DateTime(d.year, d.month + 1, 1);
+        label = _cap(DateFormat(d.month == 1 || spans.isEmpty ? 'MMMM y' : 'MMMM', 'es').format(d));
       }
-      if (i % step != 0 && d != today) continue;
-      final isToday = d == today;
+      final j = math.max(i + 1, math.min(days, _days(first, next)));
+      spans.add((i * dw, j * dw, label));
+      i = j;
+    }
+    for (final (a, b, label) in spans) {
+      if (b < off || a > off + size.width) continue;
       final tp = TextPainter(
         text: TextSpan(
           text: '${d.day}',
