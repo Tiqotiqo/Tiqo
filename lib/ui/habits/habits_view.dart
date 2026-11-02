@@ -10,7 +10,11 @@ import '../../data/models.dart';
 import '../common.dart';
 import '../../app/icons.dart';
 import '../glyph.dart';
+import '../empty.dart';
 import '../kit.dart';
+import '../../logic/recurrence.dart' show weekdayLong;
+
+part 'habit_editor.dart';
 
 const habitPresets = [
   ('Beber agua', 'drop', 0xFF70A6F5, 8, 'vasos'),
@@ -26,7 +30,7 @@ const habitPresets = [
 ];
 
 const _partNames = {
-  HabitPart.any: 'Cualquier momento',
+  HabitPart.any: 'Cualquiera',
   HabitPart.morning: 'Mañana',
   HabitPart.afternoon: 'Tarde',
   HabitPart.evening: 'Noche',
@@ -34,6 +38,8 @@ const _partNames = {
 
 abstract final class HabitNav {
   static final open = ValueNotifier<String?>(null);
+
+  static bool debugNew = false;
 }
 
 class HabitsView extends StatelessWidget {
@@ -56,6 +62,10 @@ class HabitsView extends StatelessWidget {
 
   Widget _list(BuildContext context) {
     final s = context.watch<AppState>();
+    if (HabitNav.debugNew) {
+      HabitNav.debugNew = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => editHabit(context, null));
+    }
     final today = dateOnly(DateTime.now());
     final habits = s.habits.values.where((h) => !h.archived).toList()..sort((a, b) => a.order.compareTo(b.order));
     final todays = habits.where((h) => h.scheduledOn(today)).toList();
@@ -91,16 +101,39 @@ class HabitsView extends StatelessWidget {
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 760),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        if (todays.isNotEmpty) ...[
+                        if (todays.isNotEmpty && todays.every((h) => h.part == HabitPart.any)) ...[
                           group('Hoy', trailing: narrow ? null : 'Últimos 7 días'),
                           _Group(children: [for (final h in todays) _HabitRow(habit: h, narrow: narrow)]),
-                        ],
+                        ] else
+                          for (final p in const [HabitPart.morning, HabitPart.afternoon, HabitPart.evening, HabitPart.any])
+                            if (todays.any((h) => h.part == p)) ...[
+                              group(p == HabitPart.any ? 'Cuando quieras' : _partNames[p]!,
+                                  trailing: narrow || p != _firstPart(todays) ? null : 'Últimos 7 días'),
+                              _Group(children: [for (final h in todays.where((h) => h.part == p)) _HabitRow(habit: h, narrow: narrow)]),
+                            ],
                         if (resting.isNotEmpty) ...[
                           group('Descansan hoy'),
                           _Group(children: [for (final h in resting) _HabitRow(habit: h, narrow: narrow)]),
                         ],
                         const SizedBox(height: Sp.x2),
                         _Consistency(habits: habits),
+                        group('Ideas para el siguiente'),
+                        Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
+                          for (var i = 0; i < _templates.length; i++)
+                            if (!habits.any((h) => h.name == _templates[i].$1))
+                              Hover(
+                                onTap: () => editHabit(context, null, preset: i),
+                                r: R.md,
+                                color: C.s3,
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                builder: (hv) => Row(mainAxisSize: MainAxisSize.min, children: [
+                                  Glyph(_templates[i].$2, size: 15, color: Color(_templates[i].$3)),
+                                  const SizedBox(width: Sp.sm),
+                                  Text(_templates[i].$1, style: TextStyle(color: hv ? C.text : C.text2, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+                                  if (_templates[i].$6) ...[const SizedBox(width: 6), const Text('dejar', style: TextStyle(color: C.faint, fontSize: 11))],
+                                ]),
+                              ),
+                        ]),
                         if (archived.isNotEmpty) ...[
                           group('Archivados'),
                           for (final h in archived)
@@ -124,6 +157,39 @@ class HabitsView extends StatelessWidget {
   }
 }
 
+HabitPart _firstPart(List<Habit> hs) =>
+    const [HabitPart.morning, HabitPart.afternoon, HabitPart.evening, HabitPart.any].firstWhere((p) => hs.any((h) => h.part == p), orElse: () => HabitPart.any);
+
+Future<void> habitMenu(BuildContext context, Habit h, Offset at) async {
+  final s = AppState.instance;
+  final today = dateOnly(DateTime.now());
+  final skipped = h.skips.contains(dayKey(today));
+  final v = await menuAt<String>(context, at, [
+    const MenuOpt('open', 'Abrir', icon: Ic.chartColumn),
+    const MenuOpt('edit', 'Editar', icon: Ic.pencil),
+    MenuOpt('skip', skipped ? 'Volver a contar hoy' : 'Saltar hoy', icon: Ic.skipForward, divider: true),
+    const MenuOpt('pause', 'Pausar unos días…', icon: Ic.pause),
+    MenuOpt('archive', h.archived ? 'Recuperar' : 'Archivar', icon: Ic.archive, divider: true),
+  ]);
+  if (!context.mounted || v == null) return;
+  switch (v) {
+    case 'open':
+      HabitNav.open.value = h.id;
+    case 'edit':
+      editHabit(context, h);
+    case 'skip':
+      s.habitSkip(h, today);
+      toast(context, skipped ? 'Hoy vuelve a contar' : 'Hoy saltado: no rompe la racha', undo: true);
+    case 'pause':
+      final r = await showDateRangePicker(context: context, firstDate: today, lastDate: DateTime(today.year + 2), initialDateRange: DateTimeRange(start: today, end: addDays(today, 6)));
+      if (r == null || !context.mounted) return;
+      s.habitPause(h, r.start, r.end);
+      toast(context, 'En pausa del ${DateFormat('d MMM', 'es').format(r.start)} al ${DateFormat('d MMM', 'es').format(r.end)}', undo: true);
+    case 'archive':
+      s.saveHabit(h..archived = !h.archived, label: h.archived ? 'Archivar hábito' : 'Recuperar hábito');
+  }
+}
+
 class _HabitRow extends StatefulWidget {
   const _HabitRow({required this.habit, required this.narrow});
   final Habit habit;
@@ -144,11 +210,17 @@ class _HabitRowState extends State<_HabitRow> {
     final done = h.doneOn(today);
     final streak = h.currentStreak(today);
     final scheduled = h.scheduledOn(today);
-    final sub = !scheduled
-        ? 'Descansa hoy'
-        : h.goal > 1
-            ? '$count de ${h.goal}${h.unit.isEmpty ? '' : ' ${h.unit}'}'
-            : (done ? 'Hecho' : (h.part == HabitPart.any ? 'Pendiente' : _partNames[h.part]!));
+    final g = h.goalOn(today);
+    final sub = h.restOn(today)
+        ? 'Saltado hoy · no rompe la racha'
+        : !scheduled
+            ? 'Descansa hoy'
+            : h.quit
+                ? (done ? (streak <= 1 ? 'Día limpio' : '$streak días limpios') : 'Recaída apuntada hoy${count > 1 ? ' ($count)' : ''}')
+                : g > 1
+                    ? '$count de $g${h.unit.isEmpty ? '' : ' ${h.unit}'}'
+                    : (done ? 'Hecho' : 'Pendiente');
+    final tail = [if (h.area.isNotEmpty) h.area].join();
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _h = true),
@@ -156,7 +228,7 @@ class _HabitRowState extends State<_HabitRow> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => HabitNav.open.value = h.id,
-        onSecondaryTap: () => editHabit(context, h),
+        onSecondaryTapUp: (d) => habitMenu(context, h, d.globalPosition),
         child: AnimatedContainer(
           duration: Mo.fast,
           curve: Mo.ease,
@@ -181,14 +253,14 @@ class _HabitRowState extends State<_HabitRow> {
                         style: TextStyle(
                           fontWeight: FontWeight.w500,
                           fontSize: Fs.md,
-                          color: done ? C.muted : C.text,
-                          decoration: done ? TextDecoration.lineThrough : null,
+                          color: done && !h.quit ? C.muted : C.text,
+                          decoration: done && !h.quit ? TextDecoration.lineThrough : null,
                           decorationColor: C.dim,
                         )),
                   ),
                 ]),
                 const SizedBox(height: 3),
-                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+                Text(tail.isEmpty ? sub : '$sub · $tail', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: h.quit && !done && scheduled ? C.red : C.faint, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
               ]),
             ),
             if (!widget.narrow) ...[const SizedBox(width: Sp.lg), _WeekStrip(habit: h)],
@@ -221,16 +293,16 @@ class _Consistency extends StatelessWidget {
     final today = dateOnly(DateTime.now());
     return LayoutBuilder(builder: (context, box) {
     final weeks = ((box.maxWidth - 2 * (Sp.lg + 2) - 26) / 18).floor().clamp(10, 53);
-    final start = today.subtract(Duration(days: today.weekday - 1 + (weeks - 1) * 7));
+    final start = addDays(today, -(today.weekday - 1 + (weeks - 1) * 7));
     double ratio(DateTime d) {
-      final sch = habits.where((h) => h.scheduledOn(d) && !h.createdAt.isAfter(d.add(const Duration(days: 1)))).toList();
+      final sch = habits.where((h) => h.scheduledOn(d) && !h.createdAt.isAfter(addDays(d, 1))).toList();
       if (sch.isEmpty) return -1;
       return sch.where((h) => h.doneOn(d)).length / sch.length;
     }
 
     var perfect = 0;
     for (var i = 0; i < weeks * 7; i++) {
-      final d = start.add(Duration(days: i));
+      final d = addDays(start, i);
       if (!d.isAfter(today) && ratio(d) == 1) perfect++;
     }
     return Panel(
@@ -263,7 +335,7 @@ class _Consistency extends StatelessWidget {
               Column(children: [
                 for (var r = 0; r < 7; r++)
                   Builder(builder: (_) {
-                    final d = start.add(Duration(days: w * 7 + r));
+                    final d = addDays(start, w * 7 + r);
                     final future = d.isAfter(today);
                     final v = future ? -1.0 : ratio(d);
                     return Tooltip(
@@ -300,7 +372,7 @@ class _WeekStrip extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       for (var i = 6; i >= 0; i--)
         Builder(builder: (_) {
-          final d = today.subtract(Duration(days: i));
+          final d = addDays(today, -i);
           final done = habit.doneOn(d);
           final partial = habit.countOn(d) > 0 && !done;
           final sched = habit.scheduledOn(d);
@@ -444,196 +516,19 @@ class _Gallery extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(padding: const EdgeInsets.all(Sp.xl), children: [
-      const EmptyState(icon: Ic.flame, title: 'Empieza un hábito', subtitle: 'Elige uno de la galería o crea el tuyo con «Nuevo hábito».'),
-      Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Wrap(spacing: Sp.sm, runSpacing: Sp.sm, alignment: WrapAlignment.center, children: [
-            for (final (name, emoji, color, goal, unit) in habitPresets)
-              Hover(
-                onTap: () => AppState.instance.saveHabit(Habit(id: newId(), name: name, emoji: emoji, color: color, goal: goal, unit: unit, createdAt: DateTime.now())),
-                color: C.s4,
-                padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
-                builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
-                  Glyph(emoji, color: Color(color), size: 15),
-                  const SizedBox(width: Sp.sm),
-                  Text(name, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text : C.text2)),
-                ]),
-              ),
-          ]),
-        ),
-      ),
-    ]);
+    return EmptyHero(
+      icon: Ic.flame,
+      title: 'Pequeño y cada día',
+      body: 'Un hábito que cumples a diario vale más que diez que dejas. Crea uno para hacer o uno para dejar, y Tiqo lleva la racha, los avisos y tus notas.',
+      action: 'Nuevo hábito',
+      onAction: () => editHabit(context, null),
+      examplesLabel: 'Ideas para empezar',
+      examples: [for (var i = 0; i < _templates.length; i++) EmptyExample(_templates[i].$1, () => editHabit(context, null, preset: i), icon: glyphs[_templates[i].$2])],
+    );
   }
 }
 
 const habitGlyphs = ['star', 'drop', 'book', 'leaf', 'person', 'moon', 'phoneOff', 'student', 'walk', 'apple', 'pen', 'barbell', 'music', 'brain', 'sun', 'coffee', 'money', 'heart', 'fire', 'target'];
-
-Future<void> editHabit(BuildContext context, Habit? h) async {
-  final s = AppState.instance;
-  final name = TextEditingController(text: h?.name ?? '');
-  final unit = TextEditingController(text: h?.unit ?? '');
-  var emoji = h?.emoji ?? 'star';
-  var color = h?.color ?? listColors[6];
-  var goal = h?.goal ?? 1;
-  var days = [...?h?.weekdays];
-  var part = h?.part ?? HabitPart.any;
-  var freq = (h?.everyDays ?? 0) > 1 ? 'every' : ((h?.timesPerWeek ?? 0) > 0 ? 'times' : 'days');
-  var times = (h?.timesPerWeek ?? 0) > 0 ? h!.timesPerWeek : 3;
-  var every = (h?.everyDays ?? 0) > 1 ? h!.everyDays : 2;
-  int? reminder = h?.reminder;
-  DateTime? end = h?.end;
-  var target = h?.targetDays ?? 0;
-  final r = await showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-      final tq = Tq.of(ctx);
-      return Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(ctx).bottom),
-        child: SingleChildScrollView(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(h == null ? 'Nuevo hábito' : 'Editar hábito', style: Theme.of(ctx).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            TextField(controller: name, autofocus: h == null, decoration: const InputDecoration(hintText: 'Nombre')),
-            const SizedBox(height: 12),
-            GlyphPicker(value: emoji, color: Color(color), onChanged: (k) => set(() => emoji = k), keys: habitGlyphs),
-            const SizedBox(height: 12),
-            ColorDots(value: color, onChanged: (c) => set(() => color = c)),
-            const SizedBox(height: 16),
-            Text('Frecuencia', style: TextStyle(color: tq.muted, fontWeight: FontWeight.w500)),
-            const SizedBox(height: 6),
-            Wrap(spacing: 8, children: [
-              Pill(label: 'Días concretos', selected: freq == 'days', color: Color(color), onTap: () => set(() => freq = 'days')),
-              Pill(label: 'Veces por semana', selected: freq == 'times', color: Color(color), onTap: () => set(() => freq = 'times')),
-              Pill(label: 'Cada X días', selected: freq == 'every', color: Color(color), onTap: () => set(() => freq = 'every')),
-            ]),
-            const SizedBox(height: 10),
-            if (freq == 'times')
-              Row(children: [
-                Text('$times veces a la semana'),
-                const Spacer(),
-                IconButton.filledTonal(onPressed: times > 1 ? () => set(() => times--) : null, icon: const Icon(Ic.mRemove, size: 18)),
-                const SizedBox(width: 8),
-                IconButton.filledTonal(onPressed: times < 6 ? () => set(() => times++) : null, icon: const Icon(Ic.mAdd, size: 18)),
-              ]),
-            if (freq == 'every')
-              Row(children: [
-                Text('Cada $every días'),
-                const Spacer(),
-                IconButton.filledTonal(onPressed: every > 2 ? () => set(() => every--) : null, icon: const Icon(Ic.mRemove, size: 18)),
-                const SizedBox(width: 8),
-                IconButton.filledTonal(onPressed: every < 60 ? () => set(() => every++) : null, icon: const Icon(Ic.mAdd, size: 18)),
-              ]),
-            if (freq == 'days')
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              for (var d = 1; d <= 7; d++)
-                Pressable(
-                  onTap: () => set(() => days.contains(d) ? days.remove(d) : days.add(d)),
-                  child: AnimatedContainer(
-                    duration: springMs,
-                    curve: spring,
-                    width: 38,
-                    height: 38,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: days.isEmpty || days.contains(d) ? Color(color) : tq.surface2, shape: BoxShape.circle),
-                    child: Text(weekdayShort[d - 1],
-                        style: TextStyle(fontWeight: FontWeight.w500, color: days.isEmpty || days.contains(d) ? onAccent(Color(color)) : tq.text)),
-                  ),
-                ),
-            ]),
-            if (freq == 'days') Text(days.isEmpty ? 'Todos los días' : '${days.length} días a la semana', style: const TextStyle(color: C.muted, fontSize: Fs.xs)),
-            const SizedBox(height: 16),
-            Row(children: [
-              const Text('Objetivo diario'),
-              const Spacer(),
-              IconButton.filledTonal(onPressed: goal > 1 ? () => set(() => goal--) : null, icon: const Icon(Ic.mRemove, size: 18)),
-              SizedBox(width: 44, child: Text('$goal', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16))),
-              IconButton.filledTonal(onPressed: () => set(() => goal++), icon: const Icon(Ic.mAdd, size: 18)),
-            ]),
-            if (goal > 1) TextField(controller: unit, decoration: const InputDecoration(hintText: 'Unidad (vasos, páginas…)')),
-            const SizedBox(height: 12),
-            Wrap(spacing: 8, children: [
-              for (final p in HabitPart.values)
-                Pill(label: _partNames[p]!, selected: part == p, color: Color(color), onTap: () => set(() => part = p)),
-            ]),
-            const SizedBox(height: 12),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Ic.bell, size: 18),
-              title: Text(reminder == null ? 'Sin aviso' : 'Aviso a las ${(reminder! ~/ 60).toString().padLeft(2, '0')}:${(reminder! % 60).toString().padLeft(2, '0')}'),
-              trailing: reminder == null ? null : IconButton(icon: const Icon(Ic.mClose, size: 16), onPressed: () => set(() => reminder = null)),
-              onTap: () async {
-                final t = await showTimePicker(context: ctx, initialTime: TimeOfDay(hour: (reminder ?? 540) ~/ 60, minute: (reminder ?? 540) % 60));
-                if (t != null) set(() => reminder = t.hour * 60 + t.minute);
-              },
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Ic.target, size: 18),
-              title: Text(target == 0 ? 'Sin objetivo de días' : 'Objetivo: $target días'),
-              onTap: () async {
-                final v = await showDialog<int>(
-                  context: ctx,
-                  builder: (c2) => SimpleDialog(title: const Text('Objetivo de días'), children: [
-                    for (final n in [0, 7, 21, 30, 66, 100, 365])
-                      SimpleDialogOption(onPressed: () => Navigator.pop(c2, n), child: Text(n == 0 ? 'Sin objetivo' : '$n días')),
-                  ]),
-                );
-                if (v != null) set(() => target = v);
-              },
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Ic.calendarX, size: 18),
-              title: Text(end == null ? 'Sin fecha de fin' : 'Termina el ${DateFormat('d MMM y', 'es').format(end!)}'),
-              trailing: end == null ? null : IconButton(icon: const Icon(Ic.mClose, size: 16), onPressed: () => set(() => end = null)),
-              onTap: () async {
-                final d = await showDatePicker(context: ctx, firstDate: DateTime.now(), lastDate: DateTime(2100), initialDate: end ?? DateTime.now().add(const Duration(days: 30)));
-                if (d != null) set(() => end = d);
-              },
-            ),
-            const SizedBox(height: 20),
-            Row(children: [
-              if (h != null) ...[
-                TextButton(onPressed: () => Navigator.pop(ctx, 'delete'), child: const Text('Borrar', style: TextStyle(color: C.red))),
-                TextButton(onPressed: () => Navigator.pop(ctx, 'archive'), child: const Text('Archivar')),
-              ],
-              const Spacer(),
-              FilledButton(onPressed: () => Navigator.pop(ctx, 'ok'), child: const Text('Guardar')),
-            ]),
-          ]),
-        ),
-      );
-    }),
-  );
-  if (!context.mounted) return;
-  if (r == 'ok' && name.text.trim().isNotEmpty) {
-    final x = h ?? Habit(id: newId(), name: '', createdAt: DateTime.now(), order: s.habits.length.toDouble());
-    x
-      ..name = name.text.trim()
-      ..emoji = emoji
-      ..color = color
-      ..goal = goal
-      ..unit = unit.text.trim()
-      ..weekdays = freq == 'days' && days.length < 7 ? days : []
-      ..timesPerWeek = freq == 'times' ? times : 0
-      ..everyDays = freq == 'every' ? every : 0
-      ..reminder = reminder
-      ..end = end
-      ..targetDays = target
-      ..part = part;
-    s.saveHabit(x);
-  } else if (r == 'delete' && h != null) {
-    s.deleteHabit(h);
-    HabitNav.open.value = null;
-    toast(context, 'Hábito borrado', undo: true);
-  } else if (r == 'archive' && h != null) {
-    s.saveHabit(h..archived = true, label: 'Archivar hábito');
-    HabitNav.open.value = null;
-  }
-}
 
 class HabitDetailPage extends StatefulWidget {
   const HabitDetailPage({super.key, required this.id});
@@ -707,12 +602,15 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                   if (n < 1 || n > daysIn) return const SizedBox(height: 40);
                   final d = DateTime(first.year, first.month, n);
                   final done = h.doneOn(d);
+                  final rest = h.restOn(d);
                   final part = h.countOn(d) > 0 && !done;
                   final future = d.isAfter(today);
+                  final hasNote = h.notes.containsKey(dayKey(d));
                   return MouseRegion(
                     cursor: future ? MouseCursor.defer : SystemMouseCursors.click,
                     child: GestureDetector(
-                      onTap: future ? null : () => s.habitTap(h, d, set: done ? 0 : h.goal),
+                      onTap: future ? null : (h.goalOn(d) > 1 || h.quit ? () => _editDay(context, h, d) : () => s.habitTap(h, d, set: done ? 0 : h.goalOn(d))),
+                      onSecondaryTap: future ? null : () => _editDay(context, h, d),
                       child: Center(
                         child: AnimatedContainer(
                           duration: Mo.fast,
@@ -721,17 +619,20 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                           margin: const EdgeInsets.symmetric(vertical: 3),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: done ? color.withValues(alpha: .9) : (part ? color.withValues(alpha: .25) : Colors.transparent),
+                            color: done ? color.withValues(alpha: .9) : (part ? (h.quit ? C.red.withValues(alpha: .22) : color.withValues(alpha: .25)) : (rest ? const Color(0x0DFFFFFF) : Colors.transparent)),
                             borderRadius: BorderRadius.circular(R.sm),
                             border: d == today ? Border.all(color: C.text2, width: 1.2) : null,
                           ),
-                          child: Text('$n',
-                              style: TextStyle(
-                                fontSize: Fs.xs,
-                                fontWeight: FontWeight.w600,
-                                color: done ? onAccent(color) : (future ? C.dim : C.text2),
-                                fontFeatures: const [FontFeature.tabularFigures()],
-                              )),
+                          child: Stack(alignment: Alignment.center, children: [
+                            Text(rest ? '–' : '$n',
+                                style: TextStyle(
+                                  fontSize: Fs.xs,
+                                  fontWeight: FontWeight.w600,
+                                  color: done ? onAccent(color) : (future || rest ? C.dim : C.text2),
+                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                )),
+                            if (hasNote) Positioned(bottom: 3, child: Container(width: 3, height: 3, decoration: BoxDecoration(shape: BoxShape.circle, color: done ? onAccent(color) : C.muted))),
+                          ]),
                         ),
                       ),
                     ),
@@ -739,6 +640,9 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                 }),
               ),
           ]),
+        const SizedBox(height: Sp.sm),
+        Text(h.goalOn(today) > 1 || h.quit ? 'Clic en un día para poner cantidad, nota o ánimo' : 'Clic marca o desmarca · clic derecho para nota, ánimo o cantidad',
+            style: const TextStyle(fontSize: 11, color: C.dim)),
         if (h.targetDays > 0) ...[
           const SizedBox(height: Sp.md),
           Row(children: [
@@ -763,17 +667,20 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
       crossAxisSpacing: Sp.sm + 2,
       childAspectRatio: 1.7,
       children: [
-        _Stat(label: 'Racha', value: '${h.currentStreak(today)}', icon: IcF.flame, color: C.amber),
+        _Stat(label: h.quit ? 'Días limpios seguidos' : 'Racha', value: '${h.currentStreak(today)}', icon: IcF.flame, color: C.amber),
         _Stat(label: 'Mejor racha', value: '${h.bestStreak()}', icon: Ic.trophy),
         _Stat(label: 'Últimos 30 días', value: '${(h.rate(today) * 100).round()} %', icon: Ic.chartPie),
-        _Stat(label: h.unit.isEmpty || h.goal <= 1 ? 'Veces en total' : 'Total de ${h.unit}', value: '$total', icon: Ic.sigma),
+        _Stat(label: h.quit ? 'Recaídas en total' : (h.unit.isEmpty || h.goal <= 1 ? 'Veces en total' : 'Total de ${h.unit}'), value: '$total', icon: Ic.sigma),
       ],
     );
 
     final todayCard = card(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         title('Hoy'),
-        Btn(doneToday ? 'Hecho hoy' : 'Marcar hecho', icon: doneToday ? IcF.circleCheck : Ic.circleCheck, primary: !doneToday, onTap: () => s.habitTap(h, today, set: doneToday ? 0 : h.goal)),
+        if (h.quit)
+          Btn(doneToday ? 'Apuntar una recaída' : 'Quitar la recaída (día limpio)', icon: doneToday ? Ic.plus : Ic.rotateCcw, onTap: () => s.habitTap(h, today))
+        else
+          Btn(doneToday ? 'Hecho hoy' : 'Marcar hecho', icon: doneToday ? IcF.circleCheck : Ic.circleCheck, primary: !doneToday, onTap: () => s.habitTap(h, today, set: doneToday ? 0 : h.goalOn(today))),
         const SizedBox(height: Sp.lg),
         const Text('¿Cómo te ha ido?', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
         const SizedBox(height: Sp.xs),
@@ -811,15 +718,131 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
             ]),
           );
 
+    final why = h.why.isEmpty
+        ? null
+        : card(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Ic.target, size: 16, color: color),
+              const SizedBox(width: Sp.md),
+              Expanded(child: Text(h.why, style: const TextStyle(color: C.text2, fontSize: Fs.md, height: 1.45, fontWeight: FontWeight.w500))),
+            ]),
+          );
+
+    final byWd = List.filled(7, 0), schedWd = List.filled(7, 0);
+    final weeks = List.filled(12, 0);
+    final monday = addDays(today, -(today.weekday - 1));
+    for (var i = 0; i < 84; i++) {
+      final d = addDays(today, -i);
+      if (d.isBefore(dateOnly(h.start ?? h.createdAt))) break;
+      final done = h.doneOn(d);
+      if (h.scheduledOn(d) || done) {
+        schedWd[d.weekday - 1]++;
+        if (done) byWd[d.weekday - 1]++;
+      }
+      final w = (monday.difference(dateOnly(addDays(d, -(d.weekday - 1)))).inDays / 7).round();
+      if (done && w >= 0 && w < 12) weeks[11 - w]++;
+    }
+    Widget bars(List<double> v, List<String> labels, {String Function(int)? tip, int? hi}) => SizedBox(
+          height: 110,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (var i = 0; i < v.length; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              Expanded(
+                child: Tooltip(
+                  message: tip?.call(i) ?? '',
+                  child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: v[i].clamp(0, 1)),
+                      duration: const Duration(milliseconds: 520),
+                      curve: Mo.settle,
+                      builder: (_, x, _) => Container(
+                        height: max(3, 80 * x),
+                        decoration: BoxDecoration(color: i == hi ? color : color.withValues(alpha: .35), borderRadius: BorderRadius.circular(4)),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(labels[i], style: TextStyle(fontSize: 10, color: i == hi ? C.text : C.dim, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+              ),
+            ],
+          ]),
+        );
+    final bestWd = () {
+      var b = -1;
+      var bv = -1.0;
+      for (var i = 0; i < 7; i++) {
+        if (schedWd[i] == 0) continue;
+        final r = byWd[i] / schedWd[i];
+        if (r > bv) {
+          bv = r;
+          b = i;
+        }
+      }
+      return b;
+    }();
+    final topWeek = max(1, weeks.fold<int>(0, max));
+    final charts = card(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        title('Por día de la semana', trailing: bestWd < 0 ? null : Text('mejor: ${weekdayLong[bestWd].toLowerCase()}', style: const TextStyle(fontSize: Fs.xs, color: C.faint))),
+        bars([for (var i = 0; i < 7; i++) schedWd[i] == 0 ? 0 : byWd[i] / schedWd[i]], [for (final w in weekdayShort) w.substring(0, 1)],
+            tip: (i) => schedWd[i] == 0 ? 'Sin datos' : '${(byWd[i] / schedWd[i] * 100).round()} % (${byWd[i]} de ${schedWd[i]})', hi: bestWd),
+        const SizedBox(height: Sp.xl),
+        title('Últimas 12 semanas', trailing: Text('${weeks.fold<int>(0, (a, b) => a + b)} días', style: const TextStyle(fontSize: Fs.xs, color: C.faint))),
+        bars([for (final w in weeks) w / topWeek], [for (var i = 0; i < 12; i++) i == 11 ? 'Esta' : (i % 3 == 2 ? '−${11 - i}' : '')],
+            tip: (i) => '${weeks[i]} ${weeks[i] == 1 ? 'día' : 'días'}', hi: 11),
+      ]),
+    );
+
+    final pauses = card(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        title('Pausas', trailing: Btn('Pausar', icon: Ic.pause, dense: true, ghost: true, onTap: () async {
+          final r = await showDateRangePicker(context: context, firstDate: addDays(today, -365), lastDate: DateTime(today.year + 2), initialDateRange: DateTimeRange(start: today, end: addDays(today, 6)));
+          if (r != null) s.habitPause(h, r.start, r.end);
+        })),
+        if (h.pauses.isEmpty)
+          const Text('Vacaciones, enfermedad, un viaje… Los días en pausa no cuentan ni rompen la racha.', style: TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.45))
+        else
+          for (final p in h.pauses)
+            SizedBox(
+              height: 34,
+              child: Row(children: [
+                const Icon(Ic.pause, size: 13, color: C.faint),
+                const SizedBox(width: Sp.sm),
+                Expanded(
+                  child: Text('${DateFormat('d MMM', 'es').format(DateTime.parse(p[0]))} – ${DateFormat('d MMM y', 'es').format(DateTime.parse(p[1]))}',
+                      style: const TextStyle(fontSize: Fs.sm, color: C.text2)),
+                ),
+                IconBtn(Ic.x, size: 26, iconSize: 13, tip: 'Quitar pausa', onTap: () => s.habitUnpause(h, p)),
+              ]),
+            ),
+        if (h.skips.isNotEmpty) ...[
+          const SizedBox(height: Sp.xs),
+          Text('${h.skips.length} ${h.skips.length == 1 ? 'día saltado' : 'días saltados'}', style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+        ],
+      ]),
+    );
+
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHead(
         title: h.name,
-        sub: [_freq(h), if (h.goal > 1) '${h.goal} ${h.unit.isEmpty ? 'veces' : h.unit} al día'].join(' · '),
+        sub: [
+          if (h.quit) h.limit == 0 ? 'Dejar del todo' : 'Como mucho ${h.limit}${h.unit.isEmpty ? '' : ' ${h.unit}'} al día',
+          _freq(h),
+          if (!h.quit && h.goal > 1) '${h.goal} ${h.unit.isEmpty ? 'veces' : h.unit} al día',
+          if (h.area.isNotEmpty) h.area,
+        ].join(' · '),
         leading: IconBtn(Ic.chevronLeft, tip: 'Hábitos', onTap: () => HabitNav.open.value = null),
         actions: [
           Glyph(h.emoji, color: color, size: 16, boxed: true),
           const SizedBox(width: Sp.sm),
           Btn('Editar', icon: Ic.pencil, dense: true, onTap: () => editHabit(context, h)),
+          Builder(
+            builder: (bc) => IconBtn(Ic.ellipsis, tip: 'Más', onTap: () {
+              final box = bc.findRenderObject() as RenderBox;
+              habitMenu(bc, h, box.localToGlobal(Offset(0, box.size.height)));
+            }),
+          ),
         ],
       ),
       Expanded(
@@ -831,24 +854,32 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                 constraints: const BoxConstraints(maxWidth: 980),
                 child: wide
                     ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Expanded(child: calendar),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [calendar, const SizedBox(height: Sp.lg), charts])),
                         const SizedBox(width: Sp.lg),
                         SizedBox(
                           width: 320,
                           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            if (why != null) ...[why, const SizedBox(height: Sp.lg)],
                             stats,
                             const SizedBox(height: Sp.lg),
                             todayCard,
+                            const SizedBox(height: Sp.lg),
+                            pauses,
                             if (history != null) ...[const SizedBox(height: Sp.lg), history],
                           ]),
                         ),
                       ])
                     : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        if (why != null) ...[why, const SizedBox(height: Sp.lg)],
                         stats,
                         const SizedBox(height: Sp.lg),
                         todayCard,
                         const SizedBox(height: Sp.lg),
                         calendar,
+                        const SizedBox(height: Sp.lg),
+                        charts,
+                        const SizedBox(height: Sp.lg),
+                        pauses,
                         if (history != null) ...[const SizedBox(height: Sp.lg), history],
                       ]),
               ),
@@ -858,6 +889,58 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
       ),
     ]);
   }
+}
+
+Future<void> _editDay(BuildContext context, Habit h, DateTime d) async {
+  final s = AppState.instance;
+  var count = h.countOn(d);
+  int? mood = h.mood[dayKey(d)];
+  final note = TextEditingController(text: h.notes[dayKey(d)] ?? '');
+  final g = h.goalOn(d);
+  final ok = await showSqDialog<bool>(
+    context,
+    width: 420,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => Padding(
+        padding: const EdgeInsets.all(Sp.xl),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(toBeginningOfSentenceCase(DateFormat("EEEE d 'de' MMMM", 'es').format(d)), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+          const SizedBox(height: Sp.xs),
+          Text(h.name, style: const TextStyle(color: C.muted, fontSize: Fs.sm)),
+          const SizedBox(height: Sp.xl),
+          _Num(
+            label: h.quit ? 'recaídas${h.unit.isEmpty ? '' : ' (${h.unit})'}' : 'de $g${h.unit.isEmpty ? '' : ' ${h.unit}'}',
+            value: count,
+            min: 0,
+            max: 99999,
+            step: g >= 100 ? 10 : 1,
+            onChanged: (v) => set(() => count = v),
+          ),
+          if (!h.quit && g > 1) ...[
+            const SizedBox(height: Sp.sm),
+            Align(alignment: Alignment.centerLeft, child: Btn('Completo ($g)', dense: true, ghost: true, onTap: () => set(() => count = g))),
+          ],
+          const SizedBox(height: Sp.lg),
+          const Text('Ánimo', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
+          const SizedBox(height: Sp.xs),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            for (var m = 1; m <= 5; m++)
+              IconBtn(_moodIcons[m - 1], tip: _moodNames[m - 1], on: mood == m, color: mood == m ? C.text : null, onTap: () => set(() => mood = mood == m ? null : m)),
+          ]),
+          const SizedBox(height: Sp.md),
+          Field(controller: note, hint: h.quit ? '¿Qué pasó? (te ayuda a ver patrones)' : 'Nota del día', maxLines: 3),
+          const SizedBox(height: Sp.xl),
+          dialogActions(ctx, ok: 'Guardar', onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
+        ]),
+      ),
+    ),
+  );
+  if (ok == true) {
+    s.habitSet(h, d, count);
+    if (mood != h.mood[dayKey(d)]) s.habitMood(h, d, mood);
+    if (note.text.trim() != (h.notes[dayKey(d)] ?? '')) s.habitNote(h, d, note.text.trim());
+  }
+  Future.delayed(const Duration(milliseconds: 600), note.dispose);
 }
 
 class _NoteField extends StatefulWidget {
