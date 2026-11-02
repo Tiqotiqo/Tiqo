@@ -16,6 +16,7 @@ import '../../logic/reminders.dart';
 import '../../app/nav.dart';
 import '../../data/vault.dart';
 import '../ai/ai_cover.dart';
+import '../ascii/ascii_field.dart';
 import '../home/home_view.dart' show shrinkImage;
 import '../calendar/calendars_dialog.dart';
 import '../common.dart';
@@ -233,8 +234,9 @@ class _SettingsViewState extends State<SettingsView> {
               : const Center(child: Icon(Ic.imagePlus, size: 20, color: C.faint)),
         ),
       ])),
-      _It('asistente', 'Portada', sub: 'Arriba del chat vacío, fundida hacia abajo. Sin foto por defecto.', block: true, control: _Thumbs(children: [
+      _It('asistente', 'Portada', sub: 'Arriba del chat vacío, fundida hacia abajo. «ASCII vivo» respira y sigue al ratón.', block: true, control: _Thumbs(children: [
         _Thumb(label: 'Ninguna', on: aiCoverKind(s) == 'none', onTap: () => s.setSetting('aiCover', 'none'), child: const ColoredBox(color: C.s1)),
+        _Thumb(label: 'ASCII vivo', on: aiCoverKind(s) == 'ascii', onTap: () => s.setSetting('aiCover', 'ascii'), child: const ColoredBox(color: C.s1, child: AiCover(kind: 'ascii'))),
         _Thumb(label: 'Suave', on: aiCoverKind(s) == 'soft', onTap: () => s.setSetting('aiCover', 'soft'), child: const ColoredBox(color: C.s1, child: AiCover(kind: 'soft'))),
         _Thumb(
           label: 'Tu foto',
@@ -424,6 +426,8 @@ class _SettingsViewState extends State<SettingsView> {
           for (final (i, part) in k.split(' ').indexed) ...[if (i > 0) const SizedBox(width: 4), Kbd(part)],
         ])),
 
+      const _It('acerca', 'Tiqo', sub: 'Tareas, hábitos, notas, estudios, lienzo y calendario en un solo sitio.', block: true,
+          control: Padding(padding: EdgeInsets.symmetric(vertical: Sp.lg), child: Center(child: AsciiMark(height: 84)))),
       const _It('acerca', 'Privado y sin conexión', sub: 'Sin anuncios ni rastreo. Todo se guarda en este dispositivo.'),
       const _It('acerca', 'Versión', control: Text('0.1.0', style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: C.muted))),
     ];
