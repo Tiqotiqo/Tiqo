@@ -14,6 +14,7 @@ import '../../app/native/win_native.dart';
 import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../common.dart';
+import '../empty.dart';
 import '../kit.dart';
 import '../notes/notes_view.dart' show mdStyle;
 
@@ -162,7 +163,15 @@ class _FilesViewState extends State<FilesView> {
       ),
       if (all.isEmpty)
         Expanded(
-          child: CreateEmpty(label: 'Abrir archivo', sub: 'Lo que abras se queda aquí para volver rápido.', onTap: _pick),
+          child: EmptyHero(
+            icon: Ic.folderOpen,
+            title: 'Tus archivos, a mano',
+            body: 'Abre PDFs, imágenes, Markdown, texto y código sin salir de Tiqo. Lo que abras se queda aquí para volver rápido, con tu página y tu zoom.',
+            action: 'Abrir archivo',
+            actionIcon: Ic.folderOpen,
+            onAction: _pick,
+            hint: 'PDF · PNG · JPG · MD · TXT · código',
+          ),
         )
       else ...[
         Padding(
