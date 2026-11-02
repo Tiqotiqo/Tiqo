@@ -51,7 +51,7 @@ class _DueDialogState extends State<_DueDialog> {
   @override
   Widget build(BuildContext context) {
     final t = Tq.of(context);
-    final nextMonday = _today.add(Duration(days: (8 - _today.weekday) % 7 == 0 ? 7 : (8 - _today.weekday) % 7));
+    final nextMonday = addDays(_today, (8 - _today.weekday) % 7 == 0 ? 7 : (8 - _today.weekday) % 7);
     return Dialog(
       insetPadding: const EdgeInsets.all(16),
       child: ConstrainedBox(
@@ -64,8 +64,8 @@ class _DueDialogState extends State<_DueDialog> {
               _QuickBtn(
                   icon: Ic.sunrise,
                   label: 'Mañana',
-                  on: _day == _today.add(const Duration(days: 1)),
-                  onTap: () => _quick(_today.add(const Duration(days: 1)))),
+                  on: _day == addDays(_today, 1),
+                  onTap: () => _quick(addDays(_today, 1))),
               _QuickBtn(icon: Ic.calendarPlus, label: 'Lunes', on: _day == nextMonday, onTap: () => _quick(nextMonday)),
               _QuickBtn(
                   icon: Ic.calendarX,
@@ -348,7 +348,7 @@ class _RecSheetState extends State<_RecSheet> {
               if (choice == 'never') setState(() => _r = _r.copyWith(clearUntil: true, clearCount: true));
               if (choice == 'date') {
                 final d = await showDatePicker(
-                    context: context, firstDate: DateTime.now(), lastDate: DateTime(2100), initialDate: DateTime.now().add(const Duration(days: 30)));
+                    context: context, firstDate: DateTime.now(), lastDate: DateTime(2100), initialDate: addDays(DateTime.now(), 30));
                 if (d != null) setState(() => _r = _r.copyWith(until: d, clearCount: true));
               }
               if (choice == 'count') {
