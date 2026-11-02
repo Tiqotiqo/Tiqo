@@ -18,6 +18,7 @@ import '../../data/models.dart';
 import '../../data/vault.dart';
 import '../common.dart';
 import '../focus/focus_view.dart';
+import '../ascii/ascii_field.dart';
 import '../kit.dart';
 import '../search/command_palette.dart';
 import '../tasks/task_detail.dart';
@@ -301,6 +302,8 @@ class _Options extends StatelessWidget {
           renameCards(context);
         } else if (k == 'coverReset') {
           Vault.instance.setBlob('banner', null);
+        } else if (k == 'bannerAscii') {
+          s.setSetting('bannerAscii', !s.setting('bannerAscii', true));
         } else {
           s.setSetting(k, !s.setting(k, true));
         }
@@ -362,6 +365,16 @@ class _Options extends StatelessWidget {
             ],
           ),
         ),
+        PopupMenuItem(
+          value: 'bannerAscii',
+          height: 38,
+          child: Row(children: [
+            const Icon(Ic.hash, size: 15, color: _muted),
+            const SizedBox(width: 10),
+            const Expanded(child: Text('Portada en ASCII', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: kText))),
+            Icon(s.setting('bannerAscii', true) ? IcF.circleCheck : Ic.circleDashed, size: 15, color: s.setting('bannerAscii', true) ? kText : _faint),
+          ]),
+        ),
         if (Vault.instance.blob('banner') != null)
           const PopupMenuItem(
             value: 'coverReset',
@@ -406,13 +419,22 @@ class _BannerState extends State<_Banner> {
   bool _h = false;
   String? _src;
   Uint8List? _bytes;
+  ui.Image? _decoded;
 
   @override
   Widget build(BuildContext context) {
     final src = context.watch<Vault>().blob('banner');
+    final ascii = context.select<AppState, bool>((s) => s.setting('bannerAscii', true));
     if (src != _src) {
       _src = src;
       _bytes = src == null ? null : base64Decode(src);
+      _decoded = null;
+      final b = _bytes;
+      if (b != null) {
+        ui.instantiateImageCodec(b, targetWidth: 1600).then((c) => c.getNextFrame()).then((f) {
+          if (mounted && _bytes == b) setState(() => _decoded = f.image);
+        }).catchError((_) {});
+      }
     }
     _defaultBanner ??= Wallpaper.instance.renderSky(0, const Size(1800, 900));
     return LayoutBuilder(
@@ -429,7 +451,9 @@ class _BannerState extends State<_Banner> {
                 fit: StackFit.expand,
                 children: [
                   const ColoredBox(color: C.s2),
-                  if (_bytes != null)
+                  if (ascii && _bytes != null && _decoded != null)
+                    AsciiField(image: _decoded, cell: 11, backdrop: .62, ink: .55, stars: false)
+                  else if (_bytes != null)
                     Image.memory(
                       _bytes!,
                       fit: BoxFit.cover,
@@ -440,7 +464,9 @@ class _BannerState extends State<_Banner> {
                       future: _defaultBanner,
                       builder: (_, snap) => snap.data == null
                           ? const SizedBox.shrink()
-                          : RawImage(image: snap.data, fit: BoxFit.cover, alignment: Alignment.topCenter),
+                          : ascii
+                              ? AsciiField(image: snap.data, cell: 11, backdrop: .62, ink: .55, stars: false)
+                              : RawImage(image: snap.data, fit: BoxFit.cover, alignment: Alignment.topCenter),
                     ),
                   IgnorePointer(
                     child: DecoratedBox(
