@@ -17,6 +17,7 @@ import '../ai/ai_view.dart';
 import '../common.dart';
 import '../files/files_view.dart' show openBytes, fileKind, fmtSize;
 import '../focus/focus_view.dart' show FocusController;
+import '../empty.dart';
 import '../kit.dart';
 import '../notes/notes_view.dart' show NoteNav;
 import '../tasks/task_tile.dart';
@@ -312,7 +313,7 @@ class _StudyViewState extends State<StudyView> {
     final week = subs.fold<int>(0, (a, s) {
       var m = 0;
       for (var i = 0; i < 7; i++) {
-        m += s.log[dayKey(DateTime.now().subtract(Duration(days: i)))] ?? 0;
+        m += s.log[dayKey(addDays(DateTime.now(), -i))] ?? 0;
       }
       return a + m;
     });
@@ -332,7 +333,18 @@ class _StudyViewState extends State<StudyView> {
       ),
       Expanded(
         child: subs.isEmpty
-            ? CreateEmpty(label: 'Nueva asignatura', sub: 'Con portada, horario, temas, materiales y exámenes', onTap: () => editSubject(context, null))
+            ? EmptyHero(
+                icon: Ic.student,
+                title: 'Tu curso, ordenado',
+                body: 'Cada asignatura con su portada, horario, temas, materiales, exámenes y notas. Tiqo te dice qué repasar y cuándo.',
+                action: 'Nueva asignatura',
+                onAction: () => editSubject(context, null),
+                examplesLabel: 'O empieza con una',
+                examples: [
+                  for (final (n, i) in const [('Matemáticas', 'math'), ('Lengua', 'write'), ('Inglés', 'lang'), ('Historia', 'history'), ('Física', 'physics'), ('Programación', 'code')])
+                    EmptyExample(n, () => editSubject(context, null, presetName: n, icon: i)),
+                ],
+              )
             : ListView(padding: const EdgeInsets.fromLTRB(Sp.xl + 2, Sp.xs, Sp.xl + 2, Sp.x3), children: [
                 Builder(builder: (context) {
                   final next = exams.isEmpty ? null : exams.first;
@@ -781,13 +793,13 @@ void _deleteSubject(Subject s) {
   v.deleteSubject(s);
 }
 
-Future<Subject?> editSubject(BuildContext context, Subject? s) async {
+Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetName, String? icon}) async {
   final v = Vault.instance;
   final draft = Subject(
     id: s?.id ?? v.newId(),
-    name: s?.name ?? '',
+    name: s?.name ?? presetName ?? '',
     color: s?.color ?? subjectColors[v.subjects.length % subjectColors.length],
-    icon: s?.icon ?? 'book',
+    icon: s?.icon ?? icon ?? 'book',
     teacher: s?.teacher ?? '',
     room: s?.room ?? '',
     about: s?.about ?? '',
@@ -1690,7 +1702,7 @@ class _SubjectPageState extends State<_SubjectPage> {
     final title = TextEditingController(text: 'Examen');
     final weight = TextEditingController();
     var kind = 'Examen';
-    var date = DateTime.now().add(const Duration(days: 14));
+    var date = addDays(DateTime.now(), 14);
     final ok = await showSqDialog<bool>(
       context,
       width: 460,
@@ -1707,7 +1719,7 @@ class _SubjectPageState extends State<_SubjectPage> {
               const SizedBox(height: 12),
               Row(children: [
                 Btn(DateFormat("EEE d 'de' MMM y", 'es').format(date), icon: Ic.calendar, onTap: () async {
-                  final d = await showDatePicker(context: ctx, firstDate: DateTime.now().subtract(const Duration(days: 365)), lastDate: DateTime.now().add(const Duration(days: 730)), initialDate: date);
+                  final d = await showDatePicker(context: ctx, firstDate: addDays(DateTime.now(), -365), lastDate: addDays(DateTime.now(), 730), initialDate: date);
                   if (d != null) set(() => date = d);
                 }),
                 const SizedBox(width: 10),
@@ -1824,7 +1836,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                       if (!mounted) return;
                       switch (r) {
                         case 'date':
-                          final d = await showDatePicker(context: context, firstDate: DateTime.now().subtract(const Duration(days: 730)), lastDate: DateTime.now().add(const Duration(days: 730)), initialDate: e.date);
+                          final d = await showDatePicker(context: context, firstDate: addDays(DateTime.now(), -730), lastDate: addDays(DateTime.now(), 730), initialDate: e.date);
                           if (d != null) {
                             e.date = d;
                             _save();
@@ -1868,7 +1880,7 @@ class _SubjectPageState extends State<_SubjectPage> {
   void _plan(Exam e) {
     final st = AppState.instance;
     final today = dateOnly(DateTime.now());
-    final last = dateOnly(e.date).subtract(const Duration(days: 1));
+    final last = addDays(dateOnly(e.date), -1);
     final pending = s.topics.where((t) => (e.topicIds.isEmpty || e.topicIds.contains(t.id)) && t.status < 3).toList()..sort((a, b) => a.status.compareTo(b.status));
     if (pending.isEmpty || last.isBefore(today)) {
       toast(context, pending.isEmpty ? 'Todo dominado para este examen' : 'El examen es demasiado pronto para repartir');
@@ -1877,7 +1889,7 @@ class _SubjectPageState extends State<_SubjectPage> {
     final days = last.difference(today).inDays + 1;
     final now = DateTime.now();
     for (var i = 0; i < pending.length; i++) {
-      final day = today.add(Duration(days: (i * days / pending.length).floor()));
+      final day = addDays(today, (i * days / pending.length).floor());
       st.addTask(Task(
         id: newId(),
         title: '${pending[i].status == 0 ? 'Estudiar' : 'Repasar'} ${pending[i].name}',
@@ -1987,7 +1999,7 @@ class _SubjectPageState extends State<_SubjectPage> {
 
   Widget _time(Color c) {
     final today = dateOnly(DateTime.now());
-    final days = [for (var i = 13; i >= 0; i--) today.subtract(Duration(days: i))];
+    final days = [for (var i = 13; i >= 0; i--) addDays(today, -i)];
     final maxM = max(1, days.map((d) => s.log[dayKey(d)] ?? 0).fold(0, max));
     final ex = s.topics.fold<int>(0, (a, t) => a + t.exercises), ok = s.topics.fold<int>(0, (a, t) => a + t.exercisesOk);
     return ListView(padding: const EdgeInsets.fromLTRB(22, 0, 22, 40), children: [
