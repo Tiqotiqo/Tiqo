@@ -17,6 +17,7 @@ import '../today/today_view.dart';
 import '../../app/icons.dart';
 import 'board.dart';
 import '../lists/filter_dialog.dart';
+import '../timeline/timeline_simple.dart';
 import '../timeline/timeline_view.dart';
 
 const groupNames = {
@@ -142,7 +143,9 @@ class _TasksViewState extends State<TasksView> {
             child: kanban
                 ? Board(sel: sel, filter: _keep)
                 : timeline
-                    ? TimelineView(tasks: all.where((t) => !t.inTrash).toList(), sections: list?.sections ?? const [])
+                    ? (s.setting('timelineStyle', 'full') == 'simple'
+                        ? TimelineSimple(tasks: all.where((t) => !t.inTrash).toList())
+                        : TimelineView(tasks: all.where((t) => !t.inTrash).toList(), sections: list?.sections ?? const [], listId: list?.id))
                     : _buildList(context, s, sel, all, tq, nav),
           ),
         ),
@@ -188,8 +191,8 @@ class _TasksViewState extends State<TasksView> {
         final d = dateOnly(t.due!);
         if (d.isBefore(today)) return 'overdue';
         if (d == today) return 'today';
-        if (d == today.add(const Duration(days: 1))) return 'tomorrow';
-        if (!d.isAfter(today.add(const Duration(days: 7)))) return 'week';
+        if (d == addDays(today, 1)) return 'tomorrow';
+        if (!d.isAfter(addDays(today, 7))) return 'week';
         return 'later';
       }
 
