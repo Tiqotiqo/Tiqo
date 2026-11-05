@@ -55,8 +55,8 @@ extension Queries on AppState {
     return switch (f.when) {
       'overdue' => t.isOverdue(now),
       'today' => due != null && !due.isAfter(today),
-      'tomorrow' => due == today.add(const Duration(days: 1)),
-      'week' => due != null && !due.isAfter(today.add(const Duration(days: 7))),
+      'tomorrow' => due == addDays(today, 1),
+      'week' => due != null && !due.isAfter(addDays(today, 7)),
       'month' => due != null && !due.isAfter(DateTime(today.year, today.month + 1, today.day)),
       'nodate' => due == null,
       'dated' => due != null,
@@ -194,9 +194,9 @@ extension Queries on AppState {
             add('d:0', 'Vencidas', t);
           } else if (d == today) {
             add('d:1', 'Hoy', t);
-          } else if (d == today.add(const Duration(days: 1))) {
+          } else if (d == addDays(today, 1)) {
             add('d:2', 'Mañana', t);
-          } else if (!d.isAfter(today.add(const Duration(days: 7)))) {
+          } else if (!d.isAfter(addDays(today, 7))) {
             add('d:3', 'Próximos 7 días', t);
           } else {
             add('d:4', 'Más adelante', t);
