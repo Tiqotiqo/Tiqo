@@ -225,7 +225,7 @@ class _SidebarState extends State<Sidebar> {
     void dropToDay(int days, String id) {
       final t = s.tasks[id];
       if (t == null) return;
-      final d = dateOnly(DateTime.now()).add(Duration(days: days));
+      final d = addDays(dateOnly(DateTime.now()), days);
       haptic(true);
       s.update(t, (t) {
         final old = t.due;
