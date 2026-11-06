@@ -13,6 +13,7 @@ import '../../data/app_state.dart';
 import '../../data/models.dart' show dateOnly;
 import '../../data/vault.dart';
 import '../common.dart';
+import '../empty.dart';
 import '../kit.dart';
 import 'draw_board.dart';
 
@@ -221,7 +222,17 @@ class _CanvasViewState extends State<CanvasView> {
         ]),
       ),
       Expanded(
-        child: list.isEmpty && all.isNotEmpty
+        child: all.isEmpty
+            ? EmptyHero(
+                icon: Ic.pencilLine,
+                title: 'Dibuja para entender',
+                body: 'Esquemas, diagramas y bocetos a mano alzada, con el formato de Excalidraw. Perfecto para resumir un tema o explicar una idea.',
+                action: 'Nuevo lienzo',
+                onAction: _new,
+                secondary: 'Importar .excalidraw',
+                onSecondary: _import,
+              )
+            : list.isEmpty
                 ? EmptyState(
                     icon: _q.isEmpty ? Ic.folderOpen : Ic.search,
                     title: _q.isEmpty ? 'Esta carpeta está vacía' : 'Nada con «$_q»',
@@ -379,7 +390,7 @@ String _when(DateTime d) {
   if (diff.inMinutes < 1) return 'ahora';
   if (diff.inHours < 1) return 'hace ${diff.inMinutes} min';
   if (dateOnly(d) == dateOnly(now)) return 'hoy, ${DateFormat('HH:mm').format(d)}';
-  if (dateOnly(d) == dateOnly(now).subtract(const Duration(days: 1))) return 'ayer';
+  if (dateOnly(d) == DateTime(now.year, now.month, now.day - 1)) return 'ayer';
   return DateFormat(d.year == now.year ? 'd MMM' : 'd MMM y', 'es').format(d);
 }
 
