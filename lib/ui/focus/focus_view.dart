@@ -500,8 +500,8 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
       builder: (ctx) {
         final s = ctx.watch<AppState>();
         final today = dateOnly(DateTime.now());
-        final list = s.sessions.values.where((x) => !x.start.isBefore(today.subtract(const Duration(days: 6)))).toList()..sort((a, b) => b.start.compareTo(a.start));
-        final week = [for (var i = 6; i >= 0; i--) today.subtract(Duration(days: i))];
+        final list = s.sessions.values.where((x) => !x.start.isBefore(addDays(today, -6))).toList()..sort((a, b) => b.start.compareTo(a.start));
+        final week = [for (var i = 6; i >= 0; i--) addDays(today, -i)];
         final perDay = [for (final d in week) s.focusMinutesOn(d)];
         final peak = perDay.fold<int>(1, max);
         return SizedBox(
