@@ -46,8 +46,8 @@ class _DayReviewState extends State<_DayReview> {
         const SizedBox(height: 16),
         Wrap(spacing: 8, runSpacing: 8, children: [
           FilledButton(onPressed: () => _move(t, today), child: const Text('Hoy')),
-          OutlinedButton(onPressed: () => _move(t, today.add(const Duration(days: 1))), child: const Text('Mañana')),
-          OutlinedButton(onPressed: () => _move(t, today.add(Duration(days: 8 - today.weekday))), child: const Text('Lunes')),
+          OutlinedButton(onPressed: () => _move(t, addDays(today, 1)), child: const Text('Mañana')),
+          OutlinedButton(onPressed: () => _move(t, addDays(today, 8 - today.weekday)), child: const Text('Lunes')),
           OutlinedButton(
             onPressed: () async {
               final d = await pickDue(context, due: t.due, hasTime: t.hasTime, recurrence: t.recurrence, duration: t.duration);
@@ -90,7 +90,7 @@ class _DayReviewState extends State<_DayReview> {
                 leading: Icon(Ic.flag, size: 16, color: priorityColor(t.priority, tq.muted)),
                 title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: t.hasTime ? Text(fmtDue(t, now)) : null,
-                trailing: IconButton(tooltip: 'A mañana', icon: const Icon(Ic.chevronRight, size: 16), onPressed: () => _move(t, today.add(const Duration(days: 1)))),
+                trailing: IconButton(tooltip: 'A mañana', icon: const Icon(Ic.chevronRight, size: 16), onPressed: () => _move(t, addDays(today, 1))),
               ),
           ]),
         ),
