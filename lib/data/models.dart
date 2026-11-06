@@ -21,6 +21,8 @@ String dayKey(DateTime d) =>
 
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
+DateTime addDays(DateTime d, int n) => DateTime(d.year, d.month, d.day + n, d.hour, d.minute, d.second, d.millisecond);
+
 class Recurrence {
   const Recurrence({
     required this.freq,
@@ -419,6 +421,8 @@ class TaskList {
 
 enum HabitPart { any, morning, afternoon, evening }
 
+int _calDays(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
+
 class Habit {
   Habit({
     required this.id,
@@ -441,10 +445,22 @@ class Habit {
     Map<String, int>? mood,
     this.start,
     this.end,
+    this.quit = false,
+    this.limit = 0,
+    this.why = '',
+    this.area = '',
+    List<int>? reminders,
+    List<String>? skips,
+    List<List<String>>? pauses,
+    Map<String, int>? pastGoals,
   })  : weekdays = weekdays ?? [],
         log = log ?? {},
         notes = notes ?? {},
-        mood = mood ?? {};
+        mood = mood ?? {},
+        reminders = reminders ?? [],
+        skips = skips ?? [],
+        pauses = pauses ?? [],
+        pastGoals = pastGoals ?? {};
 
   final String id;
   String name;
@@ -470,7 +486,52 @@ class Habit {
   DateTime? start;
   DateTime? end;
 
+  bool quit;
+
+  int limit;
+
+  String why;
+
+  String area;
+
+  List<int> reminders;
+
+  List<String> skips;
+
+  List<List<String>> pauses;
+
+  Map<String, int> pastGoals;
+
   Color get colorValue => Color(color);
+
+  bool get timed => const {'min', 'mins', 'minutos', 'minuto', 'minutes', 'm'}.contains(unit.trim().toLowerCase());
+
+  List<int> get allReminders => {?reminder, ...reminders}.toList()..sort();
+
+  bool restOn(DateTime d) {
+    final k = dayKey(d);
+    if (skips.contains(k)) return true;
+    for (final p in pauses) {
+      if (p.length == 2 && k.compareTo(p[0]) >= 0 && k.compareTo(p[1]) <= 0) return true;
+    }
+    return false;
+  }
+
+  int goalOn(DateTime d) {
+    if (pastGoals.isEmpty) return goal;
+    final k = dayKey(d);
+    final keys = pastGoals.keys.toList()..sort();
+    for (final until in keys) {
+      if (k.compareTo(until) <= 0) return pastGoals[until]!;
+    }
+    return goal;
+  }
+
+  void setGoal(int value, DateTime today) {
+    if (value == goal) return;
+    if (log.isNotEmpty) pastGoals[dayKey(DateTime(today.year, today.month, today.day - 1))] = goal;
+    goal = value;
+  }
 
   bool activeOn(DateTime d) {
     final x = dateOnly(d);
@@ -480,17 +541,17 @@ class Habit {
   }
 
   bool scheduledOn(DateTime d) {
-    if (!activeOn(d)) return false;
-    if (everyDays > 1) return dateOnly(d).difference(dateOnly(start ?? createdAt)).inDays % everyDays == 0;
+    if (!activeOn(d) || restOn(d)) return false;
+    if (everyDays > 1) return _calDays(dateOnly(start ?? createdAt), dateOnly(d)) % everyDays == 0;
     if (timesPerWeek > 0) return !weekGoalMet(d) || doneOn(d);
     return weekdays.isEmpty || weekdays.contains(d.weekday);
   }
 
   int doneInWeek(DateTime d) {
-    final monday = dateOnly(d).subtract(Duration(days: d.weekday - 1));
+    final monday = DateTime(d.year, d.month, d.day - (d.weekday - 1));
     var n = 0;
     for (var i = 0; i < 7; i++) {
-      final x = monday.add(Duration(days: i));
+      final x = DateTime(monday.year, monday.month, monday.day + i);
       if (x != dateOnly(d) && doneOn(x)) n++;
     }
     return n;
@@ -500,21 +561,43 @@ class Habit {
 
   int countOn(DateTime d) => log[dayKey(d)] ?? 0;
 
-  bool doneOn(DateTime d) => countOn(d) >= goal;
+  bool doneOn(DateTime d) {
+    if (quit) {
+      final x = dateOnly(d);
+      if (x.isAfter(dateOnly(DateTime.now())) || x.isBefore(dateOnly(start ?? createdAt)) || restOn(d)) return false;
+      return countOn(d) <= limit;
+    }
+    return countOn(d) >= goalOn(d);
+  }
+
+  bool _weekFailed(DateTime d, DateTime today) {
+    if (timesPerWeek <= 0) return true;
+    final sunday = DateTime(d.year, d.month, d.day + (7 - d.weekday));
+    if (!sunday.isBefore(dateOnly(today))) return false;
+    final monday = DateTime(d.year, d.month, d.day - (d.weekday - 1));
+    var n = 0;
+    for (var i = 0; i < 7; i++) {
+      if (doneOn(DateTime(monday.year, monday.month, monday.day + i))) n++;
+    }
+    return n < timesPerWeek;
+  }
 
   int currentStreak(DateTime today) {
     var d = dateOnly(today);
-    if (!doneOn(d)) d = d.subtract(const Duration(days: 1));
+    if (!doneOn(d)) d = DateTime(d.year, d.month, d.day - 1);
     var streak = 0;
-    final start = dateOnly(createdAt).subtract(const Duration(days: 3650));
+    final start = DateTime(createdAt.year - 10, createdAt.month, createdAt.day);
     while (!d.isBefore(start)) {
       if (doneOn(d)) {
         streak++;
+      } else if (timesPerWeek > 0) {
+        if (_weekFailed(d, today)) break;
       } else if (scheduledOn(d)) {
         break;
       }
-      d = d.subtract(const Duration(days: 1));
-      if (log.isEmpty) break;
+      d = DateTime(d.year, d.month, d.day - 1);
+      if (log.isEmpty && !quit) break;
+      if (quit && d.isBefore(dateOnly(this.start ?? createdAt))) break;
     }
     return streak;
   }
@@ -530,7 +613,7 @@ class Habit {
       if (doneOn(d)) {
         run++;
         if (run > best) best = run;
-      } else if (scheduledOn(d)) {
+      } else if (timesPerWeek > 0 ? _weekFailed(d, DateTime.now()) : scheduledOn(d)) {
         run = 0;
       }
       d = DateTime(d.year, d.month, d.day + 1);
@@ -573,6 +656,14 @@ class Habit {
         'mood': mood,
         'start': start?.toIso8601String(),
         'end': end?.toIso8601String(),
+        if (quit) 'quit': true,
+        if (limit != 0) 'limit': limit,
+        if (why.isNotEmpty) 'why': why,
+        if (area.isNotEmpty) 'area': area,
+        if (reminders.isNotEmpty) 'reminders': reminders,
+        if (skips.isNotEmpty) 'skips': skips,
+        if (pauses.isNotEmpty) 'pauses': pauses,
+        if (pastGoals.isNotEmpty) 'pastGoals': pastGoals,
       };
 
   factory Habit.fromJson(Map j) => Habit(
@@ -596,6 +687,14 @@ class Habit {
         mood: {for (final e in (j['mood'] as Map? ?? const {}).entries) e.key as String: (e.value as num).toInt()},
         start: _date(j['start']),
         end: _date(j['end']),
+        quit: j['quit'] == true,
+        limit: (j['limit'] as num?)?.toInt() ?? 0,
+        why: j['why'] as String? ?? '',
+        area: j['area'] as String? ?? '',
+        reminders: [for (final r in (j['reminders'] as List? ?? const [])) (r as num).toInt()],
+        skips: [for (final k in (j['skips'] as List? ?? const [])) k as String],
+        pauses: [for (final p in (j['pauses'] as List? ?? const [])) [for (final k in p as List) k as String]],
+        pastGoals: {for (final e in (j['pastGoals'] as Map? ?? const {}).entries) e.key as String: (e.value as num).toInt()},
       );
 }
 
