@@ -141,7 +141,7 @@ List<CalEvent> expandIcs(List<IcsEvent> items, String calendar, int color, DateT
         'WEEKLY' => DateTime(cursor.year, cursor.month, cursor.day + 7 * interval, cursor.hour, cursor.minute),
         'MONTHLY' => DateTime(cursor.year, cursor.month + interval, cursor.day, cursor.hour, cursor.minute),
         'YEARLY' => DateTime(cursor.year + interval, cursor.month, cursor.day, cursor.hour, cursor.minute),
-        _ => to.add(const Duration(days: 1)),
+        _ => addDays(to, 1),
       };
     }
   }
@@ -169,7 +169,7 @@ String exportIcs(Iterable<Task> tasks) {
       b.write('DTSTART:${_stamp(start)}\r\nDTEND:${_stamp(t.due!.add(Duration(minutes: t.start == null ? (t.duration ?? 30) : 0)))}\r\n');
     } else {
       final start = t.start ?? t.due!;
-      b.write('DTSTART;VALUE=DATE:${_day(start)}\r\nDTEND;VALUE=DATE:${_day(t.due!.add(const Duration(days: 1)))}\r\n');
+      b.write('DTSTART;VALUE=DATE:${_day(start)}\r\nDTEND;VALUE=DATE:${_day(addDays(t.due!, 1))}\r\n');
     }
     if (t.notes.isNotEmpty) b.write('DESCRIPTION:${_esc(t.notes)}\r\n');
     if (!t.isOpen) b.write('STATUS:COMPLETED\r\n');
