@@ -12,12 +12,14 @@ import 'package:provider/provider.dart';
 import '../../app/icons.dart';
 import '../../app/nav.dart';
 import '../../app/theme.dart';
+import '../glyph.dart';
 import '../../app/wallpaper.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../data/vault.dart';
 import '../common.dart';
 import '../focus/focus_view.dart';
+import '../tasks/quick_add.dart';
 import '../ascii/ascii_field.dart';
 import '../kit.dart';
 import '../search/command_palette.dart';
@@ -27,6 +29,7 @@ import '../notes/notes_view.dart' show NoteNav;
 import '../../app/sidebar.dart' show destIcons;
 
 part 'home_widgets.dart';
+part 'home_dash.dart';
 
 const _muted = C.muted;
 const _faint = C.faint;
@@ -79,64 +82,26 @@ class _HomeViewState extends State<HomeView> {
 
   @override
   Widget build(BuildContext context) {
-    final s = context.watch<AppState>();
+    context.watch<AppState>();
     context.watch<Vault>();
-    final showLinks = s.setting('homeLinks', true);
-    final showCards = s.setting('homeCards', true) && Vault.instance.homeCards.isNotEmpty;
-    final showCal = s.setting('homeCal', true);
-    final showSum = s.setting('homeSum', true);
     return LayoutBuilder(
       builder: (context, c) {
         final wide = c.maxWidth > 720;
-        final side = _Side(day: _day);
-        final main = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (showLinks) const _Links(),
-            if (showLinks && (showCards || showCal)) const SizedBox(height: 30),
-            if (showCards) const _Cards(),
-            if (showCards && showCal) const SizedBox(height: 30),
-            if (showCal)
-              _Calendar(day: _day, onDay: (d) => setState(() => _day = d)),
-            if (!showLinks && !showCards && !showCal)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(
-                  child: Text(
-                    'Todo oculto. Actívalo desde el botón de opciones.',
-                    style: TextStyle(color: _faint),
-                  ),
-                ),
-              ),
-          ],
-        );
         return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(wide ? 36 : 16, 26, wide ? 36 : 16, 48),
+          padding: EdgeInsets.fromLTRB(wide ? 32 : 14, 22, wide ? 32 : 14, 48),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1120),
+              constraints: const BoxConstraints(maxWidth: 1180),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _Header(onMenu: widget.onMenu),
+                  const SizedBox(height: 16),
+                  const _Hero(),
+                  const SizedBox(height: 14),
+                  QuickAdd(sel: const Sel.smart(SmartList.inbox), hint: 'Apunta algo: «Llamar a Ana mañana 17:00 #trabajo»'),
                   const SizedBox(height: 18),
-                  const _Banner(),
-                  const SizedBox(height: 26),
-                  if (wide)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: main),
-                        if (showSum) ...[
-                          const SizedBox(width: 32),
-                          SizedBox(width: 280, child: side),
-                        ],
-                      ],
-                    )
-                  else ...[
-                    if (showSum) ...[side, const SizedBox(height: 30)],
-                    main,
-                  ],
+                  _Bento(day: _day, onDay: (d) => setState(() => _day = d)),
                 ],
               ),
             ),
@@ -274,22 +239,16 @@ class _Options extends StatelessWidget {
                 ),
               ),
               Icon(
-                s.setting(key, true) ? IcF.circleCheck : Ic.circleDashed,
+                !homeHidden(s).contains(key) ? IcF.circleCheck : Ic.circleDashed,
                 size: 15,
-                color: s.setting(key, true) ? kText : _faint,
+                color: !homeHidden(s).contains(key) ? kText : _faint,
               ),
             ],
           ),
         );
     return PopupMenuButton<String>(
       tooltip: 'Opciones del inicio',
-      color: C.s5,
-      elevation: 12,
       offset: const Offset(0, 40),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(R.md),
-        side: const BorderSide(color: _boxLine),
-      ),
       onSelected: (k) async {
         if (k == 'cover') {
           final b = await _pickImage(context, 2000);
@@ -304,15 +263,13 @@ class _Options extends StatelessWidget {
           Vault.instance.setBlob('banner', null);
         } else if (k == 'bannerAscii') {
           s.setSetting('bannerAscii', !s.setting('bannerAscii', true));
-        } else {
-          s.setSetting(k, !s.setting(k, true));
+        } else if (homeTiles.containsKey(k)) {
+          setHomeHidden(s, k, !homeHidden(s).contains(k));
         }
       },
       itemBuilder: (_) => [
-        check('homeLinks', 'Accesos', Ic.squaresFour),
-        check('homeCards', 'Tarjetas', Ic.stickyNote),
-        check('homeCal', 'Calendario', Ic.calendar),
-        check('homeSum', 'Resumen del día', Ic.alignLeft),
+        for (final e in homeTiles.entries)
+          if (e.key != 'cards' || Vault.instance.homeCards.isNotEmpty) check(e.key, e.value.$1, e.value.$2),
         const PopupMenuDivider(height: 8),
         if (!Wallpaper.darkOnly)
         PopupMenuItem(
@@ -410,7 +367,8 @@ class _Options extends StatelessWidget {
 }
 
 class _Banner extends StatefulWidget {
-  const _Banner();
+  const _Banner({this.height});
+  final double? height;
   @override
   State<_Banner> createState() => _BannerState();
 }
@@ -439,7 +397,7 @@ class _BannerState extends State<_Banner> {
     _defaultBanner ??= Wallpaper.instance.renderSky(0, const Size(1800, 900));
     return LayoutBuilder(
       builder: (context, c) {
-        final h = (c.maxWidth * .26).clamp(150.0, 250.0);
+        final h = widget.height ?? (c.maxWidth * .26).clamp(150.0, 250.0);
         return MouseRegion(
           onEnter: (_) => setState(() => _h = true),
           onExit: (_) => setState(() => _h = false),
@@ -480,7 +438,7 @@ class _BannerState extends State<_Banner> {
                   ),
                   Positioned(
                     right: 12,
-                    bottom: 12,
+                    top: 12,
                     child: AnimatedOpacity(
                       opacity: _h ? 1 : 0,
                       duration: const Duration(milliseconds: 160),
@@ -1083,8 +1041,9 @@ Future<void> _editCard(BuildContext context, int? index) async {
 }
 
 class _Calendar extends StatefulWidget {
-  const _Calendar({required this.day, required this.onDay});
+  const _Calendar({required this.day, required this.onDay, this.monthOnly = false});
   final DateTime day;
+  final bool monthOnly;
   final ValueChanged<DateTime> onDay;
   @override
   State<_Calendar> createState() => _CalendarState();
@@ -1096,7 +1055,7 @@ class _CalendarState extends State<_Calendar> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final month = s.setting('homeCalMode', 'agenda') == 'month';
+    final month = widget.monthOnly || s.setting('homeCalMode', 'agenda') == 'month';
     final today = dateOnly(DateTime.now());
     final a = Tq.of(context).accent;
 
@@ -1110,7 +1069,7 @@ class _CalendarState extends State<_Calendar> {
     final Widget grid;
     if (month) {
       final first = DateTime(_anchor.year, _anchor.month, 1);
-      final start = first.subtract(Duration(days: first.weekday - 1));
+      final start = DateTime(first.year, first.month, first.day - (first.weekday - 1));
       title = toBeginningOfSentenceCase(
         DateFormat('MMMM y', 'es').format(first),
       );
@@ -1140,14 +1099,14 @@ class _CalendarState extends State<_Calendar> {
                 for (var c = 0; c < 7; c++)
                   Expanded(
                     child: _DayCell(
-                      day: start.add(Duration(days: r * 7 + c)),
+                      day: DateTime(start.year, start.month, start.day + r * 7 + c),
                       inMonth:
-                          start.add(Duration(days: r * 7 + c)).month ==
+                          DateTime(start.year, start.month, start.day + r * 7 + c).month ==
                           first.month,
                       today: today,
                       selected: widget.day,
                       tasks:
-                          byDay[start.add(Duration(days: r * 7 + c))] ??
+                          byDay[DateTime(start.year, start.month, start.day + r * 7 + c)] ??
                           const [],
                       accent: a,
                       onTap: widget.onDay,
@@ -1158,8 +1117,8 @@ class _CalendarState extends State<_Calendar> {
         ],
       );
     } else {
-      final start = _anchor.subtract(Duration(days: _anchor.weekday - 1));
-      final end = start.add(const Duration(days: 6));
+      final start = addDays(_anchor, -(_anchor.weekday - 1));
+      final end = addDays(start, 6);
       title = start.month == end.month
           ? '${start.day} – ${end.day} ${DateFormat('MMMM', 'es').format(end)}'
           : '${start.day} ${DateFormat('MMM', 'es').format(start)} – ${end.day} ${DateFormat('MMM', 'es').format(end)}';
@@ -1176,7 +1135,7 @@ class _CalendarState extends State<_Calendar> {
     void shift(int dir) => setState(
       () => _anchor = month
           ? DateTime(_anchor.year, _anchor.month + dir, 1)
-          : _anchor.add(Duration(days: 7 * dir)),
+          : addDays(_anchor, 7 * dir),
     );
 
     final dayTasks = (byDay[widget.day] ?? const <Task>[]).toList()
@@ -1317,236 +1276,6 @@ class _DayCellState extends State<_DayCell> {
   }
 }
 
-class _Side extends StatelessWidget {
-  const _Side({required this.day});
-  final DateTime day;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.watch<AppState>();
-    final f = context.watch<FocusController>();
-    final now = DateTime.now();
-    final today = dateOnly(now);
-    final todayOpen =
-        s.tasks.values
-            .where(
-              (t) =>
-                  t.isOpen &&
-                  !t.isNote &&
-                  t.due != null &&
-                  !dateOnly(t.due!).isAfter(today),
-            )
-            .toList()
-          ..sort((a, b) => a.due!.compareTo(b.due!));
-    final overdue = todayOpen.where((t) => t.isLate(now)).length;
-    final habits = s.habits.values
-        .where((h) => !h.archived && h.scheduledOn(now))
-        .toList();
-    final habitsDone = habits.where((h) => h.doneOn(now)).length;
-    final weekStart = today.subtract(Duration(days: today.weekday - 1));
-    final doneWeek = s.tasks.values
-        .where(
-          (t) =>
-              t.isDone &&
-              t.completedAt != null &&
-              !dateOnly(t.completedAt!).isBefore(weekStart),
-        )
-        .length;
-    final focusToday = s.sessions.values
-        .where((x) => dateOnly(x.start) == today)
-        .fold<int>(0, (a, b) => a + b.minutes);
-    final focusWeek = s.sessions.values
-        .where((x) => !dateOnly(x.start).isBefore(weekStart))
-        .fold<int>(0, (a, b) => a + b.minutes);
-    final next =
-        todayOpen
-            .where(
-              (t) =>
-                  t.hasTime &&
-                  t.due!.isAfter(now.subtract(const Duration(minutes: 5))),
-            )
-            .firstOrNull ??
-        todayOpen.firstOrNull;
-
-    String phrase() {
-      if (todayOpen.isEmpty) {
-        return 'No tienes nada pendiente para hoy. Buen momento para adelantar o descansar.';
-      }
-      if (overdue > 0) {
-        return 'Tienes $overdue ${overdue == 1 ? 'tarea vencida' : 'tareas vencidas'}. Empieza por ahí y el resto irá solo.';
-      }
-      return 'Hoy tienes ${todayOpen.length} ${todayOpen.length == 1 ? 'tarea' : 'tareas'}. Ve una a una.';
-    }
-
-    Widget row(IconData icon, String label, String value, {Color? color}) =>
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7),
-          child: Row(
-            children: [
-              Icon(icon, size: 15, color: color ?? _muted),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: color ?? C.text2,
-                    fontSize: Fs.sm,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-              Text(
-                value,
-                style: TextStyle(
-                  color: color ?? kText,
-                  fontSize: Fs.sm,
-                  fontWeight: FontWeight.w500,
-                  fontFeatures: const [ui.FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          ),
-        );
-
-    String mins(int m) => m < 60
-        ? '$m min'
-        : '${m ~/ 60} h ${m % 60 == 0 ? '' : '${m % 60} min'}'.trim();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _Clock(),
-        const SizedBox(height: 18),
-        Text(
-          phrase(),
-          style: const TextStyle(color: _muted, fontSize: Fs.sm, height: 1.5),
-        ),
-        const SizedBox(height: 16),
-        _SideBox(
-          left: Text(
-            mins(focusToday),
-            style: const TextStyle(
-              color: kText,
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          right: f.running ? 'Focus en marcha' : 'Focus hoy',
-        ),
-        const SizedBox(height: 8),
-        _SideBox(
-          onTap: next == null ? null : () => openTask(context, next),
-          left: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  next?.title ?? 'Nada pendiente',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: kText,
-                    fontSize: Fs.md,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          right: next == null
-              ? ''
-              : (next.hasTime ? fmtTime(next.due!) : 'Siguiente'),
-        ),
-        const SizedBox(height: Sp.lg),
-        row(Ic.squareCheckBig, 'Pendientes hoy', '${todayOpen.length}'),
-        row(Ic.flame, 'Hábitos', '$habitsDone / ${habits.length}'),
-        row(Ic.circleCheck, 'Hechas esta semana', '$doneWeek'),
-        row(Ic.timer, 'Focus esta semana', mins(focusWeek)),
-        if (overdue > 0)
-          row(
-            Ic.triangleAlert,
-            'Vencidas',
-            '$overdue',
-            color: C.red,
-          ),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: _OutlineBtn('Nueva tarea', icon: Ic.plus, () {
-                Nav.instance.go(Dest.today);
-                WidgetsBinding.instance.addPostFrameCallback(
-                  (_) => Nav.instance.quickAddFocus.requestFocus(),
-                );
-              }),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _OutlineBtn(
-                f.running ? 'Pausar' : 'Focus',
-                icon: f.running ? IcF.pause : IcF.play,
-                primary: true,
-                () {
-                  if (f.running) {
-                    f.pause();
-                  } else {
-                    if (next != null && f.taskId == null) f.setTask(next.id);
-                    f.start();
-                  }
-                },
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _SideBox extends StatefulWidget {
-  const _SideBox({required this.left, required this.right, this.onTap});
-  final Widget left;
-  final String right;
-  final VoidCallback? onTap;
-  @override
-  State<_SideBox> createState() => _SideBoxState();
-}
-
-class _SideBoxState extends State<_SideBox> {
-  bool _h = false;
-  @override
-  Widget build(BuildContext context) => MouseRegion(
-    cursor: widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
-    onEnter: (_) => setState(() => _h = true),
-    onExit: (_) => setState(() => _h = false),
-    child: GestureDetector(
-      onTap: widget.onTap,
-      child: AnimatedContainer(
-        duration: Mo.fast,
-        height: 46,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: _h && widget.onTap != null ? Color.alphaBlend(C.hover, _box) : _box,
-          borderRadius: BorderRadius.circular(R.sm),
-          border: Border.all(color: _boxLine),
-          boxShadow: kDepth,
-        ),
-        child: Row(
-          children: [
-            Expanded(child: widget.left),
-            const SizedBox(width: 8),
-            Text(
-              widget.right,
-              style: const TextStyle(color: _faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [ui.FontFeature.tabularFigures()]),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
 class _SectionHead extends StatelessWidget {
   const _SectionHead({
     required this.tabs,
@@ -1680,70 +1409,6 @@ class _Mini extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       IconBtn(icon, size: 26, iconSize: 13, onTap: onTap);
-}
-
-class _OutlineBtn extends StatefulWidget {
-  const _OutlineBtn(this.label, this.onTap, {this.icon, this.primary = false});
-  final String label;
-  final VoidCallback onTap;
-  final IconData? icon;
-  final bool primary;
-  @override
-  State<_OutlineBtn> createState() => _OutlineBtnState();
-}
-
-class _OutlineBtnState extends State<_OutlineBtn> {
-  bool _h = false;
-  bool _down = false;
-  @override
-  Widget build(BuildContext context) {
-    final p = widget.primary;
-    final fg = p ? C.onPrimary : kText;
-    final bg = p ? (_h ? const Color(0xFFEDEDED) : C.primary) : (_h ? Color.alphaBlend(C.hover, _box) : _box);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _h = true),
-      onExit: (_) => setState(() => _h = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        onTapDown: (_) => setState(() => _down = true),
-        onTapUp: (_) => setState(() => _down = false),
-        onTapCancel: () => setState(() => _down = false),
-        child: AnimatedOpacity(
-          opacity: _down ? .85 : 1,
-          duration: const Duration(milliseconds: 90),
-          child: AnimatedContainer(
-            duration: Mo.fast,
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: Sp.md),
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(R.sm),
-              border: p ? null : Border.all(color: _h ? C.lineStrong : C.line),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                if (widget.icon != null) ...[
-                  Icon(widget.icon, size: 14, color: p ? fg : (_h ? kText : _muted)),
-                  const SizedBox(width: Sp.sm - 1),
-                ],
-                Flexible(
-                  child: Text(
-                    widget.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: fg, fontSize: Fs.sm, fontWeight: FontWeight.w600, height: 1.2),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 Future<void> renameCards(BuildContext context) async {
