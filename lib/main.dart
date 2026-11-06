@@ -84,6 +84,7 @@ Future<void> main([List<String> args = const []]) async {
       final t = state.tasks.values.where((t) => t.isOpen).firstOrNull;
       if (t != null) Nav.instance.openTask = t.id;
     }
+    if (a == '--new-habit' && kDebugMode) HabitNav.debugNew = true;
     if (a.startsWith('--habit=') && kDebugMode) {
       HabitNav.open.value = state.habits.values.where((x) => x.name == a.substring(8)).firstOrNull?.id;
       Nav.instance.go(Dest.habits);
