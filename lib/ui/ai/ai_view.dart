@@ -15,7 +15,6 @@ import '../common.dart';
 import '../kit.dart';
 import '../notes/notes_view.dart' show mdStyle;
 import 'ai_cover.dart';
-import '../ascii/ascii_field.dart';
 
 class AiView extends StatefulWidget {
   const AiView({super.key, this.onMenu, this.compact = false});
@@ -201,10 +200,6 @@ class _AiViewState extends State<AiView> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (!widget.compact) ...[
-              const Center(child: AsciiMark(height: 92, bg: C.s2)),
-              const SizedBox(height: Sp.lg),
-            ],
             Text(greeting(DateTime.now()), textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.md, color: C.muted, fontWeight: FontWeight.w500)),
             const SizedBox(height: Sp.xs + 2),
             Text('¿En qué te ayudo?',

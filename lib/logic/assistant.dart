@@ -224,8 +224,8 @@ String runTool(String name, Map<String, dynamic> a) {
       return list.isEmpty ? 'El filtro está vacío.' : list.take(80).map(_fmt).join('\n');
     case 'week_summary':
       final today = dateOnly(DateTime.now());
-      final from = today.subtract(Duration(days: (today.weekday - s.weekStart) % 7));
-      return s.summary(from, today.add(const Duration(days: 1)));
+      final from = addDays(today, -((today.weekday - s.weekStart) % 7));
+      return s.summary(from, addDays(today, 1));
     case 'study_overview':
       final b = StringBuffer();
       for (final sub in v.subjects.values) {
