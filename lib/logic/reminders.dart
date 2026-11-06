@@ -80,14 +80,21 @@ class Reminders extends ChangeNotifier {
       }
     }
     for (final h in s.habits.values) {
-      if (h.archived || h.reminder == null || !h.scheduledOn(now) || h.doneOn(now)) continue;
-      final at = DateTime(now.year, now.month, now.day).add(Duration(minutes: h.reminder!));
-      if (at.isAfter(now) || at.isBefore(window)) continue;
-      out.add(Alert(key: 'h|${h.id}|${dayKey(now)}', title: h.name, body: 'Hábito de hoy', at: at, habitId: h.id));
+      if (h.archived || !h.scheduledOn(now) || h.doneOn(now)) continue;
+      final snooze = s.setting<String?>('snooze:h:${h.id}', null);
+      final sAt = snooze == null ? null : DateTime.tryParse(snooze);
+      if (sAt != null && !sAt.isAfter(now)) {
+        out.add(Alert(key: 'sh|${h.id}|$snooze', title: h.name, body: 'Pospuesto', at: sAt, habitId: h.id));
+      }
+      for (final m in h.allReminders) {
+        final at = DateTime(now.year, now.month, now.day, 0, m);
+        if (at.isAfter(now) || at.isBefore(window)) continue;
+        out.add(Alert(key: 'h|${h.id}|${dayKey(now)}|$m', title: h.name, body: h.why.isNotEmpty ? h.why : (h.quit ? 'Sigue así hoy' : 'Hábito de hoy'), at: at, habitId: h.id));
+      }
     }
     final digest = s.setting('dailyDigest', -1);
     if (digest >= 0) {
-      final at = DateTime(now.year, now.month, now.day).add(Duration(minutes: digest));
+      final at = DateTime(now.year, now.month, now.day, 0, digest);
       if (!at.isAfter(now) && at.isAfter(window)) {
         final n = s.countFor(const Sel.smart(SmartList.today));
         out.add(Alert(key: 'd|${dayKey(now)}', title: 'Tu día', body: n == 0 ? 'Nada pendiente para hoy' : '$n ${n == 1 ? 'tarea' : 'tareas'} para hoy', at: at));
@@ -103,6 +110,7 @@ class Reminders extends ChangeNotifier {
     for (final a in fresh) {
       _fired.add(a.key);
       if (a.key.startsWith('s|')) AppState.instance.setSetting('snooze:${a.taskId}', null);
+      if (a.key.startsWith('sh|')) AppState.instance.setSetting('snooze:h:${a.habitId}', null);
       if (!pending.any((p) => p.key == a.key)) pending.add(a);
     }
     final keep = _fired.toList();
@@ -117,6 +125,7 @@ class Reminders extends ChangeNotifier {
 
   void snooze(Alert a, Duration d) {
     if (a.taskId != null) AppState.instance.setSetting('snooze:${a.taskId}', DateTime.now().add(d).toIso8601String());
+    if (a.habitId != null) AppState.instance.setSetting('snooze:h:${a.habitId}', DateTime.now().add(d).toIso8601String());
     dismiss(a);
   }
 
