@@ -10,6 +10,7 @@ export '../app/tokens.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
 import '../app/icons.dart';
+import 'empty.dart';
 import '../app/island.dart';
 
 const weekdayShort = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -18,7 +19,7 @@ const weekdayNames = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sá
 String fmtTime(DateTime d) => AppState.instance.use24h ? DateFormat('HH:mm').format(d) : DateFormat('h:mm a', 'es').format(d);
 
 int isoWeek(DateTime d) {
-  final thursday = d.add(Duration(days: 4 - d.weekday));
+  final thursday = addDays(d, 4 - d.weekday);
   final first = DateTime(thursday.year, 1, 1);
   return (thursday.difference(first).inDays ~/ 7) + 1;
 }
@@ -371,8 +372,8 @@ class EmptyState extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 320),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 28, color: C.dim),
-              const SizedBox(height: Sp.md + 2),
+              EmptyArt(icon: icon, size: 104),
+              const SizedBox(height: Sp.md),
               Text(title, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text), textAlign: TextAlign.center),
               if (subtitle != null) ...[
                 const SizedBox(height: Sp.xs + 2),
