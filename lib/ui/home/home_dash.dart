@@ -45,36 +45,36 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width > 700;
-    return LayoutBuilder(builder: (context, c) {
-      final h = (c.maxWidth * .22).clamp(170.0, 230.0);
-      return SizedBox(
-        height: h,
-        child: Stack(fit: StackFit.expand, children: [
-          _Banner(height: h),
-          IgnorePointer(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(R.lg),
-              child: const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: [.35, 1],
-                    colors: [Color(0x00000000), Color(0xB3000000)],
+    return LayoutBuilder(
+      builder: (context, c) {
+        final h = (c.maxWidth * .22).clamp(170.0, 230.0);
+        return SizedBox(
+          height: h,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _Banner(height: h),
+              IgnorePointer(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(R.lg),
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.35, 1], colors: [Color(0x00000000), Color(0xB3000000)]),
+                    ),
                   ),
                 ),
               ),
-            ),
+              Positioned(
+                left: wide ? 28 : 18,
+                right: wide ? 28 : 18,
+                bottom: wide ? 22 : 16,
+                child: const IgnorePointer(child: _HeroText()),
+              ),
+            ],
           ),
-          Positioned(
-            left: wide ? 28 : 18,
-            right: wide ? 28 : 18,
-            bottom: wide ? 22 : 16,
-            child: const IgnorePointer(child: _HeroText()),
-          ),
-        ]),
-      );
-    });
+        );
+      },
+    );
   }
 }
 
@@ -106,23 +106,37 @@ class _HeroTextState extends State<_HeroText> {
   @override
   Widget build(BuildContext context) {
     const shadow = [Shadow(color: Color(0x80000000), blurRadius: 12)];
-    return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(greeting(_now),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -.8, height: 1.1, shadows: shadow)),
-          const SizedBox(height: 4),
-          Text(toBeginningOfSentenceCase(DateFormat("EEEE, d 'de' MMMM", 'es').format(_now)),
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: Fs.md, fontWeight: FontWeight.w500, shadows: shadow)),
-        ]),
-      ),
-      const SizedBox(width: Sp.lg),
-      Text(DateFormat('HH:mm').format(_now),
-          style: const TextStyle(
-              color: Colors.white, fontSize: 44, height: 1, fontWeight: FontWeight.w500, letterSpacing: -2, shadows: shadow, fontFeatures: [ui.FontFeature.tabularFigures()])),
-    ]);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                greeting(_now),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -.8, height: 1.1, shadows: shadow),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                toBeginningOfSentenceCase(DateFormat("EEEE, d 'de' MMMM", 'es').format(_now)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: Fs.md, fontWeight: FontWeight.w500, shadows: shadow),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: Sp.lg),
+        Text(
+          DateFormat('HH:mm').format(_now),
+          style: const TextStyle(color: Colors.white, fontSize: 44, height: 1, fontWeight: FontWeight.w500, letterSpacing: -2, shadows: shadow, fontFeatures: [ui.FontFeature.tabularFigures()]),
+        ),
+      ],
+    );
   }
 }
 
@@ -132,17 +146,17 @@ class _Bento extends StatelessWidget {
   final ValueChanged<DateTime> onDay;
 
   double _guess(String id, AppState s) => switch (id) {
-        'today' => 120 + 38.0 * min(6, _todayTasks(s).length.clamp(1, 6)),
-        'habits' => 110 + 46.0 * min(6, s.activeHabits.length.clamp(1, 6)),
-        'focus' => 250,
-        'week' => 230,
-        'agenda' => 360,
-        'progress' => 210,
-        'dates' => 100 + 44.0 * min(4, s.countdowns.length.clamp(1, 4)),
-        'notes' => 100 + 44.0 * min(4, Vault.instance.notes.length.clamp(1, 4)),
-        'month' => 330,
-        _ => 200,
-      };
+    'today' => 120 + 38.0 * min(6, _todayTasks(s).length.clamp(1, 6)),
+    'habits' => 110 + 46.0 * min(6, s.activeHabits.length.clamp(1, 6)),
+    'focus' => 250,
+    'week' => 230,
+    'agenda' => 360,
+    'progress' => 210,
+    'dates' => 100 + 44.0 * min(4, s.countdowns.length.clamp(1, 4)),
+    'notes' => 100 + 44.0 * min(4, Vault.instance.notes.length.clamp(1, 4)),
+    'month' => 330,
+    _ => 200,
+  };
 
   static Map<DateTime, List<Task>> _byDay(AppState s) {
     final m = <DateTime, List<Task>>{};
@@ -154,19 +168,26 @@ class _Bento extends StatelessWidget {
   }
 
   Widget _tile(BuildContext context, String id, AppState s) => switch (id) {
-        'links' => const _Tile(id: 'links', child: _Links()),
-        'cards' => const _Tile(id: 'cards', child: _Cards()),
-        'today' => const _TodayTile(),
-        'habits' => const _HabitsTile(),
-        'focus' => const _FocusTile(),
-        'week' => const _WeekTile(),
-        'agenda' => _Tile(id: 'agenda', action: _TileLink('Calendario', () => Nav.instance.go(Dest.calendar)), child: _Agenda(byDay: _byDay(s), onDay: onDay)),
-        'progress' => const _ProgressTile(),
-        'dates' => const _DatesTile(),
-        'notes' => const _NotesTile(),
-        'month' => _Tile(id: 'month', child: _Calendar(day: day, onDay: onDay, monthOnly: true)),
-        _ => const SizedBox.shrink(),
-      };
+    'links' => const _Tile(id: 'links', child: _Links()),
+    'cards' => const _Tile(id: 'cards', child: _Cards()),
+    'today' => const _TodayTile(),
+    'habits' => const _HabitsTile(),
+    'focus' => const _FocusTile(),
+    'week' => const _WeekTile(),
+    'agenda' => _Tile(
+      id: 'agenda',
+      action: _TileLink('Calendario', () => Nav.instance.go(Dest.calendar)),
+      child: _Agenda(byDay: _byDay(s), onDay: onDay),
+    ),
+    'progress' => const _ProgressTile(),
+    'dates' => const _DatesTile(),
+    'notes' => const _NotesTile(),
+    'month' => _Tile(
+      id: 'month',
+      child: _Calendar(day: day, onDay: onDay, monthOnly: true),
+    ),
+    _ => const SizedBox.shrink(),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -179,46 +200,58 @@ class _Bento extends StatelessWidget {
     if (ids.isEmpty) {
       return CreateEmpty(label: 'Mostrar todas las tarjetas', sub: 'Las ocultaste todas; vuelven con un clic', onTap: () => s.setSetting('homeHidden', ''));
     }
-    return LayoutBuilder(builder: (context, c) {
-      final cols = c.maxWidth >= 1000 ? 3 : (c.maxWidth >= 620 ? 2 : 1);
-      const gap = 14.0;
-      final out = <Widget>[];
-      var run = <String>[];
-      void flush() {
-        if (run.isEmpty) return;
-        final heights = List<double>.filled(cols, 0);
-        final columns = List.generate(cols, (_) => <Widget>[]);
-        for (final id in run) {
-          var k = 0;
-          for (var i = 1; i < cols; i++) {
-            if (heights[i] < heights[k] - 1) k = i;
+    return LayoutBuilder(
+      builder: (context, c) {
+        final cols = c.maxWidth >= 1000 ? 3 : (c.maxWidth >= 620 ? 2 : 1);
+        const gap = 14.0;
+        final out = <Widget>[];
+        var run = <String>[];
+        void flush() {
+          if (run.isEmpty) return;
+          final heights = List<double>.filled(cols, 0);
+          final columns = List.generate(cols, (_) => <Widget>[]);
+          for (final id in run) {
+            var k = 0;
+            for (var i = 1; i < cols; i++) {
+              if (heights[i] < heights[k] - 1) k = i;
+            }
+            if (columns[k].isNotEmpty) columns[k].add(const SizedBox(height: gap));
+            columns[k].add(_tile(context, id, s));
+            heights[k] += _guess(id, s) + gap;
           }
-          if (columns[k].isNotEmpty) columns[k].add(const SizedBox(height: gap));
-          columns[k].add(_tile(context, id, s));
-          heights[k] += _guess(id, s) + gap;
+          out.add(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < cols; i++) ...[
+                  if (i > 0) const SizedBox(width: gap),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: columns[i]),
+                  ),
+                ],
+              ],
+            ),
+          );
+          run = [];
         }
-        out.add(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (var i = 0; i < cols; i++) ...[
-            if (i > 0) const SizedBox(width: gap),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: columns[i])),
-          ],
-        ]));
-        run = [];
-      }
 
-      for (final id in ids) {
-        if (_wideTiles.contains(id)) {
-          flush();
-          out.add(_tile(context, id, s));
-        } else {
-          run.add(id);
+        for (final id in ids) {
+          if (_wideTiles.contains(id)) {
+            flush();
+            out.add(_tile(context, id, s));
+          } else {
+            run.add(id);
+          }
         }
-      }
-      flush();
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (var i = 0; i < out.length; i++) ...[if (i > 0) const SizedBox(height: gap), out[i]],
-      ]);
-    });
+        flush();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < out.length; i++) ...[if (i > 0) const SizedBox(height: gap), out[i]],
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -246,44 +279,68 @@ class _TileState extends State<_Tile> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.md, Sp.lg),
         decoration: sqBox(color: C.s3, r: R.lg, border: C.line, shadow: kDepth),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(
-            height: 30,
-            child: Row(children: [
-              Icon(icon, size: 15, color: C.faint),
-              const SizedBox(width: Sp.sm),
-              Expanded(
-                child: Row(children: [
-                  Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.md, fontWeight: FontWeight.w600))),
-                  if (widget.meta != null) ...[
-                    const SizedBox(width: Sp.sm),
-                    Text(widget.meta!, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [ui.FontFeature.tabularFigures()])),
-                  ],
-                ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: 30,
+              child: Row(
+                children: [
+                  Icon(icon, size: 15, color: C.faint),
+                  const SizedBox(width: Sp.sm),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: C.text, fontSize: Fs.md, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        if (widget.meta != null) ...[
+                          const SizedBox(width: Sp.sm),
+                          Text(
+                            widget.meta!,
+                            style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [ui.FontFeature.tabularFigures()]),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  ?widget.action,
+                  AnimatedOpacity(
+                    opacity: _h ? 1 : 0,
+                    duration: Mo.fast,
+                    child: Builder(
+                      builder: (bc) => IconBtn(
+                        Ic.ellipsis,
+                        size: 26,
+                        iconSize: 15,
+                        tip: 'Opciones de la tarjeta',
+                        onTap: () async {
+                          final box = bc.findRenderObject() as RenderBox;
+                          final v = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height)), const [
+                            MenuOpt('up', 'Subir', icon: Ic.arrowUp),
+                            MenuOpt('down', 'Bajar', icon: Ic.arrowDownUp),
+                            MenuOpt('hide', 'Ocultar', icon: Ic.eye, divider: true),
+                          ]);
+                          if (v == 'up') _moveTile(s, widget.id, -1);
+                          if (v == 'down') _moveTile(s, widget.id, 1);
+                          if (v == 'hide') setHomeHidden(s, widget.id, true);
+                        },
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              ?widget.action,
-              AnimatedOpacity(
-                opacity: _h ? 1 : 0,
-                duration: Mo.fast,
-                child: Builder(
-                  builder: (bc) => IconBtn(Ic.ellipsis, size: 26, iconSize: 15, tip: 'Opciones de la tarjeta', onTap: () async {
-                    final box = bc.findRenderObject() as RenderBox;
-                    final v = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height)), const [
-                      MenuOpt('up', 'Subir', icon: Ic.arrowUp),
-                      MenuOpt('down', 'Bajar', icon: Ic.arrowDownUp),
-                      MenuOpt('hide', 'Ocultar', icon: Ic.eye, divider: true),
-                    ]);
-                    if (v == 'up') _moveTile(s, widget.id, -1);
-                    if (v == 'down') _moveTile(s, widget.id, 1);
-                    if (v == 'hide') setHomeHidden(s, widget.id, true);
-                  }),
-                ),
-              ),
-            ]),
-          ),
-          const SizedBox(height: Sp.sm),
-          widget.child,
-        ]),
+            ),
+            const SizedBox(height: Sp.sm),
+            widget.child,
+          ],
+        ),
       ),
     );
   }
@@ -296,14 +353,20 @@ class _TileLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Hover(
-        onTap: onTap,
-        r: R.xs,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-        builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Text(label, style: TextStyle(color: h ? C.text : C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
-          Icon(Ic.chevronRight, size: 12, color: h ? C.text : C.faint),
-        ]),
-      );
+    onTap: onTap,
+    r: R.xs,
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+    builder: (h) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: TextStyle(color: h ? C.text : C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500),
+        ),
+        Icon(Ic.chevronRight, size: 12, color: h ? C.text : C.faint),
+      ],
+    ),
+  );
 }
 
 class _TileEmpty extends StatelessWidget {
@@ -315,20 +378,26 @@ class _TileEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: Sp.md),
-        child: Column(children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: sqBox(color: C.s4, r: R.md, border: C.lineSoft),
-            child: Icon(icon, size: 18, color: C.muted),
-          ),
-          const SizedBox(height: Sp.md),
-          Text(text, textAlign: TextAlign.center, style: const TextStyle(color: C.muted, fontSize: Fs.sm, height: 1.45)),
-          const SizedBox(height: Sp.md),
-          Btn(action, icon: Ic.plus, dense: true, onTap: onTap),
-        ]),
-      );
+    padding: const EdgeInsets.symmetric(vertical: Sp.md),
+    child: Column(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: sqBox(color: C.s4, r: R.md, border: C.lineSoft),
+          child: Icon(icon, size: 18, color: C.muted),
+        ),
+        const SizedBox(height: Sp.md),
+        Text(
+          text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: C.muted, fontSize: Fs.sm, height: 1.45),
+        ),
+        const SizedBox(height: Sp.md),
+        Btn(action, icon: Ic.plus, dense: true, onTap: onTap),
+      ],
+    ),
+  );
 }
 
 class _Bar extends StatelessWidget {
@@ -339,18 +408,22 @@ class _Bar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(height),
-        child: SizedBox(
-          height: height,
-          child: Stack(children: [
-            const Positioned.fill(child: ColoredBox(color: Color(0x14FFFFFF))),
-            FractionallySizedBox(
-              widthFactor: value.clamp(0, 1),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 520),
-                curve: Mo.settle,
-                builder: (_, t, _) => FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: t, child: ColoredBox(color: color)),
+    borderRadius: BorderRadius.circular(height),
+    child: SizedBox(
+      height: height,
+      child: Stack(
+        children: [
+          const Positioned.fill(child: ColoredBox(color: Color(0x14FFFFFF))),
+          FractionallySizedBox(
+            widthFactor: value.clamp(0, 1),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 520),
+              curve: Mo.settle,
+              builder: (_, t, _) => FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: t,
+                child: ColoredBox(color: color),
               ),
             ),
           ]),
