@@ -29,6 +29,76 @@ void main() {
     await Vault.instance.load();
   });
 
+  group('tanda 26-11', () {
+    test('addDays cruza el cambio de hora sin saltar días', () {
+      expect(dayKey(addDays(DateTime(2026, 10, 24), 1)), '2026-10-25');
+      expect(dayKey(addDays(DateTime(2026, 10, 25), 1)), '2026-10-26');
+      expect(dayKey(addDays(DateTime(2026, 3, 30), -1)), '2026-03-29');
+      expect(addDays(DateTime(2026, 10, 24, 17, 30), 2), DateTime(2026, 10, 26, 17, 30));
+    });
+
+    test('«cada mes» desde el 31 vuelve al 31 tras febrero', () {
+      final now = DateTime.now();
+      final t = _task('Alquiler', due: DateTime(2027, 1, 31), r: const Recurrence(freq: RepeatFreq.monthly));
+      s.addTask(t);
+      s.complete(t);
+      expect(t.due, DateTime(2027, 2, 28));
+      s.complete(t);
+      expect(t.due, DateTime(2027, 3, 31));
+      expect(t.isOpen, true);
+      expect(now.isBefore(DateTime(2100)), true);
+    });
+
+    test('«No la haré» en una repetida salta solo esa vez', () {
+      final t = _task('Gimnasio', due: DateTime(2027, 5, 3), r: const Recurrence(freq: RepeatFreq.daily));
+      s.addTask(t);
+      s.wontDo(t);
+      expect(t.isOpen, true);
+      expect(dateOnly(t.due!), DateTime(2027, 5, 4));
+    });
+
+    test('hábito de dejar: días limpios, recaídas y racha', () {
+      final today = dateOnly(DateTime.now());
+      final h = Habit(id: newId(), name: 'Sin azúcar', quit: true, createdAt: addDays(today, -10));
+      expect(h.doneOn(today), true);
+      h.log[dayKey(addDays(today, -3))] = 1;
+      expect(h.doneOn(addDays(today, -3)), false);
+      expect(h.currentStreak(today), 3);
+      expect(h.doneOn(addDays(today, 1)), false);
+    });
+
+    test('saltar y pausar no rompen la racha', () {
+      final today = dateOnly(DateTime.now());
+      final h = Habit(id: newId(), name: 'Leer', createdAt: addDays(today, -20));
+      for (var i = 0; i < 6; i++) {
+        if (i != 2 && i != 4) h.log[dayKey(addDays(today, -i))] = 1;
+      }
+      expect(h.currentStreak(today), 2);
+      h.skips.add(dayKey(addDays(today, -2)));
+      h.pauses.add([dayKey(addDays(today, -4)), dayKey(addDays(today, -4))]);
+      expect(h.currentStreak(today), 4);
+      expect(Habit.fromJson(h.toJson()).pauses.length, 1);
+    });
+
+    test('cambiar el objetivo no reescribe el pasado', () {
+      final today = dateOnly(DateTime.now());
+      final h = Habit(id: newId(), name: 'Agua', goal: 4, createdAt: addDays(today, -5));
+      h.log[dayKey(addDays(today, -1))] = 4;
+      h.setGoal(8, today);
+      expect(h.doneOn(addDays(today, -1)), true);
+      h.log[dayKey(today)] = 4;
+      expect(h.doneOn(today), false);
+      expect(Habit.fromJson(h.toJson()).goalOn(addDays(today, -1)), 4);
+    });
+
+    test('«veces por semana» no rompe la racha a mitad de semana', () {
+      final today = dateOnly(DateTime.now());
+      final h = Habit(id: newId(), name: 'Correr', timesPerWeek: 2, createdAt: addDays(today, -30));
+      h.log[dayKey(today)] = 1;
+      expect(h.currentStreak(today), greaterThanOrEqualTo(1));
+    });
+  });
+
   group('repeticiones mensuales', () {
     test('último día del mes', () {
       const r = Recurrence(freq: RepeatFreq.monthly, monthDay: -1);
