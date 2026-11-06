@@ -247,7 +247,7 @@ ParsedTask parseQuick(String input, DateTime now, {List<String> listNames = cons
   }
 
   final dateRules = <(RegExp, DateTime? Function(Match))>[
-    (_re('pasado\\s+ma[ñn]ana|the day after tomorrow|day after tomorrow'), (_) => today.add(const Duration(days: 2))),
+    (_re('pasado\\s+ma[ñn]ana|the day after tomorrow|day after tomorrow'), (_) => addDays(today, 2)),
     (_re('ma[ñn]ana|tomorrow|tmr'), (_) => DateTime(today.year, today.month, today.day + 1)),
     (_re('hoy|today'), (_) => today),
     (_re('ayer|yesterday'), (_) => DateTime(today.year, today.month, today.day - 1)),

@@ -70,6 +70,7 @@ DateTime nextOccurrence(Recurrence r, DateTime from) {
       }
       return _addMonths(from, step);
     case RepeatFreq.yearly:
+      if (r.monthDay != null && r.monthDay! > 0) return _onMonthDay(from.year + step, from.month, r.monthDay!, from);
       return _addMonths(from, 12 * step);
   }
 }

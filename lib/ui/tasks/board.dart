@@ -303,7 +303,7 @@ class Board extends StatelessWidget {
   List<Widget> _statusCols(AppState s) {
     final all = s.tasksFor(sel).where((t) => !t.inTrash && t.parentId == null).where(filter).toList();
     final open = all.where((t) => t.isOpen);
-    final since = DateTime.now().subtract(const Duration(days: 14));
+    final since = addDays(DateTime.now(), -14);
     final done = all.where((t) => t.isDone && (t.completedAt?.isAfter(since) ?? false)).toList()
       ..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
     return [
