@@ -46,6 +46,8 @@ class Shell extends StatefulWidget {
 
   static bool debugPalette = false;
 
+  static bool debugMore = false;
+
   @override
   State<Shell> createState() => _ShellState();
 }
@@ -529,12 +531,27 @@ class _ShellState extends State<Shell> {
               ),
             );
           }
+          if (nav.openTask != null) {
+            final id = nav.openTask!;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted || nav.wide || nav.openTask != id) return;
+              nav.openTask = null;
+              final t = context.read<AppState>().tasks[id];
+              if (t != null) openTask(context, t);
+            });
+          }
+          if (Shell.debugMore) {
+            Shell.debugMore = false;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _BottomBar._showMore(context, nav);
+            });
+          }
+          final fab = nav.dest == Dest.tasks || nav.dest == Dest.calendar || nav.dest == Dest.today || nav.dest == Dest.upcoming;
           return Scaffold(
             key: _scaffold,
-            extendBody: true,
             backgroundColor: tq.chrome,
             drawer: Drawer(
-              width: 300,
+              width: min(300, c.maxWidth * .86),
               backgroundColor: tq.chrome,
               child: Sidebar(
                 onPicked: () => _scaffold.currentState?.closeDrawer(),
@@ -543,36 +560,31 @@ class _ShellState extends State<Shell> {
             body: SafeArea(
               bottom: false,
               child: Padding(
-                padding: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.fromLTRB(0, 6, 0, 0),
                 child: Paper(
                   radiusOverride: const BorderRadius.vertical(
                     top: Radius.circular(26),
+                    bottom: Radius.circular(R.xl),
                   ),
                   child: content,
                 ),
               ),
             ),
-            floatingActionButton:
-                nav.dest == Dest.tasks ||
-                    nav.dest == Dest.calendar ||
-                    nav.dest == Dest.today ||
-                    nav.dest == Dest.upcoming
-                ? Padding(
-                    padding: const EdgeInsets.only(bottom: 70),
-                    child: FloatingActionButton(
-                      onPressed: () => showQuickAddSheet(
-                        context,
-                        nav.dest == Dest.today
-                            ? const Sel.smart(SmartList.today)
-                            : nav.sel,
-                      ),
-                      backgroundColor: tq.ink,
-                      foregroundColor: tq.bg,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Icon(Ic.mAddRounded, size: 28),
+            floatingActionButton: fab
+                ? FloatingActionButton(
+                    tooltip: 'Nueva tarea',
+                    onPressed: () => showQuickAddSheet(
+                      context,
+                      nav.dest == Dest.today
+                          ? const Sel.smart(SmartList.today)
+                          : nav.sel,
                     ),
+                    backgroundColor: tq.ink,
+                    foregroundColor: tq.bg,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Icon(Ic.mAddRounded, size: 28),
                   )
                 : null,
             bottomNavigationBar: const _BottomBar(),
@@ -960,13 +972,29 @@ class TopBar extends StatelessWidget {
 class _BottomBar extends StatelessWidget {
   const _BottomBar();
 
+  static const _more = [
+    Dest.upcoming,
+    Dest.tasks,
+    Dest.notes,
+    Dest.study,
+    Dest.board,
+    Dest.canvas,
+    Dest.files,
+    Dest.ai,
+    Dest.focus,
+    Dest.matrix,
+    Dest.countdowns,
+    Dest.stats,
+    Dest.settings,
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final nav = Nav.instance;
+    final nav = context.watch<Nav>();
     final tq = Tq.of(context);
     final items = [
+      (Dest.home, Ic.house, 'Inicio'),
       (Dest.today, Ic.sun, 'Hoy'),
-      (Dest.upcoming, Ic.calendarRange, 'Próximos'),
       (Dest.calendar, Ic.calendarDays, 'Calendario'),
       (Dest.habits, Ic.flame, 'Hábitos'),
     ];
@@ -974,7 +1002,7 @@ class _BottomBar extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+        padding: const EdgeInsets.fromLTRB(Sp.md, Sp.sm, Sp.md, Sp.sm),
         child: Glass(
           radius: BorderRadius.circular(tq.radius + 14),
           child: SizedBox(
@@ -992,35 +1020,10 @@ class _BottomBar extends StatelessWidget {
                   ),
                 Expanded(
                   child: _BarItem(
-                    icon: Ic.layoutGrid,
-                    label: 'Más',
+                    icon: more ? (destIcons[nav.dest]?.$1 ?? Ic.layoutGrid) : Ic.layoutGrid,
+                    label: more ? (destIcons[nav.dest]?.$2 ?? 'Más') : 'Más',
                     on: more,
-                    onTap: () => showModalBottomSheet(
-                      context: context,
-                      builder: (ctx) => SafeArea(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final d in [
-                              Dest.tasks,
-                              Dest.focus,
-                              Dest.matrix,
-                              Dest.countdowns,
-                              Dest.stats,
-                              Dest.settings,
-                            ])
-                              ListTile(
-                                leading: Icon(destIcons[d]!.$1),
-                                title: Text(destIcons[d]!.$2),
-                                onTap: () {
-                                  Navigator.pop(ctx);
-                                  nav.go(d);
-                                },
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    onTap: () => _showMore(context, nav),
                   ),
                 ),
               ],
@@ -1030,6 +1033,86 @@ class _BottomBar extends StatelessWidget {
       ),
     );
   }
+
+  static void _showMore(BuildContext context, Nav nav) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.lg, 0, Sp.lg, Sp.lg),
+          child: LayoutBuilder(
+            builder: (ctx, c) {
+              final cols = c.maxWidth >= 520 ? 5 : 4;
+              final w = (c.maxWidth - (cols - 1) * Sp.sm) / cols;
+              return Wrap(
+                spacing: Sp.sm,
+                runSpacing: Sp.sm,
+                children: [
+                  for (final d in _more)
+                    SizedBox(
+                      width: w,
+                      child: _MoreTile(
+                        icon: destIcons[d]!.$1,
+                        label: destIcons[d]!.$2,
+                        on: nav.dest == d,
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          nav.go(d);
+                        },
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MoreTile extends StatelessWidget {
+  const _MoreTile({required this.icon, required this.label, required this.on, required this.onTap});
+  final IconData icon;
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Hover(
+    onTap: () {
+      haptic();
+      onTap();
+    },
+    r: R.md,
+    on: on,
+    builder: (h) => SizedBox(
+      height: 76,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: on ? C.s6 : C.s3,
+              borderRadius: BorderRadius.circular(R.md),
+              border: Border.all(color: on ? C.lineStrong : C.line),
+            ),
+            child: Icon(icon, size: 20, color: on || h ? C.text : C.muted),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontFamily: appFont, fontSize: Fs.xs, fontWeight: FontWeight.w500, color: on ? C.text : C.muted),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _BarItem extends StatelessWidget {
@@ -1077,7 +1160,10 @@ class _BarItem extends StatelessWidget {
               fontWeight: on ? FontWeight.w500 : FontWeight.w500,
               color: on ? tq.text : tq.muted,
             ),
-            child: Text(label),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
           ),
         ],
       ),
