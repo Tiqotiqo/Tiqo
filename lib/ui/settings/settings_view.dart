@@ -15,8 +15,8 @@ import '../../data/models.dart';
 import '../../logic/reminders.dart';
 import '../../app/nav.dart';
 import '../../data/vault.dart';
+import '../../app/desk/host.dart' show DeskIslandHost;
 import '../ai/ai_cover.dart';
-import '../ascii/ascii_field.dart';
 import '../home/home_view.dart' show shrinkImage;
 import '../calendar/calendars_dialog.dart';
 import '../common.dart';
@@ -217,6 +217,9 @@ class _SettingsViewState extends State<SettingsView> {
           control: _Switch(s.reduceMotion, (v) => s.setSetting('reduceMotion', v))),
       _It('apariencia', 'Animar iconos', sub: 'Cada icono del riel hace un gesto pequeño al pasar el ratón.',
           control: _Switch(s.setting('iconMotion', true), (v) => s.setSetting('iconMotion', v))),
+      if (DeskIslandHost.supported)
+        _It('apariencia', 'Isla de escritorio', sub: 'Una barra fina arriba de la pantalla con el Focus y la siguiente tarea, aunque Tiqo esté detrás.',
+            control: _Switch(s.setting('deskIsland', false), (v) => s.setSetting('deskIsland', v))),
 
       _It('fondo', 'Fondo', sub: 'Oscuro liso, Invisible (deja ver tu escritorio difuminado) o una imagen.', block: true, control: _Thumbs(children: [
         _Thumb(label: 'Oscuro', on: w.kind == 'solid', onTap: () => w.setKind('solid'), child: const _MiniApp()),
@@ -407,8 +410,8 @@ class _SettingsViewState extends State<SettingsView> {
           control: Btn('Importar', icon: Ic.upload, dense: true, onTap: () => _importCsv(context))),
       _It('datos', 'Resumen de la semana', sub: 'Lo hecho y lo pendiente, en Markdown.', control: Btn('Copiar', icon: Ic.calendarDays, dense: true, onTap: () {
         final today = dateOnly(DateTime.now());
-        final from = today.subtract(Duration(days: (today.weekday - s.weekStart) % 7));
-        Clipboard.setData(ClipboardData(text: s.summary(from, today.add(const Duration(days: 1)))));
+        final from = addDays(today, -((today.weekday - s.weekStart) % 7));
+        Clipboard.setData(ClipboardData(text: s.summary(from, addDays(today, 1))));
         toast(context, 'Resumen copiado');
       })),
 
@@ -426,8 +429,6 @@ class _SettingsViewState extends State<SettingsView> {
           for (final (i, part) in k.split(' ').indexed) ...[if (i > 0) const SizedBox(width: 4), Kbd(part)],
         ])),
 
-      const _It('acerca', 'Tiqo', sub: 'Tareas, hábitos, notas, estudios, lienzo y calendario en un solo sitio.', block: true,
-          control: Padding(padding: EdgeInsets.symmetric(vertical: Sp.lg), child: Center(child: AsciiMark(height: 84)))),
       const _It('acerca', 'Privado y sin conexión', sub: 'Sin anuncios ni rastreo. Todo se guarda en este dispositivo.'),
       const _It('acerca', 'Versión', control: Text('0.1.0', style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: C.muted))),
     ];
