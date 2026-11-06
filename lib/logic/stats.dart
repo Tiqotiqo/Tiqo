@@ -5,7 +5,7 @@ import '../data/models.dart';
 
 class Stats {
   Stats(this.s, this.days, {DateTime? now}) : today = dateOnly(now ?? DateTime.now()) {
-    from = today.subtract(Duration(days: days - 1));
+    from = addDays(today, -(days - 1));
     _compute();
   }
 
@@ -48,7 +48,7 @@ class Stats {
   }
 
   void _compute() {
-    final end = today.add(const Duration(days: 1));
+    final end = addDays(today, 1);
     bool inRange(DateTime d) => !d.isBefore(from) && d.isBefore(end);
     final all = s.tasks.values.where((t) => t.deletedAt == null && !t.template && !t.isNote);
     done = all.where((t) => t.status == TaskStatus.done && t.completedAt != null && inRange(t.completedAt!)).toList()
@@ -85,10 +85,10 @@ class Stats {
         if (t.status == TaskStatus.done && t.completedAt != null) dateOnly(t.completedAt!),
     };
     streak = 0;
-    var d = completedDays.contains(today) ? today : today.subtract(const Duration(days: 1));
+    var d = completedDays.contains(today) ? today : addDays(today, -1);
     while (completedDays.contains(d)) {
       streak++;
-      d = d.subtract(const Duration(days: 1));
+      d = addDays(d, -1);
     }
     bestStreak = 0;
     var run = 0;
@@ -99,7 +99,7 @@ class Stats {
       prev = x;
     }
     year = {};
-    final yFrom = today.subtract(const Duration(days: 364));
+    final yFrom = addDays(today, -364);
     for (final t in s.tasks.values) {
       if (t.status != TaskStatus.done || t.completedAt == null) continue;
       final k = dateOnly(t.completedAt!);
@@ -110,7 +110,7 @@ class Stats {
     var hit = 0;
     for (final h in s.habits.values.where((h) => !h.archived)) {
       for (var i = 0; i < days; i++) {
-        final x = from.add(Duration(days: i));
+        final x = addDays(from, i);
         if (x.isBefore(dateOnly(h.createdAt)) || !h.scheduledOn(x)) continue;
         scheduled++;
         if (h.doneOn(x)) hit++;
