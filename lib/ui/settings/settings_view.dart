@@ -625,9 +625,13 @@ class _RowState extends State<_Row> {
       final labelW = (c.maxWidth * .38).clamp(200.0, 280.0);
       Widget? control = it.control;
       if (!wide || control == null) {
+        final stack = control is _Slide || control is _Seg;
+        if (stack && control is _Slide) control = control.stretched();
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: Sp.lg),
-          child: it.block || control == null
+          child: stack
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [text, const SizedBox(height: Sp.md), control!])
+              : it.block || control == null
               ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   text,
                   if (control != null) ...[const SizedBox(height: Sp.md), Align(alignment: Alignment.centerLeft, child: control)],
@@ -675,7 +679,10 @@ class _Switch extends StatelessWidget {
 }
 
 class _Slide extends StatelessWidget {
-  const _Slide({required this.value, required this.min, required this.max, required this.onChanged, this.divisions, this.fmt});
+  const _Slide({required this.value, required this.min, required this.max, required this.onChanged, this.divisions, this.fmt, this.width = 250});
+  final double width;
+
+  _Slide stretched() => _Slide(value: value, min: min, max: max, onChanged: onChanged, divisions: divisions, fmt: fmt, width: double.infinity);
   final double value;
   final double min;
   final double max;
@@ -685,7 +692,7 @@ class _Slide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 250,
+        width: width,
         child: Row(children: [
           Expanded(
             child: SliderTheme(
