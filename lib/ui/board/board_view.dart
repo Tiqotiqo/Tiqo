@@ -17,6 +17,7 @@ import '../../app/nav.dart';
 import '../../app/native/win_native.dart' show openExternal;
 import '../../data/vault.dart';
 import '../common.dart';
+import '../empty.dart';
 import '../kit.dart';
 import '../notes/notes_view.dart' show mdStyle, NoteNav;
 import '../files/files_view.dart' show fileKind;
@@ -101,7 +102,23 @@ class _Gallery extends StatelessWidget {
         onMenu: onMenu,
       ),
       Expanded(
-        child: GridView.builder(
+        child: items.isEmpty
+            ? EmptyHero(
+                icon: Ic.board,
+                title: 'Piensa en grande',
+                body: 'Un tablero infinito para unir notas, tareas, imágenes, enlaces y archivos. Ideal para planear un proyecto o ver una asignatura entera de un vistazo.',
+                action: 'Nuevo canvas',
+                onAction: create,
+                examples: [
+                  for (final t in const ['Mapa mental', 'Lluvia de ideas', 'Plan de proyecto', 'Resumen de un tema'])
+                    EmptyExample(t, () {
+                      final b = v.newBoard()..title = t;
+                      v.saveBoard(b);
+                      onOpen(b.id);
+                    }),
+                ],
+              )
+            : GridView.builder(
                 padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.sm, Sp.xl, Sp.xl),
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 320, mainAxisSpacing: Sp.lg, crossAxisSpacing: Sp.lg, childAspectRatio: 1.15),
                 itemCount: items.length + 1,
@@ -137,8 +154,9 @@ class _BoardCard extends StatelessWidget {
           board.pinned = !board.pinned;
           Vault.instance.saveBoard(board);
         } else if (r == 'del' && context.mounted) {
+          if (!await confirmSq(context, 'Borrar «${board.title}»', 'Se borra el lienzo con todas sus tarjetas y uniones. No se puede deshacer.')) return;
           Vault.instance.deleteBoard(board);
-          toast(context, 'Canvas borrado');
+          if (context.mounted) toast(context, 'Canvas borrado');
         }
       },
       r: R.lg,
