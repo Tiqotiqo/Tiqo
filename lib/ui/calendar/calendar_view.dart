@@ -106,11 +106,25 @@ class _CalendarViewState extends State<CalendarView> {
       })),
       IconBtn(Ic.chevronRight, tip: 'Siguiente', size: 30, iconSize: 16, onTap: () => _shift(1)),
     ]);
-    final tools = Row(mainAxisSize: MainAxisSize.min, children: [
-      IconBtn(Ic.magic, tip: 'Planificar el día en los huecos libres', onTap: () {
-        final n = s.autoSchedule(_selected);
-        toast(context, n == 0 ? 'Nada que colocar ese día' : '$n ${n == 1 ? 'tarea colocada' : 'tareas colocadas'}', undo: n > 0);
+    void plan() {
+      final n = s.autoSchedule(_selected);
+      toast(context, n == 0 ? 'Nada que colocar ese día' : '$n ${n == 1 ? 'tarea colocada' : 'tareas colocadas'}', undo: n > 0);
+    }
+
+    final phoneTools = Builder(
+      builder: (bc) => IconBtn(Ic.ellipsis, tip: 'Más', onTap: () async {
+        final box = bc.findRenderObject() as RenderBox;
+        final v = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height)), const [
+          MenuOpt('plan', 'Planificar el día en los huecos', icon: Ic.magic),
+          MenuOpt('cals', 'Calendarios', icon: Ic.calendarStar),
+        ]);
+        if (!context.mounted) return;
+        if (v == 'plan') plan();
+        if (v == 'cals') showCalendars(context);
       }),
+    );
+    final tools = Row(mainAxisSize: MainAxisSize.min, children: [
+      IconBtn(Ic.magic, tip: 'Planificar el día en los huecos libres', onTap: plan),
       IconBtn(Ic.calendarStar, tip: 'Calendarios', onTap: () => showCalendars(context)),
       if (wide && (_mode == CalMode.week || _mode == CalMode.day || _mode == CalMode.threeDays || _mode == CalMode.month))
         IconBtn(_side ? Ic.panelRightClose : Ic.panelRight, tip: _mode == CalMode.month ? 'Panel del día' : 'Pendientes sin hora', on: _side, onTap: () => setState(() => _side = !_side)),
@@ -120,18 +134,22 @@ class _CalendarViewState extends State<CalendarView> {
         padding: EdgeInsets.fromLTRB(wide ? Sp.xl + 2 : Sp.md, Sp.xl, wide ? Sp.lg + 2 : Sp.sm, Sp.md),
         child: LayoutBuilder(builder: (context, c) {
           final one = c.maxWidth >= 920;
+          final phone = c.maxWidth < 520;
+          final shown = phone && (_mode != CalMode.day && _mode != CalMode.year)
+              ? toBeginningOfSentenceCase(DateFormat(_focus.year == DateTime.now().year ? 'MMMM' : 'MMM y', 'es').format(_focus))
+              : title;
           final head = Row(children: [
             if (widget.onMenu != null) ...[IconBtn(Ic.menu, onTap: widget.onMenu), const SizedBox(width: 6)],
             Expanded(
-              child: Text(title,
+              child: Text(shown,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.5, height: 1.15)),
+                  style: TextStyle(fontSize: phone ? Fs.xl : Fs.x2, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.5, height: 1.15)),
             ),
             nav,
             if (one) ...[const SizedBox(width: Sp.md), SizedBox(width: 444, child: views)],
             const SizedBox(width: Sp.sm),
-            tools,
+            phone ? phoneTools : tools,
           ]);
           if (one) return head;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
