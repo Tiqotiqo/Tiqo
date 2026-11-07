@@ -53,10 +53,13 @@ class TasksHeader extends StatelessWidget {
     final crumb = list?.folder?.isNotEmpty == true ? list!.folder! : (sel.tag != null ? 'Etiquetas' : (sel.filter != null ? 'Filtros' : 'Tareas'));
 
     Widget tab(String label, IconData icon, bool on, VoidCallback onTap) => _Tab(label: label, icon: icon, on: on, onTap: onTap);
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    final double l = phone ? 16 : 28;
+    final double r = phone ? 12 : 20;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(28, 18, 20, 0),
+        padding: EdgeInsets.fromLTRB(l, phone ? 12 : 18, r, 0),
         child: Row(children: [
           if (onMenu != null) ...[IconBtn(Ic.menu, onTap: onMenu), const SizedBox(width: 4)],
           Text(crumb, style: const TextStyle(color: bMuted, fontSize: 13, fontWeight: FontWeight.w500)),
@@ -68,7 +71,7 @@ class TasksHeader extends StatelessWidget {
         ]),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(28, 18, 20, 0),
+        padding: EdgeInsets.fromLTRB(l, phone ? 14 : 18, r, 0),
         child: Row(children: [
           Container(
             width: 34,
@@ -99,7 +102,7 @@ class TasksHeader extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Container(width: 6, height: 6, decoration: BoxDecoration(color: openCount == 0 ? C.green : C.blue, shape: BoxShape.circle)),
               const SizedBox(width: 7),
-              Text(openCount == 0 ? 'Al día' : '$openCount abiertas',
+              Text(openCount == 0 ? 'Al día' : (phone ? '$openCount' : '$openCount abiertas'),
                   style: const TextStyle(color: C.text2, fontSize: Fs.xs, height: 1, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
             ]),
           ),
@@ -112,7 +115,7 @@ class TasksHeader extends StatelessWidget {
       Stack(alignment: Alignment.bottomLeft, children: [
       Container(height: 1, color: C.lineSoft),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: EdgeInsets.symmetric(horizontal: phone ? 8 : 20),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
@@ -126,9 +129,10 @@ class TasksHeader extends StatelessWidget {
       ),
       ]),
       Padding(
-        padding: const EdgeInsets.fromLTRB(28, 12, 20, 6),
+        padding: EdgeInsets.fromLTRB(l, 12, r, 6),
         child: Row(children: [
           Flexible(
+            flex: phone ? 3 : 1,
             child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 260),
             child: ShadInput(
@@ -143,7 +147,7 @@ class TasksHeader extends StatelessWidget {
           const SizedBox(width: 8),
           _FilterButton(prio: prio, onPrio: onPrio),
           const SizedBox(width: 4),
-          Flexible(child: _SortButton()),
+          Flexible(flex: phone ? 2 : 1, child: _SortButton(short: phone)),
         ]),
       ),
     ]);
@@ -227,6 +231,9 @@ Widget _menuRow(String label, bool on, Color? dot) => Row(children: [
     ]);
 
 class _SortButton extends StatelessWidget {
+  const _SortButton({this.short = false});
+  final bool short;
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
@@ -243,7 +250,7 @@ class _SortButton extends StatelessWidget {
           size: ShadButtonSize.sm,
           leading: const Icon(Ic.arrowDownUp, size: 14, color: bMuted),
           onPressed: () {},
-          child: Flexible(child: Text('Orden: $cur', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: bMuted, fontWeight: FontWeight.w500))),
+          child: Flexible(child: Text(short ? cur : 'Orden: $cur', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: bMuted, fontWeight: FontWeight.w500))),
         ),
       ),
     );
