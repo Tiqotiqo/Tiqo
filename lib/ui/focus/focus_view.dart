@@ -358,21 +358,26 @@ class FocusView extends StatelessWidget {
       final dots = ((c.maxWidth - 60) / 12).floor().clamp(12, 56);
       final bar = Row(children: [
         if (onMenu != null) ...[IconBtn(Ic.menu, onTap: onMenu), const SizedBox(width: Sp.sm)],
-        Opacity(
-          opacity: f.running ? .5 : 1,
-          child: SizedBox(
-            width: 220,
-            child: SegTabs<bool>(
-              dense: true,
-              items: const [(false, 'Pomodoro', null), (true, 'Cronómetro', null)],
-              value: f.stopwatch,
-              onChanged: (v) {
-                if (!f.running) f.setMode(v);
-              },
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Opacity(
+            opacity: f.running ? .5 : 1,
+            child: SizedBox(
+              width: 220,
+              child: SegTabs<bool>(
+                dense: true,
+                items: const [(false, 'Pomodoro', null), (true, 'Cronómetro', null)],
+                value: f.stopwatch,
+                onChanged: (v) {
+                  if (!f.running) f.setMode(v);
+                },
+              ),
             ),
           ),
+          ),
         ),
-        const Spacer(),
+        const SizedBox(width: Sp.sm),
         IconBtn(Ic.slidersHorizontal, tip: 'Ajustes y registro', onTap: () => _settingsSheet(context)),
         const SizedBox(width: Sp.xs),
         IconBtn(Ic.maximize2, tip: 'Modo Zen', onTap: () => openZen(context)),
