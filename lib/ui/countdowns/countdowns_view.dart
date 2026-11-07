@@ -44,7 +44,7 @@ class CountdownsView extends StatelessWidget {
               )
             : GridView.builder(
                 padding: EdgeInsets.fromLTRB(wide ? Sp.xl + 2 : Sp.md, Sp.xs, wide ? Sp.xl + 2 : Sp.md, 120),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisSpacing: Sp.md, crossAxisSpacing: Sp.md, childAspectRatio: 1.15),
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisSpacing: Sp.md, crossAxisSpacing: Sp.md, childAspectRatio: 1.15, mainAxisExtent: wide ? null : 184),
                 itemCount: items.length + 1,
                 itemBuilder: (_, i) => i == 0
                     ? NewTile(label: 'Nueva', onTap: () => _edit(context, null))
