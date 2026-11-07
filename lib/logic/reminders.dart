@@ -80,7 +80,7 @@ class Reminders extends ChangeNotifier {
       }
     }
     for (final h in s.habits.values) {
-      if (h.archived || !h.scheduledOn(now) || h.doneOn(now)) continue;
+      if (h.archived || !h.scheduledOn(now) || (!h.quit && h.doneOn(now))) continue;
       final snooze = s.setting<String?>('snooze:h:${h.id}', null);
       final sAt = snooze == null ? null : DateTime.tryParse(snooze);
       if (sAt != null && !sAt.isAfter(now)) {
@@ -134,7 +134,7 @@ class Reminders extends ChangeNotifier {
     final t = a.taskId == null ? null : s.tasks[a.taskId];
     if (t != null && t.isOpen) s.complete(t);
     final h = a.habitId == null ? null : s.habits[a.habitId];
-    if (h != null && !h.doneOn(DateTime.now())) s.habitTap(h, DateTime.now(), set: h.goal);
+    if (h != null && !h.quit && !h.doneOn(DateTime.now())) s.habitTap(h, DateTime.now(), set: h.goalOn(DateTime.now()));
     dismiss(a);
   }
 }
