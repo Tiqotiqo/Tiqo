@@ -57,6 +57,7 @@ Future<void> main([List<String> args = const []]) async {
       Nav.instance.go(Dest.canvas);
     }
     if (a == '--palette' && kDebugMode) Shell.debugPalette = true;
+    if (a == '--more' && kDebugMode) Shell.debugMore = true;
     if (a == '--graph-panel' && kDebugMode) NoteGraph.debugPanel = true;
     if (a == '--boards' && kDebugMode) {
       seedDemoNotes(Vault.instance);
