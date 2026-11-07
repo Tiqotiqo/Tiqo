@@ -81,11 +81,12 @@ extension TaskOps on AppState {
     }
     _action('Reabrir tarea', () {
       final day = t.completedAt ?? DateTime.now();
+      final wasDone = t.status == TaskStatus.done;
       t.status = TaskStatus.open;
       t.completedAt = null;
       _log(t, 'Reabierta');
       _saveTask(t);
-      _habitStep(t, -1, day);
+      if (wasDone) _habitStep(t, -1, day);
     });
     return false;
   }
@@ -155,9 +156,10 @@ extension TaskOps on AppState {
     _action(stage == 1 ? 'Empezar' : 'Por hacer', () {
       if (t.status != TaskStatus.open) {
         final day = t.completedAt ?? DateTime.now();
+        final wasDone = t.status == TaskStatus.done;
         t.status = TaskStatus.open;
         t.completedAt = null;
-        _habitStep(t, -1, day);
+        if (wasDone) _habitStep(t, -1, day);
       }
       t.started = stage == 1;
       _log(t, stage == 1 ? 'En curso' : 'Por hacer');
