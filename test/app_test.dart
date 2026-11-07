@@ -21,6 +21,9 @@ import 'package:tiqo/ui/canvas/draw_board.dart';
 import 'package:tiqo/ui/board/board_view.dart';
 import 'package:tiqo/ui/ascii/ascii_field.dart';
 import 'package:tiqo/ui/timeline/timeline_view.dart';
+import 'package:tiqo/ui/habits/habits_view.dart';
+import 'package:tiqo/ui/settings/settings_view.dart';
+import 'package:tiqo/ui/tasks/task_detail.dart';
 
 AppState? _state;
 
@@ -426,5 +429,76 @@ void main() {
     await mouse.removePointer();
     Nav.instance.go(Dest.today);
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+  });
+
+  testWidgets('móvil con datos: todas las pantallas, detalle, ajustes y «Más» a 360 y 430', (tester) async {
+    final s = await _boot(tester, const Size(360, 780));
+    seedDemo(s);
+    seedDemoNotes(Vault.instance);
+    seedDemoStudy(Vault.instance);
+    Future<void> settle(String why) async {
+      await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+      final ex = tester.takeException();
+      if (ex is FlutterError) debugPrint(ex.toStringDeep());
+      expect(ex, isNull, reason: why);
+    }
+
+    for (final size in const [Size(360, 780), Size(430, 930)]) {
+      tester.view.physicalSize = size;
+      await settle('cambiar a $size');
+      for (final d in Dest.values) {
+        Nav.instance.go(d);
+        await settle('$d a $size');
+      }
+      for (final sec in ['apariencia', 'fondo', 'barra', 'tareas', 'avisos', 'asistente', 'organizar', 'seguridad', 'datos', 'atajos', 'acerca']) {
+        SettingsView.debugSec = sec;
+        Nav.instance.go(Dest.today);
+        await settle('salir de ajustes');
+        Nav.instance.go(Dest.settings);
+        await settle('ajustes $sec a $size');
+      }
+      SettingsView.debugSec = null;
+      for (final h in s.habits.values) {
+        HabitNav.open.value = h.id;
+        Nav.instance.go(Dest.habits);
+        await settle('hábito ${h.name} a $size');
+        Nav.instance.go(Dest.today);
+        await settle('salir del hábito');
+      }
+      HabitNav.open.value = null;
+      HabitNav.debugNew = true;
+      Nav.instance.go(Dest.habits);
+      await settle('nuevo hábito a $size');
+      expect(find.text('Crear hábito'), findsOneWidget);
+      await tester.tap(find.text('Cancelar').last);
+      await settle('cerrar nuevo hábito');
+      Nav.instance.go(Dest.today);
+      await settle('salir de hábitos');
+      final project = s.lists.values.firstWhere((l) => l.name == 'Lanzamiento de la app');
+      for (final v in ['list', 'kanban', 'timeline']) {
+        s.updateList(project, (l) => l.view = v);
+        Nav.instance.select(Sel.list(project.id));
+        await settle('proyecto en $v a $size');
+      }
+      Nav.instance.go(Dest.today);
+      await settle('hoy');
+      Nav.instance.open(s.tasks.values.firstWhere((t) => t.isOpen).id);
+      await settle('detalle de tarea a $size');
+      expect(find.byType(TaskDetailPage), findsOneWidget);
+      expect(Nav.instance.openTask, isNull);
+      Navigator.of(tester.element(find.byType(TaskDetailPage))).pop();
+      await settle('volver del detalle');
+      expect(find.byType(TaskDetailPage), findsNothing);
+      await tester.tap(find.text('Más'));
+      await settle('panel Más a $size');
+      for (final label in ['Próximos', 'Tareas', 'Bóveda', 'Estudios', 'Canvas', 'Lienzo', 'Archivos', 'Asistente', 'Focus', 'Matriz', 'Cuentas atrás', 'Resumen', 'Ajustes']) {
+        expect(find.text(label), findsWidgets, reason: label);
+      }
+      await tester.tap(find.text('Bóveda').last);
+      await settle('ir a Bóveda');
+      expect(Nav.instance.dest, Dest.notes);
+    }
+    Nav.instance.go(Dest.today);
+    await settle('fin');
   });
 }
