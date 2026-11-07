@@ -381,7 +381,7 @@ class _WeekStrip extends StatelessWidget {
             child: MouseRegion(
               cursor: SystemMouseCursors.click,
               child: GestureDetector(
-                onTap: () => AppState.instance.habitTap(habit, d, set: done ? 0 : habit.goal),
+                onTap: () => habit.quit ? AppState.instance.habitTap(habit, d) : AppState.instance.habitTap(habit, d, set: done ? 0 : habit.goalOn(d)),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 8),
                   child: AnimatedContainer(
@@ -561,7 +561,9 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     final lead = (first.weekday - s.weekStart) % 7;
     final daysIn = DateTime(first.year, first.month + 1, 0).day;
     final total = h.log.values.fold<int>(0, (a, b) => a + b);
-    final doneDays = h.log.keys.where((k) => h.doneOn(DateTime.parse(k))).length;
+    final doneDays = h.quit
+        ? [for (var d = dateOnly(h.start ?? h.createdAt); !d.isAfter(today); d = addDays(d, 1)) d].where(h.doneOn).length
+        : h.log.keys.where((k) => h.doneOn(DateTime.parse(k))).length;
     final mood = h.mood[dayKey(today)];
     final color = h.colorValue;
     final doneToday = h.doneOn(today);
@@ -611,6 +613,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                     child: GestureDetector(
                       onTap: future ? null : (h.goalOn(d) > 1 || h.quit ? () => _editDay(context, h, d) : () => s.habitTap(h, d, set: done ? 0 : h.goalOn(d))),
                       onSecondaryTap: future ? null : () => _editDay(context, h, d),
+                      onLongPress: future ? null : () => _editDay(context, h, d),
                       child: Center(
                         child: AnimatedContainer(
                           duration: Mo.fast,
@@ -641,7 +644,10 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
               ),
           ]),
         const SizedBox(height: Sp.sm),
-        Text(h.goalOn(today) > 1 || h.quit ? 'Clic en un día para poner cantidad, nota o ánimo' : 'Clic marca o desmarca · clic derecho para nota, ánimo o cantidad',
+        Text(
+            MediaQuery.sizeOf(context).width < 600
+                ? (h.goalOn(today) > 1 || h.quit ? 'Toca un día para poner cantidad, nota o ánimo' : 'Toca para marcar o desmarcar · mantén para nota, ánimo o cantidad')
+                : (h.goalOn(today) > 1 || h.quit ? 'Clic en un día para poner cantidad, nota o ánimo' : 'Clic marca o desmarca · clic derecho para nota, ánimo o cantidad'),
             style: const TextStyle(fontSize: 11, color: C.dim)),
         if (h.targetDays > 0) ...[
           const SizedBox(height: Sp.md),
@@ -662,6 +668,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     final stats = GridView.count(
       crossAxisCount: 2,
       shrinkWrap: true,
+      padding: EdgeInsets.zero,
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: Sp.sm + 2,
       crossAxisSpacing: Sp.sm + 2,
@@ -761,7 +768,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Text(labels[i], style: TextStyle(fontSize: 10, color: i == hi ? C.text : C.dim, fontWeight: FontWeight.w600)),
+                    FittedBox(fit: BoxFit.scaleDown, child: Text(labels[i], maxLines: 1, style: TextStyle(fontSize: 10, color: i == hi ? C.text : C.dim, fontWeight: FontWeight.w600))),
                   ]),
                 ),
               ),
