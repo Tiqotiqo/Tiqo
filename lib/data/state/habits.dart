@@ -58,8 +58,10 @@ extension HabitFocusOps on AppState {
         final h = s.habitId == null ? null : habits[s.habitId];
         if (h != null && !h.doneOn(s.start)) {
           final k = dayKey(s.start);
-          h.log[k] = (h.log[k] ?? 0) + _focusAmount(h, s);
+          s.counted = _focusAmount(h, s);
+          h.log[k] = (h.log[k] ?? 0) + s.counted;
           _saveHabit(h);
+          _store('focus', s.id, s.toJson());
         }
       });
 
@@ -88,9 +90,9 @@ extension HabitFocusOps on AppState {
 
   void deleteSession(FocusSession s) => _action('Borrar sesión', () {
         final h = s.habitId == null ? null : habits[s.habitId];
-        if (h != null) {
+        if (h != null && s.counted > 0) {
           final k = dayKey(s.start);
-          final v = (h.log[k] ?? 0) - _focusAmount(h, s);
+          final v = (h.log[k] ?? 0) - s.counted;
           v <= 0 ? h.log.remove(k) : h.log[k] = v;
           _saveHabit(h);
         }
