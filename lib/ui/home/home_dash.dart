@@ -426,20 +426,21 @@ class _Bar extends StatelessWidget {
                 child: ColoredBox(color: color),
               ),
             ),
-          ]),
-        ),
-      );
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 List<Task> _todayTasks(AppState s) {
   final today = dateOnly(DateTime.now());
-  return s.tasks.values.where((t) => t.isOpen && !t.isNote && t.parentId == null && t.due != null && !dateOnly(t.due!).isAfter(today)).toList()
-    ..sort((a, b) {
-      final la = dateOnly(a.due!).isBefore(today), lb = dateOnly(b.due!).isBefore(today);
-      if (la != lb) return la ? -1 : 1;
-      if (a.hasTime != b.hasTime) return a.hasTime ? -1 : 1;
-      return a.due!.compareTo(b.due!);
-    });
+  return s.tasks.values.where((t) => t.isOpen && !t.isNote && t.parentId == null && t.due != null && !dateOnly(t.due!).isAfter(today)).toList()..sort((a, b) {
+    final la = dateOnly(a.due!).isBefore(today), lb = dateOnly(b.due!).isBefore(today);
+    if (la != lb) return la ? -1 : 1;
+    if (a.hasTime != b.hasTime) return a.hasTime ? -1 : 1;
+    return a.due!.compareTo(b.due!);
+  });
 }
 
 String _mins(int m) => m < 60 ? '$m min' : '${m ~/ 60} h${m % 60 == 0 ? '' : ' ${m % 60} min'}';
@@ -459,29 +460,36 @@ class _TodayTile extends StatelessWidget {
       id: 'today',
       meta: total == 0 ? null : '$doneToday de $total',
       action: _TileLink('Ver', () => Nav.instance.go(Dest.today)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (total > 0) ...[_Bar(total == 0 ? 0 : doneToday / total), const SizedBox(height: Sp.sm)],
-        if (open.isEmpty)
-          _TileEmpty(
-            icon: Ic.circleCheck,
-            text: doneToday > 0 ? 'Todo hecho por hoy. Buen trabajo.' : 'Nada pendiente para hoy.\nApunta lo primero que quieras quitarte.',
-            action: 'Nueva tarea',
-            onTap: () {
-              Nav.instance.go(Dest.today);
-              WidgetsBinding.instance.addPostFrameCallback((_) => Nav.instance.quickAddFocus.requestFocus());
-            },
-          )
-        else ...[
-          for (final t in open.take(6)) _CheckRow(t: t, today: today),
-          if (open.length > 6) Padding(padding: const EdgeInsets.only(top: 4), child: _TextBtn(label: '${open.length - 6} más', onTap: () => Nav.instance.go(Dest.today))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (total > 0) ...[_Bar(total == 0 ? 0 : doneToday / total), const SizedBox(height: Sp.sm)],
+          if (open.isEmpty)
+            _TileEmpty(
+              icon: Ic.circleCheck,
+              text: doneToday > 0 ? 'Todo hecho por hoy. Buen trabajo.' : 'Nada pendiente para hoy.\nApunta lo primero que quieras quitarte.',
+              action: 'Nueva tarea',
+              onTap: () {
+                Nav.instance.go(Dest.today);
+                WidgetsBinding.instance.addPostFrameCallback((_) => Nav.instance.quickAddFocus.requestFocus());
+              },
+            )
+          else ...[
+            for (final t in open.take(6)) _CheckRow(key: ValueKey(t.id), t: t, today: today),
+            if (open.length > 6)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: _TextBtn(label: '${open.length - 6} más', onTap: () => Nav.instance.go(Dest.today)),
+              ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
 
 class _CheckRow extends StatefulWidget {
-  const _CheckRow({required this.t, required this.today});
+  const _CheckRow({super.key, required this.t, required this.today});
   final Task t;
   final DateTime today;
   @override
@@ -510,49 +518,57 @@ class _CheckRowState extends State<_CheckRow> {
           height: 36,
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(color: _h ? C.hover : null, borderRadius: BorderRadius.circular(R.sm)),
-          child: Row(children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () async {
-                setState(() => _done = true);
-                haptic();
-                await Future.delayed(const Duration(milliseconds: 260));
-                AppState.instance.toggle(t);
-              },
-              child: SizedBox(
-                width: 24,
-                height: 36,
-                child: Center(
-                  child: AnimatedContainer(
-                    duration: Mo.fast,
-                    width: 16,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: _done ? C.text2 : Colors.transparent,
-                      border: Border.all(color: _done ? C.text2 : pc, width: 1.5),
+          child: Row(
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () async {
+                  if (_done) return;
+                  setState(() => _done = true);
+                  haptic();
+                  await Future.delayed(const Duration(milliseconds: 260));
+                  AppState.instance.toggle(t);
+                },
+                child: SizedBox(
+                  width: 24,
+                  height: 36,
+                  child: Center(
+                    child: AnimatedContainer(
+                      duration: Mo.fast,
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: _done ? C.text2 : Colors.transparent,
+                        border: Border.all(color: _done ? C.text2 : pc, width: 1.5),
+                      ),
+                      child: _done ? const Icon(Ic.check, size: 11, color: C.s3) : null,
                     ),
-                    child: _done ? const Icon(Ic.check, size: 11, color: C.s3) : null,
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: AnimatedOpacity(
-                opacity: _done ? .45 : 1,
-                duration: Mo.fast,
-                child: Text(t.title,
+              const SizedBox(width: 8),
+              Expanded(
+                child: AnimatedOpacity(
+                  opacity: _done ? .45 : 1,
+                  duration: Mo.fast,
+                  child: Text(
+                    t.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: C.text, fontSize: Fs.sm + .5, fontWeight: FontWeight.w500, decoration: _done ? TextDecoration.lineThrough : null, decorationColor: C.faint)),
+                    style: TextStyle(color: C.text, fontSize: Fs.sm + .5, fontWeight: FontWeight.w500, decoration: _done ? TextDecoration.lineThrough : null, decorationColor: C.faint),
+                  ),
+                ),
               ),
-            ),
-            if (when.isNotEmpty) ...[
-              const SizedBox(width: Sp.sm),
-              Text(when, style: TextStyle(color: late || t.isOverdue(DateTime.now()) ? C.red : C.faint, fontSize: Fs.xs, fontFeatures: const [ui.FontFeature.tabularFigures()])),
+              if (when.isNotEmpty) ...[
+                const SizedBox(width: Sp.sm),
+                Text(
+                  when,
+                  style: TextStyle(color: late || t.isOverdue(DateTime.now()) ? C.red : C.faint, fontSize: Fs.xs, fontFeatures: const [ui.FontFeature.tabularFigures()]),
+                ),
+              ],
             ],
-          ]),
+          ),
         ),
       ),
     );
@@ -577,20 +593,28 @@ class _HabitsTile extends StatelessWidget {
       action: _TileLink('Ver', () => Nav.instance.go(Dest.habits)),
       child: hs.isEmpty
           ? _TileEmpty(icon: Ic.flame, text: 'Los hábitos pequeños, hechos a diario,\nson los que más cambian.', action: 'Crear hábito', onTap: () => Nav.instance.go(Dest.habits))
-          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                const Spacer(),
-                for (final d in days)
-                  SizedBox(
-                    width: 20,
-                    child: Text(DateFormat('E', 'es').format(d).substring(0, 1).toUpperCase(),
-                        textAlign: TextAlign.center, style: TextStyle(color: d == today ? C.text : C.dim, fontSize: 10, fontWeight: FontWeight.w600)),
-                  ),
-                const SizedBox(width: 40),
-              ]),
-              const SizedBox(height: 4),
-              for (final h in hs.take(6)) _HabitRow(h: h, days: days, today: today),
-            ]),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Spacer(),
+                    for (final d in days)
+                      SizedBox(
+                        width: 20,
+                        child: Text(
+                          DateFormat('E', 'es').format(d).substring(0, 1).toUpperCase(),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: d == today ? C.text : C.dim, fontSize: 10, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    const SizedBox(width: 40),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                for (final h in hs.take(6)) _HabitRow(h: h, days: days, today: today),
+              ],
+            ),
     );
   }
 }
@@ -609,64 +633,75 @@ class _HabitRow extends StatelessWidget {
     final count = h.countOn(today);
     return SizedBox(
       height: 40,
-      child: Row(children: [
-        Glyph(h.emoji, size: 15, color: c),
-        const SizedBox(width: Sp.sm + 2),
-        Expanded(
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
-            if (streak > 1 || h.goal > 1)
-              Text(
-                [if (h.goal > 1) '$count/${h.goal}${h.unit.isEmpty ? '' : ' ${h.unit}'}', if (streak > 1) '$streak días seguidos'].join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: C.faint, fontSize: 11),
-              ),
-          ]),
-        ),
-        for (final d in days)
-          SizedBox(
-            width: 20,
-            child: Center(
-              child: Tooltip(
-                message: DateFormat('EEE d', 'es').format(d),
-                waitDuration: const Duration(milliseconds: 500),
-                child: Container(
-                  width: 13,
-                  height: 13,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(4),
-                    color: h.doneOn(d) ? c : (h.countOn(d) > 0 ? c.withValues(alpha: .35) : (h.scheduledOn(d) ? const Color(0x14FFFFFF) : Colors.transparent)),
-                    border: h.scheduledOn(d) || h.doneOn(d) ? null : Border.all(color: const Color(0x0FFFFFFF)),
+      child: Row(
+        children: [
+          Glyph(h.emoji, size: 15, color: c),
+          const SizedBox(width: Sp.sm + 2),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  h.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+                ),
+                if (streak > 1 || h.goal > 1)
+                  Text(
+                    [if (h.goal > 1) '$count/${h.goal}${h.unit.isEmpty ? '' : ' ${h.unit}'}', if (streak > 1) '$streak días seguidos'].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: C.faint, fontSize: 11),
+                  ),
+              ],
+            ),
+          ),
+          for (final d in days)
+            SizedBox(
+              width: 20,
+              child: Center(
+                child: Tooltip(
+                  message: DateFormat('EEE d', 'es').format(d),
+                  waitDuration: const Duration(milliseconds: 500),
+                  child: Container(
+                    width: 13,
+                    height: 13,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(4),
+                      color: h.doneOn(d) ? c : (h.countOn(d) > 0 ? c.withValues(alpha: .35) : (h.scheduledOn(d) ? const Color(0x14FFFFFF) : Colors.transparent)),
+                      border: h.scheduledOn(d) || h.doneOn(d) ? null : Border.all(color: const Color(0x0FFFFFFF)),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        const SizedBox(width: 8),
-        Tooltip(
-          message: doneToday ? 'Hecho hoy (desmarcar)' : (h.goal > 1 ? 'Sumar uno' : 'Marcar hecho'),
-          child: Hover(
-            onTap: () {
-              haptic();
-              AppState.instance.habitTap(h, today);
-            },
-            r: 999,
-            scale: .9,
-            builder: (hv) => AnimatedContainer(
-              duration: Mo.fast,
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: doneToday ? c.withValues(alpha: .9) : Colors.transparent,
-                border: Border.all(color: doneToday ? c : (hv ? C.text2 : C.lineStrong), width: 1.4),
+          const SizedBox(width: 8),
+          Tooltip(
+            message: doneToday ? 'Hecho hoy (desmarcar)' : (h.goal > 1 ? 'Sumar uno' : 'Marcar hecho'),
+            child: Hover(
+              onTap: () {
+                haptic();
+                AppState.instance.habitTap(h, today);
+              },
+              r: 999,
+              scale: .9,
+              builder: (hv) => AnimatedContainer(
+                duration: Mo.fast,
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: doneToday ? c.withValues(alpha: .9) : Colors.transparent,
+                  border: Border.all(color: doneToday ? c : (hv ? C.text2 : C.lineStrong), width: 1.4),
+                ),
+                child: Icon(doneToday ? Ic.check : (h.goal > 1 ? Ic.plus : Ic.check), size: 14, color: doneToday ? C.s3 : (hv ? C.text : C.faint)),
               ),
-              child: Icon(doneToday ? Ic.check : (h.goal > 1 ? Ic.plus : Ic.check), size: 14, color: doneToday ? C.s3 : (hv ? C.text : C.faint)),
             ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }
