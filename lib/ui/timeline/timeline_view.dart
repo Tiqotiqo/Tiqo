@@ -342,12 +342,12 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
         key = secIds.contains(t.sectionId) ? t.sectionId! : '_none';
         names[key] = key == '_none' ? 'Sin sección' : widget.sections.firstWhere((x) => x.id == key).name;
         final i = widget.sections.indexWhere((x) => x.id == key);
-        colors[key] = i <= 0 ? s.colorOf(t) : _phase(s.colorOf(t), i);
+        colors[key] = i < 0 ? _soft(s.colorOf(t)) : _phase(i);
       } else if (group == 'list') {
         final l = s.listOf(t);
         key = l?.id ?? '_inbox';
         names[key] = l?.name ?? 'Bandeja';
-        colors[key] = s.colorOf(t);
+        colors[key] = _soft(s.colorOf(t));
       } else {
         key = '_all';
       }
@@ -372,7 +372,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
       if (group != 'none') rows.add(_Row.group(k, names[k] ?? '', colors[k] ?? C.muted, list.length));
       if (!_collapsed.contains(k)) {
         for (final t in list) {
-          rows.add(_Row.task(t, k, group == 'section' ? colors[k]! : s.colorOf(t)));
+          rows.add(_Row.task(t, k, group == 'section' ? colors[k]! : _soft(s.colorOf(t))));
         }
       }
     }
@@ -607,6 +607,32 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
   }
 
   Widget _toolbar(BuildContext context, int count, int pct, String group, bool canSection) {
+    if (MediaQuery.sizeOf(context).width < 600) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(Sp.md, Sp.xs, Sp.md, Sp.sm),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SegTabs<String>(
+            dense: true,
+            items: [if (canSection) ('section', 'Sección', null), ('list', 'Lista', null), ('none', 'Sin grupos', null)],
+            value: group,
+            onChanged: (v) => AppState.instance.setSetting('timelineGroup', v),
+          ),
+          const SizedBox(height: Sp.sm),
+          Row(children: [
+            Expanded(
+              child: SegTabs<String>(
+                dense: true,
+                items: const [('day', 'Día', null), ('week', 'Semana', null), ('month', 'Mes', null)],
+                value: _zoomKey,
+                onChanged: _setZoom,
+              ),
+            ),
+            IconBtn(Ic.calendar, tip: 'Hoy', onTap: _goToday),
+            IconBtn(Ic.list, tip: 'Vista simple', onTap: () => AppState.instance.setSetting('timelineStyle', 'simple')),
+          ]),
+        ]),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xs, Sp.lg, Sp.sm),
       child: Row(children: [
@@ -687,7 +713,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                 ),
                 if (bad.contains(t.id)) ...[
                   const SizedBox(width: 6),
-                  const Tooltip(message: 'Empieza antes de que acabe una tarea de la que depende', child: Icon(Ic.triangleAlert, size: 13, color: C.red)),
+                  const Tooltip(message: 'Empieza antes de que acabe una tarea de la que depende', child: Icon(Ic.triangleAlert, size: 13, color: _clash)),
                 ],
               ]),
             ),
@@ -760,17 +786,17 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
     final p = w == 0 ? 0.0 : done / w;
     return Positioned(
       left: l,
-      top: row * _rowH + _rowH / 2 - 2,
+      top: row * _rowH + _rowH / 2 - 2.5,
       width: width,
-      height: 4,
+      height: 5,
       child: IgnorePointer(
         child: DecoratedBox(
-          decoration: BoxDecoration(color: const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(2)),
+          decoration: BoxDecoration(color: const Color(0x1AFFFFFF), borderRadius: BorderRadius.circular(3)),
           child: Align(
             alignment: Alignment.centerLeft,
             child: FractionallySizedBox(
               widthFactor: p.clamp(0, 1),
-              child: DecoratedBox(decoration: BoxDecoration(color: const Color(0x52FFFFFF), borderRadius: BorderRadius.circular(2))),
+              child: DecoratedBox(decoration: BoxDecoration(color: const Color(0x7AFFFFFF), borderRadius: BorderRadius.circular(3))),
             ),
           ),
         ),
@@ -830,23 +856,23 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
             width: 10,
             height: 10,
             decoration: BoxDecoration(
-              color: t.isDone ? color.withValues(alpha: .45) : color,
+              color: t.isDone ? color.withValues(alpha: .45) : Color.lerp(color, Colors.white, .22),
               borderRadius: BorderRadius.circular(2),
-              border: conflict ? Border.all(color: C.red, width: 1.4) : null,
+              border: conflict ? Border.all(color: _clash, width: 1.4) : null,
               boxShadow: hot ? [BoxShadow(color: color.withValues(alpha: .35), blurRadius: 8)] : null,
             ),
           ),
         ),
       );
     } else {
-      final base = Color.alphaBlend(color.withValues(alpha: t.isDone ? .10 : .16), C.s2);
-      final fill = Color.alphaBlend(color.withValues(alpha: t.isDone ? .22 : .34), C.s2);
+      final base = Color.alphaBlend(color.withValues(alpha: t.isDone ? .12 : .17), const Color(0xFF181818));
+      final fill = Color.alphaBlend(color.withValues(alpha: t.isDone ? .26 : .36), const Color(0xFF181818));
       body = AnimatedContainer(
         duration: Mo.fast,
         decoration: BoxDecoration(
           color: base,
           borderRadius: BorderRadius.circular(R.xs),
-          border: Border.all(color: conflict ? C.red.withValues(alpha: .9) : color.withValues(alpha: hot ? .75 : .40), width: conflict ? 1.3 : 1),
+          border: Border.all(color: conflict ? _clash : color.withValues(alpha: hot ? .62 : .30), width: conflict ? 1.4 : 1),
           boxShadow: dragging ? const [BoxShadow(color: Color(0x66000000), blurRadius: 14, offset: Offset(0, 6))] : null,
         ),
         child: ClipRRect(
@@ -863,12 +889,16 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                       child: Text(label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: t.isDone ? C.muted : C.text, height: 1.2)),
+                          style: TextStyle(fontSize: Fs.xs + .5, fontWeight: FontWeight.w500, color: t.isDone ? C.muted : C.text, height: 1.2)),
                     ),
-                    if (measured) Text('${(p * 100).round()} %', style: const TextStyle(fontSize: 11, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
+                    if (measured) Text('${(p * 100).round()} %', style: const TextStyle(fontSize: 11, color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
                   ]),
                 ),
               ),
+            if (hot && !t.milestone) ...[
+              Positioned(left: 2, top: 5, bottom: 5, width: 2.5, child: DecoratedBox(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)))),
+              Positioned(right: 2, top: 5, bottom: 5, width: 2.5, child: DecoratedBox(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)))),
+            ],
           ]),
         ),
       );
@@ -1009,12 +1039,13 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
   }
 
   Widget _statusBar(String text, bool bad) {
+    final context = this.context;
     return Container(
       height: 40,
       padding: const EdgeInsets.fromLTRB(Sp.lg, 0, Sp.sm, 0),
       decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.lineSoft))),
       child: Row(children: [
-        if (bad) ...[const Icon(Ic.triangleAlert, size: 14, color: C.red), const SizedBox(width: Sp.sm)],
+        if (bad) ...[const Icon(Ic.triangleAlert, size: 14, color: _clash), const SizedBox(width: Sp.sm)],
         Expanded(
           child: AnimatedSwitcher(
             duration: Mo.fast,
@@ -1023,11 +1054,16 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                 key: ValueKey(text),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: bad ? C.red : C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
+                style: TextStyle(color: bad ? _clash : C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
           ),
         ),
-        Btn('Deshacer', icon: Ic.undo2, dense: true, ghost: true, onTap: _canUndo ? _undo : null),
-        Btn('Restablecer', icon: Ic.rotateCcw, dense: true, ghost: true, onTap: _canUndo ? _reset : null),
+        if (MediaQuery.sizeOf(context).width < 600) ...[
+          IconBtn(Ic.undo2, tip: 'Deshacer', onTap: _canUndo ? _undo : null),
+          IconBtn(Ic.rotateCcw, tip: 'Restablecer', onTap: _canUndo ? _reset : null),
+        ] else ...[
+          Btn('Deshacer', icon: Ic.undo2, dense: true, ghost: true, onTap: _canUndo ? _undo : null),
+          Btn('Restablecer', icon: Ic.rotateCcw, dense: true, ghost: true, onTap: _canUndo ? _reset : null),
+        ],
       ]),
     );
   }
@@ -1095,11 +1131,15 @@ class _DotPainter extends CustomPainter {
   bool shouldRepaint(_DotPainter o) => o.color != color || o.progress != progress || o.done != done || o.milestone != milestone;
 }
 
-const _phaseColors = [0xFFAA95E8, 0xFF70A6F5, 0xFF49C7C0, 0xFFEBBD57, 0xFFE68AAF, 0xFFA0ACBE];
-Color _phase(Color base, int i) {
-  final rest = [for (final c in _phaseColors) if (c != base.toARGB32()) c];
-  return Color(rest[(i - 1) % rest.length]);
+const _phaseColors = [0xFFB48CB9, 0xFF6FAE9C, 0xFF7F9DB8, 0xFFC29A5B, 0xFFC98395, 0xFFA3A39A];
+Color _phase(int i) => Color(_phaseColors[i % _phaseColors.length]);
+
+Color _soft(Color c) {
+  final g = (c.r * .299 + c.g * .587 + c.b * .114);
+  return Color.from(alpha: 1, red: c.r + (g - c.r) * .35, green: c.g + (g - c.g) * .35, blue: c.b + (g - c.b) * .35);
 }
+
+const _clash = Color(0xFFE8708F);
 
 int _days(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 
@@ -1233,7 +1273,7 @@ class _LinkPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final sorted = [...links]..sort((a, b) => (a.bad ? 2 : (a.hot ? 1 : 0)).compareTo(b.bad ? 2 : (b.hot ? 1 : 0)));
     for (final l in sorted) {
-      final color = l.bad ? C.red.withValues(alpha: .9) : (l.hot ? C.text2.withValues(alpha: .8) : const Color(0x3DFFFFFF));
+      final color = l.bad ? _clash : (l.hot ? C.text2.withValues(alpha: .8) : const Color(0x3DFFFFFF));
       final p = Paint()
         ..color = color
         ..strokeWidth = l.bad || l.hot ? 1.3 : 1
