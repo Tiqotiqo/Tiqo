@@ -63,7 +63,7 @@ class Stats {
     byList = {};
     byTag = {};
     for (final t in done) {
-      final i = dateOnly(t.completedAt!).difference(from).inDays;
+      final i = calDays(from, t.completedAt!);
       if (i >= 0 && i < days) perDay[i]++;
       byWeekday[t.completedAt!.weekday - 1]++;
       byHour[t.completedAt!.hour]++;
@@ -77,7 +77,7 @@ class Stats {
     }
     focusPerDay = List.filled(days, 0);
     for (final x in s.sessions.values) {
-      final i = dateOnly(x.start).difference(from).inDays;
+      final i = calDays(from, x.start);
       if (i >= 0 && i < days) focusPerDay[i] += x.minutes;
     }
     final completedDays = <DateTime>{
@@ -94,7 +94,7 @@ class Stats {
     var run = 0;
     DateTime? prev;
     for (final x in completedDays.toList()..sort()) {
-      run = prev != null && x.difference(prev).inDays == 1 ? run + 1 : 1;
+      run = prev != null && calDays(prev, x) == 1 ? run + 1 : 1;
       bestStreak = max(bestStreak, run);
       prev = x;
     }
