@@ -421,7 +421,7 @@ class TaskList {
 
 enum HabitPart { any, morning, afternoon, evening }
 
-int _calDays(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
+int calDays(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 
 class Habit {
   Habit({
@@ -529,7 +529,7 @@ class Habit {
 
   void setGoal(int value, DateTime today) {
     if (value == goal) return;
-    if (log.isNotEmpty) pastGoals[dayKey(DateTime(today.year, today.month, today.day - 1))] = goal;
+    if (log.isNotEmpty) pastGoals.putIfAbsent(dayKey(DateTime(today.year, today.month, today.day - 1)), () => goal);
     goal = value;
   }
 
@@ -542,7 +542,7 @@ class Habit {
 
   bool scheduledOn(DateTime d) {
     if (!activeOn(d) || restOn(d)) return false;
-    if (everyDays > 1) return _calDays(dateOnly(start ?? createdAt), dateOnly(d)) % everyDays == 0;
+    if (everyDays > 1) return calDays(dateOnly(start ?? createdAt), dateOnly(d)) % everyDays == 0;
     if (timesPerWeek > 0) return !weekGoalMet(d) || doneOn(d);
     return weekdays.isEmpty || weekdays.contains(d.weekday);
   }
@@ -586,7 +586,7 @@ class Habit {
     var d = dateOnly(today);
     if (!doneOn(d)) d = DateTime(d.year, d.month, d.day - 1);
     var streak = 0;
-    final start = DateTime(createdAt.year - 10, createdAt.month, createdAt.day);
+    final start = dateOnly(this.start ?? createdAt);
     while (!d.isBefore(start)) {
       if (doneOn(d)) {
         streak++;
@@ -597,16 +597,16 @@ class Habit {
       }
       d = DateTime(d.year, d.month, d.day - 1);
       if (log.isEmpty && !quit) break;
-      if (quit && d.isBefore(dateOnly(this.start ?? createdAt))) break;
     }
     return streak;
   }
 
   int bestStreak() {
-    if (log.isEmpty) return 0;
+    if (log.isEmpty && !quit) return 0;
     final keys = log.keys.toList()..sort();
-    var d = DateTime.parse(keys.first);
-    final end = DateTime.parse(keys.last);
+    final today = dateOnly(DateTime.now());
+    var d = quit ? dateOnly(start ?? createdAt) : DateTime.parse(keys.first);
+    final end = quit ? today : DateTime.parse(keys.last);
     var best = 0;
     var run = 0;
     while (!d.isAfter(end)) {
@@ -822,7 +822,7 @@ class CalSource {
 }
 
 class FocusSession {
-  FocusSession({required this.id, required this.start, required this.minutes, this.taskId, this.habitId, this.note = ''});
+  FocusSession({required this.id, required this.start, required this.minutes, this.taskId, this.habitId, this.note = '', this.counted = 0});
 
   final String id;
   DateTime start;
@@ -831,6 +831,8 @@ class FocusSession {
   String? habitId;
   String note;
 
+  int counted;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'start': start.toIso8601String(),
@@ -838,6 +840,7 @@ class FocusSession {
         'taskId': taskId,
         'habitId': habitId,
         'note': note,
+        if (counted != 0) 'counted': counted,
       };
 
   factory FocusSession.fromJson(Map j) => FocusSession(
@@ -847,6 +850,7 @@ class FocusSession {
         taskId: j['taskId'] as String?,
         habitId: j['habitId'] as String?,
         note: j['note'] as String? ?? '',
+        counted: (j['counted'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -875,7 +879,7 @@ class Countdown {
     return d;
   }
 
-  int daysFrom(DateTime today) => nextDate(today).difference(dateOnly(today)).inDays;
+  int daysFrom(DateTime today) => calDays(dateOnly(today), nextDate(today));
 
   Map<String, dynamic> toJson() => {
         'id': id,
