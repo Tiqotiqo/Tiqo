@@ -21,14 +21,14 @@ String fmtTime(DateTime d) => AppState.instance.use24h ? DateFormat('HH:mm').for
 int isoWeek(DateTime d) {
   final thursday = addDays(d, 4 - d.weekday);
   final first = DateTime(thursday.year, 1, 1);
-  return (thursday.difference(first).inDays ~/ 7) + 1;
+  return (calDays(first, thursday) ~/ 7) + 1;
 }
 
 String fmtDue(Task t, DateTime now) {
   final d = t.due!;
   final today = dateOnly(now);
   final day = dateOnly(d);
-  final diff = day.difference(today).inDays;
+  final diff = calDays(today, day);
   String label;
   if (diff == 0) {
     label = 'Hoy';
