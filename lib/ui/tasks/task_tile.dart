@@ -89,7 +89,7 @@ List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool 
   if (t.due != null && (showDate || t.hasTime)) {
     final today = dateOnly(now);
     final d = dateOnly(t.due!);
-    final diff = d.difference(today).inDays;
+    final diff = calDays(today, d);
     final hot = t.isOverdue(now) || diff == 0;
     String day;
     if (diff == 0) {
