@@ -62,7 +62,7 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
       Widget label(String t, [String? sub]) => Padding(
             padding: const EdgeInsets.only(top: Sp.xl, bottom: Sp.sm),
             child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-              Text(t, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w600)),
+              Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w600))),
               if (sub != null) ...[
                 const SizedBox(width: Sp.sm),
                 Expanded(child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs))),
@@ -193,7 +193,7 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
                         : _Num(label: '', value: goal, min: 1, max: 99999, step: goal >= 100 ? 50 : (goal >= 20 ? 5 : 1), onChanged: (v) => set(() => goal = v)),
                   ),
                   const SizedBox(width: Sp.md),
-                  SizedBox(width: 150, child: Field(controller: unit, hint: 'Unidad', dense: true)),
+                  Flexible(child: SizedBox(width: 150, child: Field(controller: unit, hint: 'Unidad', dense: true))),
                 ]),
                 const SizedBox(height: Sp.sm),
                 Wrap(spacing: 6, runSpacing: 6, children: [
@@ -229,7 +229,7 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
                 Field(controller: why, hint: quit ? 'Ej.: quiero dormir mejor y ahorrar' : 'Ej.: quiero tener más energía', maxLines: 2),
                 label('Área'),
                 Row(children: [
-                  SizedBox(width: 180, child: Field(controller: area, hint: 'Salud, Estudio…', dense: true)),
+                  Flexible(child: SizedBox(width: 180, child: Field(controller: area, hint: 'Salud, Estudio…', dense: true))),
                   const SizedBox(width: Sp.sm),
                   Expanded(
                     child: Wrap(spacing: 6, runSpacing: 6, children: [
@@ -244,8 +244,8 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
                     if (d != null) set(() => start = d);
                   }, icon: Ic.calendarPlus),
                   chip(end == null ? 'Sin fin' : 'Termina el ${date.format(end!)}', end != null, () async {
-                    final d = await showDatePicker(context: ctx, firstDate: DateTime.now(), lastDate: DateTime(2100), initialDate: end ?? addDays(DateTime.now(), 30));
-                    set(() => end = d);
+                    final d = await showDatePicker(context: ctx, firstDate: DateTime(2000), lastDate: DateTime(2100), initialDate: end ?? addDays(DateTime.now(), 30));
+                    if (d != null) set(() => end = d);
                   }, icon: Ic.calendarX),
                 ]),
                 const SizedBox(height: Sp.sm),
@@ -259,7 +259,18 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
           Container(
             padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.md, Sp.xl, Sp.xl),
             decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.lineSoft))),
-            child: Row(children: [
+            child: MediaQuery.sizeOf(ctx).width < 600
+                ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    if (h != null) ...[
+                      Row(children: [
+                        Btn('Borrar', danger: true, ghost: true, dense: true, onTap: () => Navigator.pop(ctx, 'delete')),
+                        Btn(h.archived ? 'Recuperar' : 'Archivar', ghost: true, dense: true, onTap: () => Navigator.pop(ctx, 'archive')),
+                      ]),
+                      const SizedBox(height: Sp.sm),
+                    ],
+                    dialogActions(ctx, ok: h == null ? 'Crear hábito' : 'Guardar', onOk: () => Navigator.pop(ctx, 'ok')),
+                  ])
+                : Row(children: [
               if (h != null) ...[
                 Btn('Borrar', danger: true, ghost: true, dense: true, onTap: () => Navigator.pop(ctx, 'delete')),
                 Btn(h.archived ? 'Recuperar' : 'Archivar', ghost: true, dense: true, onTap: () => Navigator.pop(ctx, 'archive')),
@@ -326,12 +337,12 @@ class _Num extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(children: [
         Container(
-          height: 36,
+          constraints: const BoxConstraints(minHeight: 36),
           decoration: sqBox(color: C.s4, r: R.sm, border: C.lineSoft),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             IconBtn(Ic.minus, size: 34, iconSize: 14, tip: 'Menos', onTap: value - step >= min ? () => onChanged(value - step) : (value > min ? () => onChanged(min) : null)),
             SizedBox(
-              width: 56,
+              width: MediaQuery.sizeOf(context).width < 600 ? 44 : 56,
               child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(color: C.text, fontSize: Fs.md, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
             ),
             IconBtn(Ic.plus, size: 34, iconSize: 14, tip: 'Más', onTap: value + step <= max ? () => onChanged(value + step) : null),
