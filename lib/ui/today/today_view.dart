@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +11,7 @@ import '../../data/models.dart';
 import '../common.dart';
 import '../habits/habits_view.dart';
 import '../kit.dart';
+import '../../app/theme.dart' show priorityColor;
 import '../tasks/quick_add.dart';
 import '../tasks/task_tile.dart';
 import '../../app/icons.dart';
@@ -127,14 +130,7 @@ class _TodayViewState extends State<TodayView> {
     final open = dayTasks.where((t) => t.isOpen).toList();
     final done = dayTasks.where((t) => !t.isOpen).toList();
     final habits = s.habits.values.where((h) => !h.archived && h.scheduledOn(_day)).toList()..sort((a, b) => a.order.compareTo(b.order));
-    final habitsLeft = habits.where((h) => !h.doneOn(_day)).length;
-    final timed = open.where((t) => t.hasTime).length;
     final side = nav.wide ? Sp.x2 - 2 : Sp.md;
-
-    final parts = <String>[
-      if (open.isNotEmpty) '${open.length} ${open.length == 1 ? 'tarea' : 'tareas'}${timed > 0 ? ' ($timed con hora)' : ''}',
-      if (habitsLeft > 0) '$habitsLeft ${habitsLeft == 1 ? 'hábito' : 'hábitos'}',
-    ];
 
     final title = isToday
         ? 'Hoy'
@@ -149,6 +145,13 @@ class _TodayViewState extends State<TodayView> {
         subtitle: toBeginningOfSentenceCase(DateFormat("EEEE, d 'de' MMMM", 'es').format(_day)),
         onMenu: widget.onMenu,
         actions: [
+          Builder(
+            builder: (bc) => SoftButton(
+              icon: Ic.slidersHorizontal,
+              tooltip: 'Opciones de Hoy',
+              onTap: () => _options(bc, overdue, today),
+            ),
+          ),
           SoftButton(icon: Ic.listChecks, tooltip: 'Repaso del día', onTap: () => showDayReview(context)),
           if (!isToday) SoftButton(label: 'Hoy', onTap: () => _setDay(today)),
           SoftButton(icon: Ic.chevronLeft, tooltip: 'Día anterior', onTap: () => _setDay(addDays(_day, -1))),
@@ -177,32 +180,13 @@ class _TodayViewState extends State<TodayView> {
       ),
     ]);
 
+    final group = s.setting<String>('todayGroup', 'none');
+    final showHabits = s.setting('todayHabits', true);
+
     final listBlock = EdgeFade(
       child: ListView(shrinkWrap: studio, padding: EdgeInsets.fromLTRB(side, Sp.lg, side, studio ? Sp.xl : 120), children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Sp.xs, 0, Sp.xs, Sp.md),
-          child: Text.rich(
-            TextSpan(
-              style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted, height: 1.45),
-              children: [
-                TextSpan(text: isToday ? '${greeting(now)}. ' : ''),
-                if (parts.isEmpty && overdue.isEmpty) TextSpan(text: isToday ? 'Día despejado, disfrútalo.' : 'Nada planeado para este día.'),
-                if (parts.isNotEmpty) ...[
-                  TextSpan(text: isToday ? 'Tienes ' : 'Ese día tienes '),
-                  TextSpan(text: parts.join(' y '), style: const TextStyle(color: C.text)),
-                  const TextSpan(text: '.'),
-                ],
-                if (overdue.isNotEmpty) ...[
-                  const TextSpan(text: ' '),
-                  TextSpan(text: '${overdue.length} ${overdue.length == 1 ? 'vencida' : 'vencidas'}', style: const TextStyle(color: C.red)),
-                  const TextSpan(text: ' de otros días.'),
-                ],
-              ],
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
+        _Summary(day: _day, open: open, done: done, habits: habits, isToday: isToday),
+        const SizedBox(height: Sp.md),
         QuickAdd(sel: const Sel.smart(SmartList.inbox), day: _day, focusNode: nav.quickAddFocus),
         if (overdue.isNotEmpty) ...[
           const SizedBox(height: Sp.sm),
@@ -210,32 +194,31 @@ class _TodayViewState extends State<TodayView> {
             title: 'Vencidas',
             count: overdue.length,
             color: C.red,
-            trailing: Btn('Pasar a hoy', ghost: true, dense: true, onTap: () {
-              s.batch('Pasar a hoy', overdue, (t) {
-                final d = t.due!;
-                t.due = DateTime(today.year, today.month, today.day, d.hour, d.minute);
-              });
-              toast(context, '${overdue.length} pasadas a hoy', undo: true);
-            }),
+            trailing: Btn('Pasar a hoy', ghost: true, dense: true, onTap: () => _moveOverdue(overdue, today)),
           ),
           for (final t in overdue) TaskTile(key: ValueKey('o${t.id}'), task: t, draggable: nav.wide),
         ],
-        if (open.isNotEmpty) ...[
-          const SizedBox(height: Sp.sm),
-          SectionHeader(title: isToday ? 'Para hoy' : 'Este día', count: open.length),
-          for (var i = 0; i < open.length; i++)
-            Entrance(
-              key: ValueKey(open[i].id),
-              delay: Duration(milliseconds: i.clamp(0, 8) * 18),
-              child: TaskTile(task: open[i], showDate: false, draggable: nav.wide),
-            ),
-        ],
+        if (open.isNotEmpty)
+          for (final (label, color, items) in _groups(open, group, s)) ...[
+            const SizedBox(height: Sp.sm),
+            SectionHeader(title: label ?? (isToday ? 'Para hoy' : 'Este día'), count: items.length, color: color),
+            for (var i = 0; i < items.length; i++)
+              Entrance(
+                key: ValueKey(items[i].id),
+                delay: Duration(milliseconds: i.clamp(0, 8) * 18),
+                child: TaskTile(task: items[i], showDate: false, showList: group != 'list', draggable: nav.wide),
+              ),
+          ],
         if (open.isEmpty && overdue.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: Sp.x2),
-            child: EmptyState(icon: Ic.sun, title: 'Nada para este día', subtitle: 'Escribe arriba una tarea o arrastra una a esta fecha en la tira de días.'),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: Sp.xl),
+            child: EmptyState(
+              icon: Ic.sun,
+              title: isToday ? 'Día despejado' : 'Nada para este día',
+              subtitle: 'Escribe arriba una tarea o arrastra una a esta fecha en la tira de días.',
+            ),
           ),
-        if (habits.isNotEmpty) ...[
+        if (habits.isNotEmpty && showHabits) ...[
           const SizedBox(height: Sp.md),
           SectionHeader(title: 'Hábitos', count: habits.length, trailing: Btn('Ver todos', ghost: true, dense: true, onTap: () => nav.go(Dest.habits))),
           for (final h in habits) HabitRow(key: ValueKey('h${h.id}'), habit: h, day: _day),
@@ -261,6 +244,176 @@ class _TodayViewState extends State<TodayView> {
       ),
     );
   }
+
+  void _moveOverdue(List<Task> overdue, DateTime today) {
+    final s = AppState.instance;
+    s.batch('Pasar a hoy', overdue, (t) {
+      final d = t.due!;
+      t.due = DateTime(today.year, today.month, today.day, d.hour, d.minute);
+    });
+    toast(context, '${overdue.length} pasadas a hoy', undo: true);
+  }
+
+  Future<void> _options(BuildContext bc, List<Task> overdue, DateTime today) async {
+    final s = AppState.instance;
+    final box = bc.findRenderObject() as RenderBox;
+    final g = s.setting<String>('todayGroup', 'none');
+    String mark(bool on) => on ? '  ✓' : '';
+    final v = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height + 4)), [
+      MenuOpt('g:none', 'Sin agrupar${mark(g == 'none')}', icon: Ic.listChecks),
+      MenuOpt('g:part', 'Por momento del día${mark(g == 'part')}', icon: Ic.sun),
+      MenuOpt('g:list', 'Por lista${mark(g == 'list')}', icon: Ic.list),
+      MenuOpt('g:priority', 'Por prioridad${mark(g == 'priority')}', icon: Ic.flag),
+      MenuOpt('habits', '${s.setting('todayHabits', true) ? 'Ocultar' : 'Mostrar'} hábitos', icon: Ic.flame, divider: true),
+      MenuOpt('done', '${s.showCompleted ? 'Ocultar' : 'Mostrar'} hechas', icon: Ic.circleCheck),
+      const MenuOpt('plan', 'Colocar tareas en huecos libres', icon: Ic.magic, divider: true),
+      if (overdue.isNotEmpty) const MenuOpt('overdue', 'Pasar vencidas a hoy', icon: Ic.rotateCcw),
+      const MenuOpt('review', 'Repaso del día', icon: Ic.listChecks),
+    ]);
+    if (v == null || !mounted) return;
+    if (v.startsWith('g:')) s.setSetting('todayGroup', v.substring(2));
+    if (v == 'habits') s.setSetting('todayHabits', !s.setting('todayHabits', true));
+    if (v == 'done') s.setSetting('showCompleted', !s.showCompleted);
+    if (v == 'plan') {
+      final n = s.autoSchedule(_day);
+      toast(context, n == 0 ? 'Nada que colocar ese día' : '$n ${n == 1 ? 'tarea colocada' : 'tareas colocadas'}', undo: n > 0);
+    }
+    if (v == 'overdue') _moveOverdue(overdue, today);
+    if (v == 'review') showDayReview(context);
+  }
+
+  List<(String?, Color?, List<Task>)> _groups(List<Task> open, String mode, AppState s) {
+    switch (mode) {
+      case 'part':
+        final parts = <(String, Color, bool Function(Task))>[
+          ('Mañana', C.amber, (t) => t.hasTime && t.due!.hour < 12),
+          ('Tarde', C.sand, (t) => t.hasTime && t.due!.hour >= 12 && t.due!.hour < 20),
+          ('Noche', const Color(0xFFA48BFF), (t) => t.hasTime && t.due!.hour >= 20),
+          ('Cuando sea', C.slate, (t) => !t.hasTime),
+        ];
+        return [
+          for (final (n, c, f) in parts)
+            if (open.any(f)) (n, c, open.where(f).toList()),
+        ];
+      case 'list':
+        final by = <String, List<Task>>{};
+        for (final t in open) {
+          by.putIfAbsent(t.listId ?? '', () => []).add(t);
+        }
+        return [
+          for (final e in by.entries) (s.lists[e.key]?.name ?? 'Bandeja de entrada', s.lists[e.key] == null ? null : Color(s.lists[e.key]!.color), e.value),
+        ];
+      case 'priority':
+        return [
+          for (final p in [Priority.high, Priority.medium, Priority.low, Priority.none])
+            if (open.any((t) => t.priority == p))
+              (
+                switch (p) {
+                  Priority.high => 'Alta',
+                  Priority.medium => 'Media',
+                  Priority.low => 'Baja',
+                  Priority.none => 'Sin prioridad',
+                },
+                p == Priority.none ? null : priorityColor(p, C.faint),
+                open.where((t) => t.priority == p).toList(),
+              ),
+        ];
+    }
+    return [(null, null, open)];
+  }
+}
+
+class _Summary extends StatelessWidget {
+  const _Summary({required this.day, required this.open, required this.done, required this.habits, required this.isToday});
+  final DateTime day;
+  final List<Task> open, done;
+  final List<Habit> habits;
+  final bool isToday;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final now = DateTime.now();
+    final total = open.length + done.length;
+    final next = (open.where((t) => t.hasTime && (!isToday || t.due!.isAfter(now))).toList()..sort((a, b) => a.due!.compareTo(b.due!))).firstOrNull;
+    final hDone = habits.where((h) => h.doneOn(day)).length;
+    final focus = s.sessions.values.where((x) => dateOnly(x.start) == day).fold<int>(0, (a, x) => a + x.minutes);
+    final cards = [
+      _Stat(color: C.green, icon: Ic.circleCheck, label: 'Hechas', value: '${done.length}/$total', progress: total == 0 ? 0 : done.length / total),
+      _Stat(
+        color: C.blue,
+        icon: Ic.clock,
+        label: 'Siguiente',
+        value: next == null ? '—' : DateFormat('HH:mm').format(next.due!),
+        sub: next?.title ?? 'Nada más con hora',
+        onTap: next == null ? null : () => Nav.instance.open(next.id),
+      ),
+      _Stat(color: C.sand, icon: Ic.flame, label: 'Hábitos', value: '$hDone/${habits.length}', progress: habits.isEmpty ? 0 : hDone / habits.length),
+      _Stat(color: C.amber, icon: Ic.timer, label: 'Focus', value: focus < 60 ? '$focus min' : '${focus ~/ 60} h ${focus % 60}', onTap: () => Nav.instance.go(Dest.focus)),
+    ];
+    return LayoutBuilder(builder: (context, c) {
+      final cols = c.maxWidth >= 460 ? 4 : 2;
+      final w = (c.maxWidth - Sp.sm * (cols - 1)) / cols;
+      return Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [for (final x in cards) SizedBox(width: w, child: x)]);
+    });
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.color, required this.icon, required this.label, required this.value, this.sub, this.progress, this.onTap});
+  final Color color;
+  final IconData icon;
+  final String label, value;
+  final String? sub;
+  final double? progress;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Hover(
+        onTap: onTap,
+        r: R.md,
+        color: C.s3,
+        cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+        padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md - 2, Sp.md, Sp.md - 2),
+        builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(color: color.withValues(alpha: .16), borderRadius: BorderRadius.circular(R.xs)),
+              child: Icon(icon, size: 13, color: color),
+            ),
+            const SizedBox(width: Sp.sm),
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500))),
+          ]),
+          const SizedBox(height: Sp.sm),
+          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg + 2, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.4, height: 1.1, fontFeatures: [FontFeature.tabularFigures()])),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 14,
+            child: progress != null
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: SizedBox(
+                        height: 4,
+                        child: Stack(children: [
+                          const Positioned.fill(child: ColoredBox(color: Color(0x14FFFFFF))),
+                          TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: progress!.clamp(0, 1)),
+                            duration: const Duration(milliseconds: 600),
+                            curve: Mo.settle,
+                            builder: (_, v, _) => FractionallySizedBox(widthFactor: v, child: ColoredBox(color: color)),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  )
+                : Text(sub ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+          ),
+        ]),
+      );
 }
 
 class _DayCell extends StatefulWidget {
