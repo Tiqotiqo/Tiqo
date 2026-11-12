@@ -85,13 +85,13 @@ class Tq extends ThemeExtension<Tq> {
 
 const accents = [
   0xFFECECEC, // blanco roto
-  0xFFEBBD57, // ámbar
-  0xFF70A6F5, // azul
-  0xFF62C37A, // salvia
-  0xFFED756E, // coral
-  0xFF49C7C0, // verde agua
-  0xFFA0ACBE, // pizarra
-  0xFFE68AAF, // rosa polvo
+  0xFFFFCF33, // ámbar
+  0xFF3D8BFF, // azul
+  0xFF30D158, // verde
+  0xFFFF5A4E, // rojo
+  0xFF2ED3C6, // verde agua
+  0xFF98A2B3, // pizarra
+  0xFFFF5E8E, // rosa
 ];
 
 const defaultAccent = 0xFFECECEC;
@@ -113,7 +113,7 @@ String get appFont {
 
 double get textScale => AppState.instance.setting('textScale', 1.0);
 
-const tagPalette = [0xFF70A6F5, 0xFF62C37A, 0xFFEBBD57, 0xFFED756E, 0xFF49C7C0, 0xFFA0ACBE, 0xFFE68AAF, 0xFFAA95E8];
+const tagPalette = [0xFF3D8BFF, 0xFF30D158, 0xFFFFCF33, 0xFFFF5A4E, 0xFF2ED3C6, 0xFF98A2B3, 0xFFFF5E8E, 0xFFA48BFF];
 
 Color tagColor(String tag) {
   final root = tag.split('/').first.toLowerCase();
