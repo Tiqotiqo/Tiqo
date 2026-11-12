@@ -262,12 +262,16 @@ class _ListsPanelState extends State<ListsPanel> {
       VoidCallback? onChevron,
       VoidCallback? onMenu,
       void Function(String)? onDrop,
+      Set<int> pass = const {},
+      bool last = true,
     }) {
       final w = _PanelRow(
         lead: lead,
         label: label,
         on: on,
         depth: depth,
+        pass: pass,
+        last: last,
         count: count,
         open: open,
         onChevron: onChevron,
@@ -325,8 +329,11 @@ class _ListsPanelState extends State<ListsPanel> {
         onDrop: (id) => dropTo(null, id),
       ));
       rows.add(section('Listas', 'lists', onAdd: () => newListDialog(context)));
-      Widget listRow(TaskList l, int depth) => row(
+      final tree = <(int, Widget Function(Set<int>, bool))>[];
+      Widget listRow(TaskList l, int depth, [Set<int> pass = const {}, bool last = true]) => row(
             depth: depth,
+            pass: pass,
+            last: last,
             lead: listLead(l),
             label: l.name,
             count: s.countFor(Sel.list(l.id)),
@@ -348,8 +355,10 @@ class _ListsPanelState extends State<ListsPanel> {
         for (final path in subs.toList()..sort()) {
           final k = 'f:$path';
           final open = !_closed.contains(k);
-          rows.add(row(
+          tree.add((depth, (p, la) => row(
             depth: depth,
+            pass: p,
+            last: la,
             lead: Icon(open ? Ic.folderOpen : Ic.folder, size: 16, color: kMuted),
             label: path.split('/').last,
             count: folderCount(path),
@@ -358,11 +367,11 @@ class _ListsPanelState extends State<ListsPanel> {
             onChevron: () => _toggle(k),
             onTap: () => _toggle(k),
             onMenu: () => _renameFolder(context, path),
-          ));
+          )));
           if (open) {
             folderRows(path, depth + 1);
             for (final l in lists.where((l) => l.folder == path)) {
-              rows.add(listRow(l, depth + 1));
+              tree.add((depth + 1, (p, la) => listRow(l, depth + 1, p, la)));
             }
           }
         }
@@ -371,7 +380,19 @@ class _ListsPanelState extends State<ListsPanel> {
       if (!_closed.contains('lists')) {
         folderRows('', 0);
         for (final l in lists.where((l) => (l.folder ?? '').isEmpty)) {
-          rows.add(listRow(l, 0));
+          tree.add((0, (p, la) => listRow(l, 0, p, la)));
+        }
+        for (var i = 0; i < tree.length; i++) {
+          final d = tree[i].$1;
+          bool continues(int level) {
+            for (var j = i + 1; j < tree.length; j++) {
+              if (tree[j].$1 < level) return false;
+              if (tree[j].$1 == level) return true;
+            }
+            return false;
+          }
+
+          rows.add(tree[i].$2({for (var l = 1; l < d; l++) if (continues(l)) l}, !continues(d)));
         }
       }
       rows.add(section('Filtros', 'filters', onAdd: () => filterDialog(context)));
@@ -604,12 +625,17 @@ class _PanelRow extends StatefulWidget {
     this.onChevron,
     this.onMenu,
     this.hint,
+    this.pass = const {},
+    this.last = true,
   });
   final Widget lead;
   final String label;
   final bool on;
   final VoidCallback onTap;
   final int depth;
+
+  final Set<int> pass;
+  final bool last;
   final int? count;
   final bool? open;
   final VoidCallback? onChevron;
@@ -644,12 +670,18 @@ class _PanelRowState extends State<_PanelRow> {
         child: SizedBox(
           height: _PanelRow.rowH,
           child: Stack(children: [
-            for (var d = 0; d < widget.depth; d++)
-              Positioned(
-                left: lineX + d * _PanelRow.indent - .5,
-                top: 0,
-                bottom: 0,
-                child: Container(width: 1, color: C.line),
+            if (widget.depth > 0)
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _ElbowPainter(
+                    depth: widget.depth,
+                    pass: widget.pass,
+                    last: widget.last,
+                    x0: lineX,
+                    endX: widget.depth * _PanelRow.indent + _PanelRow.padL + (widget.open == null ? _PanelRow.chevronW - 3 : 1),
+                    lit: on,
+                  ),
+                ),
               ),
             Positioned.fill(
               left: widget.depth * _PanelRow.indent,
@@ -703,6 +735,49 @@ class _PanelRowState extends State<_PanelRow> {
       ),
     );
   }
+}
+
+class _ElbowPainter extends CustomPainter {
+  _ElbowPainter({required this.depth, required this.pass, required this.last, required this.x0, required this.endX, this.lit = false});
+  final int depth;
+  final Set<int> pass;
+  final bool last;
+  final double x0, endX;
+  final bool lit;
+
+  double _x(int level) => x0 + (level - 1) * _PanelRow.indent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final base = Paint()
+      ..color = const Color(0x24FFFFFF)
+      ..strokeWidth = 1.2
+      ..style = PaintingStyle.stroke;
+    final mid = size.height / 2;
+    for (final l in pass) {
+      canvas.drawLine(Offset(_x(l), 0), Offset(_x(l), size.height), base);
+    }
+    final lx = _x(depth);
+    const r = 6.0;
+    if (!last) canvas.drawLine(Offset(lx, mid - r), Offset(lx, size.height), base);
+    final elbow = lit
+        ? (Paint()
+          ..color = const Color(0x66FFFFFF)
+          ..strokeWidth = 1.4
+          ..style = PaintingStyle.stroke)
+        : base;
+    canvas.drawPath(
+      Path()
+        ..moveTo(lx, 0)
+        ..lineTo(lx, mid - r)
+        ..quadraticBezierTo(lx, mid, lx + r, mid)
+        ..lineTo(endX, mid),
+      elbow,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ElbowPainter o) => o.depth != depth || o.last != last || o.lit != lit || o.pass.length != pass.length || o.endX != endX;
 }
 
 class _StatusLine extends StatelessWidget {
