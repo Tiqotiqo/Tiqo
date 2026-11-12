@@ -723,52 +723,80 @@ class _FocusTile extends StatelessWidget {
       id: 'focus',
       meta: f.running ? 'en marcha' : null,
       action: _TileLink('Abrir', () => Nav.instance.go(Dest.focus)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(_mins(mins), style: const TextStyle(color: C.text, fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -1, height: 1, fontFeatures: [ui.FontFeature.tabularFigures()])),
-          const SizedBox(width: Sp.sm),
-          Padding(padding: const EdgeInsets.only(bottom: 3), child: Text('de ${_mins(goal)}', style: const TextStyle(color: C.faint, fontSize: Fs.sm))),
-        ]),
-        const SizedBox(height: Sp.md),
-        _Bar(goal == 0 ? 0 : mins / goal, color: C.amber),
-        const SizedBox(height: Sp.lg),
-        SizedBox(
-          height: 56,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            for (var i = 0; i < 7; i++) ...[
-              if (i > 0) const SizedBox(width: 6),
-              Expanded(
-                child: Tooltip(
-                  message: '${DateFormat('EEE d', 'es').format(week[i])}: ${_mins(per[i])}',
-                  child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                    TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: top == 0 ? 0 : per[i] / top),
-                      duration: const Duration(milliseconds: 520),
-                      curve: Mo.settle,
-                      builder: (_, v, _) => Container(
-                        height: max(3, 40 * v),
-                        decoration: BoxDecoration(color: i == 6 ? C.amber : const Color(0x29FFFFFF), borderRadius: BorderRadius.circular(3)),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(DateFormat('E', 'es').format(week[i]).substring(0, 1).toUpperCase(), style: TextStyle(color: i == 6 ? C.text : C.dim, fontSize: 10, fontWeight: FontWeight.w600)),
-                  ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                _mins(mins),
+                style: const TextStyle(color: C.text, fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -1, height: 1, fontFeatures: [ui.FontFeature.tabularFigures()]),
+              ),
+              const SizedBox(width: Sp.sm),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Text(
+                  'de ${_mins(goal)}',
+                  style: const TextStyle(color: C.faint, fontSize: Fs.sm),
                 ),
               ),
             ],
-          ]),
-        ),
-        const SizedBox(height: Sp.md),
-        Btn(f.running ? 'Pausar' : (mins == 0 ? 'Empezar a concentrarte' : 'Otra sesión'), icon: f.running ? IcF.pause : IcF.play, onTap: () {
-          if (f.running) {
-            f.pause();
-          } else {
-            final next = _todayTasks(s).firstOrNull;
-            if (next != null && f.taskId == null) f.setTask(next.id);
-            f.start();
-          }
-        }),
-      ]),
+          ),
+          const SizedBox(height: Sp.md),
+          _Bar(goal == 0 ? 0 : mins / goal, color: C.amber),
+          const SizedBox(height: Sp.lg),
+          SizedBox(
+            height: 56,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < 7; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Expanded(
+                    child: Tooltip(
+                      message: '${DateFormat('EEE d', 'es').format(week[i])}: ${_mins(per[i])}',
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: top == 0 ? 0 : per[i] / top),
+                            duration: const Duration(milliseconds: 520),
+                            curve: Mo.settle,
+                            builder: (_, v, _) => Container(
+                              height: max(3, 40 * v),
+                              decoration: BoxDecoration(color: i == 6 ? C.amber : const Color(0x29FFFFFF), borderRadius: BorderRadius.circular(3)),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            DateFormat('E', 'es').format(week[i]).substring(0, 1).toUpperCase(),
+                            style: TextStyle(color: i == 6 ? C.text : C.dim, fontSize: 10, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: Sp.md),
+          Btn(
+            f.running ? 'Pausar' : (mins == 0 ? 'Empezar a concentrarte' : 'Otra sesión'),
+            icon: f.running ? IcF.pause : IcF.play,
+            onTap: () {
+              if (f.running) {
+                f.pause();
+              } else {
+                final next = _todayTasks(s).firstOrNull;
+                if (next != null && f.taskId == null) f.setTask(next.id);
+                f.start();
+              }
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -789,7 +817,7 @@ class _WeekTile extends StatelessWidget {
       if (!t.isDone || t.completedAt == null || t.isNote) continue;
       final d = dateOnly(t.completedAt!);
       if (counts.containsKey(d)) counts[d] = counts[d]! + 1;
-      if (!d.isBefore(lastMonday) && d.isBefore(monday) && d.difference(lastMonday).inDays < today.weekday) last++;
+      if (!d.isBefore(lastMonday) && d.isBefore(monday) && calDays(lastMonday, d) < today.weekday) last++;
     }
     final total = counts.values.fold(0, (a, b) => a + b);
     final top = max(1, counts.values.fold(0, max));
@@ -797,53 +825,85 @@ class _WeekTile extends StatelessWidget {
     return _Tile(
       id: 'week',
       action: _TileLink('Estadísticas', () => Nav.instance.go(Dest.stats)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text('$total', style: const TextStyle(color: C.text, fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -1, height: 1, fontFeatures: [ui.FontFeature.tabularFigures()])),
-          const SizedBox(width: Sp.sm),
-          Padding(padding: const EdgeInsets.only(bottom: 3), child: Text(total == 1 ? 'tarea hecha' : 'tareas hechas', style: const TextStyle(color: C.faint, fontSize: Fs.sm))),
-          const Spacer(),
-          if (last > 0 || total > 0)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 3),
-              child: Text(
-                diff == 0 ? 'igual que la pasada' : '${diff > 0 ? '+' : '−'}${diff.abs()} que la pasada',
-                style: TextStyle(color: diff > 0 ? C.green : (diff < 0 ? C.muted : C.faint), fontSize: Fs.xs, fontWeight: FontWeight.w500),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '$total',
+                style: const TextStyle(color: C.text, fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -1, height: 1, fontFeatures: [ui.FontFeature.tabularFigures()]),
               ),
-            ),
-        ]),
-        const SizedBox(height: Sp.lg),
-        SizedBox(
-          height: 100,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            for (var i = 0; i < 7; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
+              const SizedBox(width: Sp.sm),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Text(
+                  total == 1 ? 'tarea hecha' : 'tareas hechas',
+                  style: const TextStyle(color: C.faint, fontSize: Fs.sm),
+                ),
+              ),
+              const SizedBox(width: Sp.sm),
               Expanded(
-                child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                  if (counts[days[i]]! > 0)
-                    Text('${counts[days[i]]}', style: TextStyle(color: days[i] == today ? C.text : C.faint, fontSize: 10, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 3),
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: counts[days[i]]! / top),
-                    duration: const Duration(milliseconds: 520),
-                    curve: Mo.settle,
-                    builder: (_, v, _) => Container(
-                      height: max(3, 62 * v),
-                      decoration: BoxDecoration(
-                        color: days[i] == today ? C.text2 : (days[i].isAfter(today) ? const Color(0x0AFFFFFF) : const Color(0x29FFFFFF)),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(DateFormat('E', 'es').format(days[i]).substring(0, 1).toUpperCase(),
-                      style: TextStyle(color: days[i] == today ? C.text : C.dim, fontSize: 10, fontWeight: FontWeight.w600)),
-                ]),
+                child: last > 0 || total > 0
+                    ? Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: Text(
+                          diff == 0 ? 'igual que la pasada' : '${diff > 0 ? '+' : '−'}${diff.abs()} que la pasada',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: TextStyle(color: diff > 0 ? C.green : (diff < 0 ? C.muted : C.faint), fontSize: Fs.xs, fontWeight: FontWeight.w500),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
             ],
-          ]),
-        ),
-      ]),
+          ),
+          const SizedBox(height: Sp.lg),
+          SizedBox(
+            height: 100,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < 7; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (counts[days[i]]! > 0)
+                          Text(
+                            '${counts[days[i]]}',
+                            style: TextStyle(color: days[i] == today ? C.text : C.faint, fontSize: 10, fontWeight: FontWeight.w600),
+                          ),
+                        const SizedBox(height: 3),
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: counts[days[i]]! / top),
+                          duration: const Duration(milliseconds: 520),
+                          curve: Mo.settle,
+                          builder: (_, v, _) => Container(
+                            height: max(3, 62 * v),
+                            decoration: BoxDecoration(
+                              color: days[i] == today ? C.text2 : (days[i].isAfter(today) ? const Color(0x0AFFFFFF) : const Color(0x29FFFFFF)),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          DateFormat('E', 'es').format(days[i]).substring(0, 1).toUpperCase(),
+                          style: TextStyle(color: days[i] == today ? C.text : C.dim, fontSize: 10, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -860,29 +920,50 @@ class _ProgressTile extends StatelessWidget {
     final d0 = dateOnly(now), d1 = DateTime(now.year, now.month, now.day + 1);
     double p(DateTime a, DateTime b) => now.difference(a).inSeconds / b.difference(a).inSeconds;
     Widget row(String label, double v, String left) => Padding(
-          padding: const EdgeInsets.only(bottom: Sp.md),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Text(label, style: const TextStyle(color: C.text2, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+      padding: const EdgeInsets.only(bottom: Sp.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                label,
+                style: const TextStyle(color: C.text2, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+              ),
               const SizedBox(width: Sp.sm),
-              Expanded(child: Text(left, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs))),
-              Text('${(v * 100).floor()} %', style: const TextStyle(color: C.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600, fontFeatures: [ui.FontFeature.tabularFigures()])),
-            ]),
-            const SizedBox(height: 6),
-            _Bar(v),
-          ]),
-        );
+              Expanded(
+                child: Text(
+                  left,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: C.faint, fontSize: Fs.xs),
+                ),
+              ),
+              Text(
+                '${(v * 100).floor()} %',
+                style: const TextStyle(color: C.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600, fontFeatures: [ui.FontFeature.tabularFigures()]),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          _Bar(v),
+        ],
+      ),
+    );
     final leftYear = y1.difference(d0).inDays;
     final leftMonth = m1.difference(d0).inDays;
     final hoursLeft = d1.difference(now).inHours;
     return _Tile(
       id: 'progress',
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        row('${now.year}', p(y0, y1), 'quedan $leftYear días'),
-        row(toBeginningOfSentenceCase(DateFormat('MMMM', 'es').format(now)), p(m0, m1), leftMonth == 1 ? 'último día' : 'quedan $leftMonth días'),
-        row('Semana', p(w0, w1), now.weekday == 7 ? 'último día' : 'quedan ${7 - now.weekday} días'),
-        row('Hoy', p(d0, d1), hoursLeft <= 1 ? 'casi acabado' : 'quedan $hoursLeft h'),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row('${now.year}', p(y0, y1), 'quedan $leftYear días'),
+          row(toBeginningOfSentenceCase(DateFormat('MMMM', 'es').format(now)), p(m0, m1), leftMonth == 1 ? 'último día' : 'quedan $leftMonth días'),
+          row('Semana', p(w0, w1), now.weekday == 7 ? 'último día' : 'quedan ${7 - now.weekday} días'),
+          row('Hoy', p(d0, d1), hoursLeft <= 1 ? 'casi acabado' : 'quedan $hoursLeft h'),
+        ],
+      ),
     );
   }
 }
@@ -901,30 +982,50 @@ class _DatesTile extends StatelessWidget {
       action: _TileLink('Ver', () => Nav.instance.go(Dest.countdowns)),
       child: future.isEmpty
           ? _TileEmpty(icon: Ic.calendarStar, text: 'Viajes, exámenes, cumpleaños…\nCuenta los días que faltan.', action: 'Nueva fecha', onTap: () => Nav.instance.go(Dest.countdowns))
-          : Column(children: [
-              for (final (c, d) in future.take(4))
-                SizedBox(
-                  height: 44,
-                  child: Row(children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: sqBox(color: C.s4, r: R.sm, border: C.lineSoft),
-                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Text(DateFormat('MMM', 'es').format(d).replaceAll('.', '').toUpperCase(), style: TextStyle(color: Color(c.color), fontSize: 8, fontWeight: FontWeight.w700, height: 1)),
-                        const SizedBox(height: 2),
-                        Text('${d.day}', style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w700, height: 1)),
-                      ]),
+          : Column(
+              children: [
+                for (final (c, d) in future.take(4))
+                  SizedBox(
+                    height: 44,
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: sqBox(color: C.s4, r: R.sm, border: C.lineSoft),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                DateFormat('MMM', 'es').format(d).replaceAll('.', '').toUpperCase(),
+                                style: TextStyle(color: Color(c.color), fontSize: 8, fontWeight: FontWeight.w700, height: 1),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${d.day}',
+                                style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w700, height: 1),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: Sp.md),
+                        Expanded(
+                          child: Text(
+                            c.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+                          ),
+                        ),
+                        Text(() {
+                          final n = calDays(today, d);
+                          return n == 0 ? 'hoy' : (n == 1 ? 'mañana' : 'en $n días');
+                        }(), style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: [ui.FontFeature.tabularFigures()])),
+                      ],
                     ),
-                    const SizedBox(width: Sp.md),
-                    Expanded(child: Text(c.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500))),
-                    Text(() {
-                      final n = d.difference(today).inHours ~/ 24;
-                      return n == 0 ? 'hoy' : (n == 1 ? 'mañana' : 'en $n días');
-                    }(), style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: [ui.FontFeature.tabularFigures()])),
-                  ]),
-                ),
-            ]),
+                  ),
+              ],
+            ),
     );
   }
 }
@@ -948,35 +1049,61 @@ class _NotesTile extends StatelessWidget {
       id: 'notes',
       action: _TileLink('Bóveda', () => Nav.instance.go(Dest.notes)),
       child: notes.isEmpty
-          ? _TileEmpty(icon: Ic.notebook, text: 'Ideas, apuntes y diarios en Markdown,\nenlazados entre sí.', action: 'Nueva nota', onTap: () {
-              Nav.instance.go(Dest.notes);
-              NoteNav.instance.openNote(null);
-            })
-          : Column(children: [
-              for (final n in notes.take(4))
-                Hover(
-                  onTap: () {
-                    Nav.instance.go(Dest.notes);
-                    NoteNav.instance.openNote(n.id);
-                  },
-                  r: R.sm,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  builder: (_) => SizedBox(
-                    height: 44,
-                    child: Row(children: [
-                      const Icon(Ic.stickyNote, size: 15, color: C.faint),
-                      const SizedBox(width: Sp.md),
-                      Expanded(
-                        child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(n.title.isEmpty ? 'Sin título' : n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
-                          Text([if (n.folder.isNotEmpty) n.folder, '${n.words} palabras'].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: 11)),
-                        ]),
+          ? _TileEmpty(
+              icon: Ic.notebook,
+              text: 'Ideas, apuntes y diarios en Markdown,\nenlazados entre sí.',
+              action: 'Nueva nota',
+              onTap: () {
+                Nav.instance.go(Dest.notes);
+                NoteNav.instance.openNote(null);
+              },
+            )
+          : Column(
+              children: [
+                for (final n in notes.take(4))
+                  Hover(
+                    onTap: () {
+                      Nav.instance.go(Dest.notes);
+                      NoteNav.instance.openNote(n.id);
+                    },
+                    r: R.sm,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    builder: (_) => SizedBox(
+                      height: 44,
+                      child: Row(
+                        children: [
+                          const Icon(Ic.stickyNote, size: 15, color: C.faint),
+                          const SizedBox(width: Sp.md),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  n.title.isEmpty ? 'Sin título' : n.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+                                ),
+                                Text(
+                                  [if (n.folder.isNotEmpty) n.folder, '${n.words} palabras'].join(' · '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: C.faint, fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            ago(n.updated),
+                            style: const TextStyle(color: C.faint, fontSize: Fs.xs),
+                          ),
+                        ],
                       ),
-                      Text(ago(n.updated), style: const TextStyle(color: C.faint, fontSize: Fs.xs)),
-                    ]),
+                    ),
                   ),
-                ),
-            ]),
+              ],
+            ),
     );
   }
 }
