@@ -6,6 +6,7 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../logic/nlp.dart';
 import '../common.dart';
+import '../empty.dart';
 import '../kit.dart';
 import '../tasks/task_tile.dart';
 import '../../app/icons.dart';
@@ -87,8 +88,12 @@ class _InboxPanelState extends State<InboxPanel> {
             _H('Bandeja', inbox.length),
             if (inbox.isEmpty)
               const Padding(
-                padding: EdgeInsets.fromLTRB(_inset - Sp.sm - 2, 2, Sp.md, Sp.sm),
-                child: Text('Vacía. Lo que apuntes sin fecha cae aquí.', style: TextStyle(color: C.faint, fontSize: Fs.sm, height: 1.4)),
+                padding: EdgeInsets.symmetric(vertical: Sp.sm),
+                child: Column(children: [
+                  EmptyArt(icon: Ic.inbox, size: 120),
+                  SizedBox(height: Sp.xs),
+                  Text('Bandeja vacía', style: TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+                ]),
               ),
             for (final t in inbox) TaskTile(key: ValueKey('ii${t.id}'), task: t, dense: true, showList: false, draggable: true),
             if (notes.isNotEmpty) ...[
