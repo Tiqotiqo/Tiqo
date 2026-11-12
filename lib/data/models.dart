@@ -369,7 +369,7 @@ class TaskList {
   TaskList({
     required this.id,
     required this.name,
-    this.color = 0xFF70A6F5,
+    this.color = 0xFF3D8BFF,
     this.emoji = '',
     this.folder,
     this.archived = false,
@@ -408,7 +408,7 @@ class TaskList {
   factory TaskList.fromJson(Map j) => TaskList(
         id: j['id'] as String,
         name: j['name'] as String? ?? '',
-        color: upColor((j['color'] as num?)?.toInt() ?? 0xFF70A6F5),
+        color: upColor((j['color'] as num?)?.toInt() ?? 0xFF3D8BFF),
         emoji: j['emoji'] as String? ?? '',
         folder: j['folder'] as String?,
         archived: j['archived'] == true,
@@ -428,7 +428,7 @@ class Habit {
     required this.id,
     required this.name,
     this.emoji = '✨',
-    this.color = 0xFF62C37A,
+    this.color = 0xFF30D158,
     List<int>? weekdays,
     this.timesPerWeek = 0,
     this.goal = 1,
@@ -670,7 +670,7 @@ class Habit {
         id: j['id'] as String,
         name: j['name'] as String? ?? '',
         emoji: j['emoji'] as String? ?? '✨',
-        color: upColor((j['color'] as num?)?.toInt() ?? 0xFF62C37A),
+        color: upColor((j['color'] as num?)?.toInt() ?? 0xFF30D158),
         weekdays: [for (final w in (j['weekdays'] as List? ?? const [])) (w as num).toInt()],
         timesPerWeek: (j['timesPerWeek'] as num?)?.toInt() ?? 0,
         goal: (j['goal'] as num?)?.toInt() ?? 1,
@@ -760,7 +760,7 @@ class CalEvent {
     this.calendar = '',
     this.location = '',
     this.notes = '',
-    this.color = 0xFF70A6F5,
+    this.color = 0xFF3D8BFF,
   });
 
   final String id;
@@ -794,12 +794,12 @@ class CalEvent {
         calendar: j['calendar'] as String? ?? '',
         location: j['location'] as String? ?? '',
         notes: j['notes'] as String? ?? '',
-        color: upColor((j['color'] as num?)?.toInt() ?? 0xFF70A6F5),
+        color: upColor((j['color'] as num?)?.toInt() ?? 0xFF3D8BFF),
       );
 }
 
 class CalSource {
-  CalSource({required this.id, required this.name, this.url = '', this.color = 0xFF70A6F5, this.visible = true, this.synced});
+  CalSource({required this.id, required this.name, this.url = '', this.color = 0xFF3D8BFF, this.visible = true, this.synced});
 
   final String id;
   String name;
@@ -815,7 +815,7 @@ class CalSource {
         id: j['id'] as String,
         name: j['name'] as String? ?? 'Calendario',
         url: j['url'] as String? ?? '',
-        color: upColor((j['color'] as num?)?.toInt() ?? 0xFF70A6F5),
+        color: upColor((j['color'] as num?)?.toInt() ?? 0xFF3D8BFF),
         visible: j['visible'] != false,
         synced: _date(j['synced']),
       );
@@ -861,7 +861,7 @@ class Countdown {
     required this.date,
     this.yearly = false,
     this.emoji = '🎉',
-    this.color = 0xFFED756E,
+    this.color = 0xFFFF5A4E,
   });
 
   final String id;
@@ -896,6 +896,6 @@ class Countdown {
         date: _date(j['date']) ?? DateTime.now(),
         yearly: j['yearly'] == true,
         emoji: j['emoji'] as String? ?? '🎉',
-        color: upColor((j['color'] as num?)?.toInt() ?? 0xFFED756E),
+        color: upColor((j['color'] as num?)?.toInt() ?? 0xFFFF5A4E),
       );
 }
