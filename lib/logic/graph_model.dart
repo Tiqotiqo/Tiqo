@@ -33,7 +33,7 @@ class GraphGroup {
   int color;
 
   Map<String, dynamic> toJson() => {'q': query, 'c': color};
-  factory GraphGroup.fromJson(Map m) => GraphGroup('${m['q'] ?? ''}', (m['c'] as num?)?.toInt() ?? 0xFF70A6F5);
+  factory GraphGroup.fromJson(Map m) => GraphGroup('${m['q'] ?? ''}', (m['c'] as num?)?.toInt() ?? 0xFF3D8BFF);
 }
 
 class GraphSettings {
