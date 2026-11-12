@@ -263,6 +263,7 @@ class IconBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final side = size < 40 && MediaQuery.sizeOf(context).width < 600 ? 40.0 : size;
     final b = Hover(
       onTap: onTap,
       r: R.sm,
@@ -270,8 +271,8 @@ class IconBtn extends StatelessWidget {
       color: fill,
       scale: .92,
       builder: (h) => SizedBox(
-        width: size,
-        height: size,
+        width: side,
+        height: side,
         child: Icon(icon, size: iconSize, color: onTap == null ? C.ghost : (color ?? (h || on ? C.text : C.faint))),
       ),
     );
@@ -703,7 +704,7 @@ Future<T?> menuAt<T>(BuildContext context, Offset at, List<MenuOpt<T>> opts) {
         if (o.divider) const PopupMenuDivider(height: 9),
         PopupMenuItem<T>(
           value: o.value,
-          height: 32,
+          height: size.width < 600 ? 44 : 32,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Row(children: [
             if (o.icon != null) ...[Icon(o.icon, size: 15, color: o.danger ? C.red : C.faint), const SizedBox(width: 10)],
@@ -981,7 +982,7 @@ Future<T?> showSqDialog<T>(BuildContext context, {required Widget Function(Build
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: width),
           child: Padding(
-            padding: const EdgeInsets.all(Sp.xl),
+            padding: EdgeInsets.all(MediaQuery.sizeOf(ctx).width < 600 ? Sp.md : Sp.xl),
             child: Material(
               color: Colors.transparent,
               child: Container(
