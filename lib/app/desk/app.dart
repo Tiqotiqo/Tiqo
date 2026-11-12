@@ -256,7 +256,7 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
           ] else
             Text(fmtTime(DateTime.now()), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
           const Spacer(),
-          Icon(IcF.circleCheck, size: 13, color: _today(s).isEmpty ? const Color(0xFF62C37A) : Colors.white38),
+          Icon(IcF.circleCheck, size: 13, color: _today(s).isEmpty ? const Color(0xFF30D158) : Colors.white38),
           const SizedBox(width: 6),
           Text('${_today(s).length}', style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white70, fontSize: 12.5)),
           const SizedBox(width: 20),
