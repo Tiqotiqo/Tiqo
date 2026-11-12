@@ -93,7 +93,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
               tooltip: 'Hoy',
               iconSize: 16,
               visualDensity: VisualDensity.compact,
-              onPressed: () => _h.animateTo((xOf(today) - 3 * _dw).clamp(0, _h.position.maxScrollExtent), duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic),
+              onPressed: () => !_h.hasClients ? null : _h.animateTo((xOf(today) - 3 * _dw).clamp(0, _h.position.maxScrollExtent), duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic),
               icon: const Icon(Ic.calendar),
             ),
           ]),
