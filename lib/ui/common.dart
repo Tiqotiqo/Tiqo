@@ -12,6 +12,8 @@ import '../data/models.dart';
 import '../app/icons.dart';
 import 'empty.dart';
 import '../app/island.dart';
+import '../app/nav.dart';
+import 'kit.dart';
 
 const weekdayShort = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const weekdayNames = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
@@ -77,22 +79,140 @@ void toast(BuildContext context, String text, {bool undo = false}) {
     IslandBus.instance.flash(text, undo: undo, icon: undo ? IcF.rotateCcw : null);
     return;
   }
-  final m = ScaffoldMessenger.of(context);
-  m.hideCurrentSnackBar();
-  m.showSnackBar(SnackBar(
-    width: 380,
-    padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.sm, Sp.sm, Sp.sm),
-    content: SizedBox(
-      height: 30,
-      child: Row(children: [
-        Icon(undo ? Ic.rotateCcw : Ic.circleCheck, size: 15, color: C.muted),
-        const SizedBox(width: Sp.sm + 2),
-        Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis)),
-      ]),
-    ),
-    duration: const Duration(seconds: 4),
-    action: undo ? SnackBarAction(label: 'Deshacer', onPressed: () => AppState.instance.undo()) : null,
-  ));
+  final overlay = Overlay.maybeOf(context, rootOverlay: true) ?? Nav.instance.navigatorKey.currentState?.overlay;
+  if (overlay == null) return;
+  _Toast.current?.dismiss();
+  late OverlayEntry e;
+  final key = GlobalKey<_ToastState>();
+  e = OverlayEntry(builder: (_) => _Toast(key: key, text: text, undo: undo, onGone: () => e.remove()));
+  overlay.insert(e);
+  _Toast.current = key;
+}
+
+class _Toast extends StatefulWidget {
+  const _Toast({super.key, required this.text, required this.undo, required this.onGone});
+  final String text;
+  final bool undo;
+  final VoidCallback onGone;
+
+  static GlobalKey<_ToastState>? current;
+
+  @override
+  State<_Toast> createState() => _ToastState();
+}
+
+extension on GlobalKey<_ToastState> {
+  void dismiss() => currentState?.close();
+}
+
+class _ToastState extends State<_Toast> with TickerProviderStateMixin {
+  late final _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 280), reverseDuration: const Duration(milliseconds: 170))..forward();
+  late final _life = AnimationController(vsync: this, duration: Duration(milliseconds: widget.undo ? 4500 : 2400))
+    ..addStatusListener((st) {
+      if (st == AnimationStatus.completed) close();
+    })
+    ..forward();
+  bool _closing = false;
+
+  Future<void> close() async {
+    if (_closing || !mounted) return;
+    _closing = true;
+    _life.stop();
+    await _in.reverse();
+    widget.onGone();
+  }
+
+  @override
+  void dispose() {
+    _in.dispose();
+    _life.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final v = CurvedAnimation(parent: _in, curve: Mo.settle, reverseCurve: Curves.easeIn);
+    final tone = widget.undo ? C.amber : C.green;
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: (narrow ? 84 : Sp.xl) + MediaQuery.paddingOf(context).bottom,
+      child: Center(
+        child: AnimatedBuilder(
+          animation: v,
+          builder: (_, child) => Opacity(
+            opacity: v.value.clamp(0, 1),
+            child: Transform.translate(offset: Offset(0, 14 * (1 - v.value)), child: Transform.scale(scale: .94 + .06 * v.value, child: child)),
+          ),
+          child: MouseRegion(
+            onEnter: (_) => _life.stop(),
+            onExit: (_) => _closing ? null : _life.forward(),
+            child: GestureDetector(
+              onVerticalDragEnd: (d) => (d.primaryVelocity ?? 0) > 0 ? close() : null,
+              child: Material(
+                color: Colors.transparent,
+                child: Container(
+                  constraints: BoxConstraints(maxWidth: narrow ? MediaQuery.sizeOf(context).width - 32 : 420, minHeight: 44),
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF262626),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: C.line),
+                    boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 28, offset: Offset(0, 12), spreadRadius: -6)],
+                  ),
+                  child: Stack(children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(Sp.md, 6, widget.undo ? 6 : Sp.lg, 6),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(color: tone.withValues(alpha: .16), shape: BoxShape.circle),
+                          child: Icon(widget.undo ? IcF.rotateCcw : IcF.check, size: 12, color: tone),
+                        ),
+                        const SizedBox(width: Sp.sm + 2),
+                        Flexible(
+                          child: Text(widget.text,
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+                        ),
+                        if (widget.undo) ...[
+                          const SizedBox(width: Sp.md),
+                          Hover(
+                            onTap: () {
+                              AppState.instance.undo();
+                              close();
+                            },
+                            r: 999,
+                            color: C.amber.withValues(alpha: .14),
+                            hoverColor: C.amber.withValues(alpha: .24),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            builder: (_) => const Text('Deshacer', style: TextStyle(color: C.amber, fontSize: Fs.sm, fontWeight: FontWeight.w600)),
+                          ),
+                        ],
+                      ]),
+                    ),
+                    Positioned(
+                      left: 18,
+                      right: 18,
+                      bottom: 0,
+                      child: AnimatedBuilder(
+                        animation: _life,
+                        builder: (_, _) => Align(
+                          alignment: Alignment.centerLeft,
+                          child: FractionallySizedBox(widthFactor: 1 - _life.value, child: Container(height: 1.5, color: tone.withValues(alpha: .5))),
+                        ),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class CheckBurst extends StatefulWidget {
@@ -365,19 +485,19 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final big = MediaQuery.sizeOf(context).width >= 900;
     return Center(
       child: Entrance(
         child: Padding(
           padding: const EdgeInsets.all(Sp.x2),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 320),
+            constraints: BoxConstraints(maxWidth: big ? 400 : 320),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              EmptyArt(icon: icon, size: 104),
-              const SizedBox(height: Sp.md),
-              Text(title, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text), textAlign: TextAlign.center),
+              EmptyArt(icon: icon, size: big ? 300 : 180),
+              Text(title, style: TextStyle(fontSize: big ? Fs.xl : Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3), textAlign: TextAlign.center),
               if (subtitle != null) ...[
                 const SizedBox(height: Sp.xs + 2),
-                Text(subtitle!, style: const TextStyle(color: C.muted, fontSize: Fs.sm, height: 1.45), textAlign: TextAlign.center),
+                Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.faint, fontSize: big ? Fs.md : Fs.sm, height: 1.45), textAlign: TextAlign.center),
               ],
               if (action != null) ...[const SizedBox(height: Sp.lg), action!],
             ]),
