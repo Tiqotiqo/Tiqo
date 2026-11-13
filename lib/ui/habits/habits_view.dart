@@ -17,16 +17,16 @@ import '../../logic/recurrence.dart' show weekdayLong;
 part 'habit_editor.dart';
 
 const habitPresets = [
-  ('Beber agua', 'drop', 0xFF70A6F5, 8, 'vasos'),
-  ('Leer', 'book', 0xFFA0ACBE, 20, 'páginas'),
-  ('Meditar', 'leaf', 0xFF62C37A, 1, ''),
-  ('Ejercicio', 'person', 0xFFED756E, 1, ''),
-  ('Dormir 8 h', 'moon', 0xFF70A6F5, 1, ''),
-  ('Sin redes', 'phoneOff', 0xFFED756E, 1, ''),
-  ('Estudiar', 'student', 0xFFEBBD57, 2, 'horas'),
-  ('Caminar', 'walk', 0xFF49C7C0, 10000, 'pasos'),
-  ('Fruta', 'apple', 0xFFE68AAF, 3, 'piezas'),
-  ('Diario', 'pen', 0xFFA0ACBE, 1, ''),
+  ('Beber agua', 'drop', 0xFF3D8BFF, 8, 'vasos'),
+  ('Leer', 'book', 0xFF98A2B3, 20, 'páginas'),
+  ('Meditar', 'leaf', 0xFF30D158, 1, ''),
+  ('Ejercicio', 'person', 0xFFFF5A4E, 1, ''),
+  ('Dormir 8 h', 'moon', 0xFF3D8BFF, 1, ''),
+  ('Sin redes', 'phoneOff', 0xFFFF5A4E, 1, ''),
+  ('Estudiar', 'student', 0xFFFFCF33, 2, 'horas'),
+  ('Caminar', 'walk', 0xFF2ED3C6, 10000, 'pasos'),
+  ('Fruta', 'apple', 0xFFFF5E8E, 3, 'piezas'),
+  ('Diario', 'pen', 0xFF98A2B3, 1, ''),
 ];
 
 const _partNames = {
@@ -519,7 +519,7 @@ class _Gallery extends StatelessWidget {
     return EmptyHero(
       icon: Ic.flame,
       title: 'Pequeño y cada día',
-      body: 'Un hábito que cumples a diario vale más que diez que dejas. Crea uno para hacer o uno para dejar, y Tiqo lleva la racha, los avisos y tus notas.',
+      body: 'Uno para hacer o uno para dejar. Tiqo lleva la racha.',
       action: 'Nuevo hábito',
       onAction: () => editHabit(context, null),
       examplesLabel: 'Ideas para empezar',
@@ -528,7 +528,9 @@ class _Gallery extends StatelessWidget {
   }
 }
 
-const habitGlyphs = ['star', 'drop', 'book', 'leaf', 'person', 'moon', 'phoneOff', 'student', 'walk', 'apple', 'pen', 'barbell', 'music', 'brain', 'sun', 'coffee', 'money', 'heart', 'fire', 'target'];
+const _habitFirst = ['star', 'drop', 'book', 'leaf', 'person', 'moon', 'phoneOff', 'student', 'walk', 'apple', 'pen', 'barbell', 'music', 'brain', 'sun', 'coffee', 'money', 'heart', 'fire', 'target'];
+
+final habitGlyphs = [..._habitFirst, for (final k in glyphs.keys) if (k != 'dot' && !_habitFirst.contains(k)) k];
 
 class HabitDetailPage extends StatefulWidget {
   const HabitDetailPage({super.key, required this.id});
