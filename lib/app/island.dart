@@ -148,14 +148,14 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
           const SizedBox(height: 10),
           if (focusOn)
             Row(children: [
-              _Dot(color: f.running ? const Color(0xFF62C37A) : Colors.white38, pulse: f.running ? _pulse : null),
+              _Dot(color: f.running ? const Color(0xFF30D158) : Colors.white38, pulse: f.running ? _pulse : null),
               const SizedBox(width: 10),
               Text(_mmss(secs), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
               const SizedBox(width: 10),
               Expanded(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(3),
-                  child: LinearProgressIndicator(value: f.progress.clamp(0, 1), minHeight: 5, backgroundColor: Colors.white12, color: const Color(0xFF62C37A)),
+                  child: LinearProgressIndicator(value: f.progress.clamp(0, 1), minHeight: 5, backgroundColor: Colors.white12, color: const Color(0xFF30D158)),
                 ),
               ),
               const SizedBox(width: 8),
@@ -164,7 +164,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
             ]),
           if (focusOn) const SizedBox(height: 10),
           Row(children: [
-            Icon(next == null ? IcF.circleCheck : Ic.circleDashed, size: 16, color: next == null ? const Color(0xFF62C37A) : Colors.white54),
+            Icon(next == null ? IcF.circleCheck : Ic.circleDashed, size: 16, color: next == null ? const Color(0xFF30D158) : Colors.white54),
             const SizedBox(width: 10),
             Expanded(
               child: Text(next == null ? 'Nada pendiente hoy' : next.title,
@@ -191,7 +191,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
       h = 34;
       body = Row(children: [
         const SizedBox(width: 12),
-        _Dot(color: f.running ? const Color(0xFF62C37A) : Colors.white38, pulse: f.running ? _pulse : null),
+        _Dot(color: f.running ? const Color(0xFF30D158) : Colors.white38, pulse: f.running ? _pulse : null),
         const SizedBox(width: 9),
         Text(_mmss(secs), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w600)),
         const Spacer(),
@@ -199,7 +199,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
           width: 60,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(value: f.progress.clamp(0, 1), minHeight: 4, backgroundColor: Colors.white12, color: const Color(0xFF62C37A)),
+            child: LinearProgressIndicator(value: f.progress.clamp(0, 1), minHeight: 4, backgroundColor: Colors.white12, color: const Color(0xFF30D158)),
           ),
         ),
         const SizedBox(width: 12),
@@ -244,7 +244,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
             border: Border.all(color: Colors.white.withValues(alpha: .08)),
             boxShadow: [
               BoxShadow(color: Colors.black.withValues(alpha: .5), blurRadius: _open ? 40 : 16, offset: const Offset(0, 6)),
-              BoxShadow(color: const Color(0xFF62C37A).withValues(alpha: focusOn && f.running ? .12 : 0), blurRadius: 24),
+              BoxShadow(color: const Color(0xFF30D158).withValues(alpha: focusOn && f.running ? .12 : 0), blurRadius: 24),
             ],
           ),
           clipBehavior: Clip.antiAlias,
