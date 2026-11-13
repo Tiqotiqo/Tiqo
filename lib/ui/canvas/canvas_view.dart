@@ -166,7 +166,7 @@ class _CanvasViewState extends State<CanvasView> {
     final v = context.watch<Vault>();
     context.watch<AppState>();
     final sk = _id == null ? null : v.sketches[_id];
-    if (sk != null) return DrawBoard(key: ValueKey(sk.id), sketch: sk, onBack: () => setState(() => _id = null));
+    if (sk != null) return OpenZoom(key: ValueKey(sk.id), child: DrawBoard(sketch: sk, onBack: () => setState(() => _id = null)));
     final folders = v.sketchFolders;
     if (_folder != null && _folder != '★' && !folders.contains(_folder)) _folder = null;
     final all = v.sketches.values.toList();
@@ -226,7 +226,7 @@ class _CanvasViewState extends State<CanvasView> {
             ? EmptyHero(
                 icon: Ic.pencilLine,
                 title: 'Dibuja para entender',
-                body: 'Esquemas, diagramas y bocetos a mano alzada, con el formato de Excalidraw. Perfecto para resumir un tema o explicar una idea.',
+                body: 'Esquemas y bocetos a mano alzada.',
                 action: 'Nuevo lienzo',
                 onAction: _new,
                 secondary: 'Importar .excalidraw',
