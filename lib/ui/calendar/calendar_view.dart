@@ -20,6 +20,8 @@ enum CalMode { month, week, threeDays, day, agenda, year }
 
 class CalendarView extends StatefulWidget {
   const CalendarView({super.key, this.onMenu});
+
+  static CalMode? debugMode;
   final VoidCallback? onMenu;
 
   @override
@@ -29,8 +31,8 @@ class CalendarView extends StatefulWidget {
 class _CalendarViewState extends State<CalendarView> {
   DateTime _focus = dateOnly(DateTime.now());
   DateTime _selected = dateOnly(DateTime.now());
-  late CalMode _mode = CalMode.values[AppState.instance.setting('calMode', 0).clamp(0, CalMode.values.length - 1)];
-  bool _side = true;
+  late CalMode _mode = CalendarView.debugMode ?? CalMode.month;
+  bool _side = false;
 
   void _setMode(CalMode m) {
     _mode = m;
@@ -689,7 +691,7 @@ class _TimeGrid extends StatefulWidget {
 }
 
 class _TimeGridState extends State<_TimeGrid> {
-  static const hourH = 56.0;
+  static const hourH = 64.0;
   late final _scroll = ScrollController(initialScrollOffset: hourH * 7.5);
 
   @override
@@ -840,7 +842,7 @@ class _TimeGridState extends State<_TimeGrid> {
                                   top: (start.hour + start.minute / 60) * hourH,
                                   left: 2 + lane * w,
                                   width: w - 2,
-                                  height: min(max(20.0, mins / 60 * hourH), max(14.0, hourH * 24 - (start.hour + start.minute / 60) * hourH)),
+                                  height: min(max(26.0, mins / 60 * hourH), max(14.0, hourH * 24 - (start.hour + start.minute / 60) * hourH)),
                                   child: switch (item) {
                                     Task t => _Block(task: t, width: w),
                                     CalEvent e => GestureDetector(onTap: () => showEvent(context, e), child: _EventBlock(event: e)),
@@ -910,11 +912,16 @@ class _BlockState extends State<_Block> {
         borderRadius: BorderRadius.circular(6),
         border: Border(left: BorderSide(color: c, width: 3)),
       ),
-      child: Text(
-        '${fmtTime(t.due!)} ${t.title}',
-        maxLines: 3,
-        overflow: TextOverflow.fade,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: t.isOpen ? tq.text : tq.muted),
+      child: LayoutBuilder(
+        builder: (_, c) => Text.rich(
+          TextSpan(children: [
+            TextSpan(text: t.title, style: TextStyle(fontWeight: FontWeight.w600, color: t.isOpen ? tq.text : tq.muted, decoration: t.isOpen ? null : TextDecoration.lineThrough)),
+            TextSpan(text: '  ${fmtTime(t.due!)}', style: TextStyle(color: tq.muted, fontWeight: FontWeight.w500)),
+          ]),
+          maxLines: max(1, (c.maxHeight / 14).floor()),
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11.5, height: 1.2),
+        ),
       ),
     );
     return Stack(clipBehavior: Clip.none, children: [
