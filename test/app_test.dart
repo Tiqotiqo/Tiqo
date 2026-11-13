@@ -32,6 +32,16 @@ Future<AppState> _load() async {
   if (_state != null) return _state!;
   await initializeDateFormatting('es');
   Intl.defaultLocale = 'es';
+  final geist = FontLoader('Geist');
+  for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+    geist.addFont(File('fonts/Geist-$w.ttf').readAsBytes().then((b) => ByteData.view(b.buffer)));
+  }
+  await geist.load();
+  final heavy = FontLoader('NunitoHeavy');
+  for (final w in ['600', '700', '800', '900']) {
+    heavy.addFont(File('fonts/Nunito-$w.ttf').readAsBytes().then((b) => ByteData.view(b.buffer)));
+  }
+  await heavy.load();
   final dir = await Directory.systemTemp.createTemp('tiqo_test');
   _state = await AppState.load(path: dir.path);
   await Vault.instance.load();
@@ -498,6 +508,48 @@ void main() {
       await settle('ir a Bóveda');
       expect(Nav.instance.dest, Dest.notes);
     }
+    Nav.instance.go(Dest.today);
+    await settle('fin');
+  });
+
+  testWidgets('escritorio con datos: todas las pantallas a varios anchos sin desbordes', (tester) async {
+    final s = await _boot(tester, const Size(1400, 900));
+    seedDemo(s);
+    seedDemoNotes(Vault.instance);
+    seedDemoStudy(Vault.instance);
+    Future<void> settle(String why) async {
+      await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+      final ex = tester.takeException();
+      if (ex is FlutterError) debugPrint(ex.toStringDeep());
+      expect(ex, isNull, reason: why);
+    }
+
+    final bad = <String>[];
+    for (final size in const [Size(900, 800), Size(1100, 860), Size(1280, 900), Size(1600, 1000), Size(1920, 1080)]) {
+      tester.view.physicalSize = size;
+      for (final d in Dest.values) {
+        Nav.instance.go(d);
+        await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+        final ex = tester.takeException();
+        if (ex != null) bad.add('$d a $size: ${ex is FlutterError ? ex.toStringDeep().split('\n').where((l) => l.contains('overflowed') || l.contains('lib/ui') || l.contains('lib/app')).take(3).join(' | ') : ex}');
+      }
+    }
+    expect(bad, isEmpty, reason: bad.join('\n'));
+    s.setSetting('font', 'Nunito');
+    s.setSetting('textScale', 1.3);
+    for (final size in const [Size(1100, 860), Size(1400, 900)]) {
+      tester.view.physicalSize = size;
+      for (final d in Dest.values) {
+        Nav.instance.go(d);
+        await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+        final ex = tester.takeException();
+        if (ex != null) bad.add('grande $d a $size: ${ex is FlutterError ? ex.toStringDeep().split('\n').where((l) => l.contains('overflowed') || l.contains('lib/ui') || l.contains('lib/app')).take(3).join(' | ') : ex}');
+      }
+    }
+    s.setSetting('font', 'Geist');
+    s.setSetting('textScale', 1.0);
+    expect(bad, isEmpty, reason: bad.join('\n'));
+    tester.view.physicalSize = const Size(1400, 900);
     Nav.instance.go(Dest.today);
     await settle('fin');
   });
