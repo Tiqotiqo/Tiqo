@@ -45,16 +45,18 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width > 700;
+    final s = context.watch<AppState>();
+    final greet = s.setting('heroGreeting', true), clock = s.setting('heroClock', true);
     return LayoutBuilder(
       builder: (context, c) {
-        final h = (c.maxWidth * .22).clamp(170.0, 230.0);
+        final h = bannerHeight(s) * (wide ? 1 : .85);
         return SizedBox(
           height: h,
           child: Stack(
             fit: StackFit.expand,
             children: [
               _Banner(height: h),
-              IgnorePointer(
+              if (greet || clock) IgnorePointer(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(R.lg),
                   child: const DecoratedBox(
@@ -64,12 +66,13 @@ class _Hero extends StatelessWidget {
                   ),
                 ),
               ),
-              Positioned(
-                left: wide ? 28 : 18,
-                right: wide ? 28 : 18,
-                bottom: wide ? 22 : 16,
-                child: const IgnorePointer(child: _HeroText()),
-              ),
+              if (greet || clock)
+                Positioned(
+                  left: wide ? 26 : 18,
+                  right: wide ? 26 : 18,
+                  bottom: wide ? 18 : 14,
+                  child: IgnorePointer(child: _HeroText(greet: greet, clock: clock)),
+                ),
             ],
           ),
         );
@@ -79,7 +82,8 @@ class _Hero extends StatelessWidget {
 }
 
 class _HeroText extends StatefulWidget {
-  const _HeroText();
+  const _HeroText({this.greet = true, this.clock = true});
+  final bool greet, clock;
   @override
   State<_HeroText> createState() => _HeroTextState();
 }
@@ -110,7 +114,7 @@ class _HeroTextState extends State<_HeroText> {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
-          child: Column(
+          child: !widget.greet ? const SizedBox.shrink() : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -118,7 +122,7 @@ class _HeroTextState extends State<_HeroText> {
                 greeting(_now),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -.8, height: 1.1, shadows: shadow),
+                style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -.7, height: 1.1, shadows: shadow),
               ),
               const SizedBox(height: 4),
               Text(
@@ -130,11 +134,13 @@ class _HeroTextState extends State<_HeroText> {
             ],
           ),
         ),
+        if (widget.clock) ...[
         const SizedBox(width: Sp.lg),
         Text(
           DateFormat('HH:mm').format(_now),
-          style: const TextStyle(color: Colors.white, fontSize: 44, height: 1, fontWeight: FontWeight.w500, letterSpacing: -2, shadows: shadow, fontFeatures: [ui.FontFeature.tabularFigures()]),
+          style: const TextStyle(color: Colors.white, fontSize: 38, height: 1, fontWeight: FontWeight.w500, letterSpacing: -2, shadows: shadow, fontFeatures: [ui.FontFeature.tabularFigures()]),
         ),
+        ],
       ],
     );
   }
@@ -144,19 +150,6 @@ class _Bento extends StatelessWidget {
   const _Bento({required this.day, required this.onDay});
   final DateTime day;
   final ValueChanged<DateTime> onDay;
-
-  double _guess(String id, AppState s) => switch (id) {
-    'today' => 120 + 38.0 * min(6, _todayTasks(s).length.clamp(1, 6)),
-    'habits' => 110 + 46.0 * min(6, s.activeHabits.length.clamp(1, 6)),
-    'focus' => 250,
-    'week' => 230,
-    'agenda' => 360,
-    'progress' => 210,
-    'dates' => 100 + 44.0 * min(4, s.countdowns.length.clamp(1, 4)),
-    'notes' => 100 + 44.0 * min(4, Vault.instance.notes.length.clamp(1, 4)),
-    'month' => 330,
-    _ => 200,
-  };
 
   static Map<DateTime, List<Task>> _byDay(AppState s) {
     final m = <DateTime, List<Task>>{};
@@ -168,8 +161,23 @@ class _Bento extends StatelessWidget {
   }
 
   Widget _tile(BuildContext context, String id, AppState s) => switch (id) {
-    'links' => const _Tile(id: 'links', child: _Links()),
-    'cards' => const _Tile(id: 'cards', child: _Cards()),
+    'links' => _Tile(
+      id: 'links',
+      extra: [
+        if ((Vault.instance.homeLinks ?? _defaultLinks()).where((l) => _linkTile(l) != null).length < _maxLinks)
+          (const MenuOpt('add', 'Añadir acceso', icon: Ic.plus), () => _addLink(context))
+        else
+          (const MenuOpt('full', 'Máximo 8: quita uno para añadir', icon: Ic.info), () {}),
+        if (Vault.instance.homeLinks != null) (const MenuOpt('reset', 'Restablecer', icon: Ic.rotateCcw), () => Vault.instance.saveHomeLinks(_defaultLinks())),
+      ],
+      child: const _Links(),
+    ),
+    'cards' => _Tile(
+      id: 'cards',
+      action: _TileLink('Nueva', () => _editCard(context, null)),
+      extra: [(const MenuOpt('rename', 'Renombrar', icon: Ic.pencil), () => renameCards(context))],
+      child: const _Cards(),
+    ),
     'today' => const _TodayTile(),
     'habits' => const _HabitsTile(),
     'focus' => const _FocusTile(),
@@ -208,30 +216,7 @@ class _Bento extends StatelessWidget {
         var run = <String>[];
         void flush() {
           if (run.isEmpty) return;
-          final heights = List<double>.filled(cols, 0);
-          final columns = List.generate(cols, (_) => <Widget>[]);
-          for (final id in run) {
-            var k = 0;
-            for (var i = 1; i < cols; i++) {
-              if (heights[i] < heights[k] - 1) k = i;
-            }
-            if (columns[k].isNotEmpty) columns[k].add(const SizedBox(height: gap));
-            columns[k].add(_tile(context, id, s));
-            heights[k] += _guess(id, s) + gap;
-          }
-          out.add(
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var i = 0; i < cols; i++) ...[
-                  if (i > 0) const SizedBox(width: gap),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: columns[i]),
-                  ),
-                ],
-              ],
-            ),
-          );
+          out.add(Masonry(cols: cols, gap: gap, children: [for (final id in run) _tile(context, id, s)]));
           run = [];
         }
 
@@ -255,12 +240,80 @@ class _Bento extends StatelessWidget {
   }
 }
 
+class Masonry extends MultiChildRenderObjectWidget {
+  const Masonry({super.key, required this.cols, this.gap = 14, required super.children});
+  final int cols;
+  final double gap;
+
+  @override
+  RenderMasonry createRenderObject(BuildContext context) => RenderMasonry(cols, gap);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderMasonry renderObject) => renderObject
+    ..cols = cols
+    ..gap = gap;
+}
+
+class _MasonryData extends ContainerBoxParentData<RenderBox> {}
+
+class RenderMasonry extends RenderBox
+    with ContainerRenderObjectMixin<RenderBox, _MasonryData>, RenderBoxContainerDefaultsMixin<RenderBox, _MasonryData> {
+  RenderMasonry(this._cols, this._gap);
+  int _cols;
+  double _gap;
+  set cols(int v) {
+    if (v == _cols) return;
+    _cols = v;
+    markNeedsLayout();
+  }
+
+  set gap(double v) {
+    if (v == _gap) return;
+    _gap = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _MasonryData) child.parentData = _MasonryData();
+  }
+
+  @override
+  void performLayout() {
+    final w = constraints.maxWidth;
+    final cw = (w - _gap * (_cols - 1)) / _cols;
+    final hs = List<double>.filled(_cols, 0);
+    var child = firstChild;
+    while (child != null) {
+      var k = 0;
+      for (var i = 1; i < _cols; i++) {
+        if (hs[i] < hs[k] - .5) k = i;
+      }
+      child.layout(BoxConstraints.tightFor(width: cw), parentUsesSize: true);
+      final d = child.parentData! as _MasonryData;
+      d.offset = Offset(k * (cw + _gap), hs[k]);
+      hs[k] += child.size.height + _gap;
+      child = d.nextSibling;
+    }
+    final h = hs.reduce(max);
+    size = constraints.constrain(Size(w, max(0, h - _gap)));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => defaultHitTestChildren(result, position: position);
+}
+
 class _Tile extends StatefulWidget {
-  const _Tile({required this.id, required this.child, this.action, this.meta});
+  const _Tile({required this.id, required this.child, this.action, this.meta, this.extra = const []});
   final String id;
   final Widget child;
   final Widget? action;
   final String? meta;
+
+  final List<(MenuOpt<String>, VoidCallback)> extra;
 
   @override
   State<_Tile> createState() => _TileState();
@@ -271,7 +324,8 @@ class _TileState extends State<_Tile> {
 
   @override
   Widget build(BuildContext context) {
-    final (title, icon) = homeTiles[widget.id]!;
+    var (title, icon) = homeTiles[widget.id]!;
+    if (widget.id == 'cards') title = AppState.instance.setting('homeCardsTitle', title);
     final s = AppState.instance;
     return MouseRegion(
       onEnter: (_) => setState(() => _h = true),
@@ -322,11 +376,15 @@ class _TileState extends State<_Tile> {
                         tip: 'Opciones de la tarjeta',
                         onTap: () async {
                           final box = bc.findRenderObject() as RenderBox;
-                          final v = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height)), const [
-                            MenuOpt('up', 'Subir', icon: Ic.arrowUp),
-                            MenuOpt('down', 'Bajar', icon: Ic.arrowDownUp),
-                            MenuOpt('hide', 'Ocultar', icon: Ic.eye, divider: true),
+                          final v = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height)), [
+                            for (final e in widget.extra) e.$1,
+                            MenuOpt('up', 'Subir', icon: Ic.arrowUp, divider: widget.extra.isNotEmpty),
+                            const MenuOpt('down', 'Bajar', icon: Ic.arrowDown),
+                            const MenuOpt('hide', 'Ocultar', icon: Ic.eyeOff, divider: true),
                           ]);
+                          for (final e in widget.extra) {
+                            if (v == e.$1.value) e.$2();
+                          }
                           if (v == 'up') _moveTile(s, widget.id, -1);
                           if (v == 'down') _moveTile(s, widget.id, 1);
                           if (v == 'hide') setHomeHidden(s, widget.id, true);
@@ -381,13 +439,8 @@ class _TileEmpty extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: Sp.md),
     child: Column(
       children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: sqBox(color: C.s4, r: R.md, border: C.lineSoft),
-          child: Icon(icon, size: 18, color: C.muted),
-        ),
-        const SizedBox(height: Sp.md),
+        EmptyArt(icon: icon, size: 110),
+        const SizedBox(height: Sp.sm),
         Text(
           text,
           textAlign: TextAlign.center,
@@ -631,8 +684,8 @@ class _HabitRow extends StatelessWidget {
     final streak = h.currentStreak(today);
     final doneToday = h.doneOn(today);
     final count = h.countOn(today);
-    return SizedBox(
-      height: 40,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 40),
       child: Row(
         children: [
           Glyph(h.emoji, size: 15, color: c),
@@ -861,8 +914,8 @@ class _WeekTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Sp.lg),
-          SizedBox(
-            height: 100,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 100),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -870,6 +923,7 @@ class _WeekTile extends StatelessWidget {
                   if (i > 0) const SizedBox(width: 8),
                   Expanded(
                     child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         if (counts[days[i]]! > 0)
@@ -885,7 +939,7 @@ class _WeekTile extends StatelessWidget {
                           builder: (_, v, _) => Container(
                             height: max(3, 62 * v),
                             decoration: BoxDecoration(
-                              color: days[i] == today ? C.text2 : (days[i].isAfter(today) ? const Color(0x0AFFFFFF) : const Color(0x29FFFFFF)),
+                              color: days[i] == today ? C.green : (days[i].isAfter(today) ? const Color(0x0AFFFFFF) : C.green.withValues(alpha: .32)),
                               borderRadius: BorderRadius.circular(4),
                             ),
                           ),
