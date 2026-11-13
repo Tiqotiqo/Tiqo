@@ -770,7 +770,7 @@ class _WinBtnState extends State<_WinBtn> {
         decoration: BoxDecoration(
           color: _h
               ? (widget.danger
-                    ? const Color(0xFFED756E)
+                    ? const Color(0xFFFF5A4E)
                     : Colors.white.withValues(alpha: .1))
               : Colors.transparent,
           borderRadius: BorderRadius.circular(9),
@@ -793,8 +793,9 @@ class DragArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!isWindowsDesktop) return child;
-    return Listener(
-      behavior: HitTestBehavior.translucent,
+    return Stack(children: [
+      Positioned.fill(child: Listener(
+      behavior: HitTestBehavior.opaque,
       onPointerDown: (e) {
         if (e.buttons != kPrimaryMouseButton) return;
         final now = DateTime.now();
@@ -806,8 +807,9 @@ class DragArea extends StatelessWidget {
         _last = now;
         startWindowDrag();
       },
-      child: child,
-    );
+      )),
+      child,
+    ]);
   }
 }
 
