@@ -155,7 +155,7 @@ class Subject {
   Subject(
       {required this.id,
       required this.name,
-      this.color = 0xFF70A6F5,
+      this.color = 0xFF3D8BFF,
       this.emoji = '',
       this.icon = 'book',
       this.teacher = '',
@@ -253,7 +253,7 @@ class Subject {
   factory Subject.fromJson(Map m) => Subject(
         id: m['id'],
         name: m['name'],
-        color: upColor(m['color'] ?? 0xFF70A6F5),
+        color: upColor(m['color'] ?? 0xFF3D8BFF),
         emoji: m['emoji'] ?? '',
         icon: m['icon'] ?? 'book',
         teacher: m['teacher'] ?? '',
@@ -493,7 +493,7 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     notifyListeners();
   }
 
-  Subject newSubject(String name, {int color = 0xFF70A6F5, String emoji = '', String icon = 'book'}) {
+  Subject newSubject(String name, {int color = 0xFF3D8BFF, String emoji = '', String icon = 'book'}) {
     final s = Subject(id: _uuid.v4(), name: name, color: color, emoji: emoji, icon: icon);
     subjects[s.id] = s;
     saveSubject(s);

@@ -1,7 +1,7 @@
 part of '../app_state.dart';
 
 extension Organize on AppState {
-  TaskList addList(String name, {int color = 0xFF70A6F5, String emoji = '', String? folder, String view = 'list'}) {
+  TaskList addList(String name, {int color = 0xFF3D8BFF, String emoji = '', String? folder, String view = 'list'}) {
     var m = 0.0;
     for (final l in lists.values) {
       if (l.order >= m) m = l.order + 1;

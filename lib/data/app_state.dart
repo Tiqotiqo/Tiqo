@@ -171,11 +171,11 @@ class AppState extends ChangeNotifier {
 
   void _seed() {
     final now = DateTime.now();
-    final personal = TaskList(id: newId(), name: 'Personal', color: 0xFF70A6F5, emoji: 'house', order: 0);
+    final personal = TaskList(id: newId(), name: 'Personal', color: 0xFF3D8BFF, emoji: 'house', order: 0);
     final work = TaskList(
       id: newId(),
       name: 'Trabajo',
-      color: 0xFFED756E,
+      color: 0xFFFF5A4E,
       emoji: 'briefcase',
       order: 1,
       sections: [Section(id: newId(), name: 'Por hacer'), Section(id: newId(), name: 'En curso'), Section(id: newId(), name: 'Revisión')],
@@ -202,7 +202,7 @@ class AppState extends ChangeNotifier {
       tasks[t.id] = t;
       _put(_tasksBox, t.id, t.toJson());
     }
-    final h = Habit(id: newId(), name: 'Beber agua', emoji: 'drop', color: 0xFF70A6F5, goal: 8, unit: 'vasos', createdAt: now);
+    final h = Habit(id: newId(), name: 'Beber agua', emoji: 'drop', color: 0xFF3D8BFF, goal: 8, unit: 'vasos', createdAt: now);
     habits[h.id] = h;
     _put(_habitsBox, h.id, h.toJson());
     _settings.put('seeded', true);
