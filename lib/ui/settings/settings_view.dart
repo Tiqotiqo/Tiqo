@@ -671,11 +671,7 @@ class _Switch extends StatelessWidget {
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) => Transform.scale(
-        scale: .82,
-        alignment: Alignment.centerLeft,
-        child: Switch(value: value, onChanged: onChanged, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
-      );
+  Widget build(BuildContext context) => Toggle(value, onChanged);
 }
 
 class _Slide extends StatelessWidget {
