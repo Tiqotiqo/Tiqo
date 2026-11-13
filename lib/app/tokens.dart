@@ -26,23 +26,35 @@ abstract final class C {
 
   static const primary = Color(0xFFE1DFE0); // botón principal de la 08
   static const onPrimary = Color(0xFF161616);
-  static const amber = Color(0xFFEBBD57);
+  static const amber = Color(0xFFFFCF33);
 
-  static const green = Color(0xFF62C37A); // hecho
-  static const blue = Color(0xFF70A6F5); // info
-  static const red = Color(0xFFED756E); // vencido, borrar
-  static const slate = Color(0xFFA0ACBE);
-  static const rose = Color(0xFFE68AAF);
-  static const teal = Color(0xFF49C7C0);
-  static const sand = Color(0xFFF1944F);
+  static const green = Color(0xFF30D158); // hecho
+  static const blue = Color(0xFF3D8BFF); // info
+  static const red = Color(0xFFFF5A4E); // vencido, borrar
+  static const slate = Color(0xFF98A2B3);
+  static const rose = Color(0xFFFF5E8E);
+  static const teal = Color(0xFF2ED3C6);
+  static const sand = Color(0xFFFF9F0A);
 
-  static const palette = [0xFF70A6F5, 0xFFA0ACBE, 0xFFE68AAF, 0xFFED756E, 0xFFF1944F, 0xFFEBBD57, 0xFF62C37A, 0xFF49C7C0, 0xFFA3A3A3];
+  static const palette = [0xFF3D8BFF, 0xFF98A2B3, 0xFFFF5E8E, 0xFFFF5A4E, 0xFFFF9F0A, 0xFFFFCF33, 0xFF30D158, 0xFF2ED3C6, 0xFFA3A3A3];
 }
 
 const _oldColors = {
-  0xFF9DB1F2: 0xFF70A6F5, 0xFF9FCB9A: 0xFF62C37A, 0xFFEE9A8E: 0xFFED756E, 0xFFE3C07A: 0xFFEBBD57,
-  0xFFB0B6C6: 0xFFA0ACBE, 0xFFDDA6BA: 0xFFE68AAF, 0xFF8FCBBE: 0xFF49C7C0, 0xFFE3AE84: 0xFFF1944F,
-  0xFFC4B5E8: 0xFFAA95E8, 0xFFC6D58E: 0xFFA9CD63, 0xFF8EC5E8: 0xFF5DBEE9, 0xFFE8A0C8: 0xFFE17CC2,
+  0xFF9DB1F2: 0xFF3D8BFF, 0xFF9FCB9A: 0xFF30D158, 0xFFEE9A8E: 0xFFFF5A4E, 0xFFE3C07A: 0xFFFFCF33,
+  0xFFB0B6C6: 0xFF98A2B3, 0xFFDDA6BA: 0xFFFF5E8E, 0xFF8FCBBE: 0xFF2ED3C6, 0xFFE3AE84: 0xFFFF9F0A,
+  0xFFC4B5E8: 0xFFA48BFF, 0xFFC6D58E: 0xFFA3E635, 0xFF8EC5E8: 0xFF38BDF8, 0xFFE8A0C8: 0xFFF472D0,
+  0xFFEBBD57: 0xFFFFCF33,
+  0xFF62C37A: 0xFF30D158,
+  0xFF70A6F5: 0xFF3D8BFF,
+  0xFFED756E: 0xFFFF5A4E,
+  0xFFE68AAF: 0xFFFF5E8E,
+  0xFF49C7C0: 0xFF2ED3C6,
+  0xFFF1944F: 0xFFFF9F0A,
+  0xFFA0ACBE: 0xFF98A2B3,
+  0xFFAA95E8: 0xFFA48BFF,
+  0xFFA9CD63: 0xFFA3E635,
+  0xFF5DBEE9: 0xFF38BDF8,
+  0xFFE17CC2: 0xFFF472D0,
 };
 
 int upColor(int v) => _oldColors[v] ?? v;
