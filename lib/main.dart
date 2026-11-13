@@ -30,6 +30,9 @@ import 'ui/canvas/canvas_view.dart' show CanvasNav;
 import 'ui/board/board_view.dart' show BoardNav;
 import 'ui/canvas/draw_board.dart';
 import 'ui/lock.dart';
+import 'ui/kit.dart' show TapOrigin;
+import 'ui/calendar/calendar_view.dart' show CalendarView, CalMode;
+import 'ui/home/home_view.dart' show HomeView;
 import 'ui/focus/focus_view.dart';
 
 Future<void> main([List<String> args = const []]) async {
@@ -42,6 +45,9 @@ Future<void> main([List<String> args = const []]) async {
   if (kDebugMode && args.contains('--demo')) seedDemo(state);
   await Vault.instance.load();
   for (final a in args) {
+    TapOrigin.init();
+    if (a.startsWith('--calmode=') && kDebugMode) CalendarView.debugMode = CalMode.values.byName(a.substring(10));
+    if (a.startsWith('--scroll=') && kDebugMode) HomeView.debugScroll = double.tryParse(a.substring(9)) ?? 0;
     if (a.startsWith('--dest=')) {
       final d = Dest.values.where((x) => x.name == a.substring(7)).firstOrNull;
       if (d != null) Nav.instance.go(d);
