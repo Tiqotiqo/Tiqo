@@ -346,6 +346,7 @@ class _TaskTileState extends State<TaskTile> {
         ? body
         : Nav.instance.wide
             ? _HoverActions(
+                inset: widget.card ? 8 : 2,
                 actions: [
                   (Ic.timer, 'Empezar Focus', () {
                     FocusController.instance.setTask(t.id);
@@ -494,8 +495,9 @@ class _SwipeBg extends StatelessWidget {
 }
 
 class _HoverActions extends StatefulWidget {
-  const _HoverActions({required this.child, required this.actions});
+  const _HoverActions({required this.child, required this.actions, this.inset = 0});
   final Widget child;
+  final double inset;
   final List<(IconData, String, VoidCallback)> actions;
   @override
   State<_HoverActions> createState() => _HoverActionsState();
@@ -513,7 +515,7 @@ class _HoverActionsState extends State<_HoverActions> {
         Positioned(
           right: 8,
           top: 0,
-          bottom: 0,
+          bottom: widget.inset,
           child: IgnorePointer(
             ignoring: !_h,
             child: AnimatedOpacity(
@@ -549,6 +551,6 @@ class _ListPill extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 12, color: color),
         const SizedBox(width: 4),
-        Text(name, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: C.muted)),
+        Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted))),
       ]);
 }
