@@ -424,7 +424,7 @@ const _markRamp = ':-=+*#%@';
 const _scramble = r'!?$&<>/\{}[]01';
 
 class AsciiMark extends StatefulWidget {
-  const AsciiMark({super.key, this.text = 'TIQO', this.height = 96, this.colors = const [Color(0xFFECECEC), Color(0xFFEBBD57), Color(0xFFECECEC), Color(0xFF70A6F5)], this.bg = const Color(0xFF1B1B1B)});
+  const AsciiMark({super.key, this.text = 'TIQO', this.height = 96, this.colors = const [Color(0xFFECECEC), Color(0xFFFFCF33), Color(0xFFECECEC), Color(0xFF3D8BFF)], this.bg = const Color(0xFF1B1B1B)});
   final String text;
   final double height;
   final List<Color> colors;
