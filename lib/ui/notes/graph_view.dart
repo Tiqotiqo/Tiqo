@@ -30,14 +30,14 @@ abstract final class _G {
   static const faint = C.faint;
 }
 
-const _groupColors = [0xFF70A6F5, 0xFFA0ACBE, 0xFFE68AAF, 0xFFED756E, 0xFFF1944F, 0xFFEBBD57, 0xFF62C37A, 0xFF49C7C0];
+const _groupColors = [0xFF3D8BFF, 0xFF98A2B3, 0xFFFF5E8E, 0xFFFF5A4E, 0xFFFF9F0A, 0xFFFFCF33, 0xFF30D158, 0xFF2ED3C6];
 const _palette = [
   ..._groupColors,
   0xFFA3A3A3, //
   0xFFFFFFFF, 0xFFD4D4D4, 0xFFA3A3A3, 0xFF6F6F6F, 0xFF333333, 0xFF1E2230, 0xFF1B1B1B, 0xFF000000,
 ];
 
-int coverColor(Note n) => coverGradients[n.cover.abs() % coverGradients.length][0].toARGB32();
+int coverColor(Note n) => coverColors(n.cover.abs()).first.toARGB32();
 
 class NoteGraph extends StatefulWidget {
   const NoteGraph({super.key});
