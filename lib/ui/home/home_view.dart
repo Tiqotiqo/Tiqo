@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -21,6 +22,7 @@ import '../common.dart';
 import '../focus/focus_view.dart';
 import '../tasks/quick_add.dart';
 import '../ascii/ascii_field.dart';
+import '../empty.dart';
 import '../kit.dart';
 import '../search/command_palette.dart';
 import '../tasks/task_detail.dart';
@@ -69,9 +71,76 @@ Future<Uint8List?> _pickImage(BuildContext context, int maxW) async {
 
 Future<ui.Image?>? _defaultBanner;
 
+String bannerMode(AppState s) => s.setting<String>('bannerMode', s.setting('bannerAscii', true) ? 'both' : 'image');
+
+double bannerHeight(AppState s) => s.setting<double>('bannerHeight', 136.0).clamp(72.0, 280.0);
+
+Future<void> editBanner(BuildContext context) => showSqDialog<void>(
+      context,
+      width: 440,
+      builder: (ctx) => Consumer2<AppState, Vault>(builder: (ctx, s, v, _) {
+        final mode = bannerMode(s);
+        final has = v.blob('banner') != null;
+        return Padding(
+          padding: const EdgeInsets.all(Sp.xl),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Portada', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
+            const SizedBox(height: Sp.lg),
+            ClipRRect(borderRadius: BorderRadius.circular(R.md), child: const SizedBox(height: 96, child: _Banner(height: 96))),
+            const SizedBox(height: Sp.lg),
+            SegTabs<String>(
+              items: const [('image', 'Imagen', Ic.imagePlus), ('ascii', 'ASCII', Ic.hash), ('both', 'Las dos', Ic.layers)],
+              value: mode,
+              onChanged: (m) => s.setSetting('bannerMode', m),
+            ),
+            const SizedBox(height: Sp.sm),
+            Text(
+              switch (mode) {
+                'image' => 'La imagen tal cual.',
+                'ascii' => 'Solo caracteres que respiran y se mueven con el ratón.',
+                _ => 'Tu imagen dibujada con caracteres vivos.',
+              },
+              style: const TextStyle(fontSize: Fs.xs, color: C.faint),
+            ),
+            const SizedBox(height: Sp.lg),
+            Row(children: [
+              Expanded(
+                child: Btn(has ? 'Cambiar imagen' : 'Elegir imagen', icon: Ic.imagePlus, onTap: () async {
+                  final b = await _pickImage(ctx, 2000);
+                  if (b != null) Vault.instance.setBlob('banner', base64Encode(b));
+                }),
+              ),
+              if (has) ...[
+                const SizedBox(width: Sp.sm),
+                Btn('Original', icon: Ic.rotateCcw, onTap: () => Vault.instance.setBlob('banner', null)),
+              ],
+            ]),
+            const SizedBox(height: Sp.lg),
+            _Slide(
+              label: 'Alto',
+              value: bannerHeight(s),
+              min: 72,
+              max: 280,
+              text: '${bannerHeight(s).round()} px',
+              onChanged: (x) => s.setSetting('bannerHeight', x.roundToDouble()),
+            ),
+            const SizedBox(height: Sp.sm),
+            Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
+              _Choice('Saludo y fecha', s.setting('heroGreeting', true), () => s.setSetting('heroGreeting', !s.setting('heroGreeting', true))),
+              _Choice('Hora', s.setting('heroClock', true), () => s.setSetting('heroClock', !s.setting('heroClock', true))),
+            ]),
+            const SizedBox(height: Sp.xl),
+            Align(alignment: Alignment.centerRight, child: Btn('Listo', primary: true, onTap: () => Navigator.pop(ctx))),
+          ]),
+        );
+      }),
+    );
+
 class HomeView extends StatefulWidget {
   const HomeView({super.key, this.onMenu});
   final VoidCallback? onMenu;
+
+  static double debugScroll = 0;
 
   @override
   State<HomeView> createState() => _HomeViewState();
@@ -79,6 +148,13 @@ class HomeView extends StatefulWidget {
 
 class _HomeViewState extends State<HomeView> {
   DateTime _day = dateOnly(DateTime.now());
+  late final _scroll = ScrollController(initialScrollOffset: HomeView.debugScroll);
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -88,6 +164,7 @@ class _HomeViewState extends State<HomeView> {
       builder: (context, c) {
         final wide = c.maxWidth > 720;
         return SingleChildScrollView(
+          controller: _scroll,
           padding: EdgeInsets.fromLTRB(wide ? 32 : 14, 22, wide ? 32 : 14, 48),
           child: Center(
             child: ConstrainedBox(
@@ -251,8 +328,7 @@ class _Options extends StatelessWidget {
       offset: const Offset(0, 40),
       onSelected: (k) async {
         if (k == 'cover') {
-          final b = await _pickImage(context, 2000);
-          if (b != null) Vault.instance.setBlob('banner', base64Encode(b));
+          editBanner(context);
         } else if (k == 'dark') {
           Wallpaper.instance.toggleDark();
         } else if (k == 'newCard') {
@@ -261,6 +337,8 @@ class _Options extends StatelessWidget {
           renameCards(context);
         } else if (k == 'coverReset') {
           Vault.instance.setBlob('banner', null);
+        } else if (k == 'heroGreeting' || k == 'heroClock') {
+          s.setSetting(k, !s.setting(k, true));
         } else if (k == 'bannerAscii') {
           s.setSetting('bannerAscii', !s.setting('bannerAscii', true));
         } else if (homeTiles.containsKey(k)) {
@@ -312,7 +390,7 @@ class _Options extends StatelessWidget {
               Icon(Ic.imagePlus, size: 15, color: _muted),
               SizedBox(width: 10),
               Text(
-                'Cambiar portada',
+                'Portada…',
                 style: TextStyle(
                   fontSize: Fs.md,
                   fontWeight: FontWeight.w500,
@@ -322,35 +400,6 @@ class _Options extends StatelessWidget {
             ],
           ),
         ),
-        PopupMenuItem(
-          value: 'bannerAscii',
-          height: 38,
-          child: Row(children: [
-            const Icon(Ic.hash, size: 15, color: _muted),
-            const SizedBox(width: 10),
-            const Expanded(child: Text('Portada en ASCII', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: kText))),
-            Icon(s.setting('bannerAscii', true) ? IcF.circleCheck : Ic.circleDashed, size: 15, color: s.setting('bannerAscii', true) ? kText : _faint),
-          ]),
-        ),
-        if (Vault.instance.blob('banner') != null)
-          const PopupMenuItem(
-            value: 'coverReset',
-            height: 38,
-            child: Row(
-              children: [
-                Icon(Ic.rotateCcw, size: 15, color: _muted),
-                SizedBox(width: 10),
-                Text(
-                  'Portada original',
-                  style: TextStyle(
-                    fontSize: Fs.md,
-                    fontWeight: FontWeight.w500,
-                    color: kText,
-                  ),
-                ),
-              ],
-            ),
-          ),
       ],
       child: Container(
         width: 32,
@@ -374,7 +423,6 @@ class _Banner extends StatefulWidget {
 }
 
 class _BannerState extends State<_Banner> {
-  bool _h = false;
   String? _src;
   Uint8List? _bytes;
   ui.Image? _decoded;
@@ -382,7 +430,8 @@ class _BannerState extends State<_Banner> {
   @override
   Widget build(BuildContext context) {
     final src = context.watch<Vault>().blob('banner');
-    final ascii = context.select<AppState, bool>((s) => s.setting('bannerAscii', true));
+    final mode = context.select<AppState, String>(bannerMode);
+    final ascii = mode != 'image';
     if (src != _src) {
       _src = src;
       _bytes = src == null ? null : base64Decode(src);
@@ -398,9 +447,8 @@ class _BannerState extends State<_Banner> {
     return LayoutBuilder(
       builder: (context, c) {
         final h = widget.height ?? (c.maxWidth * .26).clamp(150.0, 250.0);
-        return MouseRegion(
-          onEnter: (_) => setState(() => _h = true),
-          onExit: (_) => setState(() => _h = false),
+        return GestureDetector(
+          onSecondaryTap: widget.height == 96 ? null : () => editBanner(context),
           child: SizedBox(
             height: h,
             child: ClipRRect(
@@ -409,7 +457,9 @@ class _BannerState extends State<_Banner> {
                 fit: StackFit.expand,
                 children: [
                   const ColoredBox(color: C.s2),
-                  if (ascii && _bytes != null && _decoded != null)
+                  if (mode == 'ascii')
+                    AsciiField(tint: const Color(0xFFD9D6CF), cell: 11, ink: .7, stars: true)
+                  else if (ascii && _bytes != null && _decoded != null)
                     AsciiField(image: _decoded, cell: 11, backdrop: .62, ink: .55, stars: false)
                   else if (_bytes != null)
                     Image.memory(
@@ -432,57 +482,6 @@ class _BannerState extends State<_Banner> {
                         borderRadius: BorderRadius.circular(R.lg),
                         border: Border.all(
                           color: Colors.white.withValues(alpha: .07),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 12,
-                    top: 12,
-                    child: AnimatedOpacity(
-                      opacity: _h ? 1 : 0,
-                      duration: const Duration(milliseconds: 160),
-                      child: IgnorePointer(
-                        ignoring: !_h,
-                        child: GestureDetector(
-                          onTap: () async {
-                            final b = await _pickImage(context, 2000);
-                            if (b != null) {
-                              Vault.instance.setBlob('banner', base64Encode(b));
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: .6),
-                              borderRadius: BorderRadius.circular(R.sm),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: .12),
-                              ),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Ic.imagePlus,
-                                  size: 14,
-                                  color: Colors.white,
-                                ),
-                                SizedBox(width: 7),
-                                Text(
-                                  'Cambiar portada',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: Fs.sm,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
                         ),
                       ),
                     ),
@@ -512,15 +511,6 @@ class _CardsState extends State<_Cards> {
     final c = l.removeAt(from);
     l.insert(to.clamp(0, l.length), c);
     Vault.instance.saveHomeCards(l);
-  }
-
-  double _estimate(Map<String, dynamic> c, double w) {
-    var h = 50.0;
-    if (c['img'] != null) h += (c['imgH'] as num? ?? 108).toDouble() + 4;
-    final body = (c['body'] as String? ?? '').trim();
-    if (body.isNotEmpty) h += min(4, (body.length * 6.6 / max(60, w - 28)).ceil() + '\n'.allMatches(body).length) * 18 + 6;
-    if (c['link'] != null) h += 30;
-    return h;
   }
 
   Widget _item(List<Map<String, dynamic>> cards, int i, double w) => DragTarget<int>(
@@ -561,64 +551,13 @@ class _CardsState extends State<_Cards> {
   @override
   Widget build(BuildContext context) {
     final cards = context.watch<Vault>().homeCards;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _SectionHead(
-          tabs: [context.watch<AppState>().setting('homeCardsTitle', 'Tarjetas')],
-          onTab: (_) => renameCards(context),
-          trailing: cards.isEmpty ? null : _TextBtn(icon: Ic.plus, label: 'Nueva', onTap: () => _editCard(context, null)),
-        ),
-        const SizedBox(height: 12),
-        if (cards.isEmpty)
-          _EmptyCards(onTap: () => _editCard(context, null))
-        else
-          LayoutBuilder(builder: (context, c) {
-            final cols = c.maxWidth > 640 ? 3 : (c.maxWidth > 380 ? 2 : 1);
-            const gap = 12.0;
-            final w = (c.maxWidth - gap * (cols - 1)) / cols;
-            final hs = [for (final c in cards) _estimate(c, w) + gap];
-            List<List<int>>? pack(double limit) {
-              final out = <List<int>>[[]];
-              var used = 0.0;
-              for (var i = 0; i < hs.length; i++) {
-                if (used + hs[i] > limit + .5 && out.last.isNotEmpty) {
-                  out.add([]);
-                  used = 0;
-                }
-                out.last.add(i);
-                used += hs[i];
-              }
-              return out.length <= cols ? out : null;
-            }
-
-            var lo = hs.reduce(max), hi = hs.fold<double>(0, (a, b) => a + b);
-            for (var it = 0; it < 30 && hi - lo > 1; it++) {
-              final mid = (lo + hi) / 2;
-              if (pack(mid) != null) {
-                hi = mid;
-              } else {
-                lo = mid;
-              }
-            }
-            final colItems = pack(hi) ?? [List.generate(cards.length, (i) => i)];
-            while (colItems.length < cols) {
-              colItems.add([]);
-            }
-            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (var k = 0; k < cols; k++) ...[
-                if (k > 0) const SizedBox(width: gap),
-                SizedBox(
-                  width: w,
-                  child: Column(children: [
-                    for (final i in colItems[k]) Padding(padding: const EdgeInsets.only(bottom: gap), child: _item(cards, i, w)),
-                  ]),
-                ),
-              ],
-            ]);
-          }),
-      ],
-    );
+    if (cards.isEmpty) return _EmptyCards(onTap: () => _editCard(context, null));
+    return LayoutBuilder(builder: (context, c) {
+      final cols = c.maxWidth > 640 ? 3 : (c.maxWidth > 380 ? 2 : 1);
+      const gap = 12.0;
+      final w = (c.maxWidth - gap * (cols - 1)) / cols;
+      return Masonry(cols: cols, gap: gap, children: [for (var i = 0; i < cards.length; i++) _item(cards, i, w)]);
+    });
   }
 }
 
@@ -1147,6 +1086,25 @@ class _CalendarState extends State<_Calendar> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.monthOnly)
+          SizedBox(
+            height: 28,
+            child: Row(children: [
+              Text(title, style: const TextStyle(color: kText, fontSize: Fs.sm, fontWeight: FontWeight.w600)),
+              const Spacer(),
+              _Mini(Ic.chevronLeft, () => shift(-1)),
+              _Mini(Ic.chevronRight, () => shift(1)),
+              const SizedBox(width: 4),
+              _TextBtn(
+                label: 'Hoy',
+                onTap: () {
+                  setState(() => _anchor = today);
+                  widget.onDay(today);
+                },
+              ),
+            ]),
+          )
+        else
         _SectionHead(
           tabs: const ['Agenda', 'Mes'],
           selected: month ? 1 : 0,
