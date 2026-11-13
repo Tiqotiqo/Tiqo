@@ -11,7 +11,7 @@ void seedDemo(AppState s) {
     final at = DateTime(day.year, day.month, day.day, 9 + (i * 5) % 11, (i * 17) % 60);
     s.addTask(Task(id: newId(), title: done[i % done.length], status: TaskStatus.done, completedAt: at, due: at, createdAt: addDays(at, -1), updatedAt: at));
   }
-  for (final (name, glyph, color, every) in [('Leer 20 minutos', 'book', 0xFF70A6F5, 1), ('Ejercicio', 'barbell', 0xFFED756E, 2), ('Meditar', 'leaf', 0xFF62C37A, 1)]) {
+  for (final (name, glyph, color, every) in [('Leer 20 minutos', 'book', 0xFF3D8BFF, 1), ('Ejercicio', 'barbell', 0xFFFF5A4E, 2), ('Meditar', 'leaf', 0xFF30D158, 1)]) {
     final log = <String, int>{
       for (var i = 1; i < 60; i++)
         if ((i * 7 + name.length) % 10 < (every == 1 ? 7 : 5)) dayKey(addDays(today, -i)): 1,
@@ -22,7 +22,7 @@ void seedDemo(AppState s) {
     id: newId(),
     name: 'Sin azúcar',
     emoji: 'apple',
-    color: 0xFFE68AAF,
+    color: 0xFFFF5E8E,
     quit: true,
     why: 'Quiero dormir mejor y no tener bajones por la tarde',
     area: 'Salud',
@@ -33,13 +33,13 @@ void seedDemo(AppState s) {
     order: 2,
   ));
   for (final (t, d, e, c, y) in [
-    ('Viaje a Lisboa', 12, 'plane', 0xFF70A6F5, false),
-    ('Cumpleaños de Ana', 47, 'cake', 0xFFED756E, true),
-    ('Entrega del proyecto', 3, 'flag', 0xFFEBBD57, false),
+    ('Viaje a Lisboa', 12, 'plane', 0xFF3D8BFF, false),
+    ('Cumpleaños de Ana', 47, 'cake', 0xFFFF5A4E, true),
+    ('Entrega del proyecto', 3, 'flag', 0xFFFFCF33, false),
   ]) {
     s.saveCountdown(Countdown(id: newId(), title: t, date: addDays(today, d), emoji: e, color: c, yearly: y));
   }
-  final l = s.addList('Rediseño web', color: 0xFF70A6F5, emoji: 'code', folder: 'Proyectos');
+  final l = s.addList('Rediseño web', color: 0xFF3D8BFF, emoji: 'code', folder: 'Proyectos');
   final sections = [Section(id: newId(), name: 'Por hacer'), Section(id: newId(), name: 'En curso'), Section(id: newId(), name: 'Revisión')];
   s.updateList(l, (x) {
     x.sections.addAll(sections);
@@ -89,7 +89,7 @@ void seedDemo(AppState s) {
 
 void seedDemoProject(AppState s) {
   if (s.lists.values.any((l) => l.name == 'Lanzamiento de la app')) return;
-  final l = s.addList('Lanzamiento de la app', color: 0xFFAA95E8, emoji: 'rocket', folder: 'Proyectos');
+  final l = s.addList('Lanzamiento de la app', color: 0xFFA48BFF, emoji: 'rocket', folder: 'Proyectos');
   final phases = [Section(id: newId(), name: 'Diseño'), Section(id: newId(), name: 'Desarrollo'), Section(id: newId(), name: 'Lanzamiento')];
   s.updateList(l, (x) {
     x.sections.addAll(phases);
@@ -193,10 +193,10 @@ void seedDemoStudy(Vault v) {
   if (v.subjects.isNotEmpty) return;
   final now = DateTime.now();
   final rows = [
-    ('Física', 'physics', 0xFF70A6F5, 'Prof. Ruiz', 'Aula 2.1', 1, ['Cinemática', 'Dinámica', 'Trabajo y energía', 'Ondas', 'Óptica'], ('Parcial 1', 'Parcial', 6, 40.0)),
-    ('Historia', 'history', 0xFFEBBD57, 'Prof. Martín', 'Aula 1.4', 2, ['Edad Media', 'Renacimiento', 'Revoluciones', 'Siglo XX'], ('Examen tema 3', 'Examen', 12, 30.0)),
-    ('Inglés', 'lang', 0xFF62C37A, 'Ms. Taylor', 'Laboratorio', 3, ['Present perfect', 'Conditionals', 'Reported speech'], ('Oral', 'Oral', 3, 20.0)),
-    ('Programación', 'code', 0xFFA0ACBE, 'Prof. Gil', 'Aula 3.2', 4, ['Variables', 'Bucles', 'Funciones', 'Clases', 'Recursión', 'Árboles'], ('Práctica final', 'Práctica', 25, 50.0)),
+    ('Física', 'physics', 0xFF3D8BFF, 'Prof. Ruiz', 'Aula 2.1', 1, ['Cinemática', 'Dinámica', 'Trabajo y energía', 'Ondas', 'Óptica'], ('Parcial 1', 'Parcial', 6, 40.0)),
+    ('Historia', 'history', 0xFFFFCF33, 'Prof. Martín', 'Aula 1.4', 2, ['Edad Media', 'Renacimiento', 'Revoluciones', 'Siglo XX'], ('Examen tema 3', 'Examen', 12, 30.0)),
+    ('Inglés', 'lang', 0xFF30D158, 'Ms. Taylor', 'Laboratorio', 3, ['Present perfect', 'Conditionals', 'Reported speech'], ('Oral', 'Oral', 3, 20.0)),
+    ('Programación', 'code', 0xFF98A2B3, 'Prof. Gil', 'Aula 3.2', 4, ['Variables', 'Bucles', 'Funciones', 'Clases', 'Recursión', 'Árboles'], ('Práctica final', 'Práctica', 25, 50.0)),
   ];
   var k = 0;
   for (final r in rows) {
