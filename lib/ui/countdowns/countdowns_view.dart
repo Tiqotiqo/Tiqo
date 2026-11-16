@@ -34,7 +34,7 @@ class CountdownsView extends StatelessWidget {
             ? EmptyHero(
                 icon: Ic.hourglass,
                 title: 'Cuenta los días',
-                body: 'Cumpleaños, viajes, exámenes, aniversarios… o los días que llevas desde algo. Las fechas que importan, siempre a la vista.',
+                body: 'Las fechas que importan, siempre a la vista.',
                 action: 'Nueva cuenta atrás',
                 onAction: () => _edit(context, null),
                 examples: [
@@ -44,7 +44,7 @@ class CountdownsView extends StatelessWidget {
               )
             : GridView.builder(
                 padding: EdgeInsets.fromLTRB(wide ? Sp.xl + 2 : Sp.md, Sp.xs, wide ? Sp.xl + 2 : Sp.md, 120),
-                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisSpacing: Sp.md, crossAxisSpacing: Sp.md, childAspectRatio: 1.15, mainAxisExtent: wide ? null : 184),
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisSpacing: Sp.md, crossAxisSpacing: Sp.md, childAspectRatio: 1.15, mainAxisExtent: (wide ? 210 : 184) * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.4)),
                 itemCount: items.length + 1,
                 itemBuilder: (_, i) => i == 0
                     ? NewTile(label: 'Nueva', onTap: () => _edit(context, null))
