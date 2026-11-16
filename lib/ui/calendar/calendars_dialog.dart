@@ -13,10 +13,11 @@ import '../../data/models.dart';
 import '../../logic/calendars.dart';
 import '../../logic/ics.dart';
 import '../common.dart';
+import '../kit.dart';
 
 const calColors = C.palette;
 
-Future<void> showCalendars(BuildContext context) => showDialog(context: context, builder: (_) => const _CalendarsDialog());
+Future<void> showCalendars(BuildContext context) => showSqDialog(context, width: 520, builder: (_) => const _CalendarsDialog());
 
 class _CalendarsDialog extends StatefulWidget {
   const _CalendarsDialog();
@@ -80,73 +81,131 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
     await FilePicker.platform.saveFile(fileName: 'tiqo.ics', bytes: utf8.encode(text));
   }
 
+  int _tab = 0;
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final fmt = DateFormat('d MMM, HH:mm', 'es');
-    return AlertDialog(
-      title: const Text('Calendarios'),
-      content: SizedBox(
-        width: 520,
-        child: SingleChildScrollView(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            for (final c in s.sources.values)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: PopupMenuButton<int>(
-                  tooltip: 'Color',
-                  onSelected: (v) => s.saveSource(c..color = v),
-                  itemBuilder: (_) => [for (final v in calColors) PopupMenuItem(value: v, child: CircleAvatar(backgroundColor: Color(v), radius: 8))],
-                  child: CircleAvatar(backgroundColor: Color(c.color), radius: 8),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.lg, Sp.lg, Sp.lg),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          const Icon(Ic.calendar, size: 18, color: C.red),
+          const SizedBox(width: Sp.sm),
+          const Expanded(child: Text('Calendarios', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text))),
+          IconBtn(Ic.x, tip: 'Cerrar', onTap: () => Navigator.pop(context)),
+        ]),
+        const SizedBox(height: Sp.md),
+        if (s.sources.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(Sp.md),
+            decoration: sqBox(color: C.s3, r: R.md, border: C.lineSoft),
+            child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Ic.info, size: 15, color: C.blue),
+              SizedBox(width: Sp.sm),
+              Expanded(
+                child: Text(
+                  'Pega la dirección .ics privada de Google Calendar, Outlook o iCloud para ver sus eventos aquí. En Google: Configuración del calendario › Dirección secreta en formato iCal.',
+                  style: TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.45),
                 ),
-                title: Text(c.name),
-                subtitle: Text(
-                  '${s.events.values.where((e) => e.calendar == c.id).length} eventos'
-                  '${c.synced == null ? '' : ' · ${fmt.format(c.synced!)}'}${c.url.isEmpty ? ' · archivo' : ''}',
-                ),
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Switch(value: c.visible, onChanged: (v) => s.saveSource(c..visible = v)),
-                  if (c.url.isNotEmpty)
-                    IconButton(
-                      tooltip: 'Sincronizar',
-                      icon: const Icon(Ic.refreshCw, size: 18),
-                      onPressed: () async {
+              ),
+            ]),
+          )
+        else
+          Container(
+            decoration: sqBox(color: C.s3, r: R.md, border: C.lineSoft),
+            child: Column(children: [
+              for (final (i, c) in s.sources.values.indexed) ...[
+                if (i > 0) const Divider(height: 1, thickness: 1, color: C.lineSoft),
+                SizedBox(
+                  height: 48,
+                  child: Row(children: [
+                    const SizedBox(width: Sp.md),
+                    Builder(
+                      builder: (bc) => Hover(
+                        r: 999,
+                        onTap: () async {
+                          final box = bc.findRenderObject() as RenderBox;
+                          final v = await menuAt<int>(bc, box.localToGlobal(Offset(0, box.size.height + 4)), [
+                            for (final (k, v) in calColors.indexed) MenuOpt(v, ['Azul', 'Pizarra', 'Rosa', 'Rojo', 'Naranja', 'Amarillo', 'Verde', 'Verde agua', 'Gris'][k], icon: Ic.circleDashed),
+                          ]);
+                          if (v != null) s.saveSource(c..color = v);
+                        },
+                        padding: const EdgeInsets.all(4),
+                        builder: (_) => Container(width: 12, height: 12, decoration: BoxDecoration(color: Color(c.color), shape: BoxShape.circle)),
+                      ),
+                    ),
+                    const SizedBox(width: Sp.sm),
+                    Expanded(
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text)),
+                        const SizedBox(height: 1),
+                        Text(
+                          '${s.events.values.where((e) => e.calendar == c.id).length} eventos'
+                          '${c.synced == null ? '' : ' · ${fmt.format(c.synced!)}'}${c.url.isEmpty ? ' · archivo' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: Fs.xs, color: C.faint),
+                        ),
+                      ]),
+                    ),
+                    if (c.url.isNotEmpty)
+                      IconBtn(Ic.refreshCw, tip: 'Sincronizar', size: 28, iconSize: 14, onTap: () async {
                         final err = await syncSource(c);
                         if (context.mounted) toast(context, err ?? 'Sincronizado');
-                      },
-                    ),
-                  IconButton(tooltip: 'Quitar', icon: const Icon(Ic.trash2, size: 18), onPressed: () => s.deleteSource(c)),
-                ]),
-              ),
-            if (s.sources.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: Text('Pega la dirección .ics privada de Google Calendar, Outlook o iCloud para ver sus eventos aquí. '
-                    'En Google: Configuración del calendario › Dirección secreta en formato iCal.'),
-              ),
-            const Divider(),
-            TextField(controller: _name, decoration: const InputDecoration(hintText: 'Nombre (opcional)')),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _url,
-              decoration: const InputDecoration(hintText: 'https://… o webcal://… (.ics)'),
-              onSubmitted: (_) => _subscribe(),
-            ),
-            if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: C.red))),
-            const SizedBox(height: 10),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              FilledButton.icon(
-                onPressed: _busy ? null : _subscribe,
-                icon: _busy ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Ic.link, size: 16),
-                label: const Text('Suscribirse'),
-              ),
-              OutlinedButton.icon(onPressed: _import, icon: const Icon(Ic.upload, size: 16), label: const Text('Importar .ics')),
-              OutlinedButton.icon(onPressed: _export, icon: const Icon(Ic.download, size: 16), label: const Text('Exportar tareas .ics')),
+                      }),
+                    IconBtn(Ic.trash2, tip: 'Quitar', size: 28, iconSize: 14, onTap: () async {
+                      if (await confirmSq(context, '¿Quitar «${c.name}»?', 'Sus eventos dejan de verse en Tiqo.')) s.deleteSource(c);
+                    }),
+                    const SizedBox(width: Sp.sm),
+                    Toggle(c.visible, (v) => s.saveSource(c..visible = v)),
+                    const SizedBox(width: Sp.md),
+                  ]),
+                ),
+              ],
             ]),
-          ]),
+          ),
+        const SizedBox(height: Sp.lg),
+        SegTabs<int>(
+          dense: true,
+          items: const [(0, 'Suscribirse por URL', Ic.link), (1, 'Archivo .ics', Ic.upload)],
+          value: _tab,
+          onChanged: (v) => setState(() => _tab = v),
         ),
-      ),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))],
+        const SizedBox(height: Sp.md),
+        AnimatedSize(
+          duration: Mo.base,
+          curve: Mo.settle,
+          alignment: Alignment.topCenter,
+          child: _tab == 0
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    SizedBox(width: 150, child: Field(controller: _name, hint: 'Nombre', dense: true)),
+                    const SizedBox(width: Sp.sm),
+                    Expanded(child: Field(controller: _url, hint: 'https://… o webcal://… (.ics)', dense: true, onSubmit: (_) => _subscribe())),
+                  ]),
+                  if (_error != null) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: Text(_error!, style: const TextStyle(color: C.red, fontSize: Fs.xs))),
+                  const SizedBox(height: Sp.sm),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Btn(_busy ? 'Conectando…' : 'Suscribirse', icon: Ic.link, primary: true, dense: true, onTap: _busy ? null : _subscribe),
+                  ),
+                ])
+              : Row(children: [
+                  const Expanded(child: Text('Importa una vez los eventos de un archivo .ics.', style: TextStyle(fontSize: Fs.xs, color: C.faint))),
+                  Btn('Elegir archivo', icon: Ic.upload, primary: true, dense: true, onTap: _import),
+                ]),
+        ),
+        const SizedBox(height: Sp.lg),
+        const Divider(height: 1, thickness: 1, color: C.lineSoft),
+        const SizedBox(height: Sp.sm),
+        Row(children: [
+          Btn('Exportar tareas .ics', icon: Ic.download, ghost: true, dense: true, onTap: _export),
+          const Spacer(),
+          Btn('Listo', dense: true, onTap: () => Navigator.pop(context)),
+        ]),
+      ]),
     );
   }
 }
