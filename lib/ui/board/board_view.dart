@@ -27,12 +27,12 @@ abstract final class BoardNav {
 }
 
 const _presets = {
-  '1': Color(0xFFED756E),
-  '2': Color(0xFFF1944F),
-  '3': Color(0xFFEBBD57),
-  '4': Color(0xFF62C37A),
-  '5': Color(0xFF49C7C0),
-  '6': Color(0xFFAA95E8),
+  '1': Color(0xFFFF5A4E),
+  '2': Color(0xFFFF9F0A),
+  '3': Color(0xFFFFCF33),
+  '4': Color(0xFF30D158),
+  '5': Color(0xFF2ED3C6),
+  '6': Color(0xFFA48BFF),
 };
 
 Color? _color(Object? v) {
@@ -78,7 +78,7 @@ class _BoardViewState extends State<BoardView> {
     return AnimatedSwitcher(
       duration: Mo.page,
       child: b != null
-          ? BoardEditor(key: ValueKey(b.id), board: b, onBack: () => setState(() => _open = null))
+          ? OpenZoom(key: ValueKey(b.id), child: BoardEditor(board: b, onBack: () => setState(() => _open = null)))
           : _Gallery(key: const ValueKey('gallery'), onMenu: widget.onMenu, onOpen: (id) => setState(() => _open = id)),
     );
   }
@@ -106,7 +106,7 @@ class _Gallery extends StatelessWidget {
             ? EmptyHero(
                 icon: Ic.board,
                 title: 'Piensa en grande',
-                body: 'Un tablero infinito para unir notas, tareas, imágenes, enlaces y archivos. Ideal para planear un proyecto o ver una asignatura entera de un vistazo.',
+                body: 'Notas, tareas, imágenes y enlaces en un tablero infinito.',
                 action: 'Nuevo canvas',
                 onAction: create,
                 examples: [
