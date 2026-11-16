@@ -134,13 +134,13 @@ class _FilesViewState extends State<FilesView> {
   @override
   Widget build(BuildContext context) {
     if (_bytes != null) {
-      return FileViewer(
+      return OpenZoom(key: ValueKey(_path ?? _name), child: FileViewer(
         name: _name!,
         bytes: _bytes!,
         path: _path,
         onBack: () => setState(() => _bytes = null),
         onOpenOther: _pick,
-      );
+      ));
     }
     final v = context.watch<Vault>();
     final st = context.watch<AppState>();
@@ -166,7 +166,7 @@ class _FilesViewState extends State<FilesView> {
           child: EmptyHero(
             icon: Ic.folderOpen,
             title: 'Tus archivos, a mano',
-            body: 'Abre PDFs, imágenes, Markdown, texto y código sin salir de Tiqo. Lo que abras se queda aquí para volver rápido, con tu página y tu zoom.',
+            body: 'PDF, imágenes, Markdown y código, sin salir de Tiqo.',
             action: 'Abrir archivo',
             actionIcon: Ic.folderOpen,
             onAction: _pick,
