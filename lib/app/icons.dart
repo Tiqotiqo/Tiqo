@@ -9,6 +9,9 @@ abstract final class Ic {
   static const cloud = SolarIconsOutline.cloud;
   static const cloudSun = SolarIconsOutline.cloudSun;
   static const arrowUp = SolarIconsOutline.arrowUp;
+  static const arrowDown = SolarIconsOutline.arrowDown;
+  static const eyeOff = SolarIconsOutline.eyeClosed;
+  static const info = SolarIconsOutline.infoCircle;
   static const eye = SolarIconsOutline.eye;
   static const send = SolarIconsOutline.plain;
   static const funnel = SolarIconsOutline.filter;
@@ -183,6 +186,8 @@ abstract final class IcF {
   static const cloud = SolarIconsBold.cloud;
   static const cloudSun = SolarIconsBold.cloudSun;
   static const arrowUp = SolarIconsBold.arrowUp;
+  static const arrowDown = SolarIconsBold.arrowDown;
+  static const eyeOff = SolarIconsBold.eyeClosed;
   static const eye = SolarIconsBold.eye;
   static const send = SolarIconsBold.plain;
   static const funnel = SolarIconsBold.filter;
