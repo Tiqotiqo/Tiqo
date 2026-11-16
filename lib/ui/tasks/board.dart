@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import '../common.dart' show fmtTime;
 import 'package:provider/provider.dart';
@@ -8,7 +10,7 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../glyph.dart';
-import '../kit.dart' show IconBtn, SegTabs;
+import '../kit.dart' show IconBtn, SegTabs, reduceMotion;
 import '../lists/list_dialogs.dart';
 import 'quick_add.dart';
 import 'task_detail.dart';
@@ -73,20 +75,9 @@ class TasksHeader extends StatelessWidget {
       Padding(
         padding: EdgeInsets.fromLTRB(l, phone ? 14 : 18, r, 0),
         child: Row(children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(R.sm),
-              border: Border.all(color: color.withValues(alpha: .25)),
-            ),
-            child: Center(
-              child: list != null && list.emoji.isNotEmpty
-                  ? Glyph(list.emoji, color: color, size: 16)
-                  : Icon(sel.tag != null ? Ic.hash : (sel.filter != null ? Ic.funnel : Ic.squareCheckBig), size: 16, color: color),
-            ),
-          ),
+          list != null && list.emoji.isNotEmpty
+              ? Glyph(list.emoji, color: color, size: 22)
+              : Icon(sel.tag != null ? Ic.hash : (sel.filter != null ? Ic.funnel : Ic.squareCheckBig), size: 22, color: color),
           const SizedBox(width: 12),
           Expanded(
             child: Row(children: [
@@ -573,6 +564,58 @@ class BoardCard extends StatefulWidget {
 class _BoardCardState extends State<BoardCard> {
   bool _h = false;
 
+  static final Map<String, Rect> _from = {};
+  bool _hidden = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final from = widget.lifted ? null : _from.remove(widget.task.id);
+    if (from != null && !reduceMotion) {
+      _hidden = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fly(from));
+    }
+  }
+
+  void _fly(Rect from) {
+    final box = context.findRenderObject() as RenderBox?;
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    final obox = overlay?.context.findRenderObject() as RenderBox?;
+    if (!mounted || box == null || overlay == null || obox == null || !box.attached) {
+      if (mounted) setState(() => _hidden = false);
+      return;
+    }
+    final to = obox.globalToLocal(box.localToGlobal(Offset.zero)) & box.size;
+    final start = obox.globalToLocal(from.topLeft) & from.size;
+    late OverlayEntry e;
+    e = OverlayEntry(
+      builder: (_) => IgnorePointer(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 460),
+          curve: Mo.settle,
+          onEnd: () {
+            e.remove();
+            if (mounted) setState(() => _hidden = false);
+          },
+          builder: (_, v, _) {
+            final r = Rect.lerp(start, to, v)!;
+            final lift = sin(v * pi);
+            return Stack(children: [
+              Positioned(
+                left: r.left,
+                top: r.top - 18 * lift,
+                width: r.width,
+                child: Transform.scale(scale: 1 + .04 * lift, child: Material(color: Colors.transparent, child: BoardCard(task: widget.task, lifted: true))),
+              ),
+            ]);
+          },
+        ),
+      ),
+    );
+    overlay.insert(e);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppState.instance;
@@ -594,7 +637,9 @@ class _BoardCardState extends State<BoardCard> {
                   : DateFormat('d MMM', 'es').format(t.due!);
       dueColor = diff < 0 ? C.red : (diff == 0 ? C.amber : bMuted);
     }
-    return MouseRegion(
+    return Opacity(
+      opacity: _hidden ? 0 : 1,
+      child: MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _h = true),
       onExit: (_) => setState(() => _h = false),
@@ -628,7 +673,14 @@ class _BoardCardState extends State<BoardCard> {
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => s.toggle(t),
+                onTap: () {
+                  final box = context.findRenderObject() as RenderBox?;
+                  if (box != null && box.attached) {
+                    _from[t.id] = box.localToGlobal(Offset.zero) & box.size;
+                    WidgetsBinding.instance.addPostFrameCallback((_) => WidgetsBinding.instance.addPostFrameCallback((_) => _from.remove(t.id)));
+                  }
+                  s.toggle(t);
+                },
                 child: Padding(
                   padding: const EdgeInsets.only(top: 2, right: 9),
                   child: Container(
@@ -692,6 +744,7 @@ class _BoardCardState extends State<BoardCard> {
           ]),
         ),
       ),
+    ),
     );
   }
 }
