@@ -363,11 +363,12 @@ class PageHead extends StatelessWidget {
       row = Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth! + 2 * (Sp.xl + 2)), child: row));
     }
     if (!isWindowsDesktop) return row;
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onPanStart: (_) => startWindowDrag(),
-      child: row,
-    );
+    return Stack(children: [
+      Positioned.fill(
+        child: GestureDetector(behavior: HitTestBehavior.opaque, onPanStart: (_) => startWindowDrag()),
+      ),
+      row,
+    ]);
   }
 }
 
@@ -1007,10 +1008,10 @@ Future<T?> showSqDialog<T>(BuildContext context, {required Widget Function(Build
                 animation: a,
                 builder: (_, __) => AppState.instance.setting<String>('backdrop', '').isNotEmpty &&
                         AppState.instance.setting<String>('backdrop', '') != 'solid'
-                    ? ColoredBox(color: Colors.black.withValues(alpha: .55 * a.value))
+                    ? ColoredBox(color: Colors.black.withValues(alpha: .5 * a.value))
                     : BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 12 * a.value, sigmaY: 12 * a.value, tileMode: TileMode.mirror),
-                        child: ColoredBox(color: Colors.black.withValues(alpha: .36 * a.value)),
+                        filter: ImageFilter.blur(sigmaX: 3 * a.value, sigmaY: 3 * a.value, tileMode: TileMode.mirror),
+                        child: ColoredBox(color: Colors.black.withValues(alpha: .44 * a.value)),
                       ),
               ),
             ),
@@ -1019,6 +1020,118 @@ Future<T?> showSqDialog<T>(BuildContext context, {required Widget Function(Build
         ]);
       },
     );
+
+abstract final class TapOrigin {
+  static Offset? last;
+  static bool _on = false;
+  static void init() {
+    if (_on) return;
+    _on = true;
+    GestureBinding.instance.pointerRouter.addGlobalRoute((e) {
+      if (e is PointerDownEvent) last = e.position;
+    });
+  }
+}
+
+class OpenZoom extends StatefulWidget {
+  const OpenZoom({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<OpenZoom> createState() => _OpenZoomState();
+}
+
+class _OpenZoomState extends State<OpenZoom> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
+  final Offset? _tap = TapOrigin.last;
+  Alignment _origin = Alignment.center;
+
+  @override
+  void initState() {
+    super.initState();
+    if (reduceMotion) {
+      _c.value = 1;
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = context.findRenderObject() as RenderBox?;
+      if (box != null && box.hasSize && _tap != null) {
+        final p = box.globalToLocal(_tap);
+        setState(() => _origin = Alignment((p.dx / box.size.width) * 2 - 1, (p.dy / box.size.height) * 2 - 1));
+      }
+      _c.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (_, child) {
+          final t = Mo.settle.transform(_c.value);
+          if (t >= 1) return child!;
+          return Opacity(
+            opacity: Curves.easeOut.transform((_c.value * 1.8).clamp(0, 1)),
+            child: Transform.scale(
+              scale: .86 + .14 * t,
+              alignment: _origin,
+              child: ClipRRect(borderRadius: BorderRadius.circular(R.lg * (1 - t)), child: child),
+            ),
+          );
+        },
+      );
+}
+
+class Toggle extends StatelessWidget {
+  const Toggle(this.value, this.onChanged, {super.key, this.color});
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = color ?? C.green;
+    return MouseRegion(
+      cursor: onChanged == null ? MouseCursor.defer : SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+        child: AnimatedContainer(
+          duration: Mo.base,
+          curve: Mo.settle,
+          width: 34,
+          height: 20,
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            color: value ? on : const Color(0x24FFFFFF),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: value ? Colors.transparent : C.line),
+          ),
+          child: AnimatedAlign(
+            duration: Mo.base,
+            curve: Mo.settle,
+            alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+            child: Container(
+              width: 16,
+              height: 16,
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1))],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class Kbd extends StatelessWidget {
   const Kbd(this.label, {super.key});
