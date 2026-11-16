@@ -285,7 +285,27 @@ class _AiViewState extends State<AiView> {
             IconBtn(_config ? Ic.x : Ic.slidersHorizontal, tip: _config ? 'Volver al chat' : 'Configurar', size: 30, iconSize: 16, onTap: () => setState(() => _config = !_config)),
           ]),
         ),
-        Expanded(child: _config ? const Padding(padding: EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), child: _Config()) : chat),
+        Expanded(
+          child: _config
+              ? const Padding(padding: EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), child: _Config())
+              : LayoutBuilder(
+                  builder: (context, box) => Stack(children: [
+                    Positioned(
+                      top: 0,
+                      left: Sp.sm,
+                      right: Sp.sm,
+                      height: min(box.maxHeight * .5, 340),
+                      child: IgnorePointer(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(R.lg),
+                          child: AnimatedOpacity(opacity: v.chat.isEmpty ? 1 : 0, duration: Mo.slow, child: const AiCover()),
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(child: chat),
+                  ]),
+                ),
+        ),
       ]);
     }
     return LayoutBuilder(builder: (context, box) => Stack(children: [
