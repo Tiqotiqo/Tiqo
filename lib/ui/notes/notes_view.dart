@@ -51,15 +51,25 @@ class NoteNav extends ChangeNotifier {
 }
 
 const coverGradients = [
-  [Color(0xFF70A6F5), Color(0xFF2D2F3D)],
-  [Color(0xFFA0ACBE), Color(0xFF2F3033)],
-  [Color(0xFFE68AAF), Color(0xFF382F31)],
-  [Color(0xFFED756E), Color(0xFF3B2D28)],
-  [Color(0xFFF1944F), Color(0xFF392F28)],
-  [Color(0xFFEBBD57), Color(0xFF3A3426)],
-  [Color(0xFF62C37A), Color(0xFF33352E)],
-  [Color(0xFF49C7C0), Color(0xFF2D3532)],
+  [Color(0xFF3D8BFF), Color(0xFF2D2F3D)],
+  [Color(0xFF98A2B3), Color(0xFF2F3033)],
+  [Color(0xFFFF5E8E), Color(0xFF382F31)],
+  [Color(0xFFFF5A4E), Color(0xFF3B2D28)],
+  [Color(0xFFFF9F0A), Color(0xFF392F28)],
+  [Color(0xFFFFCF33), Color(0xFF3A3426)],
+  [Color(0xFF30D158), Color(0xFF33352E)],
+  [Color(0xFF2ED3C6), Color(0xFF2D3532)],
 ];
+
+const customCoverBase = 1000;
+
+List<Color> coverColors(int index) {
+  if (index >= customCoverBase) {
+    final h = (index - customCoverBase) % 360.0;
+    return [HSVColor.fromAHSV(1, h, .78, 1).toColor(), HSVColor.fromAHSV(1, h, .25, .22).toColor()];
+  }
+  return coverGradients[index % coverGradients.length];
+}
 
 final _coverCache = <String, Uint8List>{};
 
@@ -103,7 +113,7 @@ Future<void> pickCover(BuildContext context, Note n) => showSqDialog(
         children: [
           const Text('Portada', style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.3)),
           const SizedBox(height: 4),
-          const Text('Elige un degradado o sube una imagen tuya.', style: TextStyle(color: kMuted, fontSize: Fs.sm)),
+          const Text('Elige un degradado, tu propio color o sube una imagen tuya.', style: TextStyle(color: kMuted, fontSize: Fs.sm)),
           const SizedBox(height: 16),
           LayoutBuilder(
             builder: (context, c) {
@@ -133,6 +143,52 @@ Future<void> pickCover(BuildContext context, Note n) => showSqDialog(
               );
             },
           ),
+          const SizedBox(height: 16),
+          StatefulBuilder(builder: (ctx2, setL) {
+            var hue = n.cover >= customCoverBase ? (n.cover - customCoverBase).toDouble() : 210.0;
+            return StatefulBuilder(builder: (ctx3, setH) {
+              return Row(children: [
+                SizedBox(width: 64, child: NoteCover(index: customCoverBase + hue.round(), height: 36, r: 8)),
+                const SizedBox(width: Sp.md),
+                Expanded(
+                  child: SizedBox(
+                    height: 28,
+                    child: LayoutBuilder(builder: (context, c) {
+                      void at(double x) => setH(() => hue = (x / c.maxWidth * 359).clamp(0, 359));
+                      return GestureDetector(
+                        onTapDown: (d) => at(d.localPosition.dx),
+                        onHorizontalDragUpdate: (d) => at(d.localPosition.dx),
+                        child: Stack(alignment: Alignment.centerLeft, children: [
+                          Container(
+                            height: 12,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(999),
+                              gradient: LinearGradient(colors: [for (var h = 0; h <= 360; h += 30) HSVColor.fromAHSV(1, h % 360.0, .78, 1).toColor()]),
+                            ),
+                          ),
+                          Positioned(
+                            left: (hue / 359 * c.maxWidth - 9).clamp(0, c.maxWidth - 18),
+                            child: Container(
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: HSVColor.fromAHSV(1, hue, .78, 1).toColor(),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 2.5),
+                                boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 6)],
+                              ),
+                            ),
+                          ),
+                        ]),
+                      );
+                    }),
+                  ),
+                ),
+                const SizedBox(width: Sp.md),
+                Btn('Usar', dense: true, onTap: () => set(customCoverBase + hue.round())),
+              ]);
+            });
+          }),
           const SizedBox(height: 18),
           Row(
             children: [
@@ -170,7 +226,7 @@ class NoteCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final g = coverGradients[index % coverGradients.length];
+    final g = coverColors(index);
     return SizedBox(
       height: height,
       child: SqClip(
@@ -204,7 +260,7 @@ class _CoverPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CoverPainter o) => o.seed != seed;
+  bool shouldRepaint(_CoverPainter o) => o.seed != seed || o.g.first != g.first;
 }
 
 class NotesView extends StatefulWidget {
