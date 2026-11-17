@@ -1,17 +1,17 @@
 part of 'habits_view.dart';
 
 const _templates = [
-  ('Beber agua', 'drop', 0xFF70A6F5, 8, 'vasos', false, 0),
-  ('Leer', 'book', 0xFFA0ACBE, 20, 'min', false, 0),
-  ('Meditar', 'leaf', 0xFF62C37A, 10, 'min', false, 0),
-  ('Ejercicio', 'barbell', 0xFFED756E, 1, '', false, 3),
-  ('Dormir 8 h', 'moon', 0xFF70A6F5, 1, '', false, 0),
-  ('Estudiar', 'student', 0xFFEBBD57, 60, 'min', false, 0),
-  ('Caminar', 'walk', 0xFF49C7C0, 30, 'min', false, 0),
-  ('Diario', 'pen', 0xFFA0ACBE, 1, '', false, 0),
-  ('Sin azúcar', 'apple', 0xFFE68AAF, 1, '', true, 0),
-  ('Menos móvil', 'phoneOff', 0xFFF1944F, 1, '', true, 0),
-  ('Dejar de fumar', 'fire', 0xFFED756E, 1, 'cigarros', true, 0),
+  ('Beber agua', 'drop', 0xFF3D8BFF, 8, 'vasos', false, 0),
+  ('Leer', 'book', 0xFF98A2B3, 20, 'min', false, 0),
+  ('Meditar', 'leaf', 0xFF30D158, 10, 'min', false, 0),
+  ('Ejercicio', 'barbell', 0xFFFF5A4E, 1, '', false, 3),
+  ('Dormir 8 h', 'moon', 0xFF3D8BFF, 1, '', false, 0),
+  ('Estudiar', 'student', 0xFFFFCF33, 60, 'min', false, 0),
+  ('Caminar', 'walk', 0xFF2ED3C6, 30, 'min', false, 0),
+  ('Diario', 'pen', 0xFF98A2B3, 1, '', false, 0),
+  ('Sin azúcar', 'apple', 0xFFFF5E8E, 1, '', true, 0),
+  ('Menos móvil', 'phoneOff', 0xFFFF9F0A, 1, '', true, 0),
+  ('Dejar de fumar', 'fire', 0xFFFF5A4E, 1, 'cigarros', true, 0),
 ];
 
 const _units = ['veces', 'vasos', 'min', 'páginas', 'km', 'pasos'];
