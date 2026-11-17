@@ -41,6 +41,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/focus/
   shaders:
     - shaders/dither.frag
     - shaders/sky.frag
