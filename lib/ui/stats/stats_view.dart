@@ -47,6 +47,7 @@ class _StatsViewState extends State<StatsView> {
         title: 'Estadísticas',
         sub: 'Lo que has hecho $_period y cuándo rindes más',
         onMenu: widget.onMenu,
+        maxWidth: 1080,
         actions: [
           SizedBox(
             width: 300,
@@ -99,7 +100,7 @@ class _StatsViewState extends State<StatsView> {
                               ),
                             ]),
                             const SizedBox(height: Sp.xl),
-                            _Bars(values: st.perDay, color: C.text2, labels: labels, highlight: _days - 1, height: 168, average: true),
+                            _Bars(values: st.perDay, color: C.green, labels: labels, highlight: _days - 1, height: 168, average: true),
                           ]),
                         ),
                         _Card(
@@ -143,7 +144,7 @@ class _StatsViewState extends State<StatsView> {
                             _Head('Cuándo rindes más',
                                 sub: st.done.isEmpty ? 'Completa tareas para ver tu ritmo.' : 'Tu mejor día es el ${_weekdays[st.bestWeekday]}; tu mejor hora, las ${st.bestHour}:00.'),
                             const SizedBox(height: Sp.lg),
-                            _Bars(values: st.byWeekday, color: C.blue, labels: weekdayShort, highlight: st.done.isEmpty ? -1 : st.bestWeekday, height: 132),
+                            _Bars(values: st.byWeekday, color: C.teal, labels: weekdayShort, highlight: st.done.isEmpty ? -1 : st.bestWeekday, height: 132),
                           ]),
                         ),
                       ),
@@ -154,7 +155,7 @@ class _StatsViewState extends State<StatsView> {
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             const _Head('Por hora del día'),
                             const SizedBox(height: Sp.lg),
-                            _Bars(values: st.byHour, color: C.blue, labels: [for (var h = 0; h < 24; h++) h % 3 == 0 ? '$h' : ''], highlight: st.bestHour, height: 96),
+                            _Bars(values: st.byHour, color: const Color(0xFFA48BFF), labels: [for (var h = 0; h < 24; h++) h % 3 == 0 ? '$h' : ''], highlight: st.bestHour, height: 96),
                           ]),
                         ),
                         const SizedBox(height: Sp.md),
