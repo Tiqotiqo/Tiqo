@@ -92,7 +92,8 @@ class _PaletteState extends State<_Palette> {
       }));
     }
     final base = <_Cmd>[
-      for (final e in destIcons.entries) _Cmd('Ir a', e.value.$1, e.value.$2, (_) => nav.go(e.key)),
+      for (final e in destIcons.entries)
+        if (destOn(e.key)) _Cmd('Ir a', e.value.$1, e.value.$2, (_) => nav.go(e.key)),
       for (final sm in SmartList.values)
         if (sm != SmartList.today) _Cmd('Ir a', smartIcons[sm]!, smartNames[sm]!, (_) => nav.select(Sel.smart(sm))),
       for (final l in s.activeLists) _Cmd('Ir a', Ic.list, 'Lista: ${l.name}', (_) => nav.select(Sel.list(l.id)), color: l.colorValue),
