@@ -44,6 +44,7 @@ Color _linkColor(Map link) {
 }
 
 (IconData, String, String)? _linkTile(Map link) {
+  if (link['t'] == 'dest' && !destOn(Dest.values.firstWhere((d) => d.name == link['id'], orElse: () => Dest.today))) return null;
   final info = linkInfo(link);
   if (info == null) return null;
   final s = AppState.instance;

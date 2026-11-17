@@ -176,8 +176,10 @@ class _HomeViewState extends State<HomeView> {
                   const SizedBox(height: 16),
                   const _Hero(),
                   const SizedBox(height: 14),
-                  QuickAdd(sel: const Sel.smart(SmartList.inbox), hint: 'Apunta algo: «Llamar a Ana mañana 17:00 #trabajo»'),
-                  const SizedBox(height: 18),
+                  if (context.watch<AppState>().setting('homeQuickAdd', true)) ...[
+                    QuickAdd(sel: const Sel.smart(SmartList.inbox), hint: 'Apunta algo: «Llamar a Ana mañana 17:00 #trabajo»'),
+                    const SizedBox(height: 18),
+                  ],
                   _Bento(day: _day, onDay: (d) => setState(() => _day = d)),
                 ],
               ),
