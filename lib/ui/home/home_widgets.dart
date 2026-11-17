@@ -1,13 +1,46 @@
 part of 'home_view.dart';
 
+const _maxLinks = 8;
+
 List<Map<String, dynamic>> _defaultLinks() {
-  final v = Vault.instance;
   final s = AppState.instance;
   return [
     for (final d in [Dest.today, Dest.calendar, Dest.notes, Dest.study, Dest.board, Dest.habits]) {'t': 'dest', 'id': d.name},
-    for (final x in v.subjects.values.take(3)) {'t': 'subject', 'id': x.id},
-    for (final l in s.activeLists.take(3)) {'t': 'list', 'id': l.id},
-  ];
+    for (final l in s.activeLists.take(2)) {'t': 'list', 'id': l.id},
+  ].take(_maxLinks).toList();
+}
+
+Future<void> _addLink(BuildContext context) async {
+  final l = await _pickLink(context);
+  if (l == null) return;
+  final cur = [for (final x in Vault.instance.homeLinks ?? _defaultLinks()) if (_linkTile(x) != null) x];
+  if (cur.any((x) => x['t'] == l['t'] && x['id'] == l['id'])) return;
+  if (cur.length >= _maxLinks) {
+    if (context.mounted) toast(context, 'Máximo 8 accesos: quita uno primero');
+    return;
+  }
+  Vault.instance.saveHomeLinks([...cur, l]);
+}
+
+Color _linkColor(Map link) {
+  final id = link['id'] as String?;
+  return switch (link['t']) {
+    'dest' => switch (id) {
+        'today' => C.amber,
+        'calendar' => C.red,
+        'notes' => C.blue,
+        'study' => C.teal,
+        'board' => C.rose,
+        'habits' => C.sand,
+        'focus' => C.green,
+        'stats' => const Color(0xFFA48BFF),
+        _ => C.slate,
+      },
+    'list' => Color(AppState.instance.lists[id]?.color ?? C.slate.toARGB32()),
+    'subject' => Color(Vault.instance.subjects[id]?.color ?? C.teal.toARGB32()),
+    'note' => C.blue,
+    _ => C.slate,
+  };
 }
 
 (IconData, String, String)? _linkTile(Map link) {
@@ -68,14 +101,6 @@ class _LinksState extends State<_Links> {
 
   void _save(List<Map<String, dynamic>> l) => Vault.instance.saveHomeLinks(l);
 
-  Future<void> _add() async {
-    final l = await _pickLink(context);
-    if (l == null) return;
-    final cur = _links;
-    if (cur.any((x) => x['t'] == l['t'] && x['id'] == l['id'])) return;
-    _save([...cur, l]);
-  }
-
   void _hover(Offset topLeft, double w, int cols, int n) {
     final box = _area.currentContext?.findRenderObject() as RenderBox?;
     if (box == null) return;
@@ -91,7 +116,7 @@ class _LinksState extends State<_Links> {
     context.watch<Vault>();
     context.watch<AppState>();
     final all = _links;
-    final items = [for (final l in all) if (_linkTile(l) != null) l];
+    final items = [for (final l in all) if (_linkTile(l) != null) l].take(_maxLinks).toList();
     final n = items.length;
     final order = List<int>.generate(n, (i) => i);
     if (_from != null && _to != null) {
@@ -99,14 +124,12 @@ class _LinksState extends State<_Links> {
       order.insert(_to!, _from!);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (Vault.instance.homeLinks != null)
-        Align(alignment: Alignment.centerRight, child: _TextBtn(label: 'Restablecer', onTap: () => _save(_defaultLinks()))),
       const SizedBox(height: 4),
       LayoutBuilder(builder: (context, c) {
         final cols = max(2, min(4, ((c.maxWidth + _gap) / 190).floor()));
         final w = (c.maxWidth - _gap * (cols - 1)) / cols;
         Offset at(int slot) => Offset((slot % cols) * (w + _gap), (slot ~/ cols) * (_h + _gap));
-        final rows = ((n + 1) / cols).ceil();
+        final rows = max(1, (n / cols).ceil());
         return DragTarget<int>(
           onWillAcceptWithDetails: (_) => true,
           onMove: (d) => _hover(d.offset, w, cols, n),
@@ -144,15 +167,8 @@ class _LinksState extends State<_Links> {
                     ),
                   ),
                 ),
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                left: at(n).dx,
-                top: at(n).dy,
-                width: w,
-                height: _h,
-                child: NewTile(label: 'Añadir', onTap: _add, compact: true),
-              ),
+              if (n == 0)
+                Positioned(left: 0, top: 0, width: w, height: _h, child: NewTile(label: 'Añadir acceso', onTap: () => _addLink(context), compact: true)),
             ]),
           ),
         );
@@ -218,18 +234,12 @@ class _LinkTileState extends State<_LinkTile> {
         onSecondaryTapUp: widget.onRemove == null
             ? null
             : (d) async {
-                final p = d.globalPosition;
-                final size = MediaQuery.sizeOf(context);
-                final r = await showMenu<String>(
-                  context: context,
-                  position: RelativeRect.fromLTRB(p.dx, p.dy, size.width - p.dx, size.height - p.dy),
-                  items: const [PopupMenuItem(value: 'remove', height: 36, child: Text('Quitar de Accesos', style: TextStyle(fontSize: 13)))],
-                );
+                final r = await menuAt<String>(context, d.globalPosition, const [MenuOpt('remove', 'Quitar de Accesos', icon: Ic.x, danger: true)]);
                 if (r == 'remove') widget.onRemove!();
               },
         child: AnimatedContainer(
           duration: Mo.fast,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: on ? Color.alphaBlend(C.hover, _box) : _box,
             borderRadius: BorderRadius.circular(R.md),
@@ -237,7 +247,13 @@ class _LinkTileState extends State<_LinkTile> {
             boxShadow: widget.lifted ? const [BoxShadow(color: Color(0x99000000), blurRadius: 24, offset: Offset(0, 10))] : kDepth,
           ),
           child: Row(children: [
-            Icon(icon, size: 17, color: on ? kText : _muted),
+            AnimatedContainer(
+              duration: Mo.fast,
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(color: _linkColor(widget.link).withValues(alpha: on ? .22 : .14), borderRadius: BorderRadius.circular(R.sm)),
+              child: Icon(icon, size: 16, color: _linkColor(widget.link)),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -366,7 +382,7 @@ class _AgendaRowState extends State<_AgendaRow> {
                   maxLines: 1,
                   overflow: TextOverflow.fade,
                   softWrap: false,
-                  style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: late ? C.red : _faint)),
+                  style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: late ? C.red : _faint, fontFeatures: const [ui.FontFeature.tabularFigures()])),
             ),
             const SizedBox(width: 6),
             Expanded(
