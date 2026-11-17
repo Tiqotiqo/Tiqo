@@ -14,6 +14,7 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../logic/reminders.dart';
 import '../../app/nav.dart';
+import '../../app/sidebar.dart' show destIcons;
 import '../../data/vault.dart';
 import '../../app/desk/host.dart' show DeskIslandHost;
 import '../ai/ai_cover.dart';
@@ -37,6 +38,7 @@ const _secs = [
   _Sec('apariencia', 'Apariencia', Ic.palette, 'Letra, color, tamaño y movimiento'),
   _Sec('fondo', 'Fondo', Ic.appWindow, 'Liso, invisible o con imagen'),
   _Sec('barra', 'Barra lateral', Ic.panelLeft, 'Lado, ancho y accesos fijos'),
+  _Sec('secciones', 'Secciones', Ic.squaresFour, 'Enciende solo lo que usas'),
   _Sec('tareas', 'Tareas y calendario', Ic.listChecks, 'Cómo se ven tus tareas y tu semana'),
   _Sec('avisos', 'Recordatorios', Ic.bell, 'Cuándo y cómo te avisa Tiqo'),
   _Sec('asistente', 'Asistente', Ic.sparkle, 'Portada del chat y cuentas de IA'),
@@ -220,6 +222,19 @@ class _SettingsViewState extends State<SettingsView> {
       if (DeskIslandHost.supported)
         _It('apariencia', 'Isla de escritorio', sub: 'Una barra fina arriba de la pantalla con el Focus y la siguiente tarea, aunque Tiqo esté detrás.',
             control: _Switch(s.setting('deskIsland', false), (v) => s.setSetting('deskIsland', v))),
+
+      for (final (i, e) in optionalDests.entries.indexed)
+        _It('secciones', destIcons[e.key]?.$2 ?? e.key.name,
+            sub: e.value,
+            group: i == 0 ? 'Apaga lo que no uses: se quita de la barra, el buscador, el Inicio y el móvil. Tus datos no se borran.' : null,
+            control: _Switch(destOn(e.key), (v) => setDestOn(e.key, v))),
+      _It('secciones', 'Contadores en la barra', sub: 'El puntito de Hoy, Hábitos y Focus en el riel.', group: 'Detalles',
+          control: _Switch(s.setting('railBadges', true), (v) => s.setSetting('railBadges', v))),
+      _It('secciones', 'Resumen en Hoy', sub: 'Las cuatro tarjetitas de arriba (hechas, siguiente, hábitos, Focus).',
+          control: _Switch(s.setting('todaySummary', true), (v) => s.setSetting('todaySummary', v))),
+      _It('secciones', 'Hábitos en Hoy', sub: 'La lista de hábitos debajo de las tareas del día.',
+          control: _Switch(s.setting('todayHabits', true), (v) => s.setSetting('todayHabits', v))),
+      _It('secciones', 'Caja para apuntar en el Inicio', control: _Switch(s.setting('homeQuickAdd', true), (v) => s.setSetting('homeQuickAdd', v))),
 
       _It('fondo', 'Fondo', sub: 'Oscuro liso, Invisible (deja ver tu escritorio difuminado) o una imagen.', block: true, control: _Thumbs(children: [
         _Thumb(label: 'Oscuro', on: w.kind == 'solid', onTap: () => w.setKind('solid'), child: const _MiniApp()),
