@@ -1,11 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../app/icons.dart';
 import 'kit.dart';
 
-class EmptyArt extends StatelessWidget {
+class EmptyArt extends StatefulWidget {
   const EmptyArt({super.key, required this.icon, this.size = 132, this.color});
   final IconData icon;
   final double size;
@@ -13,51 +14,122 @@ class EmptyArt extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: size,
-        height: size,
-        child: Stack(alignment: Alignment.center, children: [
-          Positioned.fill(child: CustomPaint(painter: _DotHalo(color ?? C.text2))),
-          Container(
-            width: size * .42,
-            height: size * .42,
-            decoration: BoxDecoration(
-              color: C.s4,
-              borderRadius: BorderRadius.circular(size * .13),
-              border: Border.all(color: C.line),
-              boxShadow: kDepth,
-            ),
-            child: Icon(icon, size: size * .19, color: color ?? C.text2),
-          ),
-        ]),
-      );
+  State<EmptyArt> createState() => _EmptyArtState();
 }
 
-class _DotHalo extends CustomPainter {
-  _DotHalo(this.color);
+class _Dot {
+  _Dot(this.home, this.v, this.r);
+  final Offset home; // sitio de reposo
+  final double v; // 1 junto al icono, 0 en el borde (opacidad y tamaño)
+  final double r;
+  Offset off = Offset.zero; // desplazamiento actual
+}
+
+class _EmptyArtState extends State<EmptyArt> with SingleTickerProviderStateMixin {
+  late final Ticker _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_tick);
+  }
+  final _repaint = ValueNotifier(0);
+  List<_Dot> _dots = [];
+  double _builtFor = 0;
+  Offset? _mouse;
+
+  void _build(double size) {
+    if (_builtFor == size) return;
+    _builtFor = size;
+    final rnd = math.Random(7);
+    final c = Offset(size / 2, size / 2);
+    final r = size / 2;
+    final out = <_Dot>[];
+    final n = (size * size / 520).round().clamp(60, 260);
+    for (var i = 0; i < n; i++) {
+      final a = rnd.nextDouble() * math.pi * 2;
+      final d = .27 + math.pow(rnd.nextDouble(), 1.35) * .73;
+      final v = 1 - (d - .27) / .73;
+      if (rnd.nextDouble() > v * .9 + .1) continue;
+      out.add(_Dot(c + Offset(math.cos(a), math.sin(a)) * (d * r), v, (.7 + v * .7 + rnd.nextDouble() * .3) * (size / 220).clamp(.8, 1.3)));
+    }
+    _dots = out;
+  }
+
+  void _tick(Duration _) {
+    var moving = false;
+    final m = _mouse;
+    final reach = _builtFor * .2;
+    for (final d in _dots) {
+      var target = Offset.zero;
+      if (m != null) {
+        final delta = d.home - m;
+        final dist = delta.distance;
+        if (dist < reach && dist > .01) {
+          final push = (1 - dist / reach);
+          target = delta / dist * (push * push * reach * .55);
+        }
+      }
+      final next = Offset.lerp(d.off, target, .16)!;
+      if ((next - d.off).distanceSquared > .0004 || (next - target).distanceSquared > .01) moving = true;
+      d.off = next;
+    }
+    _repaint.value++;
+    if (!moving && m == null) _ticker.stop();
+  }
+
+  void _wake() {
+    if (mounted && !_ticker.isActive && !reduceMotion) _ticker.start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _repaint.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _build(widget.size);
+    final c = widget.color ?? C.text2;
+    return MouseRegion(
+      onHover: (e) {
+        _mouse = e.localPosition;
+        _wake();
+      },
+      onExit: (_) {
+        _mouse = null;
+        _wake();
+      },
+      child: SizedBox(
+        width: widget.size,
+        height: widget.size,
+        child: Stack(alignment: Alignment.center, children: [
+          Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _DotsPainter(_dots, c, _repaint)))),
+          Icon(widget.icon, size: widget.size * .2, color: c),
+        ]),
+      ),
+    );
+  }
+}
+
+class _DotsPainter extends CustomPainter {
+  _DotsPainter(this.dots, this.color, Listenable repaint) : super(repaint: repaint);
+  final List<_Dot> dots;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final r = size.shortestSide / 2;
-    const step = 7.0;
     final p = Paint();
-    for (var y = step / 2; y < size.height; y += step) {
-      for (var x = step / 2; x < size.width; x += step) {
-        final d = (Offset(x, y) - c).distance / r;
-        if (d > 1 || d < .3) continue;
-        final v = 1 - (d - .3) / .7;
-        final n = (math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
-        if (n.abs() > v * .95) continue;
-        p.color = color.withValues(alpha: .05 + v * .22);
-        canvas.drawCircle(Offset(x, y), .8 + v * .5, p);
-      }
+    for (final d in dots) {
+      p.color = color.withValues(alpha: .06 + d.v * .26);
+      canvas.drawCircle(d.home + d.off, d.r, p);
     }
   }
 
   @override
-  bool shouldRepaint(_DotHalo o) => o.color != color;
+  bool shouldRepaint(_DotsPainter o) => o.color != color || o.dots != dots;
 }
 
 class EmptyExample {
@@ -93,56 +165,30 @@ class EmptyHero extends StatelessWidget {
   final VoidCallback? onSecondary;
   final List<EmptyExample> examples;
   final String examplesLabel;
-
   final String? hint;
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(Sp.xl),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 420),
-            curve: Mo.settle,
-            builder: (_, t, child) => Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 6 * (1 - t)), child: child)),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                EmptyArt(icon: icon),
-                const SizedBox(height: Sp.lg),
-                Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
-                const SizedBox(height: Sp.sm),
-                Text(body, textAlign: TextAlign.center, style: const TextStyle(color: C.muted, fontSize: Fs.md, height: 1.5)),
-                const SizedBox(height: Sp.xl),
-                Wrap(alignment: WrapAlignment.center, spacing: Sp.sm, runSpacing: Sp.sm, children: [
-                  Btn(action, icon: actionIcon, primary: true, onTap: onAction),
-                  if (secondary != null) Btn(secondary!, onTap: onSecondary),
-                ]),
-                if (examples.isNotEmpty) ...[
-                  const SizedBox(height: Sp.x2),
-                  Text(examplesLabel, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
-                  const SizedBox(height: Sp.md),
-                  Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
-                    for (final e in examples)
-                      Hover(
-                        onTap: e.onTap,
-                        r: 999,
-                        color: C.s3,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                        builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
-                          if (e.icon != null) ...[Icon(e.icon, size: 14, color: h ? C.text : C.faint), const SizedBox(width: 6)],
-                          Text(e.label, style: TextStyle(color: h ? C.text : C.text2, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
-                        ]),
-                      ),
-                  ]),
-                ],
-                if (hint != null) ...[
-                  const SizedBox(height: Sp.xl),
-                  Text(hint!, textAlign: TextAlign.center, style: const TextStyle(color: C.dim, fontSize: Fs.xs)),
-                ],
-              ]),
-            ),
-          ),
+  Widget build(BuildContext context) {
+    final big = MediaQuery.sizeOf(context).width >= 900;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(Sp.xl),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 420),
+          curve: Mo.settle,
+          builder: (_, t, child) => Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 6 * (1 - t)), child: child)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            EmptyArt(icon: icon, size: big ? 340 : 220),
+            Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: big ? Fs.x2 : Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.4)),
+            const SizedBox(height: Sp.lg),
+            Wrap(alignment: WrapAlignment.center, spacing: Sp.sm, runSpacing: Sp.sm, children: [
+              Btn(action, icon: actionIcon, primary: true, onTap: onAction),
+              if (secondary != null) Btn(secondary!, onTap: onSecondary),
+            ]),
+          ]),
         ),
-      );
+      ),
+    );
+  }
 }
