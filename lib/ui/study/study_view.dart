@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:solar_icons/solar_icons.dart';
@@ -25,8 +27,8 @@ import '../tasks/task_tile.dart';
 const topicStates = ['Sin ver', 'Visto', 'Repasado', 'Dominado'];
 const topicColors = [Color(0x33FFFFFF), C.amber, C.blue, C.green];
 const subjectColors = [
-  0xFFED756E, 0xFFF1944F, 0xFFEBBD57, 0xFFA9CD63, 0xFF62C37A, 0xFF49C7C0, //
-  0xFF5DBEE9, 0xFF70A6F5, 0xFFAA95E8, 0xFFE68AAF, 0xFFE17CC2, 0xFFA3A3A3,
+  0xFFFF5A4E, 0xFFFF9F0A, 0xFFFFCF33, 0xFFA3E635, 0xFF30D158, 0xFF2ED3C6, //
+  0xFF38BDF8, 0xFF3D8BFF, 0xFFA48BFF, 0xFFFF5E8E, 0xFFF472D0, 0xFFA3A3A3,
 ];
 
 const subjectIcons = <String, IconData>{
@@ -258,13 +260,47 @@ class _IconBadge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: Color.lerp(c, const Color(0xFF1D1D1D), .78),
-        borderRadius: BorderRadius.circular(size * .28),
-        border: Border.all(color: c.withValues(alpha: .35)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.lerp(c, Colors.white, .12)!, Color.lerp(c, Colors.black, .28)!],
+        ),
+        borderRadius: BorderRadius.circular(size * .3),
+        border: Border.all(color: Colors.white.withValues(alpha: .18), width: 1),
+        boxShadow: [BoxShadow(color: c.withValues(alpha: .28), blurRadius: size * .3, offset: Offset(0, size * .1))],
       ),
-      child: Icon(subjectIcon(s), size: size * .5, color: Color.lerp(c, Colors.white, .35)),
+      child: Icon(subjectIcon(s), size: size * .48, color: Colors.white),
     );
   }
+}
+
+class _GlassPill extends StatelessWidget {
+  const _GlassPill({required this.icon, this.label, required this.onTap});
+  final IconData icon;
+  final String? label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(999),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          child: Hover(
+            onTap: onTap,
+            r: 999,
+            color: const Color(0x52000000),
+            hoverColor: const Color(0x1FFFFFFF),
+            padding: EdgeInsets.fromLTRB(label == null ? 7 : 8, 5, label == null ? 7 : 12, 5),
+            builder: (_) => Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 15, color: Colors.white),
+              if (label != null) ...[
+                const SizedBox(width: 4),
+                Text(label!, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: Colors.white)),
+              ],
+            ]),
+          ),
+        ),
+      );
 }
 
 class StudyView extends StatefulWidget {
@@ -295,7 +331,7 @@ class _StudyViewState extends State<StudyView> {
     final v = context.watch<Vault>();
     final st = context.watch<AppState>();
     final sub = _open == null ? null : v.subjects[_open];
-    if (sub != null) return _SubjectPage(key: ValueKey(sub.id), s: sub, onBack: () => setState(() => _open = null));
+    if (sub != null) return OpenZoom(key: ValueKey(sub.id), child: _SubjectPage(s: sub, onBack: () => setState(() => _open = null)));
     final grid = st.setting('studyGrid', true);
     final subs = v.subjects.values.toList()..sort((a, b) => a.name.compareTo(b.name));
     final today = dateOnly(DateTime.now());
@@ -336,7 +372,7 @@ class _StudyViewState extends State<StudyView> {
             ? EmptyHero(
                 icon: Ic.student,
                 title: 'Tu curso, ordenado',
-                body: 'Cada asignatura con su portada, horario, temas, materiales, exámenes y notas. Tiqo te dice qué repasar y cuándo.',
+                body: 'Temas, exámenes y repasos de cada asignatura.',
                 action: 'Nueva asignatura',
                 onAction: () => editSubject(context, null),
                 examplesLabel: 'O empieza con una',
@@ -372,8 +408,16 @@ class _StudyViewState extends State<StudyView> {
                   })
                 else
                   _Box(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Column(children: [for (final s in subs) _SubjectRow(s: s, onTap: () => setState(() => _open = s.id))]),
+                    padding: EdgeInsets.zero,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(R.lg),
+                      child: Column(children: [
+                        for (var i = 0; i < subs.length; i++) ...[
+                          if (i > 0) const Divider(height: 1, thickness: 1, color: C.lineSoft),
+                          _SubjectRow(s: subs[i], onTap: () => setState(() => _open = subs[i].id)),
+                        ],
+                      ]),
+                    ),
                   ),
                 const SizedBox(height: 26),
                 LayoutBuilder(builder: (context, c) {
@@ -567,7 +611,7 @@ class _SubjectCardState extends State<_SubjectCard> {
       if (!banner) ...[_IconBadge(s, size: 40), const SizedBox(width: 12)],
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w500, color: kText)),
+          Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.2)),
           const SizedBox(height: 2),
           Text(meta.isEmpty ? '${s.topics.length} temas · ${s.items.length} materiales' : meta,
               maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: kMuted)),
@@ -587,7 +631,15 @@ class _SubjectCardState extends State<_SubjectCard> {
             if (banner)
               Stack(clipBehavior: Clip.none, children: [
                 SubjectCover(s: s, height: 96, radius: 0),
-                Positioned(left: Sp.lg, bottom: -18, child: _IconBadge(s, size: 38)),
+                Positioned(
+                  left: Sp.lg - 3,
+                  bottom: -21,
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(color: _h ? C.s4 : C.s3, borderRadius: BorderRadius.circular(16)),
+                    child: _IconBadge(s, size: 38),
+                  ),
+                ),
                 if (days != null && days <= 14)
                   Positioned(
                     right: Sp.sm + 2,
@@ -677,16 +729,17 @@ class _SubjectRow extends StatelessWidget {
       onSecondaryTapUp: (d) => _subjectMenu(context, s, d.globalPosition),
       child: Hover(
         onTap: onTap,
-        r: 10,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        r: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         builder: (h) => Row(children: [
-          _IconBadge(s, size: 34),
+          _IconBadge(s, size: 32),
           const SizedBox(width: 12),
           Expanded(
             flex: 3,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: 14)),
-              Text([if (s.teacher.isNotEmpty) s.teacher, '${s.topics.length} temas'].join(' · '), style: const TextStyle(color: kMuted, fontSize: 12)),
+              Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: kText, fontSize: Fs.md)),
+              const SizedBox(height: 1),
+              Text([if (s.teacher.isNotEmpty) s.teacher, '${s.topics.length} temas'].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: Fs.xs)),
             ]),
           ),
           Expanded(flex: 2, child: _TopicBar(s)),
@@ -841,10 +894,21 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         if (draft.layout != 'compact')
                           Stack(clipBehavior: Clip.none, children: [
-                            if (image != null)
-                              SizedBox(height: 96, child: Image.memory(base64Decode(image!), fit: BoxFit.cover, width: double.infinity, gaplessPlayback: true))
-                            else
-                              SubjectCover(s: preview, height: 96, radius: 0),
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 320),
+                              switchInCurve: Mo.settle,
+                              transitionBuilder: (c, a) => FadeTransition(
+                                opacity: a,
+                                child: ScaleTransition(scale: Tween(begin: 1.04, end: 1.0).animate(a), child: c),
+                              ),
+                              layoutBuilder: (cur, prev) => Stack(children: [...prev, ?cur]),
+                              child: KeyedSubtree(
+                                key: ValueKey('${draft.cover}-${draft.color}-${image?.length}'),
+                                child: image != null
+                                    ? SizedBox(height: 96, child: Image.memory(base64Decode(image!), fit: BoxFit.cover, width: double.infinity, gaplessPlayback: true))
+                                    : SubjectCover(s: preview, height: 96, radius: 0),
+                              ),
+                            ),
                             Positioned(left: Sp.lg, bottom: -18, child: _IconBadge(preview, size: 38)),
                           ]),
                         Padding(
@@ -999,7 +1063,7 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
 }
 
 class _SubjectPage extends StatefulWidget {
-  const _SubjectPage({super.key, required this.s, required this.onBack});
+  const _SubjectPage({required this.s, required this.onBack});
   final Subject s;
   final VoidCallback onBack;
 
@@ -1273,22 +1337,12 @@ class _SubjectPageState extends State<_SubjectPage> {
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
         child: Stack(children: [
           SubjectCover(s: s, height: 132, radius: 14, shade: true),
-          Positioned(
-            left: 8,
-            top: 8,
-            child: Container(
-              decoration: BoxDecoration(color: const Color(0x991D1D1D), borderRadius: BorderRadius.circular(9)),
-              child: IconBtn(Ic.chevronLeft, size: 30, iconSize: 15, tip: 'Estudios', color: kText, onTap: widget.onBack),
-            ),
-          ),
+          Positioned(left: 10, top: 10, child: _GlassPill(icon: Ic.chevronLeft, label: 'Estudios', onTap: widget.onBack)),
           Positioned(
             right: 8,
             top: 8,
-            child: Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(color: const Color(0xB31D1D1D), borderRadius: BorderRadius.circular(10)),
-              child: Builder(
-                builder: (bctx) => IconBtn(Ic.ellipsis, size: 30, iconSize: 15, tip: 'Opciones', color: kText, onTap: () async {
+            child: Builder(
+                builder: (bctx) => _GlassPill(icon: Ic.ellipsis, onTap: () async {
                   final b = bctx.findRenderObject() as RenderBox;
                   final r = await menuAt(bctx, b.localToGlobal(Offset(0, b.size.height + 4)), const [
                     MenuOpt('focus', 'Estudiar ahora (Focus)', icon: Ic.timer),
@@ -1307,7 +1361,6 @@ class _SubjectPageState extends State<_SubjectPage> {
                     _deleteSubject(s);
                   }
                 }),
-              ),
             ),
           ),
           Positioned(
@@ -1315,7 +1368,7 @@ class _SubjectPageState extends State<_SubjectPage> {
             right: 18,
             bottom: 14,
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              _IconBadge(s, size: 46),
+              _IconBadge(s, size: 44),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
