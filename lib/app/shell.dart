@@ -231,7 +231,7 @@ class _ShellState extends State<Shell> {
               context.watch<AppState>().setting('layout', 'studio') ==
                   'studio') {
             final detail = nav.openTask != null;
-            final ai = nav.right == 'ai';
+            final ai = nav.right == 'ai' && destOn(Dest.ai);
             final panelW = ai
                 ? (c.maxWidth > 1500 ? 420.0 : 380.0)
                 : (c.maxWidth > 1400 ? 360.0 : 330.0);
@@ -994,11 +994,15 @@ class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final nav = context.watch<Nav>();
     final tq = Tq.of(context);
+    context.watch<AppState>();
     final items = [
-      (Dest.home, Ic.house, 'Inicio'),
-      (Dest.today, Ic.sun, 'Hoy'),
-      (Dest.calendar, Ic.calendarDays, 'Calendario'),
-      (Dest.habits, Ic.flame, 'Hábitos'),
+      for (final x in const [
+        (Dest.home, Ic.house, 'Inicio'),
+        (Dest.today, Ic.sun, 'Hoy'),
+        (Dest.calendar, Ic.calendarDays, 'Calendario'),
+        (Dest.habits, Ic.flame, 'Hábitos'),
+      ])
+        if (destOn(x.$1)) x,
     ];
     final more = !items.any((x) => x.$1 == nav.dest);
     return SafeArea(
@@ -1051,7 +1055,7 @@ class _BottomBar extends StatelessWidget {
                 spacing: Sp.sm,
                 runSpacing: Sp.sm,
                 children: [
-                  for (final d in _more)
+                  for (final d in _more.where(destOn))
                     SizedBox(
                       width: w,
                       child: _MoreTile(
