@@ -460,7 +460,7 @@ void main() {
         Nav.instance.go(d);
         await settle('$d a $size');
       }
-      for (final sec in ['apariencia', 'fondo', 'barra', 'tareas', 'avisos', 'asistente', 'organizar', 'seguridad', 'datos', 'atajos', 'acerca']) {
+      for (final sec in ['apariencia', 'fondo', 'barra', 'secciones', 'tareas', 'avisos', 'asistente', 'organizar', 'seguridad', 'datos', 'atajos', 'acerca']) {
         SettingsView.debugSec = sec;
         Nav.instance.go(Dest.today);
         await settle('salir de ajustes');
@@ -548,6 +548,26 @@ void main() {
     }
     s.setSetting('font', 'Geist');
     s.setSetting('textScale', 1.0);
+    s.setSetting('focusBgScene', 'valley_river');
+    for (final face in ['ring', 'cards', 'plain', 'dots']) {
+      s.setSetting('focusFace', face);
+      Nav.instance.go(Dest.focus);
+      await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+      final ex = tester.takeException();
+      if (ex != null) bad.add('focus $face: $ex');
+    }
+    s.setSetting('focusBgScene', '');
+    setDestOn(Dest.habits, false);
+    Nav.instance.go(Dest.habits);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    expect(Nav.instance.dest, Dest.today);
+    for (final d in Dest.values) {
+      Nav.instance.go(d);
+      await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+      final ex = tester.takeException();
+      if (ex != null) bad.add('sin hábitos $d: $ex');
+    }
+    setDestOn(Dest.habits, true);
     expect(bad, isEmpty, reason: bad.join('\n'));
     tester.view.physicalSize = const Size(1400, 900);
     Nav.instance.go(Dest.today);
