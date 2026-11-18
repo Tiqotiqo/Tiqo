@@ -79,7 +79,11 @@ void toast(BuildContext context, String text, {bool undo = false}) {
     IslandBus.instance.flash(text, undo: undo, icon: undo ? IcF.rotateCcw : null);
     return;
   }
-  final overlay = Overlay.maybeOf(context, rootOverlay: true) ?? Nav.instance.navigatorKey.currentState?.overlay;
+  OverlayState? overlay;
+  try {
+    if (context.mounted) overlay = Overlay.maybeOf(context, rootOverlay: true);
+  } catch (_) {}
+  overlay ??= Nav.instance.navigatorKey.currentState?.overlay;
   if (overlay == null) return;
   _Toast.current?.dismiss();
   late OverlayEntry e;
