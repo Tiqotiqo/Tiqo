@@ -148,26 +148,22 @@ class _Card extends StatelessWidget {
             Glyph(c.emoji, color: h ? color : C.faint, size: 16),
         ]),
         const Spacer(),
-        Text(c.title.isEmpty ? 'Sin título' : c.title,
-            maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.lg, height: 1.25)),
-        const SizedBox(height: Sp.xs),
-        Row(children: [
-          Expanded(
-            child: Text.rich(
-              TextSpan(children: [
-                if (days == 0) const TextSpan(text: 'Es hoy', style: TextStyle(color: C.amber))
-                else ...[
-                  TextSpan(text: days > 0 ? 'en ' : 'hace '),
-                  TextSpan(text: '$n ${n == 1 ? 'día' : 'días'}', style: const TextStyle(color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
-                ],
-              ]),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(days == 0 ? '¡Hoy!' : '$n',
+              style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, color: days == 0 ? C.amber : color, letterSpacing: -1.5, height: 1, fontFeatures: const [FontFeature.tabularFigures()])),
+          const SizedBox(width: 6),
+          if (days != 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 5),
+              child: Text(days > 0 ? (n == 1 ? 'día' : 'días') : (n == 1 ? 'día desde' : 'días desde'),
+                  style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
             ),
-          ),
-          if (c.yearly) const Tooltip(message: 'Cada año', child: Icon(Ic.repeat, size: 13, color: C.faint)),
+          const Spacer(),
+          if (c.yearly) const Padding(padding: EdgeInsets.only(bottom: 6), child: Tooltip(message: 'Cada año', child: Icon(Ic.repeat, size: 13, color: C.faint))),
         ]),
+        const SizedBox(height: Sp.sm),
+        Text(c.title.isEmpty ? 'Sin título' : c.title,
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md, height: 1.25)),
         const SizedBox(height: Sp.md),
         ClipRRect(
           borderRadius: BorderRadius.circular(2),
