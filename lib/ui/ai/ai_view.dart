@@ -13,6 +13,7 @@ import '../../logic/assistant.dart';
 import '../../logic/net/net.dart';
 import '../common.dart';
 import '../kit.dart';
+import '../../app/native/win_native.dart' show openExternal;
 import '../notes/notes_view.dart' show mdStyle;
 import 'ai_cover.dart';
 
@@ -359,6 +360,33 @@ class _Config extends StatefulWidget {
 }
 
 class _ConfigState extends State<_Config> {
+  bool _testing = false, _ok = false;
+  String? _status;
+  List<String> _models = const [];
+
+  void _pick(AppState s, String id) {
+    s.setSetting('aiProvider', id);
+    setState(() {
+      _status = null;
+      _models = const [];
+    });
+  }
+
+  Future<void> _test() async {
+    setState(() {
+      _testing = true;
+      _status = null;
+    });
+    final (models, err) = await listModels();
+    if (!mounted) return;
+    setState(() {
+      _testing = false;
+      _ok = err == null;
+      _models = models;
+      _status = err ?? (models.isEmpty ? 'Conectado' : 'Conectado · ${models.length} modelos');
+    });
+  }
+
   String? _mcpError;
 
   @override
@@ -402,10 +430,32 @@ class _ConfigState extends State<_Config> {
             s.setSetting('aiAccount', name);
           }),
         ),
-        label('Proveedor'),
+        label('En la nube · con tu clave de API'),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final x in providers) Pill(label: x.name, selected: x.id == p.id, onTap: () => s.setSetting('aiProvider', x.id)),
+          for (final x in providers.where((x) => !x.local)) Pill(label: x.name, selected: x.id == p.id, onTap: () => _pick(s, x.id)),
         ]),
+        label('En tu equipo · gratis y sin internet'),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final x in providers.where((x) => x.local)) Pill(label: x.name, selected: x.id == p.id, onTap: () => _pick(s, x.id)),
+        ]),
+        const SizedBox(height: Sp.md),
+        Container(
+          padding: const EdgeInsets.all(Sp.md),
+          decoration: sqBox(color: C.s4, r: R.md, border: C.lineSoft),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(p.local ? Ic.lock : Ic.info, size: 14, color: p.local ? C.green : C.blue),
+            const SizedBox(width: Sp.sm),
+            Expanded(
+              child: Text(
+                p.local
+                    ? '${p.name} corre en tu ordenador: nada sale de él. Instálalo, descarga un modelo y pulsa «Probar».'
+                    : 'Tiqo no entra en tu cuenta de Claude.ai o ChatGPT (no lo permiten a otras apps y podrían bloquearla). '
+                        'Usa una clave de API de ${p.name}: pagas lo que uses y se guarda solo en este equipo.',
+                style: const TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.45),
+              ),
+            ),
+          ]),
+        ),
         if (p.needsKey || p.id == 'custom') ...[
           label('Clave de API'),
           Field(
@@ -418,7 +468,31 @@ class _ConfigState extends State<_Config> {
             onChanged: (t) => s.setSetting('aiKey:${p.id}', t.trim()),
           ),
         ],
+        if (p.keyUrl != null) ...[
+          const SizedBox(height: Sp.sm),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Btn(p.local ? 'Descargar ${p.name}' : 'Conseguir mi clave de ${p.name}', icon: Ic.link, ghost: true, dense: true, onTap: () => openExternal(p.keyUrl!)),
+          ),
+        ],
+        const SizedBox(height: Sp.sm),
+        Row(children: [
+          Btn(_testing ? 'Probando…' : 'Probar conexión', icon: Ic.refreshCw, dense: true, onTap: _testing ? null : () => _test()),
+          const SizedBox(width: Sp.sm),
+          if (_status != null)
+            Expanded(
+              child: Text(_status!,
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: _ok ? C.green : C.red, fontWeight: FontWeight.w500)),
+            ),
+        ]),
         label('Modelo'),
+        if (_models.isNotEmpty) ...[
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final m in _models.take(24))
+              Pill(label: m, selected: s.setting<String>('aiModel:${p.id}', p.model) == m, onTap: () => s.setSetting('aiModel:${p.id}', m)),
+          ]),
+          const SizedBox(height: Sp.sm),
+        ],
         Field(
           key: ValueKey('m${p.id}'),
           controller: TextEditingController(text: s.setting<String>('aiModel:${p.id}', p.model)),
