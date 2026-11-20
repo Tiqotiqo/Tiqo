@@ -15,6 +15,7 @@ import '../common.dart';
 import '../../app/shell.dart';
 import '../kit.dart';
 import 'dot_matrix.dart';
+import 'focus_faces.dart';
 import '../../app/icons.dart';
 
 enum FocusPhase { work, shortBreak, longBreak }
@@ -378,11 +379,21 @@ class FocusView extends StatelessWidget {
           ),
         ),
         const SizedBox(width: Sp.sm),
-        IconBtn(Ic.slidersHorizontal, tip: 'Ajustes y registro', onTap: () => _settingsSheet(context)),
-        const SizedBox(width: Sp.xs),
-        IconBtn(Ic.maximize2, tip: 'Modo Zen', onTap: () => openZen(context)),
+        AnimatedContainer(
+          duration: Mo.base,
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(color: focusBg(s).isEmpty ? Colors.transparent : const Color(0x73000000), borderRadius: BorderRadius.circular(999)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconBtn(Ic.palette, tip: 'Estilo y fondo', color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => editFocusLook(context)),
+            const SizedBox(width: Sp.xs),
+            IconBtn(Ic.slidersHorizontal, tip: 'Ajustes y registro', color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => _settingsSheet(context)),
+            const SizedBox(width: Sp.xs),
+            IconBtn(Ic.maximize2, tip: 'Modo Zen', color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => openZen(context)),
+          ]),
+        ),
       ]);
       return Stack(children: [
+        const Positioned.fill(child: FocusBackdrop()),
         Positioned(
           top: Sp.lg,
           left: Sp.lg + 2,
@@ -417,15 +428,26 @@ class FocusView extends StatelessWidget {
               const SizedBox(height: Sp.xl),
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: min(c.maxWidth - 48, 620)),
-                child: DotMatrixText(
-                  text: _clock(f.stopwatch ? f.elapsed : f.remaining),
-                  on: tq.text,
-                  off: C.text.withValues(alpha: .06),
-                  glow: f.running ? color : null,
+                child: AnimatedSwitcher(
+                  duration: Mo.slow,
+                  child: KeyedSubtree(
+                    key: ValueKey(focusFace(s)),
+                    child: switch (focusFace(s)) {
+                      'ring' => RingFace(text: _clock(f.stopwatch ? f.elapsed : f.remaining), progress: f.progress, color: color, running: f.running),
+                      'cards' => CardsFace(text: _clock(f.stopwatch ? f.elapsed : f.remaining), color: color),
+                      'plain' => PlainFace(text: _clock(f.stopwatch ? f.elapsed : f.remaining)),
+                      _ => DotMatrixText(
+                          text: _clock(f.stopwatch ? f.elapsed : f.remaining),
+                          on: tq.text,
+                          off: C.text.withValues(alpha: .06),
+                          glow: f.running ? color : null,
+                        ),
+                    },
+                  ),
                 ),
               ),
               const SizedBox(height: Sp.xl),
-              DotProgress(value: f.progress, color: color, count: dots, running: f.running),
+              if (focusFace(s) != 'ring') DotProgress(value: f.progress, color: color, count: dots, running: f.running),
               const SizedBox(height: Sp.x2),
               Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
                 _RoundGlass(icon: Ic.rotateCcw, tip: 'Terminar', visible: started && !(f.strict && f.running), onTap: f.stop),
