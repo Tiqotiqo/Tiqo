@@ -7,29 +7,58 @@ import 'net/net.dart';
 import 'nlp.dart';
 
 class AiProvider {
-  const AiProvider(this.id, this.name, this.base, this.model, {this.kind = 'openai', this.needsKey = true});
+  const AiProvider(this.id, this.name, this.base, this.model, {this.kind = 'openai', this.needsKey = true, this.keyUrl, this.local = false});
   final String id;
   final String name;
   final String base;
   final String model;
   final String kind;
   final bool needsKey;
+
+  final String? keyUrl;
+
+  final bool local;
 }
 
 const providers = [
-  AiProvider('anthropic', 'Anthropic (Claude)', 'https://api.anthropic.com/v1', 'claude-opus-5-5', kind: 'anthropic'),
-  AiProvider('openai', 'OpenAI', 'https://api.openai.com/v1', 'gpt-4o-mini'),
-  AiProvider('openrouter', 'OpenRouter', 'https://openrouter.ai/api/v1', 'openrouter/auto'),
-  AiProvider('gemini', 'Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-2.0-flash'),
-  AiProvider('groq', 'Groq', 'https://api.groq.com/openai/v1', 'llama-3.3-70b-versatile'),
-  AiProvider('mistral', 'Mistral', 'https://api.mistral.ai/v1', 'mistral-small-latest'),
-  AiProvider('deepseek', 'DeepSeek', 'https://api.deepseek.com/v1', 'deepseek-chat'),
-  AiProvider('ollama', 'Ollama (local)', 'http://localhost:11434/v1', 'llama3.2', needsKey: false),
-  AiProvider('lmstudio', 'LM Studio (local)', 'http://localhost:1234/v1', 'local-model', needsKey: false),
-  AiProvider('custom', 'Otro compatible con OpenAI', 'http://localhost:8080/v1', 'model', needsKey: false),
+  AiProvider('anthropic', 'Claude', 'https://api.anthropic.com/v1', 'claude-opus-5-5', kind: 'anthropic', keyUrl: 'https://console.anthropic.com/settings/keys'),
+  AiProvider('openai', 'OpenAI (GPT)', 'https://api.openai.com/v1', 'gpt-4o-mini', keyUrl: 'https://platform.openai.com/api-keys'),
+  AiProvider('gemini', 'Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-2.0-flash', keyUrl: 'https://aistudio.google.com/apikey'),
+  AiProvider('openrouter', 'OpenRouter', 'https://openrouter.ai/api/v1', 'openrouter/auto', keyUrl: 'https://openrouter.ai/keys'),
+  AiProvider('groq', 'Groq', 'https://api.groq.com/openai/v1', 'llama-3.3-70b-versatile', keyUrl: 'https://console.groq.com/keys'),
+  AiProvider('mistral', 'Mistral', 'https://api.mistral.ai/v1', 'mistral-small-latest', keyUrl: 'https://console.mistral.ai/api-keys'),
+  AiProvider('deepseek', 'DeepSeek', 'https://api.deepseek.com/v1', 'deepseek-chat', keyUrl: 'https://platform.deepseek.com/api_keys'),
+  AiProvider('ollama', 'Ollama', 'http://localhost:11434/v1', 'llama3.2', needsKey: false, local: true, keyUrl: 'https://ollama.com/download'),
+  AiProvider('lmstudio', 'LM Studio', 'http://localhost:1234/v1', 'local-model', needsKey: false, local: true, keyUrl: 'https://lmstudio.ai'),
+  AiProvider('custom', 'Otro (compatible con OpenAI)', 'http://localhost:8080/v1', 'model', needsKey: false, local: true),
 ];
 
 AiProvider providerById(String id) => providers.firstWhere((p) => p.id == id, orElse: () => providers.first);
+
+Future<(List<String>, String?)> listModels() async {
+  final s = AppState.instance;
+  final p = providerById(s.setting('aiProvider', 'anthropic'));
+  final key = s.setting<String>('aiKey:${p.id}', '');
+  final base = s.setting<String>('aiBase:${p.id}', p.base);
+  if (p.needsKey && key.isEmpty) return (<String>[], 'Pega primero tu clave.');
+  final headers = p.kind == 'anthropic'
+      ? {'x-api-key': key, 'anthropic-version': '2026-10-21'}
+      : {if (key.isNotEmpty) 'Authorization': 'Bearer $key'};
+  final (code, body) = await getText('$base/models${p.kind == 'anthropic' ? '?limit=100' : ''}', headers: headers);
+  if (code == 0) {
+    return (<String>[], p.local ? 'No responde ${p.name} en $base. ¿Está abierto?' : 'Sin conexión: $body');
+  }
+  if (code == 401 || code == 403) return (<String>[], 'La clave no es válida o no tiene permiso.');
+  if (code < 200 || code >= 300) return (<String>[], 'Error $code del proveedor.');
+  try {
+    final j = jsonDecode(body);
+    final data = (j is Map ? j['data'] : j) as List? ?? const [];
+    final ids = [for (final m in data) if (m is Map && m['id'] != null) '${m['id']}'.replaceFirst('models/', '')]..sort();
+    return (ids, null);
+  } catch (_) {
+    return (<String>[], null);
+  }
+}
 
 String _fmt(Task t) {
   final parts = <String>[t.title];
