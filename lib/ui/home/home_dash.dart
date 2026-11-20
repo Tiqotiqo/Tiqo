@@ -16,6 +16,16 @@ const homeTiles = <String, (String, IconData)>{
 
 const _wideTiles = {'links', 'cards'};
 
+bool _tileOn(String id) => switch (id) {
+  'habits' => destOn(Dest.habits),
+  'focus' => destOn(Dest.focus),
+  'dates' => destOn(Dest.countdowns),
+  'notes' => destOn(Dest.notes),
+  'agenda' || 'month' => destOn(Dest.calendar),
+  'week' => destOn(Dest.stats) || true,
+  _ => true,
+};
+
 List<String> homeOrder(AppState s) {
   final saved = s.setting<String>('homeOrder', '').split(',').where(homeTiles.containsKey).toList();
   return [...saved, ...homeTiles.keys.where((k) => !saved.contains(k))];
@@ -203,7 +213,7 @@ class _Bento extends StatelessWidget {
     final hidden = homeHidden(s);
     final ids = [
       for (final id in homeOrder(s))
-        if (!hidden.contains(id) && !(id == 'cards' && Vault.instance.homeCards.isEmpty)) id,
+        if (!hidden.contains(id) && !(id == 'cards' && Vault.instance.homeCards.isEmpty) && _tileOn(id)) id,
     ];
     if (ids.isEmpty) {
       return CreateEmpty(label: 'Mostrar todas las tarjetas', sub: 'Las ocultaste todas; vuelven con un clic', onTap: () => s.setSetting('homeHidden', ''));
