@@ -11,6 +11,7 @@ import 'shell.dart' show DragArea;
 import 'sidebar.dart' show destIcons, smartIcons;
 import 'theme.dart';
 import '../ui/kit.dart';
+import 'native/drag_zone.dart';
 
 const kTopH = 42.0;
 
@@ -78,15 +79,15 @@ class TopBar2 extends StatelessWidget {
                     },
                   ),
                 ),
-                const Expanded(child: DragArea(child: SizedBox.expand())),
+                const Expanded(child: DragZone()),
               ],
             ),
           ),
           _Bare(
-            s.setting('topPinned', false) ? IcF.pin : Ic.pin,
-            s.setting('topPinned', false) ? 'Soltar barra' : 'Fijar barra',
-            () => s.setSetting('topPinned', !s.setting('topPinned', false)),
-            on: s.setting('topPinned', false),
+            s.setting('topPinned', true) ? IcF.pin : Ic.pin,
+            s.setting('topPinned', true) ? 'Ocultar barra (sale al acercar el ratón)' : 'Fijar barra',
+            () => s.setSetting('topPinned', !s.setting('topPinned', true)),
+            on: s.setting('topPinned', true),
           ),
           if (nav.dest != Dest.ai && destOn(Dest.ai)) _Bare(
             nav.right == 'ai' ? IcF.sparkle : Ic.sparkle,
@@ -109,9 +110,9 @@ class TopBar2 extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           if (isWindowsDesktop) ...[
-            _Win(Ic.minus, minimizeWindow),
-            _Win(Ic.square, toggleMaximizeWindow, small: true),
-            _Win(Ic.x, closeWindow, danger: true),
+            _Win(Ic.minus, NativeWindow.minimize),
+            _Win(Ic.square, NativeWindow.toggleMaximize, small: true),
+            _Win(Ic.x, NativeWindow.close, danger: true),
           ] else
             const SizedBox(width: 8),
         ],
@@ -322,7 +323,7 @@ class _AutoTopBarState extends State<AutoTopBar> {
 
   @override
   Widget build(BuildContext context) {
-    final pinned = context.watch<AppState>().setting('topPinned', false);
+    final pinned = context.watch<AppState>().setting('topPinned', true);
     final shown = _shown || pinned;
     return MouseRegion(
       opaque: false,
