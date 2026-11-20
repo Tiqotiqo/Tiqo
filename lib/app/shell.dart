@@ -40,6 +40,7 @@ import '../ui/canvas/canvas_view.dart';
 import '../ui/study/study_view.dart';
 import '../ui/files/files_view.dart';
 import '../ui/ai/ai_view.dart';
+import 'native/drag_zone.dart';
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -731,9 +732,9 @@ class _WindowControlsState extends State<WindowControls> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    b(Ic.minus, minimizeWindow),
-                    b(Ic.square, toggleMaximizeWindow),
-                    b(Ic.x, closeWindow, danger: true),
+                    b(Ic.minus, NativeWindow.minimize),
+                    b(Ic.square, NativeWindow.toggleMaximize),
+                    b(Ic.x, NativeWindow.close, danger: true),
                   ],
                 ),
               ),
@@ -801,11 +802,11 @@ class DragArea extends StatelessWidget {
         final now = DateTime.now();
         if (now.difference(_last) < const Duration(milliseconds: 400)) {
           _last = DateTime(0);
-          toggleMaximizeWindow();
+          NativeWindow.toggleMaximize();
           return;
         }
         _last = now;
-        startWindowDrag();
+        NativeWindow.drag();
       },
       )),
       child,
