@@ -10,8 +10,9 @@ import 'package:flutter/services.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../app/icons.dart';
-import '../app/native/win_native.dart' show isWindowsDesktop, startWindowDrag;
+import '../app/native/win_native.dart' show isWindowsDesktop;
 import 'common.dart';
+import '../app/native/drag_zone.dart';
 
 export '../app/tokens.dart';
 
@@ -365,7 +366,7 @@ class PageHead extends StatelessWidget {
     if (!isWindowsDesktop) return row;
     return Stack(children: [
       Positioned.fill(
-        child: GestureDetector(behavior: HitTestBehavior.opaque, onPanStart: (_) => startWindowDrag()),
+        child: GestureDetector(behavior: HitTestBehavior.opaque, onPanStart: (_) => NativeWindow.drag()),
       ),
       row,
     ]);
