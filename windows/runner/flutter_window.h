@@ -6,6 +6,7 @@
 #include <flutter/method_channel.h>
 
 #include <memory>
+#include <vector>
 
 #include "island_window.h"
 #include "win32_window.h"
@@ -28,6 +29,18 @@ class FlutterWindow : public Win32Window {
   void HandleIsland(const flutter::MethodCall<flutter::EncodableValue>& call,
                     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
   void BringToFront();
+  void HandleWindow(const flutter::MethodCall<flutter::EncodableValue>& call,
+                    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
+  bool InDragZone(HWND hwnd, LPARAM screen_point) const;
+  static LRESULT CALLBACK ViewProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
+  static FlutterWindow* view_owner_;
+  static WNDPROC view_proc_;
+
+  // Zonas vacías de la barra de arriba (en píxeles del área de cliente) que mueven la ventana como la
+  // barra de título de Chrome: Windows las trata como HTCAPTION (arrastrar, doble clic, encajar).
+  std::vector<RECT> drag_zones_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> window_channel_;
+  HWND view_ = nullptr;
 
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> island_channel_;
   std::unique_ptr<IslandWindow> island_;
