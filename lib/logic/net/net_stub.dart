@@ -3,7 +3,7 @@ bool get netSupported => false;
 Future<(int, String)> postJson(String url, Map<String, String> headers, String body) async =>
     (0, 'El chat de IA todavía no funciona en la versión web.');
 
-Future<(int, String)> getText(String url) async => (0, 'No disponible en la versión web.');
+Future<(int, String)> getText(String url, {Map<String, String> headers = const {}}) async => (0, 'No disponible en la versión web.');
 
 class McpHost {
   static bool get running => false;

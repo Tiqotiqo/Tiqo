@@ -20,11 +20,12 @@ Future<(int, String)> postJson(String url, Map<String, String> headers, String b
   }
 }
 
-Future<(int, String)> getText(String url) async {
+Future<(int, String)> getText(String url, {Map<String, String> headers = const {}}) async {
   final c = HttpClient()..connectionTimeout = const Duration(seconds: 20);
   try {
     final u = Uri.parse(url.startsWith('webcal://') ? 'https://${url.substring(9)}' : url);
     final req = await c.getUrl(u);
+    headers.forEach(req.headers.set);
     final res = await req.close().timeout(const Duration(minutes: 2));
     final text = await res.transform(utf8.decoder).join();
     return (res.statusCode, text);
