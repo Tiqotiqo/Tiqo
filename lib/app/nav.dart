@@ -4,6 +4,36 @@ import '../data/app_state.dart';
 
 enum Dest { home, today, upcoming, tasks, calendar, matrix, habits, focus, countdowns, stats, settings, personalize, notes, canvas, study, files, ai, board }
 
+const optionalDests = <Dest, String>{
+  Dest.home: 'Panel con tu día, hábitos y accesos',
+  Dest.upcoming: 'Los próximos días en columnas',
+  Dest.calendar: 'Mes, semana, día y calendarios externos',
+  Dest.habits: 'Rachas, avisos y seguimiento diario',
+  Dest.focus: 'Temporizador Pomodoro',
+  Dest.matrix: 'Urgente e importante',
+  Dest.countdowns: 'Días que faltan o que llevas',
+  Dest.stats: 'Gráficos de tu actividad',
+  Dest.notes: 'Notas en Markdown con enlaces y grafo',
+  Dest.canvas: 'Dibujos y esquemas a mano alzada',
+  Dest.board: 'Tablero infinito con tarjetas',
+  Dest.study: 'Asignaturas, temas y exámenes',
+  Dest.files: 'Visor de PDF, imágenes y texto',
+  Dest.ai: 'Chat con IA que actúa sobre tus datos',
+};
+
+bool destOn(Dest d) {
+  if (!optionalDests.containsKey(d)) return true;
+  return !AppState.instance.setting<String>('offDests', '').split(',').contains(d.name);
+}
+
+void setDestOn(Dest d, bool on) {
+  final s = AppState.instance;
+  final off = s.setting<String>('offDests', '').split(',').where((x) => x.isNotEmpty).toSet();
+  on ? off.remove(d.name) : off.add(d.name);
+  s.setSetting('offDests', off.join(','));
+  if (!on && Nav.instance.dest == d) Nav.instance.go(Dest.today);
+}
+
 class NavTab {
   NavTab(this.dest, this.sel);
   Dest dest;
@@ -136,6 +166,7 @@ class Nav extends ChangeNotifier {
   }
 
   void go(Dest d) {
+    if (!destOn(d)) d = Dest.today;
     if (dest == d) return;
     _push();
     dest = d;
