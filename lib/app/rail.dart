@@ -11,6 +11,7 @@ import '../ui/lists/filter_dialog.dart';
 import '../ui/lists/list_dialogs.dart';
 import '../ui/search/command_palette.dart';
 import 'nav.dart';
+import 'native/drag_zone.dart';
 import 'shell.dart';
 import 'sidebar.dart';
 import 'theme.dart';
@@ -95,7 +96,7 @@ class Rail extends StatelessWidget {
       width: 64,
       color: flat ? C.s3 : kBackdrop,
       child: Column(children: [
-        const DragArea(child: SizedBox(height: 17, width: double.infinity)),
+        const DragZone(child: SizedBox(height: 17, width: double.infinity)),
         _RailButton(icon: Ic.search, label: 'Buscar  Ctrl K', on: false, motion: IconMotion.tilt, onTap: () => showCommandPalette(context)),
         sep(),
         Expanded(
