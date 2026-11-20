@@ -383,7 +383,7 @@ class _SidebarState extends State<Sidebar> {
                                 }
                               : null,
                     ),
-                  for (final d in [Dest.matrix, Dest.countdowns, Dest.stats])
+                  for (final d in [Dest.matrix, Dest.countdowns, Dest.stats].where(destOn))
                     row(icon: destIcons[d]!.$1, label: destIcons[d]!.$2, on: nav.dest == d, onTap: () => nav.go(d)),
                   if (archived.isNotEmpty)
                     row(icon: Ic.archive, label: 'Archivadas (${archived.length})', on: false, onTap: () => _toggle('archived')),
