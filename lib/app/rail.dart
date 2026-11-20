@@ -70,7 +70,7 @@ class Rail extends StatelessWidget {
 
     Widget btn(_RailItem it) {
       final on = nav.dest == it.dest;
-      final badge = switch (it.dest) {
+      final badge = !s.setting('railBadges', true) ? false : switch (it.dest) {
         Dest.today => s.countFor(const Sel.smart(SmartList.today)) > 0,
         Dest.habits => s.habits.values.any((h) => !h.archived && h.scheduledOn(DateTime.now()) && !h.doneOn(DateTime.now())),
         Dest.focus => f.running,
@@ -103,15 +103,15 @@ class Rail extends StatelessWidget {
             behavior: const ScrollBehavior().copyWith(scrollbars: false),
             child: SingleChildScrollView(
               child: Column(children: [
-                for (var g = 0; g < _groups.length; g++) ...[
+                for (final (g, items) in [for (final grp in _groups) [for (final it in grp) if (destOn(it.dest)) it]].where((x) => x.isNotEmpty).indexed) ...[
                   if (g > 0) sep(),
-                  for (final it in _groups[g]) btn(it),
+                  for (final it in items) btn(it),
                 ],
               ]),
             ),
           ),
         ),
-        for (final it in _bottom) btn(it),
+        for (final it in _bottom) if (destOn(it.dest)) btn(it),
         sep(),
         _RailButton(icon: Ic.settings, iconOn: IcF.settings, label: 'Ajustes', motion: IconMotion.spin, on: nav.dest == Dest.settings || nav.dest == Dest.personalize, onTap: () => nav.go(Dest.settings)),
         const SizedBox(height: Sp.md),
