@@ -84,13 +84,14 @@ class HabitsView extends StatelessWidget {
 
     return LayoutBuilder(builder: (context, c) {
       final narrow = c.maxWidth < 620;
+      final side = c.maxWidth >= 1180 && habits.isNotEmpty;
       final pad = narrow ? Sp.md : Sp.xl;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         PageHead(
           title: 'Hábitos',
           sub: habits.isEmpty ? 'Empieza con uno pequeño' : (todays.isEmpty ? 'Hoy todos descansan' : '$done de ${todays.length} hechos hoy'),
           onMenu: onMenu,
-          maxWidth: narrow ? null : 760,
+          maxWidth: narrow ? null : (side ? 1120 : 760),
           actions: [Btn('Nuevo hábito', icon: Ic.plus, onTap: () => editHabit(context, null))],
         ),
         Expanded(
@@ -99,8 +100,8 @@ class HabitsView extends StatelessWidget {
               : ListView(padding: EdgeInsets.fromLTRB(pad, 0, pad, Sp.x3 + 12), children: [
                   Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 760),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      constraints: BoxConstraints(maxWidth: side ? 1120 : 760),
+                      child: _withSide(side, habits, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         if (todays.isNotEmpty && todays.every((h) => h.part == HabitPart.any)) ...[
                           group('Hoy', trailing: narrow ? null : 'Últimos 7 días'),
                           _Group(children: [for (final h in todays) _HabitRow(habit: h, narrow: narrow)]),
@@ -147,13 +148,130 @@ class HabitsView extends StatelessWidget {
                               ]),
                             ),
                         ],
-                      ]),
+                      ])),
                     ),
                   ),
                 ]),
         ),
       ]);
     });
+  }
+
+  Widget _withSide(bool side, List<Habit> habits, Widget list) {
+    if (!side) return list;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(child: list),
+      const SizedBox(width: Sp.xl),
+      SizedBox(width: 300, child: Padding(padding: const EdgeInsets.only(top: Sp.xl), child: _HabitSide(habits: habits))),
+    ]);
+  }
+}
+
+class _HabitSide extends StatelessWidget {
+  const _HabitSide({required this.habits});
+  final List<Habit> habits;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = dateOnly(DateTime.now());
+    final todays = habits.where((h) => h.scheduledOn(today)).toList();
+    final done = todays.where((h) => h.doneOn(today)).length;
+    final ratio = todays.isEmpty ? 0.0 : done / todays.length;
+    final streaks = [for (final h in habits) (h, h.currentStreak(today))]..sort((a, b) => b.$2.compareTo(a.$2));
+    final top = streaks.where((x) => x.$2 > 0).take(5).toList();
+    final days = [for (var i = 6; i >= 0; i--) addDays(today, -i)];
+    double rateOn(DateTime d) {
+      final sch = habits.where((h) => h.scheduledOn(d)).toList();
+      return sch.isEmpty ? 0 : sch.where((h) => h.doneOn(d)).length / sch.length;
+    }
+
+    Widget card(String title, Widget child) => Container(
+          margin: const EdgeInsets.only(bottom: Sp.md),
+          padding: const EdgeInsets.all(Sp.lg),
+          decoration: sqBox(color: C.s3, r: R.lg, border: C.line, shadow: kDepth),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(title, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text)),
+            const SizedBox(height: Sp.md),
+            child,
+          ]),
+        );
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      card(
+        'Hoy',
+        Row(children: [
+          SizedBox(
+            width: 76,
+            height: 76,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: ratio),
+              duration: const Duration(milliseconds: 700),
+              curve: Mo.settle,
+              builder: (_, v, _) => Stack(alignment: Alignment.center, children: [
+                SizedBox.expand(child: CircularProgressIndicator(value: v, strokeWidth: 7, strokeCap: StrokeCap.round, color: C.sand, backgroundColor: const Color(0x14FFFFFF))),
+                Text('${(v * 100).round()} %', style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+              ]),
+            ),
+          ),
+          const SizedBox(width: Sp.lg),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('$done de ${todays.length}', style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+              const SizedBox(height: 2),
+              Text(todays.isEmpty ? 'Hoy todos descansan' : (done == todays.length ? '¡Día completo!' : 'Te quedan ${todays.length - done}'),
+                  style: TextStyle(fontSize: Fs.sm, color: done == todays.length && todays.isNotEmpty ? C.green : C.faint)),
+            ]),
+          ),
+        ]),
+      ),
+      card(
+        'Mejores rachas',
+        top.isEmpty
+            ? const Text('Marca un hábito hoy para empezar una racha.', style: TextStyle(fontSize: Fs.sm, color: C.faint))
+            : Column(children: [
+                for (final (h, n) in top)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Sp.sm),
+                    child: Row(children: [
+                      Glyph(h.emoji, size: 15, color: h.colorValue),
+                      const SizedBox(width: Sp.sm),
+                      Expanded(child: Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500))),
+                      const Icon(IcF.flame, size: 13, color: C.sand),
+                      const SizedBox(width: 3),
+                      Text('$n', style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                    ]),
+                  ),
+              ]),
+      ),
+      card(
+        'Últimos 7 días',
+        SizedBox(
+          height: 96,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (final d in days)
+              Expanded(
+                child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(end: rateOn(d)),
+                    duration: const Duration(milliseconds: 600),
+                    curve: Mo.settle,
+                    builder: (_, v, _) => Container(
+                      height: max(4, 64 * v),
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      decoration: BoxDecoration(
+                        color: d == today ? C.sand : C.sand.withValues(alpha: .35),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(weekdayShort[d.weekday - 1].substring(0, 1), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: d == today ? C.text : C.dim)),
+                ]),
+              ),
+          ]),
+        ),
+      ),
+    ]);
   }
 }
 
