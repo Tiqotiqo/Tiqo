@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+import 'dart:ui' show ImageByteFormat;
 import 'package:flutter/material.dart';
 import 'ui/settings/settings_view.dart';
 import 'ui/habits/habits_view.dart';
@@ -166,6 +168,22 @@ Future<void> main([List<String> args = const []]) async {
     ],
     child: DeskIslandHost.supported ? const DeskIslandViews(app: TiqoApp()) : const TiqoApp(),
   ));
+  final shot = kDebugMode ? args.where((a) => a.startsWith('--shot=')).firstOrNull?.substring(7) : null;
+  if (shot != null) {
+    Future.delayed(const Duration(seconds: 7), () async {
+      try {
+        final rv = WidgetsBinding.instance.renderViews.first;
+        final dpr = rv.flutterView.devicePixelRatio;
+        final layer = rv.debugLayer! as OffsetLayer;
+        final img = await layer.toImage(Offset.zero & (rv.size * dpr), pixelRatio: 1);
+        final png = await img.toByteData(format: ImageByteFormat.png);
+        await File(shot).writeAsBytes(png!.buffer.asUint8List());
+      } catch (e) {
+        debugPrint('shot: $e');
+      }
+      exit(0);
+    });
+  }
 }
 
 class TiqoApp extends StatelessWidget {
