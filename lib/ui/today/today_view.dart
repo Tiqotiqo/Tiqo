@@ -185,8 +185,10 @@ class _TodayViewState extends State<TodayView> {
 
     final listBlock = EdgeFade(
       child: ListView(shrinkWrap: studio, padding: EdgeInsets.fromLTRB(side, Sp.lg, side, studio ? Sp.xl : 120), children: [
-        _Summary(day: _day, open: open, done: done, habits: habits, isToday: isToday),
-        const SizedBox(height: Sp.md),
+        if (s.setting('todaySummary', true)) ...[
+          _Summary(day: _day, open: open, done: done, habits: habits, isToday: isToday),
+          const SizedBox(height: Sp.md),
+        ],
         QuickAdd(sel: const Sel.smart(SmartList.inbox), day: _day, focusNode: nav.quickAddFocus),
         if (overdue.isNotEmpty) ...[
           const SizedBox(height: Sp.sm),
@@ -218,7 +220,7 @@ class _TodayViewState extends State<TodayView> {
               subtitle: 'Escribe arriba una tarea o arrastra una a esta fecha en la tira de días.',
             ),
           ),
-        if (habits.isNotEmpty && showHabits) ...[
+        if (habits.isNotEmpty && showHabits && destOn(Dest.habits)) ...[
           const SizedBox(height: Sp.md),
           SectionHeader(title: 'Hábitos', count: habits.length, trailing: Btn('Ver todos', ghost: true, dense: true, onTap: () => nav.go(Dest.habits))),
           for (final h in habits) HabitRow(key: ValueKey('h${h.id}'), habit: h, day: _day),
