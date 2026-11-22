@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:solar_icons/solar_icons.dart';
 import '../app/tokens.dart';
@@ -106,7 +107,9 @@ class _TreeRowState extends State<TreeRow> {
     final Widget row = MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _h = true),
-      onExit: (_) => setState(() => _h = false),
+      onExit: (_) {
+        if (mounted) setState(() => _h = false);
+      },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
@@ -117,7 +120,7 @@ class _TreeRowState extends State<TreeRow> {
         onSecondaryTap: it.onMenu,
         onLongPress: it.onMenu,
         child: SizedBox(
-          height: TreeRow.rowH,
+          height: MediaQuery.sizeOf(context).width < 600 ? 40 : TreeRow.rowH,
           child: CustomPaint(
             painter: _Guides(depth: widget.depth, chain: widget.chain, last: widget.last),
             child: Padding(
@@ -161,12 +164,14 @@ class _TreeRowState extends State<TreeRow> {
       final inner = row;
       return DragTarget<String>(
         onWillAcceptWithDetails: (_) {
-          setState(() => _drag = true);
+          if (mounted && !_drag) setState(() => _drag = true);
           return true;
         },
-        onLeave: (_) => setState(() => _drag = false),
+        onLeave: (_) {
+          if (mounted) setState(() => _drag = false);
+        },
         onAcceptWithDetails: (d) {
-          setState(() => _drag = false);
+          if (mounted) setState(() => _drag = false);
           it.onDrop!(d.data);
         },
         builder: (_, __, ___) => inner,
@@ -225,5 +230,5 @@ class _Guides extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Guides o) => o.depth != depth || o.last != last || o.chain.length != chain.length;
+  bool shouldRepaint(_Guides o) => o.depth != depth || o.last != last || !listEquals(o.chain, chain);
 }
