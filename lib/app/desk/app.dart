@@ -1,20 +1,37 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../logic/nlp.dart';
-import '../../ui/common.dart' show fmtTime, fmtShortDay;
+import '../../mobile/m_kit.dart' show MTick;
+import '../../ui/common.dart' show fmtTime;
 import '../../ui/focus/focus_view.dart';
+import '../../ui/glyph.dart';
 import '../icons.dart';
+import '../nav.dart';
 import '../theme.dart';
 import 'host.dart';
 import 'shape.dart';
+
+abstract final class _K {
+  static const tile = Color(0xFF151515);
+  static const tileHover = Color(0xFF1E1E1E);
+  static const muted = Color(0xFF9A9A9A);
+  static const faint = Color(0xFF5E5E5E);
+  static const green = Color(0xFF30D158);
+  static const red = Color(0xFFFF5A4E);
+  static const ease = Cubic(0.16, 1, 0.3, 1);
+  static const fig = [FontFeature.tabularFigures()];
+}
 
 class DeskIslandApp extends StatelessWidget {
   const DeskIslandApp({super.key});
@@ -35,22 +52,28 @@ class DeskIslandApp extends StatelessWidget {
 
 enum _Mode { pill, card, open }
 
+enum _Tab { today, tasks, agenda, focus }
+
 class DeskIsland extends StatefulWidget {
   const DeskIsland({super.key});
+
+  static String? debugMode;
 
   @override
   State<DeskIsland> createState() => _DeskIslandState();
 }
 
 class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
-  static const _spring = SpringDescription(mass: 1, stiffness: 380, damping: 29);
+  static final _openSpring = SpringDescription.withDampingRatio(mass: 1, stiffness: 224, ratio: .8);
+  static final _closeSpring = SpringDescription.withDampingRatio(mass: 1, stiffness: 195, ratio: 1);
 
   late final AnimationController _morph = AnimationController.unbounded(vsync: this, value: 1)..addListener(_sendShape);
   late IslandShape _from;
   late IslandShape _to;
   _Mode _mode = _Mode.pill;
-  String _tab = 'today';
+  _Tab _tab = _Tab.today;
   String? _card;
+  String? _cardSub;
   IconData _cardIcon = IcF.bell;
   Timer? _hoverTimer;
   Timer? _cardTimer;
@@ -61,7 +84,7 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
   double _ratio = 1;
   Int32List? _sent;
   final Set<String> _warned = {};
-  bool _wasRunning = false;
+  int _doneSeen = 0;
 
   IslandShape get _shape => IslandShape.lerp(_from, _to, _morph.value);
 
@@ -71,12 +94,32 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
     _ratio = MediaQuery.devicePixelRatioOf(context);
     if (!_started) {
       _started = true;
+      switch (DeskIsland.debugMode) {
+        case 'open':
+          _mode = _Mode.open;
+        case 'tasks':
+          _mode = _Mode.open;
+          _tab = _Tab.tasks;
+        case 'agenda':
+          _mode = _Mode.open;
+          _tab = _Tab.agenda;
+        case 'focus':
+          _mode = _Mode.open;
+          _tab = _Tab.focus;
+        case 'card':
+          _card = 'Terminar la navegación';
+          _cardSub = 'En 5 min · Rediseño web';
+          _mode = _Mode.card;
+      }
+      _doneSeen = FocusController.instance.doneCount;
+      FocusController.instance.addListener(_focusChanged);
       _from = _to = _target();
       DeskIslandHost.hidden.addListener(_hiddenChanged);
       DeskIslandHost.blurred.addListener(_stopTyping);
       _clock = Timer.periodic(const Duration(seconds: 15), (_) {
+        if (!mounted) return;
         _checkDue();
-        if (mounted) setState(() {});
+        setState(() {});
       });
     }
     _sent = null;
@@ -87,6 +130,7 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
   void dispose() {
     DeskIslandHost.hidden.removeListener(_hiddenChanged);
     DeskIslandHost.blurred.removeListener(_stopTyping);
+    FocusController.instance.removeListener(_focusChanged);
     _hoverTimer?.cancel();
     _cardTimer?.cancel();
     _clock?.cancel();
