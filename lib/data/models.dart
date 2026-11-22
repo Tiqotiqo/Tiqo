@@ -504,6 +504,10 @@ class Habit {
 
   Color get colorValue => Color(color);
 
+  static int weekStart = 1;
+
+  static DateTime weekOf(DateTime d) => DateTime(d.year, d.month, d.day - (d.weekday - weekStart) % 7);
+
   bool get timed => const {'min', 'mins', 'minutos', 'minuto', 'minutes', 'm'}.contains(unit.trim().toLowerCase());
 
   List<int> get allReminders => {?reminder, ...reminders}.toList()..sort();
@@ -520,11 +524,11 @@ class Habit {
   int goalOn(DateTime d) {
     if (pastGoals.isEmpty) return goal;
     final k = dayKey(d);
-    final keys = pastGoals.keys.toList()..sort();
-    for (final until in keys) {
-      if (k.compareTo(until) <= 0) return pastGoals[until]!;
+    String? best;
+    for (final until in pastGoals.keys) {
+      if (k.compareTo(until) <= 0 && (best == null || until.compareTo(best) < 0)) best = until;
     }
-    return goal;
+    return best == null ? goal : pastGoals[best]!;
   }
 
   void setGoal(int value, DateTime today) {
@@ -548,11 +552,12 @@ class Habit {
   }
 
   int doneInWeek(DateTime d) {
-    final monday = DateTime(d.year, d.month, d.day - (d.weekday - 1));
+    final first = weekOf(d);
+    final self = dateOnly(d);
     var n = 0;
     for (var i = 0; i < 7; i++) {
-      final x = DateTime(monday.year, monday.month, monday.day + i);
-      if (x != dateOnly(d) && doneOn(x)) n++;
+      final x = DateTime(first.year, first.month, first.day + i);
+      if (x != self && doneOn(x)) n++;
     }
     return n;
   }
@@ -564,7 +569,7 @@ class Habit {
   bool doneOn(DateTime d) {
     if (quit) {
       final x = dateOnly(d);
-      if (x.isAfter(dateOnly(DateTime.now())) || x.isBefore(dateOnly(start ?? createdAt)) || restOn(d)) return false;
+      if (x.isAfter(dateOnly(DateTime.now())) || x.isBefore(firstDay) || !activeOn(x) || restOn(d)) return false;
       return countOn(d) <= limit;
     }
     return countOn(d) >= goalOn(d);
@@ -572,26 +577,36 @@ class Habit {
 
   bool _weekFailed(DateTime d, DateTime today) {
     if (timesPerWeek <= 0) return true;
-    final sunday = DateTime(d.year, d.month, d.day + (7 - d.weekday));
-    if (!sunday.isBefore(dateOnly(today))) return false;
-    final monday = DateTime(d.year, d.month, d.day - (d.weekday - 1));
+    final begin = weekOf(d);
+    final last = DateTime(begin.year, begin.month, begin.day + 6);
+    if (!last.isBefore(dateOnly(today))) return false;
+    final first = firstDay;
     var n = 0;
+    var open = 0;
     for (var i = 0; i < 7; i++) {
-      if (doneOn(DateTime(monday.year, monday.month, monday.day + i))) n++;
+      final x = DateTime(begin.year, begin.month, begin.day + i);
+      if (doneOn(x)) n++;
+      if (!x.isBefore(first) && activeOn(x) && !restOn(x)) open++;
     }
-    return n < timesPerWeek;
+    return n < (open < timesPerWeek ? open : timesPerWeek);
   }
+
+  bool relapseOn(DateTime d) => quit && !restOn(d) && countOn(d) > limit;
 
   int currentStreak(DateTime today) {
     var d = dateOnly(today);
+    if (relapseOn(d)) return 0;
     if (!doneOn(d)) d = DateTime(d.year, d.month, d.day - 1);
     var streak = 0;
-    final start = dateOnly(this.start ?? createdAt);
+    final start = firstDay;
+    final failed = <DateTime, bool>{};
     while (!d.isBefore(start)) {
       if (doneOn(d)) {
         streak++;
+      } else if (relapseOn(d)) {
+        break;
       } else if (timesPerWeek > 0) {
-        if (_weekFailed(d, today)) break;
+        if (failed.putIfAbsent(weekOf(d), () => _weekFailed(d, today))) break;
       } else if (scheduledOn(d)) {
         break;
       }
@@ -605,28 +620,43 @@ class Habit {
     if (log.isEmpty && !quit) return 0;
     final keys = log.keys.toList()..sort();
     final today = dateOnly(DateTime.now());
-    var d = quit ? dateOnly(start ?? createdAt) : DateTime.parse(keys.first);
+    var d = quit ? firstDay : DateTime.parse(keys.first);
     final end = quit ? today : DateTime.parse(keys.last);
     var best = 0;
     var run = 0;
+    final failed = <DateTime, bool>{};
     while (!d.isAfter(end)) {
       if (doneOn(d)) {
         run++;
         if (run > best) best = run;
-      } else if (timesPerWeek > 0 ? _weekFailed(d, DateTime.now()) : scheduledOn(d)) {
+      } else if (relapseOn(d) || (timesPerWeek > 0 ? failed.putIfAbsent(weekOf(d), () => _weekFailed(d, today)) : scheduledOn(d))) {
         run = 0;
       }
       d = DateTime(d.year, d.month, d.day + 1);
     }
-    return best;
+    final now = currentStreak(today);
+    return now > best ? now : best;
+  }
+
+  DateTime get firstDay {
+    var f = dateOnly(start != null && start!.isBefore(createdAt) ? start! : createdAt);
+    if (!quit) {
+      for (final k in log.keys) {
+        final d = DateTime.tryParse(k);
+        if (d != null && d.isBefore(f)) f = d;
+      }
+    }
+    return f;
   }
 
   double rate(DateTime today, {int days = 30}) {
     var scheduled = 0;
     var done = 0;
+    final first = firstDay;
     for (var i = 0; i < days; i++) {
       final d = DateTime(today.year, today.month, today.day - i);
-      if (d.isBefore(dateOnly(createdAt))) break;
+      if (d.isBefore(first)) break;
+      if (i == 0 && !doneOn(d) && !relapseOn(d)) continue;
       if (scheduledOn(d)) {
         scheduled++;
         if (doneOn(d)) done++;
@@ -874,8 +904,13 @@ class Countdown {
   DateTime nextDate(DateTime today) {
     final t = dateOnly(today);
     if (!yearly) return dateOnly(date);
-    var d = DateTime(t.year, date.month, date.day);
-    if (d.isBefore(t)) d = DateTime(t.year + 1, date.month, date.day);
+    DateTime on(int y) {
+      final last = DateTime(y, date.month + 1, 0).day;
+      return DateTime(y, date.month, date.day > last ? last : date.day);
+    }
+
+    var d = on(t.year);
+    if (d.isBefore(t)) d = on(t.year + 1);
     return d;
   }
 
