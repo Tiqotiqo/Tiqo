@@ -22,7 +22,6 @@ bool _tileOn(String id) => switch (id) {
   'dates' => destOn(Dest.countdowns),
   'notes' => destOn(Dest.notes),
   'agenda' || 'month' => destOn(Dest.calendar),
-  'week' => destOn(Dest.stats) || true,
   _ => true,
 };
 
@@ -55,11 +54,12 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width > 700;
-    final s = context.watch<AppState>();
-    final greet = s.setting('heroGreeting', true), clock = s.setting('heroClock', true);
+    final greet = context.select<AppState, bool>((s) => s.setting('heroGreeting', true));
+    final clock = context.select<AppState, bool>((s) => s.setting('heroClock', true));
+    final bh = context.select<AppState, double>(bannerHeight);
     return LayoutBuilder(
       builder: (context, c) {
-        final h = bannerHeight(s) * (wide ? 1 : .85);
+        final h = bh * (wide ? 1 : .85);
         return SizedBox(
           height: h,
           child: Stack(
@@ -81,7 +81,7 @@ class _Hero extends StatelessWidget {
                   left: wide ? 26 : 18,
                   right: wide ? 26 : 18,
                   bottom: wide ? 18 : 14,
-                  child: IgnorePointer(child: _HeroText(greet: greet, clock: clock)),
+                  child: IgnorePointer(child: RepaintBoundary(child: _HeroText(greet: greet, clock: clock))),
                 ),
             ],
           ),
@@ -128,10 +128,9 @@ class _HeroTextState extends State<_HeroText> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
+              FitText(
                 greeting(_now),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                minScale: .6,
                 style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -.7, height: 1.1, shadows: shadow),
               ),
               const SizedBox(height: 4),
@@ -178,6 +177,8 @@ class _Bento extends StatelessWidget {
           (const MenuOpt('add', 'Añadir acceso', icon: Ic.plus), () => _addLink(context))
         else
           (const MenuOpt('full', 'Máximo 8: quita uno para añadir', icon: Ic.info), () {}),
+        if ((Vault.instance.homeLinks ?? _defaultLinks()).any((l) => _linkTile(l) != null))
+          (const MenuOpt('remove', 'Quitar acceso…', icon: Ic.x), () => _removeLink(context)),
         if (Vault.instance.homeLinks != null) (const MenuOpt('reset', 'Restablecer', icon: Ic.rotateCcw), () => Vault.instance.saveHomeLinks(_defaultLinks())),
       ],
       child: const _Links(),
@@ -210,6 +211,7 @@ class _Bento extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    context.watch<Vault>();
     final hidden = homeHidden(s);
     final ids = [
       for (final id in homeOrder(s))
@@ -337,6 +339,7 @@ class _TileState extends State<_Tile> {
     var (title, icon) = homeTiles[widget.id]!;
     if (widget.id == 'cards') title = AppState.instance.setting('homeCardsTitle', title);
     final s = AppState.instance;
+    final touch = touchUI(context);
     return MouseRegion(
       onEnter: (_) => setState(() => _h = true),
       onExit: (_) => setState(() => _h = false),
@@ -348,7 +351,7 @@ class _TileState extends State<_Tile> {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              height: 30,
+              height: touch ? 40 : 30,
               child: Row(
                 children: [
                   Icon(icon, size: 15, color: C.faint),
@@ -376,22 +379,24 @@ class _TileState extends State<_Tile> {
                   ),
                   ?widget.action,
                   AnimatedOpacity(
-                    opacity: _h ? 1 : 0,
+                    opacity: _h || touch ? 1 : 0,
                     duration: Mo.fast,
                     child: Builder(
                       builder: (bc) => IconBtn(
                         Ic.ellipsis,
-                        size: 26,
+                        size: touch ? 40 : 26,
                         iconSize: 15,
                         tip: 'Opciones de la tarjeta',
                         onTap: () async {
-                          final box = bc.findRenderObject() as RenderBox;
+                          final box = bc.findRenderObject() as RenderBox?;
+                          if (box == null || !box.hasSize) return;
                           final v = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height)), [
                             for (final e in widget.extra) e.$1,
                             MenuOpt('up', 'Subir', icon: Ic.arrowUp, divider: widget.extra.isNotEmpty),
                             const MenuOpt('down', 'Bajar', icon: Ic.arrowDown),
                             const MenuOpt('hide', 'Ocultar', icon: Ic.eyeOff, divider: true),
                           ]);
+                          if (v == null) return;
                           for (final e in widget.extra) {
                             if (v == e.$1.value) e.$2();
                           }
@@ -517,7 +522,7 @@ class _TodayTile extends StatelessWidget {
     final now = DateTime.now();
     final today = dateOnly(now);
     final open = _todayTasks(s);
-    final doneToday = s.tasks.values.where((t) => t.isDone && !t.isNote && t.completedAt != null && dateOnly(t.completedAt!) == today).length;
+    final doneToday = s.tasks.values.where((t) => t.isDone && !t.inTrash && !t.isNote && t.completedAt != null && dateOnly(t.completedAt!) == today).length;
     final total = open.length + doneToday;
     return _Tile(
       id: 'today',
@@ -712,10 +717,8 @@ class _HabitRow extends StatelessWidget {
                   style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500),
                 ),
                 if (streak > 1 || h.goal > 1)
-                  Text(
+                  FitText(
                     [if (h.goal > 1) '$count/${h.goal}${h.unit.isEmpty ? '' : ' ${h.unit}'}', if (streak > 1) '$streak días seguidos'].join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: C.faint, fontSize: 11),
                   ),
               ],
@@ -877,7 +880,7 @@ class _WeekTile extends StatelessWidget {
     var last = 0;
     final lastMonday = DateTime(monday.year, monday.month, monday.day - 7);
     for (final t in s.tasks.values) {
-      if (!t.isDone || t.completedAt == null || t.isNote) continue;
+      if (!t.isDone || t.inTrash || t.completedAt == null || t.isNote) continue;
       final d = dateOnly(t.completedAt!);
       if (counts.containsKey(d)) counts[d] = counts[d]! + 1;
       if (!d.isBefore(lastMonday) && d.isBefore(monday) && calDays(lastMonday, d) < today.weekday) last++;
