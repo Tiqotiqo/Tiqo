@@ -138,24 +138,24 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  List<Task> _today(AppState s) {
-    final now = DateTime.now();
-    final l = s.tasks.values.where((t) => t.isOpen && !t.isNote && t.due != null && !dateOnly(t.due!).isAfter(dateOnly(now))).toList()
-      ..sort((a, b) {
-        if (a.hasTime != b.hasTime) return a.hasTime ? -1 : 1;
-        return a.due!.compareTo(b.due!);
-      });
-    return l;
+  void _focusChanged() {
+    final f = FocusController.instance;
+    if (f.doneCount == _doneSeen) return;
+    _doneSeen = f.doneCount;
+    final work = f.phase == FocusPhase.work;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _show(work ? 'Descanso terminado' : 'Sesión de Focus completada', work ? '¿Otra ronda?' : 'Tómate un respiro', IcF.timer);
+    });
   }
 
   void _checkDue() {
     final now = DateTime.now();
-    for (final t in _today(AppState.instance)) {
+    for (final t in _todayTasks(AppState.instance)) {
       if (!t.hasTime || _warned.contains(t.id)) continue;
       final m = t.due!.difference(now).inMinutes;
       if (m >= 0 && m <= 5) {
         _warned.add(t.id);
-        _show(m == 0 ? 'Ahora: ${t.title}' : 'En $m min: ${t.title}', IcF.bell);
+        _show(t.title, m == 0 ? 'Ahora' : 'En $m min', IcF.bell);
       }
     }
   }
@@ -166,16 +166,10 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
     final width = MediaQuery.sizeOf(context).width;
     IslandShape at(Size size, double radius) => IslandShape.centered(size, radius, width: width);
     return switch (_mode) {
-      _Mode.open => at(Size(520, _openHeight()), 28),
-      _Mode.card => at(const Size(420, 64), 26),
-      _Mode.pill => focusing ? at(const Size(230, 36), 18) : at(const Size(200, 34), 17),
+      _Mode.open => at(_panelSize, 26),
+      _Mode.card => at(const Size(440, 72), 28),
+      _Mode.pill => focusing ? at(const Size(300, 38), 19) : (_next(AppState.instance) != null ? at(const Size(360, 36), 18) : at(const Size(236, 36), 18)),
     };
-  }
-
-  double _openHeight() {
-    if (_tab == 'focus') return 230;
-    final n = _today(AppState.instance).length.clamp(0, 5);
-    return 10 + 44 + 12 + 46 + 10 + (n == 0 ? 52 : n * 40) + 18;
   }
 
   void _retarget() {
@@ -185,7 +179,7 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
     _from = _shape;
     _to = target;
     _morph.value = 0;
-    _morph.animateWith(SpringSimulation(_spring, 0, 1, 0));
+    _morph.animateWith(SpringSimulation(_mode == _Mode.open ? _openSpring : _closeSpring, 0, 1, 0));
   }
 
   void _sendShape() {
@@ -206,7 +200,7 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
     _hoverTimer?.cancel();
     _hovering = true;
     if (_mode == _Mode.open) return;
-    _hoverTimer = Timer(const Duration(milliseconds: 140), () => _setMode(_Mode.open));
+    _hoverTimer = Timer(const Duration(milliseconds: 260), () => _setMode(_Mode.open));
   }
 
   void _exit() {
@@ -239,10 +233,11 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
     _fold();
   }
 
-  void _show(String text, IconData icon) {
+  void _show(String text, String sub, IconData icon) {
     _cardTimer?.cancel();
     setState(() {
       _card = text;
+      _cardSub = sub;
       _cardIcon = icon;
       if (_mode == _Mode.pill) _mode = _Mode.card;
     });
@@ -255,7 +250,13 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
     });
   }
 
-  String _mmss(int secs) => '${(secs ~/ 60).toString().padLeft(2, '0')}:${(secs % 60).toString().padLeft(2, '0')}';
+  void _openApp([Task? t, Dest? dest]) {
+    if (dest != null) Nav.instance.go(dest);
+    if (t != null) Nav.instance.open(t.id);
+    DeskIslandHost.showApp();
+    _hoverTimer?.cancel();
+    _fold();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -263,48 +264,26 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
     final f = context.watch<FocusController>();
     final accent = s.accent;
     final focusing = f.running || f.elapsed > 0;
-    if (_wasRunning && !f.running && f.elapsed == 0) _show(f.phase == FocusPhase.work ? 'Descanso terminado' : 'Sesión de Focus completada', IcF.timer);
-    _wasRunning = f.running;
     WidgetsBinding.instance.addPostFrameCallback((_) => _retarget());
+    final today = dateOnly(DateTime.now());
 
     final target = _target();
     final Widget content = switch (_mode) {
       _Mode.open => _Panel(
           key: const ValueKey('open'),
           tab: _tab,
-          accent: accent,
-          tasks: _today(s),
           onTab: (t) => setState(() => _tab = t),
           onTyping: _typingChanged,
-          mmss: _mmss,
+          onOpen: _openApp,
         ),
-      _Mode.card => Row(key: ValueKey('card$_card'), children: [
-          const SizedBox(width: 22),
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(color: accent.withValues(alpha: .18), shape: BoxShape.circle),
-            child: Icon(_cardIcon, size: 17, color: accent),
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: Text(_card ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: 14))),
-          const SizedBox(width: 22),
-        ]),
-      _Mode.pill => Row(key: ValueKey(focusing ? 'focus' : 'idle'), children: [
-          const SizedBox(width: 20),
-          if (focusing) ...[
-            Icon(f.running ? IcF.timer : IcF.pause, size: 15, color: f.running ? accent : Colors.white54),
-            const SizedBox(width: 8),
-            Text(_mmss(f.stopwatch ? f.elapsed : f.remaining),
-                style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w600)),
-          ] else
-            Text(fmtTime(DateTime.now()), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
-          const Spacer(),
-          Icon(IcF.circleCheck, size: 13, color: _today(s).isEmpty ? const Color(0xFF30D158) : Colors.white38),
-          const SizedBox(width: 6),
-          Text('${_today(s).length}', style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white70, fontSize: 12.5)),
-          const SizedBox(width: 20),
-        ]),
+      _Mode.card => _Card(key: ValueKey('card$_card'), icon: _cardIcon, title: _card ?? '', sub: _cardSub ?? ''),
+      _Mode.pill => _Pill(
+          key: ValueKey(focusing ? 'focus' : 'idle'),
+          focusing: focusing,
+          next: _next(s),
+          left: _todayTasks(s).length + _habitsToday(s).where((h) => !h.doneOn(today)).length,
+          done: _doneToday(s),
+        ),
     };
 
     return Material(
@@ -333,12 +312,13 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
                 alignment: Alignment.topCenter,
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 240),
-                  switchInCurve: const Interval(0.3, 1, curve: Curves.easeOut),
-                  switchOutCurve: Curves.easeIn,
-                  layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, clipBehavior: Clip.none, children: [...previous, if (current != null) current]),
+                  reverseDuration: const Duration(milliseconds: 140),
+                  switchInCurve: const Interval(0.3, 1, curve: _K.ease),
+                  switchOutCurve: Curves.easeOut,
+                  layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, clipBehavior: Clip.none, children: [...previous, ?current]),
                   transitionBuilder: (child, animation) => FadeTransition(
                     opacity: animation,
-                    child: ScaleTransition(alignment: Alignment.topCenter, scale: Tween(begin: 0.94, end: 1.0).animate(animation), child: child),
+                    child: ScaleTransition(alignment: Alignment.topCenter, scale: Tween(begin: 0.96, end: 1.0).animate(animation), child: child),
                   ),
                   child: SizedBox(
                     key: content.key,
