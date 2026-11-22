@@ -1,7 +1,13 @@
 part of '../app_state.dart';
 
 extension HabitFocusOps on AppState {
-  void saveHabit(Habit h, {String label = 'Guardar hábito'}) => _action(label, () => _saveHabit(h));
+  void saveHabit(Habit h, {String label = 'Guardar hábito'}) => _action(label, () {
+        if (h.quit && h.goal != 1) {
+          h.goal = 1;
+          h.pastGoals.clear();
+        }
+        _saveHabit(h);
+      });
 
   void deleteHabit(Habit h) => _action('Borrar hábito', () {
         habits.remove(h.id);
@@ -15,7 +21,7 @@ extension HabitFocusOps on AppState {
   void habitTap(Habit h, DateTime day, {int? set}) => _action(h.quit ? 'Recaída' : 'Marcar hábito', () {
         final k = dayKey(day);
         final c = h.log[k] ?? 0;
-        final g = h.goalOn(day);
+        final g = h.quit ? 1 : h.goalOn(day);
         final int v;
         if (h.quit) {
           v = set != null ? (set >= g ? 0 : set) : (c > h.limit ? 0 : h.limit + 1);
@@ -56,7 +62,7 @@ extension HabitFocusOps on AppState {
           _saveTask(t);
         }
         final h = s.habitId == null ? null : habits[s.habitId];
-        if (h != null && !h.doneOn(s.start)) {
+        if (h != null && !h.quit && !h.doneOn(s.start)) {
           final k = dayKey(s.start);
           s.counted = _focusAmount(h, s);
           h.log[k] = (h.log[k] ?? 0) + s.counted;
@@ -71,6 +77,12 @@ extension HabitFocusOps on AppState {
       _action('Editar sesión', () {
         final oldTask = s.taskId == null ? null : tasks[s.taskId];
         final oldMin = s.minutes;
+        final h = s.habitId == null ? null : habits[s.habitId];
+        if (h != null && s.counted > 0) {
+          final k = dayKey(s.start);
+          final v = (h.log[k] ?? 0) - s.counted;
+          v <= 0 ? h.log.remove(k) : h.log[k] = v;
+        }
         if (minutes != null) s.minutes = minutes.clamp(1, 24 * 60);
         if (note != null) s.note = note;
         if (start != null) s.start = start;
@@ -84,6 +96,12 @@ extension HabitFocusOps on AppState {
         if (t != null) {
           t.focusMinutes += s.minutes;
           _saveTask(t);
+        }
+        if (h != null && s.counted > 0) {
+          s.counted = h.doneOn(s.start) ? 0 : _focusAmount(h, s);
+          final k = dayKey(s.start);
+          if (s.counted > 0) h.log[k] = (h.log[k] ?? 0) + s.counted;
+          _saveHabit(h);
         }
         _store('focus', s.id, s.toJson());
       });
