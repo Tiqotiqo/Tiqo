@@ -240,10 +240,12 @@ class _CanvasViewState extends State<CanvasView> {
                   )
                 : _grid
                     ? LayoutBuilder(builder: (context, c) {
-                        final cols = max(1, ((c.maxWidth - 2 * (Sp.xl + 2)) / 250).floor());
+                        final phone = c.maxWidth < 600;
+                        final cols = phone ? 2 : max(1, ((c.maxWidth - 2 * (Sp.xl + 2)) / 250).floor());
+                        final side = phone ? 16.0 : Sp.xl + 2;
                         return GridView.builder(
-                          padding: const EdgeInsets.fromLTRB(Sp.xl + 2, 0, Sp.xl + 2, Sp.x3),
-                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: Sp.lg, crossAxisSpacing: Sp.lg, childAspectRatio: 1.12),
+                          padding: EdgeInsets.fromLTRB(side, 0, side, Sp.x3),
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: phone ? 10 : Sp.lg, crossAxisSpacing: phone ? 10 : Sp.lg, childAspectRatio: phone ? .92 : 1.12),
                           itemCount: list.length + 1,
                           itemBuilder: (_, i) => i == 0
                               ? NewTile(label: 'Nuevo lienzo', onTap: _new)
@@ -283,11 +285,12 @@ class _TabState extends State<_Tab> {
         child: GestureDetector(
           onTap: widget.onTap,
           onSecondaryTapUp: widget.onMenu == null ? null : (d) => widget.onMenu!(d.globalPosition),
+          onLongPressStart: widget.onMenu == null ? null : (d) => widget.onMenu!(d.globalPosition),
           child: AnimatedContainer(
             duration: Mo.fast,
             curve: Mo.ease,
             margin: const EdgeInsets.only(right: Sp.xs),
-            height: 30,
+            height: touchUI(context) ? 40 : 30,
             padding: const EdgeInsets.only(left: 10, right: 6),
             decoration: BoxDecoration(
               color: widget.on ? C.s7 : (_h ? C.hover : Colors.transparent),
@@ -330,7 +333,7 @@ class _SortBtn extends StatelessWidget {
         builder: (ctx) => Btn(_labels[value] ?? 'Editados', icon: Ic.arrowDownUp, dense: true, ghost: true, onTap: () async {
           final box = ctx.findRenderObject() as RenderBox;
           final at = box.localToGlobal(Offset(0, box.size.height + 4));
-          final r = await menuAt(ctx, at, [for (final e in _labels.entries) MenuOpt(e.key, e.value, icon: e.key == value ? Ic.check : null)]);
+          final r = await menuAt(ctx, at, [for (final e in _labels.entries) MenuOpt(e.key, e.value, selected: e.key == value)]);
           if (r != null) onChanged(r);
         }),
       );
@@ -349,7 +352,7 @@ class _Thumb extends StatelessWidget {
           color: Colors.white,
           child: Padding(
             padding: const EdgeInsets.all(10),
-            child: Image.memory(base64Decode(s.thumb!), fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium),
+            child: Image.memory(b64Bytes(s.thumb!), cacheWidth: 256, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium),
           ),
         ),
       );
@@ -418,6 +421,7 @@ class _SketchCardState extends State<_SketchCard> {
       child: GestureDetector(
         onTap: widget.onTap,
         onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
+        onLongPressStart: (d) => widget.onMenu(d.globalPosition),
         child: AnimatedContainer(
           duration: Mo.fast,
           curve: Mo.ease,
@@ -430,12 +434,12 @@ class _SketchCardState extends State<_SketchCard> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Expanded(
               child: Stack(fit: StackFit.expand, children: [
-                ClipRRect(borderRadius: BorderRadius.circular(R.lg - 6), child: _Thumb(s)),
+                ClipRRect(borderRadius: BorderRadius.circular(R.lg - 6), child: RepaintBoundary(child: _Thumb(s))),
                 Positioned(
                   right: 6,
                   top: 6,
                   child: AnimatedOpacity(
-                    opacity: _h ? 1 : 0,
+                    opacity: _h || touchUI(context) ? 1 : 0,
                     duration: Mo.fast,
                     child: Builder(
                       builder: (ctx) => IconBtn(Ic.ellipsis, size: 28, iconSize: 16, fill: C.s5, color: C.text2, tip: 'Opciones', onTap: () {
@@ -523,22 +527,28 @@ class _SketchRow extends StatelessWidget {
   final void Function(Offset at) onMenu;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) {
+    final touch = touchUI(context);
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    return GestureDetector(
         onSecondaryTapUp: (d) => onMenu(d.globalPosition),
+        onLongPressStart: (d) => onMenu(d.globalPosition),
         child: Hover(
           onTap: onTap,
           r: R.md,
           padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 6),
           builder: (h) => Row(children: [
-            SizedBox(width: 64, height: 44, child: ClipRRect(borderRadius: BorderRadius.circular(R.xs), child: _Thumb(s))),
+            SizedBox(width: 64, height: 44, child: ClipRRect(borderRadius: BorderRadius.circular(R.xs), child: RepaintBoundary(child: _Thumb(s)))),
             const SizedBox(width: Sp.md + 2),
             if (s.pinned) ...[const Icon(IcF.pin, size: 13, color: C.amber), const SizedBox(width: 6)],
             Expanded(child: Text(s.title.isEmpty ? 'Sin título' : s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.md))),
-            SizedBox(width: 160, child: Text(s.folder.isEmpty ? '' : s.folder, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: kMuted))),
-            SizedBox(width: 110, child: Text(_when(s.updated), textAlign: TextAlign.end, style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]))),
+            if (!narrow) SizedBox(width: 160, child: Text(s.folder.isEmpty ? '' : s.folder, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: kMuted))),
+            SizedBox(
+                width: narrow ? 76 : 110,
+                child: Text(_when(s.updated), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]))),
             const SizedBox(width: 6),
             Opacity(
-              opacity: h ? 1 : 0,
+              opacity: h || touch ? 1 : 0,
               child: Builder(
                 builder: (ctx) => IconBtn(Ic.ellipsis, size: 28, iconSize: 15, onTap: () {
                   final b = ctx.findRenderObject() as RenderBox;
@@ -549,6 +559,7 @@ class _SketchRow extends StatelessWidget {
           ]),
         ),
       );
+  }
 }
 
 Rect _bounds(Map<String, dynamic> e) {
@@ -691,5 +702,5 @@ class _SketchPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SketchPainter o) => true;
+  bool shouldRepaint(_SketchPainter o) => !identical(o.els, els) || o.els.length != els.length || o.selected != selected || o.fit != fit || o.m != m;
 }
