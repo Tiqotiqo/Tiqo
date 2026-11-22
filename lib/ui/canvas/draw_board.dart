@@ -124,7 +124,7 @@ class _DrawBoardState extends State<DrawBoard> {
         child: Row(children: [
           IconBtn(Ic.chevronLeft, tip: 'Volver', onTap: () async {
             if (_dirty) await _save();
-            widget.onBack();
+            if (mounted) widget.onBack();
           }),
           const SizedBox(width: 6),
           Expanded(
