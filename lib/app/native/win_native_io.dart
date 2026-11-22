@@ -1,3 +1,5 @@
+import 'package:url_launcher/url_launcher.dart';
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
@@ -15,15 +17,18 @@ int _window() {
   final cls = 'FLUTTER_RUNNER_WIN32_WINDOW'.toNativeUtf16();
   final pid = GetCurrentProcessId();
   final out = calloc<Uint32>();
-  var h = FindWindowEx(0, 0, cls, nullptr);
-  while (h != 0) {
-    GetWindowThreadProcessId(h, out);
-    if (out.value == pid) break;
-    h = FindWindowEx(0, h, cls, nullptr);
+  try {
+    var h = FindWindowEx(0, 0, cls, nullptr);
+    while (h != 0) {
+      GetWindowThreadProcessId(h, out);
+      if (out.value == pid) break;
+      h = FindWindowEx(0, h, cls, nullptr);
+    }
+    _hwnd = h;
+  } finally {
+    free(cls);
+    free(out);
   }
-  _hwnd = h;
-  free(cls);
-  free(out);
   return _hwnd;
 }
 
@@ -80,10 +85,13 @@ void startWindowDrag() {
   free(cls);
   if (view == 0) return;
   final pt = calloc<POINT>();
-  GetCursorPos(pt);
-  ScreenToClient(view, pt);
-  PostMessage(view, WM_LBUTTONUP, 0, (pt.ref.y << 16) | (pt.ref.x & 0xFFFF));
-  free(pt);
+  try {
+    GetCursorPos(pt);
+    ScreenToClient(view, pt);
+    PostMessage(view, WM_LBUTTONUP, 0, ((pt.ref.y & 0xFFFF) << 16) | (pt.ref.x & 0xFFFF));
+  } finally {
+    free(pt);
+  }
 }
 
 void flashWindow() {
@@ -115,11 +123,57 @@ void closeWindow() {
 }
 
 Future<Uint8List?> readNativeFile(String path) async {
-  final f = File(path);
-  return f.existsSync() ? f.readAsBytes() : null;
+  try {
+    final f = File(path);
+    return await f.exists() ? await f.readAsBytes() : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<String?> connectClaudeDesktop(int port) async {
+  if (!Platform.isWindows && !Platform.isMacOS) return 'Solo en Windows y macOS.';
+  try {
+    final npx = await Process.run(Platform.isWindows ? 'where' : 'which', ['npx']);
+    if (npx.exitCode != 0) return 'Falta Node.js (lo usa Claude Desktop para hablar con Tiqo). Instálalo desde nodejs.org y vuelve a pulsar.';
+  } catch (_) {}
+  final dir = Platform.isWindows
+      ? '${Platform.environment['APPDATA']}\\Claude'
+      : '${Platform.environment['HOME']}/Library/Application Support/Claude';
+  final file = File(Platform.isWindows ? '$dir\\claude_desktop_config.json' : '$dir/claude_desktop_config.json');
+  try {
+    Map<String, dynamic> cfg = {};
+    if (await file.exists()) {
+      final text = await file.readAsString();
+      final backup = File('${file.path}.antes-de-tiqo');
+      if (!await backup.exists()) await backup.writeAsString(text);
+      if (text.trim().isNotEmpty) cfg = Map<String, dynamic>.from(jsonDecode(text) as Map);
+    } else {
+      await Directory(dir).create(recursive: true);
+    }
+    final servers = Map<String, dynamic>.from((cfg['mcpServers'] as Map?) ?? {});
+    final url = 'http://127.0.0.1:$port/mcp';
+    servers['tiqo'] = Platform.isWindows
+        ? {'command': 'cmd', 'args': ['/c', 'npx', '-y', 'mcp-remote', url]}
+        : {'command': 'npx', 'args': ['-y', 'mcp-remote', url]};
+    cfg['mcpServers'] = servers;
+    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(cfg));
+    return null;
+  } catch (e) {
+    return 'No se pudo escribir la configuración de Claude Desktop: $e';
+  }
 }
 
 Future<bool> openExternal(String target) async {
+  if (Platform.isAndroid || Platform.isIOS) {
+    final uri = target.contains('://') ? Uri.tryParse(target) : Uri.file(target);
+    if (uri == null) return false;
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
+  }
   try {
     if (Platform.isWindows) {
       await Process.run('rundll32', ['url.dll,FileProtocolHandler', target]);
