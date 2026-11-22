@@ -1,4 +1,5 @@
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'wallpaper.dart';
@@ -66,15 +67,25 @@ class Rail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nav = context.watch<Nav>();
-    final s = context.watch<AppState>();
-    final f = context.watch<FocusController>();
+    final focusRunning = context.select<FocusController, bool>((f) => f.running);
+    final (badgesOn, todayDot, habitDot, frame, _) = context.select<AppState, (bool, bool, bool, String, String)>((s) {
+      final on = s.setting('railBadges', true);
+      final now = DateTime.now();
+      return (
+        on,
+        on && s.countFor(const Sel.smart(SmartList.today)) > 0,
+        on && s.habits.values.any((h) => !h.archived && h.scheduledOn(now) && !h.doneOn(now)),
+        s.setting('frame', 'cards').toString(),
+        s.setting<String>('offDests', ''),
+      );
+    });
 
     Widget btn(_RailItem it) {
       final on = nav.dest == it.dest;
-      final badge = !s.setting('railBadges', true) ? false : switch (it.dest) {
-        Dest.today => s.countFor(const Sel.smart(SmartList.today)) > 0,
-        Dest.habits => s.habits.values.any((h) => !h.archived && h.scheduledOn(DateTime.now()) && !h.doneOn(DateTime.now())),
-        Dest.focus => f.running,
+      final badge = badgesOn && switch (it.dest) {
+        Dest.today => todayDot,
+        Dest.habits => habitDot,
+        Dest.focus => focusRunning,
         _ => false,
       };
       return _RailButton(
@@ -91,32 +102,47 @@ class Rail extends StatelessWidget {
 
     Widget sep() => const SizedBox(height: Sp.md);
 
-    final flat = s.setting('frame', 'cards') == 'flat' && !context.watch<Wallpaper>().active;
+    final flat = frame == 'flat' && !context.select<Wallpaper, bool>((w) => w.active);
+    final middle = [
+      for (final (g, items) in [for (final grp in _groups) [for (final it in grp) if (destOn(it.dest)) it]].where((x) => x.isNotEmpty).indexed) ...[
+        if (g > 0) sep(),
+        for (final it in items) btn(it),
+      ],
+    ];
+    final bottom = [
+      for (final it in _bottom) if (destOn(it.dest)) btn(it),
+      sep(),
+      _RailButton(icon: Ic.settings, iconOn: IcF.settings, label: 'Ajustes', motion: IconMotion.spin, on: nav.dest == Dest.settings || nav.dest == Dest.personalize, onTap: () => nav.go(Dest.settings)),
+      const SizedBox(height: Sp.md),
+    ];
+    const noBars = ScrollBehavior();
     return Container(
       width: 64,
       color: flat ? C.s3 : kBackdrop,
-      child: Column(children: [
-        const DragZone(child: SizedBox(height: 17, width: double.infinity)),
-        _RailButton(icon: Ic.search, label: 'Buscar  Ctrl K', on: false, motion: IconMotion.tilt, onTap: () => showCommandPalette(context)),
-        sep(),
-        Expanded(
-          child: ScrollConfiguration(
-            behavior: const ScrollBehavior().copyWith(scrollbars: false),
-            child: SingleChildScrollView(
-              child: Column(children: [
-                for (final (g, items) in [for (final grp in _groups) [for (final it in grp) if (destOn(it.dest)) it]].where((x) => x.isNotEmpty).indexed) ...[
-                  if (g > 0) sep(),
-                  for (final it in items) btn(it),
-                ],
-              ]),
+      child: LayoutBuilder(builder: (context, c) {
+        final top = [
+          const DragZone(child: SizedBox(height: 17, width: double.infinity)),
+          _RailButton(icon: Ic.search, label: 'Buscar  Ctrl K', on: false, motion: IconMotion.tilt, onTap: () => showCommandPalette(context)),
+          sep(),
+        ];
+        final fixedH = 17.0 + 42 + Sp.md * 2 + 42.0 * (bottom.length - 2) + Sp.md;
+        if (c.maxHeight < fixedH + 42 * 3) {
+          return ScrollConfiguration(
+            behavior: noBars.copyWith(scrollbars: false),
+            child: SingleChildScrollView(child: Column(children: [...top, ...middle, ...bottom])),
+          );
+        }
+        return Column(children: [
+          ...top,
+          Expanded(
+            child: ScrollConfiguration(
+              behavior: noBars.copyWith(scrollbars: false),
+              child: SingleChildScrollView(child: Column(children: middle)),
             ),
           ),
-        ),
-        for (final it in _bottom) if (destOn(it.dest)) btn(it),
-        sep(),
-        _RailButton(icon: Ic.settings, iconOn: IcF.settings, label: 'Ajustes', motion: IconMotion.spin, on: nav.dest == Dest.settings || nav.dest == Dest.personalize, onTap: () => nav.go(Dest.settings)),
-        const SizedBox(height: Sp.md),
-      ]),
+          ...bottom,
+        ]);
+      }),
     );
   }
 }
@@ -209,20 +235,35 @@ class ListsPanel extends StatefulWidget {
 class _ListsPanelState extends State<ListsPanel> {
   final Set<String> _closed = {};
   String _tab = 'lists';
+  PanelCounts? _counts;
+  void _dirty() => _counts = null;
+
+  @override
+  void initState() {
+    super.initState();
+    AppState.instance.addListener(_dirty);
+  }
+
+  @override
+  void dispose() {
+    AppState.instance.removeListener(_dirty);
+    super.dispose();
+  }
 
   Future<void> _renameFolder(BuildContext context, String path) async {
     final c = TextEditingController(text: path);
-    final v = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Renombrar carpeta'),
-        content: TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'Usa / para anidar'), onSubmitted: (v) => Navigator.pop(ctx, v)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Quitar carpeta')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Guardar')),
-        ],
+    final v = await showSqDialog<String>(
+      context,
+      width: 400,
+      scroll: true,
+      builder: (ctx) => SqAlert(
+        title: 'Renombrar carpeta',
+        extra: [Btn('Quitar carpeta', icon: Ic.folder, ghost: true, dense: true, onTap: () => Navigator.pop(ctx, ''))],
+        actions: dialogActions(ctx, ok: 'Guardar', onOk: () => Navigator.pop(ctx, c.text)),
+        child: Field(controller: c, autofocus: true, hint: 'Usa / para anidar', onSubmit: (v) => Navigator.pop(ctx, v)),
       ),
     );
+    Future.delayed(Mo.slow + const Duration(milliseconds: 200), c.dispose);
     if (v == null) return;
     AppState.instance.renameFolder(path, v.trim().replaceAll(RegExp(r'/+$'), ''));
   }
@@ -236,7 +277,9 @@ class _ListsPanelState extends State<ListsPanel> {
     if (nav.dest == Dest.notes) return VaultPanel(onPicked: widget.onPicked);
     final lists = s.activeLists;
     final tags = s.allTags.where((t) => !t.contains('/')).toList();
-    final doneToday = s.tasks.values.where((t) => t.isDone && t.completedAt != null && dateOnly(t.completedAt!) == dateOnly(DateTime.now())).length;
+    final cn = (_counts == null || _counts!.stale) ? (_counts = PanelCounts(s)) : _counts!;
+    final doneToday = cn.doneToday;
+    final touch = touchUI(context);
 
     void pick(VoidCallback f) {
       f();
@@ -265,8 +308,11 @@ class _ListsPanelState extends State<ListsPanel> {
       void Function(String)? onDrop,
       Set<int> pass = const {},
       bool last = true,
+      TaskList? drag,
+      String? folder,
     }) {
-      final w = _PanelRow(
+      final dragOn = drag != null && !drag.archived;
+      final w0 = _PanelRow(
         lead: lead,
         label: label,
         on: on,
@@ -278,22 +324,37 @@ class _ListsPanelState extends State<ListsPanel> {
         onChevron: onChevron,
         onTap: () => pick(onTap),
         onMenu: onMenu,
+        longPressMenu: !(dragOn && touch),
       );
-      if (onDrop == null) return w;
-      return DragTarget<String>(
-        onAcceptWithDetails: (d) => onDrop(d.data),
-        builder: (_, c, __) => AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: c.isNotEmpty ? C.lineStrong : Colors.transparent),
-          ),
-          child: w,
-        ),
+      final w = dragOn ? ListDraggable(id: drag.id, label: label, lead: lead, onMenu: onMenu, child: w0) : w0;
+      final takesLists = dragOn || folder != null;
+      if (onDrop == null && !takesLists) return w;
+      return DragTarget<Object>(
+        onWillAcceptWithDetails: (d) => d.data is String ? onDrop != null : (takesLists && d.data is ListDragData && (d.data as ListDragData).id != drag?.id),
+        onAcceptWithDetails: (d) {
+          final v = d.data;
+          if (v is String) {
+            onDrop?.call(v);
+          } else if (v is ListDragData) {
+            dropList(v.id, before: dragOn ? drag.id : null, folder: dragOn ? drag.folder : folder);
+          }
+        },
+        builder: (_, c, __) {
+          final reorder = dragOn && c.isNotEmpty && c.first is ListDragData;
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: reorder ? null : BorderRadius.circular(9),
+              border: reorder
+                  ? const Border(top: BorderSide(color: C.lineStrong, width: 2))
+                  : Border.all(color: c.isNotEmpty ? C.lineStrong : Colors.transparent),
+            ),
+            child: w,
+          );
+        },
       );
     }
 
-    Widget section(String title, String key, {VoidCallback? onAdd}) => Padding(
+    Widget sectionHead(String title, String key, {VoidCallback? onAdd}) => Padding(
           padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.lg + 2, Sp.xs + 2, Sp.xs),
           child: Row(children: [
             GestureDetector(
@@ -312,9 +373,22 @@ class _ListsPanelState extends State<ListsPanel> {
               ),
             ),
             const Spacer(),
-            if (onAdd != null) IconBtn(Ic.plus, size: 24, iconSize: 13, tip: 'Nueva', onTap: onAdd),
+            if (onAdd != null) IconBtn(Ic.plus, size: touch ? 40 : 24, iconSize: 13, tip: 'Nueva', onTap: onAdd),
           ]),
         );
+
+    Widget section(String title, String key, {VoidCallback? onAdd}) => key != 'lists'
+        ? sectionHead(title, key, onAdd: onAdd)
+        : DragTarget<ListDragData>(
+            onAcceptWithDetails: (d) => dropList(d.data.id),
+            builder: (_, c, __) => DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: c.isNotEmpty ? C.lineStrong : Colors.transparent),
+              ),
+              child: sectionHead(title, key, onAdd: onAdd),
+            ),
+          );
 
     Widget dot(Color c) => Center(child: Container(width: 7, height: 7, decoration: BoxDecoration(color: c, shape: BoxShape.circle)));
     Widget listLead(TaskList l) => l.emoji.isEmpty ? dot(l.colorValue) : Glyph(l.emoji, color: l.colorValue, size: 15);
@@ -324,7 +398,7 @@ class _ListsPanelState extends State<ListsPanel> {
       rows.add(row(
         lead: const Icon(Ic.inbox, size: 15, color: kMuted),
         label: 'Bandeja de entrada',
-        count: s.countFor(const Sel.smart(SmartList.inbox)),
+        count: cn.inbox,
         on: nav.dest == Dest.tasks && nav.sel == const Sel.smart(SmartList.inbox),
         onTap: () => nav.select(const Sel.smart(SmartList.inbox)),
         onDrop: (id) => dropTo(null, id),
@@ -337,14 +411,15 @@ class _ListsPanelState extends State<ListsPanel> {
             last: last,
             lead: listLead(l),
             label: l.name,
-            count: s.countFor(Sel.list(l.id)),
+            count: cn.list(l.id),
             on: nav.dest == Dest.tasks && nav.sel == Sel.list(l.id),
             onTap: () => nav.select(Sel.list(l.id)),
             onMenu: () => editListDialog(context, l),
             onDrop: (id) => dropTo(l.id, id),
+            drag: l,
           );
       int folderCount(String path) =>
-          lists.where((l) => l.folder == path || (l.folder ?? '').startsWith('$path/')).fold<int>(0, (a, l) => a + s.countFor(Sel.list(l.id)));
+          lists.where((l) => l.folder == path || (l.folder ?? '').startsWith('$path/')).fold<int>(0, (a, l) => a + cn.list(l.id));
       void folderRows(String parent, int depth) {
         final prefix = parent.isEmpty ? '' : '$parent/';
         final subs = <String>{};
@@ -363,6 +438,7 @@ class _ListsPanelState extends State<ListsPanel> {
             lead: Icon(open ? Ic.folderOpen : Ic.folder, size: 16, color: kMuted),
             label: path.split('/').last,
             count: folderCount(path),
+            folder: path,
             on: false,
             open: open,
             onChevron: () => _toggle(k),
@@ -449,7 +525,7 @@ class _ListsPanelState extends State<ListsPanel> {
         rows.add(row(
           lead: dot(tagColor(tag)),
           label: tag,
-          count: s.countFor(Sel.tag(tag)),
+          count: cn.tag(tag),
           on: nav.dest == Dest.tasks && nav.sel == Sel.tag(tag),
           onTap: () => nav.select(Sel.tag(tag)),
         ));
@@ -628,6 +704,7 @@ class _PanelRow extends StatefulWidget {
     this.hint,
     this.pass = const {},
     this.last = true,
+    this.longPressMenu = true,
   });
   final Widget lead;
   final String label;
@@ -642,6 +719,8 @@ class _PanelRow extends StatefulWidget {
   final VoidCallback? onChevron;
   final VoidCallback? onMenu;
   final String? hint;
+
+  final bool longPressMenu;
 
   static const double rowH = 34;
   static const double padL = 6;
@@ -667,9 +746,9 @@ class _PanelRowState extends State<_PanelRow> {
       child: GestureDetector(
         onTap: widget.onTap,
         onSecondaryTap: widget.onMenu,
-        onLongPress: widget.onMenu,
+        onLongPress: widget.longPressMenu ? widget.onMenu : null,
         child: SizedBox(
-          height: _PanelRow.rowH,
+          height: touchUI(context) ? 40 : _PanelRow.rowH,
           child: Stack(children: [
             if (widget.depth > 0)
               Positioned.fill(
@@ -710,9 +789,8 @@ class _PanelRowState extends State<_PanelRow> {
                   SizedBox(width: _PanelRow.iconW, child: Center(child: widget.lead)),
                   const SizedBox(width: 9),
                   Expanded(
-                    child: Text(widget.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    child: FitText(widget.label,
+                        minScale: .85,
                         style: TextStyle(
                           fontSize: Fs.sm,
                           height: 1.2,
@@ -778,7 +856,7 @@ class _ElbowPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ElbowPainter o) => o.depth != depth || o.last != last || o.lit != lit || o.pass.length != pass.length || o.endX != endX;
+  bool shouldRepaint(_ElbowPainter o) => o.depth != depth || o.last != last || o.lit != lit || !setEquals(o.pass, pass) || o.endX != endX || o.x0 != x0;
 }
 
 class _StatusLine extends StatelessWidget {
