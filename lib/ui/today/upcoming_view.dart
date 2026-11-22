@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../mobile/m_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -25,13 +26,25 @@ class UpcomingView extends StatefulWidget {
 class _UpcomingViewState extends State<UpcomingView> {
   DateTime _start = dateOnly(DateTime.now());
 
-  List<Task> _on(AppState s, DateTime d) {
-    final r = s.tasks.values.where((t) => t.deletedAt == null && !t.isNote && t.due != null && dateOnly(t.due!) == d && (t.isOpen || s.showCompleted)).toList();
-    r.sort((a, b) {
-      if (a.isOpen != b.isOpen) return a.isOpen ? -1 : 1;
-      return s.compareFor(SortBy.smart)(a, b);
-    });
-    return r;
+  DateTime _today = dateOnly(DateTime.now());
+
+  Map<DateTime, List<Task>> _byDay(AppState s, List<DateTime> days) {
+    final first = days.first, last = days.last;
+    final by = <DateTime, List<Task>>{};
+    for (final t in s.tasks.values) {
+      if (t.deletedAt != null || t.isNote || t.due == null || !(t.isOpen || s.showCompleted)) continue;
+      final d = dateOnly(t.due!);
+      if (d.isBefore(first) || d.isAfter(last)) continue;
+      by.putIfAbsent(d, () => []).add(t);
+    }
+    final cmp = s.compareFor(SortBy.smart);
+    for (final r in by.values) {
+      r.sort((a, b) {
+        if (a.isOpen != b.isOpen) return a.isOpen ? -1 : 1;
+        return cmp(a, b);
+      });
+    }
+    return by;
   }
 
   void _drop(AppState s, String id, DateTime d) {
@@ -57,8 +70,14 @@ class _UpcomingViewState extends State<UpcomingView> {
     final nav = Nav.instance;
     final columns = s.setting('upcomingColumns', true) && nav.wide;
     final today = dateOnly(DateTime.now());
+    if (today != _today) {
+      if (_start == _today) _start = today;
+      _today = today;
+    }
     final days = [for (var i = 0; i < 30; i++) addDays(_start, i)];
     final end = days.last;
+    final by = _byDay(s, days);
+    List<Task> on(DateTime d) => by[d] ?? const [];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHeader(
         title: 'Próximos',
@@ -72,8 +91,8 @@ class _UpcomingViewState extends State<UpcomingView> {
             SoftButton(icon: Ic.list, tooltip: 'Lista', on: !columns, onTap: () => s.setSetting('upcomingColumns', false)),
           ],
           if (_start != today) SoftButton(label: 'Hoy', onTap: () => setState(() => _start = today)),
-          SoftButton(icon: Ic.chevronLeft, onTap: () => setState(() => _start = addDays(_start, -7))),
-          SoftButton(icon: Ic.chevronRight, onTap: () => setState(() => _start = addDays(_start, 7))),
+          SoftButton(icon: Ic.chevronLeft, tooltip: 'Semana anterior', onTap: () => setState(() => _start = addDays(_start, -7))),
+          SoftButton(icon: Ic.chevronRight, tooltip: 'Semana siguiente', onTap: () => setState(() => _start = addDays(_start, 7))),
         ],
       ),
       Expanded(
@@ -87,7 +106,7 @@ class _UpcomingViewState extends State<UpcomingView> {
                   itemCount: days.length,
                   itemBuilder: (_, i) {
                     final d = days[i];
-                    final items = _on(s, d);
+                    final items = on(d);
                     final total = items.length;
                     final doneN = items.where((t) => !t.isOpen).length;
                     return DragTarget<String>(
@@ -109,7 +128,7 @@ class _UpcomingViewState extends State<UpcomingView> {
                                 child: Text(_dayName(d, today),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, letterSpacing: -.3, color: d == today ? C.amber : C.text)),
+                                    style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
                               ),
                               const SizedBox(width: Sp.sm),
                               Text(DateFormat('d MMM', 'es').format(d),
@@ -131,23 +150,40 @@ class _UpcomingViewState extends State<UpcomingView> {
                 )
               : ListView(
                   key: const ValueKey('list'),
-                  padding: EdgeInsets.fromLTRB(nav.wide ? 30 : 14, 4, nav.wide ? 30 : 14, 120),
+                  padding: EdgeInsets.fromLTRB(nav.wide ? 30 : M.side, nav.wide ? 4 : 0, nav.wide ? 30 : M.side, 120),
                   children: [
                     for (final d in days)
-                      if (_on(s, d).isNotEmpty || d == today)
+                      if (on(d).isNotEmpty || d == today)
                         DragTarget<String>(
                           onAcceptWithDetails: (det) => _drop(s, det.data, d),
                           builder: (ctx, cand, _) {
-                            final items = _on(s, d);
+                            final items = on(d);
                             final label = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text(_dayName(d, today),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, letterSpacing: -.3, color: d == today ? C.amber : C.text)),
+                                  style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
                               const SizedBox(height: 2),
                               Text(DateFormat('d MMM', 'es').format(d),
                                   maxLines: 1, style: const TextStyle(color: C.muted, fontSize: Fs.sm, fontFeatures: [FontFeature.tabularFigures()])),
                             ]);
+                            if (!nav.wide) {
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: Sp.sm),
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                  MLabel(_dayName(d, today), count: items.isEmpty ? null : items.length, trailing: Text(DateFormat('d MMM', 'es').format(d), style: const TextStyle(fontSize: 13, color: C.faint))),
+                                  AnimatedContainer(
+                                    duration: MMo.base,
+                                    decoration: BoxDecoration(color: cand.isNotEmpty ? M.card2 : M.card, borderRadius: BorderRadius.circular(M.radius)),
+                                    clipBehavior: Clip.antiAlias,
+                                    padding: const EdgeInsets.symmetric(vertical: 6),
+                                    child: items.isEmpty
+                                        ? const Padding(padding: EdgeInsets.fromLTRB(Sp.lg, 10, Sp.lg, 10), child: Text('Nada por ahora. Toca + para apuntar algo.', style: TextStyle(fontSize: 14, color: C.faint)))
+                                        : Column(children: [for (final t in items) TaskTile(key: ValueKey(t.id), task: t, showDate: false)]),
+                                  ),
+                                ]),
+                              );
+                            }
                             final list = Column(children: [
                               for (final t in items) TaskTile(key: ValueKey(t.id), task: t, card: true, showDate: false, draggable: true),
                               if (items.isEmpty) QuickAdd(sel: const Sel.smart(SmartList.inbox), day: d, compact: true, hint: 'Nada hoy. Añadir…'),
@@ -187,7 +223,7 @@ class _MiniRing extends StatelessWidget {
       tween: Tween(end: v),
       duration: const Duration(milliseconds: 600),
       curve: Curves.easeOutCubic,
-      builder: (_, x, __) => CustomPaint(size: const Size(16, 16), painter: _RingP(x, C.muted, C.s7)),
+      builder: (_, x, _) => CustomPaint(size: const Size(16, 16), painter: _RingP(x, C.muted, C.s7)),
     );
   }
 }
