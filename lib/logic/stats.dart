@@ -17,6 +17,8 @@ class Stats {
   late List<Task> done;
   late int created;
   late int onTime;
+
+  late int dated;
   late int overdue;
   late List<int> perDay;
   late List<int> focusPerDay;
@@ -54,7 +56,8 @@ class Stats {
     done = all.where((t) => t.status == TaskStatus.done && t.completedAt != null && inRange(t.completedAt!)).toList()
       ..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
     created = all.where((t) => inRange(t.createdAt)).length;
-    onTime = done.where((t) => t.due == null || !dateOnly(t.completedAt!).isAfter(dateOnly(t.due!))).length;
+    dated = done.where((t) => t.due != null).length;
+    onTime = done.where((t) => t.due != null && !dateOnly(t.completedAt!).isAfter(dateOnly(t.due!))).length;
     overdue = all.where((t) => t.isLate(DateTime.now())).length;
     perDay = List.filled(days, 0);
     byWeekday = List.filled(7, 0);
@@ -80,10 +83,8 @@ class Stats {
       final i = calDays(from, x.start);
       if (i >= 0 && i < days) focusPerDay[i] += x.minutes;
     }
-    final completedDays = <DateTime>{
-      for (final t in s.tasks.values)
-        if (t.status == TaskStatus.done && t.completedAt != null) dateOnly(t.completedAt!),
-    };
+    final doneAll = [for (final t in all) if (t.status == TaskStatus.done && t.completedAt != null) t];
+    final completedDays = <DateTime>{for (final t in doneAll) dateOnly(t.completedAt!)};
     streak = 0;
     var d = completedDays.contains(today) ? today : addDays(today, -1);
     while (completedDays.contains(d)) {
@@ -100,8 +101,7 @@ class Stats {
     }
     year = {};
     final yFrom = addDays(today, -364);
-    for (final t in s.tasks.values) {
-      if (t.status != TaskStatus.done || t.completedAt == null) continue;
+    for (final t in doneAll) {
       final k = dateOnly(t.completedAt!);
       if (k.isBefore(yFrom)) continue;
       year[k] = (year[k] ?? 0) + 1;
@@ -111,7 +111,8 @@ class Stats {
     for (final h in s.habits.values.where((h) => !h.archived)) {
       for (var i = 0; i < days; i++) {
         final x = addDays(from, i);
-        if (x.isBefore(dateOnly(h.createdAt)) || !h.scheduledOn(x)) continue;
+        if (x.isBefore(h.firstDay) || !h.scheduledOn(x)) continue;
+        if (x == today && !h.doneOn(x) && !h.relapseOn(x)) continue;
         scheduled++;
         if (h.doneOn(x)) hit++;
       }
@@ -120,8 +121,8 @@ class Stats {
     final estimated = done.where((t) => t.estimate > 0 || (t.duration ?? 0) > 0).toList();
     estimateMin = estimated.fold(0, (a, t) => a + (t.estimate > 0 ? t.estimate * 25 : t.duration!));
     realMin = estimated.fold(0, (a, t) => a + t.focusMinutes);
-    final allDone = s.tasks.values.where((t) => t.status == TaskStatus.done).length;
-    score = allDone * 10 + s.sessions.values.fold<int>(0, (a, b) => a + b.minutes) ~/ 5 + s.habits.values.fold<int>(0, (a, h) => a + h.log.length * 3);
+    final allDone = all.where((t) => t.status == TaskStatus.done).length;
+    score = allDone * 10 + s.sessions.values.fold<int>(0, (a, b) => a + b.minutes) ~/ 5 + s.habits.values.fold<int>(0, (a, h) => a + (h.quit ? 0 : h.log.length * 3));
     level = sqrt(score / 50).floor() + 1;
   }
 }
