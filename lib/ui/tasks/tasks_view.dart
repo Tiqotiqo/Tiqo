@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import '../../mobile/m_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -39,11 +42,40 @@ class TasksView extends StatefulWidget {
 
 class _TasksViewState extends State<TasksView> {
   final Set<String> _collapsed = {};
+  final Set<String> _seen = {};
+  String? _seenFor;
   String _q = '';
   Priority? _prio;
 
   bool _keep(Task t) =>
       (_prio == null || t.priority == _prio) && (_q.isEmpty || '${t.title} ${t.notes} ${t.tags.join(' ')}'.toLowerCase().contains(_q.toLowerCase()));
+
+  int _rev = 0;
+  Object? _memoKey;
+  List<Task> _memo = const [];
+
+  void _bump() => _rev++;
+
+  @override
+  void initState() {
+    super.initState();
+    AppState.instance.addListener(_bump);
+  }
+
+  @override
+  void dispose() {
+    AppState.instance.removeListener(_bump);
+    super.dispose();
+  }
+
+  List<Task> _tasks(AppState s, Sel sel) {
+    final key = (_rev, sel, _q, _prio);
+    if (key != _memoKey) {
+      _memoKey = key;
+      _memo = s.tasksFor(sel).where(_keep).toList();
+    }
+    return _memo;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +88,7 @@ class _TasksViewState extends State<TasksView> {
     final kanban = view == 'kanban';
     final timeline = view == 'timeline';
     final filter = sel.filter == null ? null : s.filters[sel.filter];
-    final all = s.tasksFor(sel).where(_keep).toList();
+    final all = _tasks(s, sel);
     final readOnly = sel.smart == SmartList.trash || sel.smart == SmartList.completed || sel.smart == SmartList.wontDo;
 
     final openCount = all.where((t) => t.isOpen).length;
@@ -73,13 +105,14 @@ class _TasksViewState extends State<TasksView> {
           if (sel.smart == SmartList.trash && all.isNotEmpty)
             SoftButton(
               label: 'Vaciar',
-              onTap: () {
+              onTap: () async {
+                if (!await confirmSq(context, '¿Vaciar la papelera?', '${all.length} ${all.length == 1 ? 'tarea se borra' : 'tareas se borran'} para siempre. Puedes deshacerlo justo después.', ok: 'Vaciar')) return;
                 s.emptyTrash();
-                toast(context, 'Papelera vaciada', undo: true);
+                if (context.mounted) toast(context, 'Papelera vaciada', undo: true);
               },
             ),
-          PopupMenuButton<String>(
-            tooltip: 'Más',
+          KMenu<String>(
+            tip: 'Más',
             onSelected: (v) async {
               if (v == 'completed') s.setSetting('showCompleted', !s.showCompleted);
               if (v == 'details') s.setSetting('showDetails', !s.showDetails);
@@ -102,25 +135,22 @@ class _TasksViewState extends State<TasksView> {
                 }
               }
             },
-            itemBuilder: (_) => [
-              CheckedPopupMenuItem(value: 'completed', checked: s.showCompleted, child: const Text('Mostrar completadas')),
-              CheckedPopupMenuItem(value: 'details', checked: s.showDetails, child: const Text('Mostrar detalles')),
-              const PopupMenuDivider(),
-              for (final g in GroupBy.values)
-                CheckedPopupMenuItem(value: 'group:${g.index}', checked: s.groupBy == g, child: Text('Agrupar: ${groupNames[g]}')),
-              const PopupMenuDivider(),
-              const PopupMenuItem(value: 'select', child: Text('Seleccionar todo')),
-              if (!readOnly) const PopupMenuItem(value: 'template', child: Text('Añadir desde plantilla')),
-              if (filter != null) const PopupMenuItem(value: 'filter', child: Text('Editar filtro')),
+            items: () => [
+              MenuOpt('completed', 'Mostrar completadas', icon: Ic.mCheckCircleOutline, selected: s.showCompleted),
+              MenuOpt('details', 'Mostrar detalles', icon: Ic.list, selected: s.showDetails),
+              for (final (i, g) in GroupBy.values.indexed)
+                MenuOpt('group:${g.index}', 'Agrupar: ${groupNames[g]}', icon: i == 0 ? Ic.columns3 : null, selected: s.groupBy == g, divider: i == 0),
+              const MenuOpt('select', 'Seleccionar todo', icon: Ic.squareCheck, divider: true),
+              if (!readOnly) const MenuOpt('template', 'Añadir desde plantilla', icon: Ic.bookmark),
+              if (filter != null) const MenuOpt('filter', 'Editar filtro', icon: Ic.slidersHorizontal),
               if (list != null) ...[
-                const PopupMenuDivider(),
-                const PopupMenuItem(value: 'section', child: Text('Añadir sección')),
-                const PopupMenuItem(value: 'edit', child: Text('Editar lista')),
-                const PopupMenuItem(value: 'listTemplate', child: Text('Guardar como plantilla')),
-                PopupMenuItem(value: 'archive', child: Text(list.archived ? 'Desarchivar' : 'Archivar lista')),
+                const MenuOpt('section', 'Añadir sección', icon: Ic.plus, divider: true),
+                const MenuOpt('edit', 'Editar lista', icon: Ic.pencil),
+                const MenuOpt('listTemplate', 'Guardar como plantilla', icon: Ic.copy),
+                MenuOpt('archive', list.archived ? 'Desarchivar' : 'Archivar lista', icon: Ic.archive),
               ],
             ],
-            child: IgnorePointer(child: SoftButton(icon: Ic.ellipsis, onTap: () {})),
+            child: nav.wide ? SoftButton(icon: Ic.ellipsis, onTap: () {}) : const MRound(Ic.ellipsis, tip: 'Más'),
           ),
         ],
       ),
@@ -129,7 +159,7 @@ class _TasksViewState extends State<TasksView> {
         curve: spring,
         child: nav.selecting ? const _SelectionBar() : const SizedBox(width: double.infinity),
       ),
-      if (!readOnly && !kanban && !timeline)
+      if (!readOnly && !kanban && !timeline && nav.wide)
         Padding(
           padding: EdgeInsets.fromLTRB(nav.wide ? 22 : 10, 4, nav.wide ? 22 : 10, 6),
           child: QuickAdd(sel: sel, focusNode: nav.quickAddFocus),
@@ -215,47 +245,50 @@ class _TasksViewState extends State<TasksView> {
     }
     if (!flat && s.showCompleted && closed.isNotEmpty) groups.add(('done', 'Completadas', null, closed));
 
-    final side = nav.wide ? 26.0 : 10.0;
-    final children = <Widget>[];
+    final side = nav.wide ? 26.0 : M.side;
+    final rows = <Widget Function()>[];
+    final rowKeys = <String, int>{};
     var i = 0;
+    final seenKey = '${sel.hashCode}-${s.viewOf(sel)}';
+    if (_seenFor != seenKey) {
+      _seenFor = seenKey;
+      _seen.clear();
+    }
+    Widget tile(Task t, int n) => _Appear(
+          key: ValueKey(t.id),
+          id: t.id,
+          seen: _seen,
+          index: n,
+          child: TaskTile(task: t, showList: sel.listId == null, draggable: true, todayLabel: sel.smart != SmartList.today),
+        );
+
+    final indent = nav.wide ? 170.0 : 0.0;
     for (final (key, title, color, tasks) in groups) {
       final collapsed = _collapsed.contains(key);
       final sec = key.startsWith('sec-') ? list?.sections.where((x) => 'sec-${x.id}' == key).firstOrNull : null;
-      final items = AnimatedSize(
-        duration: springMs,
-        curve: spring,
-        alignment: Alignment.topCenter,
-        child: collapsed
-            ? const SizedBox(width: double.infinity)
-            : Column(children: [
-                for (final t in tasks)
-                  Entrance(
-                    key: ValueKey(t.id),
-                    delay: Duration(milliseconds: (i++).clamp(0, 12) * 18),
-                    child: TaskTile(task: t, showList: sel.listId == null, draggable: true, todayLabel: sel.smart != SmartList.today),
-                  ),
-              ]),
-      );
       if (title.isEmpty) {
-        children.add(items);
+        for (final t in tasks) {
+          final n = i++;
+          rowKeys[t.id] = rows.length;
+          rows.add(() => tile(t, n));
+        }
         continue;
       }
       Widget? trailing = sec != null
-          ? PopupMenuButton<String>(
-              iconSize: 16,
-              padding: EdgeInsets.zero,
-              icon: Icon(Ic.ellipsis, size: 16, color: tq.muted),
+          ? KMenu<String>(
+              tip: 'Sección',
+              child: Padding(padding: const EdgeInsets.all(6), child: Icon(Ic.ellipsis, size: 16, color: tq.muted)),
               onSelected: (v) {
                 if (v == 'rename') renameSectionDialog(context, list!, sec);
                 if (v == 'delete') s.deleteSection(list!, sec.id);
                 if (v == 'up') s.moveSection(list!, list.sections.indexOf(sec), list.sections.indexOf(sec) - 1);
                 if (v == 'down') s.moveSection(list!, list.sections.indexOf(sec), list.sections.indexOf(sec) + 1);
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'rename', child: Text('Renombrar')),
-                PopupMenuItem(value: 'up', child: Text('Subir')),
-                PopupMenuItem(value: 'down', child: Text('Bajar')),
-                PopupMenuItem(value: 'delete', child: Text('Borrar sección')),
+              items: () => [
+                const MenuOpt('rename', 'Renombrar', icon: Ic.pencil),
+                if (list!.sections.indexOf(sec) > 0) const MenuOpt('up', 'Subir', icon: Ic.arrowUp),
+                if (list.sections.indexOf(sec) < list.sections.length - 1) const MenuOpt('down', 'Bajar', icon: Ic.arrowDown),
+                const MenuOpt('delete', 'Borrar sección', icon: Ic.trash2, danger: true, divider: true),
               ],
             )
           : key == 'overdue'
@@ -282,9 +315,8 @@ class _TasksViewState extends State<TasksView> {
               ),
               const SizedBox(width: 4),
               Flexible(
-                child: Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                child: FitText(title,
+                    minScale: .85,
                     style: TextStyle(fontSize: Fs.lg, height: 1.3, fontWeight: FontWeight.w600, letterSpacing: -.3, color: color ?? C.text)),
               ),
             ]),
@@ -297,32 +329,127 @@ class _TasksViewState extends State<TasksView> {
           ]),
         ),
       );
-      children.add(DragTarget<String>(
-        onWillAcceptWithDetails: (_) => sec != null || key == 'none',
-        onAcceptWithDetails: (d) {
-          final t = s.tasks[d.data];
-          if (t != null) s.update(t, (t) => t.sectionId = sec?.id, label: 'Mover a sección');
-        },
-        builder: (ctx, cand, _) => AnimatedContainer(
-          duration: Mo.fast,
-          curve: Mo.ease,
-          padding: const EdgeInsets.symmetric(vertical: Sp.md),
-          decoration: BoxDecoration(
-            color: cand.isNotEmpty ? C.active : Colors.transparent,
-            borderRadius: BorderRadius.circular(R.sm),
-            border: const Border(bottom: BorderSide(color: C.lineSoft)),
-          ),
-          child: nav.wide
-              ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SizedBox(width: 170, child: label),
-                  Expanded(child: items),
-                ])
-              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [label, const SizedBox(height: 4), items]),
+      final phoneLabel = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => collapsed ? _collapsed.remove(key) : _collapsed.add(key)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.lg, 0, Sp.sm),
+          child: Row(children: [
+            Expanded(
+              child: Row(children: [
+                Flexible(child: FitText(title, minScale: .85, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color ?? C.muted))),
+                const SizedBox(width: 6),
+                Text('${tasks.length}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
+                const SizedBox(width: 2),
+                AnimatedRotation(
+                  turns: collapsed ? -.25 : 0,
+                  duration: MMo.base,
+                  curve: MMo.ease,
+                  child: const Icon(Ic.mExpandMoreRounded, size: 16, color: C.dim),
+                ),
+              ]),
+            ),
+            if (key == 'overdue')
+              MLink('Pasar a hoy', onTap: () {
+                s.batch('Pasar a hoy', tasks, (t) {
+                  final d = t.due!;
+                  t.due = DateTime(today.year, today.month, today.day, d.hour, d.minute);
+                });
+                toast(context, '${tasks.length} pasadas a hoy', undo: true);
+              })
+            else
+              ?trailing,
+          ]),
         ),
-      ));
+      );
+      final shown = collapsed ? const <Task>[] : tasks;
+      final head = nav.wide ? shown.take(2).toList() : const <Task>[];
+      final rest = shown.skip(head.length).toList();
+      final headN = [for (final _ in head) i++];
+      final lastIsHead = rest.isEmpty;
+      rowKeys['g-$key'] = rows.length;
+      rows.add(() => DragTarget<String>(
+            key: ValueKey('g-$key'),
+            onWillAcceptWithDetails: (_) => sec != null || key == 'none',
+            onAcceptWithDetails: (d) {
+              final t = s.tasks[d.data];
+              if (t != null) s.update(t, (t) => t.sectionId = sec?.id, label: 'Mover a sección');
+            },
+            builder: (ctx, cand, _) => AnimatedContainer(
+              duration: Mo.fast,
+              curve: Mo.ease,
+              padding: nav.wide ? EdgeInsets.only(top: Sp.md, bottom: lastIsHead ? Sp.md : 0) : EdgeInsets.zero,
+              decoration: BoxDecoration(
+                color: cand.isNotEmpty ? C.active : Colors.transparent,
+                borderRadius: BorderRadius.circular(R.sm),
+                border: lastIsHead && nav.wide ? const Border(bottom: BorderSide(color: C.lineSoft)) : null,
+              ),
+              child: nav.wide
+                  ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SizedBox(width: indent, child: label),
+                      Expanded(child: Column(children: [for (var k = 0; k < head.length; k++) tile(head[k], headN[k])])),
+                    ])
+                  : phoneLabel,
+            ),
+          ));
+      for (var k = 0; k < rest.length; k++) {
+        final t = rest[k];
+        final n = i++;
+        final last = k == rest.length - 1;
+        rowKeys['r-${t.id}'] = rows.length;
+        final first = k == 0;
+        rows.add(() => nav.wide
+            ? Container(
+                key: ValueKey('r-${t.id}'),
+                padding: EdgeInsets.only(left: indent, bottom: last ? Sp.md : 0),
+                decoration: last ? const BoxDecoration(border: Border(bottom: BorderSide(color: C.lineSoft))) : null,
+                child: tile(t, n),
+              )
+            : Container(
+                key: ValueKey('r-${t.id}'),
+                margin: EdgeInsets.only(bottom: last ? Sp.sm : 0),
+                padding: EdgeInsets.only(top: first ? 6 : 0, bottom: last ? 6 : 0),
+                decoration: BoxDecoration(
+                  color: M.card,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(first ? M.radius : 0), bottom: Radius.circular(last ? M.radius : 0)),
+                ),
+                child: tile(t, n),
+              ));
+      }
     }
-    return EdgeFade(child: ListView(padding: EdgeInsets.fromLTRB(side, 6, side, 120), children: children));
+    return LayoutBuilder(builder: (context, c) {
+      final pad = max(side, (c.maxWidth - _maxListWidth) / 2);
+      return EdgeFade(
+        child: ListView.builder(
+          padding: EdgeInsets.fromLTRB(pad, 6, pad, 120),
+          itemCount: rows.length,
+          itemBuilder: (_, k) => rows[k](),
+          findChildIndexCallback: (k) => k is ValueKey<String> ? rowKeys[k.value] : null,
+        ),
+      );
+    });
   }
+}
+
+const _maxListWidth = 1200.0;
+
+class _Appear extends StatefulWidget {
+  const _Appear({super.key, required this.id, required this.seen, required this.index, required this.child});
+  final String id;
+  final Set<String> seen;
+  final int index;
+  final Widget child;
+
+  @override
+  State<_Appear> createState() => _AppearState();
+}
+
+class _AppearState extends State<_Appear> {
+  late final bool _play = widget.index < 14 && widget.seen.add(widget.id);
+
+  @override
+  Widget build(BuildContext context) =>
+      _play ? Entrance(delay: Duration(milliseconds: widget.index.clamp(0, 12) * 18), child: widget.child) : widget.child;
 }
 
 class _SelectionBar extends StatelessWidget {
@@ -332,31 +459,28 @@ class _SelectionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final nav = Nav.instance;
     final s = AppState.instance;
-    final tq = Tq.of(context);
     final tasks = [for (final id in nav.selected) s.tasks[id]].whereType<Task>().toList();
     return Padding(
       padding: EdgeInsets.fromLTRB(nav.wide ? 24 : 12, 4, nav.wide ? 24 : 12, 4),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        decoration: BoxDecoration(color: tq.accent.withValues(alpha: .14), borderRadius: BorderRadius.circular(tq.radius)),
+        decoration: BoxDecoration(color: nav.wide ? C.s4 : M.card, borderRadius: BorderRadius.circular(nav.wide ? R.md : M.radius), border: nav.wide ? Border.all(color: C.line) : null),
         child: Row(children: [
-          IconButton(onPressed: nav.clearSelection, icon: const Icon(Ic.mClose)),
-          Text('${tasks.length}', style: const TextStyle(fontWeight: FontWeight.w500)),
+          IconBtn(Ic.mClose, tip: 'Quitar selección', onTap: nav.clearSelection),
+          Text('${tasks.length} ${tasks.length == 1 ? 'elegida' : 'elegidas'}', style: const TextStyle(fontWeight: FontWeight.w600, color: C.text2, fontSize: Fs.sm)),
           const Spacer(),
-          IconButton(
-            tooltip: 'Completar',
-            icon: const Icon(Ic.mCheckCircleOutline),
-            onPressed: () {
+          IconBtn(
+            Ic.mCheckCircleOutline, tip: 'Completar',
+            onTap: () {
               for (final t in tasks) {
                 if (t.isOpen) s.complete(t);
               }
               nav.clearSelection();
             },
           ),
-          IconButton(
-            tooltip: 'Fecha',
-            icon: const Icon(Ic.calendar),
-            onPressed: () async {
+          IconBtn(
+            Ic.calendar, tip: 'Fecha',
+            onTap: () async {
               final d = await pickDue(context);
               if (d == null) return;
               s.batch('Cambiar fecha', tasks, (t) {
@@ -367,20 +491,18 @@ class _SelectionBar extends StatelessWidget {
               nav.clearSelection();
             },
           ),
-          IconButton(
-            tooltip: 'Prioridad',
-            icon: const Icon(Ic.flag),
-            onPressed: () async {
+          IconBtn(
+            Ic.flag, tip: 'Prioridad',
+            onTap: () async {
               final p = await pickPriority(context, null, Priority.none);
               if (p == null) return;
               s.batch('Cambiar prioridad', tasks, (t) => t.priority = p);
               nav.clearSelection();
             },
           ),
-          IconButton(
-            tooltip: 'Mover',
-            icon: const Icon(Ic.folderInput),
-            onPressed: () async {
+          IconBtn(
+            Ic.folderInput, tip: 'Mover',
+            onTap: () async {
               final l = await pickList(context);
               if (l == null) return;
               s.batch('Mover', tasks, (t) {
@@ -390,19 +512,10 @@ class _SelectionBar extends StatelessWidget {
               nav.clearSelection();
             },
           ),
-          IconButton(
-            tooltip: 'Etiqueta',
-            icon: const Icon(Ic.hash),
-            onPressed: () async {
-              final c = TextEditingController();
-              final tag = await showDialog<String>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('Añadir etiqueta'),
-                  content: TextField(controller: c, autofocus: true, onSubmitted: (v) => Navigator.pop(ctx, v)),
-                  actions: [FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Añadir'))],
-                ),
-              );
+          IconBtn(
+            Ic.hash, tip: 'Etiqueta',
+            onTap: () async {
+              final tag = await askText(context, 'Añadir etiqueta', hint: 'nombre o padre/hija', ok: 'Añadir');
               final v = tag?.trim().replaceAll('#', '').replaceAll(' ', '-');
               if (v == null || v.isEmpty) return;
               s.batch('Añadir etiqueta', tasks, (t) {
@@ -411,19 +524,17 @@ class _SelectionBar extends StatelessWidget {
               nav.clearSelection();
             },
           ),
-          IconButton(
-            tooltip: 'Fijar arriba',
-            icon: const Icon(Ic.pin),
-            onPressed: () {
+          IconBtn(
+            Ic.pin, tip: 'Fijar arriba',
+            onTap: () {
               final pin = tasks.any((t) => !t.pinned);
               s.batch(pin ? 'Fijar' : 'Desfijar', tasks, (t) => t.pinned = pin);
               nav.clearSelection();
             },
           ),
-          IconButton(
-            tooltip: 'Borrar',
-            icon: const Icon(Ic.trash2, color: C.red),
-            onPressed: () async {
+          IconBtn(
+            Ic.trash2, tip: 'Borrar', color: C.red,
+            onTap: () async {
               nav.clearSelection();
               await dissolve(context, tasks);
               if (!context.mounted) return;
@@ -492,7 +603,7 @@ class KanbanBoard extends StatelessWidget {
           width: 200,
           child: Align(
             alignment: Alignment.topLeft,
-            child: TextButton.icon(onPressed: () => addSectionDialog(context, list), icon: const Icon(Ic.mAdd), label: const Text('Añadir columna')),
+            child: Btn('Añadir columna', icon: Ic.plus, ghost: true, onTap: () => addSectionDialog(context, list)),
           ),
         ),
       ],
