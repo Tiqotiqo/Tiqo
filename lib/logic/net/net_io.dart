@@ -1,10 +1,45 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 bool get netSupported => true;
 
-Future<(int, String)> postJson(String url, Map<String, String> headers, String body) async {
+class NetCancel {
+  HttpClient? _c;
+  bool _cancelled = false;
+  bool get cancelled => _cancelled;
+
+  void cancel() {
+    _cancelled = true;
+    _c?.close(force: true);
+  }
+}
+
+String netError(Object e) {
+  if (e is TimeoutException) return 'El servidor tarda demasiado en responder.';
+  if (e is HandshakeException || e is TlsException) return 'Fallo de conexión segura (TLS). Revisa la fecha del equipo o el proxy.';
+  if (e is SocketException) {
+    final m = e.osError?.message.toLowerCase() ?? e.message.toLowerCase();
+    if (m.contains('refused') || m.contains('rechaz') || e.osError?.errorCode == 10061 || e.osError?.errorCode == 111) {
+      return 'No hay nada escuchando en esa dirección.';
+    }
+    if (m.contains('host') || m.contains('lookup') || m.contains('nombre')) return 'Sin internet o la dirección no existe.';
+    return 'Sin conexión con el servidor.';
+  }
+  if (e is FormatException) return 'La dirección no es válida.';
+  if (e is HttpException) return 'La conexión se cortó.';
+  return '$e';
+}
+
+HttpClient _client(NetCancel? cancel) {
   final c = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+  cancel?._c = c;
+  return c;
+}
+
+Future<(int, String)> postJson(String url, Map<String, String> headers, String body, {NetCancel? cancel}) async {
+  final c = _client(cancel);
   try {
     final req = await c.postUrl(Uri.parse(url));
     req.headers.contentType = ContentType.json;
@@ -14,7 +49,32 @@ Future<(int, String)> postJson(String url, Map<String, String> headers, String b
     final text = await res.transform(utf8.decoder).join();
     return (res.statusCode, text);
   } catch (e) {
-    return (0, '$e');
+    return (0, cancel?.cancelled == true ? 'Cancelado' : netError(e));
+  } finally {
+    c.close();
+  }
+}
+
+Future<(int, String)> postStream(String url, Map<String, String> headers, String body, void Function(String line) onLine,
+    {NetCancel? cancel}) async {
+  final c = _client(cancel);
+  try {
+    final req = await c.postUrl(Uri.parse(url));
+    req.headers.contentType = ContentType.json;
+    req.headers.set('accept', 'text/event-stream');
+    headers.forEach(req.headers.set);
+    req.add(utf8.encode(body));
+    final res = await req.close().timeout(const Duration(minutes: 2));
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      return (res.statusCode, await res.transform(utf8.decoder).join());
+    }
+    await for (final line in res.transform(utf8.decoder).transform(const LineSplitter()).timeout(const Duration(minutes: 2))) {
+      if (cancel?.cancelled == true) break;
+      onLine(line);
+    }
+    return (res.statusCode, '');
+  } catch (e) {
+    return (0, cancel?.cancelled == true ? 'Cancelado' : netError(e));
   } finally {
     c.close();
   }
@@ -30,7 +90,7 @@ Future<(int, String)> getText(String url, {Map<String, String> headers = const {
     final text = await res.transform(utf8.decoder).join();
     return (res.statusCode, text);
   } catch (e) {
-    return (0, '$e');
+    return (0, netError(e));
   } finally {
     c.close();
   }
@@ -38,55 +98,119 @@ Future<(int, String)> getText(String url, {Map<String, String> headers = const {
 
 class McpHost {
   static HttpServer? _s;
+  static Future<String?>? _starting;
   static bool get running => _s != null;
   static int get port => _s?.port ?? 0;
 
-  static Future<String?> start(int port, Future<Map<String, dynamic>> Function(Map<String, dynamic>) handle) async {
-    if (_s != null) return null;
+  static Future<String?> start(int port, Future<Map<String, dynamic>> Function(Map<String, dynamic>) handle) {
+    if (_s != null) return Future.value(null);
+    return _starting ??= _start(port, handle).whenComplete(() => _starting = null);
+  }
+
+  static Future<String?> _start(int port, Future<Map<String, dynamic>> Function(Map<String, dynamic>) handle) async {
+    if (port < 1 || port > 65535) return 'Puerto $port no válido.';
     try {
       _s = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+    } on SocketException catch (e) {
+      final code = e.osError?.errorCode;
+      if (code == 10048 || code == 98 || code == 48 || '${e.osError?.message}'.toLowerCase().contains('in use')) {
+        return 'El puerto $port está ocupado por otra app. Ciérrala o cambia el puerto.';
+      }
+      return 'No se pudo abrir el puerto $port: ${netError(e)}';
     } catch (e) {
       return 'No se pudo abrir el puerto $port: $e';
     }
-    _s!.listen((req) async {
-      final res = req.response;
-      try {
-        final ct = req.headers.contentType?.mimeType;
-        if (req.headers.value('origin') != null || (req.method == 'POST' && ct != 'application/json')) {
-          res.statusCode = 403;
-          await res.close();
-          return;
-        }
-        if (req.method == 'GET') {
-          res.statusCode = 405;
-        } else if (req.method == 'POST') {
-          final body = await utf8.decoder.bind(req).join();
-          final msg = jsonDecode(body);
-          if (msg is List) {
-            final out = [for (final m in msg) if (m['id'] != null) await handle(Map<String, dynamic>.from(m))];
-            res.headers.contentType = ContentType.json;
-            res.write(jsonEncode(out));
-          } else if (msg['id'] == null) {
-            await handle(Map<String, dynamic>.from(msg));
-            res.statusCode = 202;
-          } else {
-            res.headers.contentType = ContentType.json;
-            res.write(jsonEncode(await handle(Map<String, dynamic>.from(msg))));
-          }
-        } else {
-          res.statusCode = 204;
-        }
-      } catch (e) {
-        res.statusCode = 400;
-        res.write(jsonEncode({'jsonrpc': '2.0', 'id': null, 'error': {'code': -32700, 'message': '$e'}}));
-      }
-      await res.close();
-    });
+    _s!.listen(
+      (req) => _serve(req, handle),
+      onError: (_) {},
+      cancelOnError: false,
+    );
     return null;
   }
 
+  static Future<void> _serve(HttpRequest req, Future<Map<String, dynamic>> Function(Map<String, dynamic>) handle) async {
+    final res = req.response;
+    try {
+      final ct = req.headers.contentType?.mimeType;
+      if (req.headers.value('origin') != null || (req.method == 'POST' && ct != 'application/json')) {
+        res.statusCode = 403;
+      } else if (req.method == 'GET') {
+        res.statusCode = 405;
+      } else if (req.method == 'POST') {
+        final body = await utf8.decoder.bind(req).join();
+        final msg = jsonDecode(body);
+        Future<Map<String, dynamic>> one(Object? m) {
+          if (m is! Map) return Future.value(_err(null, -32600, 'Petición no válida'));
+          return handle(Map<String, dynamic>.from(m));
+        }
+
+        if (msg is List) {
+          final out = <Map<String, dynamic>>[];
+          for (final m in msg) {
+            final r = await one(m);
+            if (m is! Map || m['id'] != null) out.add(r);
+          }
+          if (out.isEmpty) {
+            res.statusCode = 202;
+          } else {
+            res.headers.contentType = ContentType.json;
+            res.write(jsonEncode(out));
+          }
+        } else if (msg is Map && msg['id'] == null) {
+          await one(msg);
+          res.statusCode = 202;
+        } else {
+          res.headers.contentType = ContentType.json;
+          res.write(jsonEncode(await one(msg)));
+        }
+      } else {
+        res.statusCode = 204;
+      }
+    } on FormatException catch (e) {
+      res.statusCode = 400;
+      res.headers.contentType = ContentType.json;
+      res.write(jsonEncode(_err(null, -32700, 'JSON no válido: ${e.message}')));
+    } catch (e) {
+      try {
+        res.statusCode = 500;
+        res.write(jsonEncode(_err(null, -32603, '$e')));
+      } catch (_) {}
+    }
+    try {
+      await res.close();
+    } catch (_) {}
+  }
+
+  static Map<String, dynamic> _err(Object? id, int code, String msg) => {'jsonrpc': '2.0', 'id': id, 'error': {'code': code, 'message': msg}};
+
   static Future<void> stop() async {
-    await _s?.close(force: true);
+    final s = _s;
     _s = null;
+    try {
+      await s?.close(force: true);
+    } catch (_) {}
+  }
+}
+
+Future<(int, Uint8List?)> davRequest(String method, String url, {String user = '', String pass = '', Uint8List? body, Map<String, String> headers = const {}}) async {
+  final c = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+  try {
+    final req = await c.openUrl(method, Uri.parse(url)).timeout(const Duration(seconds: 30));
+    if (user.isNotEmpty || pass.isNotEmpty) req.headers.set(HttpHeaders.authorizationHeader, 'Basic ${base64Encode(utf8.encode('$user:$pass'))}');
+    headers.forEach(req.headers.set);
+    if (body != null) {
+      req.contentLength = body.length;
+      req.add(body);
+    }
+    final res = await req.close().timeout(const Duration(minutes: 2));
+    final b = BytesBuilder(copy: false);
+    await for (final part in res) {
+      b.add(part);
+    }
+    return (res.statusCode, b.takeBytes());
+  } catch (e) {
+    return (0, Uint8List.fromList(utf8.encode(netError(e))));
+  } finally {
+    c.close();
   }
 }
