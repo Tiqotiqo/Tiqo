@@ -53,8 +53,8 @@ class _InboxPanelState extends State<InboxPanel> {
                 onTap: () async {
                   final box = bc.findRenderObject() as RenderBox;
                   final at = box.localToGlobal(Offset(0, box.size.height + 4));
-                  final v = await menuAt<String>(bc, at, [for (final (k, l) in _filters) MenuOpt(k, l, icon: k == _filter ? Ic.check : null)]);
-                  if (v != null) setState(() => _filter = v);
+                  final v = await menuAt<String>(bc, at, [for (final (k, l) in _filters) MenuOpt(k, l, selected: k == _filter)]);
+                  if (v != null && mounted) setState(() => _filter = v);
                 },
                 padding: const EdgeInsets.only(left: 10, right: 6),
                 builder: (h) => SizedBox(
@@ -127,12 +127,21 @@ class _InboxAddState extends State<_InboxAdd> {
   @override
   void initState() {
     super.initState();
-    _f.addListener(() => setState(() => _on = _f.hasFocus));
-    _c.addListener(() => setState(() {}));
+    _f.addListener(() {
+      if (mounted && _on != _f.hasFocus) setState(() => _on = _f.hasFocus);
+    });
+    _c.addListener(_typed);
+  }
+
+  bool _had = false;
+  void _typed() {
+    final has = _c.text.trim().isNotEmpty;
+    if (has != _had && mounted) setState(() => _had = has);
   }
 
   @override
   void dispose() {
+    _c.removeListener(_typed);
     _c.dispose();
     _f.dispose();
     super.dispose();
