@@ -1,3 +1,4 @@
+import '../../mobile/m_kit.dart' show MenuDots;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -39,6 +40,34 @@ const _box = C.s3;
 const _boxLine = C.line;
 
 const _cardColors = C.palette;
+
+Widget _dragOf<T extends Object>(
+  BuildContext context, {
+  required T data,
+  required Widget feedback,
+  required Widget child,
+  Widget? childWhenDragging,
+  VoidCallback? onDragStarted,
+  DraggableCanceledCallback? onDraggableCanceled,
+}) =>
+    touchUI(context)
+        ? LongPressDraggable<T>(
+            data: data,
+            feedback: feedback,
+            childWhenDragging: childWhenDragging,
+            onDragStarted: onDragStarted,
+            onDraggableCanceled: onDraggableCanceled,
+            hapticFeedbackOnStart: true,
+            child: child,
+          )
+        : Draggable<T>(
+            data: data,
+            feedback: feedback,
+            childWhenDragging: childWhenDragging,
+            onDragStarted: onDragStarted,
+            onDraggableCanceled: onDraggableCanceled,
+            child: child,
+          );
 
 Future<Uint8List> shrinkImage(Uint8List bytes, int maxW) async {
   try {
@@ -158,8 +187,7 @@ class _HomeViewState extends State<HomeView> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-    context.watch<Vault>();
+    final quickAdd = context.select<AppState, bool>((s) => s.setting('homeQuickAdd', true));
     return LayoutBuilder(
       builder: (context, c) {
         final wide = c.maxWidth > 720;
@@ -176,7 +204,7 @@ class _HomeViewState extends State<HomeView> {
                   const SizedBox(height: 16),
                   const _Hero(),
                   const SizedBox(height: 14),
-                  if (context.watch<AppState>().setting('homeQuickAdd', true)) ...[
+                  if (quickAdd) ...[
                     QuickAdd(sel: const Sel.smart(SmartList.inbox), hint: 'Apunta algo: «Llamar a Ana mañana 17:00 #trabajo»'),
                     const SizedBox(height: 18),
                   ],
@@ -200,7 +228,7 @@ class _Header extends StatelessWidget {
     final now = DateTime.now();
     return Row(
       children: [
-        if (onMenu != null) IconBtn(Ic.menu, onTap: onMenu),
+        if (onMenu != null) MenuDots(onTap: onMenu),
         const Text(
           'Inicio',
           style: TextStyle(
@@ -299,35 +327,8 @@ class _Options extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    PopupMenuItem<String> check(String key, String label, IconData icon) =>
-        PopupMenuItem(
-          value: key,
-          height: 38,
-          child: Row(
-            children: [
-              Icon(icon, size: 15, color: _muted),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: Fs.md,
-                    fontWeight: FontWeight.w500,
-                    color: kText,
-                  ),
-                ),
-              ),
-              Icon(
-                !homeHidden(s).contains(key) ? IcF.circleCheck : Ic.circleDashed,
-                size: 15,
-                color: !homeHidden(s).contains(key) ? kText : _faint,
-              ),
-            ],
-          ),
-        );
-    return PopupMenuButton<String>(
-      tooltip: 'Opciones del inicio',
-      offset: const Offset(0, 40),
+    return KMenu<String>(
+      tip: 'Opciones del inicio',
       onSelected: (k) async {
         if (k == 'cover') {
           editBanner(context);
@@ -347,61 +348,13 @@ class _Options extends StatelessWidget {
           setHomeHidden(s, k, !homeHidden(s).contains(k));
         }
       },
-      itemBuilder: (_) => [
+      items: () => [
         for (final e in homeTiles.entries)
-          if (e.key != 'cards' || Vault.instance.homeCards.isNotEmpty) check(e.key, e.value.$1, e.value.$2),
-        const PopupMenuDivider(height: 8),
-        if (!Wallpaper.darkOnly)
-        PopupMenuItem(
-          value: 'dark',
-          height: 38,
-          child: Row(
-            children: [
-              const Icon(Ic.moon, size: 15, color: _muted),
-              const SizedBox(width: 10),
-              const Expanded(child: Text('Fondo oscuro', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: kText))),
-              Icon(Wallpaper.instance.kind == 'solid' ? IcF.circleCheck : Ic.circleDashed, size: 15, color: Wallpaper.instance.kind == 'solid' ? kText : _faint),
-            ],
-          ),
-        ),
-        const PopupMenuItem(
-          value: 'newCard',
-          height: 38,
-          child: Row(children: [
-            Icon(Ic.plus, size: 15, color: _muted),
-            SizedBox(width: 10),
-            Text('Nueva tarjeta', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: kText)),
-          ]),
-        ),
-        if (Vault.instance.homeCards.isNotEmpty)
-        const PopupMenuItem(
-          value: 'rename',
-          height: 38,
-          child: Row(children: [
-            Icon(Ic.pencil, size: 15, color: _muted),
-            SizedBox(width: 10),
-            Text('Renombrar tarjetas', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: kText)),
-          ]),
-        ),
-        const PopupMenuDivider(height: 8),
-        const PopupMenuItem(
-          value: 'cover',
-          height: 38,
-          child: Row(
-            children: [
-              Icon(Ic.imagePlus, size: 15, color: _muted),
-              SizedBox(width: 10),
-              Text(
-                'Portada…',
-                style: TextStyle(
-                  fontSize: Fs.md,
-                  fontWeight: FontWeight.w500,
-                  color: kText,
-                ),
-              ),
-            ],
-          ),
-        ),
+          if (e.key != 'cards' || Vault.instance.homeCards.isNotEmpty) MenuOpt(e.key, e.value.$1, icon: e.value.$2, selected: !homeHidden(s).contains(e.key)),
+        if (!Wallpaper.darkOnly) MenuOpt('dark', 'Fondo oscuro', icon: Ic.moon, selected: Wallpaper.instance.kind == 'solid', divider: true),
+        MenuOpt('newCard', 'Nueva tarjeta', icon: Ic.plus, divider: Wallpaper.darkOnly),
+        if (Vault.instance.homeCards.isNotEmpty) const MenuOpt('rename', 'Renombrar tarjetas', icon: Ic.pencil),
+        const MenuOpt('cover', 'Portada…', icon: Ic.imagePlus, divider: true),
       ],
       child: Container(
         width: 32,
@@ -525,7 +478,8 @@ class _CardsState extends State<_Cards> {
           setState(() => _over = null);
           _move(d.data, i);
         },
-        builder: (_, __, ___) => Draggable<int>(
+        builder: (_, __, ___) => _dragOf<int>(
+          context,
           data: i,
           feedback: Material(
             color: Colors.transparent,
@@ -666,6 +620,7 @@ class _CardState extends State<_Card> {
     final body = (c['body'] as String? ?? '').trim();
     final link = c['link'] as Map?;
     final info = linkInfo(link);
+    final touch = touchUI(context);
     return MouseRegion(
       cursor: info != null ? SystemMouseCursors.click : SystemMouseCursors.grab,
       onEnter: (_) => setState(() => _h = true),
@@ -692,7 +647,7 @@ class _CardState extends State<_Card> {
                     height: (c['imgH'] as num? ?? 108).toDouble(),
                     width: double.infinity,
                     child: Image.memory(
-                      base64Decode(img),
+                      b64Bytes(img),
                       fit: c['imgFit'] == 'contain' ? BoxFit.contain : BoxFit.cover,
                       alignment: Alignment(0, (c['imgY'] as num? ?? 0).toDouble()),
                       gaplessPlayback: true,
@@ -711,13 +666,18 @@ class _CardState extends State<_Card> {
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kText, fontSize: 14, fontWeight: FontWeight.w500)),
                   ),
                   AnimatedOpacity(
-                    opacity: _h ? 1 : 0,
+                    opacity: _h || touch ? 1 : 0,
                     duration: const Duration(milliseconds: 120),
                     child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: () => _editCard(context, widget.index),
-                      child: const MouseRegion(
+                      child: MouseRegion(
                         cursor: SystemMouseCursors.click,
-                        child: Padding(padding: EdgeInsets.all(3), child: Icon(Ic.pencil, size: 13, color: _muted)),
+                        child: SizedBox(
+                          width: touch ? 40 : 19,
+                          height: touch ? 40 : 19,
+                          child: const Center(child: Icon(Ic.pencil, size: 13, color: _muted)),
+                        ),
                       ),
                     ),
                   ),
@@ -764,7 +724,7 @@ Future<Map<String, dynamic>?> _pickLink(BuildContext context) async {
     ('Listas', Ic.list, [for (final l in s.activeLists) ('list', l.id, Ic.list)]),
     ('Tareas', Ic.squareCheckBig, [for (final t in s.tasks.values) if (t.isOpen && !t.isNote) ('task', t.id, Ic.squareCheckBig)]),
   ];
-  return showSqDialog<Map<String, dynamic>>(
+  final r = await showSqDialog<Map<String, dynamic>>(
     context,
     width: 440,
     builder: (ctx) => Padding(
@@ -801,6 +761,8 @@ Future<Map<String, dynamic>?> _pickLink(BuildContext context) async {
       ]),
     ),
   );
+  q.dispose();
+  return r;
 }
 
 class _PickRow extends StatefulWidget {
@@ -823,7 +785,7 @@ class _PickRowState extends State<_PickRow> {
           onTap: widget.onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 110),
-            height: 36,
+            height: touchUI(context) ? 44 : 36,
             padding: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(color: _h ? _box : Colors.transparent, borderRadius: BorderRadius.circular(8)),
             child: Row(children: [
@@ -861,7 +823,7 @@ Future<void> _editCard(BuildContext context, int? index) async {
                     height: (card['imgH'] as num? ?? 108).toDouble(),
                     width: double.infinity,
                     child: Image.memory(
-                      base64Decode(card['img']),
+                      b64Bytes(card['img']),
                       fit: card['imgFit'] == 'contain' ? BoxFit.contain : BoxFit.cover,
                       alignment: Alignment(0, (card['imgY'] as num? ?? 0).toDouble()),
                       gaplessPlayback: true,
@@ -966,16 +928,20 @@ Future<void> _editCard(BuildContext context, int? index) async {
       },
     ),
   );
-  if (res == 'delete' && index != null) {
+  final t = title.text.trim(), b = body.text.trim();
+  title.dispose();
+  body.dispose();
+  final ok = index != null && index < cards.length;
+  if (res == 'delete' && ok) {
     cards.removeAt(index);
     v.saveHomeCards(cards);
   } else if (res == 'save') {
-    card['title'] = title.text.trim();
-    card['body'] = body.text.trim();
-    if (index == null) {
-      cards.add(card);
-    } else {
+    card['title'] = t;
+    card['body'] = b;
+    if (ok) {
       cards[index] = card;
+    } else {
+      cards.add(card);
     }
     v.saveHomeCards(cards);
   }
@@ -1090,7 +1056,7 @@ class _CalendarState extends State<_Calendar> {
       children: [
         if (widget.monthOnly)
           SizedBox(
-            height: 28,
+            height: touchUI(context) ? 40 : 28,
             child: Row(children: [
               Text(title, style: const TextStyle(color: kText, fontSize: Fs.sm, fontWeight: FontWeight.w600)),
               const Spacer(),
@@ -1330,10 +1296,11 @@ class _TextBtnState extends State<_TextBtn> {
     onEnter: (_) => setState(() => _h = true),
     onExit: (_) => setState(() => _h = false),
     child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: widget.onTap,
       child: AnimatedContainer(
         duration: Mo.fast,
-        height: 28,
+        height: touchUI(context) ? 40 : 28,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: _h ? _box : Colors.transparent,
@@ -1368,7 +1335,7 @@ class _Mini extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) =>
-      IconBtn(icon, size: 26, iconSize: 13, onTap: onTap);
+      IconBtn(icon, size: touchUI(context) ? 40 : 26, iconSize: 13, onTap: onTap);
 }
 
 Future<void> renameCards(BuildContext context) async {
@@ -1440,6 +1407,8 @@ class _Choice extends StatelessWidget {
           cursor: SystemMouseCursors.click,
           child: AnimatedContainer(
             duration: Mo.fast,
+            constraints: BoxConstraints(minHeight: touchUI(context) ? 40 : 0),
+            alignment: touchUI(context) ? Alignment.center : null,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               color: on ? C.active : Colors.transparent,
