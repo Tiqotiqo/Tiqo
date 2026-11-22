@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'app_state.dart';
 import 'models.dart';
 import 'vault.dart';
@@ -160,7 +163,34 @@ void seedDemoNotes(Vault v) {
     'Ondas': ('Estudios', '[[Análisis de Fourier]] #tema'),
     'Termodinámica': ('Estudios', '[[Entropía]] #tema'),
     'Programación': ('Proyectos', '[[Python]] [[Dart]] [[Flutter]] [[Algoritmos]] [[Git]] #asignatura'),
-    'Python': ('Proyectos', '[[Machine learning]] [[Algoritmos]] #lenguaje'),
+    'Python': ('Proyectos', r'''Apuntes de [[Machine learning]] y [[Algoritmos]]. #lenguaje
+
+> [!TIP] Truco
+> Usa **listas por comprensión** para filtrar en una línea.
+
+```python
+def media(nums: list[float]) -> float:
+    # Media de una lista (0 si está vacía)
+    return sum(nums) / len(nums) if nums else 0.0
+
+print(media([4, 8, 15]))  # 9.0
+```
+
+La varianza es $\sigma^2 = \frac{1}{n}\sum_i (x_i - \bar{x})^2$ y en bloque:
+
+$$
+\bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i
+$$
+
+```mermaid
+graph LR
+  A[Datos] --> B(Limpiar)
+  B --> C{¿Faltan valores?}
+  C -->|Sí| D[Rellenar]
+  C -->|No| E[Entrenar]
+  D --> E
+```
+'''),
     'Dart': ('Proyectos', '[[Flutter]] #lenguaje'),
     'Flutter': ('Proyectos', '[[Tiqo]] [[Diseño]] #framework'),
     'Tiqo': ('Proyectos', '[[Flutter]] [[Diseño]] [[Hábitos de estudio]] [[Roadmap]] #proyecto'),
@@ -246,4 +276,34 @@ Board seedDemoBoard(Vault v) {
   };
   v.saveBoard(b);
   return b;
+}
+
+void seedDemoAll(Vault v, String dir) {
+  seedDemoNotes(v);
+  seedDemoStudy(v);
+  if (v.boards.isEmpty) seedDemoBoard(v);
+  if (v.sketches.isEmpty) {
+    String scene(List<Map<String, Object?>> els) => jsonEncode({'type': 'excalidraw', 'version': 2, 'elements': els, 'appState': {'viewBackgroundColor': '#121212'}, 'files': {}});
+    Map<String, Object?> rect(String id, num x, num y, num w, num h, String c) => {
+          'id': id, 'type': 'rectangle', 'x': x, 'y': y, 'width': w, 'height': h, 'angle': 0, 'strokeColor': c, 'backgroundColor': 'transparent',
+          'fillStyle': 'solid', 'strokeWidth': 2, 'strokeStyle': 'solid', 'roughness': 1, 'opacity': 100, 'roundness': {'type': 3}, 'seed': x.toInt() + 7,
+          'version': 1, 'versionNonce': 1, 'isDeleted': false, 'groupIds': <String>[], 'boundElements': null, 'updated': 1, 'link': null, 'locked': false,
+        };
+    v.newSketch(title: 'Mapa de la app', folder: 'Proyectos', scene: scene([rect('a', 0, 0, 220, 120, '#e4e4e4'), rect('b', 300, 0, 220, 120, '#3d8bff'), rect('c', 150, 200, 220, 120, '#30d158')]));
+    v.newSketch(title: 'Esquema de Física', folder: 'Estudios', scene: scene([rect('a', 0, 0, 300, 80, '#ff9f0a'), rect('b', 0, 120, 140, 80, '#e4e4e4'), rect('c', 160, 120, 140, 80, '#e4e4e4')]));
+    v.newSketch(title: 'Ideas sueltas', scene: scene([rect('a', 0, 0, 160, 160, '#ff5e8e')]));
+  }
+  if (v.recentFiles.isEmpty) {
+    final folder = Directory('$dir/demo-archivos')..createSync(recursive: true);
+    final files = {
+      'Apuntes de Historia.md': '# Renacimiento\n\n- Florencia y los Médici\n- Leonardo, Miguel Ángel\n\n> Volver a repasar la imprenta.\n',
+      'Lista de la compra.txt': 'Leche\nPan\nCafé\nFruta\n',
+      'Gastos de noviembre.csv': 'Concepto,Importe\nAlquiler,450\nComida,180\nTransporte,40\n',
+      'config.json': '{\n  "tema": "oscuro",\n  "idioma": "es"\n}\n',
+    };
+    for (final e in files.entries.toList().reversed) {
+      final f = File('${folder.path}/${e.key}')..writeAsStringSync(e.value);
+      v.openedFile(e.key, f.path, f.lengthSync());
+    }
+  }
 }
