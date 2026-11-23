@@ -501,12 +501,12 @@ String _runTool(String name, Map<String, dynamic> a) {
       s.habitTap(h, DateTime.now(), set: h.goal);
       return 'Hecho: ${h.name}';
     case 'comment_task':
-      final t = _find('${a['task']}');
-      if (t == null) return 'No encuentro esa tarea.';
-      s.addComment(t, '${a['text']}');
+      final text = _arg(a, 'text', required: true, max: 5000)!;
+      final t = _needTask(a);
+      s.addComment(t, text);
       return 'Comentado: ${t.title}';
     case 'list_filter':
-      final name = '${a['name'] ?? ''}'.toLowerCase();
+      final name = (_arg(a, 'name') ?? '').toLowerCase();
       if (name.isEmpty) return s.filterList.isEmpty ? 'No hay filtros guardados.' : s.filterList.map((f) => f.name).join('\n');
       final f = s.filterList.where((f) => f.name.toLowerCase().contains(name)).firstOrNull;
       if (f == null) return 'No existe ese filtro.';
@@ -516,6 +516,129 @@ String _runTool(String name, Map<String, dynamic> a) {
       final today = dateOnly(DateTime.now());
       final from = addDays(today, -((today.weekday - s.weekStart) % 7));
       return s.summary(from, addDays(today, 1));
+    case 'overview':
+      final open = s.tasks.values.where((t) => t.isOpen && !t.isNote && !t.template && !t.inTrash).length;
+      return 'Tareas abiertas: $open\n'
+          'Listas: ${s.activeLists.map((l) => l.name).join(', ').ifEmpty('ninguna')}\n'
+          'Asignaturas: ${v.subjects.values.map((x) => x.name).join(', ').ifEmpty('ninguna')}\n'
+          'Hábitos: ${s.habits.values.where((h) => !h.archived).map((h) => h.name).join(', ').ifEmpty('ninguno')}\n'
+          'Notas: ${v.notes.length}\n'
+          'Cuentas atrás: ${s.countdowns.values.map((c) => c.title).join(', ').ifEmpty('ninguna')}';
+    case 'create_list':
+      final name = _arg(a, 'name', required: true, max: 120)!;
+      if (s.activeLists.any((l) => l.name.toLowerCase() == name.toLowerCase())) return 'Ya existe la lista «$name».';
+      s.addList(name);
+      return 'Lista creada: $name';
+    case 'add_subtask':
+      final parent = _needTask(a);
+      final p = parseQuick(_arg(a, 'text', required: true, max: 2000)!, DateTime.now(), listNames: [for (final l in s.activeLists) l.name]);
+      final t = s.addParsed(p, parentId: parent.id);
+      return 'Subtarea de «${parent.title}»: ${_fmt(t)}';
+    case 'list_calendar':
+      final from = dateOnly(_when(_arg(a, 'from')) ?? DateTime.now());
+      final days = ((a['days'] is num) ? (a['days'] as num).toInt() : 7).clamp(1, 31);
+      final b = StringBuffer();
+      for (var i = 0; i < days; i++) {
+        final d = addDays(from, i);
+        final items = <String>[
+          for (final e in s.eventsOn(d)) '  - ${e.allDay ? 'todo el día' : '${e.start.toIso8601String().substring(11, 16)}-${e.end.toIso8601String().substring(11, 16)}'} ${e.title} (evento)',
+          for (final t in s.tasks.values.where((t) => t.isOpen && !t.isNote && !t.inTrash && t.due != null && dateOnly(t.due!) == d)) '  - ${t.hasTime ? t.due!.toIso8601String().substring(11, 16) : 'sin hora'} ${_fmt(t)}',
+        ];
+        if (items.isEmpty) continue;
+        b
+          ..writeln(d.toIso8601String().substring(0, 10))
+          ..writeln(items.join('\n'));
+      }
+      return b.isEmpty ? 'Nada en esos días.' : b.toString();
+    case 'add_event':
+      final title = _arg(a, 'title', required: true, max: 300)!;
+      final start = _when(_arg(a, 'start', required: true));
+      if (start == null) throw const _ToolError('No entiendo cuándo empieza.');
+      final mins = ((a['minutes'] is num) ? (a['minutes'] as num).toInt() : 60).clamp(5, 24 * 60);
+      final e = s.saveEvent(CalEvent(id: newId(), title: title, start: start, end: start.add(Duration(minutes: mins))));
+      return 'Evento creado: ${e.title} el ${e.start.toIso8601String().substring(0, 16).replaceFirst('T', ' ')}';
+    case 'search_notes':
+      final q = _arg(a, 'query', required: true, max: 300)!.toLowerCase();
+      final hits = <String>[];
+      for (final n in v.notes.values) {
+        final i = n.body.toLowerCase().indexOf(q);
+        if (i < 0 && !n.title.toLowerCase().contains(q)) continue;
+        final from = (i < 0 ? 0 : i - 40).clamp(0, n.body.length);
+        final to = (from + 140).clamp(0, n.body.length);
+        hits.add('${n.title}: …${n.body.substring(from, to).replaceAll('\n', ' ')}…');
+        if (hits.length >= 20) break;
+      }
+      return hits.isEmpty ? 'Nada en las notas.' : hits.join('\n');
+    case 'list_subjects':
+      final q = _arg(a, 'subject');
+      if (q != null && q.isNotEmpty) return _subjectText(_needSubject(a));
+      return v.subjects.isEmpty ? 'Sin asignaturas.' : v.subjects.values.map(_subjectText).join('\n');
+    case 'add_topic':
+      final sub = _needSubject(a);
+      final names = _arg(a, 'names', required: true)!.split(RegExp(r'[\n;]')).map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
+      for (final n in names) {
+        if (!sub.topics.any((t) => t.name.toLowerCase() == n.toLowerCase())) sub.topics.add(Topic(id: v.newId(), name: n));
+      }
+      v.saveSubject(sub);
+      return 'Temas en ${sub.name}: ${names.join(', ')}';
+    case 'set_topic_status':
+      final sub = _needSubject(a);
+      final tq = _arg(a, 'topic', required: true)!.toLowerCase();
+      final topic = sub.topics.where((t) => t.name.toLowerCase() == tq).firstOrNull ?? sub.topics.where((t) => t.name.toLowerCase().contains(tq)).firstOrNull;
+      if (topic == null) throw _ToolError('No existe el tema «$tq» en ${sub.name}.');
+      final st = _topicStates.indexOf(_arg(a, 'status', required: true)!.toLowerCase());
+      if (st < 0) throw const _ToolError('Estado no válido: sin ver, visto, repasado o dominado.');
+      topic.status = st;
+      topic.last = DateTime.now();
+      v.saveSubject(sub);
+      return '${topic.name}: ${_topicStates[st]}';
+    case 'add_exam':
+      final sub = _needSubject(a);
+      final date = _when(_arg(a, 'date', required: true));
+      if (date == null) throw const _ToolError('No entiendo la fecha.');
+      final kind = _arg(a, 'kind', max: 40) ?? 'Examen';
+      final title = _arg(a, 'title', max: 200) ?? kind;
+      sub.exams.add(Exam(id: v.newId(), title: title.isEmpty ? kind : title, date: dateOnly(date), kind: kind.isEmpty ? 'Examen' : kind));
+      v.saveSubject(sub);
+      return '$kind de ${sub.name} el ${date.toIso8601String().substring(0, 10)}';
+    case 'make_study_plan':
+      final sub = _needSubject(a);
+      final today = dateOnly(DateTime.now());
+      final end = dateOnly(_when(_arg(a, 'until')) ?? sub.nextExam?.date ?? addDays(today, 14));
+      final pending = sub.topics.where((t) => t.status < 2).toList();
+      if (pending.isEmpty) return 'Todos los temas de ${sub.name} están repasados o dominados.';
+      final studyDays = end.difference(today).inDays - 1;
+      if (studyDays < 1) throw const _ToolError('No hay días entre mañana y la fecha final.');
+      final perDay = (a['per_day'] is num) ? (a['per_day'] as num).toInt().clamp(1, 10) : (pending.length / studyDays).ceil().clamp(1, 10);
+      final list = s.activeLists.where((l) => l.name.toLowerCase() == 'estudio').firstOrNull ?? s.addList('Estudio');
+      final lines = <String>[];
+      var d = addDays(today, 1);
+      for (var i = 0; i < pending.length; i += perDay) {
+        if (!d.isBefore(end)) d = addDays(end, -1);
+        for (final t in pending.skip(i).take(perDay)) {
+          final task = s.addParsed(parseQuick('${sub.name}: ${t.status == 0 ? 'estudiar' : 'repasar'} ${t.name}', DateTime.now()), day: d);
+          s.update(task, (x) {
+            x.listId = list.id;
+            x.due = d;
+            x.hasTime = false;
+            x.tags = {...x.tags, 'estudio'}.toList();
+          });
+          lines.add('${d.toIso8601String().substring(0, 10)}: ${task.title}');
+        }
+        d = addDays(d, 1);
+      }
+      final review = addDays(end, -1);
+      if (review.isAfter(today)) {
+        final r = s.addParsed(parseQuick('${sub.name}: repaso general', DateTime.now()), day: review);
+        s.update(r, (x) {
+          x.listId = list.id;
+          x.due = review;
+          x.hasTime = false;
+          x.priority = Priority.high;
+        });
+        lines.add('${review.toIso8601String().substring(0, 10)}: ${r.title}');
+      }
+      return 'Plan de ${sub.name} hasta ${end.toIso8601String().substring(0, 10)} (lista Estudio):\n${lines.join('\n')}';
     case 'study_overview':
       final b = StringBuffer();
       for (final sub in v.subjects.values) {
@@ -531,13 +654,17 @@ String _runTool(String name, Map<String, dynamic> a) {
       }
       return b.isEmpty ? 'Sin asignaturas.' : b.toString();
   }
-  return 'Herramienta desconocida: $name';
+  throw _ToolError('Herramienta desconocida: $name');
 }
 
 String _system() {
   final now = DateTime.now();
-  return 'Eres el asistente de Tiqo, una app de productividad. Responde en castellano, corto y claro. '
-      'Hoy es ${now.toIso8601String().substring(0, 16)}.\n'
+  return 'Eres el asistente de Tiqo, una app de productividad y estudio. Responde en castellano, corto y claro. '
+      'Hoy es ${now.toIso8601String().substring(0, 16)} (${const ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][now.weekday - 1]}).\n'
+      'Cómo es Tiqo: tareas (con fecha, hora, prioridad, etiquetas #, lista y subtareas), listas, calendario con eventos, '
+      'hábitos, notas en Markdown con [[enlaces]] en una bóveda, asignaturas con temas (sin ver, visto, repasado, dominado), '
+      'exámenes y archivos, cuentas atrás y Focus. Para un plan de estudio: mira la asignatura con list_subjects, '
+      'añade temas o el examen si faltan y usa make_study_plan. Antes de crear muchas cosas, di qué vas a hacer.\n'
       'Para actuar sobre la app, escribe al final una o varias líneas exactamente así:\n'
       '<tiqo>{"tool":"add_task","args":{"text":"..."}}</tiqo>\n'
       'Herramientas: ${toolDefs.map((t) => '${t['name']} (${t['description']})').join('; ')}.\n'
@@ -546,65 +673,150 @@ String _system() {
 
 final _actRe = RegExp(r'<tiqo>(.*?)</tiqo>', dotAll: true);
 
-Future<(String, List<String>)> askAssistant(List<ChatMsg> history) async {
+String visibleReply(String text) {
+  var t = text.replaceAll(_actRe, '');
+  final open = t.lastIndexOf('<tiqo');
+  if (open >= 0) t = t.substring(0, open);
+  final lt = t.lastIndexOf('<');
+  if (lt >= 0 && lt > t.length - 6 && '<tiqo>'.startsWith(t.substring(lt))) t = t.substring(0, lt);
+  return t.trim();
+}
+
+bool _isAppNotice(ChatMsg m) =>
+    m.role == 'assistant' && (m.text.startsWith('Añade tu clave') || m.text.startsWith('Error') || m.text.startsWith('Respuesta rara'));
+
+List<Map<String, String>> _cleanHistory(List<ChatMsg> history) {
+  final out = <Map<String, String>>[];
+  for (final m in history.length > 30 ? history.sublist(history.length - 30) : history) {
+    final text = m.text.trim();
+    if (text.isEmpty || _isAppNotice(m) || (m.role != 'user' && m.role != 'assistant')) continue;
+    if (out.isEmpty && m.role != 'user') continue;
+    if (out.isNotEmpty && out.last['role'] == m.role) {
+      out.last['content'] = '${out.last['content']}\n\n$text';
+    } else {
+      out.add({'role': m.role, 'content': text});
+    }
+  }
+  return out;
+}
+
+String _httpError(int code, String body, AiProvider p) {
+  if (code == 0) return body == 'Cancelado' ? body : 'Error de conexión: ${p.local ? 'no responde ${p.name}. ¿Está abierto?' : body}';
+  var msg = '';
+  try {
+    final j = jsonDecode(body);
+    final e = j is Map ? j['error'] : null;
+    msg = '${e is Map ? e['message'] ?? '' : e ?? ''}';
+  } catch (_) {}
+  final why = switch (code) {
+    401 || 403 => 'la clave no es válida o no tiene permiso.',
+    404 => 'no existe ese modelo o esa dirección.',
+    413 => 'la conversación es demasiado larga. Vacía el chat.',
+    429 => 'demasiadas peticiones o sin saldo. Espera un poco.',
+    500 || 502 || 503 || 529 => '${p.name} está saturado. Prueba en un momento.',
+    _ => '',
+  };
+  final detail = msg.isEmpty ? (body.length > 160 ? '${body.substring(0, 160)}…' : body) : msg;
+  return 'Error $code: ${why.isEmpty ? detail : '$why${msg.isEmpty ? '' : ' ($msg)'}'}';
+}
+
+Future<(String, List<String>)> askAssistant(List<ChatMsg> history, {void Function(String text)? onDelta, NetCancel? cancel}) async {
   final s = AppState.instance;
   final p = providerById(s.setting('aiProvider', 'anthropic'));
   final key = s.setting<String>('aiKey:${p.id}', '');
   final model = s.setting<String>('aiModel:${p.id}', p.model);
   final base = s.setting<String>('aiBase:${p.id}', p.base);
   if (p.needsKey && key.isEmpty) return ('Añade tu clave de ${p.name} en la configuración (arriba a la derecha).', <String>[]);
-  final msgs = [for (final m in history.length > 30 ? history.sublist(history.length - 30) : history) {'role': m.role, 'content': m.text}];
-  late final (int, String) r;
-  if (p.kind == 'anthropic') {
-    r = await postJson(
-      '$base/messages',
-      {
-        'x-api-key': key,
-        'anthropic-version': '2026-10-21',
-        'anthropic-beta': 'server-side-fallback-2026-07-01',
-      },
-      jsonEncode({'model': model, 'max_tokens': 16000, 'system': _system(), 'messages': msgs, 'fallbacks': 'default'}),
-    );
-  } else {
-    r = await postJson(
-      '$base/chat/completions',
-      {if (key.isNotEmpty) 'Authorization': 'Bearer $key'},
-      jsonEncode({
-        'model': model,
-        'messages': [
-          {'role': 'system', 'content': _system()},
-          ...msgs,
-        ],
-      }),
-    );
-  }
-  final (code, body) = r;
-  if (code < 200 || code >= 300) {
-    var msg = body;
-    try {
-      final j = jsonDecode(body);
-      msg = j['error']?['message'] ?? body;
-    } catch (_) {}
-    return ('Error ${code == 0 ? 'de conexión' : code}: $msg', <String>[]);
-  }
+  final msgs = _cleanHistory(history);
+  if (msgs.isEmpty) return ('', <String>[]);
+  final anthropic = p.kind == 'anthropic';
+  final stream = onDelta != null;
+  final url = anthropic ? '$base/messages' : '$base/chat/completions';
+  final headers = anthropic
+      ? {'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01'}
+      : {if (key.isNotEmpty) 'Authorization': 'Bearer $key'};
+  final body = jsonEncode(anthropic
+      ? {'model': model, 'max_tokens': stream ? 64000 : 16000, 'system': _system(), 'messages': msgs, 'fallbacks': 'default', if (stream) 'stream': true}
+      : {
+          'model': model,
+          'messages': [
+            {'role': 'system', 'content': _system()},
+            ...msgs,
+          ],
+          if (stream) 'stream': true,
+        });
+
   String text;
-  try {
-    final j = jsonDecode(body);
-    if (p.kind == 'anthropic') {
-      if (j['stop_reason'] == 'refusal') return ('El modelo ha rechazado esta petición.', <String>[]);
-      text = [for (final b in (j['content'] as List)) if (b['type'] == 'text') b['text']].join('\n');
-    } else {
-      text = j['choices'][0]['message']['content'] ?? '';
+  if (stream) {
+    final b = StringBuffer();
+    String? stop, streamErr;
+    var shown = '';
+    final (code, err) = await postStream(url, headers, body, (line) {
+      if (!line.startsWith('data:')) return;
+      final data = line.substring(5).trim();
+      if (data.isEmpty || data == '[DONE]') return;
+      try {
+        final j = jsonDecode(data);
+        if (j is! Map) return;
+        String? piece;
+        if (anthropic) {
+          switch (j['type']) {
+            case 'content_block_delta':
+              if (j['delta']?['type'] == 'text_delta') piece = j['delta']['text'] as String?;
+            case 'message_delta':
+              stop = j['delta']?['stop_reason'] as String? ?? stop;
+            case 'error':
+              streamErr = '${j['error']?['message'] ?? 'error'}';
+          }
+        } else {
+          if (j['error'] != null) streamErr = '${j['error']?['message'] ?? j['error']}';
+          final ch = (j['choices'] as List?)?.firstOrNull;
+          if (ch is Map) piece = ch['delta']?['content'] as String?;
+        }
+        if (piece != null && piece.isNotEmpty) {
+          b.write(piece);
+          final v = visibleReply(b.toString());
+          if (v != shown) {
+            shown = v;
+            onDelta(v);
+          }
+        }
+      } catch (_) {}
+    }, cancel: cancel);
+    text = b.toString();
+    if (cancel?.cancelled == true) return (visibleReply(text), <String>[]);
+    if (code < 200 || code >= 300) return (_httpError(code, err, p), <String>[]);
+    if (streamErr != null && text.isEmpty) return ('Error del proveedor: $streamErr', <String>[]);
+    if (stop == 'refusal' && text.trim().isEmpty) return ('El modelo ha rechazado esta petición.', <String>[]);
+  } else {
+    final (code, res) = await postJson(url, headers, body, cancel: cancel);
+    if (cancel?.cancelled == true) return ('', <String>[]);
+    if (code < 200 || code >= 300) return (_httpError(code, res, p), <String>[]);
+    try {
+      final j = jsonDecode(res);
+      if (anthropic) {
+        if (j['stop_reason'] == 'refusal') return ('El modelo ha rechazado esta petición.', <String>[]);
+        text = [for (final b in (j['content'] as List)) if (b['type'] == 'text') b['text']].join('\n');
+      } else {
+        text = j['choices'][0]['message']['content'] ?? '';
+      }
+    } catch (e) {
+      return ('Respuesta rara del proveedor: $e', <String>[]);
     }
-  } catch (e) {
-    return ('Respuesta rara del proveedor: $e', <String>[]);
   }
+  return _finish(text);
+}
+
+(String, List<String>) _finish(String text) {
   final done = <String>[];
   for (final m in _actRe.allMatches(text)) {
     try {
       final a = jsonDecode(m.group(1)!.trim());
-      done.add(runTool(a['tool'], Map<String, dynamic>.from(a['args'] ?? {})));
-    } catch (_) {}
+      final args = a['args'];
+      done.add(runTool('${a['tool']}', args is Map ? Map<String, dynamic>.from(args) : <String, dynamic>{}));
+    } catch (_) {
+      done.add('No entendí una acción del asistente.');
+    }
   }
   return (text.replaceAll(_actRe, '').trim(), done);
 }
@@ -625,13 +837,14 @@ Future<Map<String, dynamic>> mcpHandle(Map<String, dynamic> m) async {
       return ok({'tools': toolDefs});
     case 'tools/call':
       final name = m['params']?['name'] as String? ?? '';
-      final args = Map<String, dynamic>.from(m['params']?['arguments'] ?? {});
-      final out = runTool(name, args);
+      final raw = m['params']?['arguments'];
+      final args = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      final (out, isError) = runToolChecked(name, args);
       return ok({
         'content': [
           {'type': 'text', 'text': out},
         ],
-        'isError': out.startsWith('Herramienta desconocida'),
+        'isError': isError,
       });
     default:
       return {'jsonrpc': '2.0', 'id': id, 'error': {'code': -32601, 'message': 'Método no encontrado'}};
@@ -639,3 +852,7 @@ Future<Map<String, dynamic>> mcpHandle(Map<String, dynamic> m) async {
 }
 
 Future<String?> startMcp() => McpHost.start(AppState.instance.setting('mcpPort', 7341), mcpHandle);
+
+extension on String {
+  String ifEmpty(String other) => isEmpty ? other : this;
+}
