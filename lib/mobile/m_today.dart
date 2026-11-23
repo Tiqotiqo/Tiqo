@@ -1,0 +1,685 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:solar_icons/solar_icons.dart';
+
+import '../app/dock.dart' show DockGlass;
+import '../app/icons.dart';
+import '../app/nav.dart';
+import '../app/theme.dart';
+import '../data/app_state.dart';
+import '../data/models.dart';
+import '../ui/common.dart';
+import '../ui/glyph.dart';
+import '../ui/habits/habits_view.dart' show HabitNav;
+import '../ui/kit.dart';
+import '../ui/review/day_review.dart';
+import '../ui/review/week_review.dart';
+import '../ui/search/command_palette.dart';
+import '../ui/tasks/task_tile.dart';
+import 'm_kit.dart';
+
+class MToday extends StatefulWidget {
+  const MToday({super.key, this.onMenu});
+  final VoidCallback? onMenu;
+
+  @override
+  State<MToday> createState() => _MTodayState();
+}
+
+class _MTodayState extends State<MToday> {
+  DateTime _day = dateOnly(DateTime.now());
+  DateTime _today = dateOnly(DateTime.now());
+  Timer? _midnight;
+  bool _doneOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _arm();
+  }
+
+  @override
+  void dispose() {
+    _midnight?.cancel();
+    super.dispose();
+  }
+
+  void _arm() {
+    _midnight?.cancel();
+    final now = DateTime.now();
+    _midnight = Timer(DateTime(now.year, now.month, now.day + 1).difference(now) + const Duration(seconds: 1), () {
+      if (!mounted) return;
+      setState(() {});
+      _arm();
+    });
+  }
+
+  void _setDay(DateTime d) {
+    HapticFeedback.selectionClick();
+    setState(() => _day = dateOnly(d));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final now = DateTime.now();
+    final today = dateOnly(now);
+    if (today != _today) {
+      if (_day == _today) _day = today;
+      _today = today;
+    }
+    final isToday = _day == today;
+    final all = s.tasks.values.where((t) => t.deletedAt == null && !t.isNote && !t.template && (t.parentId == null || !s.tasks.containsKey(t.parentId)));
+    final dayTasks = all.where((t) => t.due != null && dateOnly(t.due!) == _day).toList()..sort(s.compareFor(SortBy.smart));
+    final overdue = isToday ? (all.where((t) => t.isOpen && t.isOverdue(now) && dateOnly(t.due!) != today).toList()..sort(s.compareFor(SortBy.date))) : <Task>[];
+    final open = dayTasks.where((t) => t.isOpen).toList();
+    final done = dayTasks.where((t) => !t.isOpen).toList();
+    final habits = destOn(Dest.habits) && s.setting('todayHabits', true)
+        ? (s.habits.values.where((h) => !h.archived && h.scheduledOn(_day)).toList()..sort((a, b) => a.order.compareTo(b.order)))
+        : <Habit>[];
+    final busy = <DateTime>{
+      for (final t in s.tasks.values)
+        if (t.isOpen && !t.isNote && t.due != null && t.deletedAt == null) dateOnly(t.due!),
+    };
+
+    final title = isToday
+        ? 'Hoy'
+        : _day == addDays(today, 1)
+            ? 'Mañana'
+            : _day == addDays(today, -1)
+                ? 'Ayer'
+                : toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(_day));
+    final sub = toBeginningOfSentenceCase(DateFormat("EEEE, d 'de' MMMM", 'es').format(_day));
+    final pad = MediaQuery.paddingOf(context);
+
+    final timed = open.where((t) => t.hasTime).toList()..sort((a, b) => a.due!.compareTo(b.due!));
+    final loose = open.where((t) => !t.hasTime).toList();
+    final hDone = habits.where((h) => h.doneOn(_day)).length;
+    final total = open.length + done.length + habits.length;
+    final got = done.length + hDone;
+    const barH = 60.0;
+
+    return ColoredBox(
+      color: M.bg,
+      child: Stack(children: [
+        ListView(
+          padding: EdgeInsets.fromLTRB(M.side, barH + 10 + Sp.xl, M.side, pad.bottom + Sp.xl),
+          children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(child: MTitle(title, sub: isToday ? sub : (title == sub ? null : sub))),
+              if (!isToday) ...[const SizedBox(width: Sp.sm), Padding(padding: const EdgeInsets.only(bottom: 2), child: MLink('Hoy', onTap: () => _setDay(today)))],
+              const SizedBox(width: Sp.sm),
+              MRound(Ic.search, tip: 'Buscar', size: 38, onTap: () => showCommandPalette(context)),
+              const SizedBox(width: 6),
+              Builder(builder: (bc) => MRound(SolarIconsOutline.tuning, tip: 'Opciones de Hoy', size: 38, onTap: () => _options(bc, overdue, today))),
+            ]),
+            if (overdue.isNotEmpty) ...[
+              MLabel('Vencidas', color: M.red, count: overdue.length, trailing: MLink('Pasar a hoy', onTap: () => _moveOverdue(overdue, today))),
+              _TaskCard(tasks: overdue, showDate: true, limit: 3, onMore: () => Nav.instance.select(const Sel.smart(SmartList.all))),
+            ],
+            if (timed.isNotEmpty) ...[
+              MLabel('Agenda', count: timed.length),
+              _Agenda(tasks: timed.take(6).toList(), now: isToday ? now : null),
+              if (timed.length > 6) Padding(padding: const EdgeInsets.only(left: 78), child: MLink('Ver las ${timed.length} en el calendario', onTap: () => Nav.instance.go(Dest.calendar))),
+            ],
+            if (loose.isNotEmpty) ...[
+              MLabel(timed.isEmpty ? (isToday ? 'Para hoy' : 'Este día') : 'Cuando quieras', count: loose.length),
+              _TaskCard(tasks: loose, onMore: () => Nav.instance.select(const Sel.smart(SmartList.all))),
+            ],
+            if (open.isEmpty && overdue.isEmpty) ...[
+              const SizedBox(height: Sp.xl),
+              _Clear(isToday: isToday, anyDone: done.isNotEmpty),
+            ],
+            if (habits.isNotEmpty) ...[
+              MLabel('Hábitos', count: habits.length, trailing: MLink('Ver todos', onTap: () => Nav.instance.go(Dest.habits))),
+              _HabitRing(habits: habits, day: _day),
+            ],
+            if (done.isNotEmpty) ...[
+              const SizedBox(height: Sp.sm),
+              MPress(
+                onTap: () => setState(() => _doneOpen = !_doneOpen),
+                scale: 1,
+                wash: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.lg, Sp.xs, Sp.sm),
+                  child: Row(children: [
+                    const Text('Hechas', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: C.muted)),
+                    const SizedBox(width: 6),
+                    Text('${done.length}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.dim)),
+                    const SizedBox(width: 4),
+                    AnimatedRotation(
+                      turns: _doneOpen ? .25 : 0,
+                      duration: MMo.base,
+                      curve: MMo.ease,
+                      child: const Icon(SolarIconsOutline.altArrowRight, size: 15, color: C.dim),
+                    ),
+                  ]),
+                ),
+              ),
+              AnimatedSize(
+                duration: MMo.enter,
+                curve: MMo.ease,
+                alignment: Alignment.topCenter,
+                child: _doneOpen ? _TaskCard(tasks: done) : const SizedBox(width: double.infinity),
+              ),
+            ],
+          ],
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: pad.top + barH + Sp.xl,
+          child: const IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [M.bg, Color(0xE60E0E0E), Color(0x000E0E0E)], stops: [0, .6, 1]),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: -pad.top - 40,
+          height: pad.top + 40 + barH + 10,
+          child: DockGlass(
+            radius: 0,
+            bottomRadius: 30,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(10, pad.top + 40, 10, 10),
+              child: Row(children: [
+                MenuDots(size: 44, fill: Colors.white.withValues(alpha: .07), onTap: widget.onMenu),
+                const SizedBox(width: 4),
+                Expanded(child: _Week(day: _day, today: today, busy: busy, onPick: _setDay)),
+                const SizedBox(width: 4),
+                _DayRing(got: got, total: total, onTap: () => showDayReview(context)),
+              ]),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  void _moveOverdue(List<Task> overdue, DateTime today) {
+    final s = AppState.instance;
+    s.batch('Pasar a hoy', overdue, (t) {
+      final d = t.due!;
+      t.due = DateTime(today.year, today.month, today.day, d.hour, d.minute);
+    });
+    toast(context, '${overdue.length} pasadas a hoy', undo: true);
+  }
+
+  Future<void> _options(BuildContext bc, List<Task> overdue, DateTime today) async {
+    final s = AppState.instance;
+    final box = bc.findRenderObject() as RenderBox;
+    final v = await menuAt<String>(bc, box.localToGlobal(Offset(box.size.width, box.size.height + 6)), [
+      MenuOpt('habits', '${s.setting('todayHabits', true) ? 'Ocultar' : 'Mostrar'} hábitos', icon: Ic.flame),
+      if (overdue.isNotEmpty) const MenuOpt('overdue', 'Pasar vencidas a hoy', icon: Ic.rotateCcw),
+      const MenuOpt('review', 'Repaso del día', icon: Ic.listChecks, divider: true),
+      const MenuOpt('week', 'Repaso de la semana', icon: Ic.calendarDays),
+    ]);
+    if (v == null || !mounted) return;
+    switch (v) {
+      case 'habits':
+        s.setSetting('todayHabits', !s.setting('todayHabits', true));
+      case 'overdue':
+        _moveOverdue(overdue, today);
+      case 'review':
+        if (mounted) showDayReview(context);
+      case 'week':
+        if (mounted) showWeekReview(context);
+    }
+  }
+}
+
+class _Week extends StatefulWidget {
+  const _Week({required this.day, required this.today, required this.busy, required this.onPick});
+  final DateTime day;
+  final DateTime today;
+  final Set<DateTime> busy;
+  final ValueChanged<DateTime> onPick;
+
+  @override
+  State<_Week> createState() => _WeekState();
+}
+
+class _WeekState extends State<_Week> {
+  static const _mid = 500;
+  late final _page = PageController(initialPage: _mid);
+  late final DateTime _base = _monday(widget.today);
+
+  static DateTime _monday(DateTime d) => addDays(d, -(d.weekday - 1));
+
+  @override
+  void didUpdateWidget(covariant _Week old) {
+    super.didUpdateWidget(old);
+    final want = _monday(widget.day);
+    final shown = _page.hasClients ? addDays(_base, ((_page.page ?? _mid.toDouble()).round() - _mid) * 7) : _base;
+    if (want != shown && _page.hasClients) {
+      final diff = want.difference(_base).inDays ~/ 7;
+      _page.animateToPage(_mid + diff, duration: MMo.draw, curve: MMo.ease);
+    }
+  }
+
+  @override
+  void dispose() {
+    _page.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 52,
+      child: PageView.builder(
+        controller: _page,
+        onPageChanged: (p) {
+          HapticFeedback.selectionClick();
+          final start = addDays(_base, (p - _mid) * 7);
+          widget.onPick(addDays(start, widget.day.weekday - 1));
+        },
+        itemBuilder: (_, p) {
+          final start = addDays(_base, (p - _mid) * 7);
+          return Row(children: [
+            for (var i = 0; i < 7; i++)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                  child: _DayCell(day: addDays(start, i), today: widget.today, selected: widget.day, has: widget.busy.contains(addDays(start, i)), onTap: widget.onPick),
+                ),
+              ),
+          ]);
+        },
+      ),
+    );
+  }
+}
+
+class _DayCell extends StatelessWidget {
+  const _DayCell({required this.day, required this.today, required this.selected, required this.has, required this.onTap});
+  final DateTime day;
+  final DateTime today;
+  final DateTime selected;
+  final bool has;
+  final ValueChanged<DateTime> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final sel = day == selected;
+    final isToday = day == today;
+    final letter = DateFormat('EEEEE', 'es').format(day).toUpperCase();
+    final strong = sel || isToday;
+    return MPress(
+      onTap: () => onTap(day),
+      radius: 14,
+      scale: .9,
+      wash: false,
+      child: AnimatedContainer(
+        duration: MMo.base,
+        curve: MMo.ease,
+        decoration: BoxDecoration(
+          color: sel ? Colors.white.withValues(alpha: .10) : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text(letter, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: strong ? C.text2 : C.dim)),
+          const SizedBox(height: 2),
+          Text('${day.day}',
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(fontSize: 15, fontWeight: strong ? FontWeight.w700 : FontWeight.w500, color: strong ? C.text : C.muted, fontFeatures: const [FontFeature.tabularFigures()])),
+          const SizedBox(height: 2),
+          Container(width: 3, height: 3, decoration: BoxDecoration(shape: BoxShape.circle, color: has && !sel ? C.dim : Colors.transparent)),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Ring extends CustomPainter {
+  _Ring(this.v, this.color, {this.width = 4.5});
+  final double v;
+  final Color color;
+  final double width;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = width;
+    final r = (Offset.zero & size).deflate(w / 2);
+    canvas.drawArc(r, 0, math.pi * 2, false, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..color = Colors.white.withValues(alpha: .08));
+    if (v <= 0) return;
+    canvas.drawArc(r, -math.pi / 2, math.pi * 2 * v.clamp(0, 1), false, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round
+      ..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_Ring o) => o.v != v || o.color != color;
+}
+
+class _TaskCard extends StatelessWidget {
+  const _TaskCard({required this.tasks, this.showDate = false, this.limit = 5, this.onMore});
+  final List<Task> tasks;
+  final bool showDate;
+
+  final int limit;
+  final VoidCallback? onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final cut = onMore != null && tasks.length > limit;
+    final shown = cut ? tasks.take(limit).toList() : tasks;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(M.radius),
+      child: ColoredBox(
+        color: M.card,
+        child: Padding(
+          padding: EdgeInsets.only(top: 6, bottom: cut ? 0 : 6),
+          child: Column(children: [
+            for (var i = 0; i < shown.length; i++)
+              Entrance(
+                key: ValueKey(shown[i].id),
+                delay: MMo.stagger(i),
+                child: cut && i == shown.length - 1
+                    ? IgnorePointer(
+                        child: ShaderMask(
+                          blendMode: BlendMode.dstIn,
+                          shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Color(0x00FFFFFF)]).createShader(r),
+                          child: TaskTile(task: shown[i], showDate: showDate),
+                        ),
+                      )
+                    : TaskTile(task: shown[i], showDate: showDate),
+              ),
+            if (cut) _MoreRow(label: 'Ver todas', count: tasks.length, onTap: onMore!),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _MoreRow extends StatelessWidget {
+  const _MoreRow({required this.label, required this.count, required this.onTap});
+  final String label;
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => MPress(
+        onTap: onTap,
+        scale: 1,
+        child: Container(
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: Sp.lg),
+          decoration: const BoxDecoration(border: Border(top: BorderSide(color: M.sep))),
+          child: Row(children: [
+            Text(label, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: C.text2)),
+            const SizedBox(width: 6),
+            Text('$count', style: const TextStyle(fontSize: 13.5, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+            const Spacer(),
+            const Icon(SolarIconsOutline.altArrowRight, size: 17, color: C.dim),
+          ]),
+        ),
+      );
+}
+
+class _Clear extends StatelessWidget {
+  const _Clear({required this.isToday, required this.anyDone});
+  final bool isToday;
+  final bool anyDone;
+
+  @override
+  Widget build(BuildContext context) => MCard(
+        padding: const EdgeInsets.fromLTRB(Sp.xl, 28, Sp.xl, 28),
+        child: Column(children: [
+          Icon(anyDone ? Ic.mCheckRounded : Ic.sun, size: 40, color: anyDone ? M.green : C.muted),
+          const SizedBox(height: 14),
+          Text(anyDone ? 'Nada más por hoy' : (isToday ? 'Día despejado' : 'Nada para este día'),
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: C.text)),
+          const SizedBox(height: 4),
+          const Text('Toca + para apuntar algo.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: C.faint)),
+        ]),
+      );
+}
+
+class _HabitRing extends StatelessWidget {
+  const _HabitRing({required this.habits, required this.day});
+  final List<Habit> habits;
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 96,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        itemCount: habits.length > 6 ? 6 : habits.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (_, i) => i == 5 && habits.length > 6 ? _MoreDot(n: habits.length - 5) : _HabitDot(habit: habits[i], day: day),
+      ),
+    );
+  }
+}
+
+class _HabitDot extends StatelessWidget {
+  const _HabitDot({required this.habit, required this.day});
+  final Habit habit;
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = habit;
+    final count = h.countOn(day);
+    final done = h.doneOn(day);
+    final goal = math.max(1, h.goal);
+    final ratio = done ? 1.0 : (count / goal).clamp(0.0, 1.0);
+    final c = h.colorValue;
+    return MPress(
+      scale: .9,
+      wash: false,
+      onTap: () {
+        HapticFeedback.lightImpact();
+        AppState.instance.habitTap(h, day);
+      },
+      onLongPress: () {
+        HabitNav.open.value = h.id;
+        Nav.instance.go(Dest.habits);
+      },
+      child: SizedBox(
+        width: 70,
+        child: Column(children: [
+          SizedBox(
+            width: 62,
+            height: 62,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: ratio),
+              duration: MMo.draw,
+              curve: MMo.ease,
+              builder: (_, v, __) => CustomPaint(
+                painter: _Ring(v, c, width: 5),
+                child: Center(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 260),
+                    curve: const Cubic(0.23, 1, 0.32, 1),
+                    width: 46,
+                    height: 46,
+                    decoration: const BoxDecoration(shape: BoxShape.circle),
+                    alignment: Alignment.center,
+                    child: MIconSwap(
+                      child: done
+                          ? MTick(key: const ValueKey('done'), size: 26, color: c)
+                          : KeyedSubtree(key: const ValueKey('todo'), child: h.emoji.isNotEmpty ? Glyph(h.emoji, size: 22, color: c) : Icon(Ic.flame, size: 22, color: c)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          FitText(h.name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: done ? C.faint : C.text2), minScale: .8, align: Alignment.center),
+        ]),
+      ),
+    );
+  }
+}
+
+class _DayRing extends StatelessWidget {
+  const _DayRing({required this.got, required this.total, required this.onTap});
+  final int got;
+  final int total;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = total == 0 ? 0.0 : got / total;
+    final all = total > 0 && got == total;
+    final left = total - got;
+    return MPress(
+      onTap: onTap,
+      scale: .9,
+      wash: false,
+      child: Semantics(
+        label: total == 0 ? 'Nada para este día' : '$got de $total hechas',
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: ratio),
+            duration: MMo.draw,
+            curve: MMo.ease,
+            builder: (_, v, __) => CustomPaint(
+              painter: _Ring(v, all ? M.green : C.text, width: 3.5),
+              child: Center(
+                child: MIconSwap(
+                  child: all
+                      ? const MTick(key: ValueKey('ok'), size: 18, color: M.green)
+                      : Text('$left', key: ValueKey(left), textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Agenda extends StatelessWidget {
+  const _Agenda({required this.tasks, required this.now});
+  final List<Task> tasks;
+
+  final DateTime? now;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppState.instance;
+    final rows = <Widget>[];
+    var marked = now == null;
+    String hm(DateTime d) => s.use24h ? DateFormat('H:mm').format(d) : DateFormat('h:mm a').format(d);
+    for (var i = 0; i < tasks.length; i++) {
+      final t = tasks[i];
+      if (!marked && t.due!.isAfter(now!)) {
+        marked = true;
+        rows.add(_NowMark(label: hm(now!)));
+      }
+      final past = now != null && t.due!.isBefore(now!);
+      rows.add(Entrance(
+        key: ValueKey('a${t.id}'),
+        delay: MMo.stagger(i),
+        child: IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(
+              width: 50,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Align(alignment: Alignment.topRight, child: Text(hm(t.due!), textAlign: TextAlign.right, maxLines: 1, textScaler: TextScaler.noScaling,
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: past ? C.dim : C.text2, fontFeatures: const [FontFeature.tabularFigures()]))),
+              ),
+            ),
+            SizedBox(
+              width: 28,
+              child: Stack(alignment: Alignment.topCenter, children: [
+                Positioned(top: i == 0 ? 18 : 0, bottom: i == tasks.length - 1 ? null : 0, height: i == tasks.length - 1 ? 18 : null, child: Container(width: 1.5, color: Colors.white.withValues(alpha: .08))),
+                Padding(
+                  padding: const EdgeInsets.only(top: 15),
+                  child: Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: past ? C.ghost : s.colorOf(t), border: Border.all(color: M.bg, width: 2)),
+                  ),
+                ),
+              ]),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: ColoredBox(color: M.card, child: Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: TaskTile(task: t, showDate: false))),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ));
+    }
+    if (!marked) rows.add(_NowMark(label: hm(now!)));
+    return Column(children: rows);
+  }
+}
+
+class _NowMark extends StatelessWidget {
+  const _NowMark({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(children: [
+          SizedBox(
+            width: 50,
+            child: Text(label, textAlign: TextAlign.right, textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+          ),
+          SizedBox(width: 28, child: Center(child: Container(width: 7, height: 7, decoration: const BoxDecoration(shape: BoxShape.circle, color: C.text)))),
+          Expanded(child: Container(height: 1, color: Colors.white.withValues(alpha: .35))),
+        ]),
+      );
+}
+
+class _MoreDot extends StatelessWidget {
+  const _MoreDot({required this.n});
+  final int n;
+
+  @override
+  Widget build(BuildContext context) => MPress(
+        onTap: () => Nav.instance.go(Dest.habits),
+        scale: .9,
+        wash: false,
+        child: SizedBox(
+          width: 70,
+          child: Column(children: [
+            Container(
+              width: 62,
+              height: 62,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha: .12), width: 5)),
+              child: Text('+$n', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: C.text2)),
+            ),
+            const SizedBox(height: 6),
+            const Text('Más', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: C.faint)),
+          ]),
+        ),
+      );
+}
