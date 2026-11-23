@@ -20,6 +20,21 @@ abstract final class NativeWindow {
   static void minimize() => _call('minimize');
   static void toggleMaximize() => _call('maximize');
   static void close() => _call('close');
+
+  static void keepInTray(bool on) => _call('background', on);
+
+  static void quit() => _call('quit');
+
+  static void notify(String title, String body) => _call('notify', {'title': title, 'body': body});
+
+  static Future<bool> autostart([bool? on]) async {
+    if (!isWindowsDesktop) return false;
+    try {
+      return await _channel.invokeMethod<bool>('autostart', on) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 }
 
 class DragZone extends StatefulWidget {
