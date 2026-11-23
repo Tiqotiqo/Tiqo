@@ -6,6 +6,8 @@ import '../../data/models.dart';
 import '../../logic/nlp.dart';
 import '../../logic/recurrence.dart';
 import '../common.dart';
+import '../kit.dart' show showSqDialog;
+import '../../mobile/m_kit.dart' show MRound;
 import '../../app/icons.dart';
 
 class QuickAddController extends TextEditingController {
@@ -69,17 +71,27 @@ class _QuickAddState extends State<QuickAdd> {
   void initState() {
     super.initState();
     _c.addListener(_changed);
-    _focus.addListener(() => setState(() => _focused = _focus.hasFocus));
+    _focus.addListener(_focusChanged);
   }
 
+  void _focusChanged() {
+    if (mounted && _focused != _focus.hasFocus) setState(() => _focused = _focus.hasFocus);
+  }
+
+  String _parsed = '';
+
   void _changed() {
+    if (_c.text == _parsed) return;
+    _parsed = _c.text;
     final p = parseQuick(_c.text, DateTime.now(), listNames: [for (final l in AppState.instance.activeLists) l.name]);
     _c.tokens = p.tokens;
-    setState(() => _preview = _c.text.trim().isEmpty ? null : p);
+    if (mounted) setState(() => _preview = _c.text.trim().isEmpty ? null : p);
   }
 
   @override
   void dispose() {
+    _focus.removeListener(_focusChanged);
+    _c.removeListener(_changed);
     _c.dispose();
     if (widget.focusNode == null) _focus.dispose();
     super.dispose();
@@ -150,10 +162,9 @@ class _QuickAddState extends State<QuickAdd> {
             ),
           ),
           if (p != null)
-            IconButton(
-              onPressed: _submit,
-              icon: Icon(Ic.mArrowUpwardRounded, color: t.accent),
-              tooltip: 'Añadir',
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: MRound(Ic.mArrowUpwardRounded, tip: 'Añadir', size: 34, color: C.onPrimary, fill: C.primary, onTap: _submit),
             ),
         ]),
         AnimatedSize(
@@ -186,12 +197,5 @@ class _QuickAddState extends State<QuickAdd> {
 }
 
 Future<void> showQuickAddSheet(BuildContext context, Sel sel) {
-  return showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    builder: (ctx) => Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(ctx).bottom),
-      child: QuickAdd(sel: sel, autofocus: true),
-    ),
-  );
+  return showSqDialog(context, builder: (ctx) => Padding(padding: const EdgeInsets.all(16), child: QuickAdd(sel: sel, autofocus: true)));
 }
