@@ -15,6 +15,7 @@ import 'task_actions.dart';
 import 'task_extras.dart';
 import 'task_tile.dart';
 import '../../app/icons.dart';
+import '../../mobile/m_kit.dart';
 
 void openTask(BuildContext context, Task t) {
   final nav = Nav.instance;
@@ -32,7 +33,7 @@ class TaskDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Tq.of(context).bg,
+      backgroundColor: M.bg,
       body: SafeArea(child: TaskDetail(id: id, onClose: () => Navigator.of(context).maybePop())),
     );
   }
@@ -56,6 +57,7 @@ class _TaskDetailState extends State<TaskDetail> {
 
   @override
   void dispose() {
+    flushSaves('t:');
     _title.dispose();
     _notes.dispose();
     _titleFocus.dispose();
@@ -93,8 +95,44 @@ class _TaskDetailState extends State<TaskDetail> {
     final subs = s.subtasksOf(task.id);
     final list = s.listOf(task);
     final parent = task.parentId == null ? null : s.tasks[task.parentId];
+    final phone = !Nav.instance.wide;
+    Widget card(List<Widget> children) => phone
+        ? Container(
+            margin: const EdgeInsets.only(top: Sp.sm),
+            padding: const EdgeInsets.fromLTRB(Sp.md, Sp.sm, Sp.md, Sp.sm),
+            decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(M.radius)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+          )
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+    Future<void> prio() async {
+      final box = context.findRenderObject() as RenderBox?;
+      final p = await pickPriority(context, box?.localToGlobal(Offset(box.size.width - 120, 50)), task.priority);
+      if (p != null) s.update(task, (t) => t.priority = p);
+    }
 
     return Column(children: [
+      if (phone)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, 0),
+          child: Row(children: [
+            MRound(Ic.chevronLeft, tip: 'Atrás', onTap: widget.onClose),
+            const Spacer(),
+            MRound(
+              task.priority == Priority.none ? Ic.flag : IcF.flag,
+              tip: 'Prioridad',
+              color: task.priority == Priority.none ? null : priorityColor(task.priority, tq.muted),
+              onTap: prio,
+            ),
+            const SizedBox(width: 6),
+            Builder(
+              builder: (bctx) => MRound(Ic.ellipsis, tip: 'Más', onTap: () {
+                final box = bctx.findRenderObject() as RenderBox;
+                showTaskMenu(context, task, box.localToGlobal(Offset(0, box.size.height)));
+              }),
+            ),
+          ]),
+        )
+      else
       Padding(
         padding: const EdgeInsets.fromLTRB(Sp.md, Sp.sm, Sp.md, 0),
         child: Row(children: [
@@ -112,11 +150,7 @@ class _TaskDetailState extends State<TaskDetail> {
             task.priority == Priority.none ? Ic.flag : IcF.flag,
             tip: 'Prioridad',
             color: task.priority == Priority.none ? null : priorityColor(task.priority, tq.muted),
-            onTap: () async {
-              final box = context.findRenderObject() as RenderBox?;
-              final p = await pickPriority(context, box?.localToGlobal(Offset(box.size.width - 120, 50)), task.priority);
-              if (p != null) s.update(task, (t) => t.priority = p);
-            },
+            onTap: prio,
           ),
           Builder(
             builder: (bctx) => IconBtn(
@@ -131,16 +165,54 @@ class _TaskDetailState extends State<TaskDetail> {
         ]),
       ),
       Expanded(
-        child: ListView(padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xs, Sp.xl, Sp.x3), children: [
+        child: ListView(padding: phone ? const EdgeInsets.fromLTRB(M.side, Sp.md, M.side, Sp.x3) : const EdgeInsets.fromLTRB(Sp.xl, Sp.xs, Sp.xl, Sp.x3), children: [
           if (parent != null)
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => openTask(context, parent),
-                icon: const Icon(Ic.cornerLeftUp, size: 14),
-                label: Text(parent.title, overflow: TextOverflow.ellipsis),
+              child: Hover(
+                onTap: () => openTask(context, parent),
+                r: R.sm,
+                padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 6),
+                builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Ic.cornerLeftUp, size: 14, color: h ? C.text2 : C.faint),
+                  const SizedBox(width: 6),
+                  Flexible(child: Text(parent.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text2 : C.faint))),
+                ]),
               ),
             ),
+          if (phone)
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (!task.isNote)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10, right: Sp.md),
+                  child: CheckBurst(
+                    checked: task.status != TaskStatus.open,
+                    wontDo: task.status == TaskStatus.wontDo,
+                    size: 24,
+                    color: task.priority == Priority.none ? color : priorityColor(task.priority, tq.muted),
+                    onTap: () => s.toggle(task),
+                  ),
+                ),
+              Expanded(
+                child: TextField(
+                  controller: _title,
+                  focusNode: _titleFocus,
+                  maxLines: null,
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.2, color: C.text),
+                  decoration: const InputDecoration(
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    hintText: 'Título',
+                    hintStyle: TextStyle(color: C.dim),
+                    contentPadding: EdgeInsets.symmetric(vertical: Sp.sm),
+                  ),
+                  onChanged: (v) => saveSoon('t:${task.id}:title', () => s.update(task, (t) => t.title = v)),
+                ),
+              ),
+            ])
+          else
           TextField(
             controller: _title,
             focusNode: _titleFocus,
@@ -155,9 +227,10 @@ class _TaskDetailState extends State<TaskDetail> {
               hintStyle: TextStyle(color: C.dim),
               contentPadding: EdgeInsets.symmetric(vertical: Sp.sm),
             ),
-            onChanged: (v) => s.update(task, (t) => t.title = v),
+            onChanged: (v) => saveSoon('t:${task.id}:title', () => s.update(task, (t) => t.title = v)),
           ),
           const SizedBox(height: Sp.md),
+          _Props(phone: phone, children: [
           _Prop(
             icon: Ic.calendar,
             label: 'Fecha',
@@ -206,8 +279,8 @@ class _TaskDetailState extends State<TaskDetail> {
                 onTap: () async {
                   final box = bctx.findRenderObject() as RenderBox;
                   final r = await menuAt<String>(bctx, box.localToGlobal(Offset(112, box.size.height)), [
-                    MenuOpt('', 'Sin sección', icon: task.sectionId == null ? Ic.check : null),
-                    for (final sec in list.sections) MenuOpt(sec.id, sec.name, icon: task.sectionId == sec.id ? Ic.check : null),
+                    MenuOpt('', 'Sin sección', selected: task.sectionId == null),
+                    for (final sec in list.sections) MenuOpt(sec.id, sec.name, selected: task.sectionId == sec.id),
                   ]);
                   if (r != null) s.update(task, (t) => t.sectionId = r.isEmpty ? null : r);
                 },
@@ -234,12 +307,13 @@ class _TaskDetailState extends State<TaskDetail> {
               onTap: () async {
                 final box = bctx.findRenderObject() as RenderBox;
                 final r = await menuAt<int>(bctx, box.localToGlobal(Offset(112, box.size.height)), [
-                  for (var i = 0; i <= 8; i++) MenuOpt(i, i == 0 ? 'Sin estimación' : '$i pomodoros · ${i * 25} min', icon: task.estimate == i ? Ic.check : null),
+                  for (var i = 0; i <= 8; i++) MenuOpt(i, i == 0 ? 'Sin estimación' : '$i pomodoros · ${i * 25} min', selected: task.estimate == i),
                 ]);
                 if (r != null) s.update(task, (t) => t.estimate = r);
               },
             ),
           ),
+          ]),
           Builder(builder: (_) {
             final extras = taskExtraPills(context, task);
             if (extras.isEmpty) return const SizedBox.shrink();
@@ -260,8 +334,16 @@ class _TaskDetailState extends State<TaskDetail> {
               ]),
             ),
           const SizedBox(height: Sp.lg),
-          NotesEditor(key: ValueKey('notes-${task.id}'), task: task, controller: _notes),
-          const SizedBox(height: 18),
+          if (phone)
+            Container(
+              padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.sm, Sp.lg, Sp.md),
+              decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(M.radius)),
+              child: NotesEditor(key: ValueKey('notes-${task.id}'), task: task, controller: _notes),
+            )
+          else
+            NotesEditor(key: ValueKey('notes-${task.id}'), task: task, controller: _notes),
+          SizedBox(height: phone ? Sp.sm : 18),
+          card([
           SectionHeader(
             title: 'Checklist',
             count: task.checklist.isEmpty ? null : task.checklist.length,
@@ -294,7 +376,9 @@ class _TaskDetailState extends State<TaskDetail> {
               _newCheck.clear();
             },
           ),
-          const SizedBox(height: 10),
+          ]),
+          SizedBox(height: phone ? 0 : 10),
+          card([
           SectionHeader(
             title: 'Subtareas',
             count: subs.isEmpty ? null : subs.length,
@@ -311,7 +395,9 @@ class _TaskDetailState extends State<TaskDetail> {
               _newSub.clear();
             },
           ),
-          const SizedBox(height: 10),
+          ]),
+          SizedBox(height: phone ? 0 : 10),
+          card([
           SectionHeader(
             title: 'Depende de',
             trailing: Btn('Añadir', icon: Ic.plus, ghost: true, dense: true, onTap: () => _addDependency(context, task)),
@@ -336,6 +422,7 @@ class _TaskDetailState extends State<TaskDetail> {
                   IconBtn(Ic.mClose, size: 28, iconSize: 14, tip: 'Quitar', onTap: () => s.update(task, (t) => t.dependsOn = [...t.dependsOn]..remove(d))),
                 ]),
               ),
+          ]),
           const SizedBox(height: 10),
           AttachmentsSection(task: task),
           const SizedBox(height: 10),
@@ -355,39 +442,31 @@ class _TaskDetailState extends State<TaskDetail> {
     final s = AppState.instance;
     final c = TextEditingController();
     final tags = s.allTags.where((x) => !task.tags.contains(x)).toList();
-    final r = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Etiqueta'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'nombre o padre/hija'), onSubmitted: (v) => Navigator.pop(ctx, v)),
+    final r = await showSqDialog<String>(
+      context,
+      width: 420,
+      scroll: true,
+      builder: (ctx) => SqAlert(
+        title: 'Etiqueta',
+        actions: dialogActions(ctx, ok: 'Añadir', onOk: () => Navigator.pop(ctx, c.text)),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Field(controller: c, autofocus: true, hint: 'nombre o padre/hija', icon: Ic.hash, onSubmit: (v) => Navigator.pop(ctx, v)),
           if (tags.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Wrap(spacing: 6, runSpacing: 6, children: [for (final t in tags) ActionChip(label: Text('#$t'), onPressed: () => Navigator.pop(ctx, t))]),
+            const SizedBox(height: Sp.md),
+            Wrap(spacing: 6, runSpacing: 6, children: [for (final t in tags) Chip2('#$t', color: tagColor(t), raised: true, onTap: () => Navigator.pop(ctx, t))]),
           ],
         ]),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Añadir'))],
       ),
     );
+    Future.delayed(Mo.slow + const Duration(milliseconds: 200), c.dispose);
     final v = r?.trim().replaceAll('#', '').replaceAll(' ', '-');
     if (v != null && v.isNotEmpty && !task.tags.contains(v)) s.update(task, (t) => t.tags = [...t.tags, v]);
   }
 
   Future<void> _addDependency(BuildContext context, Task task) async {
     final s = AppState.instance;
-    final candidates = s.tasks.values.where((t) => t.isOpen && t.id != task.id && !task.dependsOn.contains(t.id) && !t.isNote).toList()
-      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    final r = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => SizedBox(
-        height: MediaQuery.sizeOf(ctx).height * .6,
-        child: ListView(children: [
-          for (final c in candidates.take(80)) ListTile(title: Text(c.title), subtitle: Text(s.listOf(c)?.name ?? 'Bandeja'), onTap: () => Navigator.pop(ctx, c.id)),
-        ]),
-      ),
-    );
-    if (r != null) s.update(task, (t) => t.dependsOn = [...t.dependsOn, r]);
+    final r = await pickTask(context, title: 'Depende de', exclude: {task.id, ...task.dependsOn});
+    if (r != null) s.update(task, (t) => t.dependsOn = [...t.dependsOn, r.id]);
   }
 }
 
@@ -404,11 +483,29 @@ class _CheckRow extends StatefulWidget {
 
 class _CheckRowState extends State<_CheckRow> {
   late final _c = TextEditingController(text: widget.item.title);
+  final _focus = FocusNode();
+
+  @override
+  void didUpdateWidget(_CheckRow old) {
+    super.didUpdateWidget(old);
+    if (!_focus.hasFocus && _c.text != widget.item.title) _c.text = widget.item.title;
+  }
 
   @override
   void dispose() {
+    flushSaves('t:${widget.task.id}:c${widget.item.id}');
     _c.dispose();
+    _focus.dispose();
     super.dispose();
+  }
+
+  void _edit(void Function(ChecklistItem c) f) {
+    final id = widget.item.id;
+    if (!widget.task.checklist.any((c) => c.id == id)) return;
+    AppState.instance.update(widget.task, (t) {
+      final c = t.checklist.where((c) => c.id == id).firstOrNull;
+      if (c != null) f(c);
+    });
   }
 
   @override
@@ -422,21 +519,21 @@ class _CheckRowState extends State<_CheckRow> {
         color: widget.color,
         size: 18,
         square: true,
-        onTap: () => s.update(widget.task, (t) => t.checklist[widget.index].done = !t.checklist[widget.index].done),
+        onTap: () => _edit((c) => c.done = !c.done),
       ),
       Expanded(
         child: TextField(
           controller: _c,
+          focusNode: _focus,
           style: TextStyle(color: widget.item.done ? tq.muted : tq.text, decoration: widget.item.done ? TextDecoration.lineThrough : null),
           decoration: const InputDecoration(filled: false, border: InputBorder.none, isDense: true),
-          onChanged: (v) => s.update(widget.task, (t) => t.checklist[widget.index].title = v),
+          onChanged: (v) => saveSoon('t:${widget.task.id}:c${widget.item.id}', () => _edit((c) => c.title = v)),
         ),
       ),
-      IconButton(
-        visualDensity: VisualDensity.compact,
-        icon: Icon(Ic.mClose, size: 16, color: tq.muted),
-        onPressed: () => s.update(widget.task, (t) => t.checklist.removeAt(widget.index)),
-      ),
+      IconBtn(Ic.mClose, size: 30, iconSize: 15, tip: 'Quitar', onTap: () {
+        final id = widget.item.id;
+        s.update(widget.task, (t) => t.checklist.removeWhere((c) => c.id == id));
+      }),
     ]);
   }
 }
@@ -454,8 +551,17 @@ InputDecoration _addField(String hint) => InputDecoration(
       prefixIconConstraints: const BoxConstraints(minWidth: 26, minHeight: 20),
     );
 
+class _Props extends StatelessWidget {
+  const _Props({required this.phone, required this.children});
+  final bool phone;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => phone ? MGroup(inset: 52, children: children) : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+}
+
 class _Prop extends StatelessWidget {
-  const _Prop({required this.icon, required this.label, required this.onTap, this.value, this.empty = '—', this.valueColor, this.dot, this.child});
+  const _Prop({required this.icon, required this.label, required this.onTap, this.value, this.empty = 'Vacío', this.valueColor, this.dot, this.child});
   final IconData icon;
   final String label;
   final String? value;
@@ -467,6 +573,50 @@ class _Prop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!Nav.instance.wide) {
+      return MPress(
+        onTap: onTap,
+        scale: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 54),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(Sp.lg, 10, Sp.md, 10),
+            child: Row(children: [
+              SizedBox(width: 22, child: Icon(icon, size: 19, color: C.muted)),
+              const SizedBox(width: 14),
+              Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: C.text)),
+              const SizedBox(width: Sp.md),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: child ??
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (dot != null) ...[
+                          Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(dot!), shape: BoxShape.circle)),
+                          const SizedBox(width: Sp.sm),
+                        ],
+                        Flexible(
+                          child: Text(value ?? empty,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.right,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w500,
+                                color: value == null ? C.dim : (valueColor ?? C.muted),
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                              )),
+                        ),
+                      ]),
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Icon(Ic.chevronRight, size: 16, color: C.dim),
+            ]),
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
