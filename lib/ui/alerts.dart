@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../app/native/drag_zone.dart' show NativeWindow;
+import '../logic/system_notifications.dart';
 import 'package:flutter/services.dart';
 
 import '../app/icons.dart';
@@ -8,6 +11,8 @@ import '../data/app_state.dart';
 import '../logic/reminders.dart';
 import 'common.dart' show fmtTime;
 import 'kit.dart';
+import 'notes/notes_view.dart' show NoteNav;
+import 'study/study_view.dart' show StudyNav;
 
 class AlertLayer extends StatefulWidget {
   const AlertLayer({super.key, required this.child});
@@ -39,6 +44,13 @@ class _AlertLayerState extends State<AlertLayer> {
       SystemSound.play(SystemSoundType.alert);
       flashWindow();
     }
+    if (n > _seen && AppState.instance.setting('systemNotify', true)) {
+      final a = Reminders.instance.pending.last;
+      NativeWindow.notify(a.title, a.body);
+    }
+    for (final a in Reminders.instance.pending.skip(_seen)) {
+      SystemNotifications.consumed(a.key);
+    }
     _seen = n;
     if (mounted) setState(() {});
   }
@@ -46,11 +58,13 @@ class _AlertLayerState extends State<AlertLayer> {
   @override
   Widget build(BuildContext context) {
     final items = Reminders.instance.pending;
+    final mq = MediaQuery.of(context);
+    final cardW = (mq.size.width - Sp.lg * 2).clamp(240.0, 344.0);
     return Stack(children: [
       widget.child,
       Positioned(
         right: Sp.lg,
-        bottom: Sp.lg,
+        bottom: Sp.lg + mq.viewPadding.bottom,
         child: Material(
           type: MaterialType.transparency,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -63,7 +77,7 @@ class _AlertLayerState extends State<AlertLayer> {
                   }
                 }),
               ),
-            for (final a in items.take(4)) _AlertCard(key: ValueKey(a.key), alert: a),
+            for (final a in items.take(4)) _AlertCard(key: ValueKey(a.key), alert: a, width: cardW),
           ]),
         ),
       ),
@@ -72,8 +86,9 @@ class _AlertLayerState extends State<AlertLayer> {
 }
 
 class _AlertCard extends StatelessWidget {
-  const _AlertCard({super.key, required this.alert});
+  const _AlertCard({super.key, required this.alert, this.width = 344});
   final Alert alert;
+  final double width;
 
   Future<void> _snooze(BuildContext context) async {
     final box = context.findRenderObject() as RenderBox;
@@ -98,7 +113,7 @@ class _AlertCard extends StatelessWidget {
       curve: Mo.settle,
       builder: (_, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, (1 - v) * 12), child: child)),
       child: Container(
-        width: 344,
+        width: width,
         margin: const EdgeInsets.only(top: Sp.sm),
         padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.md + 2, Sp.sm, Sp.md),
         decoration: BoxDecoration(
@@ -136,9 +151,13 @@ class _AlertCard extends StatelessWidget {
           const SizedBox(height: Sp.md),
           Padding(
             padding: const EdgeInsets.only(left: 44, right: Sp.xs + 2),
-            child: Row(children: [
-              if (alert.taskId != null) Builder(builder: (bc) => Btn('Posponer', icon: Ic.clock, dense: true, onTap: () => _snooze(bc))),
-              const Spacer(),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (alert.taskId != null || alert.noteId != null) ...[
+                Builder(builder: (bc) => Btn('Posponer', icon: Ic.clock, dense: true, onTap: () => _snooze(bc))),
+                const SizedBox(width: Sp.xs),
+              ],
+              Expanded(
+                child: Wrap(alignment: WrapAlignment.end, spacing: Sp.xs + 2, runSpacing: Sp.xs, children: [
               if (alert.taskId != null)
                 Btn('Abrir', ghost: true, dense: true, onTap: () {
                   Nav.instance.open(alert.taskId);
@@ -149,10 +168,27 @@ class _AlertCard extends StatelessWidget {
                   Nav.instance.go(Dest.habits);
                   r.dismiss(alert);
                 }),
-              if (alert.taskId != null || alert.habitId != null) ...[
-                const SizedBox(width: Sp.xs + 2),
+              if (alert.noteId != null)
+                Btn('Abrir nota', ghost: true, dense: true, onTap: () {
+                  NoteNav.instance.openNote(alert.noteId);
+                  Nav.instance.go(Dest.notes);
+                  r.dismiss(alert);
+                }),
+              if (alert.countdownId != null)
+                Btn('Ver', ghost: true, dense: true, onTap: () {
+                  Nav.instance.go(Dest.countdowns);
+                  r.dismiss(alert);
+                }),
+              if (alert.subjectId != null)
+                Btn('Abrir asignatura', ghost: true, dense: true, onTap: () {
+                  StudyNav.open = alert.subjectId;
+                  Nav.instance.go(Dest.study);
+                  r.dismiss(alert);
+                }),
+              if (alert.taskId != null || alert.habitId != null || alert.noteId != null)
                 Btn('Hecho', icon: Ic.check, primary: true, dense: true, onTap: () => r.done(alert)),
-              ],
+                ]),
+              ),
             ]),
           ),
         ]),
