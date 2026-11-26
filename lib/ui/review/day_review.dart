@@ -6,9 +6,10 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
+import '../kit.dart';
 import '../tasks/due_picker.dart';
 
-Future<void> showDayReview(BuildContext context) => showDialog(context: context, builder: (_) => const _DayReview());
+Future<void> showDayReview(BuildContext context) => showSqDialog(context, width: 520, scroll: true, builder: (_) => const _DayReview());
 
 class _DayReview extends StatefulWidget {
   const _DayReview();
@@ -18,6 +19,13 @@ class _DayReview extends StatefulWidget {
 
 class _DayReviewState extends State<_DayReview> {
   int _step = 0;
+
+  int _seen = 0;
+
+  void _next(VoidCallback f) {
+    f();
+    setState(() => _seen++);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,95 +43,123 @@ class _DayReviewState extends State<_DayReview> {
     final free = s.freeSlots(today).fold<int>(0, (a, x) => a + x.$2.difference(x.$1).inMinutes);
     String hm(int m) => m >= 60 ? '${m ~/ 60} h ${m % 60} min' : '$m min';
 
+    Widget row(List<Widget> xs) => Padding(
+          padding: const EdgeInsets.only(bottom: Sp.sm),
+          child: Row(children: [
+            for (var i = 0; i < xs.length; i++) ...[if (i > 0) const SizedBox(width: Sp.sm), Expanded(child: xs[i])],
+          ]),
+        );
     Widget body;
     if (_step == 0 && overdue.isNotEmpty) {
       final t = overdue.first;
+      final total = overdue.length + _seen;
       body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('${overdue.length} ${overdue.length == 1 ? 'tarea vencida' : 'tareas vencidas'}', style: TextStyle(color: tq.muted)),
-        const SizedBox(height: 12),
-        Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.3)),
-        Text(fmtDue(t, now), style: const TextStyle(color: C.red)),
-        const SizedBox(height: 16),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          FilledButton(onPressed: () => _move(t, today), child: const Text('Hoy')),
-          OutlinedButton(onPressed: () => _move(t, addDays(today, 1)), child: const Text('Mañana')),
-          OutlinedButton(onPressed: () => _move(t, addDays(today, 8 - today.weekday)), child: const Text('Lunes')),
-          OutlinedButton(
-            onPressed: () async {
-              final d = await pickDue(context, due: t.due, hasTime: t.hasTime, recurrence: t.recurrence, duration: t.duration);
-              if (d != null) {
-                s.update(t, (x) {
-                  x.due = d.due;
-                  x.hasTime = d.hasTime;
-                  x.recurrence = d.recurrence;
-                  x.duration = d.duration;
-                }, label: 'Repaso');
-              }
-            },
-            child: const Text('Otra fecha'),
+        Row(children: [
+          Text('${_seen + 1} de $total', style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+          const SizedBox(width: Sp.md),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: total == 0 ? 0 : _seen / total),
+                duration: Mo.base,
+                curve: Mo.ease,
+                builder: (_, v, __) => LinearProgressIndicator(value: v, minHeight: 3, color: C.text2, backgroundColor: C.s7),
+              ),
+            ),
           ),
-          OutlinedButton(onPressed: () => s.complete(t), child: const Text('Ya está hecha')),
-          OutlinedButton(onPressed: () => s.update(t, (x) => x.due = null, label: 'Repaso'), child: const Text('Sin fecha')),
-          TextButton(onPressed: () => s.wontDo(t), child: const Text('No la haré')),
         ]),
-        const SizedBox(height: 8),
-        Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => setState(() => _step = 1), child: const Text('Saltar el resto'))),
+        const SizedBox(height: Sp.lg),
+        AnimatedSwitcher(
+          duration: Mo.base,
+          child: Column(key: ValueKey(t.id), crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
+            const SizedBox(height: 2),
+            Text(fmtDue(t, now), style: const TextStyle(color: C.red, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+          ]),
+        ),
+        const SizedBox(height: Sp.lg),
+        row([
+          Btn('Hoy', pill: true, primary: true, onTap: () => _next(() => _move(t, today))),
+          Btn('Mañana', pill: true, onTap: () => _next(() => _move(t, addDays(today, 1)))),
+          Btn('Lunes', pill: true, onTap: () => _next(() => _move(t, addDays(today, 8 - today.weekday)))),
+        ]),
+        row([
+          Btn('Otra fecha', icon: Ic.calendar, pill: true, onTap: () async {
+            final d = await pickDue(context, due: t.due, hasTime: t.hasTime, recurrence: t.recurrence, duration: t.duration);
+            if (d != null) {
+              _next(() => s.update(t, (x) {
+                    x.due = d.due;
+                    x.hasTime = d.hasTime;
+                    x.recurrence = d.recurrence;
+                    x.duration = d.duration;
+                  }, label: 'Repaso'));
+            }
+          }),
+          Btn('Sin fecha', pill: true, onTap: () => _next(() => s.update(t, (x) => x.due = null, label: 'Repaso'))),
+        ]),
+        row([
+          Btn('Ya está hecha', icon: Ic.check, pill: true, onTap: () => _next(() => s.complete(t))),
+          Btn('No la haré', icon: Ic.ban, pill: true, onTap: () => _next(() => s.wontDo(t))),
+        ]),
+        Align(alignment: Alignment.centerRight, child: Btn('Saltar el resto', ghost: true, dense: true, onTap: () => setState(() => _step = 1))),
       ]);
     } else if (_step <= 1) {
       body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Hoy: ${todays.length} ${todays.length == 1 ? 'tarea' : 'tareas'}${doneToday > 0 ? ' · $doneToday hechas' : ''}', style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 6),
+        Text('Hoy: ${todays.length} ${todays.length == 1 ? 'tarea' : 'tareas'}${doneToday > 0 ? ' · $doneToday hechas' : ''}',
+            style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
+        const SizedBox(height: 4),
         Text(
           planned == 0 ? 'Sin duraciones estimadas.' : 'Piden ${hm(planned)} y te quedan ${hm(free)} libres.',
-          style: TextStyle(color: planned > free && planned > 0 ? C.amber : tq.muted),
+          style: TextStyle(fontSize: Fs.sm, color: planned > free && planned > 0 ? C.red : tq.muted),
         ),
-        if (planned > free && planned > 0)
-          Text('Es más de lo que cabe: mueve algo a mañana.', style: const TextStyle(color: C.faint, fontSize: Fs.xs)),
-        const SizedBox(height: 10),
+        if (planned > free && planned > 0) const Text('Es más de lo que cabe: mueve algo a mañana.', style: TextStyle(color: C.faint, fontSize: Fs.xs)),
+        const SizedBox(height: Sp.md),
         ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 260),
+          constraints: const BoxConstraints(maxHeight: 280),
           child: ListView(shrinkWrap: true, children: [
             for (final t in todays)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Ic.flag, size: 16, color: priorityColor(t.priority, tq.muted)),
-                title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: t.hasTime ? Text(fmtDue(t, now)) : null,
-                trailing: IconButton(tooltip: 'A mañana', icon: const Icon(Ic.chevronRight, size: 16), onPressed: () => _move(t, addDays(today, 1))),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(children: [
+                  Icon(Ic.flag, size: 15, color: priorityColor(t.priority, C.dim)),
+                  const SizedBox(width: Sp.sm + 2),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2)),
+                      if (t.hasTime) Text(fmtDue(t, now), style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                    ]),
+                  ),
+                  Btn('Mañana', dense: true, ghost: true, onTap: () => _move(t, addDays(today, 1))),
+                ]),
               ),
           ]),
         ),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          FilledButton.icon(
-            onPressed: () {
-              final n = s.autoSchedule(today);
-              toast(context, n == 0 ? 'Nada que colocar' : '$n colocadas en tus huecos libres', undo: n > 0);
-            },
-            icon: const Icon(Ic.magic, size: 16),
-            label: const Text('Colocar en huecos libres'),
-          ),
-          if (now.hour >= 17 && todays.isNotEmpty)
-            OutlinedButton(
-              onPressed: () {
-                s.batch('Pasar a mañana', todays.where((t) => t.recurrence == null), (t) {
-                  final d = t.due ?? today;
-                  t.due = DateTime(today.year, today.month, today.day + 1, d.hour, d.minute);
-                });
-                toast(context, 'Lo pendiente pasa a mañana', undo: true);
-              },
-              child: const Text('Pasar lo pendiente a mañana'),
-            ),
+        const SizedBox(height: Sp.md),
+        row([
+          Btn('Colocar en huecos libres', icon: Ic.magic, pill: true, primary: true, onTap: () {
+            final n = s.autoSchedule(today);
+            toast(context, n == 0 ? 'Nada que colocar' : '$n colocadas en tus huecos libres', undo: n > 0);
+          }),
         ]),
+        if (now.hour >= 17 && todays.isNotEmpty)
+          row([
+            Btn('Pasar lo pendiente a mañana', pill: true, onTap: () {
+              s.batch('Pasar a mañana', todays.where((t) => t.recurrence == null), (t) {
+                final d = t.due ?? today;
+                t.due = DateTime(today.year, today.month, today.day + 1, d.hour, d.minute);
+              });
+              toast(context, 'Lo pendiente pasa a mañana', undo: true);
+            }),
+          ]),
       ]);
     } else {
       body = const SizedBox();
     }
-    return AlertDialog(
-      title: Text(_step == 0 && overdue.isNotEmpty ? 'Repaso: lo vencido' : 'Repaso: tu día'),
-      content: SizedBox(width: 460, child: body),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))],
+    return SqAlert(
+      title: _step == 0 && overdue.isNotEmpty ? 'Repaso: lo vencido' : 'Repaso: tu día',
+      actions: Btn('Cerrar', pill: true, onTap: () => Navigator.pop(context)),
+      child: body,
     );
   }
 
