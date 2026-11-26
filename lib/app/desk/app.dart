@@ -324,16 +324,16 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
                     key: content.key,
                     width: target.body.width,
                     height: target.body.height,
-                    child: _mode == _Mode.pill
-                        ? GestureDetector(
+                    child: _mode == _Mode.open
+                        ? content
+                        : GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: () {
                               _hoverTimer?.cancel();
                               _setMode(_Mode.open);
                             },
                             child: content,
-                          )
-                        : content,
+                          ),
                   ),
                 ),
               ),
@@ -345,6 +345,149 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
   }
 }
 
+List<Task> _todayTasks(AppState s) {
+  final today = dateOnly(DateTime.now());
+  return s.tasks.values
+      .where((t) =>
+          t.isOpen &&
+          t.deletedAt == null &&
+          !t.template &&
+          !t.isNote &&
+          t.due != null &&
+          !dateOnly(t.due!).isAfter(today) &&
+          (t.parentId == null || !s.tasks.containsKey(t.parentId)))
+      .toList()
+    ..sort((a, b) {
+      final la = dateOnly(a.due!).isBefore(today), lb = dateOnly(b.due!).isBefore(today);
+      if (la != lb) return la ? 1 : -1;
+      if (a.hasTime != b.hasTime) return a.hasTime ? -1 : 1;
+      return a.due!.compareTo(b.due!);
+    });
+}
+
+List<Habit> _habitsToday(AppState s) {
+  final today = dateOnly(DateTime.now());
+  return s.habits.values.where((h) => !h.archived && h.scheduledOn(today)).toList()..sort((a, b) => a.order.compareTo(b.order));
+}
+
+int _doneToday(AppState s) {
+  final today = dateOnly(DateTime.now());
+  return s.tasks.values.where((t) => t.isDone && t.deletedAt == null && t.completedAt != null && dateOnly(t.completedAt!) == today).length +
+      _habitsToday(s).where((h) => h.doneOn(today)).length;
+}
+
+Task? _next(AppState s) {
+  final now = DateTime.now();
+  for (final t in _todayTasks(s)) {
+    if (!t.hasTime) continue;
+    final m = t.due!.difference(now).inMinutes;
+    if (m >= 0 && m <= 60) return t;
+  }
+  return null;
+}
+
+List<(DateTime, String, Color, Object)> _agenda(AppState s) {
+  final today = dateOnly(DateTime.now());
+  return [
+    for (final e in s.eventsOn(today)) if (!e.allDay) (e.start, e.title, Color(e.color), e),
+    for (final t in _todayTasks(s)) if (t.hasTime && dateOnly(t.due!) == today) (t.due!, t.title, s.colorOf(t), t),
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
+}
+
+String _mmss(int secs) => '${(secs ~/ 60).toString().padLeft(2, '0')}:${(secs % 60).toString().padLeft(2, '0')}';
+
+class _Pill extends StatelessWidget {
+  const _Pill({super.key, required this.focusing, required this.next, required this.left, required this.done});
+  final bool focusing;
+  final Task? next;
+  final int left;
+  final int done;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = context.watch<FocusController>();
+    final s = AppState.instance;
+    final now = DateTime.now();
+    final all = left == 0 && done > 0;
+    return Row(children: [
+      const SizedBox(width: 18),
+      if (focusing) ...[
+        Icon(f.running ? IcF.timer : IcF.pause, size: 15, color: f.running ? (f.phase == FocusPhase.work ? Colors.white : _K.green) : Colors.white54),
+        const SizedBox(width: 8),
+        Text(_mmss(f.stopwatch ? f.elapsed : f.remaining), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            f.stopwatch ? 'Cronómetro' : (f.phase == FocusPhase.work ? (s.tasks[f.taskId]?.title ?? 'Concentración') : 'Descanso'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white60, fontSize: 12.5, fontWeight: FontWeight.w500),
+          ),
+        ),
+      ] else ...[
+        Text(fmtTime(now), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700)),
+        const SizedBox(width: 10),
+        if (next case final n?) ...[
+          Container(width: 6, height: 6, decoration: BoxDecoration(shape: BoxShape.circle, color: s.colorOf(n))),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text.rich(
+              TextSpan(children: [
+                TextSpan(text: n.due!.difference(now).inMinutes < 1 ? 'Ahora  ' : 'En ${n.due!.difference(now).inMinutes} min  ', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                TextSpan(text: n.title),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white60, fontSize: 12.5, fontWeight: FontWeight.w500),
+            ),
+          ),
+        ] else
+          Expanded(
+            child: Text(toBeginningOfSentenceCase(DateFormat('EEE d', 'es').format(now)), maxLines: 1, style: const TextStyle(color: Colors.white54, fontSize: 12.5, fontWeight: FontWeight.w600)),
+          ),
+      ],
+      const SizedBox(width: 10),
+      _Ring(
+        value: left + done == 0 ? 0 : done / (left + done),
+        color: all ? _K.green : Colors.white,
+        size: 22,
+        stroke: 2.4,
+        child: all ? const MTick(size: 12, color: _K.green, stroke: 2.2) : Text('$left', style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
+      ),
+      const SizedBox(width: 12),
+    ]);
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({super.key, required this.icon, required this.title, required this.sub});
+  final IconData icon;
+  final String title;
+  final String sub;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        const SizedBox(width: 18),
+        Container(
+          width: 40,
+          height: 40,
+          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+          child: Icon(icon, size: 19, color: Colors.black),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+            if (sub.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _K.muted, fontWeight: FontWeight.w500, fontSize: 12.5)),
+            ],
+          ]),
+        ),
+        const SizedBox(width: 22),
+      ]);
+}
+
 class _ShapeClip extends CustomClipper<Path> {
   _ShapeClip(this.state) : super(reclip: state._morph);
   final _DeskIslandState state;
@@ -354,20 +497,313 @@ class _ShapeClip extends CustomClipper<Path> {
   bool shouldReclip(_ShapeClip old) => true;
 }
 
-class _Panel extends StatefulWidget {
-  const _Panel({super.key, required this.tab, required this.accent, required this.tasks, required this.onTab, required this.onTyping, required this.mmss});
-  final String tab;
-  final Color accent;
-  final List<Task> tasks;
-  final ValueChanged<String> onTab;
+const _panelSize = Size(640, 206);
+
+class _Panel extends StatelessWidget {
+  const _Panel({super.key, required this.tab, required this.onTab, required this.onTyping, required this.onOpen});
+  final _Tab tab;
+  final ValueChanged<_Tab> onTab;
   final ValueChanged<bool> onTyping;
-  final String Function(int) mmss;
+  final void Function([Task? t, Dest? dest]) onOpen;
 
   @override
-  State<_Panel> createState() => _PanelState();
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final body = switch (tab) {
+      _Tab.today => _TodayTab(onTab: onTab, onOpen: onOpen),
+      _Tab.tasks => _TasksTab(onTyping: onTyping, onOpen: onOpen),
+      _Tab.agenda => _AgendaTab(onOpen: onOpen),
+      _Tab.focus => _FocusTab(onOpen: onOpen),
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 8, 18, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          height: 30,
+          child: Row(children: [
+            _Tabs(tab: tab, onTab: onTab),
+            const SizedBox(width: 12),
+            Text(switch (tab) { _Tab.today => 'Hoy', _Tab.tasks => 'Tareas', _Tab.agenda => 'Agenda', _Tab.focus => 'Focus' },
+                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+            const Spacer(),
+            Text(toBeginningOfSentenceCase(DateFormat('EEE d MMM', 'es').format(now)), style: const TextStyle(color: _K.muted, fontSize: 12.5, fontWeight: FontWeight.w500)),
+            const SizedBox(width: 10),
+            Text(fmtTime(now), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+            const SizedBox(width: 8),
+            _IconBtn(Ic.maximize2, tip: 'Abrir Tiqo', onTap: () => onOpen()),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 260),
+            reverseDuration: const Duration(milliseconds: 120),
+            switchInCurve: _K.ease,
+            transitionBuilder: (child, a) => AnimatedBuilder(
+              animation: a,
+              child: child,
+              builder: (_, child) {
+                final b = (1 - a.value) * 8;
+                return Opacity(
+                  opacity: a.value.clamp(0, 1),
+                  child: b < .1 ? child : ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: b, sigmaY: b), child: child),
+                );
+              },
+            ),
+            layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, ?cur]),
+            child: KeyedSubtree(key: ValueKey(tab), child: body),
+          ),
+        ),
+      ]),
+    );
+  }
 }
 
-class _PanelState extends State<_Panel> {
+class _Tabs extends StatelessWidget {
+  const _Tabs({required this.tab, required this.onTab});
+  final _Tab tab;
+  final ValueChanged<_Tab> onTab;
+
+  static const _items = [
+    (_Tab.today, IcF.sun, 'Hoy'),
+    (_Tab.tasks, IcF.squareCheck, 'Tareas'),
+    (_Tab.agenda, IcF.calendarDays, 'Agenda'),
+    (_Tab.focus, IcF.timer, 'Focus'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    const w = 42.0;
+    const h = 28.0;
+    final i = _items.indexWhere((e) => e.$1 == tab);
+    return SizedBox(
+      width: w * _items.length,
+      height: h,
+      child: Stack(children: [
+        AnimatedPositioned(
+          duration: const Duration(milliseconds: 300),
+          curve: _K.ease,
+          left: i * w,
+          top: 0,
+          width: w,
+          height: h,
+          child: DecoratedBox(decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(h / 2))),
+        ),
+        Row(children: [
+          for (final (t, icon, label) in _items)
+            Tooltip(
+              message: label,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onTab(t);
+                },
+                child: SizedBox(
+                  width: w,
+                  height: h,
+                  child: Center(child: Icon(icon, size: 15, color: t == tab ? Colors.white : _K.faint)),
+                ),
+              ),
+            ),
+        ]),
+      ]),
+    );
+  }
+}
+
+class _TodayTab extends StatelessWidget {
+  const _TodayTab({required this.onTab, required this.onOpen});
+  final ValueChanged<_Tab> onTab;
+  final void Function([Task? t, Dest? dest]) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final today = dateOnly(DateTime.now());
+    final habits = _habitsToday(s);
+    final tasks = _todayTasks(s);
+    final done = _doneToday(s);
+    final total = done + tasks.length + habits.where((h) => !h.doneOn(today)).length;
+    final ratio = total == 0 ? 0.0 : done / total;
+    final all = total > 0 && done == total;
+    final next = tasks.where((t) => t.hasTime && t.due!.isAfter(DateTime.now())).firstOrNull ?? tasks.firstOrNull;
+    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
+        width: 112,
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          _Ring(
+            value: ratio,
+            color: all ? _K.green : Colors.white,
+            size: 84,
+            stroke: 6,
+            child: all
+                ? const MTick(size: 30, color: _K.green)
+                : Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text('$done', style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700, height: 1, fontFeatures: _K.fig)),
+                    Text('de $total', style: const TextStyle(color: _K.muted, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                  ]),
+          ),
+          const SizedBox(height: 10),
+          Text(all ? 'Todo hecho' : (total == 0 ? 'Día libre' : 'Hechas hoy'), style: const TextStyle(color: _K.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+        ]),
+      ),
+      const _Divider(),
+      Expanded(
+        child: habits.isEmpty
+            ? const Center(child: Text('Sin hábitos para hoy', style: TextStyle(color: _K.muted, fontSize: 13)))
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Hábitos', style: TextStyle(color: _K.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    for (final h in habits.take(habits.length > 5 ? 4 : 5)) _HabitDot(habit: h),
+                    if (habits.length > 5) _MoreDot(n: habits.length - 4, onTap: () => onOpen(null, Dest.habits)),
+                    for (var k = habits.length; k < 5; k++) const SizedBox(width: 50),
+                  ]),
+                ),
+              ]),
+      ),
+      const _Divider(),
+      SizedBox(
+        width: 156,
+        child: _Hover(
+          onTap: next == null ? () => onTab(_Tab.tasks) : () => onOpen(next),
+          builder: (h) => AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: h ? _K.tileHover : _K.tile, borderRadius: BorderRadius.circular(18)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Siguiente', style: TextStyle(color: _K.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              Expanded(
+                child: Text(next?.title ?? 'Nada pendiente. Apunta algo nuevo.',
+                    maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: next == null ? _K.muted : Colors.white, fontSize: 14, fontWeight: FontWeight.w600, height: 1.3)),
+              ),
+              if (next != null)
+                Row(children: [
+                  Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: s.colorOf(next))),
+                  const SizedBox(width: 6),
+                  Text(next.hasTime ? fmtTime(next.due!) : 'Hoy', style: const TextStyle(fontFamily: 'GeistMono', color: _K.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+                  const Spacer(),
+                  _MiniPlay(onTap: () {
+                    FocusController.instance.setTask(next.id);
+                    FocusController.instance.start();
+                    onTab(_Tab.focus);
+                  }),
+                ]),
+            ]),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _Divider extends StatelessWidget {
+  const _Divider();
+
+  @override
+  Widget build(BuildContext context) => Container(width: 1, margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6), color: Colors.white.withValues(alpha: .08));
+}
+
+class _HabitDot extends StatelessWidget {
+  const _HabitDot({required this.habit});
+  final Habit habit;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = habit;
+    final today = dateOnly(DateTime.now());
+    final done = h.doneOn(today);
+    final c = h.colorValue;
+    final ratio = done ? 1.0 : (h.countOn(today) / (h.goal < 1 ? 1 : h.goal)).clamp(0.0, 1.0);
+    return Tooltip(message: h.name, child: _Hover(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        AppState.instance.habitTap(h, today);
+      },
+      builder: (hover) => SizedBox(
+        width: 50,
+        child: Column(children: [
+          _Ring(
+            value: ratio,
+            color: c,
+            size: 48,
+            stroke: 4.5,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: done
+                  ? MTick(key: const ValueKey('d'), size: 22, color: c)
+                  : KeyedSubtree(key: const ValueKey('o'), child: h.emoji.isNotEmpty ? Glyph(h.emoji, size: 20, color: hover ? Colors.white : c) : Icon(IcF.flame, size: 20, color: hover ? Colors.white : c)),
+            ),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            h.goal > 1 ? '${h.countOn(today)}/${h.goal}' : (h.currentStreak(today) > 0 ? '${h.currentStreak(today)} d' : '–'),
+            maxLines: 1,
+            style: TextStyle(color: done ? c : _K.muted, fontSize: 11.5, fontWeight: FontWeight.w700, fontFeatures: _K.fig),
+          ),
+        ]),
+      ),
+    ));
+  }
+}
+
+class _MoreDot extends StatelessWidget {
+  const _MoreDot({required this.n, required this.onTap});
+  final int n;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => _Hover(
+        onTap: onTap,
+        builder: (h) => SizedBox(
+          width: 50,
+          child: Column(children: [
+            Container(
+              width: 48,
+              height: 48,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha: h ? .3 : .12), width: 4.5)),
+              child: Text('+$n', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(height: 7),
+            const Text('Más', style: TextStyle(color: _K.muted, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      );
+}
+
+class _MiniPlay extends StatelessWidget {
+  const _MiniPlay({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: 'Empezar Focus',
+        child: _Hover(
+          onTap: onTap,
+          builder: (h) => Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: h ? Colors.white : Colors.white.withValues(alpha: .12)),
+            child: Icon(IcF.play, size: 12, color: h ? Colors.black : Colors.white),
+          ),
+        ),
+      );
+}
+
+class _TasksTab extends StatefulWidget {
+  const _TasksTab({required this.onTyping, required this.onOpen});
+  final ValueChanged<bool> onTyping;
+  final void Function([Task? t, Dest? dest]) onOpen;
+
+  @override
+  State<_TasksTab> createState() => _TasksTabState();
+}
+
+class _TasksTabState extends State<_TasksTab> {
   final _add = TextEditingController();
   final _focus = FocusNode();
 
@@ -389,99 +825,37 @@ class _PanelState extends State<_Panel> {
     final s = AppState.instance;
     final p = parseQuick(t.trim(), DateTime.now(), listNames: [for (final l in s.activeLists) l.name]);
     s.addParsed(p, context: const Sel.smart(SmartList.today));
+    HapticFeedback.lightImpact();
     _add.clear();
+    _focus.requestFocus();
   }
 
   @override
   Widget build(BuildContext context) {
-    final f = context.watch<FocusController>();
-    final a = widget.accent;
-    final now = DateTime.now();
-    Widget tab(String id, IconData icon, String label) {
-      final on = widget.tab == id;
-      return GestureDetector(
-        onTap: () => widget.onTab(id),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(color: on ? Colors.white.withValues(alpha: .1) : Colors.transparent, borderRadius: BorderRadius.circular(10)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 14, color: on ? Colors.white : Colors.white54),
-            const SizedBox(width: 6),
-            Text(label, style: TextStyle(color: on ? Colors.white : Colors.white54, fontWeight: FontWeight.w500, fontSize: 12.5)),
-          ]),
-        ),
-      );
-    }
-
-    Widget btn(IconData i, VoidCallback onTap, {bool big = false}) => GestureDetector(
-          onTap: onTap,
-          child: Container(
-            width: big ? 52 : 40,
-            height: big ? 52 : 40,
-            decoration: BoxDecoration(color: big ? a : Colors.white.withValues(alpha: .1), shape: BoxShape.circle),
-            child: Icon(i, size: big ? 22 : 17, color: big ? onAccent(a) : Colors.white),
-          ),
-        );
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(26, 12, 26, 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(
-          height: 44,
-          child: Row(children: [
-            Text(fmtTime(now), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 20, fontWeight: FontWeight.w600)),
-            const SizedBox(width: 10),
-            Expanded(child: Text(fmtShortDay(now, now), style: const TextStyle(color: Colors.white54, fontWeight: FontWeight.w500))),
-            tab('today', Ic.sun, 'Hoy'),
-            const SizedBox(width: 4),
-            tab('focus', Ic.timer, 'Focus'),
-            const SizedBox(width: 6),
-            GestureDetector(onTap: DeskIslandHost.showApp, child: const Icon(Ic.maximize2, size: 15, color: Colors.white54)),
-          ]),
-        ),
-        const SizedBox(height: 12),
-        if (widget.tab == 'focus')
-          Expanded(
-            child: Row(children: [
-              Expanded(
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(f.stopwatch ? 'Cronómetro' : (f.phase == FocusPhase.work ? 'Concentración' : 'Descanso'),
-                      style: const TextStyle(color: Colors.white54, fontWeight: FontWeight.w500)),
-                  Text(widget.mmss(f.stopwatch ? f.elapsed : f.remaining),
-                      style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 52, fontWeight: FontWeight.w500, height: 1.1)),
-                  const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: LinearProgressIndicator(value: f.progress.clamp(0, 1), minHeight: 5, backgroundColor: Colors.white12, color: a),
-                  ),
-                ]),
-              ),
-              const SizedBox(width: 24),
-              btn(Ic.rotateCcw, f.reset),
-              const SizedBox(width: 10),
-              btn(f.running ? IcF.pause : IcF.play, () => f.running ? f.pause() : f.start(), big: true),
-              const SizedBox(width: 10),
-              btn(Ic.skipForward, f.skip),
-            ]),
-          )
-        else ...[
+    final s = context.watch<AppState>();
+    final tasks = _todayTasks(s);
+    final today = dateOnly(DateTime.now());
+    final late = tasks.where((t) => dateOnly(t.due!).isBefore(today)).length;
+    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
+        width: 210,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
-            height: 46,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: .07), borderRadius: BorderRadius.circular(14)),
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(color: _K.tile, borderRadius: BorderRadius.circular(20)),
             child: Row(children: [
-              Icon(Ic.plus, size: 16, color: a),
-              const SizedBox(width: 10),
+              const Icon(Ic.plus, size: 16, color: Colors.white),
+              const SizedBox(width: 8),
               Expanded(
                 child: TextField(
                   controller: _add,
                   focusNode: _focus,
                   onSubmitted: _submit,
-                  cursorColor: a,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: 14),
+                  cursorColor: Colors.white,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: 13.5),
                   decoration: const InputDecoration(
-                    hintText: 'Añadir para hoy… (Intro)',
+                    hintText: 'Apuntar para hoy',
                     hintStyle: TextStyle(color: Colors.white38),
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
@@ -493,41 +867,420 @@ class _PanelState extends State<_Panel> {
               ),
             ]),
           ),
-          const SizedBox(height: 10),
-          if (widget.tasks.isEmpty)
-            const SizedBox(height: 52, child: Center(child: Text('Todo hecho por hoy', style: TextStyle(color: Colors.white54, fontWeight: FontWeight.w500))))
-          else
-            for (final t in widget.tasks.take(5))
-              SizedBox(
-                height: 40,
-                child: Row(children: [
-                  GestureDetector(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      AppState.instance.complete(t);
-                    },
-                    child: Container(
-                      width: 20,
-                      height: 20,
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: Colors.white38, width: 1.6)),
+          const SizedBox(height: 8),
+          const Padding(
+            padding: EdgeInsets.only(left: 4),
+            child: Text('«llamar a Ana 17:00 #trabajo»', style: TextStyle(color: _K.faint, fontSize: 11.5)),
+          ),
+          const Spacer(),
+          Row(children: [
+            _Stat(n: tasks.length - late, label: 'para hoy'),
+            const SizedBox(width: 18),
+            _Stat(n: late, label: 'vencidas', color: late > 0 ? _K.red : null),
+          ]),
+        ]),
+      ),
+      const _Divider(),
+      Expanded(
+        child: tasks.isEmpty
+            ? const Center(child: Text('Nada pendiente para hoy', style: TextStyle(color: _K.muted, fontSize: 13)))
+            : ListView(padding: EdgeInsets.zero, children: [
+                for (final t in tasks.take(8)) _TaskRow(key: ValueKey(t.id), task: t, late: dateOnly(t.due!).isBefore(today), onOpen: widget.onOpen),
+                if (tasks.length > 8)
+                  _Hover(
+                    onTap: () => widget.onOpen(null, Dest.today),
+                    builder: (h) => SizedBox(
+                      height: 34,
+                      child: Row(children: [
+                        const SizedBox(width: 32),
+                        Text('Ver las ${tasks.length} en Tiqo', style: TextStyle(color: h ? Colors.white : _K.muted, fontWeight: FontWeight.w600, fontSize: 12.5)),
+                      ]),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: 14))),
-                  if (t.hasTime) Text(fmtTime(t.due!), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white54, fontSize: 12)),
-                  const SizedBox(width: 10),
-                  GestureDetector(
-                    onTap: () {
-                      f.setTask(t.id);
-                      f.start();
-                      widget.onTab('focus');
-                    },
-                    child: const Icon(IcF.play, size: 14, color: Colors.white38),
-                  ),
-                ]),
-              ),
-        ],
-      ]),
+              ]),
+      ),
+    ]);
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.n, required this.label, this.color});
+  final int n;
+  final String label;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text('$n', style: TextStyle(color: color ?? Colors.white, fontSize: 22, fontWeight: FontWeight.w700, height: 1.1, fontFeatures: _K.fig)),
+        Text(label, style: const TextStyle(color: _K.muted, fontSize: 11.5, fontWeight: FontWeight.w600)),
+      ]);
+}
+
+class _TaskRow extends StatelessWidget {
+  const _TaskRow({super.key, required this.task, required this.late, required this.onOpen});
+  final Task task;
+  final bool late;
+  final void Function([Task? t, Dest? dest]) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = task;
+    return _Hover(
+      onTap: () => onOpen(t),
+      builder: (h) => Container(
+        height: 34,
+        padding: const EdgeInsets.only(right: 6),
+        decoration: BoxDecoration(color: h ? _K.tile : Colors.transparent, borderRadius: BorderRadius.circular(10)),
+        child: Row(children: [
+          _TaskCheck(task: t),
+          const SizedBox(width: 6),
+          Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: 13.5))),
+          const SizedBox(width: 8),
+          if (h)
+            _MiniPlay(onTap: () {
+              FocusController.instance.setTask(t.id);
+              FocusController.instance.start();
+            })
+          else
+            Text(
+              late ? 'Vencida' : (t.hasTime ? fmtTime(t.due!) : ''),
+              style: TextStyle(fontFamily: t.hasTime && !late ? 'GeistMono' : null, color: late ? _K.red : _K.muted, fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+        ]),
+      ),
     );
   }
+}
+
+class _TaskCheck extends StatefulWidget {
+  const _TaskCheck({required this.task});
+  final Task task;
+
+  @override
+  State<_TaskCheck> createState() => _TaskCheckState();
+}
+
+class _TaskCheckState extends State<_TaskCheck> {
+  bool _on = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.task.priority == Priority.none ? Colors.white54 : priorityColor(widget.task.priority, Colors.white54);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        if (_on) return;
+        HapticFeedback.selectionClick();
+        setState(() => _on = true);
+        Future.delayed(const Duration(milliseconds: 260), () => AppState.instance.complete(widget.task));
+      },
+      child: SizedBox(
+        width: 28,
+        height: 34,
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: _K.ease,
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: _on ? c : Colors.transparent, border: Border.all(color: c, width: 2)),
+            child: _on ? const Center(child: MTick(size: 12, color: Colors.black, stroke: 2.4)) : null,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AgendaTab extends StatelessWidget {
+  const _AgendaTab({required this.onOpen});
+  final void Function([Task? t, Dest? dest]) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final now = DateTime.now();
+    final today = dateOnly(now);
+    final items = _agenda(s);
+    final start = addDays(today, -((today.weekday - s.weekStart) % 7));
+    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
+        width: 240,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text.rich(TextSpan(children: [
+            TextSpan(text: toBeginningOfSentenceCase(DateFormat('MMMM', 'es').format(now)), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            TextSpan(text: '  ${now.year}', style: const TextStyle(color: _K.muted, fontWeight: FontWeight.w400)),
+          ]), style: const TextStyle(fontSize: 18)),
+          const Spacer(),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            for (var i = 0; i < 7; i++)
+              Builder(builder: (_) {
+                final d = addDays(start, i);
+                final on = d == today;
+                final busy = s.eventsOn(d).isNotEmpty || s.tasks.values.any((t) => t.isOpen && t.deletedAt == null && t.due != null && dateOnly(t.due!) == d);
+                return Container(
+                  width: 30,
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  decoration: BoxDecoration(color: on ? Colors.white.withValues(alpha: .12) : Colors.transparent, borderRadius: BorderRadius.circular(10)),
+                  child: Column(children: [
+                    Text(DateFormat('EEEEE', 'es').format(d).toUpperCase(), style: TextStyle(color: on ? Colors.white : _K.faint, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 4),
+                    Text('${d.day}', style: TextStyle(color: on ? Colors.white : _K.muted, fontSize: 14, fontWeight: on ? FontWeight.w800 : FontWeight.w500, fontFeatures: _K.fig)),
+                    const SizedBox(height: 4),
+                    Container(width: 4, height: 4, decoration: BoxDecoration(shape: BoxShape.circle, color: busy ? (on ? Colors.white : _K.faint) : Colors.transparent)),
+                  ]),
+                );
+              }),
+          ]),
+          const Spacer(),
+          _Hover(
+            onTap: () => onOpen(null, Dest.calendar),
+            builder: (h) => Text('Abrir el calendario', style: TextStyle(color: h ? Colors.white : _K.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+          ),
+        ]),
+      ),
+      const _Divider(),
+      Expanded(
+        child: items.isEmpty
+            ? const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text('Nada con hora hoy', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+                SizedBox(height: 3),
+                Text('Un día para avanzar a tu ritmo', style: TextStyle(color: _K.muted, fontSize: 12.5)),
+              ])
+            : ListView(padding: EdgeInsets.zero, children: [
+                for (final (at, title, color, obj) in items)
+                  _Hover(
+                    onTap: () => obj is Task ? onOpen(obj) : onOpen(null, Dest.calendar),
+                    builder: (h) => Container(
+                      height: 40,
+                      margin: const EdgeInsets.only(bottom: 4),
+                      padding: const EdgeInsets.only(left: 6, right: 10),
+                      decoration: BoxDecoration(color: h ? _K.tileHover : _K.tile, borderRadius: BorderRadius.circular(12)),
+                      child: Row(children: [
+                        Container(width: 3, height: 22, decoration: BoxDecoration(color: at.isBefore(now) ? _K.faint : color, borderRadius: BorderRadius.circular(2))),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: at.isBefore(now) ? _K.muted : Colors.white, fontWeight: FontWeight.w600, fontSize: 13))),
+                        const SizedBox(width: 8),
+                        Text(fmtTime(at), style: const TextStyle(fontFamily: 'GeistMono', color: _K.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+                      ]),
+                    ),
+                  ),
+              ]),
+      ),
+    ]);
+  }
+}
+
+class _FocusTab extends StatelessWidget {
+  const _FocusTab({required this.onOpen});
+  final void Function([Task? t, Dest? dest]) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = context.watch<FocusController>();
+    final task = AppState.instance.tasks[f.taskId];
+    final work = f.phase == FocusPhase.work;
+    final label = f.stopwatch ? 'Cronómetro' : (work ? 'Concentración' : 'Descanso');
+    final value = (f.stopwatch ? (f.elapsed % 3600) / 3600 : f.progress).clamp(0.0, 1.0);
+    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
+        width: 250,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+          Row(children: [
+            Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: f.running ? (work ? Colors.white : _K.green) : _K.faint)),
+            const SizedBox(width: 8),
+            Text(f.stopwatch ? label : '$label · ronda ${f.cycle % f.longEvery + 1} de ${f.longEvery}', style: const TextStyle(color: _K.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+          ]),
+          const SizedBox(height: 6),
+          Text(_mmss(f.stopwatch ? f.elapsed : f.remaining), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 54, fontWeight: FontWeight.w500, height: 1.05, letterSpacing: -1)),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: value),
+              duration: const Duration(milliseconds: 280),
+              curve: _K.ease,
+              builder: (_, v, __) => LinearProgressIndicator(value: v, minHeight: 5, backgroundColor: Colors.white.withValues(alpha: .1), color: work ? Colors.white : _K.green),
+            ),
+          ),
+        ]),
+      ),
+      const _Divider(),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _Hover(
+            onTap: task == null ? () => onOpen(null, Dest.focus) : () => onOpen(task),
+            builder: (h) => Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(color: h ? _K.tileHover : _K.tile, borderRadius: BorderRadius.circular(14)),
+              child: Row(children: [
+                Icon(task == null ? Ic.plus : Ic.squareCheck, size: 14, color: _K.muted),
+                const SizedBox(width: 8),
+                Expanded(child: Text(task?.title ?? 'Sin tarea vinculada', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: task == null ? _K.muted : Colors.white, fontSize: 13, fontWeight: FontWeight.w600))),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            for (final m in const [15, 25, 50]) ...[
+              Expanded(
+                child: _Hover(
+                  onTap: f.running
+                      ? null
+                      : () {
+                          AppState.instance.setSetting('pomoWork', m);
+                          f.reset();
+                        },
+                  builder: (h) => Container(
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: f.workMin == m && !f.stopwatch ? Colors.white.withValues(alpha: .14) : (h ? _K.tileHover : _K.tile), borderRadius: BorderRadius.circular(15)),
+                    child: Text('$m min', style: TextStyle(color: f.running ? _K.faint : Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ),
+              if (m != 50) const SizedBox(width: 6),
+            ],
+          ]),
+          const Spacer(),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            _RoundBtn(Ic.rotateCcw, tip: 'Reiniciar', onTap: f.reset),
+            const SizedBox(width: 14),
+            _RoundBtn(f.running ? IcF.pause : IcF.play, tip: f.running ? 'Pausar' : 'Empezar', big: true, onTap: () => f.running ? f.pause() : f.start()),
+            const SizedBox(width: 14),
+            _RoundBtn(Ic.skipForward, tip: 'Saltar fase', onTap: f.skip),
+          ]),
+        ]),
+      ),
+    ]);
+  }
+}
+
+class _Ring extends StatelessWidget {
+  const _Ring({required this.value, required this.color, required this.size, required this.stroke, this.child});
+  final double value;
+  final Color color;
+  final double size;
+  final double stroke;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: value),
+          duration: const Duration(milliseconds: 280),
+          curve: _K.ease,
+          builder: (_, v, child) => CustomPaint(painter: _RingPainter(v, color, stroke), child: Center(child: child)),
+          child: child,
+        ),
+      );
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.v, this.color, this.w);
+  final double v;
+  final Color color;
+  final double w;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = (Offset.zero & size).deflate(w / 2);
+    canvas.drawArc(r, 0, math.pi * 2, false, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..color = Colors.white.withValues(alpha: .12));
+    if (v <= 0) return;
+    canvas.drawArc(r, -math.pi / 2, math.pi * 2 * v.clamp(0, 1), false, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round
+      ..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter o) => o.v != v || o.color != color || o.w != w;
+}
+
+class _Hover extends StatefulWidget {
+  const _Hover({required this.builder, this.onTap});
+  final Widget Function(bool hover) builder;
+  final VoidCallback? onTap;
+
+  @override
+  State<_Hover> createState() => _HoverState();
+}
+
+class _HoverState extends State<_Hover> {
+  bool _h = false;
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        cursor: widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() {
+          _h = false;
+          _down = false;
+        }),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: widget.onTap == null ? null : (_) => setState(() => _down = true),
+          onTapCancel: () => setState(() => _down = false),
+          onTapUp: (_) => setState(() => _down = false),
+          onTap: widget.onTap,
+          child: AnimatedScale(
+            scale: _down ? .97 : 1,
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOut,
+            child: widget.builder(_h && widget.onTap != null),
+          ),
+        ),
+      );
+}
+
+class _IconBtn extends StatelessWidget {
+  const _IconBtn(this.icon, {required this.tip, required this.onTap});
+  final IconData icon;
+  final String tip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tip,
+        child: _Hover(
+          onTap: onTap,
+          builder: (h) => Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: h ? Colors.white.withValues(alpha: .12) : Colors.transparent),
+            child: Icon(icon, size: 15, color: h ? Colors.white : _K.muted),
+          ),
+        ),
+      );
+}
+
+class _RoundBtn extends StatelessWidget {
+  const _RoundBtn(this.icon, {required this.tip, required this.onTap, this.big = false});
+  final IconData icon;
+  final String tip;
+  final VoidCallback onTap;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tip,
+        child: _Hover(
+          onTap: onTap,
+          builder: (h) => AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            width: big ? 54 : 42,
+            height: big ? 54 : 42,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: big ? Colors.white : (h ? _K.tileHover : _K.tile)),
+            child: Icon(icon, size: big ? 22 : 17, color: big ? Colors.black : Colors.white),
+          ),
+        ),
+      );
 }
