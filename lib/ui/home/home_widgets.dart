@@ -22,6 +22,27 @@ Future<void> _addLink(BuildContext context) async {
   Vault.instance.saveHomeLinks([...cur, l]);
 }
 
+Future<void> _removeLink(BuildContext context) async {
+  final all = Vault.instance.homeLinks ?? _defaultLinks();
+  final shown = [for (final x in all) if (_linkTile(x) != null) x].take(_maxLinks).toList();
+  if (shown.isEmpty) return;
+  final r = await showSqDialog<Map<String, dynamic>>(
+    context,
+    width: 380,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.all(18),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Quitar acceso', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText)),
+        const SizedBox(height: Sp.md),
+        for (final x in shown)
+          _PickRow(icon: _linkTile(x)!.$1, label: _linkTile(x)!.$2, onTap: () => Navigator.pop(ctx, x)),
+      ]),
+    ),
+  );
+  if (r == null) return;
+  Vault.instance.saveHomeLinks([for (final x in all) if (!(x['t'] == r['t'] && x['id'] == r['id'])) x]);
+}
+
 Color _linkColor(Map link) {
   final id = link['id'] as String?;
   return switch (link['t']) {
@@ -55,20 +76,21 @@ Color _linkColor(Map link) {
     case 'dest':
       final sub = switch (id) {
         'today' => () {
-            final n = s.tasks.values.where((t) => t.isOpen && !t.isNote && t.due != null && !dateOnly(t.due!).isAfter(today)).length;
+            final n = s.tasks.values.where((t) => t.isOpen && !t.isNote && t.parentId == null && t.due != null && !dateOnly(t.due!).isAfter(today)).length;
             return n == 0 ? 'Al día' : '$n para hoy';
           }(),
         'calendar' => () {
-            final end = addDays(today, 7);
-            final n = s.tasks.values.where((t) => t.isOpen && !t.isNote && t.due != null && !dateOnly(t.due!).isBefore(today) && dateOnly(t.due!).isBefore(end)).length;
+            final end = addDays(today, 8 - today.weekday);
+            final n = s.tasks.values.where((t) => t.isOpen && !t.isNote && t.parentId == null && t.due != null && !dateOnly(t.due!).isBefore(today) && dateOnly(t.due!).isBefore(end)).length;
             return n == 0 ? 'Semana libre' : '$n esta semana';
           }(),
         'notes' => '${v.notes.length} notas',
         'study' => '${v.subjects.length} asignaturas',
         'board' => '${v.boards.length} ${v.boards.length == 1 ? 'lienzo' : 'lienzos'}',
         'habits' => () {
-            final hs = s.habits.values.where((h) => !h.archived && h.scheduledOn(DateTime.now())).toList();
-            return '${hs.where((h) => h.doneOn(DateTime.now())).length} / ${hs.length} hoy';
+            final now = DateTime.now();
+            final hs = s.habits.values.where((h) => !h.archived && h.scheduledOn(now)).toList();
+            return hs.isEmpty ? 'Nada hoy' : '${hs.where((h) => h.doneOn(now)).length} / ${hs.length} hoy';
           }(),
         _ => 'Apartado',
       };
@@ -100,7 +122,10 @@ class _LinksState extends State<_Links> {
 
   List<Map<String, dynamic>> get _links => Vault.instance.homeLinks ?? _defaultLinks();
 
-  void _save(List<Map<String, dynamic>> l) => Vault.instance.saveHomeLinks(l);
+  void _save(List<Map<String, dynamic>> l) {
+    final hidden = [for (final x in _links) if (_linkTile(x) == null && linkInfo(x) != null) x];
+    Vault.instance.saveHomeLinks([...l, ...hidden]);
+  }
 
   void _hover(Offset topLeft, double w, int cols, int n) {
     final box = _area.currentContext?.findRenderObject() as RenderBox?;
@@ -156,7 +181,8 @@ class _LinksState extends State<_Links> {
                   top: at(slot).dy,
                   width: w,
                   height: _h,
-                  child: Draggable<int>(
+                  child: _dragOf<int>(
+                    context,
                     data: order[slot],
                     onDragStarted: () => setState(() => _from = _to = order[slot]),
                     onDraggableCanceled: (_, __) => setState(() => _from = _to = null),
@@ -258,9 +284,9 @@ class _LinkTileState extends State<_LinkTile> {
             const SizedBox(width: 12),
             Expanded(
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kText, fontSize: Fs.md, fontWeight: FontWeight.w500)),
+                FitText(label, style: const TextStyle(color: kText, fontSize: Fs.md, fontWeight: FontWeight.w500)),
                 const SizedBox(height: 2),
-                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
+                FitText(sub, minScale: .7, style: const TextStyle(color: _faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
               ]),
             ),
           ]),
@@ -359,8 +385,9 @@ class _AgendaRowState extends State<_AgendaRow> {
   @override
   Widget build(BuildContext context) {
     final t = widget.t;
+    final touch = touchUI(context);
     final late = t.isOpen && (dateOnly(t.due!).isBefore(widget.today) || t.isOverdue(DateTime.now()));
-    final ago = widget.today.difference(dateOnly(t.due!)).inHours ~/ 24;
+    final ago = calDays(dateOnly(t.due!), widget.today);
     final when = dateOnly(t.due!).isBefore(widget.today)
         ? (ago <= 1 ? 'Ayer' : DateFormat('d MMM', 'es').format(t.due!).replaceAll('.', ''))
         : (t.hasTime ? fmtTime(t.due!) : '');
@@ -373,7 +400,7 @@ class _AgendaRowState extends State<_AgendaRow> {
         onTap: () => openTask(context, t),
         child: AnimatedContainer(
           duration: Mo.fast,
-          height: 34,
+          height: touch ? 42 : 34,
           padding: const EdgeInsets.only(left: 8, right: 4),
           decoration: BoxDecoration(color: _h ? _box : Colors.transparent, borderRadius: BorderRadius.circular(R.sm)),
           child: Row(children: [
@@ -399,9 +426,9 @@ class _AgendaRowState extends State<_AgendaRow> {
                   )),
             ),
             AnimatedOpacity(
-              opacity: _h ? 1 : 0,
+              opacity: _h || touch ? 1 : 0,
               duration: Mo.fast,
-              child: IconBtn(t.isOpen ? Ic.check : Ic.rotateCcw, tip: t.isOpen ? 'Completar' : 'Reabrir', size: 26, iconSize: 14, onTap: () => AppState.instance.toggle(t)),
+              child: IconBtn(t.isOpen ? Ic.check : Ic.rotateCcw, tip: t.isOpen ? 'Completar' : 'Reabrir', size: touch ? 40 : 26, iconSize: 14, onTap: () => AppState.instance.toggle(t)),
             ),
           ]),
         ),
