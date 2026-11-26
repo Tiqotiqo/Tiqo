@@ -125,5 +125,5 @@ class _MatrixPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MatrixPainter o) => o.t != t || o.to != to || o.on != on || o.pitch != pitch || o.glow != glow;
+  bool shouldRepaint(_MatrixPainter o) => o.t != t || o.to != to || o.from != from || o.on != on || o.off != off || o.pitch != pitch || o.glow != glow;
 }
