@@ -66,12 +66,18 @@ extension Queries on AppState {
 
   List<Task> tasksFor(Sel s, {DateTime? now}) {
     final n = now ?? DateTime.now();
+    final key = now == null && s.filter == null ? ('for', s, dayKey(n), sortBy) : null;
+    if (key != null) {
+      final hit = _queryCache[key];
+      if (hit is List<Task>) return [...hit];
+    }
     final r = tasks.values.where((t) => _matches(s, t, n)).toList();
     r.sort(compareFor(s.smart == SmartList.completed || s.smart == SmartList.trash ? SortBy.created : sortBy));
     if (s.smart == SmartList.completed) {
       r.sort((a, b) => (b.completedAt ?? b.updatedAt).compareTo(a.completedAt ?? a.updatedAt));
     }
     if (s.smart == SmartList.trash) r.sort((a, b) => b.deletedAt!.compareTo(a.deletedAt!));
+    if (key != null) _queryCache[key] = [...r];
     return r;
   }
 
@@ -113,7 +119,32 @@ extension Queries on AppState {
 
   int countFor(Sel s) {
     final now = DateTime.now();
-    return tasks.values.where((t) => t.isOpen && !t.isNote && _matches(s, t, now)).length;
+    final key = s.filter == null ? ('count', s, dayKey(now)) : null;
+    if (key != null) {
+      if (_queryCache[key] case final int n) return n;
+    }
+    final n = tasks.values.where((t) => t.isOpen && !t.isNote && _matches(s, t, now)).length;
+    if (key != null) _queryCache[key] = n;
+    return n;
+  }
+
+  List<Task> overdueTasks({DateTime? now}) {
+    final n = now ?? DateTime.now();
+    final key = now == null ? ('overdue', n.millisecondsSinceEpoch ~/ 60000) : null;
+    if (key != null) {
+      if (_queryCache[key] case final List<Task> hit) return [...hit];
+    }
+    final r = tasks.values.where((t) => !t.template && !t.isNote && t.isOpen && t.isOverdue(n)).toList()..sort(compareFor(SortBy.date));
+    if (key != null) _queryCache[key] = [...r];
+    return r;
+  }
+
+  List<Task> tasksInList(String listId, {bool includeDone = false}) {
+    final key = ('inList', listId, includeDone);
+    if (_queryCache[key] case final List<Task> hit) return [...hit];
+    final r = tasks.values.where((t) => t.listId == listId && t.deletedAt == null && !t.template && (includeDone || t.isOpen)).toList()..sort(AppState._byOrder);
+    _queryCache[key] = [...r];
+    return r;
   }
 
   List<Task> search(String q, {bool includeDone = true}) {
