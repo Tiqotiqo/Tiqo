@@ -22,3 +22,5 @@ Future<Uint8List?> readNativeFile(String path) async => null;
 void flashWindow() {}
 
 Future<bool> openExternal(String target) async => false;
+
+Future<String?> connectClaudeDesktop(int port) async => 'Solo en la app de escritorio.';
