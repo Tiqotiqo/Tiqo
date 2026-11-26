@@ -1,4 +1,5 @@
-import 'dart:math';
+import '../../mobile/m_kit.dart' show MenuDots, MRound, MPress, M;
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -16,6 +17,7 @@ import '../tasks/quick_add.dart';
 import '../tasks/task_tile.dart';
 import '../../app/icons.dart';
 import '../review/day_review.dart';
+import '../review/week_review.dart';
 
 class PageHeader extends StatelessWidget {
   const PageHeader({super.key, required this.title, this.subtitle, this.actions = const [], this.onMenu, this.titleColor});
@@ -28,11 +30,12 @@ class PageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = Nav.instance.wide;
+    if (MediaQuery.sizeOf(context).width < 600) return PageHead(title: title, sub: subtitle, actions: actions, onMenu: onMenu);
     return DragArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(wide ? Sp.x2 - 2 : Sp.md, wide ? Sp.xl : Sp.md, wide ? Sp.xl - 4 : Sp.md, Sp.sm),
         child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          if (onMenu != null) ...[IconBtn(Ic.menu, onTap: onMenu), const SizedBox(width: Sp.xs)],
+          if (onMenu != null) ...[MenuDots(onTap: onMenu), const SizedBox(width: Sp.xs)],
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               AnimatedSwitcher(
@@ -69,6 +72,23 @@ class SoftButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.sizeOf(context).width < 600) {
+      if (label == null && icon != null) return MRound(icon!, tip: tooltip, onTap: onTap, fill: on ? M.card2 : null);
+      return MPress(
+        onTap: onTap,
+        radius: 20,
+        scale: .95,
+        child: Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(color: on ? M.card2 : M.card, borderRadius: BorderRadius.circular(20)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) ...[Icon(icon, size: 17, color: C.text2), const SizedBox(width: 6)],
+            Text(label!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.text2)),
+          ]),
+        ),
+      );
+    }
     final w = Padding(
       padding: const EdgeInsets.only(left: 6),
       child: Hover(
@@ -104,17 +124,50 @@ class _TodayViewState extends State<TodayView> {
   DateTime _stripStart = dateOnly(DateTime.now());
   final _strip = ScrollController();
 
+  DateTime _today = dateOnly(DateTime.now());
+  Timer? _midnight;
+
+  @override
+  void initState() {
+    super.initState();
+    _armMidnight();
+  }
+
   @override
   void dispose() {
+    _midnight?.cancel();
     _strip.dispose();
     super.dispose();
   }
 
+  void _armMidnight() {
+    _midnight?.cancel();
+    final now = DateTime.now();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(next.difference(now) + const Duration(seconds: 1), () {
+      if (!mounted) return;
+      setState(() {});
+      _armMidnight();
+    });
+  }
+
+  void _rollDay(DateTime today) {
+    if (today == _today) return;
+    if (_day == _today) _day = today;
+    if (_stripStart == _today) _stripStart = today;
+    _today = today;
+  }
+
   void _setDay(DateTime d) {
+    var reset = false;
     setState(() {
       _day = dateOnly(d);
-      if (_day.isBefore(_stripStart) || _day.isAfter(addDays(_stripStart, 20))) _stripStart = _day;
+      if (_day.isBefore(_stripStart) || _day.isAfter(addDays(_stripStart, 20))) {
+        _stripStart = _day;
+        reset = true;
+      }
     });
+    if (reset && _strip.hasClients) _strip.jumpTo(0);
   }
 
   @override
@@ -123,14 +176,19 @@ class _TodayViewState extends State<TodayView> {
     final nav = Nav.instance;
     final now = DateTime.now();
     final today = dateOnly(now);
+    _rollDay(today);
     final isToday = _day == today;
-    final all = s.tasks.values.where((t) => t.deletedAt == null && !t.isNote && t.parentId == null || (t.parentId != null && !s.tasks.containsKey(t.parentId)));
+    final all = s.tasks.values.where((t) => t.deletedAt == null && !t.isNote && (t.parentId == null || !s.tasks.containsKey(t.parentId)));
     final dayTasks = all.where((t) => t.deletedAt == null && t.due != null && dateOnly(t.due!) == _day).toList()..sort(s.compareFor(SortBy.smart));
     final overdue = isToday ? (all.where((t) => t.isOpen && t.isOverdue(now) && dateOnly(t.due!) != today).toList()..sort(s.compareFor(SortBy.date))) : <Task>[];
     final open = dayTasks.where((t) => t.isOpen).toList();
     final done = dayTasks.where((t) => !t.isOpen).toList();
     final habits = s.habits.values.where((h) => !h.archived && h.scheduledOn(_day)).toList()..sort((a, b) => a.order.compareTo(b.order));
     final side = nav.wide ? Sp.x2 - 2 : Sp.md;
+    final busy = <DateTime>{
+      for (final t in s.tasks.values)
+        if (t.isOpen && !t.isNote && t.due != null) dateOnly(t.due!),
+    };
 
     final title = isToday
         ? 'Hoy'
@@ -173,6 +231,7 @@ class _TodayViewState extends State<TodayView> {
               day: addDays(_stripStart, i),
               today: today,
               selected: _day,
+              has: busy.contains(addDays(_stripStart, i)),
               onTap: _setDay,
             ),
           ),
@@ -271,6 +330,7 @@ class _TodayViewState extends State<TodayView> {
       const MenuOpt('plan', 'Colocar tareas en huecos libres', icon: Ic.magic, divider: true),
       if (overdue.isNotEmpty) const MenuOpt('overdue', 'Pasar vencidas a hoy', icon: Ic.rotateCcw),
       const MenuOpt('review', 'Repaso del día', icon: Ic.listChecks),
+      const MenuOpt('week', 'Repaso de la semana', icon: Ic.calendarDays),
     ]);
     if (v == null || !mounted) return;
     if (v.startsWith('g:')) s.setSetting('todayGroup', v.substring(2));
@@ -282,6 +342,7 @@ class _TodayViewState extends State<TodayView> {
     }
     if (v == 'overdue') _moveOverdue(overdue, today);
     if (v == 'review') showDayReview(context);
+    if (v == 'week') showWeekReview(context);
   }
 
   List<(String?, Color?, List<Task>)> _groups(List<Task> open, String mode, AppState s) {
@@ -346,12 +407,12 @@ class _Summary extends StatelessWidget {
         color: C.blue,
         icon: Ic.clock,
         label: 'Siguiente',
-        value: next == null ? '—' : DateFormat('HH:mm').format(next.due!),
+        value: next == null ? 'Nada' : DateFormat('HH:mm').format(next.due!),
         sub: next?.title ?? 'Nada más con hora',
         onTap: next == null ? null : () => Nav.instance.open(next.id),
       ),
       _Stat(color: C.sand, icon: Ic.flame, label: 'Hábitos', value: '$hDone/${habits.length}', progress: habits.isEmpty ? 0 : hDone / habits.length),
-      _Stat(color: C.amber, icon: Ic.timer, label: 'Focus', value: focus < 60 ? '$focus min' : '${focus ~/ 60} h ${focus % 60}', onTap: () => Nav.instance.go(Dest.focus)),
+      _Stat(color: C.amber, icon: Ic.timer, label: 'Focus', value: focus < 60 ? '$focus min' : (focus % 60 == 0 ? '${focus ~/ 60} h' : '${focus ~/ 60} h ${focus % 60} min'), onTap: () => Nav.instance.go(Dest.focus)),
     ];
     return LayoutBuilder(builder: (context, c) {
       final cols = c.maxWidth >= 460 ? 4 : 2;
@@ -419,8 +480,9 @@ class _Stat extends StatelessWidget {
 }
 
 class _DayCell extends StatefulWidget {
-  const _DayCell({required this.day, required this.today, required this.selected, required this.onTap});
+  const _DayCell({required this.day, required this.today, required this.selected, required this.onTap, this.has = false});
   final DateTime day;
+  final bool has;
   final DateTime today;
   final DateTime selected;
   final ValueChanged<DateTime> onTap;
@@ -438,7 +500,7 @@ class _DayCellState extends State<_DayCell> {
     final d = widget.day;
     final on = d == widget.selected;
     final isToday = d == widget.today;
-    final has = s.tasks.values.any((t) => t.isOpen && t.due != null && dateOnly(t.due!) == d && !t.isNote);
+    final has = widget.has;
     final weekend = d.weekday >= 6;
     return DragTarget<String>(
       onAcceptWithDetails: (det) {
