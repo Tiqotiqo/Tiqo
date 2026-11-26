@@ -75,7 +75,7 @@ class _EmptyArtState extends State<EmptyArt> with SingleTickerProviderStateMixin
       d.off = next;
     }
     _repaint.value++;
-    if (!moving && m == null) _ticker.stop();
+    if (!moving) _ticker.stop();
   }
 
   void _wake() {
