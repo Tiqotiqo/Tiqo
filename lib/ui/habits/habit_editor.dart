@@ -221,7 +221,7 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
                       ]),
                     ),
                   chip('Añadir aviso', false, () async {
-                    final t = await showTimePicker(context: ctx, initialTime: TimeOfDay(hour: reminders.isEmpty ? 9 : (reminders.last ~/ 60 + 3) % 24, minute: 0));
+                    final t = await pickTimeSq(context: ctx, initialTime: TimeOfDay(hour: reminders.isEmpty ? 9 : (reminders.last ~/ 60 + 3) % 24, minute: 0));
                     if (t != null) set(() => reminders..add(t.hour * 60 + t.minute)..sort());
                   }, icon: Ic.plus),
                 ]),
@@ -240,11 +240,11 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
                 label('Fechas y meta'),
                 Wrap(spacing: 6, runSpacing: 6, children: [
                   chip(start == null ? 'Empieza hoy' : 'Empieza el ${date.format(start!)}', start != null, () async {
-                    final d = await showDatePicker(context: ctx, firstDate: DateTime(2000), lastDate: DateTime(2100), initialDate: start ?? DateTime.now());
+                    final d = await pickDateSq(context: ctx, firstDate: DateTime(2000), lastDate: DateTime(2100), initialDate: start ?? DateTime.now());
                     if (d != null) set(() => start = d);
                   }, icon: Ic.calendarPlus),
                   chip(end == null ? 'Sin fin' : 'Termina el ${date.format(end!)}', end != null, () async {
-                    final d = await showDatePicker(context: ctx, firstDate: DateTime(2000), lastDate: DateTime(2100), initialDate: end ?? addDays(DateTime.now(), 30));
+                    final d = await pickDateSq(context: ctx, firstDate: DateTime(2000), lastDate: DateTime(2100), initialDate: end ?? addDays(DateTime.now(), 30));
                     if (d != null) set(() => end = d);
                   }, icon: Ic.calendarX),
                 ]),
