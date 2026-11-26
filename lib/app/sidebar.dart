@@ -8,6 +8,7 @@ import '../ui/common.dart';
 import '../ui/focus/focus_view.dart';
 import '../ui/lists/list_dialogs.dart';
 import '../ui/search/command_palette.dart';
+import '../ui/kit.dart';
 import 'nav.dart';
 import 'shell.dart';
 import 'theme.dart';
@@ -77,12 +78,122 @@ bool _isOn(Nav nav, Essential e) => nav.dest == e.dest && (e.sel == null || nav.
 
 void _go(Nav nav, Essential e) => e.sel != null ? nav.select(e.sel!) : nav.go(e.dest);
 
-int? _count(AppState s, Essential e) => !s.setting('sideCounts', true) ? null : switch (e.dest) {
+int? _count(AppState s, Essential e, PanelCounts c) => !s.setting('sideCounts', true) ? null : switch (e.dest) {
       Dest.today => s.countFor(const Sel.smart(SmartList.today)),
-      Dest.tasks => s.countFor(e.sel ?? const Sel.smart(SmartList.inbox)),
-      Dest.habits => s.habits.values.where((h) => !h.archived && h.scheduledOn(DateTime.now()) && !h.doneOn(DateTime.now())).length,
+      Dest.tasks => e.sel?.smart == SmartList.inbox || e.sel == null ? c.inbox : s.countFor(e.sel!),
+      Dest.habits => c.habitsDue,
       _ => null,
     };
+
+class PanelCounts {
+  PanelCounts(AppState s) : day = dateOnly(DateTime.now()) {
+    final now = DateTime.now();
+    for (final t in s.tasks.values) {
+      if (t.template || t.deletedAt != null) continue;
+      if (t.isDone && t.completedAt != null && dateOnly(t.completedAt!) == day) doneToday++;
+      if (!t.isOpen || t.isNote) continue;
+      final p = t.parentId;
+      if (p != null && s.tasks[p] != null && s.tasks[p]!.deletedAt == null) continue;
+      final l = t.listId;
+      if (l == null || !s.lists.containsKey(l)) {
+        inbox++;
+      } else {
+        lists[l] = (lists[l] ?? 0) + 1;
+      }
+      if (t.tags.isNotEmpty) {
+        for (final r in {for (final x in t.tags) x.split('/').first}) {
+          tags[r] = (tags[r] ?? 0) + 1;
+        }
+      }
+    }
+    for (final h in s.habits.values) {
+      if (!h.archived && h.scheduledOn(now) && !h.doneOn(now)) habitsDue++;
+    }
+  }
+
+  final DateTime day;
+  final Map<String, int> lists = {};
+  final Map<String, int> tags = {};
+  int inbox = 0;
+  int doneToday = 0;
+  int habitsDue = 0;
+
+  int list(String id) => lists[id] ?? 0;
+  int tag(String t) => tags[t] ?? 0;
+  bool get stale => dateOnly(DateTime.now()) != day;
+}
+
+class ListDragData {
+  const ListDragData(this.id);
+  final String id;
+}
+
+void dropList(String id, {String? before, String? folder}) {
+  final s = AppState.instance;
+  final l = s.lists[id];
+  if (l == null || before == id) return;
+  final f = (folder == null || folder.isEmpty) ? null : folder;
+  if (l.folder != f) s.updateList(l, (l) => l.folder = f);
+  final ordered = s.activeLists..removeWhere((x) => x.id == id);
+  final i = before == null ? -1 : ordered.indexWhere((x) => x.id == before);
+  ordered.insert(i < 0 ? ordered.length : i, l);
+  s.reorderLists(ordered);
+  haptic(true);
+}
+
+class ListDraggable extends StatefulWidget {
+  const ListDraggable({super.key, required this.id, required this.label, required this.child, this.lead, this.onMenu});
+  final String id;
+  final String label;
+  final Widget child;
+  final Widget? lead;
+  final VoidCallback? onMenu;
+
+  @override
+  State<ListDraggable> createState() => _ListDraggableState();
+}
+
+class _ListDraggableState extends State<ListDraggable> {
+  Offset? _start;
+
+  @override
+  Widget build(BuildContext context) {
+    final feedback = Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
+        decoration: BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(R.sm), border: Border.all(color: C.line), boxShadow: kDepth),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (widget.lead != null) ...[SizedBox(width: 18, child: widget.lead), const SizedBox(width: Sp.sm)],
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 200),
+            child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text)),
+          ),
+        ]),
+      ),
+    );
+    final ghost = Opacity(opacity: .35, child: widget.child);
+    final data = ListDragData(widget.id);
+    if (!touchUI(context)) {
+      return Draggable<ListDragData>(data: data, feedback: feedback, childWhenDragging: ghost, child: widget.child);
+    }
+    return LongPressDraggable<ListDragData>(
+      data: data,
+      feedback: feedback,
+      childWhenDragging: ghost,
+      onDragStarted: () {
+        final b = context.findRenderObject();
+        _start = b is RenderBox && b.hasSize ? b.localToGlobal(Offset.zero) : null;
+      },
+      onDraggableCanceled: (_, o) {
+        final st = _start;
+        _start = null;
+        if (st != null && (o - st).distance < 14 && mounted) widget.onMenu?.call();
+      },
+      child: widget.child,
+    );
+  }
+}
 
 class Sidebar extends StatefulWidget {
   const Sidebar({super.key, this.onPicked});
@@ -94,6 +205,20 @@ class Sidebar extends StatefulWidget {
 
 class _SidebarState extends State<Sidebar> {
   final Set<String> _closed = {'views', 'archived'};
+  PanelCounts? _counts;
+  void _dirty() => _counts = null;
+
+  @override
+  void initState() {
+    super.initState();
+    AppState.instance.addListener(_dirty);
+  }
+
+  @override
+  void dispose() {
+    AppState.instance.removeListener(_dirty);
+    super.dispose();
+  }
 
   void _toggle(String k) => setState(() => _closed.contains(k) ? _closed.remove(k) : _closed.add(k));
 
@@ -102,6 +227,8 @@ class _SidebarState extends State<Sidebar> {
     final s = context.watch<AppState>();
     final nav = context.watch<Nav>();
     final tq = Tq.of(context);
+    final touch = touchUI(context);
+    final cn = (_counts == null || _counts!.stale) ? (_counts = PanelCounts(s)) : _counts!;
     final lists = s.activeLists;
     final spaces = <String>{for (final l in lists) if (l.folder != null) l.folder!}.toList()..sort();
     final space = s.setting<String>('space', '');
@@ -129,10 +256,13 @@ class _SidebarState extends State<Sidebar> {
       void Function(String id)? onDrop,
       VoidCallback? onMenu,
       bool dim = false,
+      TaskList? drag,
+      String? folder,
     }) {
-      final r = GestureDetector(
+      final dragOn = drag != null && !drag.archived;
+      final r0 = GestureDetector(
         onSecondaryTap: onMenu,
-        onLongPress: onMenu,
+        onLongPress: dragOn && touch ? null : onMenu,
         child: Pressable(
           scale: .98,
           onTap: () => pick(onTap),
@@ -140,7 +270,7 @@ class _SidebarState extends State<Sidebar> {
             duration: springMs,
             curve: spring,
             margin: const EdgeInsets.symmetric(vertical: 1),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: EdgeInsets.symmetric(horizontal: 10, vertical: touch ? 11 : 8),
             decoration: BoxDecoration(
               color: on ? tq.chromeItem : Colors.transparent,
               borderRadius: BorderRadius.circular(12),
@@ -171,9 +301,19 @@ class _SidebarState extends State<Sidebar> {
           ),
         ),
       );
-      if (onDrop == null) return r;
-      return DragTarget<String>(
-        onAcceptWithDetails: (d) => onDrop(d.data),
+      final r = dragOn ? ListDraggable(id: drag.id, label: label, lead: lead, onMenu: onMenu, child: r0) : r0;
+      final takesLists = dragOn || folder != null;
+      if (onDrop == null && !takesLists) return r;
+      return DragTarget<Object>(
+        onWillAcceptWithDetails: (d) => d.data is String ? onDrop != null : (takesLists && d.data is ListDragData && (d.data as ListDragData).id != drag?.id),
+        onAcceptWithDetails: (d) {
+          final v = d.data;
+          if (v is String) {
+            onDrop?.call(v);
+          } else if (v is ListDragData) {
+            dropList(v.id, before: dragOn ? drag.id : null, folder: dragOn ? drag.folder : folder);
+          }
+        },
         builder: (_, cand, __) => AnimatedScale(scale: cand.isNotEmpty ? 1.04 : 1, duration: springMs, curve: springBouncy, child: r),
       );
     }
@@ -198,8 +338,8 @@ class _SidebarState extends State<Sidebar> {
             const Spacer(),
             if (onAdd != null)
               SizedBox(
-                width: 28,
-                height: 28,
+                width: touch ? 40 : 28,
+                height: touch ? 40 : 28,
                 child: IconButton(padding: EdgeInsets.zero, onPressed: onAdd, icon: Icon(Ic.plus, size: 15, color: tq.chromeMuted)),
               ),
           ]),
@@ -318,7 +458,7 @@ class _SidebarState extends State<Sidebar> {
                   _EssentialTile(
                     e: e,
                     on: _isOn(nav, e),
-                    count: _count(s, e),
+                    count: _count(s, e, cn),
                     onTap: () => pick(() => _go(nav, e)),
                     onDrop: e.dest == Dest.today
                         ? (id) => dropToDay(0, id)
@@ -342,6 +482,7 @@ class _SidebarState extends State<Sidebar> {
                         lead: Icon(_closed.contains('f:${entry.key}') ? Ic.folder : Ic.folderOpen, size: 16, color: tq.chromeMuted),
                         label: entry.key!,
                         on: false,
+                        folder: entry.key,
                         onTap: () => _toggle('f:${entry.key}'),
                       ),
                     collapsible('f:${entry.key}', [
@@ -355,10 +496,11 @@ class _SidebarState extends State<Sidebar> {
                                 : null,
                             label: l.name,
                             on: nav.dest == Dest.tasks && nav.sel == Sel.list(l.id),
-                            count: s.countFor(Sel.list(l.id)),
+                            count: cn.list(l.id),
                             onTap: () => nav.select(Sel.list(l.id)),
                             onDrop: (id) => dropToList(l.id, id),
                             onMenu: () => editListDialog(context, l),
+                            drag: l,
                           ),
                         ),
                     ]),
@@ -400,7 +542,7 @@ class _SidebarState extends State<Sidebar> {
                         lead: Center(child: Container(width: 8, height: 8, decoration: BoxDecoration(color: tagColor(tag), shape: BoxShape.circle))),
                         label: tag,
                         on: nav.dest == Dest.tasks && nav.sel == Sel.tag(tag),
-                        count: s.countFor(Sel.tag(tag)),
+                        count: cn.tag(tag),
                         onTap: () => nav.select(Sel.tag(tag)),
                         onMenu: () => _tagColor(context, tag),
                       ),
@@ -427,11 +569,12 @@ class _SidebarState extends State<Sidebar> {
   }
 
   Future<void> _tagColor(BuildContext context, String tag) async {
-    final r = await showDialog<int>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Color de #$tag'),
-        content: ColorDots(value: tagColor(tag).toARGB32(), colors: tagPalette, onChanged: (c) => Navigator.pop(ctx, c)),
+    final r = await showSqDialog<int>(
+      context,
+      width: 400,
+      builder: (ctx) => SqAlert(
+        title: 'Color de #$tag',
+        child: ColorDots(value: tagColor(tag).toARGB32(), colors: tagPalette, onChanged: (c) => Navigator.pop(ctx, c)),
       ),
     );
     if (r != null) AppState.instance.setSetting('tagColor:${tag.toLowerCase()}', r);
@@ -538,6 +681,7 @@ class _Footer extends StatelessWidget {
     final nav = context.watch<Nav>();
     final f = context.watch<FocusController>();
     final tq = Tq.of(context);
+    final side = touchUI(context) ? 40.0 : 32.0;
     Widget btn(IconData icon, String tip, VoidCallback onTap, {bool on = false}) => Tooltip(
           message: tip,
           child: Pressable(
@@ -547,8 +691,8 @@ class _Footer extends StatelessWidget {
             },
             child: AnimatedContainer(
               duration: springMs,
-              width: 32,
-              height: 32,
+              width: side,
+              height: side,
               decoration: BoxDecoration(color: on ? tq.chromeItem : Colors.transparent, borderRadius: BorderRadius.circular(10)),
               child: Icon(icon, size: 16, color: on ? tq.chromeText : tq.chromeMuted),
             ),
