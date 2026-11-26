@@ -138,7 +138,9 @@ bool matchesQuery(Note n, String query) {
     nodes[n.id] = GraphNode(n.id, n.title.isEmpty ? 'Sin título' : n.title, GraphKind.note, created: n.created, noteId: n.id);
   }
   for (final n in notes) {
-    for (final l in n.links) {
+    for (final raw in n.links) {
+      final l = raw.split(RegExp(r'[#^]')).first.trim();
+      if (l.isEmpty) continue;
       final t = byTitle[l.toLowerCase()];
       if (t != null) {
         edge(n.id, t.id);
@@ -251,6 +253,8 @@ class GraphSim {
 
   bool get active => alpha > alphaMin || alphaTarget > 0;
 
+  static const restSpeed = 0.03;
+
   void reheat([double a = 0.5]) => alpha = max(alpha, a);
 
   void tick() {
@@ -293,6 +297,7 @@ class GraphSim {
       }
     }
     final c = s.centerForce * 0.07 * alpha;
+    var maxV2 = 0.0;
     for (final node in nodes) {
       if (node.fixed) {
         node.vel = Offset.zero;
@@ -300,8 +305,11 @@ class GraphSim {
       }
       node.vel -= node.pos * c;
       node.vel *= (1 - velocityDecay);
+      if (!node.vel.dx.isFinite || !node.vel.dy.isFinite) node.vel = Offset.zero;
       node.pos += node.vel;
+      maxV2 = max(maxV2, node.vel.distanceSquared);
     }
+    if (alphaTarget == 0 && alpha < .3 && maxV2 < restSpeed * restSpeed) alpha = 0;
   }
 
   void warmUp([int ticks = 120]) {
