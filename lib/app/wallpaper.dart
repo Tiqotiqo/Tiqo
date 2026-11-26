@@ -42,6 +42,8 @@ class Wallpaper extends ChangeNotifier {
   bool? _appliedDark;
   String? _appliedKind;
   Timer? _poll;
+  int _loadGen = 0;
+  DateTime _lastMove = DateTime(0);
   final origin = ValueNotifier<Offset>(Offset.zero);
   Size screen = Size.zero;
   String? desktopPath;
@@ -70,7 +72,7 @@ class Wallpaper extends ChangeNotifier {
   double get panelDim => (_s.setting('bdPanelDim', .42) + max(0.0, lum - .4) * .75).clamp(0.0, .92);
   double get rawBackDim => _s.setting('bdBackDim', .12);
   double get rawPanelDim => _s.setting('bdPanelDim', .42);
-  double get blur => _s.setting('bdBlur', 0.0);
+  double get blur => _s.setting('bdBlur', desktop ? 16.0 : 0.0);
   bool get rootTexture => _s.setting('bdRootTexture', false);
   bool get useAutoAccent => _s.setting('accentAuto', false);
   bool get hideTitle => _s.setting('hideTitle', true);
@@ -99,12 +101,16 @@ class Wallpaper extends ChangeNotifier {
 
   Future<void> _load() async {
     final k = kind;
+    final gen = ++_loadGen;
     _poll?.cancel();
+    _poll = null;
     ui.Image? img;
     if (k == 'desktop' && desktopPath != null) {
       img = await _decodeFile(desktopPath!);
-      _poll = Timer.periodic(const Duration(milliseconds: 24), (_) => _track());
+      if (gen != _loadGen) return;
+      _lastMove = DateTime.now();
       _track();
+      _schedule();
     } else if (k == 'custom') {
       final bytes = _blobs?.get('wallpaper');
       img = bytes is Uint8List ? await _decode(bytes) : null;
@@ -112,22 +118,46 @@ class Wallpaper extends ChangeNotifier {
       final sky = skies.where((x) => x.id == k).firstOrNull;
       if (sky != null) img = await renderSky(sky.sky, const Size(1920, 1200));
     }
+    if (gen != _loadGen) return;
+    final accent = img == null ? null : await _dominant(img);
+    if (gen != _loadGen) return;
     image = img;
-    autoAccent = img == null ? null : await _dominant(img);
+    autoAccent = accent;
     if (!desktop) origin.value = Offset.zero;
     notifyListeners();
   }
 
+  void _schedule() {
+    _poll?.cancel();
+    final moving = DateTime.now().difference(_lastMove) < const Duration(milliseconds: 800);
+    final state = WidgetsBinding.instance.lifecycleState;
+    final visible = state == null || state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
+    final ms = !visible ? 1000 : (moving ? 16 : 150);
+    _poll = Timer(Duration(milliseconds: ms), () {
+      if (!desktop) {
+        _poll = null;
+        return;
+      }
+      _track();
+      _schedule();
+    });
+  }
+
   void _track() {
-    final r = clientRectOnScreen();
-    if (r == null) return;
-    final view = WidgetsBinding.instance.platformDispatcher.views.firstOrNull;
-    if (view == null) return;
-    final dpr = view.devicePixelRatio;
-    final disp = view.display;
-    screen = Size(disp.size.width / dpr, disp.size.height / dpr);
-    final o = Offset(r.left / dpr, r.top / dpr);
-    if (o != origin.value) origin.value = o;
+    try {
+      final r = clientRectOnScreen();
+      if (r == null) return;
+      final view = WidgetsBinding.instance.platformDispatcher.views.firstOrNull;
+      if (view == null) return;
+      final dpr = view.devicePixelRatio;
+      final disp = view.display;
+      screen = Size(disp.size.width / dpr, disp.size.height / dpr);
+      final o = Offset(r.left / dpr, r.top / dpr);
+      if (o != origin.value) {
+        origin.value = o;
+        _lastMove = DateTime.now();
+      }
+    } catch (_) {}
   }
 
   Future<ui.Image?> renderSky(int kind, Size size) async {
@@ -245,7 +275,9 @@ class Wallpaper extends ChangeNotifier {
   Future<void> toggleDark() => setKind(kind == 'solid' ? _s.setting<String>('backdropPrev', 'launch') : 'solid');
 
   Future<void> refreshDesktop() async {
-    desktopPath = desktopWallpaperPath();
+    try {
+      desktopPath = desktopWallpaperPath();
+    } catch (_) {}
     await _load();
   }
 
