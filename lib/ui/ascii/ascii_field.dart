@@ -64,6 +64,8 @@ class _AsciiFieldState extends State<AsciiField> with SingleTickerProviderStateM
   bool _lively = false;
 
   _Atlas? _atlas;
+  Float32List _xf = Float32List(0), _rects = Float32List(0);
+  Int32List _colors = Int32List(0);
   ui.Image? _sampled;
   ByteData? _pixels;
 
@@ -88,12 +90,17 @@ class _AsciiFieldState extends State<AsciiField> with SingleTickerProviderStateM
       _sampled = null;
       _size = Size.zero;
     }
-    if (old.cell != widget.cell) _atlas = null;
+    if (old.cell != widget.cell) {
+      _atlas?.dispose();
+      _atlas = null;
+      _size = Size.zero;
+    }
   }
 
   @override
   void dispose() {
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+    _atlas?.dispose();
     _ticker.dispose();
     _repaint.dispose();
     super.dispose();
@@ -279,10 +286,12 @@ class _AsciiFieldState extends State<AsciiField> with SingleTickerProviderStateM
       final size = box.biggest;
       if (size.isEmpty || !size.isFinite) return const SizedBox.shrink();
       _layout(size);
-      return CustomPaint(
-        size: size,
-        isComplex: true,
-        painter: _FieldPainter(this),
+      return RepaintBoundary(
+        child: CustomPaint(
+          size: size,
+          isComplex: true,
+          painter: _FieldPainter(this),
+        ),
       );
     });
   }
@@ -311,9 +320,12 @@ class _FieldPainter extends CustomPainter {
     }
     if (img != null && s._pixels == null) return;
     final n = s._cols * s._rows;
-    final xf = Float32List(n * 4);
-    final rects = Float32List(n * 4);
-    final colors = Int32List(n);
+    if (s._colors.length != n) {
+      s._xf = Float32List(n * 4);
+      s._rects = Float32List(n * 4);
+      s._colors = Int32List(n);
+    }
+    final xf = s._xf, rects = s._rects, colors = s._colors;
     final sparkAt = <int, _Spark>{for (final p in s._sparks) p.cell: p};
     final t = s._t;
     final scale = 1 / atlas.dpr;
@@ -400,6 +412,11 @@ class _Atlas {
 
   Rect rect(int g) => Rect.fromLTWH(g * cw * dpr, 0, cw * dpr, ch * dpr);
 
+  void dispose() {
+    image?.dispose();
+    image = null;
+  }
+
   static _Atlas build(double cw, double ch, double dpr, [String glyphs = _glyphs, FontWeight weight = FontWeight.w600]) {
     final a = _Atlas(cw, ch, dpr, glyphs);
     final rec = ui.PictureRecorder();
@@ -467,6 +484,7 @@ class _AsciiMarkState extends State<AsciiMark> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
+    _atlas?.dispose();
     _ticker.dispose();
     _repaint.dispose();
     super.dispose();
@@ -500,6 +518,7 @@ class _AsciiMarkState extends State<AsciiMark> with SingleTickerProviderStateMix
         if (a > 110) pts.add(Offset(x, y));
       }
     }
+    _atlas?.dispose();
     setState(() {
       _points = pts;
       _size = Size(w.toDouble(), hh.toDouble());
