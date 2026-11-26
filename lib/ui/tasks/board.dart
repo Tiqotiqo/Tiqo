@@ -1,3 +1,4 @@
+import '../../mobile/m_kit.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -10,7 +11,7 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../glyph.dart';
-import '../kit.dart' show IconBtn, SegTabs, reduceMotion;
+import '../kit.dart' show SegTabs, reduceMotion, KMenu, MenuOpt;
 import '../lists/list_dialogs.dart';
 import 'quick_add.dart';
 import 'task_detail.dart';
@@ -59,11 +60,15 @@ class TasksHeader extends StatelessWidget {
     final double l = phone ? 16 : 28;
     final double r = phone ? 12 : 20;
 
+    if (phone) {
+      return _PhoneHeader(sel: sel, openCount: openCount, query: query, onQuery: onQuery, prio: prio, onPrio: onPrio, onMenu: onMenu, extra: extra, crumb: crumb);
+    }
+
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: EdgeInsets.fromLTRB(l, phone ? 12 : 18, r, 0),
         child: Row(children: [
-          if (onMenu != null) ...[IconBtn(Ic.menu, onTap: onMenu), const SizedBox(width: 4)],
+          if (onMenu != null) ...[MenuDots(onTap: onMenu), const SizedBox(width: 4)],
           Text(crumb, style: const TextStyle(color: bMuted, fontSize: 13, fontWeight: FontWeight.w500)),
           const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Text('/', style: TextStyle(color: bFaint, fontSize: 13))),
           Flexible(
@@ -128,7 +133,7 @@ class TasksHeader extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 260),
             child: ShadInput(
               initialValue: query,
-              placeholder: const Text('Buscar tareas', style: TextStyle(fontSize: 13)),
+              placeholder: Text(phone ? 'Buscar' : 'Buscar tareas', maxLines: 1, style: const TextStyle(fontSize: 13)),
               leading: const Padding(padding: EdgeInsets.only(right: 6), child: Icon(Ic.search, size: 14, color: bMuted)),
               style: const TextStyle(fontSize: 13, color: bText),
               onChanged: onQuery,
@@ -138,7 +143,7 @@ class TasksHeader extends StatelessWidget {
           const SizedBox(width: 8),
           _FilterButton(prio: prio, onPrio: onPrio),
           const SizedBox(width: 4),
-          Flexible(flex: phone ? 2 : 1, child: _SortButton(short: phone)),
+          if (phone) const _SortButton(short: true) else Flexible(child: const _SortButton()),
         ]),
       ),
     ]);
@@ -187,24 +192,26 @@ class _TabState extends State<_Tab> {
 }
 
 class _FilterButton extends StatelessWidget {
-  const _FilterButton({required this.prio, required this.onPrio});
+  const _FilterButton({required this.prio, required this.onPrio, this.round = false});
+  final bool round;
   final Priority? prio;
   final ValueChanged<Priority?> onPrio;
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<int>(
-      tooltip: 'Filtrar por prioridad',
-      color: C.s3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: bLine)),
+    return KMenu<int>(
+      tip: 'Filtrar por prioridad',
+      title: 'Filtrar por prioridad',
       onSelected: (i) => onPrio(i < 0 ? null : Priority.values[i]),
-      itemBuilder: (_) => [
-        PopupMenuItem(value: -1, height: 36, child: _menuRow('Todas', prio == null, null)),
-        for (final p in [Priority.high, Priority.medium, Priority.low, Priority.none])
-          PopupMenuItem(value: p.index, height: 36, child: _menuRow(priorityNames[p]!, prio == p, priorityColor(p, bMuted))),
+      items: () => [
+        MenuOpt(-1, 'Todas', icon: Ic.list, selected: prio == null),
+        for (final (i, p) in [Priority.high, Priority.medium, Priority.low, Priority.none].indexed)
+          MenuOpt(p.index, priorityNames[p]!, icon: Ic.flag, color: priorityColor(p, bMuted), selected: prio == p, divider: i == 0),
       ],
       child: IgnorePointer(
-        child: ShadButton.ghost(
+        child: round
+            ? MRound(Ic.slidersHorizontal, tip: 'Filtro', fill: prio == null ? null : M.card2, color: prio == null ? null : priorityColor(prio!, bMuted))
+            : ShadButton.ghost(
           size: ShadButtonSize.sm,
           leading: Icon(Ic.slidersHorizontal, size: 14, color: prio == null ? bMuted : bText),
           onPressed: () {},
@@ -215,12 +222,6 @@ class _FilterButton extends StatelessWidget {
   }
 }
 
-Widget _menuRow(String label, bool on, Color? dot) => Row(children: [
-      if (dot != null) ...[Container(width: 7, height: 7, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)), const SizedBox(width: 10)],
-      Expanded(child: Text(label, style: const TextStyle(fontSize: 13, color: bText, fontWeight: FontWeight.w500))),
-      if (on) const Icon(Ic.check, size: 14, color: bText),
-    ]);
-
 class _SortButton extends StatelessWidget {
   const _SortButton({this.short = false});
   final bool short;
@@ -230,18 +231,19 @@ class _SortButton extends StatelessWidget {
     final s = context.watch<AppState>();
     const opts = [(SortBy.smart, 'Inteligente'), (SortBy.date, 'Fecha'), (SortBy.priority, 'Prioridad'), (SortBy.title, 'Título'), (SortBy.created, 'Creación')];
     final cur = opts.firstWhere((o) => o.$1 == s.sortBy, orElse: () => opts.first).$2;
-    return PopupMenuButton<SortBy>(
-      tooltip: 'Ordenar',
-      color: C.s3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: bLine)),
+    return KMenu<SortBy>(
+      tip: 'Ordenar',
+      title: 'Ordenar',
       onSelected: (v) => s.setSetting('sortBy', v.index),
-      itemBuilder: (_) => [for (final (by, label) in opts) PopupMenuItem(value: by, height: 36, child: _menuRow(label, s.sortBy == by, null))],
+      items: () => [for (final (by, label) in opts) MenuOpt(by, label, selected: s.sortBy == by)],
       child: IgnorePointer(
-        child: ShadButton.ghost(
+        child: short
+            ? const MRound(Ic.arrowDownUp, tip: 'Ordenar')
+            : ShadButton.ghost(
           size: ShadButtonSize.sm,
           leading: const Icon(Ic.arrowDownUp, size: 14, color: bMuted),
           onPressed: () {},
-          child: Flexible(child: Text(short ? cur : 'Orden: $cur', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: bMuted, fontWeight: FontWeight.w500))),
+          child: short ? const SizedBox.shrink() : Flexible(child: Text('Orden: $cur', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: bMuted, fontWeight: FontWeight.w500))),
         ),
       ),
     );
@@ -441,16 +443,13 @@ class _ColumnState extends State<_Column> {
               ),
               if (widget.canAdd) _Mini(Ic.plus, () => setState(() => _adding = true)),
               if (widget.onDelete != null)
-                PopupMenuButton<String>(
-                  tooltip: 'Columna',
-                  color: C.s5,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md - 2), side: const BorderSide(color: C.line)),
+                KMenu<String>(
+                  tip: 'Columna',
                   onSelected: (v) {
                     if (v == 'delete') widget.onDelete!();
                   },
-                  itemBuilder: (_) => const [PopupMenuItem(value: 'delete', height: 36, child: Text('Borrar columna', style: TextStyle(fontSize: 13)))],
-                  child: const IgnorePointer(child: _Mini(Ic.ellipsis, null)),
+                  items: () => [const MenuOpt('delete', 'Borrar columna', icon: Ic.trash2, danger: true)],
+                  child: const _Mini(Ic.ellipsis, null),
                 ),
             ]),
           ),
@@ -817,4 +816,109 @@ class _DashPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashPainter o) => false;
+}
+
+class _PhoneHeader extends StatefulWidget {
+  const _PhoneHeader({required this.sel, required this.openCount, required this.query, required this.onQuery, required this.prio, required this.onPrio, required this.onMenu, required this.extra, required this.crumb});
+  final Sel sel;
+  final int openCount;
+  final String query;
+  final ValueChanged<String> onQuery;
+  final Priority? prio;
+  final ValueChanged<Priority?> onPrio;
+  final VoidCallback? onMenu;
+  final List<Widget> extra;
+  final String crumb;
+
+  @override
+  State<_PhoneHeader> createState() => _PhoneHeaderState();
+}
+
+class _PhoneHeaderState extends State<_PhoneHeader> {
+  late bool _search = widget.query.isNotEmpty;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    final s = context.watch<AppState>();
+    final sel = w.sel;
+    final list = sel.listId == null ? null : s.lists[sel.listId];
+    final view = s.viewOf(sel);
+    final sub = [
+      if (w.crumb != 'Tareas') w.crumb,
+      w.openCount == 0 ? 'Al día' : (w.openCount == 1 ? '1 pendiente' : '${w.openCount} pendientes'),
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          height: 40,
+          child: Row(children: [
+            if (w.onMenu != null) MenuDots(onTap: w.onMenu),
+            const Spacer(),
+            ...w.extra,
+          ]),
+        ),
+        const SizedBox(height: Sp.xl),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          if (list != null && list.emoji.isNotEmpty) ...[
+            Padding(padding: const EdgeInsets.only(bottom: 22), child: Glyph(list.emoji, color: list.colorValue, size: 26)),
+            const SizedBox(width: Sp.md),
+          ],
+          Expanded(child: MTitle(s.titleOf(sel), sub: sub)),
+          const SizedBox(width: Sp.sm),
+          MRound(_search ? Ic.mClose : Ic.search, tip: _search ? 'Cerrar búsqueda' : 'Buscar', fill: _search ? M.card2 : null, onTap: () {
+            setState(() => _search = !_search);
+            if (!_search) w.onQuery('');
+          }),
+          const SizedBox(width: 6),
+          _FilterButton(prio: w.prio, onPrio: w.onPrio, round: true),
+          const SizedBox(width: 6),
+          const _SortButton(short: true),
+        ]),
+        AnimatedSize(
+          duration: MMo.enter,
+          curve: MMo.ease,
+          alignment: Alignment.topCenter,
+          child: !_search
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(top: Sp.md),
+                  child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(22)),
+                    child: Row(children: [
+                      const Icon(Ic.search, size: 18, color: C.faint),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          initialValue: w.query,
+                          autofocus: w.query.isEmpty,
+                          onChanged: w.onQuery,
+                          style: const TextStyle(fontSize: 15, color: C.text),
+                          decoration: const InputDecoration(isCollapsed: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, hintText: 'Buscar en la lista', hintStyle: TextStyle(fontSize: 15, color: C.faint)),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+        ),
+        const SizedBox(height: Sp.md),
+        Row(children: [
+          Expanded(
+            child: SegTabs<String>(
+              items: const [('list', 'Lista', null), ('kanban', 'Tablero', null), ('timeline', 'Cronograma', null)],
+              value: view == 'kanban' || view == 'timeline' ? view : 'list',
+              onChanged: (v) => s.setView(sel, v),
+            ),
+          ),
+          if (list != null) ...[
+            const SizedBox(width: 6),
+            MRound(Ic.plus, tip: 'Nueva sección', size: 44, onTap: () => addSectionDialog(context, list)),
+          ],
+        ]),
+      ]),
+    );
+  }
 }
