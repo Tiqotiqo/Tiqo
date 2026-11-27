@@ -1,6 +1,20 @@
+import 'dart:typed_data';
+
 bool get netSupported => false;
 
-Future<(int, String)> postJson(String url, Map<String, String> headers, String body) async =>
+class NetCancel {
+  bool _cancelled = false;
+  bool get cancelled => _cancelled;
+  void cancel() => _cancelled = true;
+}
+
+String netError(Object e) => '$e';
+
+Future<(int, String)> postJson(String url, Map<String, String> headers, String body, {NetCancel? cancel}) async =>
+    (0, 'El chat de IA todavía no funciona en la versión web.');
+
+Future<(int, String)> postStream(String url, Map<String, String> headers, String body, void Function(String line) onLine,
+        {NetCancel? cancel}) async =>
     (0, 'El chat de IA todavía no funciona en la versión web.');
 
 Future<(int, String)> getText(String url, {Map<String, String> headers = const {}}) async => (0, 'No disponible en la versión web.');
@@ -11,3 +25,6 @@ class McpHost {
   static Future<String?> start(int port, Future<Map<String, dynamic>> Function(Map<String, dynamic>) handle) async => 'No disponible en web';
   static Future<void> stop() async {}
 }
+
+Future<(int, Uint8List?)> davRequest(String method, String url, {String user = '', String pass = '', Uint8List? body, Map<String, String> headers = const {}}) async =>
+    (0, null);
