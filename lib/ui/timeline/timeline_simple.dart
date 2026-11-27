@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/icons.dart';
 import '../../app/theme.dart';
+import '../kit.dart' show IconBtn;
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
@@ -80,22 +81,12 @@ class _TimelineSimpleState extends State<TimelineSimple> {
           child: Row(children: [
             const SizedBox(width: 12),
             Expanded(child: Text('${rows.length} tareas', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: tq.muted, fontSize: 12))),
-            IconButton(tooltip: 'Alejar', iconSize: 16, visualDensity: VisualDensity.compact, onPressed: _dw > 16 ? () => setState(() => _dw = (_dw * .75).clamp(16, 120)) : null, icon: const Icon(Ic.minus)),
-            IconButton(tooltip: 'Acercar', iconSize: 16, visualDensity: VisualDensity.compact, onPressed: _dw < 120 ? () => setState(() => _dw = (_dw / .75).clamp(16, 120)) : null, icon: const Icon(Ic.plus)),
-            IconButton(
-              tooltip: 'Vista detallada (fases, dependencias, conflictos)',
-              iconSize: 16,
-              visualDensity: VisualDensity.compact,
-              onPressed: () => AppState.instance.setSetting('timelineStyle', 'full'),
-              icon: const Icon(Ic.layers),
-            ),
-            IconButton(
-              tooltip: 'Hoy',
-              iconSize: 16,
-              visualDensity: VisualDensity.compact,
-              onPressed: () => !_h.hasClients ? null : _h.animateTo((xOf(today) - 3 * _dw).clamp(0, _h.position.maxScrollExtent), duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic),
-              icon: const Icon(Ic.calendar),
-            ),
+            IconBtn(Ic.minus, tip: 'Alejar', size: 30, iconSize: 15, onTap: _dw > 16 ? () => setState(() => _dw = (_dw * .75).clamp(16, 120)) : null),
+            IconBtn(Ic.plus, tip: 'Acercar', size: 30, iconSize: 15, onTap: _dw < 120 ? () => setState(() => _dw = (_dw / .75).clamp(16, 120)) : null),
+            IconBtn(Ic.layers, tip: 'Vista detallada (fases, dependencias, conflictos)', size: 30, iconSize: 15, onTap: () => AppState.instance.setSetting('timelineStyle', 'full')),
+            IconBtn(Ic.calendar, tip: 'Hoy', size: 30, iconSize: 15, onTap: () {
+              if (_h.hasClients) _h.animateTo((xOf(today) - 3 * _dw).clamp(0, _h.position.maxScrollExtent), duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
+            }),
           ]),
         ),
         Expanded(
