@@ -1,5 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 
 import '../../app/nav.dart';
 import '../../app/theme.dart';
@@ -54,12 +56,8 @@ class MetaPill extends StatelessWidget {
     final c = color ?? tq.muted;
     return Container(
       height: 20,
-      padding: const EdgeInsets.symmetric(horizontal: 7),
-      decoration: BoxDecoration(
-        color: bg ?? C.hover,
-        borderRadius: BorderRadius.circular(R.xs),
-        border: Border.all(color: C.line),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: bg == null ? 0 : 7),
+      decoration: bg == null ? null : BoxDecoration(color: bg, borderRadius: BorderRadius.circular(R.xs)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[Icon(icon, size: 12, color: c), const SizedBox(width: 4)],
         Text(text, style: TextStyle(fontSize: 11.5, height: 1, fontWeight: FontWeight.w500, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
@@ -68,6 +66,27 @@ class MetaPill extends StatelessWidget {
   }
 }
 
+List<Task> subtasksFast(String id) {
+  final s = AppState.instance;
+  if (SchedulerBinding.instance.schedulerPhase != SchedulerPhase.persistentCallbacks) return s.subtasksOf(id);
+  var idx = _subIdx;
+  if (idx == null) {
+    idx = <String, List<Task>>{};
+    for (final t in s.tasks.values) {
+      final p = t.parentId;
+      if (p != null && t.deletedAt == null) (idx[p] ??= []).add(t);
+    }
+    for (final l in idx.values) {
+      l.sort((a, b) => a.order.compareTo(b.order));
+    }
+    _subIdx = idx;
+    SchedulerBinding.instance.addPostFrameCallback((_) => _subIdx = null);
+  }
+  return idx[id] ?? const [];
+}
+
+Map<String, List<Task>>? _subIdx;
+
 String? leftLabel(Task t, DateTime now) {
   if (t.due == null || !t.isOpen) return null;
   final target = t.hasTime ? t.due! : DateTime(t.due!.year, t.due!.month, t.due!.day, 23, 59);
@@ -75,7 +94,7 @@ String? leftLabel(Task t, DateTime now) {
   if (d.isNegative) return null;
   if (d.inMinutes < 60) return 'en ${max(1, d.inMinutes)} min';
   if (d.inHours < 24) return 'en ${d.inHours} h';
-  final days = dateOnly(t.due!).difference(dateOnly(now)).inDays;
+  final days = calDays(now, t.due!);
   if (days > 30) return null;
   return 'en $days d';
 }
@@ -107,7 +126,7 @@ List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool 
       if (day.isNotEmpty && t.hasTime) const SizedBox(width: 5),
       if (t.hasTime)
         Text(fmtTime(t.due!),
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: hot && t.isOpen ? C.red : C.muted, fontFeatures: const [FontFeature.tabularFigures()])),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: !t.isOpen ? C.muted : (t.isOverdue(now) ? C.red : (hot ? C.amber : C.muted)), fontFeatures: const [FontFeature.tabularFigures()])),
       if (showDate && todayLabel && day.isEmpty && !t.hasTime) const Text('Hoy', style: TextStyle(fontSize: 12, color: C.amber, fontWeight: FontWeight.w500)),
     ]));
   }
@@ -115,7 +134,7 @@ List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool 
   if (left != null && !(t.due != null && dateOnly(t.due!) == dateOnly(now) && !t.hasTime)) out.add(MetaPill(text: left));
   if (t.duration != null) out.add(MetaPill(icon: Ic.clock, text: t.duration! >= 60 ? '${t.duration! ~/ 60} h${t.duration! % 60 > 0 ? ' ${t.duration! % 60}' : ''}' : '${t.duration} min'));
   if (s.isBlocked(t)) out.add(MetaPill(icon: Ic.lock, text: 'Bloqueada'));
-  final subs = s.subtasksOf(t.id);
+  final subs = subtasksFast(t.id);
   if (t.checklist.isNotEmpty) {
     out.add(MetaPill(icon: Ic.listChecks, text: '${t.checklist.where((c) => c.done).length}/${t.checklist.length}'));
   }
@@ -129,7 +148,7 @@ List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool 
     out.add(MetaPill(icon: Ic.calendarPlus, text: '${t.start!.day}/${t.start!.month} - ${t.due!.day}/${t.due!.month}'));
   }
   final list = s.listOf(t);
-  if (showList && list != null) out.add(_ListPill(icon: list.emoji.isEmpty ? Ic.list : glyphs[glyphKey(list.emoji)]!, name: list.name, color: list.colorValue));
+  if (showList && list != null) out.add(_ListPill(icon: list.emoji.isEmpty ? Ic.list : glyphIcon(glyphKey(list.emoji)) ?? Ic.list, name: list.name, color: list.colorValue));
   for (final tag in t.tags.take(3)) {
     out.add(TagPill(tag));
   }
@@ -162,6 +181,8 @@ class TaskTile extends StatefulWidget {
   State<TaskTile> createState() => _TaskTileState();
 }
 
+bool _lastTouch = false;
+
 class _TaskTileState extends State<TaskTile> {
   bool _pending = false;
   bool _expanded = true;
@@ -193,22 +214,19 @@ class _TaskTileState extends State<TaskTile> {
 
   void _check() {
     final s = AppState.instance;
-    if (t.inTrash) return;
+    if (t.inTrash || _pending) return;
     if (t.status != TaskStatus.open) {
       s.toggle(t);
       return;
     }
+    final task = t;
     setState(() => _pending = true);
     Future.delayed(Duration(milliseconds: s.reduceMotion ? 0 : 480), () {
-      if (!mounted) {
-        s.complete(t);
-        return;
-      }
+      s.complete(task);
+      if (!mounted) return;
       setState(() => _pending = false);
-      s.complete(t);
-      if (context.mounted) {
-        toast(context, t.recurrence != null && t.due != null ? 'Hecha. Siguiente: ${fmtDue(t, DateTime.now())}' : 'Tarea completada', undo: true);
-      }
+      final next = task.isOpen && task.recurrence != null && task.due != null;
+      if (context.mounted) toast(context, next ? 'Hecha. Siguiente: ${fmtDue(task, DateTime.now())}' : 'Tarea completada', undo: true);
     });
   }
 
@@ -219,14 +237,23 @@ class _TaskTileState extends State<TaskTile> {
     final nav = Nav.instance;
     final done = t.status != TaskStatus.open || _pending;
     final ring = t.priority == Priority.none ? C.dim : priorityColor(t.priority, tq.muted);
-    final subs = s.subtasksOf(t.id);
+    final subs = subtasksFast(t.id);
     final selected = nav.selected.contains(t.id);
     final isOpenInPanel = nav.wide && nav.openTask == t.id;
     final progress = t.isOpen &&
         (t.started || t.focusMinutes > 0 || subs.any((x) => x.isDone) || t.checklist.any((c) => c.done));
     final meta = taskMeta(context, t, showList: widget.showList, showDate: widget.showDate, todayLabel: widget.todayLabel);
+    final phone = !nav.wide;
 
-    final body = RepaintBoundary(key: _dustKey, child: MouseRegion(
+    final body = RepaintBoundary(key: _dustKey, child: Listener(
+      onPointerDown: (e) {
+        final touch = e.kind == PointerDeviceKind.touch;
+        if (touch != _lastTouch) {
+          _lastTouch = touch;
+          setState(() {});
+        }
+      },
+      child: MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: AnimatedContainer(
@@ -256,7 +283,7 @@ class _TaskTileState extends State<TaskTile> {
             },
             onSecondaryTapUp: (d) => showTaskMenu(context, t, d.globalPosition),
             child: Padding(
-              padding: EdgeInsets.fromLTRB(4, widget.dense ? 1 : 3, 10, widget.dense ? 1 : 3),
+              padding: EdgeInsets.fromLTRB(phone ? 8 : 4, widget.dense ? 1 : (phone ? 5 : 3), phone ? 14 : 10, widget.dense ? 1 : (phone ? 5 : 3)),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (nav.selecting)
                   SizedBox(
@@ -280,7 +307,7 @@ class _TaskTileState extends State<TaskTile> {
                 else if (t.isNote)
                   SizedBox(width: 34, height: 34, child: Center(child: Icon(Ic.stickyNote, size: 16, color: tq.muted)))
                 else
-                  CheckBurst(checked: done, wontDo: t.status == TaskStatus.wontDo, color: ring, half: progress, onTap: _check, size: 16, square: false),
+                  CheckBurst(checked: done, wontDo: t.status == TaskStatus.wontDo, color: ring, half: progress, onTap: _check, size: phone ? 18 : 16, square: false),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -289,7 +316,7 @@ class _TaskTileState extends State<TaskTile> {
                         duration: Mo.base,
                         style: TextStyle(
                           fontFamily: appFont,
-                          fontSize: 14,
+                          fontSize: phone ? 15.5 : 14,
                           height: 1.3,
                           fontWeight: FontWeight.w500,
                           letterSpacing: -.1,
@@ -333,7 +360,7 @@ class _TaskTileState extends State<TaskTile> {
           ),
         ),
       ),
-    ));
+    )));
 
     Future<void> trash() async {
       final messenger = ScaffoldMessenger.of(context);
@@ -344,7 +371,7 @@ class _TaskTileState extends State<TaskTile> {
 
     Widget tile = t.inTrash
         ? body
-        : Nav.instance.wide
+        : Nav.instance.wide && !_lastTouch
             ? _HoverActions(
                 inset: widget.card ? 8 : 2,
                 actions: [
