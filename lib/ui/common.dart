@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -66,6 +68,35 @@ String fmtDay(DateTime d, DateTime now) {
   return toBeginningOfSentenceCase(DateFormat('EEEE d MMM', 'es').format(d));
 }
 
+final _pendingSaves = <String, (Timer, VoidCallback)>{};
+
+void saveSoon(String key, VoidCallback save) {
+  _pendingSaves.remove(key)?.$1.cancel();
+  _pendingSaves[key] = (Timer(const Duration(milliseconds: 350), () {
+    _pendingSaves.remove(key);
+    save();
+  }), save);
+}
+
+void flushSaves([String? prefix]) {
+  for (final k in [..._pendingSaves.keys]) {
+    if (prefix != null && !k.startsWith(prefix)) continue;
+    final e = _pendingSaves.remove(k)!;
+    e.$1.cancel();
+    e.$2();
+  }
+}
+
+final _b64Cache = <String, Uint8List>{};
+
+Uint8List b64Bytes(String b64) {
+  final key = '${b64.length}:${b64.hashCode}';
+  final hit = _b64Cache.remove(key);
+  if (hit != null) return _b64Cache[key] = hit;
+  if (_b64Cache.length > 48) _b64Cache.remove(_b64Cache.keys.first);
+  return _b64Cache[key] = base64Decode(b64);
+}
+
 void haptic([bool strong = false]) {
   if (strong) {
     HapticFeedback.mediumImpact();
@@ -74,8 +105,9 @@ void haptic([bool strong = false]) {
   }
 }
 
-void toast(BuildContext context, String text, {bool undo = false}) {
-  if (IslandBus.instance.attached) {
+void toast(BuildContext context, String text, {bool undo = false, VoidCallback? onUndo}) {
+  undo = undo || onUndo != null;
+  if (IslandBus.instance.attached && onUndo == null) {
     IslandBus.instance.flash(text, undo: undo, icon: undo ? IcF.rotateCcw : null);
     return;
   }
@@ -88,15 +120,16 @@ void toast(BuildContext context, String text, {bool undo = false}) {
   _Toast.current?.dismiss();
   late OverlayEntry e;
   final key = GlobalKey<_ToastState>();
-  e = OverlayEntry(builder: (_) => _Toast(key: key, text: text, undo: undo, onGone: () => e.remove()));
+  e = OverlayEntry(builder: (_) => _Toast(key: key, text: text, undo: undo, onUndo: onUndo, onGone: () => e.remove()));
   overlay.insert(e);
   _Toast.current = key;
 }
 
 class _Toast extends StatefulWidget {
-  const _Toast({super.key, required this.text, required this.undo, required this.onGone});
+  const _Toast({super.key, required this.text, required this.undo, required this.onGone, this.onUndo});
   final String text;
   final bool undo;
+  final VoidCallback? onUndo;
   final VoidCallback onGone;
 
   static GlobalKey<_ToastState>? current;
@@ -184,7 +217,12 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
                           const SizedBox(width: Sp.md),
                           Hover(
                             onTap: () {
-                              AppState.instance.undo();
+                              final f = widget.onUndo;
+                              if (f != null) {
+                                f();
+                              } else {
+                                AppState.instance.undo();
+                              }
                               close();
                             },
                             r: 999,
@@ -461,13 +499,17 @@ class Pressable extends StatefulWidget {
 class _PressableState extends State<Pressable> {
   bool _down = false;
 
+  void _set(bool v) {
+    if (mounted && _down != v) setState(() => _down = v);
+  }
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => setState(() => _down = true),
-      onTapUp: (_) => setState(() => _down = false),
-      onTapCancel: () => setState(() => _down = false),
+      onTapDown: widget.onTap == null ? null : (_) => _set(true),
+      onTapUp: widget.onTap == null ? null : (_) => _set(false),
+      onTapCancel: widget.onTap == null ? null : () => _set(false),
       onTap: widget.onTap,
       onLongPress: widget.onLongPress,
       child: AnimatedOpacity(
@@ -490,14 +532,18 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final big = MediaQuery.sizeOf(context).width >= 900;
-    return Center(
+    return LayoutBuilder(builder: (context, box) {
+      final room = box.maxHeight.isFinite ? box.maxHeight - Sp.x2 * 2 - (subtitle != null ? 70 : 40) - (action != null ? 56 : 0) : double.infinity;
+      final art = min(big ? 300.0 : 180.0, max(72.0, room));
+      final pad = box.maxHeight.isFinite && box.maxHeight < 320 ? Sp.md : Sp.x2;
+      return Center(
       child: Entrance(
         child: Padding(
-          padding: const EdgeInsets.all(Sp.x2),
+          padding: EdgeInsets.all(pad),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: big ? 400 : 320),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              EmptyArt(icon: icon, size: big ? 300 : 180),
+              EmptyArt(icon: icon, size: art),
               Text(title, style: TextStyle(fontSize: big ? Fs.xl : Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3), textAlign: TextAlign.center),
               if (subtitle != null) ...[
                 const SizedBox(height: Sp.xs + 2),
@@ -509,6 +555,7 @@ class EmptyState extends StatelessWidget {
         ),
       ),
     );
+    });
   }
 }
 
@@ -538,9 +585,8 @@ class SectionHeader extends StatelessWidget {
         Expanded(
           child: Row(children: [
             Flexible(
-              child: Text(title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              child: FitText(title,
+                  minScale: .85,
                   style: TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.xs, color: color ?? C.faint, letterSpacing: .1)),
             ),
             if (count != null) ...[
