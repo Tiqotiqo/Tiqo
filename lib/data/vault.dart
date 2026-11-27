@@ -3,12 +3,16 @@ import 'dart:convert';
 import '../app/tokens.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
+
+import 'sync_clock.dart';
 import 'package:uuid/uuid.dart';
+
+import 'models.dart' show calDays;
 
 const _uuid = Uuid();
 
 class Note {
-  Note({required this.id, this.title = '', this.body = '', this.folder = '', DateTime? created, DateTime? updated, this.pinned = false, this.cover = 0})
+  Note({required this.id, this.title = '', this.body = '', this.folder = '', DateTime? created, DateTime? updated, this.pinned = false, this.cover = 0, this.remindAt})
       : created = created ?? DateTime.now(),
         updated = updated ?? DateTime.now();
   final String id;
@@ -19,6 +23,8 @@ class Note {
   DateTime updated;
   bool pinned;
   int cover;
+
+  DateTime? remindAt;
 
   static final linkRe = RegExp(r'\[\[([^\]\|]+)(\|[^\]]*)?\]\]');
   static final tagRe = RegExp(r'(?<![\w#])#([\p{L}\d_/-]+)', unicode: true);
@@ -36,6 +42,7 @@ class Note {
         'updated': updated.toIso8601String(),
         'pinned': pinned,
         'cover': cover,
+        if (remindAt != null) 'remindAt': remindAt!.toIso8601String(),
       };
 
   factory Note.fromJson(Map m) => Note(
@@ -47,6 +54,7 @@ class Note {
         updated: DateTime.tryParse(m['updated'] ?? ''),
         pinned: m['pinned'] ?? false,
         cover: m['cover'] ?? 0,
+        remindAt: m['remindAt'] is String ? DateTime.tryParse(m['remindAt']) : null,
       );
 }
 
@@ -65,7 +73,7 @@ class Topic {
 
   bool dueForReview(DateTime now) {
     if (status == 0 || last == null) return false;
-    return now.difference(last!).inDays >= reviewDays[status.clamp(0, 3)];
+    return calDays(last!, now) >= reviewDays[status.clamp(0, 3)];
   }
 
   Map<String, dynamic> toJson() =>
@@ -215,8 +223,8 @@ class Subject {
       for (var i = 0; i < 8; i++) {
         final d = DateTime(now.year, now.month, now.day + i);
         if (d.weekday != sl.day) continue;
-        final at = d.add(Duration(minutes: sl.start));
-        if (d.add(Duration(minutes: sl.end)).isBefore(now)) continue;
+        final at = DateTime(d.year, d.month, d.day, 0, sl.start);
+        if (DateTime(d.year, d.month, d.day, 0, sl.end).isBefore(now)) continue;
         if (best == null || at.isBefore(best.$1)) best = (at, sl);
         break;
       }
@@ -361,31 +369,62 @@ class Vault extends ChangeNotifier {
 
   Future<void> load() async {
     if (_ready) return;
-    _notes = await Hive.openBox<String>('notes');
-    _subjects = await Hive.openBox<String>('subjects');
-    _sketches = await Hive.openBox<String>('sketches');
-    _boards = await Hive.openBox<String>('boards');
-    _misc = await Hive.openBox<String>('vaultMisc');
-    for (final v in _notes.values) {
-      final n = Note.fromJson(jsonDecode(v));
-      notes[n.id] = n;
+    _notes = await _open('notes');
+    _subjects = await _open('subjects');
+    _sketches = await _open('sketches');
+    _boards = await _open('boards');
+    _misc = await _open('vaultMisc');
+    void read<T>(Box<String> box, Map<String, T> into, T Function(Map) f, String Function(T) id) {
+      for (final v in box.values) {
+        try {
+          final x = f(jsonDecode(v) as Map);
+          into[id(x)] = x;
+        } catch (_) {}
+      }
     }
-    for (final v in _subjects.values) {
-      final s = Subject.fromJson(jsonDecode(v));
-      subjects[s.id] = s;
+
+    List<T> list<T>(String key, T Function(dynamic) f) {
+      try {
+        return [
+          for (final e in (jsonDecode(_misc.get(key) ?? '[]') as List))
+            if (_ok(() => f(e)) case final T x) x,
+        ];
+      } catch (_) {
+        return [];
+      }
     }
-    for (final v in _sketches.values) {
-      final s = Sketch.fromJson(jsonDecode(v));
-      sketches[s.id] = s;
+
+    read(_notes, notes, Note.fromJson, (n) => n.id);
+    read(_subjects, subjects, Subject.fromJson, (s) => s.id);
+    read(_sketches, sketches, Sketch.fromJson, (s) => s.id);
+    read(_boards, boards, Board.fromJson, (b) => b.id);
+    recentFiles = list('recent', (e) => Map<String, dynamic>.from(e as Map));
+    chat = list('chat', (e) => ChatMsg.fromJson(e as Map));
+    if (_misc.get('seeded') == null) {
+      if (notes.isEmpty) _seed();
+      _misc.put('seeded', 'true');
     }
-    for (final v in _boards.values) {
-      final b = Board.fromJson(jsonDecode(v));
-      boards[b.id] = b;
-    }
-    recentFiles = [for (final e in (jsonDecode(_misc.get('recent') ?? '[]') as List)) Map<String, dynamic>.from(e)];
-    chat = [for (final e in (jsonDecode(_misc.get('chat') ?? '[]') as List)) ChatMsg.fromJson(e)];
-    if (notes.isEmpty) _seed();
     _ready = true;
+  }
+
+  void reloadFromDisk() {
+    if (!_ready) return;
+    void read<T>(Box<String> box, Map<String, T> into, T Function(Map) f, String Function(T) id) {
+      into.clear();
+      for (final v in box.values) {
+        try {
+          final x = f(jsonDecode(v) as Map);
+          into[id(x)] = x;
+        } catch (_) {}
+      }
+    }
+
+    read(_notes, notes, Note.fromJson, (n) => n.id);
+    read(_subjects, subjects, Subject.fromJson, (s) => s.id);
+    read(_sketches, sketches, Sketch.fromJson, (s) => s.id);
+    read(_boards, boards, Board.fromJson, (b) => b.id);
+    _homeCards = null;
+    notifyListeners();
   }
 
   void _seed() {
@@ -413,7 +452,72 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     return n;
   }
 
-  void _saveNote(Note n) => _notes.put(n.id, jsonEncode(n.toJson()));
+  void _saveNote(Note n) => _put(_notes, n.id, n.toJson());
+
+  Future<void> flushDisk() async {
+    for (final b in [_notes, _subjects, _sketches, _boards, _misc]) {
+      if (b.isOpen) await b.flush();
+    }
+  }
+
+  void _put(Box<String> box, String id, Object json) {
+    final String raw;
+    try {
+      raw = jsonEncode(json);
+    } catch (e) {
+      debugPrint('Tiqo: no se pudo codificar $id: $e');
+      return;
+    }
+    box.put(id, raw).catchError((Object e) => debugPrint('Tiqo: no se pudo guardar $id: $e'));
+    SyncClock.put(box.name, id);
+  }
+
+  void _del(Box<String> box, String id) {
+    box.delete(id).catchError((Object e) => debugPrint('Tiqo: no se pudo borrar $id: $e'));
+    SyncClock.del(box.name, id);
+  }
+
+  void _mput(String k, String v) {
+    _misc.put(k, v);
+    SyncClock.put('vaultmisc', k);
+  }
+
+  void _mdel(String k) {
+    _misc.delete(k);
+    SyncClock.del('vaultmisc', k);
+  }
+
+  List _miscList(String key) {
+    try {
+      final v = jsonDecode(_misc.get(key) ?? '[]');
+      return v is List ? v : const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  void restoreNote(Note n) {
+    notes[n.id] = n;
+    _saveNote(n);
+    notifyListeners();
+  }
+
+  void restoreSubject(Subject s) {
+    subjects[s.id] = s;
+    saveSubject(s);
+  }
+
+  void restoreSketch(Sketch s) {
+    sketches[s.id] = s;
+    _put(_sketches, s.id, s.toJson());
+    notifyListeners();
+  }
+
+  void restoreBoard(Board b) {
+    boards[b.id] = b;
+    _put(_boards, b.id, b.toJson());
+    notifyListeners();
+  }
 
   void updateNote(Note n, void Function(Note) f) {
     f(n);
@@ -422,9 +526,15 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     notifyListeners();
   }
 
+  void setNoteReminder(Note n, DateTime? at) {
+    n.remindAt = at;
+    _saveNote(n);
+    notifyListeners();
+  }
+
   void deleteNote(Note n) {
     notes.remove(n.id);
-    _notes.delete(n.id);
+    _del(_notes, n.id);
     notifyListeners();
   }
 
@@ -455,9 +565,9 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
 
   List<String> get folders => {...noteFolders, for (final n in notes.values) n.folder}.where((f) => f.isNotEmpty).toList()..sort();
 
-  List<String> get noteFolders => [for (final e in (jsonDecode(_misc.get('noteFolders') ?? '[]') as List)) e as String];
+  List<String> get noteFolders => [for (final e in _miscList('noteFolders')) if (e is String) e];
 
-  void _saveNoteFolders(Iterable<String> l) => _misc.put('noteFolders', jsonEncode(l.toSet().toList()));
+  void _saveNoteFolders(Iterable<String> l) => _mput('noteFolders', jsonEncode(l.toSet().toList()));
 
   void addNoteFolder(String path) {
     final p = path.split('/').map((x) => x.trim()).where((x) => x.isNotEmpty).join('/');
@@ -501,13 +611,13 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
   }
 
   void saveSubject(Subject s) {
-    _subjects.put(s.id, jsonEncode(s.toJson()));
+    _put(_subjects, s.id, s.toJson());
     notifyListeners();
   }
 
   void deleteSubject(Subject s) {
     subjects.remove(s.id);
-    _subjects.delete(s.id);
+    _del(_subjects, s.id);
     notifyListeners();
   }
 
@@ -522,7 +632,7 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
 
   void saveSketch(Sketch s, {bool notify = true}) {
     s.updated = DateTime.now();
-    _sketches.put(s.id, jsonEncode(s.toJson()));
+    _put(_sketches, s.id, s.toJson());
     if (notify) notifyListeners();
   }
 
@@ -534,12 +644,12 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
   }
 
   List<String> get sketchFolders {
-    final extra = [for (final e in (jsonDecode(_misc.get('sketchFolders') ?? '[]') as List)) e as String];
+    final extra = [for (final e in _miscList('sketchFolders')) if (e is String) e];
     return {...extra, for (final s in sketches.values) if (s.folder.isNotEmpty) s.folder}.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
   }
 
   void setSketchFolders(List<String> f) {
-    _misc.put('sketchFolders', jsonEncode(f));
+    _mput('sketchFolders', jsonEncode(f));
     notifyListeners();
   }
 
@@ -552,19 +662,19 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
 
   void saveBoard(Board b, {bool notify = true}) {
     b.updated = DateTime.now();
-    _boards.put(b.id, jsonEncode(b.toJson()));
+    _put(_boards, b.id, b.toJson());
     if (notify) notifyListeners();
   }
 
   void deleteBoard(Board b) {
     boards.remove(b.id);
-    _boards.delete(b.id);
+    _del(_boards, b.id);
     notifyListeners();
   }
 
   void deleteSketch(Sketch s) {
     sketches.remove(s.id);
-    _sketches.delete(s.id);
+    _del(_sketches, s.id);
     notifyListeners();
   }
 
@@ -590,23 +700,30 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
 
   String? blob(String k) => _misc.get('blob:$k');
   void setBlob(String k, String? v) {
-    v == null ? _misc.delete('blob:$k') : _misc.put('blob:$k', v);
+    v == null ? _mdel('blob:$k') : _mput('blob:$k', v);
     notifyListeners();
   }
 
-  List<Map<String, dynamic>> get homeCards => [for (final e in (jsonDecode(_misc.get('homeCards') ?? '[]') as List)) Map<String, dynamic>.from(e)];
+  List<Map<String, dynamic>> get homeCards {
+    final c = _homeCards ??= [for (final e in _miscList('homeCards')) if (e is Map) Map<String, dynamic>.from(e)];
+    return [for (final m in c) Map<String, dynamic>.from(m)];
+  }
+
+  List<Map<String, dynamic>>? _homeCards;
+
   void saveHomeCards(List<Map<String, dynamic>> cards) {
-    _misc.put('homeCards', jsonEncode(cards));
+    _homeCards = null;
+    _mput('homeCards', jsonEncode(cards));
     notifyListeners();
   }
 
   List<Map<String, dynamic>>? get homeLinks {
     final raw = _misc.get('homeLinks');
-    return raw == null ? null : [for (final e in (jsonDecode(raw) as List)) Map<String, dynamic>.from(e)];
+    return raw == null ? null : [for (final e in _miscList('homeLinks')) if (e is Map) Map<String, dynamic>.from(e)];
   }
 
   void saveHomeLinks(List<Map<String, dynamic>> links) {
-    _misc.put('homeLinks', jsonEncode(links));
+    _mput('homeLinks', jsonEncode(links));
     notifyListeners();
   }
 
@@ -622,37 +739,39 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
 
   int importMap(Map j) {
     var n = 0;
-    for (final e in (j['notes'] as List? ?? const [])) {
-      final x = Note.fromJson(Map<String, dynamic>.from(e as Map));
+    void each<T>(String key, T Function(Map<String, dynamic>) f, void Function(T) put) {
+      for (final e in (j[key] is List ? j[key] as List : const [])) {
+        try {
+          put(f(Map<String, dynamic>.from(e as Map)));
+          n++;
+        } catch (_) {}
+      }
+    }
+
+    each('notes', Note.fromJson, (Note x) {
       notes[x.id] = x;
       _saveNote(x);
-      n++;
-    }
-    for (final e in (j['subjects'] as List? ?? const [])) {
-      final x = Subject.fromJson(Map<String, dynamic>.from(e as Map));
+    });
+    each('subjects', Subject.fromJson, (Subject x) {
       subjects[x.id] = x;
-      _subjects.put(x.id, jsonEncode(x.toJson()));
-      n++;
-    }
-    for (final e in (j['sketches'] as List? ?? const [])) {
-      final x = Sketch.fromJson(Map<String, dynamic>.from(e as Map));
+      _put(_subjects, x.id, x.toJson());
+    });
+    each('sketches', Sketch.fromJson, (Sketch x) {
       sketches[x.id] = x;
-      _sketches.put(x.id, jsonEncode(x.toJson()));
-      n++;
-    }
-    for (final e in (j['boards'] as List? ?? const [])) {
-      final x = Board.fromJson(Map<String, dynamic>.from(e as Map));
+      _put(_sketches, x.id, x.toJson());
+    });
+    each('boards', Board.fromJson, (Board x) {
       boards[x.id] = x;
-      _boards.put(x.id, jsonEncode(x.toJson()));
-      n++;
-    }
+      _put(_boards, x.id, x.toJson());
+    });
     final misc = j['misc'];
     if (misc is Map) {
       for (final e in misc.entries) {
-        if (e.value is String) _misc.put(e.key as String, e.value as String);
+        if (e.key is String && e.value is String) _mput(e.key as String, e.value as String);
       }
-      recentFiles = [for (final e in (jsonDecode(_misc.get('recent') ?? '[]') as List)) Map<String, dynamic>.from(e)];
-      chat = [for (final e in (jsonDecode(_misc.get('chat') ?? '[]') as List)) ChatMsg.fromJson(e)];
+      _homeCards = null;
+      recentFiles = [for (final e in _miscList('recent')) if (e is Map) Map<String, dynamic>.from(e)];
+      chat = [for (final e in _miscList('chat')) if (_ok(() => ChatMsg.fromJson(e as Map)) case final ChatMsg m) m];
     }
     notifyListeners();
     return n;
@@ -666,5 +785,27 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
   void clearChat() {
     chat.clear();
     saveChat();
+  }
+}
+
+Future<Box<String>> _open(String name) async {
+  Object? last;
+  for (var i = 0; i < 4; i++) {
+    try {
+      return await Hive.openBox<String>(name, crashRecovery: true);
+    } catch (e) {
+      last = e;
+      debugPrint('Tiqo: no se pudo abrir la caja $name (intento ${i + 1}): $e');
+      await Future<void>.delayed(Duration(milliseconds: 250 * (i + 1)));
+    }
+  }
+  throw last!;
+}
+
+T? _ok<T>(T Function() f) {
+  try {
+    return f();
+  } catch (_) {
+    return null;
   }
 }
