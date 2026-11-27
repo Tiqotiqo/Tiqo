@@ -1,8 +1,11 @@
+import '../mobile/m_kit.dart' show MenuDots, MTitle, M;
+import '../mobile/m_sheet.dart' show mSheets, showMSheet, showMActions, MAction;
 import 'dart:async';
 import 'dart:math';
 import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:figma_squircle/figma_squircle.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +15,7 @@ import '../data/app_state.dart';
 import '../app/icons.dart';
 import '../app/native/win_native.dart' show isWindowsDesktop;
 import 'common.dart';
+import 'glyph.dart';
 import '../app/native/drag_zone.dart';
 
 export '../app/tokens.dart';
@@ -28,6 +32,11 @@ const kText2 = C.text2;
 const kMuted = C.muted;
 const kFaint = C.faint;
 const kGreen = C.green;
+
+bool touchUI(BuildContext context) {
+  if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)) return true;
+  return MediaQuery.sizeOf(context).width < 600;
+}
 
 SmoothBorderRadius sq(double r) => SmoothBorderRadius(cornerRadius: r, cornerSmoothing: .7);
 
@@ -197,6 +206,10 @@ class _HoverState extends State<Hover> {
   bool _down = false;
   bool _focus = false;
 
+  void _set(VoidCallback f) {
+    if (mounted) setState(f);
+  }
+
   @override
   Widget build(BuildContext context) {
     final base = widget.color ?? Colors.transparent;
@@ -206,8 +219,8 @@ class _HoverState extends State<Hover> {
     return FocusableActionDetector(
       enabled: tap != null,
       mouseCursor: tap == null ? MouseCursor.defer : widget.cursor,
-      onShowHoverHighlight: (v) => setState(() => _h = v),
-      onShowFocusHighlight: (v) => setState(() => _focus = v),
+      onShowHoverHighlight: (v) => _set(() => _h = v),
+      onShowFocusHighlight: (v) => _set(() => _focus = v),
       actions: {
         ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
           tap?.call();
@@ -216,9 +229,9 @@ class _HoverState extends State<Hover> {
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: tap == null ? null : (_) => setState(() => _down = true),
-        onTapUp: (_) => setState(() => _down = false),
-        onTapCancel: () => setState(() => _down = false),
+        onTapDown: tap == null ? null : (_) => _set(() => _down = true),
+        onTapUp: tap == null ? null : (_) => _set(() => _down = false),
+        onTapCancel: tap == null ? null : () => _set(() => _down = false),
         onTap: tap,
         onLongPress: widget.onLongPress,
         onSecondaryTap: widget.onSecondaryTap,
@@ -264,7 +277,7 @@ class IconBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final side = size < 40 && MediaQuery.sizeOf(context).width < 600 ? 40.0 : size;
+    final side = size < 40 && touchUI(context) ? 40.0 : size;
     final b = Hover(
       onTap: onTap,
       r: R.sm,
@@ -294,6 +307,13 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.sizeOf(context).width < 600) {
+      return Container(
+        padding: padding,
+        decoration: BoxDecoration(color: color ?? M.card, borderRadius: BorderRadius.circular(M.radius)),
+        child: child,
+      );
+    }
     return Container(
       padding: padding,
       decoration: sqBox(
@@ -323,6 +343,43 @@ class PageHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, c) {
+      if (c.maxWidth < 600) {
+        bool field(Widget a) => a is SizedBox && (a.width ?? 0) > 100 && a.child != null;
+        final fields = [for (final a in actions) if (field(a)) (a as SizedBox).child!];
+        final acts = [for (final a in actions) if (!field(a) && !(a is SizedBox && a.child == null)) a];
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.lg),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            if (onMenu != null || acts.isNotEmpty) ...[
+              SizedBox(
+                height: 40,
+                child: Row(children: [
+                  if (onMenu != null) MenuDots(onTap: onMenu),
+                  const SizedBox(width: Sp.sm),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        reverse: true,
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          for (final (i, a) in acts.indexed) ...[if (i > 0) const SizedBox(width: 6), a],
+                        ]),
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: Sp.xl),
+            ],
+            Row(children: [
+              if (leading != null) ...[leading!, const SizedBox(width: Sp.md)],
+              Expanded(child: MTitle(title, sub: sub)),
+            ]),
+            for (final f in fields) ...[const SizedBox(height: Sp.lg), SizedBox(width: double.infinity, child: f)],
+          ]),
+        );
+      }
       if (c.maxWidth < 720 && actions.isNotEmpty) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           PageHead(title: title, sub: sub, onMenu: onMenu, leading: leading),
@@ -342,7 +399,7 @@ class PageHead extends StatelessWidget {
     Widget row = Padding(
       padding: const EdgeInsets.fromLTRB(Sp.xl + 2, Sp.xl, Sp.xl + 2, Sp.lg),
       child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        if (onMenu != null) ...[IconBtn(Ic.menu, onTap: onMenu), const SizedBox(width: 6)],
+        if (onMenu != null) ...[MenuDots(onTap: onMenu), const SizedBox(width: 6)],
         if (leading != null) ...[leading!, const SizedBox(width: Sp.md + 2)],
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -380,68 +437,98 @@ class SegTabs<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final bool dense;
 
+  TextStyle _style(bool on) => TextStyle(fontSize: dense ? Fs.xs : Fs.sm, fontWeight: FontWeight.w500, color: on ? C.text : C.muted, height: 1.25, leadingDistribution: TextLeadingDistribution.even);
+
   @override
   Widget build(BuildContext context) {
     final idx = max(0, items.indexWhere((e) => e.$1 == value));
-    final h = dense ? 26.0 : 30.0;
+    final h = touchUI(context) ? 34.0 : (dense ? 26.0 : 30.0);
+    final scaler = MediaQuery.textScalerOf(context);
+    final textW = [
+      for (final (_, label, _) in items)
+        if (label.isEmpty)
+          0.0
+        else
+          (TextPainter(text: TextSpan(text: label, style: _style(true)), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout()).width.ceilToDouble(),
+    ];
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return Container(
-      height: h + 6,
-      padding: const EdgeInsets.all(3),
-      decoration: sqBox(color: const Color(0x40000000), r: R.sm + 1, border: C.lineSoft),
+      height: phone ? 44 : h + 6,
+      padding: EdgeInsets.all(phone ? 4 : 3),
+      decoration: phone ? BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(22)) : sqBox(color: const Color(0x40000000), r: R.sm + 1, border: C.lineSoft),
       child: LayoutBuilder(builder: (context, c) {
         final intrinsic = !c.maxWidth.isFinite;
+        List<double> natural(bool icons, double pad) => [
+              for (var i = 0; i < items.length; i++)
+                pad * 2 + textW[i] + (items[i].$3 != null && (icons || items[i].$2.isEmpty) ? (items[i].$2.isEmpty ? 16 : 20) : 0),
+            ];
+        var icons = true;
+        var pad = Sp.md;
+        var ws = natural(icons, pad);
+        double sum(List<double> l) => l.fold(0.0, (a, b) => a + b);
+        if (!intrinsic && sum(ws) > c.maxWidth) {
+          icons = false;
+          ws = natural(icons, pad);
+        }
+        if (!intrinsic && sum(ws) > c.maxWidth) {
+          pad = Sp.sm;
+          ws = natural(icons, pad);
+        }
+        final squeeze = !intrinsic && sum(ws) > c.maxWidth;
         if (intrinsic) {
           return Row(mainAxisSize: MainAxisSize.min, children: [
-            for (final (v, label, icon) in items) _tab(v, label, icon, v == value, h),
+            for (var i = 0; i < items.length; i++) SizedBox(width: ws[i], child: _tab(items[i], items[i].$1 == value, h, icons, pad, false, bg: true)),
           ]);
         }
-        final w = c.maxWidth / items.length;
+        final extra = c.maxWidth - sum(ws);
+        final widths = squeeze ? [for (final w in ws) w * c.maxWidth / sum(ws)] : [for (final w in ws) w + extra / items.length];
+        var left = 0.0;
+        for (var i = 0; i < idx; i++) {
+          left += widths[i];
+        }
         return Stack(children: [
-          AnimatedPositioned(
-            duration: Mo.base,
-            curve: Mo.ease,
-            left: idx * w,
-            width: w,
-            top: 0,
-            bottom: 0,
-            child: DecoratedBox(decoration: sqBox(color: C.s7, r: R.xs)),
+          Positioned.fill(
+            child: StretchPill(
+              left: left,
+              width: widths[idx],
+              child: DecoratedBox(decoration: phone ? BoxDecoration(color: Colors.white.withValues(alpha: .11), borderRadius: BorderRadius.circular(18)) : sqBox(color: C.s7, r: R.xs)),
+            ),
           ),
-          Row(children: [for (final (v, label, icon) in items) Expanded(child: _tab(v, label, icon, v == value, h, bg: false))]),
+          Row(children: [
+            for (var i = 0; i < items.length; i++) SizedBox(width: widths[i], child: _tab(items[i], items[i].$1 == value, h, icons, pad, squeeze, bg: false)),
+          ]),
         ]);
       }),
     );
   }
 
-  Widget _tab(T v, String label, IconData? icon, bool on, double h, {bool bg = true}) => MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            haptic();
-            onChanged(v);
-          },
-          child: LayoutBuilder(builder: (context, c) {
-            final narrow = label.isNotEmpty && c.maxWidth.isFinite && c.maxWidth < (icon != null ? 72 : 44);
-            return AnimatedContainer(
-            duration: Mo.base,
-            curve: Mo.ease,
-            height: h,
-            padding: EdgeInsets.symmetric(horizontal: narrow || label.isEmpty ? Sp.xs : Sp.md),
-            decoration: bg && on ? sqBox(color: C.s7, r: R.xs) : null,
-            child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-              if (icon != null && !narrow) Icon(icon, size: 14, color: on ? C.text : C.faint),
-              if (icon != null && !narrow && label.isNotEmpty) const SizedBox(width: 6),
-              if (label.isNotEmpty) Flexible(
-                child: Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: dense ? Fs.xs : Fs.sm, fontWeight: FontWeight.w500, color: on ? C.text : C.muted, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
-              ),
-            ]),
-          );
-          }),
+  Widget _tab((T, String, IconData?) item, bool on, double h, bool icons, double pad, bool squeeze, {bool bg = true}) {
+    final (v, label, icon) = item;
+    final showIcon = icon != null && (icons || label.isEmpty);
+    final text = Text(label, maxLines: 1, softWrap: false, style: _style(on));
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          haptic();
+          onChanged(v);
+        },
+        child: AnimatedContainer(
+          duration: Mo.base,
+          curve: Mo.ease,
+          height: h,
+          padding: EdgeInsets.symmetric(horizontal: label.isEmpty ? Sp.xs : (squeeze ? 3 : pad)),
+          decoration: bg && on ? (h >= 34 ? BoxDecoration(color: Colors.white.withValues(alpha: .11), borderRadius: BorderRadius.circular(18)) : sqBox(color: C.s7, r: R.xs)) : null,
+          child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+            if (showIcon) Icon(icon, size: 14, color: on ? C.text : C.faint),
+            if (showIcon && label.isNotEmpty) const SizedBox(width: 6),
+            if (label.isNotEmpty) Flexible(child: squeeze ? FittedBox(fit: BoxFit.scaleDown, child: text) : text),
+          ]),
         ),
-      );
+      ),
+    );
+  }
 }
 
 class Rolling extends StatelessWidget {
@@ -560,8 +647,10 @@ class _HoldButtonState extends State<HoldButton> with SingleTickerProviderStateM
 }
 
 class Chip2 extends StatelessWidget {
-  const Chip2(this.label, {super.key, this.icon, this.color, this.onTap, this.on = false});
+  const Chip2(this.label, {super.key, this.icon, this.color, this.onTap, this.on = false, this.raised = false});
   final String label;
+
+  final bool raised;
   final IconData? icon;
   final Color? color;
   final VoidCallback? onTap;
@@ -573,7 +662,7 @@ class Chip2 extends StatelessWidget {
     return Hover(
       onTap: onTap,
       r: R.sm,
-      color: on ? (color == null ? C.s7 : c.withValues(alpha: .14)) : C.s4,
+      color: on ? (color == null ? (raised ? const Color(0xFF3A3A3A) : C.s7) : c.withValues(alpha: raised ? .24 : .14)) : (raised ? C.s6 : C.s4),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[Icon(icon, size: 13, color: c), const SizedBox(width: 6)],
@@ -607,11 +696,16 @@ class _BtnState extends State<Btn> {
   bool _down = false;
   bool _focus = false;
 
+  void _set(VoidCallback f) {
+    if (mounted) setState(f);
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = widget;
     final off = w.onTap == null;
     final hot = _h && !off;
+    final phone = MediaQuery.sizeOf(context).width < 600;
     final fg = off
         ? C.dim
         : w.primary
@@ -623,14 +717,14 @@ class _BtnState extends State<Btn> {
         ? (off ? C.s7 : (hot ? const Color(0xFFEDEDED) : C.primary))
         : w.pill
             ? (hot ? const Color(0xFF2E2E2E) : C.s7)
-            : (hot ? C.hover : Colors.transparent);
-    final r = w.pill ? 999.0 : R.sm;
-    final h = w.pill ? 40.0 : (w.dense ? 28.0 : 32.0);
+            : (phone && !w.ghost ? M.card : (hot ? C.hover : Colors.transparent));
+    final r = w.pill || phone ? 999.0 : R.sm;
+    final h = w.pill || touchUI(context) ? 40.0 : (w.dense ? 28.0 : 32.0);
     return FocusableActionDetector(
       enabled: !off,
       mouseCursor: off ? MouseCursor.defer : SystemMouseCursors.click,
-      onShowHoverHighlight: (v) => setState(() => _h = v),
-      onShowFocusHighlight: (v) => setState(() => _focus = v),
+      onShowHoverHighlight: (v) => _set(() => _h = v),
+      onShowFocusHighlight: (v) => _set(() => _focus = v),
       actions: {
         ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
           w.onTap?.call();
@@ -640,9 +734,9 @@ class _BtnState extends State<Btn> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: w.onTap,
-        onTapDown: off ? null : (_) => setState(() => _down = true),
-        onTapUp: (_) => setState(() => _down = false),
-        onTapCancel: () => setState(() => _down = false),
+        onTapDown: off ? null : (_) => _set(() => _down = true),
+        onTapUp: off ? null : (_) => _set(() => _down = false),
+        onTapCancel: off ? null : () => _set(() => _down = false),
         child: FocusRing(
           on: _focus,
           r: r,
@@ -654,11 +748,11 @@ class _BtnState extends State<Btn> {
               duration: Mo.fast,
               curve: Mo.ease,
               height: h,
-              padding: EdgeInsets.symmetric(horizontal: w.pill ? Sp.xl - 4 : (w.dense ? 10 : 12)),
+              padding: EdgeInsets.symmetric(horizontal: w.pill ? Sp.xl - 4 : (phone ? 14 : (w.dense ? 10 : 12))),
               decoration: BoxDecoration(
                 color: bg,
                 borderRadius: BorderRadius.circular(r),
-                border: w.primary || w.ghost || w.pill ? null : Border.all(color: hot ? C.lineStrong : C.line),
+                border: w.primary || w.ghost || w.pill || phone ? null : Border.all(color: hot ? C.lineStrong : C.line),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
                 if (w.icon != null) ...[
@@ -681,20 +775,33 @@ class _BtnState extends State<Btn> {
 }
 
 class MenuOpt<T> {
-  const MenuOpt(this.value, this.label, {this.icon, this.danger = false, this.divider = false});
+  const MenuOpt(this.value, this.label, {this.icon, this.danger = false, this.divider = false, this.color, this.selected = false});
   final T value;
   final String label;
   final IconData? icon;
   final bool danger;
 
+  final Color? color;
+
+  final bool selected;
+
   final bool divider;
 }
 
-Future<T?> menuAt<T>(BuildContext context, Offset at, List<MenuOpt<T>> opts) {
+Future<T?> menuAt<T>(BuildContext context, Offset at, List<MenuOpt<T>> opts, {String? title, String? sub}) {
+  if (mSheets(context)) {
+    var g = 0;
+    return showMActions<T>(context, [
+      for (final o in opts) MAction(o.value, o.label, icon: o.icon, danger: o.danger, group: o.divider ? ++g : g, color: o.color, selected: o.selected),
+    ], title: title, sub: sub);
+  }
   final size = MediaQuery.sizeOf(context);
+  final touch = touchUI(context);
+  final p = Offset(at.dx.clamp(0, size.width), at.dy.clamp(0, size.height));
   return showMenu<T>(
     context: context,
-    position: RelativeRect.fromLTRB(at.dx, at.dy, size.width - at.dx, size.height - at.dy),
+    position: RelativeRect.fromLTRB(p.dx, p.dy, size.width - p.dx, size.height - p.dy),
+    constraints: BoxConstraints(minWidth: 160, maxWidth: max(160, min(300, size.width - 16))),
     color: C.s5,
     elevation: 0,
     shadowColor: Colors.transparent,
@@ -706,11 +813,17 @@ Future<T?> menuAt<T>(BuildContext context, Offset at, List<MenuOpt<T>> opts) {
         if (o.divider) const PopupMenuDivider(height: 9),
         PopupMenuItem<T>(
           value: o.value,
-          height: size.width < 600 ? 44 : 32,
+          height: touch ? 44 : 32,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Row(children: [
-            if (o.icon != null) ...[Icon(o.icon, size: 15, color: o.danger ? C.red : C.faint), const SizedBox(width: 10)],
-            Text(o.label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: o.danger ? C.red : C.text2, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
+            if (o.icon != null) ...[Icon(o.icon, size: 15, color: o.danger ? C.red : (o.color ?? C.faint)), const SizedBox(width: 10)],
+            Expanded(
+              child: Text(o.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: o.danger ? C.red : C.text2, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
+            ),
+            if (o.selected) ...[const SizedBox(width: 10), const Icon(Ic.check, size: 14, color: C.text)],
           ]),
         ),
       ],
@@ -725,10 +838,141 @@ Widget dialogActions(BuildContext ctx, {required String ok, String cancel = 'Can
       Expanded(child: Btn(ok, pill: true, primary: true, onTap: onOk)),
     ]);
 
+class SqAlert extends StatelessWidget {
+  const SqAlert({super.key, required this.title, required this.child, this.actions, this.extra = const []});
+  final String title;
+  final Widget child;
+  final Widget? actions;
+  final List<Widget> extra;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(Sp.xl),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(title, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+          const SizedBox(height: Sp.lg),
+          child,
+          if (extra.isNotEmpty) ...[
+            const SizedBox(height: Sp.lg),
+            Wrap(spacing: Sp.xs, runSpacing: Sp.xs, children: extra),
+          ],
+          if (actions != null) ...[const SizedBox(height: Sp.xl), actions!],
+        ]),
+      );
+}
+
+Widget dialogLabel(String t) => Padding(
+      padding: const EdgeInsets.only(top: Sp.lg, bottom: Sp.sm),
+      child: Text(t, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
+    );
+
+class PickOpt<T> {
+  const PickOpt(this.value, this.label, {this.icon, this.glyph, this.color, this.selected = false, this.sub});
+  final T value;
+  final String label;
+  final String? sub;
+  final IconData? icon;
+  final String? glyph;
+  final Color? color;
+  final bool selected;
+}
+
+Future<T?> pickOneSq<T>(BuildContext context, String title, List<PickOpt<T>> opts) {
+  if (mSheets(context)) {
+    return showMSheet<T>(context, builder: (ctx) => Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+          child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.3)),
+        ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: ColoredBox(
+            color: M.card2,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              for (var i = 0; i < opts.length; i++) ...[
+                if (i > 0) const Padding(padding: EdgeInsets.only(left: 52), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))),
+                _PickRow(opts[i], () => Navigator.pop(ctx, opts[i].value), big: true),
+              ],
+            ]),
+          ),
+        ),
+      ]),
+    ));
+  }
+  return showSqDialog<T>(
+    context,
+    width: 380,
+    scroll: true,
+    builder: (ctx) => SqAlert(
+      title: title,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final o in opts) _PickRow(o, () => Navigator.pop(ctx, o.value)),
+      ]),
+    ),
+  );
+}
+
+class _PickRow<T> extends StatelessWidget {
+  const _PickRow(this.o, this.onTap, {this.big = false});
+  final PickOpt<T> o;
+  final VoidCallback onTap;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) => Hover(
+        onTap: onTap,
+        r: big ? 0 : R.sm,
+        padding: EdgeInsets.symmetric(horizontal: big ? 16 : Sp.sm + 2, vertical: big ? 14 : Sp.sm + 2),
+        builder: (h) => Row(children: [
+          SizedBox(
+            width: big ? 22 : 18,
+            child: o.glyph != null
+                ? Glyph(o.glyph!, size: big ? 18 : 15, color: o.color)
+                : (o.icon != null ? Icon(o.icon, size: big ? 20 : 15, color: o.color ?? (h ? C.text : C.faint)) : null),
+          ),
+          SizedBox(width: big ? 14 : Sp.sm + 2),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(o.label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: big ? 15.5 : Fs.sm, fontWeight: big ? FontWeight.w600 : FontWeight.w500, color: h || o.selected ? C.text : C.text2)),
+              if (o.sub != null) Text(o.sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+            ]),
+          ),
+          if (o.selected) Icon(Ic.check, size: big ? 18 : 15, color: C.text),
+        ]),
+      );
+}
+
+Future<T?> pickSq<T>(BuildContext context, String title, List<(T, String)> opts, {IconData? icon}) => mSheets(context)
+    ? pickOneSq<T>(context, title, [for (final o in opts) PickOpt(o.$1, o.$2, icon: icon)])
+    : showSqDialog<T>(
+      context,
+      width: 400,
+      scroll: true,
+      builder: (ctx) => SqAlert(
+        title: title,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final o in opts)
+            Hover(
+              onTap: () => Navigator.pop(ctx, o.$1),
+              r: R.sm,
+              padding: const EdgeInsets.symmetric(horizontal: Sp.sm + 2, vertical: Sp.sm + 2),
+              builder: (h) => Row(children: [
+                if (icon != null) ...[Icon(icon, size: 15, color: h ? C.text : C.faint), const SizedBox(width: Sp.sm + 2)],
+                Expanded(child: Text(o.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text : C.text2))),
+              ]),
+            ),
+        ]),
+      ),
+    );
+
 Future<bool> confirmSq(BuildContext context, String title, String body, {String ok = 'Borrar'}) async {
   final r = await showSqDialog<bool>(
     context,
     width: 400,
+    scroll: true,
     builder: (ctx) => Padding(
       padding: const EdgeInsets.all(Sp.xl),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -748,6 +992,7 @@ Future<String?> askText(BuildContext context, String title, {String initial = ''
   final r = await showSqDialog<bool>(
     context,
     width: 400,
+    scroll: true,
     builder: (ctx) => Padding(
       padding: const EdgeInsets.all(Sp.xl),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -760,7 +1005,7 @@ Future<String?> askText(BuildContext context, String title, {String initial = ''
     ),
   );
   final t = c.text.trim();
-  c.dispose();
+  Future.delayed(Mo.slow + const Duration(milliseconds: 200), c.dispose);
   return r == true && t.isNotEmpty ? t : null;
 }
 
@@ -817,14 +1062,17 @@ class _FieldState extends State<Field> {
   @override
   Widget build(BuildContext context) {
     final w = widget;
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return AnimatedContainer(
       duration: Mo.fast,
-      decoration: BoxDecoration(
-        color: w.dense ? Colors.transparent : C.s4,
-        borderRadius: BorderRadius.circular(R.sm),
-        border: Border.all(color: _on ? C.lineStrong : C.line),
-      ),
-      height: w.dense ? 32 : null,
+      decoration: phone
+          ? BoxDecoration(color: _on ? M.card2 : M.card, borderRadius: BorderRadius.circular(w.maxLines == 1 ? 22 : 16))
+          : BoxDecoration(
+              color: w.dense ? Colors.transparent : C.s4,
+              borderRadius: BorderRadius.circular(R.sm),
+              border: Border.all(color: _on ? C.lineStrong : C.line),
+            ),
+      height: w.dense ? (touchUI(context) ? (phone ? 44 : 40) : 32) : null,
       padding: EdgeInsets.symmetric(horizontal: w.dense ? 10 : 12),
       child: Row(crossAxisAlignment: w.maxLines == 1 ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
         if (w.icon != null) ...[
@@ -950,7 +1198,9 @@ class _BlockLoaderState extends State<BlockLoader> {
   @override
   void initState() {
     super.initState();
-    _t = Timer.periodic(const Duration(milliseconds: 110), (_) => setState(() => _i++));
+    _t = Timer.periodic(const Duration(milliseconds: 110), (_) {
+      if (mounted) setState(() => _i++);
+    });
   }
 
   @override
@@ -962,25 +1212,35 @@ class _BlockLoaderState extends State<BlockLoader> {
   @override
   Widget build(BuildContext context) {
     final c = widget.color ?? Tq.of(context).accent;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      for (var k = 0; k < 4; k++)
-        Container(
-          width: widget.size,
-          height: widget.size,
-          margin: const EdgeInsets.only(right: 3),
-          color: c.withValues(alpha: (_i % 6) == k ? 1 : ((_i % 6) - 1 == k ? .5 : .15)),
-        ),
-    ]);
+    return RepaintBoundary(
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (var k = 0; k < 4; k++)
+          Container(
+            width: widget.size,
+            height: widget.size,
+            margin: const EdgeInsets.only(right: 3),
+            color: c.withValues(alpha: (_i % 6) == k ? 1 : ((_i % 6) - 1 == k ? .5 : .15)),
+          ),
+      ]),
+    );
   }
 }
 
-Future<T?> showSqDialog<T>(BuildContext context, {required Widget Function(BuildContext) builder, double width = 460}) => showGeneralDialog<T>(
+Future<T?> showSqDialog<T>(BuildContext context, {required Widget Function(BuildContext) builder, double width = 460, bool scroll = false}) =>
+    mSheets(context) ? showMSheet<T>(context, builder: builder, scroll: scroll) : _sqDialog<T>(context, builder: builder, width: width, scroll: scroll);
+
+Future<T?> _sqDialog<T>(BuildContext context, {required Widget Function(BuildContext) builder, double width = 460, bool scroll = false}) => showGeneralDialog<T>(
       context: context,
       barrierDismissible: true,
       barrierLabel: 'cerrar',
       barrierColor: Colors.transparent,
       transitionDuration: Mo.slow,
-      pageBuilder: (ctx, _, __) => Center(
+      pageBuilder: (ctx, _, __) => AnimatedPadding(
+        duration: Mo.base,
+        curve: Mo.ease,
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+        child: SafeArea(
+        child: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: width),
           child: Padding(
@@ -994,11 +1254,13 @@ Future<T?> showSqDialog<T>(BuildContext context, {required Widget Function(Build
                   border: C.line,
                   shadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 48, offset: Offset(0, 24), spreadRadius: -8)],
                 ),
-                child: builder(ctx),
+                child: scroll ? SingleChildScrollView(child: builder(ctx)) : builder(ctx),
               ),
             ),
           ),
         ),
+      ),
+      ),
       ),
       transitionBuilder: (ctx, a, _, child) {
         final v = CurvedAnimation(parent: a, curve: Mo.settle, reverseCurve: Curves.easeIn);
@@ -1324,4 +1586,115 @@ class _DashedRect extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedRect o) => o.color != color || o.r != r;
+}
+
+class FitText extends StatelessWidget {
+  const FitText(this.text, {super.key, this.style, this.minScale = .8, this.align = Alignment.centerLeft});
+  final String text;
+  final TextStyle? style;
+  final double minScale;
+  final Alignment align;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final st = DefaultTextStyle.of(context).style.merge(style);
+        if (!c.maxWidth.isFinite) return Text(text, maxLines: 1, softWrap: false, style: st);
+        final tp = TextPainter(text: TextSpan(text: text, style: st), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context), maxLines: 1)..layout();
+        final w = tp.width;
+        tp.dispose();
+        if (w <= c.maxWidth) return Text(text, maxLines: 1, softWrap: false, style: st);
+        if (w * minScale <= c.maxWidth) {
+          return Align(alignment: align, child: FittedBox(fit: BoxFit.scaleDown, alignment: align, child: Text(text, maxLines: 1, softWrap: false, style: st)));
+        }
+        return Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: st);
+      });
+}
+
+class StretchPill extends StatefulWidget {
+  const StretchPill({super.key, required this.left, required this.width, required this.child});
+  final double left;
+  final double width;
+  final Widget child;
+
+  @override
+  State<StretchPill> createState() => _StretchPillState();
+}
+
+class _StretchPillState extends State<StretchPill> with TickerProviderStateMixin {
+  late final _lead = AnimationController(vsync: this, duration: const Duration(milliseconds: 180));
+  late final _tail = AnimationController(vsync: this, duration: const Duration(milliseconds: 300));
+  late double _fromL = widget.left, _fromR = widget.left + widget.width;
+  late double _toL = _fromL, _toR = _fromR;
+  bool _right = true;
+  static const _curve = Cubic(0.16, 1, 0.3, 1);
+
+  @override
+  void didUpdateWidget(StretchPill old) {
+    super.didUpdateWidget(old);
+    if (old.left == widget.left && old.width == widget.width) return;
+    final (l, r) = _now();
+    _fromL = l;
+    _fromR = r;
+    _toL = widget.left;
+    _toR = widget.left + widget.width;
+    _right = _toL > _fromL;
+    if ((_toL - _fromL).abs() < 1) {
+      _lead.value = 1;
+      _tail.value = 1;
+      return;
+    }
+    _lead.forward(from: 0);
+    _tail.forward(from: 0);
+  }
+
+  (double, double) _now() {
+    final a = _curve.transform(_lead.value), b = _curve.transform(_tail.value);
+    final l = _fromL + (_toL - _fromL) * (_right ? b : a);
+    final r = _fromR + (_toR - _fromR) * (_right ? a : b);
+    return (l, r);
+  }
+
+  @override
+  void dispose() {
+    _lead.dispose();
+    _tail.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: Listenable.merge([_lead, _tail]),
+        child: widget.child,
+        builder: (_, child) {
+          final (l, r) = _lead.isAnimating || _tail.isAnimating ? _now() : (widget.left, widget.left + widget.width);
+          return Stack(children: [Positioned(left: l, width: max(0.0, r - l), top: 0, bottom: 0, child: child!)]);
+        },
+      );
+}
+
+class KMenu<T> extends StatelessWidget {
+  const KMenu({super.key, required this.items, required this.onSelected, required this.child, this.tip, this.title});
+  final List<MenuOpt<T>> Function() items;
+  final ValueChanged<T> onSelected;
+  final Widget child;
+  final String? tip;
+  final String? title;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () async {
+          final box = context.findRenderObject() as RenderBox?;
+          final at = box == null ? Offset.zero : box.localToGlobal(Offset(0, box.size.height + 4));
+          final v = await menuAt<T>(context, at, items(), title: title);
+          if (v != null) onSelected(v);
+        },
+        child: IgnorePointer(child: child),
+      ),
+    );
+    return tip == null ? w : Tooltip(message: tip!, child: w);
+  }
 }
