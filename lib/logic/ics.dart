@@ -1,4 +1,5 @@
 import '../data/models.dart';
+import 'recurrence.dart' show nthWeekday;
 
 class IcsEvent {
   IcsEvent(this.uid, this.title, this.start, this.end, this.allDay, this.location, this.notes, this.rrule, this.exdates);
@@ -34,30 +35,51 @@ List<IcsEvent> parseIcs(String raw) {
     }
   }
   final out = <IcsEvent>[];
+  final moved = <String, Set<DateTime>>{};
   Map<String, String>? cur;
   Set<DateTime> ex = {};
   var allDay = false;
-  for (final line in lines) {
-    if (line == 'BEGIN:VEVENT') {
+  var sub = 0;
+  for (final raw in lines) {
+    final line = raw.trimRight();
+    final upper = line.toUpperCase();
+    if (upper == 'BEGIN:VEVENT') {
       cur = {};
       ex = {};
       allDay = false;
+      sub = 0;
       continue;
     }
-    if (line == 'END:VEVENT' && cur != null) {
+    if (cur != null && upper.startsWith('BEGIN:')) {
+      sub++;
+      continue;
+    }
+    if (cur != null && sub > 0) {
+      if (upper.startsWith('END:')) sub--;
+      continue;
+    }
+    if (upper == 'END:VEVENT' && cur != null) {
       final start = parseIcsDate(cur['DTSTART'] ?? '');
       if (start != null) {
         var end = parseIcsDate(cur['DTEND'] ?? '');
         if (end == null) {
-          final dur = RegExp(r'PT?(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?').firstMatch(cur['DURATION'] ?? '');
+          final dur = RegExp(r'^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$').firstMatch((cur['DURATION'] ?? '').trim());
+          int g(int i) => int.tryParse(dur?[i] ?? '') ?? 0;
           end = dur == null
-              ? start.add(Duration(days: allDay ? 1 : 0, hours: allDay ? 0 : 1))
-              : start.add(Duration(days: int.tryParse(dur[1] ?? '') ?? 0, hours: int.tryParse(dur[2] ?? '') ?? 0, minutes: int.tryParse(dur[3] ?? '') ?? 0));
+              ? (allDay ? addDays(start, 1) : start.add(const Duration(hours: 1)))
+              : addDays(start, 7 * g(1) + g(2)).add(Duration(hours: g(3), minutes: g(4), seconds: g(5)));
         }
         final rule = <String, String>{};
         for (final part in (cur['RRULE'] ?? '').split(';')) {
           final kv = part.split('=');
-          if (kv.length == 2) rule[kv[0]] = kv[1];
+          if (kv.length == 2) rule[kv[0].toUpperCase()] = kv[1].toUpperCase();
+        }
+        final uid = cur['UID'] ?? '';
+        final rid = parseIcsDate(cur['RECURRENCE-ID'] ?? '');
+        if (rid != null && uid.isNotEmpty) (moved[uid] ??= {}).add(rid);
+        if ((cur['STATUS'] ?? '').toUpperCase() == 'CANCELLED') {
+          cur = null;
+          continue;
         }
         out.add(IcsEvent(cur['UID'] ?? '${start.millisecondsSinceEpoch}-${cur['SUMMARY']}', _unescape(cur['SUMMARY'] ?? 'Sin título'), start, end, allDay,
             _unescape(cur['LOCATION'] ?? ''), _unescape(cur['DESCRIPTION'] ?? ''), rule, ex));
@@ -81,6 +103,10 @@ List<IcsEvent> parseIcs(String raw) {
     }
     cur[name] = value;
   }
+  for (final e in out) {
+    final m = moved[e.uid];
+    if (m != null && e.rrule.isNotEmpty) e.exdates.addAll(m);
+  }
   return out;
 }
 
@@ -89,14 +115,16 @@ List<CalEvent> expandIcs(List<IcsEvent> items, String calendar, int color, DateT
   const days = {'MO': 1, 'TU': 2, 'WE': 3, 'TH': 4, 'FR': 5, 'SA': 6, 'SU': 7};
   for (final e in items) {
     final len = e.end.difference(e.start);
+    final dayLen = calDays(e.start, e.end);
+    DateTime endOf(DateTime s) => e.allDay ? addDays(s, dayLen) : s.add(len);
     void emit(DateTime s) {
       if (e.exdates.contains(s)) return;
-      if (s.isAfter(to) || s.add(len).isBefore(from)) return;
+      if (s.isAfter(to) || endOf(s).isBefore(from)) return;
       out.add(CalEvent(
         id: '$calendar|${e.uid}|${s.toIso8601String()}',
         title: e.title,
         start: s,
-        end: s.add(len),
+        end: endOf(s),
         allDay: e.allDay,
         calendar: calendar,
         location: e.location,
@@ -111,38 +139,63 @@ List<CalEvent> expandIcs(List<IcsEvent> items, String calendar, int color, DateT
       continue;
     }
     final interval = int.tryParse(e.rrule['INTERVAL'] ?? '') ?? 1;
+    final step = interval < 1 ? 1 : interval;
     final count = int.tryParse(e.rrule['COUNT'] ?? '');
-    final until = parseIcsDate(e.rrule['UNTIL'] ?? '');
-    final byDay = [for (final d in (e.rrule['BYDAY'] ?? '').split(',')) if (days[d.replaceAll(RegExp(r'[-\d+]'), '')] != null) days[d.replaceAll(RegExp(r'[-\d+]'), '')]!];
+    final untilRaw = (e.rrule['UNTIL'] ?? '').trim();
+    var until = parseIcsDate(untilRaw);
+    if (until != null && RegExp(r'^\d{8}$').hasMatch(untilRaw)) until = DateTime(until.year, until.month, until.day, 23, 59, 59);
+    final byDayRaw = [for (final d in (e.rrule['BYDAY'] ?? '').split(',')) if (d.trim().isNotEmpty) d.trim()];
+    final byDay = [for (final d in byDayRaw) if (days[d.replaceAll(RegExp(r'[-\d+]'), '')] != null) days[d.replaceAll(RegExp(r'[-\d+]'), '')]!];
+    final posM = freq == 'MONTHLY' && byDayRaw.length == 1 ? RegExp(r'^([+-]?\d)(MO|TU|WE|TH|FR|SA|SU)$').firstMatch(byDayRaw.first) : null;
+    final monthDay = freq == 'MONTHLY' ? int.tryParse(e.rrule['BYMONTHDAY'] ?? '') : null;
+    final h = e.start.hour, mi = e.start.minute, sec = e.start.second;
     var n = 0;
-    var cursor = e.start;
     var guard = 0;
-    while (guard++ < 5000) {
-      if (until != null && cursor.isAfter(until)) break;
+    for (var k = 0; guard++ < 200000; k++) {
       if (count != null && n >= count) break;
-      if (cursor.isAfter(to)) break;
       if (freq == 'WEEKLY' && byDay.isNotEmpty) {
-        final monday = DateTime(cursor.year, cursor.month, cursor.day - (cursor.weekday - 1), e.start.hour, e.start.minute);
+        final monday = DateTime(e.start.year, e.start.month, e.start.day - (e.start.weekday - 1) + 7 * step * k, h, mi, sec);
+        if (monday.isAfter(to) || (until != null && monday.isAfter(until))) break;
         for (final wd in byDay..sort()) {
-          final s = DateTime(monday.year, monday.month, monday.day + wd - 1, e.start.hour, e.start.minute);
+          final s = DateTime(monday.year, monday.month, monday.day + wd - 1, h, mi, sec);
           if (s.isBefore(e.start)) continue;
           if (until != null && s.isAfter(until)) break;
           if (count != null && n >= count) break;
           n++;
           emit(s);
         }
-        cursor = DateTime(monday.year, monday.month, monday.day + 7 * interval, e.start.hour, e.start.minute);
         continue;
       }
+      final DateTime s;
+      var valid = true;
+      switch (freq) {
+        case 'DAILY':
+          s = DateTime(e.start.year, e.start.month, e.start.day + step * k, h, mi, sec);
+        case 'WEEKLY':
+          s = DateTime(e.start.year, e.start.month, e.start.day + 7 * step * k, h, mi, sec);
+        case 'MONTHLY':
+          final m = DateTime(e.start.year, e.start.month + step * k, 1);
+          final last = DateTime(m.year, m.month + 1, 0).day;
+          if (posM != null) {
+            s = nthWeekday(m.year, m.month, int.parse(posM[1]!), days[posM[2]]!, e.start);
+          } else if (monthDay != null && monthDay < 0) {
+            s = DateTime(m.year, m.month, last + 1 + monthDay, h, mi, sec);
+          } else {
+            final d = monthDay ?? e.start.day;
+            valid = d <= last;
+            s = DateTime(m.year, m.month, valid ? d : last, h, mi, sec);
+          }
+        case 'YEARLY':
+          s = DateTime(e.start.year + step * k, e.start.month, e.start.day, h, mi, sec);
+          valid = s.day == e.start.day;
+        default:
+          emit(e.start);
+          s = addDays(to, 1);
+      }
+      if (s.isAfter(to) || (until != null && s.isAfter(until))) break;
+      if (!valid || s.isBefore(e.start)) continue;
       n++;
-      emit(cursor);
-      cursor = switch (freq) {
-        'DAILY' => DateTime(cursor.year, cursor.month, cursor.day + interval, cursor.hour, cursor.minute),
-        'WEEKLY' => DateTime(cursor.year, cursor.month, cursor.day + 7 * interval, cursor.hour, cursor.minute),
-        'MONTHLY' => DateTime(cursor.year, cursor.month + interval, cursor.day, cursor.hour, cursor.minute),
-        'YEARLY' => DateTime(cursor.year + interval, cursor.month, cursor.day, cursor.hour, cursor.minute),
-        _ => addDays(to, 1),
-      };
+      emit(s);
     }
   }
   return out;
