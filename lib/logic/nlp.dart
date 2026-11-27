@@ -97,11 +97,16 @@ final _mEn = _alt(_monthsEn.keys);
 
 RegExp _re(String p) => RegExp('$_b(?:$p)$_e', caseSensitive: false, unicode: true);
 
-int _num(String s) {
-  final n = int.tryParse(s);
-  if (n != null) return n;
-  return 1;
-}
+const _numWords = {
+  'un': 1, 'una': 1, 'uno': 1, 'a': 1, 'an': 1,
+  'dos': 2, 'tres': 3, 'cuatro': 4, 'cinco': 5, 'seis': 6, 'siete': 7, 'ocho': 8, 'nueve': 9, 'diez': 10,
+  'once': 11, 'doce': 12, 'quince': 15, 'veinte': 20, 'treinta': 30,
+  'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6, 'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10,
+};
+
+final _nw = _alt(_numWords.keys.where((k) => k.length > 2));
+
+int _num(String s) => int.tryParse(s) ?? _numWords[s.toLowerCase()] ?? 1;
 
 ParsedTask parseQuick(String input, DateTime now, {List<String> listNames = const []}) {
   final out = ParsedTask();
@@ -147,9 +152,9 @@ ParsedTask parseQuick(String input, DateTime now, {List<String> listNames = cons
     ),
     (_re('d[ií]as laborables|entre semana|every weekday|weekdays'), (_) => const Recurrence(freq: RepeatFreq.weekdays)),
     (
-      _re('(?:cada|every)\\s+(\\d+)\\s+(d[ií]as|days|semanas|weeks|meses|months|a[ñn]os|years)'),
+      _re('(?:cada|every)\\s+(\\d+|$_nw)\\s+(d[ií]as|days|semanas|weeks|meses|months|a[ñn]os|years)'),
       (m) {
-        final n = int.parse(m.group(1)!);
+        final n = _num(m.group(1)!);
         final u = m.group(2)!.toLowerCase();
         final f = u.startsWith('d')
             ? RepeatFreq.daily
@@ -204,26 +209,34 @@ ParsedTask parseQuick(String input, DateTime now, {List<String> listNames = cons
   }
 
   if (hour == null) {
+    const part = '(?:\\s+de\\s+la\\s+(ma[ñn]ana|tarde|noche|madrugada))?';
+    const frac = '(?:\\s+(y\\s+media|y\\s+cuarto|menos\\s+cuarto))?';
     final timeRules = [
-      _re('(?:a las|a la|at|@)\\s*(\\d{1,2})(?:[:.h](\\d{2}))?\\s*(am|pm|h)?'),
-      _re('(\\d{1,2}):(\\d{2})\\s*(am|pm)?'),
-      _re('(\\d{1,2})\\s*(am|pm)'),
+      _re('(?:a las|a la|at|@)\\s*(\\d{1,2})(?:[:.h](\\d{2}))?$frac\\s*(am|pm|h)?$part'),
+      _re('(\\d{1,2}):(\\d{2})$frac\\s*(am|pm)?$part'),
+      _re('(\\d{1,2})()$frac\\s*(am|pm)()'),
+      _re('(\\d{1,2})()$frac()\\s+de\\s+la\\s+(ma[ñn]ana|tarde|noche|madrugada)'),
     ];
     for (final re in timeRules) {
       final m = first(re);
       if (m == null) continue;
-      final groups = [for (var i = 1; i <= m.groupCount; i++) m.group(i)];
-      var h = int.parse(groups[0]!);
-      var min = 0;
-      String? ampm;
-      if (m.groupCount == 3) {
-        min = groups[1] != null ? int.parse(groups[1]!) : 0;
-        ampm = groups[2]?.toLowerCase();
-      } else {
-        ampm = groups[1]?.toLowerCase();
+      String? g(int i) => (m.group(i) ?? '').isEmpty ? null : m.group(i)!.toLowerCase();
+      var h = int.parse(g(1)!);
+      var min = g(2) != null ? int.parse(g(2)!) : 0;
+      final fr = g(3)?.replaceAll(RegExp(r'\s+'), ' ');
+      final ampm = g(4);
+      final dayPart = g(5);
+      if (fr == 'y media') min = 30;
+      if (fr == 'y cuarto') min = 15;
+      if (fr == 'menos cuarto') {
+        h = h == 0 ? 23 : h - 1;
+        min = 45;
       }
       if (ampm == 'pm' && h < 12) h += 12;
       if (ampm == 'am' && h == 12) h = 0;
+      if ((dayPart == 'tarde' || dayPart == 'noche') && h < 12) h += 12;
+      if (dayPart == 'noche' && h == 12) h = 0;
+      if (dayPart != null && dayPart != 'tarde' && dayPart != 'noche' && h == 12) h = 0;
       if (h > 23 || min > 59) continue;
       hour = h;
       minute = min;
@@ -240,10 +253,21 @@ ParsedTask parseQuick(String input, DateTime now, {List<String> listNames = cons
     return DateTime(today.year, today.month, today.day + diff);
   }
 
-  DateTime future(int y, int m, int d, bool explicitYear) {
-    var r = DateTime(y, m, d);
-    if (!explicitYear && r.isBefore(today)) r = DateTime(y + 1, m, d);
-    return r;
+  bool real(int y, int m, int d) => m >= 1 && m <= 12 && d >= 1 && d <= DateTime(y, m + 1, 0).day;
+
+  DateTime plusMonths(int n) {
+    final last = DateTime(today.year, today.month + n + 1, 0).day;
+    return DateTime(today.year, today.month + n, today.day > last ? last : today.day);
+  }
+
+  DateTime? future(int y, int m, int d, bool explicitYear) {
+    if (explicitYear) return real(y, m, d) ? DateTime(y, m, d) : null;
+    for (var i = 0; i <= 4; i++) {
+      if (!real(y + i, m, d)) continue;
+      final r = DateTime(y + i, m, d);
+      if (!r.isBefore(today)) return r;
+    }
+    return null;
   }
 
   final dateRules = <(RegExp, DateTime? Function(Match))>[
@@ -252,7 +276,7 @@ ParsedTask parseQuick(String input, DateTime now, {List<String> listNames = cons
     (_re('hoy|today'), (_) => today),
     (_re('ayer|yesterday'), (_) => DateTime(today.year, today.month, today.day - 1)),
     (
-      _re('(?:en|dentro de|in)\\s+(\\d+|un|una|a|an)\\s+(d[ií]as?|days?|semanas?|weeks?|meses|mes|months?|a[ñn]os?|years?|horas?|hours?|minutos?|minutes?|mins?)'),
+      _re('(?:en|dentro de|in)\\s+(\\d+|un|una|a|an|$_nw)\\s+(d[ií]as?|days?|semanas?|weeks?|meses|mes|months?|a[ñn]os?|years?|horas?|hours?|minutos?|minutes?|mins?)'),
       (m) {
         final n = _num(m.group(1)!);
         final u = m.group(2)!.toLowerCase();
@@ -270,8 +294,8 @@ ParsedTask parseQuick(String input, DateTime now, {List<String> listNames = cons
         }
         if (u.startsWith('d')) return DateTime(today.year, today.month, today.day + n);
         if (u.startsWith('s') || u.startsWith('w')) return DateTime(today.year, today.month, today.day + 7 * n);
-        if (u.startsWith('me') || u.startsWith('mo')) return DateTime(today.year, today.month + n, today.day);
-        return DateTime(today.year + n, today.month, today.day);
+        if (u.startsWith('me') || u.startsWith('mo')) return plusMonths(n);
+        return plusMonths(12 * n);
       }
     ),
     (
@@ -331,9 +355,13 @@ ParsedTask parseQuick(String input, DateTime now, {List<String> listNames = cons
       (m) {
         final d = int.parse(m.group(1)!);
         if (d < 1 || d > 31) return null;
-        var r = DateTime(today.year, today.month, d);
-        if (r.isBefore(today)) r = DateTime(today.year, today.month + 1, d);
-        return r;
+        for (var i = 0; i < 12; i++) {
+          final first = DateTime(today.year, today.month + i, 1);
+          if (!real(first.year, first.month, d)) continue;
+          final r = DateTime(first.year, first.month, d);
+          if (!r.isBefore(today)) return r;
+        }
+        return null;
       }
     ),
   ];
