@@ -93,7 +93,7 @@ extension TaskOps on AppState {
 
   void _habitStep(Task t, int delta, DateTime day) {
     final h = t.habitId == null ? null : habits[t.habitId];
-    if (h == null) return;
+    if (h == null || h.quit) return;
     final k = dayKey(day);
     final v = (h.log[k] ?? 0) + delta;
     v <= 0 ? h.log.remove(k) : h.log[k] = v;
@@ -115,10 +115,9 @@ extension TaskOps on AppState {
         copy.completedAt = now;
         _log(copy, 'Completada');
         _saveTask(copy);
-        final shift = t.start != null && t.due != null ? DateTime.utc(t.due!.year, t.due!.month, t.due!.day).difference(DateTime.utc(t.start!.year, t.start!.month, t.start!.day)).inDays : null;
-        t.due = next;
-        if (shift != null) t.start = dateOnly(addDays(next, -shift));
+        _moveTo(t, next);
         t.repeatDone += 1;
+        t.started = false;
         for (final c in t.checklist) {
           c.done = false;
         }
@@ -167,10 +166,16 @@ extension TaskOps on AppState {
     });
   }
 
+  void _moveTo(Task t, DateTime next) {
+    final shift = t.start != null && t.due != null ? calDays(t.start!, t.due!) : null;
+    t.due = next;
+    if (shift != null) t.start = dateOnly(addDays(next, -shift));
+  }
+
   void skipOccurrence(Task t) {
     final next = advance(t, DateTime.now(), done: t.repeatDone);
     update(t, (t) {
-      if (next != null) t.due = next;
+      if (next != null) _moveTo(t, next);
     }, label: 'Saltar repetición');
   }
 
@@ -352,10 +357,11 @@ extension TaskOps on AppState {
 
   void detach(Task t, Attachment a) => update(t, (t) => t.attachments.removeWhere((x) => x.id == a.id), label: 'Quitar adjunto');
 
-  void _dropFiles(Task t) {
-    for (final a in t.attachments) {
-      _filesBox.delete(a.id);
-    }
+  int cleanOrphanFiles() {
+    final used = {for (final t in tasks.values) for (final a in t.attachments) a.id};
+    final orphans = [for (final k in _filesBox.keys) if (!used.contains(k.toString())) k];
+    _filesBox.deleteAll(orphans);
+    return orphans.length;
   }
 
   Task saveAsTemplate(Task t) {
