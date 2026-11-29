@@ -5,40 +5,20 @@ import '../../app/nav.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
+import '../kit.dart';
 import '../common.dart';
 import '../dust.dart';
 import 'due_picker.dart';
 import '../../app/icons.dart';
-import '../glyph.dart';
 import '../focus/focus_view.dart' show FocusController;
 import 'task_extras.dart';
 
 Future<String?> pickList(BuildContext context, {String? current}) async {
   final s = AppState.instance;
-  final r = await showModalBottomSheet<String>(
-    context: context,
-    builder: (ctx) {
-      final t = Tq.of(ctx);
-      return SafeArea(
-        child: ListView(shrinkWrap: true, children: [
-          ListTile(
-            leading: Icon(Ic.inbox, color: t.muted),
-            title: const Text('Bandeja de entrada'),
-            trailing: current == null ? Icon(Ic.mCheck, color: t.accent) : null,
-            onTap: () => Navigator.pop(ctx, ''),
-          ),
-          for (final l in s.activeLists)
-            ListTile(
-              leading: Glyph(l.emoji.isEmpty ? 'dot' : l.emoji, color: l.colorValue),
-              title: Text(l.name),
-              trailing: current == l.id ? Icon(Ic.mCheck, color: t.accent) : null,
-              onTap: () => Navigator.pop(ctx, l.id),
-            ),
-        ]),
-      );
-    },
-  );
-  return r;
+  return pickOneSq<String>(context, 'Mover a', [
+    PickOpt('', 'Bandeja de entrada', icon: Ic.inbox, selected: current == null),
+    for (final l in s.activeLists) PickOpt(l.id, l.name, glyph: l.emoji.isEmpty ? 'dot' : l.emoji, color: l.colorValue, selected: current == l.id),
+  ]);
 }
 
 Future<Task?> pickTask(BuildContext context, {String title = 'Elegir tarea', Set<String> exclude = const {}}) async {
@@ -46,16 +26,16 @@ Future<Task?> pickTask(BuildContext context, {String title = 'Elegir tarea', Set
   final q = ValueNotifier('');
   final all = s.tasks.values.where((t) => t.isOpen && !t.isNote && !t.template && !exclude.contains(t.id)).toList()
     ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-  final id = await showDialog<String>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: SizedBox(
-        width: 420,
-        height: 420,
-        child: Column(children: [
-          TextField(autofocus: true, decoration: const InputDecoration(hintText: 'Buscar', prefixIcon: Icon(Ic.search, size: 16)), onChanged: (v) => q.value = v),
-          const SizedBox(height: 8),
+  final id = await showSqDialog<String>(
+    context,
+    width: 460,
+    builder: (ctx) => SqAlert(
+      title: title,
+      child: SizedBox(
+        height: 380,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Field(autofocus: true, hint: 'Buscar', icon: Ic.search, onChanged: (v) => q.value = v),
+          const SizedBox(height: Sp.sm),
           Expanded(
             child: ValueListenableBuilder<String>(
               valueListenable: q,
@@ -63,7 +43,15 @@ Future<Task?> pickTask(BuildContext context, {String title = 'Elegir tarea', Set
                 final items = all.where((t) => t.title.toLowerCase().contains(v.toLowerCase())).take(100).toList();
                 return ListView(children: [
                   for (final t in items)
-                    ListTile(dense: true, title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis), subtitle: Text(s.listOf(t)?.name ?? 'Bandeja'), onTap: () => Navigator.pop(ctx, t.id)),
+                    Hover(
+                      onTap: () => Navigator.pop(ctx, t.id),
+                      r: R.sm,
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.sm + 2, vertical: Sp.sm),
+                      builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text : C.text2)),
+                        Text(s.listOf(t)?.name ?? 'Bandeja', style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                      ]),
+                    ),
                 ]);
               },
             ),
@@ -77,65 +65,46 @@ Future<Task?> pickTask(BuildContext context, {String title = 'Elegir tarea', Set
 }
 
 Future<Priority?> pickPriority(BuildContext context, Offset? at, Priority current) {
-  final t = Tq.of(context);
   final size = MediaQuery.sizeOf(context);
   final p = at ?? Offset(size.width / 2, size.height / 2);
-  return showMenu<Priority>(
-    context: context,
-    position: RelativeRect.fromLTRB(p.dx, p.dy, size.width - p.dx, size.height - p.dy),
-    items: [
-      for (final pr in Priority.values.reversed)
-        PopupMenuItem(
-          value: pr,
-          child: Row(children: [
-            Icon(Ic.flag, size: 16, color: priorityColor(pr, t.muted)),
-            const SizedBox(width: 10),
-            Text(priorityNames[pr]!),
-            if (pr == current) ...[const Spacer(), Icon(Ic.mCheck, size: 16, color: t.accent)],
-          ]),
-        ),
-    ],
+  return menuAt<Priority>(
+    context,
+    p,
+    [for (final pr in Priority.values.reversed) MenuOpt(pr, priorityNames[pr]!, icon: Ic.flag, color: priorityColor(pr, C.muted), selected: pr == current)],
+    title: 'Prioridad',
   );
 }
 
 Future<void> showTaskMenu(BuildContext context, Task task, Offset at) async {
   final s = AppState.instance;
-  final size = MediaQuery.sizeOf(context);
-  final pos = RelativeRect.fromLTRB(at.dx, at.dy, size.width - at.dx, size.height - at.dy);
-  PopupMenuItem<String> item(String v, IconData i, String label, {Color? color}) => PopupMenuItem(
-        value: v,
-        height: 40,
-        child: Row(children: [Icon(i, size: 16, color: color), const SizedBox(width: 10), Text(label, style: TextStyle(color: color))]),
-      );
-  final r = await showMenu<String>(
-    context: context,
-    position: pos,
-    items: task.inTrash
-        ? [
-            item('restore', Ic.rotateCcw, 'Restaurar'),
-            item('purge', Ic.trash2, 'Borrar para siempre', color: C.red),
+  final r = await menuAt<String>(
+    context,
+    at,
+    task.inTrash
+        ? const [
+            MenuOpt('restore', 'Restaurar', icon: Ic.rotateCcw),
+            MenuOpt('purge', 'Borrar para siempre', icon: Ic.trash2, danger: true),
           ]
         : [
-            item('toggle', Ic.mCheckCircleOutline, task.isOpen ? 'Completar' : 'Reabrir'),
-            if (task.isOpen) item('stage', task.started ? Ic.rotateCcw : Ic.play, task.started ? 'Volver a Por hacer' : 'Empezar (en curso)'),
-            if (!task.isNote && task.isOpen) item('focus', Ic.timer, 'Empezar Focus'),
-            const PopupMenuDivider(height: 9),
-            item('date', Ic.calendar, 'Fecha'),
-            item('priority', Ic.flag, 'Prioridad'),
-            item('move', Ic.folderInput, 'Mover a lista'),
-            item('pin', Ic.pin, task.pinned ? 'Desfijar' : 'Fijar arriba'),
-            item('parent', Ic.cornerLeftUp, task.parentId == null ? 'Hacer subtarea de…' : 'Sacar de la tarea padre'),
-            const PopupMenuDivider(height: 9),
-            item('dup', Ic.copy, 'Duplicar'),
-            item('copy', Ic.clipboard, 'Copiar título'),
-            item('link', Ic.link, 'Copiar enlace'),
-            item('template', Ic.bookmark, 'Guardar como plantilla'),
-            item('note', task.isNote ? Ic.squareCheck : Ic.stickyNote, task.isNote ? 'Convertir en tarea' : 'Convertir en nota'),
-            const PopupMenuDivider(height: 9),
-            if (task.recurrence != null) item('skip', Ic.skipForward, 'Saltar esta repetición'),
-            if (task.isOpen) item('wont', Ic.ban, 'No la haré'),
-            item('delete', Ic.trash2, 'Borrar', color: C.red),
+            MenuOpt('toggle', task.isOpen ? 'Completar' : 'Reabrir', icon: Ic.mCheckCircleOutline),
+            if (task.isOpen) MenuOpt('stage', task.started ? 'Volver a Por hacer' : 'Empezar (en curso)', icon: task.started ? Ic.rotateCcw : Ic.play),
+            if (!task.isNote && task.isOpen) const MenuOpt('focus', 'Empezar Focus', icon: Ic.timer),
+            const MenuOpt('date', 'Fecha', icon: Ic.calendar, divider: true),
+            const MenuOpt('priority', 'Prioridad', icon: Ic.flag),
+            const MenuOpt('move', 'Mover a lista', icon: Ic.folderInput),
+            MenuOpt('pin', task.pinned ? 'Desfijar' : 'Fijar arriba', icon: Ic.pin),
+            MenuOpt('parent', task.parentId == null ? 'Hacer subtarea de…' : 'Sacar de la tarea padre', icon: Ic.cornerLeftUp),
+            const MenuOpt('dup', 'Duplicar', icon: Ic.copy, divider: true),
+            const MenuOpt('copy', 'Copiar título', icon: Ic.clipboard),
+            const MenuOpt('link', 'Copiar enlace', icon: Ic.link),
+            const MenuOpt('template', 'Guardar como plantilla', icon: Ic.bookmark),
+            MenuOpt('note', task.isNote ? 'Convertir en tarea' : 'Convertir en nota', icon: task.isNote ? Ic.squareCheck : Ic.stickyNote),
+            if (task.recurrence != null) const MenuOpt('skip', 'Saltar esta repetición', icon: Ic.skipForward, divider: true),
+            if (task.isOpen) MenuOpt('wont', 'No la haré', icon: Ic.ban, divider: task.recurrence == null),
+            MenuOpt('delete', 'Borrar', icon: Ic.trash2, danger: true, divider: task.recurrence == null && !task.isOpen),
           ],
+    title: task.title.isEmpty ? 'Sin título' : task.title,
+    sub: s.listOf(task)?.name ?? 'Bandeja de entrada',
   );
   if (r == null || !context.mounted) return;
   switch (r) {
