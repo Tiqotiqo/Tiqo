@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solar_icons/solar_icons.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/icons.dart';
@@ -9,16 +10,21 @@ import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../../logic/nlp.dart';
 import '../common.dart';
+import '../shortcuts_help.dart';
 import '../kit.dart';
 import '../lists/list_dialogs.dart';
 import '../notes/notes_view.dart';
 import '../tasks/task_detail.dart';
 import '../calendar/calendars_dialog.dart';
 import '../canvas/canvas_view.dart' show CanvasNav;
+import '../board/board_view.dart' show BoardNav;
+import '../habits/habits_view.dart' show HabitNav;
+import '../study/study_view.dart' show StudyNav;
 import '../focus/focus_view.dart' show FocusController;
 import '../lists/filter_dialog.dart';
 import '../lock.dart';
 import '../review/day_review.dart';
+import '../review/week_review.dart';
 import '../tasks/task_extras.dart' show resolveTaskLink;
 
 class _Cmd {
@@ -91,9 +97,12 @@ class _PaletteState extends State<_Palette> {
         nav.go(Dest.notes);
       }));
     }
-    final base = <_Cmd>[
+    bool hit(_Cmd c) => ql.isEmpty || c.label.toLowerCase().contains(ql);
+    out.addAll([
       for (final e in destIcons.entries)
         if (destOn(e.key)) _Cmd('Ir a', e.value.$1, e.value.$2, (_) => nav.go(e.key)),
+    ].where(hit));
+    final base = <_Cmd>[
       for (final sm in SmartList.values)
         if (sm != SmartList.today) _Cmd('Ir a', smartIcons[sm]!, smartNames[sm]!, (_) => nav.select(Sel.smart(sm))),
       for (final l in s.activeLists) _Cmd('Ir a', Ic.list, 'Lista: ${l.name}', (_) => nav.select(Sel.list(l.id)), color: l.colorValue),
@@ -111,6 +120,8 @@ class _PaletteState extends State<_Palette> {
         toast(c, n == 0 ? 'Nada que colocar hoy' : '$n tareas colocadas', undo: n > 0);
       }),
       _Cmd('Acciones', Ic.sun, 'Repaso del día', (c) => showDayReview(c)),
+      _Cmd('Acciones', Ic.calendarDays, 'Repaso de la semana', (c) => showWeekReview(c)),
+      _Cmd('Acciones', SolarIconsOutline.keyboard, 'Atajos de teclado', (c) => showShortcuts(c), hint: 'Ctrl /'),
       _Cmd('Acciones', Ic.calendarStar, 'Calendarios externos', (c) => showCalendars(c)),
       if (AppLock.instance.enabled) _Cmd('Acciones', Ic.lockKey, 'Bloquear', (_) => AppLock.instance.lock(), hint: 'Ctrl L'),
       _Cmd('Acciones', Ic.undo2, 'Deshacer${s.undoLabel != null ? ': ${s.undoLabel}' : ''}', (_) => s.undo(), hint: 'Ctrl Z'),
@@ -120,7 +131,7 @@ class _PaletteState extends State<_Palette> {
       }),
       _Cmd('Acciones', Ic.panelLeft, 'Mostrar u ocultar el panel lateral', (_) => nav.toggleSidebar()),
     ];
-    out.addAll(base.where((c) => ql.isEmpty || c.label.toLowerCase().contains(ql)).take(q.isEmpty ? 14 : 7));
+    out.addAll(base.where(hit).take(q.isEmpty ? 10 : 7));
     if (q.isNotEmpty) {
       for (final t in s.search(q).take(10)) {
         out.add(_Cmd('Tareas', t.isOpen ? Ic.mRadioButtonUnchecked : IcF.circleCheck, t.title, (c) {
@@ -134,6 +145,37 @@ class _PaletteState extends State<_Palette> {
           nav.go(Dest.home);
           nav.go(Dest.canvas);
         }));
+      }
+      if (destOn(Dest.habits)) {
+        for (final h in s.activeHabits.where((h) => h.name.toLowerCase().contains(ql)).take(5)) {
+          out.add(_Cmd('Hábitos', Ic.flame, '${h.emoji} ${h.name}'.trim(), (_) {
+            nav.go(Dest.habits);
+            HabitNav.open.value = h.id;
+          }, color: Color(h.color)));
+        }
+      }
+      if (destOn(Dest.board)) {
+        for (final b in v.boards.values.where((b) => b.title.toLowerCase().contains(ql)).take(5)) {
+          out.add(_Cmd('Tableros', Ic.board, b.title, (_) {
+            BoardNav.open = b.id;
+            nav.go(Dest.home);
+            nav.go(Dest.board);
+          }));
+        }
+      }
+      if (destOn(Dest.study)) {
+        for (final sj in v.subjects.values.where((x) => x.name.toLowerCase().contains(ql)).take(5)) {
+          out.add(_Cmd('Asignaturas', Ic.student, '${sj.emoji} ${sj.name}'.trim(), (_) {
+            StudyNav.open = sj.id;
+            nav.go(Dest.home);
+            nav.go(Dest.study);
+          }, color: Color(sj.color)));
+        }
+      }
+      if (destOn(Dest.countdowns)) {
+        for (final cd in s.countdowns.values.where((x) => x.title.toLowerCase().contains(ql)).take(5)) {
+          out.add(_Cmd('Cuentas atrás', Ic.hourglass, '${cd.emoji} ${cd.title}'.trim(), (_) => nav.go(Dest.countdowns), color: Color(cd.color)));
+        }
       }
       for (final n in v.notes.values.where((n) => '${n.title} ${n.body}'.toLowerCase().contains(ql)).take(8)) {
         out.add(_Cmd('Notas', Ic.stickyNote, n.title.isEmpty ? 'Sin título' : n.title, (_) {
