@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
+import '../data/models.dart' show Task;
+import '../ui/dust.dart' show dissolve;
 import '../ui/board/board_view.dart';
 import '../ui/calendar/calendar_view.dart';
 import '../ui/common.dart';
@@ -18,7 +20,6 @@ import '../ui/matrix/matrix_view.dart';
 import '../ui/search/command_palette.dart';
 import '../ui/settings/settings_view.dart';
 import '../ui/stats/stats_view.dart';
-import '../ui/tasks/quick_add.dart';
 import '../ui/tasks/task_detail.dart';
 import '../ui/tasks/tasks_view.dart';
 import '../ui/today/inbox_panel.dart';
@@ -30,7 +31,17 @@ import 'sidebar.dart';
 import 'theme.dart';
 import 'native/win_native.dart';
 import 'wallpaper.dart';
+import 'dock.dart';
 import '../ui/lock.dart';
+import '../ui/glyph.dart';
+import '../ui/shortcuts_help.dart';
+import '../data/vault.dart';
+import '../ui/lists/filter_dialog.dart';
+import '../ui/lists/list_dialogs.dart';
+import '../ui/review/day_review.dart';
+import '../ui/tasks/due_picker.dart';
+import '../ui/tasks/task_actions.dart';
+import '../ui/tasks/task_extras.dart';
 import 'icons.dart';
 import 'topbar.dart';
 import '../ui/home/home_view.dart';
@@ -41,6 +52,11 @@ import '../ui/study/study_view.dart';
 import '../ui/files/files_view.dart';
 import '../ui/ai/ai_view.dart';
 import 'native/drag_zone.dart';
+import '../mobile/m_kit.dart';
+import '../mobile/m_menu.dart';
+import '../mobile/m_today.dart';
+import '../mobile/m_upcoming.dart';
+import '../mobile/m_quick.dart';
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -48,6 +64,8 @@ class Shell extends StatefulWidget {
   static bool debugPalette = false;
 
   static bool debugMore = false;
+
+  static String? debugDialog;
 
   @override
   State<Shell> createState() => _ShellState();
@@ -60,10 +78,42 @@ class _ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
+    Nav.instance.quickAddRequest.addListener(_newTaskSoon);
     if (Shell.debugPalette) {
       Shell.debugPalette = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) showCommandPalette(context);
+      });
+    }
+    final dlg = Shell.debugDialog;
+    if (dlg != null) {
+      Shell.debugDialog = null;
+      Future.delayed(const Duration(milliseconds: 1500), () {
+        if (!mounted) return;
+        final s = AppState.instance;
+        final l = s.activeLists.firstOrNull;
+        switch (dlg) {
+          case 'list':
+            l == null ? newListDialog(context) : editListDialog(context, l);
+          case 'quick':
+            showMQuickAdd(context, const Sel.smart(SmartList.today));
+          case 'newlist':
+            newListDialog(context);
+          case 'filter':
+            filterDialog(context);
+          case 'due':
+            pickDue(context, due: DateTime.now(), hasTime: true, duration: 30);
+          case 'reminder':
+            pickReminder(context, allDay: false);
+          case 'pick':
+            pickTask(context);
+          case 'review':
+            showDayReview(context);
+          case 'icons':
+            pickIcon(context, items: [for (final e in glyphs.entries) (e.key, e.value)]);
+          case 'keys':
+            showShortcuts(context);
+        }
       });
     }
   }
@@ -73,6 +123,20 @@ class _ShellState extends State<Shell> {
     if (ctx == null) return false;
     return ctx.widget is EditableText ||
         ctx.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  void _newTaskSoon() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _newTask();
+      });
+
+  void _newTask() {
+    final nav = Nav.instance;
+    if (nav.dest != Dest.tasks && nav.dest != Dest.today) nav.go(Dest.today);
+    if (nav.wide) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => nav.quickAddFocus.requestFocus());
+    } else {
+      showMQuickAdd(context, nav.dest == Dest.today ? const Sel.smart(SmartList.today) : nav.sel);
+    }
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
@@ -99,6 +163,69 @@ class _ShellState extends State<Shell> {
       AppLock.instance.lock();
       return KeyEventResult.handled;
     }
+    final shift = HardwareKeyboard.instance.isShiftPressed;
+    final alt = HardwareKeyboard.instance.isAltPressed;
+    if (ctrl && k == LogicalKeyboardKey.keyS) {
+      flushSaves();
+      AppState.instance.flushDisk();
+      Vault.instance.flushDisk();
+      toast(context, 'Guardado');
+      return KeyEventResult.handled;
+    }
+    if ((ctrl && k == LogicalKeyboardKey.slash) || k == LogicalKeyboardKey.f1) {
+      showShortcuts(context);
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.comma) {
+      nav.go(Dest.settings);
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.tab) {
+      if (nav.tabs.length > 1) nav.switchTab((nav.tab + (shift ? -1 : 1)) % nav.tabs.length);
+      return KeyEventResult.handled;
+    }
+    if (alt && k == LogicalKeyboardKey.arrowLeft && !_editing) {
+      if (nav.canBack) nav.back();
+      return KeyEventResult.handled;
+    }
+    if (alt && k == LogicalKeyboardKey.arrowRight && !_editing) {
+      if (nav.canForward) nav.forward();
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.backslash) {
+      nav.toggleSidebar();
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.period) {
+      nav.togglePanel();
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.keyJ) {
+      nav.right == 'ai' && nav.sidePanel ? nav.setRight('ai') : nav.showRight('ai');
+      return KeyEventResult.handled;
+    }
+    if (ctrl && shift && k == LogicalKeyboardKey.keyN) {
+      nav.go(Dest.notes);
+      NoteNav.instance.openNote(null);
+      return KeyEventResult.handled;
+    }
+    if (ctrl && !shift && k == LogicalKeyboardKey.keyN) {
+      _newTask();
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.keyF && !_editing) {
+      showCommandPalette(context);
+      return KeyEventResult.handled;
+    }
+    if (ctrl && (k == LogicalKeyboardKey.equal || k == LogicalKeyboardKey.add || k == LogicalKeyboardKey.numpadAdd || k == LogicalKeyboardKey.minus || k == LogicalKeyboardKey.numpadSubtract || k == LogicalKeyboardKey.digit0 || k == LogicalKeyboardKey.numpad0)) {
+      final cur = s.setting<double>('textScale', 1.0);
+      final next = k == LogicalKeyboardKey.digit0 || k == LogicalKeyboardKey.numpad0
+          ? 1.0
+          : (cur + (k == LogicalKeyboardKey.minus || k == LogicalKeyboardKey.numpadSubtract ? -.05 : .05)).clamp(.8, 1.4);
+      s.setSetting('textScale', double.parse(next.toStringAsFixed(2)));
+      toast(context, 'Texto al ${(next * 100).round()} %');
+      return KeyEventResult.handled;
+    }
     if (_editing) {
       if (k == LogicalKeyboardKey.escape) {
         FocusManager.instance.primaryFocus?.unfocus();
@@ -111,23 +238,37 @@ class _ShellState extends State<Shell> {
       f.running ? f.pause() : f.start();
       return KeyEventResult.handled;
     }
+    if ((ctrl && HardwareKeyboard.instance.isShiftPressed && k == LogicalKeyboardKey.keyZ) || (ctrl && k == LogicalKeyboardKey.keyY)) {
+      final label = s.redoLabel;
+      if (s.redo()) toast(context, 'Rehecho: $label');
+      return KeyEventResult.handled;
+    }
     if (ctrl && k == LogicalKeyboardKey.keyZ) {
       final label = s.undoLabel;
       if (s.undo()) toast(context, 'Deshecho: $label');
       return KeyEventResult.handled;
     }
     if (!ctrl && k == LogicalKeyboardKey.keyN) {
-      if (nav.dest != Dest.tasks && nav.dest != Dest.today) nav.go(Dest.today);
-      if (nav.wide) {
-        WidgetsBinding.instance.addPostFrameCallback(
-          (_) => nav.quickAddFocus.requestFocus(),
-        );
-      } else {
-        showQuickAddSheet(
-          context,
-          nav.dest == Dest.today ? const Sel.smart(SmartList.today) : nav.sel,
-        );
+      _newTask();
+      return KeyEventResult.handled;
+    }
+    if (!ctrl && k == LogicalKeyboardKey.delete && nav.selecting) {
+      final list = [for (final id in nav.selected) s.tasks[id]].whereType<Task>().toList();
+      nav.clearSelection();
+      if (list.isNotEmpty) {
+        dissolve(context, list);
+        toast(context, list.length == 1 ? 'A la papelera' : '${list.length} a la papelera');
       }
+      return KeyEventResult.handled;
+    }
+    if (ctrl && (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter)) {
+      final ids = nav.selecting ? nav.selected.toList() : [?nav.openTask];
+      final list = [for (final id in ids) s.tasks[id]].whereType<Task>().where((t) => t.isOpen).toList();
+      if (list.isEmpty) return KeyEventResult.ignored;
+      for (final t in list) {
+        s.complete(t);
+      }
+      if (nav.selecting) nav.clearSelection();
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.escape) {
@@ -150,6 +291,8 @@ class _ShellState extends State<Shell> {
         LogicalKeyboardKey.digit5: () => nav.go(Dest.matrix),
         LogicalKeyboardKey.digit6: () => nav.go(Dest.habits),
         LogicalKeyboardKey.digit7: () => nav.go(Dest.focus),
+        LogicalKeyboardKey.digit8: () => nav.go(Dest.notes),
+        LogicalKeyboardKey.digit9: () => nav.go(Dest.study),
       };
       final f = map[k];
       if (f != null) {
@@ -162,14 +305,15 @@ class _ShellState extends State<Shell> {
 
   @override
   void dispose() {
+    Nav.instance.quickAddRequest.removeListener(_newTaskSoon);
     _rootFocus.dispose();
     super.dispose();
   }
 
   Widget _page(Dest d, VoidCallback? menu) => switch (d) {
-    Dest.home => HomeView(onMenu: menu),
-    Dest.today => TodayView(onMenu: menu),
-    Dest.upcoming => UpcomingView(onMenu: menu),
+    Dest.home => menu != null ? MToday(onMenu: menu) : HomeView(onMenu: menu),
+    Dest.today => menu != null ? MToday(onMenu: menu) : TodayView(onMenu: menu),
+    Dest.upcoming => menu != null ? MUpcoming(onMenu: menu) : UpcomingView(onMenu: menu),
     Dest.tasks => TasksView(onMenu: menu),
     Dest.calendar => CalendarView(onMenu: menu),
     Dest.matrix => MatrixView(onMenu: menu),
@@ -190,9 +334,27 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final nav = context.watch<Nav>();
-    context.watch<AppState>();
+    context.select<AppState, String>((s) => s.setting<String>('offDests', ''));
     final tq = Tq.of(context);
-    return Focus(
+    final plat = Theme.of(context).platform;
+    final touch = plat == TargetPlatform.android || plat == TargetPlatform.iOS;
+    final root = destOn(Dest.home) && nav.wide ? Dest.home : Dest.today;
+    final canPop = !touch || (!nav.selecting && nav.openTask == null && nav.dest == root);
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (nav.selecting) {
+          nav.clearSelection();
+        } else if (nav.openTask != null) {
+          nav.open(null);
+        } else if (nav.canBack) {
+          nav.back();
+        } else {
+          nav.goRoot(root);
+        }
+      },
+      child: Focus(
       focusNode: _rootFocus,
       autofocus: true,
       onKeyEvent: _onKey,
@@ -210,13 +372,16 @@ class _ShellState extends State<Shell> {
               if (!incoming) {
                 return FadeTransition(opacity: CurvedAnimation(parent: a, curve: const Interval(.55, 1, curve: Curves.easeOut)), child: child);
               }
-              final c = CurvedAnimation(parent: a, curve: const Interval(.25, 1, curve: Mo.ease));
+              final c = CurvedAnimation(parent: a, curve: Interval(.25, 1, curve: wide ? Mo.ease : MMo.ease));
               return FadeTransition(
                 opacity: c,
                 child: AnimatedBuilder(
                   animation: c,
                   child: child,
-                  builder: (_, child) => Transform.translate(offset: Offset(0, (1 - c.value) * 8), child: child),
+                  builder: (_, child) => Transform.translate(
+                    offset: Offset(0, (1 - c.value) * (wide ? 8 : 14)),
+                    child: wide ? child : Transform.scale(scale: .98 + .02 * c.value, child: child),
+                  ),
                 ),
               );
             },
@@ -229,7 +394,7 @@ class _ShellState extends State<Shell> {
             ),
           );
           if (wide &&
-              context.watch<AppState>().setting('layout', 'studio') ==
+              context.select<AppState, dynamic>((s) => s.setting('layout', 'studio')) ==
                   'studio') {
             final detail = nav.openTask != null;
             final ai = nav.right == 'ai' && destOn(Dest.ai);
@@ -237,13 +402,13 @@ class _ShellState extends State<Shell> {
                 ? (c.maxWidth > 1500 ? 420.0 : 380.0)
                 : (c.maxWidth > 1400 ? 360.0 : 330.0);
             final panelOn = (detail || nav.right != null) && c.maxWidth >= 1000;
-            final listW = c.maxWidth > 1300 ? 260.0 : 240.0;
+            final listW = (c.maxWidth > 1300 ? 260.0 : 240.0) * (c.maxWidth >= 1300 ? textScale.clamp(1.0, 1.2) : 1.0);
             final sideOn = nav.sidebar && nav.hasSidebar;
             final wp = context.watch<Wallpaper>();
             final glassy = wp.active;
-            final flat = context.watch<AppState>().setting('frame', 'cards') == 'flat';
+            final flat = context.select<AppState, dynamic>((s) => s.setting('frame', 'cards')) == 'flat';
             final double gap = flat ? 0 : 8;
-            final double cardR = flat ? 0 : context.watch<AppState>().setting('cornerRadius', 20.0).clamp(R.md, 26.0);
+            final double cardR = flat ? 0 : context.select<AppState, dynamic>((s) => s.setting('cornerRadius', 20.0)).clamp(R.md, 26.0);
             final sideColor = flat ? C.s3 : kPanel;
             final Widget rightChild = detail
                 ? TaskDetail(
@@ -297,7 +462,18 @@ class _ShellState extends State<Shell> {
                                     r: cardR,
                                     rim: !flat,
                                     color: glassy ? Colors.transparent : kContent,
-                                    child: cardFill(wp, Material(type: MaterialType.transparency, child: content)),
+                                    child: flat
+                                        ? DecoratedBox(
+                                            position: DecorationPosition.foreground,
+                                            decoration: BoxDecoration(
+                                              border: Border(
+                                                left: BorderSide(color: sideOn ? C.line : Colors.transparent),
+                                                right: BorderSide(color: panelOn ? C.line : Colors.transparent),
+                                              ),
+                                            ),
+                                            child: cardFill(wp, Material(type: MaterialType.transparency, child: content)),
+                                          )
+                                        : cardFill(wp, Material(type: MaterialType.transparency, child: content)),
                                   ),
                                 ),
                               ),
@@ -354,9 +530,9 @@ class _ShellState extends State<Shell> {
             final panelW = c.maxWidth > 1400 ? 400.0 : 360.0;
             final detail = nav.openTask != null;
             final panelOn = (detail || nav.sidePanel) && c.maxWidth >= 1100;
-            final sideW = context.watch<AppState>().setting('sideWidth', 264.0);
+            final sideW = context.select<AppState, dynamic>((s) => s.setting('sideWidth', 264.0));
             final right =
-                context.watch<AppState>().setting('sideSide', 'left') ==
+                context.select<AppState, dynamic>((s) => s.setting('sideSide', 'left')) ==
                 'right';
             return Scaffold(
               key: _scaffold,
@@ -543,54 +719,39 @@ class _ShellState extends State<Shell> {
           }
           if (Shell.debugMore) {
             Shell.debugMore = false;
+            WidgetsBinding.instance.addPostFrameCallback((_) => _scaffold.currentState?.openDrawer());
+          }
+          if (nav.dest == Dest.home) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _BottomBar._showMore(context, nav);
+              if (mounted && !nav.wide && nav.dest == Dest.home) nav.goRoot(Dest.today);
             });
           }
-          final fab = nav.dest == Dest.tasks || nav.dest == Dest.calendar || nav.dest == Dest.today || nav.dest == Dest.upcoming;
           return Scaffold(
             key: _scaffold,
-            backgroundColor: tq.chrome,
+            backgroundColor: M.bg,
+            drawerScrimColor: Colors.black.withValues(alpha: .55),
             drawer: Drawer(
-              width: min(300, c.maxWidth * .86),
-              backgroundColor: tq.chrome,
-              child: Sidebar(
-                onPicked: () => _scaffold.currentState?.closeDrawer(),
-              ),
+              width: min(340, c.maxWidth * .88),
+              backgroundColor: M.bg,
+              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(right: Radius.circular(28))),
+              clipBehavior: Clip.antiAlias,
+              child: MobileMenu(onClose: () => _scaffold.currentState?.closeDrawer()),
             ),
-            body: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 6, 0, 0),
-                child: Paper(
-                  radiusOverride: const BorderRadius.vertical(
-                    top: Radius.circular(26),
-                    bottom: Radius.circular(R.xl),
-                  ),
-                  child: content,
+            body: Dock(
+              fab: _DockAdd(
+                onTap: () => showMQuickAdd(
+                  context,
+                  nav.dest == Dest.today ? const Sel.smart(SmartList.today) : (nav.dest == Dest.tasks ? nav.sel : const Sel.smart(SmartList.inbox)),
                 ),
               ),
+              child: SafeArea(
+                bottom: false,
+                child: Material(type: MaterialType.transparency, child: content),
+              ),
             ),
-            floatingActionButton: fab
-                ? FloatingActionButton(
-                    tooltip: 'Nueva tarea',
-                    onPressed: () => showQuickAddSheet(
-                      context,
-                      nav.dest == Dest.today
-                          ? const Sel.smart(SmartList.today)
-                          : nav.sel,
-                    ),
-                    backgroundColor: tq.ink,
-                    foregroundColor: tq.bg,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Icon(Ic.mAddRounded, size: 28),
-                  )
-                : null,
-            bottomNavigationBar: const _BottomBar(),
           );
         },
+      ),
       ),
     );
   }
@@ -608,7 +769,7 @@ class Paper extends StatelessWidget {
     final radius =
         radiusOverride ??
         BorderRadius.circular(
-          context.watch<AppState>().setting('cornerRadius', 20.0),
+          context.select<AppState, dynamic>((s) => s.setting('cornerRadius', 20.0)),
         );
     if (!wp.active) {
       return Container(
@@ -972,210 +1133,50 @@ class TopBar extends StatelessWidget {
   }
 }
 
-class _BottomBar extends StatelessWidget {
-  const _BottomBar();
-
-  static const _more = [
-    Dest.upcoming,
-    Dest.tasks,
-    Dest.notes,
-    Dest.study,
-    Dest.board,
-    Dest.canvas,
-    Dest.files,
-    Dest.ai,
-    Dest.focus,
-    Dest.matrix,
-    Dest.countdowns,
-    Dest.stats,
-    Dest.settings,
-  ];
+class _DockAdd extends StatefulWidget {
+  const _DockAdd({required this.onTap});
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final nav = context.watch<Nav>();
-    final tq = Tq.of(context);
-    context.watch<AppState>();
-    final items = [
-      for (final x in const [
-        (Dest.home, Ic.house, 'Inicio'),
-        (Dest.today, Ic.sun, 'Hoy'),
-        (Dest.calendar, Ic.calendarDays, 'Calendario'),
-        (Dest.habits, Ic.flame, 'Hábitos'),
-      ])
-        if (destOn(x.$1)) x,
-    ];
-    final more = !items.any((x) => x.$1 == nav.dest);
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(Sp.md, Sp.sm, Sp.md, Sp.sm),
-        child: Glass(
-          radius: BorderRadius.circular(tq.radius + 14),
-          child: SizedBox(
-            height: 62,
-            child: Row(
-              children: [
-                for (final (d, icon, label) in items)
-                  Expanded(
-                    child: _BarItem(
-                      icon: icon,
-                      label: label,
-                      on: nav.dest == d,
-                      onTap: () => nav.go(d),
-                    ),
-                  ),
-                Expanded(
-                  child: _BarItem(
-                    icon: more ? (destIcons[nav.dest]?.$1 ?? Ic.layoutGrid) : Ic.layoutGrid,
-                    label: more ? (destIcons[nav.dest]?.$2 ?? 'Más') : 'Más',
-                    on: more,
-                    onTap: () => _showMore(context, nav),
-                  ),
+  State<_DockAdd> createState() => _DockAddState();
+}
+
+class _DockAddState extends State<_DockAdd> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Nueva tarea',
+        child: GestureDetector(
+          onTapDown: (_) => setState(() => _down = true),
+          onTapCancel: () => setState(() => _down = false),
+          onTapUp: (_) {
+            setState(() => _down = false);
+            HapticFeedback.selectionClick();
+            widget.onTap();
+          },
+          child: AnimatedScale(
+            scale: _down ? .94 : 1,
+            duration: const Duration(milliseconds: 140),
+            curve: const Cubic(0.23, 1, 0.32, 1),
+            child: Builder(builder: (context) {
+              final a = Tq.of(context).accent;
+              return DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: a,
+                  boxShadow: [
+                    BoxShadow(color: a.withValues(alpha: .22), blurRadius: 24, offset: const Offset(0, 8), spreadRadius: -6),
+                    const BoxShadow(color: Color(0x80000000), blurRadius: 20, offset: Offset(0, 8), spreadRadius: -4),
+                  ],
                 ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  static void _showMore(BuildContext context, Nav nav) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(Sp.lg, 0, Sp.lg, Sp.lg),
-          child: LayoutBuilder(
-            builder: (ctx, c) {
-              final cols = c.maxWidth >= 520 ? 5 : 4;
-              final w = (c.maxWidth - (cols - 1) * Sp.sm) / cols;
-              return Wrap(
-                spacing: Sp.sm,
-                runSpacing: Sp.sm,
-                children: [
-                  for (final d in _more.where(destOn))
-                    SizedBox(
-                      width: w,
-                      child: _MoreTile(
-                        icon: destIcons[d]!.$1,
-                        label: destIcons[d]!.$2,
-                        on: nav.dest == d,
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          nav.go(d);
-                        },
-                      ),
-                    ),
-                ],
+                child: Icon(Ic.mAddRounded, size: 26, color: onAccent(a)),
               );
-            },
+            }),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _MoreTile extends StatelessWidget {
-  const _MoreTile({required this.icon, required this.label, required this.on, required this.onTap});
-  final IconData icon;
-  final String label;
-  final bool on;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Hover(
-    onTap: () {
-      haptic();
-      onTap();
-    },
-    r: R.md,
-    on: on,
-    builder: (h) => SizedBox(
-      height: 76,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: on ? C.s6 : C.s3,
-              borderRadius: BorderRadius.circular(R.md),
-              border: Border.all(color: on ? C.lineStrong : C.line),
-            ),
-            child: Icon(icon, size: 20, color: on || h ? C.text : C.muted),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontFamily: appFont, fontSize: Fs.xs, fontWeight: FontWeight.w500, color: on ? C.text : C.muted),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _BarItem extends StatelessWidget {
-  const _BarItem({
-    required this.icon,
-    required this.label,
-    required this.on,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String label;
-  final bool on;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tq = Tq.of(context);
-    return Pressable(
-      onTap: () {
-        haptic();
-        onTap();
-      },
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          AnimatedContainer(
-            duration: springMs,
-            curve: springBouncy,
-            padding: EdgeInsets.symmetric(
-              horizontal: on ? 18 : 10,
-              vertical: 4,
-            ),
-            decoration: BoxDecoration(
-              color: on ? tq.accent.withValues(alpha: .18) : Colors.transparent,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Icon(icon, size: 21, color: on ? tq.accent : tq.muted),
-          ),
-          const SizedBox(height: 3),
-          AnimatedDefaultTextStyle(
-            duration: springMs,
-            style: TextStyle(
-              fontFamily: appFont,
-              fontSize: 11,
-              fontWeight: on ? FontWeight.w500 : FontWeight.w500,
-              color: on ? tq.text : tq.muted,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+      );
 }
 
 Widget glassPanel(Wallpaper wp, Widget child) {
@@ -1191,8 +1192,16 @@ Widget cardFill(Wallpaper wp, Widget child) {
   if (!wp.hasImage) return glassPanel(wp, child);
   return Stack(fit: StackFit.expand, children: [
     const ColoredBox(color: C.bg),
-    const Backdrop(contentFrame: true),
-    IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: (.32 + wp.lum * .45).clamp(0, .8)))),
+    if (wp.blur > 0)
+      RepaintBoundary(
+        child: ImageFiltered(
+          imageFilter: ImageFilter.blur(sigmaX: wp.blur, sigmaY: wp.blur, tileMode: TileMode.mirror),
+          child: const Backdrop(contentFrame: true),
+        ),
+      )
+    else
+      const Backdrop(contentFrame: true),
+    IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: (wp.panelDim * .9 + .08).clamp(.2, .92)))),
     child,
   ]);
 }
