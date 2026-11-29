@@ -37,6 +37,8 @@ Future<void> dissolve(BuildContext context, Iterable<Task> tasks, {String? toast
     return;
   }
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  final obox = overlay?.context.findRenderObject();
+  final shift = obox is RenderBox && obox.hasSize ? obox.globalToLocal(Offset.zero) : Offset.zero;
   final shots = <(Rect, ui.Image)>[];
   for (final t in list) {
     for (final k in [...?dustKeys[t.id]]) {
@@ -50,17 +52,27 @@ Future<void> dissolve(BuildContext context, Iterable<Task> tasks, {String? toast
     }
   }
   s.trash(list);
-  if (overlay == null || shots.isEmpty) return;
+  if (overlay == null || shots.isEmpty) {
+    for (final (_, img) in shots) {
+      img.dispose();
+    }
+    return;
+  }
+  var area = 0.0;
+  for (final (_, img) in shots) {
+    area += img.width * img.height;
+  }
+  const maxGrains = 45000;
+  final step = max(2, sqrt(area / maxGrains).ceil());
   final rand = Random();
   final grains = <_Grain>[];
-  var maxW = 1.0;
   for (final (rect, img) in shots) {
     final data = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
-    if (data == null) continue;
     final w = img.width;
     final h = img.height;
-    final step = w * h > 60000 ? 3 : 2;
-    if (rect.width > maxW) maxW = rect.width;
+    img.dispose();
+    if (data == null) continue;
+    final origin = rect.topLeft + shift;
     for (var y = 0; y < h; y += step) {
       for (var x = 0; x < w; x += step) {
         final i = (y * w + x) * 4;
@@ -70,8 +82,8 @@ Future<void> dissolve(BuildContext context, Iterable<Task> tasks, {String? toast
         final g = data.getUint8(i + 1);
         final b = data.getUint8(i + 2);
         grains.add(_Grain(
-          rect.left + x,
-          rect.top + y,
+          origin.dx + x,
+          origin.dy + y,
           (a << 24) | (r << 16) | (g << 8) | b,
           18 + rand.nextDouble() * 70,
           -(10 + rand.nextDouble() * 55),
@@ -80,11 +92,10 @@ Future<void> dissolve(BuildContext context, Iterable<Task> tasks, {String? toast
         ));
       }
     }
-    img.dispose();
   }
-  if (grains.isEmpty) return;
+  if (grains.isEmpty || !overlay.mounted) return;
   late OverlayEntry entry;
-  entry = OverlayEntry(builder: (_) => _DustLayer(grains: grains, size: 2.0, onDone: () => entry.remove()));
+  entry = OverlayEntry(builder: (_) => _DustLayer(grains: grains, size: step.toDouble(), onDone: () => entry.remove()));
   overlay.insert(entry);
 }
 
@@ -167,5 +178,5 @@ class _DustPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DustPainter o) => true;
+  bool shouldRepaint(_DustPainter o) => o.grains != grains || o.size != size;
 }
