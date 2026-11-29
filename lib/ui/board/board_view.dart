@@ -18,6 +18,7 @@ import '../../app/native/win_native.dart' show openExternal;
 import '../../data/vault.dart';
 import '../common.dart';
 import '../empty.dart';
+import '../notes/md_blocks.dart';
 import '../kit.dart';
 import '../notes/notes_view.dart' show mdStyle, NoteNav;
 import '../files/files_view.dart' show fileKind;
@@ -26,14 +27,7 @@ abstract final class BoardNav {
   static String? open;
 }
 
-const _presets = {
-  '1': Color(0xFFFF5A4E),
-  '2': Color(0xFFFF9F0A),
-  '3': Color(0xFFFFCF33),
-  '4': Color(0xFF30D158),
-  '5': Color(0xFF2ED3C6),
-  '6': Color(0xFFA48BFF),
-};
+const _presets = {'1': Color(0xFFFF5A4E), '2': Color(0xFFFF9F0A), '3': Color(0xFFFFCF33), '4': Color(0xFF30D158), '5': Color(0xFF2ED3C6), '6': Color(0xFFA48BFF)};
 
 Color? _color(Object? v) {
   if (v is! String || v.isEmpty) return null;
@@ -78,7 +72,10 @@ class _BoardViewState extends State<BoardView> {
     return AnimatedSwitcher(
       duration: Mo.page,
       child: b != null
-          ? OpenZoom(key: ValueKey(b.id), child: BoardEditor(board: b, onBack: () => setState(() => _open = null)))
+          ? OpenZoom(
+              key: ValueKey(b.id),
+              child: BoardEditor(board: b, onBack: () => setState(() => _open = null)),
+            )
           : _Gallery(key: const ValueKey('gallery'), onMenu: widget.onMenu, onOpen: (id) => setState(() => _open = id)),
     );
   }
@@ -92,45 +89,47 @@ class _Gallery extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = context.watch<Vault>();
-    final items = v.boards.values.toList()
-      ..sort((a, b) => a.pinned != b.pinned ? (a.pinned ? -1 : 1) : b.updated.compareTo(a.updated));
+    final items = v.boards.values.toList()..sort((a, b) => a.pinned != b.pinned ? (a.pinned ? -1 : 1) : b.updated.compareTo(a.updated));
     void create() => onOpen(v.newBoard().id);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      PageHead(
-        title: 'Canvas',
-        sub: items.isEmpty ? 'Tarjetas, notas e imágenes unidas en un tablero libre' : '${items.length} ${items.length == 1 ? 'tablero' : 'tableros'}',
-        onMenu: onMenu,
-      ),
-      Expanded(
-        child: items.isEmpty
-            ? EmptyHero(
-                icon: Ic.board,
-                title: 'Piensa en grande',
-                body: 'Notas, tareas, imágenes y enlaces en un tablero infinito.',
-                action: 'Nuevo canvas',
-                onAction: create,
-                examples: [
-                  for (final t in const ['Mapa mental', 'Lluvia de ideas', 'Plan de proyecto', 'Resumen de un tema'])
-                    EmptyExample(t, () {
-                      final b = v.newBoard()..title = t;
-                      v.saveBoard(b);
-                      onOpen(b.id);
-                    }),
-                ],
-              )
-            : GridView.builder(
-                padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.sm, Sp.xl, Sp.xl),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 320, mainAxisSpacing: Sp.lg, crossAxisSpacing: Sp.lg, childAspectRatio: 1.15),
-                itemCount: items.length + 1,
-                itemBuilder: (context, i) => i == 0
-                    ? NewTile(label: 'Nuevo canvas', sub: 'Doble clic dentro para escribir', onTap: create)
-                    : Entrance(
-                        delay: Duration(milliseconds: min(i, 8) * 30),
-                        child: _BoardCard(board: items[i - 1], onTap: () => onOpen(items[i - 1].id)),
-                      ),
-              ),
-      ),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PageHead(
+          title: 'Canvas',
+          sub: items.isEmpty ? 'Tarjetas, notas e imágenes unidas en un tablero libre' : '${items.length} ${items.length == 1 ? 'tablero' : 'tableros'}',
+          onMenu: onMenu,
+        ),
+        Expanded(
+          child: items.isEmpty
+              ? EmptyHero(
+                  icon: Ic.board,
+                  title: 'Piensa en grande',
+                  body: 'Notas, tareas, imágenes y enlaces en un tablero infinito.',
+                  action: 'Nuevo canvas',
+                  onAction: create,
+                  examples: [
+                    for (final t in const ['Mapa mental', 'Lluvia de ideas', 'Plan de proyecto', 'Resumen de un tema'])
+                      EmptyExample(t, () {
+                        final b = v.newBoard()..title = t;
+                        v.saveBoard(b);
+                        onOpen(b.id);
+                      }),
+                  ],
+                )
+              : GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.sm, Sp.xl, Sp.xl),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 320, mainAxisSpacing: Sp.lg, crossAxisSpacing: Sp.lg, childAspectRatio: 1.15),
+                  itemCount: items.length + 1,
+                  itemBuilder: (context, i) => i == 0
+                      ? NewTile(label: 'Nuevo canvas', sub: 'Doble clic dentro para escribir', onTap: create)
+                      : Entrance(
+                          delay: Duration(milliseconds: min(i, 8) * 30),
+                          child: _BoardCard(board: items[i - 1], onTap: () => onOpen(items[i - 1].id)),
+                        ),
+                ),
+        ),
+      ],
+    );
   }
 }
 
@@ -165,26 +164,47 @@ class _BoardCard extends StatelessWidget {
       scale: .98,
       depth: true,
       padding: const EdgeInsets.all(Sp.sm),
-      builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(R.md - 2),
-            child: CustomPaint(painter: _Preview(board.nodes, board.edges), child: const SizedBox.expand()),
+      builder: (h) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(R.md - 2),
+              child: CustomPaint(painter: _Preview(board.nodes, board.edges), child: const SizedBox.expand()),
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Sp.xs + 2, Sp.md, Sp.xs, Sp.xs),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              if (board.pinned) const Padding(padding: EdgeInsets.only(right: 6), child: Icon(IcF.pin, size: 12, color: C.text2)),
-              Expanded(child: Text(board.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md))),
-            ]),
-            const SizedBox(height: 2),
-            Text('$n ${n == 1 ? 'tarjeta' : 'tarjetas'} · ${DateFormat('d MMM', 'es').format(board.updated)}',
-                style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
-          ]),
-        ),
-      ]),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Sp.xs + 2, Sp.md, Sp.xs, Sp.xs),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (board.pinned)
+                      const Padding(
+                        padding: EdgeInsets.only(right: 6),
+                        child: Icon(IcF.pin, size: 12, color: C.text2),
+                      ),
+                    Expanded(
+                      child: Text(
+                        board.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$n ${n == 1 ? 'tarjeta' : 'tarjetas'} · ${DateFormat('d MMM', 'es').format(board.updated)}',
+                  style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -203,10 +223,14 @@ class _Preview extends CustomPainter {
         dots.add(Offset(x, y));
       }
     }
-    canvas.drawPoints(PointMode.points, dots, Paint()
-      ..color = const Color(0xFF2C2C2C)
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round);
+    canvas.drawPoints(
+      PointMode.points,
+      dots,
+      Paint()
+        ..color = const Color(0xFF2C2C2C)
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round,
+    );
     if (nodes.isEmpty) return;
     var b = _rectOf(nodes.first);
     for (final n in nodes) {
@@ -272,6 +296,7 @@ class _BoardEditorState extends State<BoardEditor> {
   Offset? _linkTo;
   Timer? _save;
   bool _fitted = false;
+  double _z0 = 1;
   late final List<String> _undo = [_snap()];
   final List<String> _redo = [];
 
@@ -408,50 +433,81 @@ class _BoardEditorState extends State<BoardEditor> {
           final list = notes.where((n) => f.isEmpty || n.title.toLowerCase().contains(f)).take(40).toList();
           return Padding(
             padding: const EdgeInsets.all(Sp.lg),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Añadir una nota', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
-              const SizedBox(height: Sp.md),
-              Field(controller: q, hint: 'Buscar en la bóveda…', icon: Ic.search, autofocus: true, onChanged: (_) => set(() {})),
-              const SizedBox(height: Sp.sm),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 320),
-                child: list.isEmpty
-                    ? const Padding(padding: EdgeInsets.all(Sp.lg), child: Text('Ninguna nota con ese nombre', textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)))
-                    : ListView(shrinkWrap: true, children: [
-                        for (final n in list)
-                          Hover(
-                            onTap: () => Navigator.pop(ctx, n.title),
-                            r: R.sm,
-                            padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: Sp.sm),
-                            builder: (h) => Row(children: [
-                              Icon(Ic.notebook, size: 15, color: h ? C.text : C.faint),
-                              const SizedBox(width: Sp.sm + 2),
-                              Expanded(child: Text(n.title.isEmpty ? 'Sin título' : n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500))),
-                              if (n.folder.isNotEmpty) Text(n.folder, style: const TextStyle(color: C.faint, fontSize: Fs.xs)),
-                            ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Añadir una nota',
+                  style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
+                ),
+                const SizedBox(height: Sp.md),
+                Field(controller: q, hint: 'Buscar en la bóveda…', icon: Ic.search, autofocus: true, onChanged: (_) => set(() {})),
+                const SizedBox(height: Sp.sm),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 320),
+                  child: list.isEmpty
+                      ? const Padding(
+                          padding: EdgeInsets.all(Sp.lg),
+                          child: Text(
+                            'Ninguna nota con ese nombre',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: C.faint, fontSize: Fs.sm),
                           ),
-                      ]),
-              ),
-            ]),
+                        )
+                      : ListView(
+                          shrinkWrap: true,
+                          children: [
+                            for (final n in list)
+                              Hover(
+                                onTap: () => Navigator.pop(ctx, n.title),
+                                r: R.sm,
+                                padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: Sp.sm),
+                                builder: (h) => Row(
+                                  children: [
+                                    Icon(Ic.notebook, size: 15, color: h ? C.text : C.faint),
+                                    const SizedBox(width: Sp.sm + 2),
+                                    Expanded(
+                                      child: Text(
+                                        n.title.isEmpty ? 'Sin título' : n.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+                                      ),
+                                    ),
+                                    if (n.folder.isNotEmpty)
+                                      Text(
+                                        n.folder,
+                                        style: const TextStyle(color: C.faint, fontSize: Fs.xs),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                ),
+              ],
+            ),
           );
         },
       ),
     );
-    if (picked == null) return;
+    q.dispose();
+    if (picked == null || !mounted) return;
     _add({'type': 'file', 'file': '$picked.md', 'width': 320, 'height': 240});
   }
 
   Future<void> _addImage() async {
     final r = await FilePicker.platform.pickFiles(type: FileType.image);
     final p = r?.files.single.path;
-    if (p == null) return;
+    if (p == null || !mounted) return;
     _add({'type': 'file', 'file': p, 'width': 300, 'height': 220});
   }
 
   Future<void> _addFile() async {
     final r = await FilePicker.platform.pickFiles();
     final p = r?.files.single.path;
-    if (p == null) return;
+    if (p == null || !mounted) return;
     _isImage(p) ? _add({'type': 'file', 'file': p, 'width': 300, 'height': 220}) : _add({'type': 'file', 'file': p, 'width': 300, 'height': 96});
   }
 
@@ -462,20 +518,31 @@ class _BoardEditorState extends State<BoardEditor> {
       width: 420,
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(Sp.lg),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Añadir un enlace', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
-          const SizedBox(height: Sp.md),
-          Field(controller: c, hint: 'https://…', icon: Ic.link, autofocus: true, onSubmit: (t) => Navigator.pop(ctx, t.trim())),
-          const SizedBox(height: Sp.lg),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            Btn('Cancelar', ghost: true, onTap: () => Navigator.pop(ctx)),
-            const SizedBox(width: Sp.sm),
-            Btn('Añadir', primary: true, onTap: () => Navigator.pop(ctx, c.text.trim())),
-          ]),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Añadir un enlace',
+              style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
+            ),
+            const SizedBox(height: Sp.md),
+            Field(controller: c, hint: 'https://…', icon: Ic.link, autofocus: true, onSubmit: (t) => Navigator.pop(ctx, t.trim())),
+            const SizedBox(height: Sp.lg),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Btn('Cancelar', ghost: true, onTap: () => Navigator.pop(ctx)),
+                const SizedBox(width: Sp.sm),
+                Btn('Añadir', primary: true, onTap: () => Navigator.pop(ctx, c.text.trim())),
+              ],
+            ),
+          ],
+        ),
       ),
     );
-    if (url == null || url.isEmpty) return;
+    c.dispose();
+    if (url == null || url.isEmpty || !mounted) return;
     _add({'type': 'link', 'url': url.contains('://') ? url : 'https://$url', 'width': 300, 'height': 96});
   }
 
@@ -495,17 +562,28 @@ class _BoardEditorState extends State<BoardEditor> {
   }
 
   void _delete() {
+    if (_selEdge == null && _sel.isEmpty) return;
+    final before = _snap();
+    void undo() {
+      if (!mounted) return;
+      _restore(before);
+      _flush(); // queda como un paso más del historial (Ctrl Z lo vuelve a quitar)
+    }
+
     if (_selEdge != null) {
       _edges.removeWhere((e) => e['id'] == _selEdge);
       _selEdge = null;
       _changed();
+      toast(context, 'Unión borrada', onUndo: undo);
       return;
     }
-    if (_sel.isEmpty) return;
+    final k = _sel.length;
     _nodes.removeWhere((n) => _sel.contains(n['id']));
     _edges.removeWhere((e) => _sel.contains(e['fromNode']) || _sel.contains(e['toNode']));
     _sel.clear();
+    _editing = null;
     _changed();
+    toast(context, k == 1 ? 'Tarjeta borrada' : '$k tarjetas borradas', onUndo: undo);
   }
 
   void _setColor(String? c) {
@@ -519,19 +597,14 @@ class _BoardEditorState extends State<BoardEditor> {
   }
 
   static Offset _anchor(Rect r, String side) => switch (side) {
-        'top' => r.topCenter,
-        'bottom' => r.bottomCenter,
-        'left' => r.centerLeft,
-        _ => r.centerRight,
-      };
+    'top' => r.topCenter,
+    'bottom' => r.bottomCenter,
+    'left' => r.centerLeft,
+    _ => r.centerRight,
+  };
 
   static String _sideNear(Rect r, Offset p) {
-    final d = {
-      'top': (p - r.topCenter).distance,
-      'bottom': (p - r.bottomCenter).distance,
-      'left': (p - r.centerLeft).distance,
-      'right': (p - r.centerRight).distance,
-    };
+    final d = {'top': (p - r.topCenter).distance, 'bottom': (p - r.bottomCenter).distance, 'left': (p - r.centerLeft).distance, 'right': (p - r.centerRight).distance};
     return d.entries.reduce((a, b) => a.value <= b.value ? a : b).key;
   }
 
@@ -542,14 +615,26 @@ class _BoardEditorState extends State<BoardEditor> {
       _linkTo = null;
     });
     if (from == null || to == null) return;
-    final target = _nodes.reversed.where((n) => n['id'] != from.$1 && n['type'] != 'group' && _rectOf(n).inflate(12).contains(to)).firstOrNull ??
+    final target =
+        _nodes.reversed.where((n) => n['id'] != from.$1 && n['type'] != 'group' && _rectOf(n).inflate(12).contains(to)).firstOrNull ??
         _nodes.reversed.where((n) => n['id'] != from.$1 && _rectOf(n).contains(to)).firstOrNull;
     if (target == null) {
       final n = {'type': 'text', 'text': '', 'width': 260, 'height': 140};
       final side = from.$2;
-      final off = switch (side) { 'top' => const Offset(0, -90), 'bottom' => const Offset(0, 90), 'left' => const Offset(-150, 0), _ => const Offset(150, 0) };
+      final off = switch (side) {
+        'top' => const Offset(0, -90),
+        'bottom' => const Offset(0, 90),
+        'left' => const Offset(-150, 0),
+        _ => const Offset(150, 0),
+      };
       _add(n, at: to + off);
-      _edges.add({'id': _id(), 'fromNode': from.$1, 'fromSide': side, 'toNode': n['id'], 'toSide': const {'top': 'bottom', 'bottom': 'top', 'left': 'right', 'right': 'left'}[side]});
+      _edges.add({
+        'id': _id(),
+        'fromNode': from.$1,
+        'fromSide': side,
+        'toNode': n['id'],
+        'toSide': const {'top': 'bottom', 'bottom': 'top', 'left': 'right', 'right': 'left'}[side],
+      });
       setState(() => _editing = n['id'] as String);
       _changed();
       return;
@@ -560,7 +645,7 @@ class _BoardEditorState extends State<BoardEditor> {
   }
 
   KeyEventResult _key(FocusNode n, KeyEvent e) {
-    if (e is! KeyDownEvent || _editing != null) return KeyEventResult.ignored;
+    if (e is! KeyDownEvent || _editing != null || FocusManager.instance.primaryFocus != n) return KeyEventResult.ignored;
     final k = e.logicalKey;
     final ctrl = HardwareKeyboard.instance.isControlPressed || HardwareKeyboard.instance.isMetaPressed;
     if (k == LogicalKeyboardKey.delete || k == LogicalKeyboardKey.backspace) {
