@@ -692,65 +692,90 @@ class _BoardEditorState extends State<BoardEditor> {
       focusNode: _focus,
       autofocus: true,
       onKeyEvent: _key,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.sm),
-          child: SizedBox(
-            height: 36,
-            child: Row(children: [
-              IconBtn(Ic.chevronLeft, size: 32, iconSize: 17, tip: 'Volver a Canvas (Esc)', onTap: widget.onBack),
-              const SizedBox(width: Sp.xs),
-              Expanded(
-                child: TextField(
-                  controller: _title,
-                  onChanged: (_) => _changed(),
-                  style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
-                  cursorColor: C.text,
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    filled: false,
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(horizontal: Sp.sm, vertical: Sp.sm),
-                  ),
-                ),
-              ),
-              Text('${_nodes.length} ${_nodes.length == 1 ? 'tarjeta' : 'tarjetas'}', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
-              const SizedBox(width: Sp.sm),
-            ]),
-          ),
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(Sp.md, 0, Sp.md, Sp.md),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(R.md),
-              child: LayoutBuilder(builder: (context, c) {
-                _view = c.biggest;
-                if (!_fitted) {
-                  _fitted = true;
-                  WidgetsBinding.instance.addPostFrameCallback((_) => _fit());
-                }
-                return Stack(children: [
-                  Positioned.fill(child: _surface()),
-                  ?_selectionBar(),
-                  Positioned(left: 0, right: 0, bottom: Sp.lg, child: Center(child: _toolbar())),
-                  if (_nodes.isEmpty)
-                    const Positioned.fill(
-                      child: IgnorePointer(
-                        child: Center(
-                          child: Text('Doble clic para escribir una tarjeta, o usa la barra de abajo',
-                              style: TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
-                        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.sm),
+            child: SizedBox(
+              height: 36,
+              child: Row(
+                children: [
+                  IconBtn(Ic.chevronLeft, size: 32, iconSize: 17, tip: 'Volver a Canvas (Esc)', onTap: widget.onBack),
+                  const SizedBox(width: Sp.xs),
+                  Expanded(
+                    child: TextField(
+                      controller: _title,
+                      onChanged: (_) => _changed(),
+                      style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
+                      cursorColor: C.text,
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: Sp.sm, vertical: Sp.sm),
                       ),
                     ),
-                ]);
-              }),
+                  ),
+                  Text(
+                    '${_nodes.length} ${_nodes.length == 1 ? 'tarjeta' : 'tarjetas'}',
+                    style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
+                  ),
+                  const SizedBox(width: Sp.sm),
+                ],
+              ),
             ),
           ),
-        ),
-      ]),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.md, 0, Sp.md, Sp.md),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(R.md),
+                child: LayoutBuilder(
+                  builder: (context, c) {
+                    _view = c.biggest;
+                    if (!_fitted) {
+                      _fitted = true;
+                      WidgetsBinding.instance.addPostFrameCallback((_) => _fit());
+                    }
+                    return Stack(
+                      children: [
+                        Positioned.fill(child: _surface()),
+                        ?_selectionBar(),
+                        Positioned(
+                          left: Sp.sm,
+                          right: Sp.sm,
+                          bottom: Sp.lg,
+                          child: Center(
+                            child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: _toolbar()),
+                          ),
+                        ),
+                        if (_nodes.isEmpty)
+                          const Positioned.fill(
+                            child: IgnorePointer(
+                              child: Center(
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: Sp.xl),
+                                  child: Text(
+                                    'Doble clic para escribir una tarjeta, o usa la barra de abajo',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -768,9 +793,10 @@ class _BoardEditorState extends State<BoardEditor> {
           }
         }
       },
+      onPointerPanZoomStart: (_) => _z0 = _zoom,
       onPointerPanZoomUpdate: (e) {
         if (e.scale != 1) {
-          _zoomAt(_zoom * (1 + (e.scale - 1) * .08), e.localPosition);
+          _zoomAt(_z0 * e.scale, e.localPosition);
         } else {
           setState(() => _pan += e.panDelta);
         }
@@ -787,33 +813,55 @@ class _BoardEditorState extends State<BoardEditor> {
         },
         onDoubleTapDown: (d) => _addText(at: _toScene(d.localPosition)),
         onDoubleTap: () {},
-        onPanUpdate: (d) => setState(() => _pan += d.delta),
-        child: Stack(children: [
-          Positioned.fill(child: CustomPaint(painter: _Dots(_pan, _zoom))),
-          Positioned.fill(
-            child: ClipRect(
-              child: OverflowBox(
-                alignment: Alignment.topLeft,
-                minWidth: _o * 2,
-                maxWidth: _o * 2,
-                minHeight: _o * 2,
-                maxHeight: _o * 2,
-                child: Transform(
-                  transform: m,
-                  child: SizedBox(
-                    width: _o * 2,
-                    height: _o * 2,
-                    child: Stack(clipBehavior: Clip.none, children: [
-                      Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Edges(_nodes, _edges, _selEdge, _linkFrom, _linkTo)))),
-                      for (final n in _nodes) _nodeWidget(n),
-                      for (final e in _edges) ?_edgeHandle(e),
-                    ]),
+        onScaleStart: (_) => _z0 = _zoom,
+        onScaleUpdate: (d) {
+          if (d.pointerCount > 1 && d.scale != 1) {
+            final at = d.localFocalPoint;
+            final s = _toScene(at - d.focalPointDelta);
+            final nz = (_z0 * d.scale).clamp(.15, 2.5);
+            setState(() {
+              _zoom = nz;
+              _pan = at - s * nz;
+            });
+          } else {
+            setState(() => _pan += d.focalPointDelta);
+          }
+        },
+        child: Stack(
+          children: [
+            Positioned.fill(child: CustomPaint(painter: _Dots(_pan, _zoom))),
+            Positioned.fill(
+              child: ClipRect(
+                child: OverflowBox(
+                  alignment: Alignment.topLeft,
+                  minWidth: _o * 2,
+                  maxWidth: _o * 2,
+                  minHeight: _o * 2,
+                  maxHeight: _o * 2,
+                  child: RepaintBoundary(
+                    child: Transform(
+                      transform: m,
+                      child: SizedBox(
+                        width: _o * 2,
+                        height: _o * 2,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Positioned.fill(
+                              child: IgnorePointer(child: CustomPaint(painter: _Edges(_nodes, _edges, _selEdge, _linkFrom, _linkTo))),
+                            ),
+                            for (final n in _nodes) _nodeWidget(n),
+                            for (final e in _edges) ?_edgeHandle(e),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -840,15 +888,27 @@ class _BoardEditorState extends State<BoardEditor> {
             cursor: SystemMouseCursors.click,
             child: label.isEmpty
                 ? Container(
-                    width: 14,
-                    height: 14,
+                    width: 28,
+                    height: 28,
+                    color: Colors.transparent,
                     alignment: Alignment.center,
-                    child: Container(width: on ? 9 : 6, height: on ? 9 : 6, decoration: BoxDecoration(color: on ? C.text : C.dim, shape: BoxShape.circle)),
+                    child: Container(
+                      width: on ? 9 : 6,
+                      height: on ? 9 : 6,
+                      decoration: BoxDecoration(color: on ? C.text : C.dim, shape: BoxShape.circle),
+                    ),
                   )
                 : Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: C.s5, borderRadius: BorderRadius.circular(999), border: Border.all(color: on ? C.lineStrong : C.line)),
-                    child: Text(label, style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500)),
+                    decoration: BoxDecoration(
+                      color: C.s5,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: on ? C.lineStrong : C.line),
+                    ),
+                    child: Text(
+                      label,
+                      style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500),
+                    ),
                   ),
           ),
         ),
@@ -863,20 +923,31 @@ class _BoardEditorState extends State<BoardEditor> {
       width: 380,
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(Sp.lg),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Etiqueta de la flecha', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
-          const SizedBox(height: Sp.md),
-          Field(controller: c, hint: 'Por ejemplo: depende de', autofocus: true, onSubmit: (t) => Navigator.pop(ctx, t)),
-          const SizedBox(height: Sp.lg),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            Btn('Cancelar', ghost: true, onTap: () => Navigator.pop(ctx)),
-            const SizedBox(width: Sp.sm),
-            Btn('Guardar', primary: true, onTap: () => Navigator.pop(ctx, c.text)),
-          ]),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Etiqueta de la flecha',
+              style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
+            ),
+            const SizedBox(height: Sp.md),
+            Field(controller: c, hint: 'Por ejemplo: depende de', autofocus: true, onSubmit: (t) => Navigator.pop(ctx, t)),
+            const SizedBox(height: Sp.lg),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Btn('Cancelar', ghost: true, onTap: () => Navigator.pop(ctx)),
+                const SizedBox(width: Sp.sm),
+                Btn('Guardar', primary: true, onTap: () => Navigator.pop(ctx, c.text)),
+              ],
+            ),
+          ],
+        ),
       ),
     );
-    if (r == null) return;
+    c.dispose();
+    if (r == null || !mounted) return;
     r.trim().isEmpty ? e.remove('label') : e['label'] = r.trim();
     _changed();
   }
@@ -888,6 +959,7 @@ class _BoardEditorState extends State<BoardEditor> {
     final group = n['type'] == 'group';
     final hover = _hover == id;
     return Positioned(
+      key: ValueKey(id),
       left: _o + r.left - _hit,
       top: _o + r.top - _hit,
       width: r.width + _hit * 2,
@@ -895,68 +967,81 @@ class _BoardEditorState extends State<BoardEditor> {
       child: MouseRegion(
         onEnter: (_) => setState(() => _hover = id),
         onExit: (_) => setState(() => _hover = _hover == id ? null : _hover),
-        child: Stack(clipBehavior: Clip.none, children: [
-          Positioned.fill(
-            left: _hit,
-            top: _hit,
-            right: _hit,
-            bottom: _hit,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapDown: (_) {
-                _focus.requestFocus();
-                setState(() {
-                  _selEdge = null;
-                  if (HardwareKeyboard.instance.isShiftPressed) {
-                    on ? _sel.remove(id) : _sel.add(id);
-                  } else if (!on) {
-                    _sel
-                      ..clear()
-                      ..add(id);
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              left: _hit,
+              top: _hit,
+              right: _hit,
+              bottom: _hit,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (_) {
+                  _focus.requestFocus();
+                  setState(() {
+                    _selEdge = null;
+                    if (HardwareKeyboard.instance.isShiftPressed) {
+                      on ? _sel.remove(id) : _sel.add(id);
+                    } else if (!on) {
+                      _sel
+                        ..clear()
+                        ..add(id);
+                    }
+                    if (_editing != id) _editing = null;
+                  });
+                },
+                onDoubleTap: () => _open(n),
+                onPanStart: (_) {
+                  if (!_sel.contains(id)) {
+                    setState(
+                      () => _sel
+                        ..clear()
+                        ..add(id),
+                    );
                   }
-                  if (_editing != id) _editing = null;
-                });
-              },
-              onDoubleTap: () => _open(n),
-              onPanStart: (_) {
-                if (!_sel.contains(id)) {
-                  setState(() => _sel
-                    ..clear()
-                    ..add(id));
-                }
-              },
-              onPanUpdate: (d) {
-                final moving = {..._sel};
-                if (group) {
+                },
+                onPanUpdate: (d) {
+                  final moving = {..._sel};
+                  if (group) {
+                    for (final x in _nodes) {
+                      if (x['type'] != 'group' && r.contains(_rectOf(x).center)) moving.add(x['id'] as String);
+                    }
+                  }
                   for (final x in _nodes) {
-                    if (x['type'] != 'group' && r.contains(_rectOf(x).center)) moving.add(x['id'] as String);
+                    if (moving.contains(x['id'])) {
+                      x['x'] = (x['x'] as num) + d.delta.dx;
+                      x['y'] = (x['y'] as num) + d.delta.dy;
+                    }
                   }
-                }
-                for (final x in _nodes) {
-                  if (moving.contains(x['id'])) {
-                    x['x'] = (x['x'] as num) + d.delta.dx;
-                    x['y'] = (x['y'] as num) + d.delta.dy;
+                  setState(() {});
+                },
+                onPanEnd: (_) {
+                  for (final x in _nodes) {
+                    x['x'] = (x['x'] as num).round();
+                    x['y'] = (x['y'] as num).round();
                   }
-                }
-                setState(() {});
-              },
-              onPanEnd: (_) {
-                for (final x in _nodes) {
-                  x['x'] = (x['x'] as num).round();
-                  x['y'] = (x['y'] as num).round();
-                }
-                _changed();
-              },
-              child: group ? _GroupFrame(node: n, on: on) : _Card(node: n, on: on, editing: _editing == id, onText: (t) {
-                n['text'] = t;
-                _changed();
-              }, onDoneEditing: () => setState(() => _editing = null)),
+                  _changed();
+                },
+                child: group
+                    ? _GroupFrame(node: n, on: on)
+                    : _Card(
+                        node: n,
+                        on: on,
+                        editing: _editing == id,
+                        onText: (t) {
+                          n['text'] = t;
+                          _changed();
+                        },
+                        onDoneEditing: () => setState(() => _editing = null),
+                      ),
+              ),
             ),
-          ),
-          if ((hover || on || _linkFrom?.$1 == id) && _editing != id)
-            for (final side in const ['top', 'right', 'bottom', 'left']) _linkHandle(id, side, r.size),
-          if (on && _editing != id) _resizeHandle(n),
-        ]),
+            if ((hover || on || _linkFrom?.$1 == id) && _editing != id)
+              for (final side in const ['top', 'right', 'bottom', 'left']) _linkHandle(id, side, r.size),
+            if (on && _editing != id) _resizeHandle(n),
+          ],
+        ),
       ),
     );
   }
@@ -964,8 +1049,8 @@ class _BoardEditorState extends State<BoardEditor> {
   Widget _linkHandle(String id, String side, Size s) {
     final p = _anchor(Offset.zero & s, side) + const Offset(_hit, _hit);
     return Positioned(
-      left: p.dx - 9,
-      top: p.dy - 9,
+      left: p.dx - 12,
+      top: p.dy - 12,
       child: MouseRegion(
         cursor: SystemMouseCursors.precise,
         child: GestureDetector(
@@ -977,13 +1062,17 @@ class _BoardEditorState extends State<BoardEditor> {
           onPanUpdate: (d) => setState(() => _linkTo = (_linkTo ?? Offset.zero) + d.delta),
           onPanEnd: (_) => _finishLink(),
           child: SizedBox(
-            width: 18,
-            height: 18,
+            width: 24,
+            height: 24,
             child: Center(
               child: Container(
                 width: 10,
                 height: 10,
-                decoration: BoxDecoration(color: C.s2, shape: BoxShape.circle, border: Border.all(color: C.text2, width: 1.5)),
+                decoration: BoxDecoration(
+                  color: C.s2,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: C.text2, width: 1.5),
+                ),
               ),
             ),
           ),
@@ -995,8 +1084,8 @@ class _BoardEditorState extends State<BoardEditor> {
   Widget _resizeHandle(Map<String, dynamic> n) {
     final r = _rectOf(n);
     return Positioned(
-      left: r.width - 10 + _hit,
-      top: r.height - 10 + _hit,
+      left: r.width - 14 + _hit,
+      top: r.height - 14 + _hit,
       child: MouseRegion(
         cursor: SystemMouseCursors.resizeDownRight,
         child: GestureDetector(
@@ -1011,9 +1100,15 @@ class _BoardEditorState extends State<BoardEditor> {
             _changed();
           },
           child: const SizedBox(
-            width: 20,
-            height: 20,
-            child: Align(alignment: Alignment.topLeft, child: Icon(Icons.south_east_rounded, size: 11, color: C.faint)),
+            width: 26,
+            height: 26,
+            child: Padding(
+              padding: EdgeInsets.only(left: 4, top: 4),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: Icon(Icons.south_east_rounded, size: 11, color: C.faint),
+              ),
+            ),
           ),
         ),
       ),
@@ -1050,20 +1145,31 @@ class _BoardEditorState extends State<BoardEditor> {
       width: 380,
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(Sp.lg),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Nombre del grupo', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
-          const SizedBox(height: Sp.md),
-          Field(controller: c, autofocus: true, onSubmit: (t) => Navigator.pop(ctx, t)),
-          const SizedBox(height: Sp.lg),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            Btn('Cancelar', ghost: true, onTap: () => Navigator.pop(ctx)),
-            const SizedBox(width: Sp.sm),
-            Btn('Guardar', primary: true, onTap: () => Navigator.pop(ctx, c.text)),
-          ]),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Nombre del grupo',
+              style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
+            ),
+            const SizedBox(height: Sp.md),
+            Field(controller: c, autofocus: true, onSubmit: (t) => Navigator.pop(ctx, t)),
+            const SizedBox(height: Sp.lg),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Btn('Cancelar', ghost: true, onTap: () => Navigator.pop(ctx)),
+                const SizedBox(width: Sp.sm),
+                Btn('Guardar', primary: true, onTap: () => Navigator.pop(ctx, c.text)),
+              ],
+            ),
+          ],
+        ),
       ),
     );
-    if (r == null) return;
+    c.dispose();
+    if (r == null || !mounted) return;
     n['label'] = r.trim();
     _changed();
   }
