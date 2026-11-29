@@ -1196,27 +1196,37 @@ class _BoardEditorState extends State<BoardEditor> {
     final cx = box.center.dx * _zoom + _pan.dx;
     final text = sel.length == 1 && sel.first['type'] == 'text';
     Widget tool(IconData i, String tip, VoidCallback f) => IconBtn(i, size: 30, iconSize: 15, tip: tip, onTap: f);
+    final w = min(340.0, max(0.0, _view.width - 16));
     return Positioned(
-      left: (cx - 170).clamp(8.0, max(8.0, _view.width - 348)),
+      left: (cx - w / 2).clamp(8.0, max(8.0, _view.width - w - 8)),
       top: y.clamp(8.0, max(8.0, _view.height - 60)),
       child: SizedBox(
-        width: 340,
-        child: Center(
+        width: w,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-            decoration: sqBox(color: C.s5, r: R.md, border: C.line, shadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 8), spreadRadius: -6)]),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (final e in _presets.entries) _Swatch(color: e.value, onTap: () => _setColor(e.key)),
-              _Swatch(color: null, onTap: () => _setColor(null)),
-              if (sel.isNotEmpty) ...[
-                Container(width: 1, height: 16, margin: const EdgeInsets.symmetric(horizontal: 4), color: C.line),
-                if (text) tool(Ic.pencilLine, 'Escribir (doble clic)', () => setState(() => _editing = sel.first['id'] as String)),
-                tool(Ic.copy, 'Duplicar (Ctrl D)', _duplicate),
-                tool(Ic.layers, 'Traer al frente', _toFront),
+            decoration: sqBox(
+              color: C.s5,
+              r: R.md,
+              border: C.line,
+              shadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 8), spreadRadius: -6)],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final e in _presets.entries) _Swatch(color: e.value, onTap: () => _setColor(e.key)),
+                _Swatch(color: null, onTap: () => _setColor(null)),
+                if (sel.isNotEmpty) ...[
+                  Container(width: 1, height: 16, margin: const EdgeInsets.symmetric(horizontal: 4), color: C.line),
+                  if (text) tool(Ic.pencilLine, 'Escribir (doble clic)', () => setState(() => _editing = sel.first['id'] as String)),
+                  tool(Ic.copy, 'Duplicar (Ctrl D)', _duplicate),
+                  tool(Ic.layers, 'Traer al frente', _toFront),
+                ],
+                if (_selEdge != null) tool(Ic.pencilLine, 'Etiqueta', () => _editLabel(_edges.firstWhere((e) => e['id'] == _selEdge))),
+                tool(Ic.trash2, 'Borrar (Supr)', _delete),
               ],
-              if (_selEdge != null) tool(Ic.pencilLine, 'Etiqueta', () => _editLabel(_edges.firstWhere((e) => e['id'] == _selEdge))),
-              tool(Ic.trash2, 'Borrar (Supr)', _delete),
-            ]),
+            ),
           ),
         ),
       ),
@@ -1248,7 +1258,12 @@ class _BoardEditorState extends State<BoardEditor> {
 
   Widget _toolbar() {
     Widget tool(IconData i, String tip, VoidCallback f) => IconBtn(i, size: 34, iconSize: 17, tip: tip, onTap: f);
-    Widget gap() => Container(width: 1, height: 18, margin: const EdgeInsets.symmetric(horizontal: Sp.xs + 2), color: C.line);
+    Widget gap() => Container(
+      width: 1,
+      height: 18,
+      margin: const EdgeInsets.symmetric(horizontal: Sp.xs + 2),
+      color: C.line,
+    );
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: sqBox(
@@ -1257,26 +1272,32 @@ class _BoardEditorState extends State<BoardEditor> {
         border: C.line,
         shadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10), spreadRadius: -6)],
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        tool(Ic.alignLeft, 'Tarjeta de texto (doble clic en el tablero)', () => _addText()),
-        tool(Ic.notebook, 'Nota de la bóveda', _addNote),
-        tool(Ic.imagePlus, 'Imagen', _addImage),
-        tool(Ic.file, 'Archivo (PDF, audio, documento…)', _addFile),
-        tool(Ic.link, 'Enlace', _addLink),
-        tool(Ic.layers, 'Grupo (rodea lo elegido)', _addGroup),
-        gap(),
-        IconBtn(Ic.undo2, size: 34, iconSize: 17, tip: 'Deshacer (Ctrl Z)', onTap: _undo.length > 1 ? _undoStep : null),
-        IconBtn(Ic.redo2, size: 34, iconSize: 17, tip: 'Rehacer (Ctrl Mayús Z)', onTap: _redo.isNotEmpty ? _redoStep : null),
-        gap(),
-        tool(Ic.minus, 'Alejar', () => _zoomAt(_zoom * .85, Offset(_view.width / 2, _view.height / 2))),
-        SizedBox(
-          width: 48,
-          child: Text('${(_zoom * 100).round()} %',
-              textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
-        ),
-        tool(Ic.plus, 'Acercar', () => _zoomAt(_zoom * 1.15, Offset(_view.width / 2, _view.height / 2))),
-        tool(Ic.maximize2, 'Ver todo (Ctrl 0)', _fit),
-      ]),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          tool(Ic.alignLeft, 'Tarjeta de texto (doble clic en el tablero)', () => _addText()),
+          tool(Ic.notebook, 'Nota de la bóveda', _addNote),
+          tool(Ic.imagePlus, 'Imagen', _addImage),
+          tool(Ic.file, 'Archivo (PDF, audio, documento…)', _addFile),
+          tool(Ic.link, 'Enlace', _addLink),
+          tool(Ic.layers, 'Grupo (rodea lo elegido)', _addGroup),
+          gap(),
+          IconBtn(Ic.undo2, size: 34, iconSize: 17, tip: 'Deshacer (Ctrl Z)', onTap: _undo.length > 1 ? _undoStep : null),
+          IconBtn(Ic.redo2, size: 34, iconSize: 17, tip: 'Rehacer (Ctrl Mayús Z)', onTap: _redo.isNotEmpty ? _redoStep : null),
+          gap(),
+          tool(Ic.minus, 'Alejar', () => _zoomAt(_zoom * .85, Offset(_view.width / 2, _view.height / 2))),
+          SizedBox(
+            width: 48,
+            child: Text(
+              '${(_zoom * 100).round()} %',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]),
+            ),
+          ),
+          tool(Ic.plus, 'Acercar', () => _zoomAt(_zoom * 1.15, Offset(_view.width / 2, _view.height / 2))),
+          tool(Ic.maximize2, 'Ver todo (Ctrl 0)', _fit),
+        ],
+      ),
     );
   }
 }
@@ -1288,25 +1309,25 @@ class _Swatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Hover(
-        onTap: onTap,
-        r: 999,
-        scale: .85,
-        builder: (h) => SizedBox.square(
-          dimension: 26,
-          child: Center(
-            child: Container(
-              width: 14,
-              height: 14,
-              decoration: BoxDecoration(
-                color: color ?? Colors.transparent,
-                shape: BoxShape.circle,
-                border: Border.all(color: color == null ? C.text2 : Colors.transparent, width: 1.4),
-              ),
-              child: color == null ? const Icon(Icons.close_rounded, size: 9, color: C.text2) : null,
-            ),
+    onTap: onTap,
+    r: 999,
+    scale: .85,
+    builder: (h) => SizedBox.square(
+      dimension: 26,
+      child: Center(
+        child: Container(
+          width: 14,
+          height: 14,
+          decoration: BoxDecoration(
+            color: color ?? Colors.transparent,
+            shape: BoxShape.circle,
+            border: Border.all(color: color == null ? C.text2 : Colors.transparent, width: 1.4),
           ),
+          child: color == null ? const Icon(Icons.close_rounded, size: 9, color: C.text2) : null,
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _Card extends StatefulWidget {
@@ -1329,14 +1350,22 @@ class _CardState extends State<_Card> {
   void didUpdateWidget(_Card old) {
     super.didUpdateWidget(old);
     if (widget.editing && !old.editing) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _f.requestFocus());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _f.requestFocus();
+      });
     }
+    final t = widget.node['text'] as String? ?? '';
+    if (!widget.editing && _c.text != t) _c.text = t;
   }
 
   @override
   void initState() {
     super.initState();
-    if (widget.editing) WidgetsBinding.instance.addPostFrameCallback((_) => _f.requestFocus());
+    if (widget.editing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _f.requestFocus();
+      });
+    }
     _f.addListener(() {
       if (!_f.hasFocus && widget.editing) widget.onDoneEditing();
     });
@@ -1362,10 +1391,7 @@ class _CardState extends State<_Card> {
       decoration: BoxDecoration(
         color: color == null ? C.s3 : Color.alphaBlend(color.withValues(alpha: .08), C.s3),
         borderRadius: BorderRadius.circular(R.md),
-        border: Border.all(
-          color: widget.on ? C.text.withValues(alpha: .7) : (color?.withValues(alpha: .45) ?? C.line),
-          width: widget.on ? 1.5 : 1,
-        ),
+        border: Border.all(color: widget.on ? C.text.withValues(alpha: .7) : (color?.withValues(alpha: .45) ?? C.line), width: widget.on ? 1.5 : 1),
         boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 14, offset: Offset(0, 6), spreadRadius: -6)],
       ),
       clipBehavior: Clip.antiAlias,
@@ -1407,58 +1433,91 @@ class _CardState extends State<_Card> {
     }
     final t = widget.node['text'] as String? ?? '';
     if (t.trim().isEmpty) {
-      return const Center(child: Text('Doble clic para escribir', style: TextStyle(color: C.faint, fontSize: Fs.sm)));
+      return const Center(
+        child: Text(
+          'Doble clic para escribir',
+          style: TextStyle(color: C.faint, fontSize: Fs.sm),
+        ),
+      );
     }
     return SingleChildScrollView(
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, Sp.md),
-      child: MarkdownBody(data: t, styleSheet: mdStyle(context)),
+      child: MarkdownBody(data: prepRich(t), builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder()}, inlineSyntaxes: [InlineMathSyntax()], styleSheet: mdStyle(context)),
     );
   }
 
   Widget _note(String file) {
     final title = file.split('/').last.replaceAll(RegExp(r'\.md$'), '');
     final note = Vault.instance.byTitle(title);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.md, Sp.sm),
-        child: Row(children: [
-          const Icon(Ic.notebook, size: 15, color: C.text2),
-          const SizedBox(width: Sp.sm),
-          Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md))),
-          if (note?.folder.isNotEmpty ?? false) Text(note!.folder, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
-        ]),
-      ),
-      Container(height: 1, color: C.lineSoft),
-      Expanded(
-        child: note == null
-            ? const Center(child: Text('Esta nota ya no está en la bóveda', style: TextStyle(color: C.faint, fontSize: Fs.sm)))
-            : ShaderMask(
-                shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Colors.white, Colors.transparent], stops: [0, .78, 1]).createShader(r),
-                blendMode: BlendMode.dstIn,
-                child: SingleChildScrollView(
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, Sp.md),
-                  child: MarkdownBody(data: _wiki(note.body.length > 1400 ? note.body.substring(0, 1400) : note.body), styleSheet: mdStyle(context)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.md, Sp.sm),
+          child: Row(
+            children: [
+              const Icon(Ic.notebook, size: 15, color: C.text2),
+              const SizedBox(width: Sp.sm),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md),
                 ),
               ),
-      ),
-    ]);
+              if (note?.folder.isNotEmpty ?? false)
+                Text(
+                  note!.folder,
+                  style: const TextStyle(fontSize: Fs.xs, color: C.faint),
+                ),
+            ],
+          ),
+        ),
+        Container(height: 1, color: C.lineSoft),
+        Expanded(
+          child: note == null
+              ? const Center(
+                  child: Text(
+                    'Esta nota ya no está en la bóveda',
+                    style: TextStyle(color: C.faint, fontSize: Fs.sm),
+                  ),
+                )
+              : ShaderMask(
+                  shaderCallback: (r) =>
+                      const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Colors.white, Colors.transparent], stops: [0, .78, 1]).createShader(r),
+                  blendMode: BlendMode.dstIn,
+                  child: SingleChildScrollView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, Sp.md),
+                    child: MarkdownBody(data: prepRich(_wiki(note.body.length > 1400 ? note.body.substring(0, 1400) : note.body)), builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder()}, inlineSyntaxes: [InlineMathSyntax()], styleSheet: mdStyle(context)),
+                  ),
+                ),
+        ),
+      ],
+    );
   }
 
   Widget _image(String path) {
     final f = File(path);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(
-        child: f.existsSync()
-            ? Image.file(f, fit: BoxFit.cover, filterQuality: FilterQuality.medium)
-            : const Center(child: Icon(Ic.imagePlus, size: 22, color: C.faint)),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(Sp.md, Sp.sm, Sp.md, Sp.sm),
-        child: Text(path.split(RegExp(r'[\\/]')).last, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
-      ),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: f.existsSync() ? Image.file(f, fit: BoxFit.cover, filterQuality: FilterQuality.medium) : const Center(child: Icon(Ic.imagePlus, size: 22, color: C.faint)),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.md, Sp.sm, Sp.md, Sp.sm),
+          child: Text(
+            path.split(RegExp(r'[\\/]')).last,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _file(String path) {
@@ -1467,23 +1526,40 @@ class _CardState extends State<_Card> {
     final size = f.existsSync() ? f.lengthSync() : null;
     return Padding(
       padding: const EdgeInsets.all(Sp.lg),
-      child: Row(children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: sqBox(color: color.withValues(alpha: .12), r: R.sm, border: color.withValues(alpha: .25)),
-          child: Icon(icon, size: 18, color: color),
-        ),
-        const SizedBox(width: Sp.md),
-        Expanded(
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(path.split(RegExp(r'[\/]')).last, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md)),
-            const SizedBox(height: 2),
-            Text(size == null ? 'No se encuentra el archivo' : '${path.split('.').last.toUpperCase()} · ${size < 1024 * 1024 ? '${(size / 1024).ceil()} KB' : '${(size / 1048576).toStringAsFixed(1)} MB'} · doble clic para abrir',
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
-          ]),
-        ),
-      ]),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: sqBox(color: color.withValues(alpha: .12), r: R.sm, border: color.withValues(alpha: .25)),
+            child: Icon(icon, size: 18, color: color),
+          ),
+          const SizedBox(width: Sp.md),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  path.split(RegExp(r'[\/]')).last,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  size == null
+                      ? 'No se encuentra el archivo'
+                      : '${path.split('.').last.toUpperCase()} · ${size < 1024 * 1024 ? '${(size / 1024).ceil()} KB' : '${(size / 1048576).toStringAsFixed(1)} MB'} · doble clic para abrir',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: Fs.xs, color: C.faint),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1491,22 +1567,38 @@ class _CardState extends State<_Card> {
     final u = Uri.tryParse(url);
     return Padding(
       padding: const EdgeInsets.all(Sp.lg),
-      child: Row(children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: sqBox(color: C.s5, r: R.sm, border: C.line),
-          child: const Icon(Ic.link, size: 16, color: C.text2),
-        ),
-        const SizedBox(width: Sp.md),
-        Expanded(
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(u?.host.replaceFirst('www.', '') ?? url, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md)),
-            const SizedBox(height: 2),
-            Text(url, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
-          ]),
-        ),
-      ]),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: sqBox(color: C.s5, r: R.sm, border: C.line),
+            child: const Icon(Ic.link, size: 16, color: C.text2),
+          ),
+          const SizedBox(width: Sp.md),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  u?.host.replaceFirst('www.', '') ?? url,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  url,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: Fs.xs, color: C.faint),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1520,28 +1612,38 @@ class _GroupFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = _color(node['color']);
     final label = (node['label'] as String?) ?? '';
-    return Stack(clipBehavior: Clip.none, children: [
-      Positioned.fill(
-        child: AnimatedContainer(
-          duration: Mo.fast,
-          decoration: BoxDecoration(
-            color: (color ?? Colors.white).withValues(alpha: color == null ? .025 : .06),
-            borderRadius: BorderRadius.circular(R.lg + 2),
-            border: Border.all(color: on ? C.text.withValues(alpha: .6) : (color?.withValues(alpha: .4) ?? C.line), width: on ? 1.5 : 1),
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: AnimatedContainer(
+            duration: Mo.fast,
+            decoration: BoxDecoration(
+              color: (color ?? Colors.white).withValues(alpha: color == null ? .025 : .06),
+              borderRadius: BorderRadius.circular(R.lg + 2),
+              border: Border.all(color: on ? C.text.withValues(alpha: .6) : (color?.withValues(alpha: .4) ?? C.line), width: on ? 1.5 : 1),
+            ),
           ),
         ),
-      ),
-      if (label.isNotEmpty)
-        Positioned(
-          left: 0,
-          top: -30,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: color?.withValues(alpha: .16) ?? C.s5, borderRadius: BorderRadius.circular(999), border: Border.all(color: C.line)),
-            child: Text(label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: color ?? C.text2)),
+        if (label.isNotEmpty)
+          Positioned(
+            left: 0,
+            top: -30,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: color?.withValues(alpha: .16) ?? C.s5,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: C.line),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: color ?? C.text2),
+              ),
+            ),
           ),
-        ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -1564,10 +1666,14 @@ class _Dots extends CustomPainter {
         pts.add(Offset(x, y));
       }
     }
-    canvas.drawPoints(PointMode.points, pts, Paint()
-      ..color = const Color(0xFF333333)
-      ..strokeWidth = 1.8
-      ..strokeCap = StrokeCap.round);
+    canvas.drawPoints(
+      PointMode.points,
+      pts,
+      Paint()
+        ..color = const Color(0xFF333333)
+        ..strokeWidth = 1.8
+        ..strokeCap = StrokeCap.round,
+    );
   }
 
   @override
@@ -1583,11 +1689,11 @@ class _Edges extends CustomPainter {
   final Offset? linkTo;
 
   static Offset _dir(String side) => switch (side) {
-        'top' => const Offset(0, -1),
-        'bottom' => const Offset(0, 1),
-        'left' => const Offset(-1, 0),
-        _ => const Offset(1, 0),
-      };
+    'top' => const Offset(0, -1),
+    'bottom' => const Offset(0, 1),
+    'left' => const Offset(-1, 0),
+    _ => const Offset(1, 0),
+  };
 
   static (Offset, Offset, Offset, Offset) _curve(Rect a, String sa, Rect b, String sb) {
     final p0 = _BoardEditorState._anchor(a, sa), p3 = _BoardEditorState._anchor(b, sb);
@@ -1631,9 +1737,12 @@ class _Edges extends CustomPainter {
         ..strokeWidth = on ? 2.2 : 1.6
         ..strokeCap = StrokeCap.round;
       final end = p3 + _dir(sb) * 2;
-      canvas.drawPath(Path()
-        ..moveTo(p0.dx, p0.dy)
-        ..cubicTo(p1.dx, p1.dy, p2.dx, p2.dy, end.dx, end.dy), paint);
+      canvas.drawPath(
+        Path()
+          ..moveTo(p0.dx, p0.dy)
+          ..cubicTo(p1.dx, p1.dy, p2.dx, p2.dy, end.dx, end.dy),
+        paint,
+      );
       if ((e['toEnd'] ?? 'arrow') == 'arrow') _arrow(canvas, end, p2, paint);
       if (e['fromEnd'] == 'arrow') _arrow(canvas, p0, p1, paint);
     }
