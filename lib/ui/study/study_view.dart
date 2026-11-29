@@ -1,3 +1,4 @@
+import '../pickers.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -20,6 +21,7 @@ import '../common.dart';
 import '../files/files_view.dart' show openBytes, fileKind, fmtSize;
 import '../focus/focus_view.dart' show FocusController;
 import '../empty.dart';
+import '../glyph.dart';
 import '../kit.dart';
 import '../notes/notes_view.dart' show NoteNav;
 import '../tasks/task_tile.dart';
@@ -147,12 +149,13 @@ const subjectIcons = <String, IconData>{
   'crown': SolarIconsOutline.crown,
 };
 
-IconData subjectIcon(Subject s) => subjectIcons[s.icon] ?? SolarIconsOutline.book;
+IconData subjectIcon(Subject s) => subjectIcons[s.icon] ?? glyphIcon(s.icon) ?? SolarIconsOutline.book;
 
 String _slug(Subject s) => s.name.toLowerCase().trim().replaceAll(RegExp(r'\s+'), '-');
 String _hm(int m) => '${m ~/ 60}:${(m % 60).toString().padLeft(2, '0')}';
 const _days = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-int _daysTo(DateTime d) => dateOnly(d).difference(dateOnly(DateTime.now())).inDays;
+int _dayDiff(DateTime a, DateTime b) => DateTime.utc(a.year, a.month, a.day).difference(DateTime.utc(b.year, b.month, b.day)).inDays;
+int _daysTo(DateTime d) => _dayDiff(d, DateTime.now());
 String _inDays(int d) => d == 0 ? 'hoy' : (d == 1 ? 'mañana' : (d < 0 ? 'hace ${-d} d' : 'en $d días'));
 const _warn = C.red;
 
@@ -260,16 +263,11 @@ class _IconBadge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color.lerp(c, Colors.white, .12)!, Color.lerp(c, Colors.black, .28)!],
-        ),
+        color: C.s6,
         borderRadius: BorderRadius.circular(size * .3),
-        border: Border.all(color: Colors.white.withValues(alpha: .18), width: 1),
-        boxShadow: [BoxShadow(color: c.withValues(alpha: .28), blurRadius: size * .3, offset: Offset(0, size * .1))],
+        border: Border.all(color: C.line),
       ),
-      child: Icon(subjectIcon(s), size: size * .48, color: Colors.white),
+      child: Icon(subjectIcon(s), size: size * .5, color: c),
     );
   }
 }
@@ -390,7 +388,7 @@ class _StudyViewState extends State<StudyView> {
                       _Stat(IcF.circleCheck, '$mastered / $topics', 'temas dominados'),
                       _Stat(Ic.rotateCcw, '${review.length}', 'para repasar hoy', color: review.isEmpty ? null : C.amber),
                       _Stat(Ic.clock, '${(week / 60).toStringAsFixed(1)} h', 'esta semana'),
-                      _Stat(Ic.exam, next == null ? '—' : _inDays(_daysTo(next.$2.date)), next == null ? 'sin exámenes' : 'examen de ${next.$1.name}',
+                      _Stat(Ic.exam, next == null ? 'Ninguno' : _inDays(_daysTo(next.$2.date)), next == null ? 'sin exámenes' : 'examen de ${next.$1.name}',
                           color: next != null && _daysTo(next.$2.date) <= 7 ? _warn : null),
                     ]),
                   );
@@ -833,17 +831,19 @@ Future<void> _subjectMenu(BuildContext context, Subject s, Offset at) async {
   if (r == 'edit') {
     await editSubject(context, s);
   } else if (await confirmSq(context, '¿Borrar ${s.name}?', 'Se borran sus temas, exámenes, materiales y registro de tiempo.')) {
-    _deleteSubject(s);
+    if (context.mounted) _deleteSubject(context, s);
   }
 }
 
-void _deleteSubject(Subject s) {
+void _deleteSubject(BuildContext context, Subject s) {
   final v = Vault.instance;
+  if (!v.subjects.containsKey(s.id)) return;
   for (final i in s.items.where((i) => i.kind == 'file')) {
     v.setBlob(i.ref, null);
   }
   v.setBlob('subject:${s.id}', null);
   v.deleteSubject(s);
+  toast(context, '${s.name} borrada');
 }
 
 Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetName, String? icon}) async {
@@ -905,7 +905,7 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                               child: KeyedSubtree(
                                 key: ValueKey('${draft.cover}-${draft.color}-${image?.length}'),
                                 child: image != null
-                                    ? SizedBox(height: 96, child: Image.memory(base64Decode(image!), fit: BoxFit.cover, width: double.infinity, gaplessPlayback: true))
+                                    ? SizedBox(height: 96, child: Image.memory(b64Bytes(image!), fit: BoxFit.cover, width: double.infinity, gaplessPlayback: true))
                                     : SubjectCover(s: preview, height: 96, radius: 0),
                               ),
                             ),
@@ -938,28 +938,13 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                   Expanded(child: Field(controller: room, hint: 'Aula o enlace de clase', icon: Ic.house, onChanged: (_) => set(() {}))),
                 ]),
                 label('Icono'),
-                LayoutBuilder(builder: (_, box) {
-                  final per = max(1, ((box.maxWidth + 6) / 42).floor());
-                  final all = subjectIcons.entries.toList();
-                  final shown = all.take((all.length ~/ per) * per).toList();
-                  if (!shown.any((e) => e.key == draft.icon)) {
-                    final sel = all.where((e) => e.key == draft.icon).firstOrNull;
-                    if (sel != null) shown[shown.length - 1] = sel;
-                  }
-                  return Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (final e in shown)
-                    Tooltip(
-                      message: e.key,
-                      waitDuration: const Duration(milliseconds: 700),
-                      child: Hover(
-                        onTap: () => set(() => draft.icon = e.key),
-                        r: R.sm,
-                        color: draft.icon == e.key ? C.s7 : null,
-                        builder: (h) => SizedBox(width: 36, height: 36, child: Icon(e.value, size: 18, color: draft.icon == e.key || h ? kText : kFaint)),
-                      ),
-                    ),
-                  ]);
-                }),
+                IconGrid(
+                  value: draft.icon,
+                  items: [for (final e in subjectIcons.entries) (e.key, e.value)],
+                  color: kText,
+                  resolve: (k) => subjectIcons[k] ?? glyphIcon(k),
+                  onChanged: (k) => set(() => draft.icon = k),
+                ),
                 label('Color'),
                 ColorDots(value: draft.color, colors: subjectColors, onChanged: (c) => set(() => draft.color = c)),
                 label('Portada'),
@@ -1001,7 +986,7 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                       for (final start in [true, false]) ...[
                         Btn(_hm(start ? draft.slots[i].start : draft.slots[i].end), dense: true, onTap: () async {
                           final m = start ? draft.slots[i].start : draft.slots[i].end;
-                          final t = await showTimePicker(context: ctx, initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60));
+                          final t = await pickTimeSq(context: ctx, initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60));
                           if (t == null) return;
                           set(() {
                             final v = t.hour * 60 + t.minute;
@@ -1353,12 +1338,14 @@ class _SubjectPageState extends State<_SubjectPage> {
                     MenuOpt('edit', 'Editar asignatura', icon: Ic.pencil),
                     MenuOpt('delete', 'Borrar asignatura', icon: Ic.trash2, danger: true),
                   ]);
+                  if (!mounted || r == null) return;
                   if (r is int) _log(r);
                   if (r == 'focus') _focus();
-                  if (r == 'edit' && context.mounted) editSubject(context, s);
-                  if (r == 'delete' && context.mounted && await confirmSq(context, '¿Borrar ${s.name}?', 'Se borran sus temas, exámenes, materiales y registro de tiempo.')) {
+                  if (r == 'edit') editSubject(this.context, s);
+                  if (r == 'delete' && await confirmSq(this.context, '¿Borrar ${s.name}?', 'Se borran sus temas, exámenes, materiales y registro de tiempo.')) {
+                    if (!mounted) return;
                     widget.onBack();
-                    _deleteSubject(s);
+                    _deleteSubject(this.context, s);
                   }
                 }),
             ),
@@ -1608,8 +1595,9 @@ class _SubjectPageState extends State<_SubjectPage> {
             ]),
           ),
           Opacity(
-            opacity: h ? 1 : 0,
-            child: Builder(builder: (b) => IconBtn(Ic.ellipsis, size: 26, iconSize: 14, onTap: () => _itemMenu(i, _below(b)))),
+            opacity: h || touchUI(context) ? 1 : 0,
+            child: Builder(
+                builder: (b) => IconBtn(Ic.ellipsis, size: touchUI(b) ? 40 : 26, iconSize: 14, tip: 'Opciones', onTap: () => _itemMenu(i, _below(b)))),
           ),
         ]),
       ),
@@ -1653,11 +1641,12 @@ class _SubjectPageState extends State<_SubjectPage> {
                       onToggle: () => setState(() => _openTopics.contains(s.topics[i].id) ? _openTopics.remove(s.topics[i].id) : _openTopics.add(s.topics[i].id)),
                       onChanged: _save,
                       onDelete: () async {
-                        if (!await confirmSq(context, 'Quitar «${s.topics[i].name}»', 'Sus materiales pasan a «General».', ok: 'Quitar')) return;
-                        for (final x in s.items.where((x) => x.topicId == s.topics[i].id)) {
+                        final t = s.topics[i];
+                        if (!await confirmSq(context, 'Quitar «${t.name}»', 'Sus materiales pasan a «General».', ok: 'Quitar') || !mounted) return;
+                        for (final x in s.items.where((x) => x.topicId == t.id)) {
                           x.topicId = null;
                         }
-                        s.topics.removeAt(i);
+                        s.topics.remove(t);
                         _save();
                       },
                     ),
@@ -1772,7 +1761,7 @@ class _SubjectPageState extends State<_SubjectPage> {
               const SizedBox(height: 12),
               Row(children: [
                 Btn(DateFormat("EEE d 'de' MMM y", 'es').format(date), icon: Ic.calendar, onTap: () async {
-                  final d = await showDatePicker(context: ctx, firstDate: addDays(DateTime.now(), -365), lastDate: addDays(DateTime.now(), 730), initialDate: date);
+                  final d = await pickDateSq(context: ctx, firstDate: addDays(DateTime.now(), -365), lastDate: addDays(DateTime.now(), 730), initialDate: date);
                   if (d != null) set(() => date = d);
                 }),
                 const SizedBox(width: 10),
@@ -1862,7 +1851,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                   ]),
                 ),
                 Builder(builder: (b) => Btn(e.kind, dense: true, ghost: true, onTap: () async {
-                      final k = await menuAt(b, _below(b), [for (final k in Exam.kinds) MenuOpt(k, k, icon: k == e.kind ? Ic.check : null)]);
+                      final k = await menuAt(b, _below(b), [for (final k in Exam.kinds) MenuOpt(k, k, selected: k == e.kind)]);
                       if (k != null) {
                         e.kind = k;
                         _save();
@@ -1889,7 +1878,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                       if (!mounted) return;
                       switch (r) {
                         case 'date':
-                          final d = await showDatePicker(context: context, firstDate: addDays(DateTime.now(), -730), lastDate: addDays(DateTime.now(), 730), initialDate: e.date);
+                          final d = await pickDateSq(context: context, firstDate: addDays(DateTime.now(), -730), lastDate: addDays(DateTime.now(), 730), initialDate: e.date);
                           if (d != null) {
                             e.date = d;
                             _save();
@@ -1939,22 +1928,23 @@ class _SubjectPageState extends State<_SubjectPage> {
       toast(context, pending.isEmpty ? 'Todo dominado para este examen' : 'El examen es demasiado pronto para repartir');
       return;
     }
-    final days = last.difference(today).inDays + 1;
+    final days = _dayDiff(last, today) + 1;
     final now = DateTime.now();
-    for (var i = 0; i < pending.length; i++) {
-      final day = addDays(today, (i * days / pending.length).floor());
-      st.addTask(Task(
+    final plan = <Task>[
+      for (var i = 0; i < pending.length; i++)
+        Task(
         id: newId(),
         title: '${pending[i].status == 0 ? 'Estudiar' : 'Repasar'} ${pending[i].name}',
         notes: '${s.name} · ${e.title}',
-        due: day,
-        tags: [_slug(s)],
-        estimate: pending[i].status == 0 ? 2 : 1,
-        createdAt: now,
-        updatedAt: now,
-      ));
-    }
-    st.addTask(Task(id: newId(), title: '${e.title} de ${s.name}', due: dateOnly(e.date), priority: Priority.high, tags: [_slug(s)], createdAt: now, updatedAt: now));
+          due: addDays(today, (i * days / pending.length).floor()),
+          tags: [_slug(s)],
+          estimate: pending[i].status == 0 ? 2 : 1,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      Task(id: newId(), title: '${e.title} de ${s.name}', due: dateOnly(e.date), priority: Priority.high, tags: [_slug(s)], createdAt: now, updatedAt: now),
+    ];
+    st.batch('Planificar examen', plan, (_) {});
     toast(context, '${pending.length} sesiones planificadas hasta el examen', undo: true);
   }
 
@@ -2227,13 +2217,16 @@ class _TopicRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final touch = touchUI(context);
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final bs = touch ? 40.0 : 24.0;
     return Hover(
       r: 10,
       onTap: onToggle,
       cursor: SystemMouseCursors.basic,
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
       builder: (h) => Row(children: [
-        ReorderableDragStartListener(index: index, child: Icon(Ic.mDragIndicator, size: 16, color: h ? kMuted : Colors.transparent)),
+        ReorderableDragStartListener(index: index, child: Icon(Ic.mDragIndicator, size: 16, color: h || touch ? kMuted : Colors.transparent)),
         AnimatedRotation(
           turns: open ? .25 : 0,
           duration: const Duration(milliseconds: 160),
@@ -2274,44 +2267,49 @@ class _TopicRow extends StatelessWidget {
           const SizedBox(width: 12),
         ],
         if (t.note.isNotEmpty) ...[const Icon(Ic.stickyNote, size: 12, color: kFaint), const SizedBox(width: 12)],
-        SizedBox(
-          width: 70,
-          child: Text(topicStates[t.status], textAlign: TextAlign.end, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: t.status == 0 ? kFaint : topicColors[t.status])),
-        ),
-        const SizedBox(width: 10),
+        if (!narrow) ...[
+          SizedBox(
+            width: 70,
+            child: Text(topicStates[t.status], textAlign: TextAlign.end, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: t.status == 0 ? kFaint : topicColors[t.status])),
+          ),
+          const SizedBox(width: 10),
+        ],
         Tooltip(
           message: 'Ejercicios: bien / hechos',
           child: Row(children: [
-            IconBtn(Ic.minus, size: 24, iconSize: 12, onTap: t.exercises == 0
-                ? null
-                : () {
-                    t.exercises--;
-                    t.exercisesOk = min(t.exercisesOk, t.exercises);
-                    onChanged();
-                  }),
+            if (!narrow)
+              IconBtn(Ic.minus, size: bs, iconSize: 12, onTap: t.exercises == 0
+                  ? null
+                  : () {
+                      t.exercises--;
+                      t.exercisesOk = min(t.exercisesOk, t.exercises);
+                      onChanged();
+                    }),
             SizedBox(
-              width: 40,
+              width: narrow ? 34 : 40,
               child: Text('${t.exercisesOk}/${t.exercises}', textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'GeistMono', fontSize: 11.5, color: kMuted)),
             ),
-            IconBtn(Ic.plus, size: 24, iconSize: 12, tip: 'Ejercicio fallado', onTap: () {
-              t.exercises++;
-              onChanged();
-            }),
-            IconBtn(Ic.check, size: 24, iconSize: 12, tip: 'Ejercicio bien', onTap: () {
+            if (!narrow)
+              IconBtn(Ic.plus, size: bs, iconSize: 12, tip: 'Ejercicio fallado', onTap: () {
+                t.exercises++;
+                onChanged();
+              }),
+            IconBtn(Ic.check, size: bs, iconSize: 12, tip: 'Ejercicio bien', onTap: () {
               t.exercises++;
               t.exercisesOk++;
               onChanged();
             }),
           ]),
         ),
-        SizedBox(
-          width: 52,
-          child: Text(t.last == null ? '' : DateFormat('d MMM', 'es').format(t.last!), textAlign: TextAlign.end, style: const TextStyle(fontFamily: 'GeistMono', fontSize: 11, color: kFaint)),
-        ),
+        if (!narrow)
+          SizedBox(
+            width: 52,
+            child: Text(t.last == null ? '' : DateFormat('d MMM', 'es').format(t.last!), textAlign: TextAlign.end, style: const TextStyle(fontFamily: 'GeistMono', fontSize: 11, color: kFaint)),
+          ),
         Opacity(
-          opacity: h ? 1 : 0,
+          opacity: h || touch ? 1 : 0,
           child: Builder(
-            builder: (b) => IconBtn(Ic.ellipsis, size: 24, iconSize: 13, tip: 'Opciones del tema', onTap: () async {
+            builder: (b) => IconBtn(Ic.ellipsis, size: bs, iconSize: 13, tip: 'Opciones del tema', onTap: () async {
               final box = b.findRenderObject() as RenderBox;
               final r = await menuAt(b, box.localToGlobal(Offset(0, box.size.height + 4)), const [
                 MenuOpt('rename', 'Renombrar', icon: Ic.pencil),
