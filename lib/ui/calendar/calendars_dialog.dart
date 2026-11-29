@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import '../../logic/calendars.dart';
 import '../../logic/ics.dart';
 import '../common.dart';
 import '../kit.dart';
+import '../pickers.dart';
 
 const calColors = C.palette;
 
@@ -218,38 +220,194 @@ Future<void> showEvent(BuildContext context, CalEvent e) async {
   }
   final s = AppState.instance;
   final src = s.sources[e.calendar];
+  if (src == null && !e.id.startsWith('exam:')) return editEvent(context, e: e);
   final f = DateFormat("EEEE d 'de' MMMM, HH:mm", 'es');
-  return showDialog(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(e.title),
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(e.allDay ? DateFormat("EEEE d 'de' MMMM", 'es').format(e.start) : '${f.format(e.start)} - ${fmtTime(e.end)}'),
-        if (src != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(src.name, style: TextStyle(color: Color(src.color)))),
-        if (e.location.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(e.location)),
-        if (e.notes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: SelectableText(e.notes)),
+  return showSqDialog(
+    context,
+    width: 440,
+    scroll: true,
+    builder: (ctx) => SqAlert(
+      title: e.title,
+      actions: dialogActions(ctx, ok: 'Crear tarea', cancel: 'Cerrar', onOk: () {
+        final now = DateTime.now();
+        s.addTask(Task(
+          id: newId(),
+          title: e.title,
+          notes: [e.location, e.notes].where((x) => x.isNotEmpty).join('\n\n'),
+          due: e.start,
+          hasTime: !e.allDay,
+          duration: e.allDay ? null : e.end.difference(e.start).inMinutes.clamp(5, 24 * 60),
+          createdAt: now,
+          updatedAt: now,
+        ));
+        Navigator.pop(ctx);
+        toast(context, 'Tarea creada');
+      }),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(toBeginningOfSentenceCase(e.allDay ? DateFormat("EEEE d 'de' MMMM", 'es').format(e.start) : '${f.format(e.start)} - ${fmtTime(e.end)}'),
+            style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500)),
+        if (src != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(src.name, style: TextStyle(fontSize: Fs.xs, color: Color(src.color), fontWeight: FontWeight.w500))),
+        if (e.location.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: Text(e.location, style: const TextStyle(fontSize: Fs.sm, color: C.muted))),
+        if (e.notes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: SelectableText(e.notes, style: const TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.45))),
       ]),
-      actions: [
-        TextButton(
-          onPressed: () {
-            final now = DateTime.now();
-            s.addTask(Task(
-              id: newId(),
-              title: e.title,
-              notes: [e.location, e.notes].where((x) => x.isNotEmpty).join('\n\n'),
-              due: e.start,
-              hasTime: !e.allDay,
-              duration: e.allDay ? null : e.end.difference(e.start).inMinutes.clamp(5, 24 * 60),
-              createdAt: now,
-              updatedAt: now,
-            ));
-            Navigator.pop(ctx);
-            toast(context, 'Tarea creada');
-          },
-          child: const Text('Crear tarea'),
-        ),
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar')),
-      ],
     ),
   );
+}
+
+Future<void> editEvent(BuildContext context, {CalEvent? e, DateTime? start, bool allDay = false, String title = ''}) =>
+    showSqDialog(context, width: 440, builder: (_) => _EventEditor(event: e, start: start, allDay: allDay, title: title));
+
+class _EventEditor extends StatefulWidget {
+  const _EventEditor({this.event, this.start, this.allDay = false, this.title = ''});
+  final CalEvent? event;
+  final String title;
+  final DateTime? start;
+  final bool allDay;
+  @override
+  State<_EventEditor> createState() => _EventEditorState();
+}
+
+class _EventEditorState extends State<_EventEditor> {
+  late final _title = TextEditingController(text: widget.event?.title ?? widget.title);
+  late DateTime _day;
+  late TimeOfDay _from;
+  late TimeOfDay _to;
+  late bool _allDay;
+  late int _color;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.event;
+    final now = DateTime.now();
+    final s = e?.start ?? widget.start ?? DateTime(now.year, now.month, now.day, now.hour + 1);
+    _day = dateOnly(s);
+    _allDay = e?.allDay ?? widget.allDay;
+    _from = TimeOfDay(hour: s.hour, minute: s.minute);
+    final end = e?.end ?? s.add(const Duration(hours: 1));
+    _to = dateOnly(end) == _day ? TimeOfDay(hour: end.hour, minute: end.minute) : const TimeOfDay(hour: 23, minute: 59);
+    if (_mins(_to) <= _mins(_from)) _to = TimeOfDay(hour: min(23, _from.hour + 1), minute: _from.hour >= 23 ? 59 : _from.minute);
+    _color = e?.color ?? calColors[0];
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    super.dispose();
+  }
+
+  int _mins(TimeOfDay t) => t.hour * 60 + t.minute;
+  DateTime _at(TimeOfDay t) => DateTime(_day.year, _day.month, _day.day, t.hour, t.minute);
+
+  void _save() {
+    final t = _title.text.trim();
+    if (t.isEmpty) return;
+    final s = AppState.instance;
+    final old = widget.event;
+    final start = _allDay ? _day : _at(_from);
+    var end = _allDay ? addDays(_day, 1) : _at(_to);
+    if (!end.isAfter(start)) end = start.add(const Duration(minutes: 30));
+    s.saveEvent(CalEvent(
+      id: old?.id ?? newId(),
+      title: t,
+      start: start,
+      end: end,
+      allDay: _allDay,
+      calendar: old?.calendar ?? '',
+      location: old?.location ?? '',
+      notes: old?.notes ?? '',
+      color: _color,
+    ));
+    Navigator.pop(context);
+    toast(context, old == null ? 'Evento creado' : 'Guardado');
+  }
+
+  Future<void> _delete() async {
+    final e = widget.event!;
+    Navigator.pop(context);
+    AppState.instance.deleteEvent(e);
+    toast(context, 'Evento borrado', undo: true);
+  }
+
+  Future<void> _pickDay() async {
+    final d = await pickDateSq(context: context, initialDate: _day, firstDate: DateTime(2000), lastDate: DateTime(2100), locale: const Locale('es'));
+    if (d != null) setState(() => _day = dateOnly(d));
+  }
+
+  Future<void> _pickTime(bool from) async {
+    final t = await pickTimeSq(context: context, initialTime: from ? _from : _to);
+    if (t == null) return;
+    setState(() {
+      if (from) {
+        final len = _mins(_to) - _mins(_from);
+        _from = t;
+        final int e = min(23 * 60 + 59, _mins(t) + max(15, len)).toInt();
+        _to = TimeOfDay(hour: e ~/ 60, minute: e % 60);
+      } else {
+        _to = t;
+      }
+    });
+  }
+
+  Widget _pick(String label, IconData icon, VoidCallback onTap) => Hover(
+        onTap: onTap,
+        r: R.sm,
+        color: C.s4,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 15, color: h ? C.text : C.muted),
+          const SizedBox(width: 8),
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w500))),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final editing = widget.event != null;
+    final dayLabel = toBeginningOfSentenceCase(DateFormat("EEE d 'de' MMM y", 'es').format(_day));
+    return Padding(
+      padding: const EdgeInsets.all(Sp.xl),
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text(editing ? 'Editar evento' : 'Nuevo evento', style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3))),
+            if (editing) IconBtn(Ic.trash2, tip: 'Borrar evento', onTap: _delete),
+          ]),
+          const SizedBox(height: Sp.lg),
+          Field(controller: _title, hint: 'Título', autofocus: !editing, onSubmit: (_) => _save()),
+          const SizedBox(height: Sp.md),
+          _pick(dayLabel, Ic.calendar, _pickDay),
+          const SizedBox(height: Sp.sm),
+          Row(children: [
+            const Expanded(child: Text('Todo el día', style: TextStyle(fontSize: Fs.md, color: C.text2))),
+            Toggle(_allDay, (v) => setState(() => _allDay = v)),
+          ]),
+          if (!_allDay) ...[
+            const SizedBox(height: Sp.sm),
+            Row(children: [
+              Expanded(child: _pick(fmtTime(_at(_from)), Ic.clock, () => _pickTime(true))),
+              const Padding(padding: EdgeInsets.symmetric(horizontal: Sp.sm), child: Text('a', style: TextStyle(color: C.faint))),
+              Expanded(child: _pick(fmtTime(_at(_to)), Ic.clock, () => _pickTime(false))),
+            ]),
+          ],
+          const SizedBox(height: Sp.md),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final c in calColors)
+              Hover(
+                onTap: () => setState(() => _color = c),
+                r: 20,
+                padding: const EdgeInsets.all(4),
+                builder: (_) => Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: _color == c ? C.text : Colors.transparent, width: 2)),
+                ),
+              ),
+          ]),
+          const SizedBox(height: Sp.xl),
+          dialogActions(context, ok: editing ? 'Guardar' : 'Crear', onOk: _save),
+        ]),
+      ),
+    );
+  }
 }
