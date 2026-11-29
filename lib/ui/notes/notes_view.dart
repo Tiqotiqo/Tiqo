@@ -1,9 +1,13 @@
+import '../pickers.dart';
+import '../../mobile/m_kit.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
 
 import 'package:flutter/material.dart';
+import 'package:solar_icons/solar_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:intl/intl.dart';
@@ -16,6 +20,10 @@ import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../../logic/nlp.dart' show parseQuick;
 import '../common.dart';
+import 'md_blocks.dart';
+import 'md_extras.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../app/native/win_native.dart' show openExternal;
 import '../kit.dart';
 import 'graph_view.dart';
 
@@ -28,6 +36,8 @@ class NoteNav extends ChangeNotifier {
   String? tag;
 
   String? lastNote;
+
+  final insert = ValueNotifier<String?>(null);
 
   void openNote(String? id) {
     open = id;
@@ -274,6 +284,22 @@ class NotesView extends StatefulWidget {
 class _NotesViewState extends State<NotesView> {
   String _q = '';
 
+  int _sig = -1;
+  List<Note> _sorted = const [];
+
+  List<Note> _sortedNotes(Vault v) {
+    var sig = v.notes.length;
+    for (final n in v.notes.values) {
+      sig = (sig * 31 + n.updated.microsecondsSinceEpoch + (n.pinned ? 1 : 0)) & 0x3fffffffffff;
+    }
+    if (sig != _sig) {
+      _sig = sig;
+      _sorted = v.notes.values.toList()
+        ..sort((a, b) => a.pinned != b.pinned ? (a.pinned ? -1 : 1) : b.updated.compareTo(a.updated));
+    }
+    return _sorted;
+  }
+
   @override
   Widget build(BuildContext context) {
     final v = context.watch<Vault>();
@@ -290,17 +316,22 @@ class _NotesViewState extends State<NotesView> {
         ],
       );
     }
+    if (note == null && MediaQuery.sizeOf(context).width < 600) {
+      return _MNotes(notes: _sortedNotes(v), onMenu: widget.onMenu);
+    }
     if (note == null) {
-      var list = v.notes.values.toList()
-        ..sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) != 0 ? (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) : b.updated.compareTo(a.updated));
+      var list = _sortedNotes(v);
       if (nn.folder != null) list = list.where((n) => n.folder == nn.folder).toList();
       if (nn.tag != null) list = list.where((n) => n.tags.contains(nn.tag)).toList();
-      if (_q.isNotEmpty) list = list.where((n) => '${n.title} ${n.body}'.toLowerCase().contains(_q.toLowerCase())).toList();
+      if (_q.isNotEmpty) {
+        final q = _q.toLowerCase();
+        list = list.where((n) => n.title.toLowerCase().contains(q) || n.body.toLowerCase().contains(q)).toList();
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PageHead(
-            title: nn.folder ?? (nn.tag != null ? '#${nn.tag}' : 'Bóveda'),
+            title: nn.folder ?? (nn.tag != null ? '#${nn.tag}' : (MediaQuery.sizeOf(context).width < 600 ? 'Notas' : 'Bóveda')),
             sub: '${v.notes.length} notas · ${v.folders.length} carpetas',
             onMenu: widget.onMenu,
             actions: [
@@ -311,17 +342,24 @@ class _NotesViewState extends State<NotesView> {
               const SizedBox(width: 8),
               Btn('Grafo', icon: Ic.graph, onTap: () => nn.setMode('graph')),
               const SizedBox(width: 8),
+              IconBtn(Ic.upload, tip: 'Importar .md', onTap: () => importNotesMd(context, folder: nn.folder ?? '')),
+              const SizedBox(width: 8),
               Btn('Nueva nota', icon: Ic.plus, onTap: () => nn.openNote(v.newNote(folder: nn.folder ?? '').id)),
             ],
           ),
           Expanded(
             child: list.isEmpty
-                ? const EmptyState(icon: Ic.notebook, title: 'Sin notas aquí', subtitle: 'Crea una con el botón de arriba')
+                ? EmptyState(
+                    icon: Ic.notebook,
+                    title: _q.isNotEmpty ? 'Nada con «$_q»' : 'Sin notas aquí',
+                    subtitle: _q.isNotEmpty ? 'Prueba con otra palabra' : 'Crea una con el botón de arriba',
+                  )
                 : LayoutBuilder(
                     builder: (context, c) {
                       final cols = max(1, (c.maxWidth / 290).floor());
+                      final side = c.maxWidth < 480 ? 14.0 : 22.0;
                       return GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(22, 6, 22, 40),
+                        padding: EdgeInsets.fromLTRB(side, 6, side, 40),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: cols,
                           mainAxisSpacing: 14,
@@ -340,14 +378,245 @@ class _NotesViewState extends State<NotesView> {
         ],
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _TopBar(note: note, onMenu: widget.onMenu),
-        Expanded(
-          child: _NoteBody(key: ValueKey(note.id), note: note),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) nn.filter(folder: nn.folder, tag: nn.tag);
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _TopBar(note: note, onMenu: widget.onMenu),
+          Expanded(
+            child: _NoteBody(key: ValueKey(note.id), note: note),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MNotes extends StatefulWidget {
+  const _MNotes({required this.notes, this.onMenu});
+  final List<Note> notes;
+  final VoidCallback? onMenu;
+
+  @override
+  State<_MNotes> createState() => _MNotesState();
+}
+
+class _MNotesState extends State<_MNotes> {
+  String _q = '';
+  bool _search = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = Vault.instance;
+    final nn = NoteNav.instance;
+    var list = widget.notes;
+    if (nn.folder != null) list = list.where((n) => n.folder == nn.folder).toList();
+    if (nn.tag != null) list = list.where((n) => n.tags.contains(nn.tag)).toList();
+    if (_q.isNotEmpty) {
+      final q = _q.toLowerCase();
+      list = list.where((n) => n.title.toLowerCase().contains(q) || n.body.toLowerCase().contains(q)).toList();
+    }
+    final pinned = list.where((n) => n.pinned).toList();
+    final rest = list.where((n) => !n.pinned).toList();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    String bucket(DateTime d) {
+      final day = DateTime(d.year, d.month, d.day);
+      if (day == today) return 'Hoy';
+      if (day == today.subtract(const Duration(days: 1))) return 'Ayer';
+      if (today.difference(day).inDays < 7) return 'Esta semana';
+      if (d.year == now.year && d.month == now.month) return 'Este mes';
+      return d.year == now.year ? toBeginningOfSentenceCase(DateFormat('MMMM', 'es').format(d)) : '${d.year}';
+    }
+
+    final groups = <String, List<Note>>{};
+    for (final n in rest) {
+      groups.putIfAbsent(bucket(n.updated), () => []).add(n);
+    }
+    final folders = v.folders;
+    final title = nn.folder ?? (nn.tag != null ? '#${nn.tag}' : 'Notas');
+    final pad = MediaQuery.paddingOf(context);
+    void create() => nn.openNote(v.newNote(folder: nn.folder ?? '').id);
+
+    return ColoredBox(
+      color: M.bg,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, pad.bottom + Sp.xl),
+        children: [
+          Row(children: [
+            MenuDots(onTap: widget.onMenu),
+            const SizedBox(width: Sp.md),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
+                const SizedBox(height: 2),
+                MCount(list.length == 1 ? '1 nota' : '${list.length} notas', style: const TextStyle(fontSize: 13.5, color: C.faint, fontWeight: FontWeight.w500)),
+              ]),
+            ),
+            MRound(_search ? Ic.x : Ic.search, tip: 'Buscar', onTap: () => setState(() {
+                  _search = !_search;
+                  if (!_search) _q = '';
+                })),
+            const SizedBox(width: 6),
+            MRound(Ic.plus, tip: 'Nueva nota', onTap: create),
+            const SizedBox(width: 6),
+            Builder(builder: (bc) => MRound(Ic.ellipsis, tip: 'Más', onTap: () async {
+                  final box = bc.findRenderObject() as RenderBox;
+                  final r = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height + 6)), [
+                    MenuOpt('graph', 'Ver el grafo', icon: Ic.graph),
+                    MenuOpt('import', 'Importar .md', icon: Ic.upload),
+                  ]);
+                  if (!context.mounted) return;
+                  if (r == 'graph') nn.setMode('graph');
+                  if (r == 'import') importNotesMd(context, folder: nn.folder ?? '');
+                })),
+          ]),
+          AnimatedSize(
+            duration: MMo.enter,
+            curve: MMo.ease,
+            alignment: Alignment.topCenter,
+            child: _search
+                ? Padding(
+                    padding: const EdgeInsets.only(top: Sp.md),
+                    child: Field(autofocus: true, hint: 'Buscar en notas', icon: Ic.search, onChanged: (t) => setState(() => _q = t)),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+          if (folders.isNotEmpty) ...[
+            const SizedBox(height: Sp.md),
+            SizedBox(
+              height: 36,
+              child: ListView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, children: [
+                _FolderChip(label: 'Todas', on: nn.folder == null && nn.tag == null, onTap: () => nn.filter()),
+                for (final f in folders) _FolderChip(label: f, icon: Ic.folder, on: nn.folder == f, onTap: () => nn.filter(folder: nn.folder == f ? null : f)),
+              ]),
+            ),
+          ],
+          if (list.isEmpty) ...[
+            const SizedBox(height: 60),
+            EmptyState(
+              icon: Ic.notebook,
+              title: _q.isNotEmpty ? 'Nada con «$_q»' : 'Sin notas aquí',
+              subtitle: _q.isNotEmpty ? 'Prueba con otra palabra' : 'Toca + para escribir la primera',
+            ),
+          ],
+          if (pinned.isNotEmpty) ...[
+            const MLabel('Fijadas'),
+            LayoutBuilder(builder: (context, c) {
+              final w = (c.maxWidth - 10) / 2;
+              return Wrap(spacing: 10, runSpacing: 10, children: [
+                for (final n in pinned) SizedBox(width: pinned.length == 1 ? c.maxWidth : w, child: _MPinned(note: n)),
+              ]);
+            }),
+          ],
+          for (final g in groups.entries) ...[
+            MLabel(g.key, count: g.value.length),
+            MGroup(inset: Sp.lg, children: [for (final n in g.value) _MNoteRow(key: ValueKey(n.id), note: n)]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _FolderChip extends StatelessWidget {
+  const _FolderChip({required this.label, required this.on, required this.onTap, this.icon});
+  final String label;
+  final bool on;
+  final IconData? icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: MPress(
+          onTap: onTap,
+          haptic: true,
+          radius: 18,
+          scale: .95,
+          child: AnimatedContainer(
+            duration: MMo.base,
+            curve: MMo.ease,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: on ? C.primary : M.card, borderRadius: BorderRadius.circular(18)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (icon != null) ...[Icon(icon, size: 14, color: on ? C.onPrimary : C.faint), const SizedBox(width: 6)],
+              Text(label, maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: on ? C.onPrimary : C.text2)),
+            ]),
+          ),
         ),
-      ],
+      );
+}
+
+String _snippet(Note n) => n.body.replaceAll(RegExp(r'[#>*`\[\]_-]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+class _MNoteRow extends StatelessWidget {
+  const _MNoteRow({super.key, required this.note});
+  final Note note;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final u = note.updated;
+    final sameDay = u.year == now.year && u.month == now.month && u.day == now.day;
+    final when = sameDay ? DateFormat('HH:mm').format(u) : DateFormat('d MMM', 'es').format(u);
+    final snip = _snippet(note);
+    final meta = [if (note.folder.isNotEmpty && NoteNav.instance.folder == null) note.folder, snip.isEmpty ? 'Vacía' : snip].join(' · ');
+    return GestureDetector(
+      onLongPressStart: (d) => _NoteCard(note: note)._menu(context, d.globalPosition),
+      child: MPress(
+        onTap: () => NoteNav.instance.openNote(note.id),
+        scale: 1,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.lg, 12, Sp.lg, 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(
+                child: Text(note.title.isEmpty ? 'Sin título' : note.title,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: C.text)),
+              ),
+              const SizedBox(width: Sp.sm),
+              Text(when, style: const TextStyle(fontSize: 12.5, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+            ]),
+            const SizedBox(height: 3),
+            Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, color: C.faint, height: 1.3)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _MPinned extends StatelessWidget {
+  const _MPinned({required this.note});
+  final Note note;
+
+  @override
+  Widget build(BuildContext context) {
+    final snip = _snippet(note);
+    return GestureDetector(
+      onLongPressStart: (d) => _NoteCard(note: note)._menu(context, d.globalPosition),
+      child: MCard(
+        onTap: () => NoteNav.instance.openNote(note.id),
+        padding: const EdgeInsets.all(8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          noteCover(note, height: 56, r: 14),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 10, 6, 4),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(note.title.isEmpty ? 'Sin título' : note.title,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: C.text)),
+              const SizedBox(height: 2),
+              Text(snip.isEmpty ? 'Vacía' : snip, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: C.faint, height: 1.3)),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 }
@@ -359,8 +628,10 @@ class _NoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final snippet = note.body.replaceAll(RegExp(r'[#>*`\[\]_-]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final links = note.links.length;
     return GestureDetector(
       onSecondaryTapUp: (d) => _menu(context, d.globalPosition),
+      onLongPressStart: (d) => _menu(context, d.globalPosition),
       child: Hover(
       onTap: () => NoteNav.instance.openNote(note.id),
       r: R.lg,
@@ -415,11 +686,11 @@ class _NoteCard extends StatelessWidget {
                       style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]),
                     ),
                     const Spacer(),
-                    if (note.links.isNotEmpty) ...[
+                    if (links > 0) ...[
                       const Icon(Ic.link, size: 12, color: kFaint),
                       const SizedBox(width: 3),
                       Text(
-                        '${note.links.length}',
+                        '$links',
                         style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]),
                       ),
                     ],
@@ -440,6 +711,7 @@ class _NoteCard extends StatelessWidget {
       const MenuOpt('open', 'Abrir', icon: Ic.maximize2),
       MenuOpt('pin', note.pinned ? 'Desfijar' : 'Fijar', icon: Ic.pin),
       const MenuOpt('cover', 'Cambiar portada…', icon: Ic.imagePlus),
+      const MenuOpt('export', 'Exportar .md', icon: Ic.download),
       const MenuOpt('delete', 'Borrar nota', icon: Ic.trash2, danger: true, divider: true),
     ]);
     if (!context.mounted || r == null) return;
@@ -450,8 +722,10 @@ class _NoteCard extends StatelessWidget {
         v.updateNote(note, (n) => n.pinned = !n.pinned);
       case 'cover':
         await pickCover(context, note);
+      case 'export':
+        await exportNoteMd(context, note);
       case 'delete':
-        if (await confirmSq(context, '¿Borrar esta nota?', '«${note.title.isEmpty ? 'Sin título' : note.title}» se borrará para siempre.')) v.deleteNote(note);
+        deleteNoteUndo(context, note);
     }
   }
 }
@@ -465,11 +739,32 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final nn = context.watch<NoteNav>();
     final v = Vault.instance;
+    return LayoutBuilder(builder: (context, c) {
+    final narrow = c.maxWidth < 760;
+    if (c.maxWidth < 600 && note != null && nn.mode != 'graph') {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),
+        child: Row(children: [
+          MRound(Ic.chevronLeft, tip: 'Todas las notas', onTap: () => nn.filter(folder: nn.folder, tag: nn.tag)),
+          const Spacer(),
+          SizedBox(
+            width: 112,
+            child: SegTabs<String>(
+              items: [('edit', '', Ic.pencil), ('read', '', Ic.book)],
+              value: nn.mode == 'read' ? 'read' : 'edit',
+              onChanged: nn.setMode,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Builder(builder: (bc) => MRound(Ic.ellipsis, tip: 'Más', onTap: () => _more(bc, note!))),
+        ]),
+      );
+    }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 14, 10),
+      padding: EdgeInsets.fromLTRB(narrow ? 8 : 16, 14, narrow ? 8 : 14, 10),
       child: Row(
         children: [
-          if (onMenu != null) IconBtn(Ic.menu, onTap: onMenu),
+          if (onMenu != null) MenuDots(onTap: onMenu),
           IconBtn(
             Ic.chevronLeft,
             tip: 'Todas las notas',
@@ -532,24 +827,40 @@ class _TopBar extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: narrow ? 6 : 12),
           SizedBox(
-            width: 372,
+            width: narrow ? 132 : 372,
             child: SegTabs<String>(
               dense: true,
-              items: [('edit', 'Editar', Ic.pencil), ('split', 'Dividir', Ic.columns3), ('read', 'Leer', Ic.book), ('graph', 'Grafo', Ic.graph)],
-              value: nn.mode,
+              items: narrow
+                  ? [('edit', '', Ic.pencil), ('read', '', Ic.book), ('graph', '', Ic.graph)]
+                  : [('edit', 'Editar', Ic.pencil), ('split', 'Dividir', Ic.columns3), ('read', 'Leer', Ic.book), ('graph', 'Grafo', Ic.graph)],
+              value: narrow && nn.mode == 'split' ? 'edit' : nn.mode,
               onChanged: (m) {
                 if (m != 'graph' && note == null) {
-                  nn.openNote(v.notes.values.first.id);
+                  final last = nn.lastNote == null ? null : v.notes[nn.lastNote];
+                  nn.openNote(last?.id ?? (v.notes.isEmpty ? v.newNote(folder: nn.folder ?? '').id : v.notes.values.first.id));
                 }
                 nn.setMode(m);
               },
             ),
           ),
-          if (note != null) ...[
+          if (note != null && narrow) ...[
+            const SizedBox(width: 4),
+            Builder(builder: (bc) => IconBtn(Ic.ellipsis, tip: 'Más', onTap: () => _more(bc, note!))),
+          ],
+          if (note != null && !narrow) ...[
             const SizedBox(width: 8),
             IconBtn(note!.pinned ? IcF.pin : Ic.pin, tip: note!.pinned ? 'Desfijar' : 'Fijar', onTap: () => v.updateNote(note!, (n) => n.pinned = !n.pinned)),
+            Builder(
+              builder: (bc) => IconBtn(
+                note!.remindAt != null ? IcF.bell : Ic.bell,
+                tip: note!.remindAt == null ? 'Recordármelo' : 'Aviso: ${DateFormat("EEE d MMM, HH:mm", 'es').format(note!.remindAt!)}',
+                color: note!.remindAt != null ? C.amber : null,
+                onTap: () => _noteReminder(bc, note!),
+              ),
+            ),
+            Builder(builder: (bc) => IconBtn(SolarIconsOutline.addSquare, tip: 'Insertar: código, diagrama, fórmula, aviso…', onTap: () => insertBlockMenu(bc))),
             IconBtn(Ic.squareCheck, tip: 'Crear tarea desde esta nota', onTap: () => noteToTask(context, note!)),
             IconBtn(Ic.imagePlus, tip: 'Portada', onTap: () => pickCover(context, note!)),
             IconBtn(Ic.trash2, tip: 'Borrar nota', onTap: () => _confirmDelete(context, note!)),
