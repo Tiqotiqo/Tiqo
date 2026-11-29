@@ -1,3 +1,4 @@
+import '../../mobile/m_kit.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -15,6 +16,7 @@ import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../common.dart';
 import '../empty.dart';
+import '../notes/md_blocks.dart';
 import '../kit.dart';
 import '../notes/notes_view.dart' show mdStyle;
 
@@ -78,7 +80,7 @@ class _FilesViewState extends State<FilesView> {
     try {
       final r = await FilePicker.platform.pickFiles(withData: true);
       final f = r?.files.single;
-      if (f == null || f.bytes == null) return;
+      if (f == null || f.bytes == null || !mounted) return;
       Vault.instance.openedFile(f.name, isWindowsDesktop ? f.path : null, f.size);
       setState(() {
         _name = f.name;
@@ -92,9 +94,13 @@ class _FilesViewState extends State<FilesView> {
 
   Future<void> _reopen(Map<String, dynamic> e) async {
     final path = e['path'] as String?;
-    final b = path == null ? null : await readNativeFile(path);
+    Uint8List? b;
+    try {
+      b = path == null ? null : await readNativeFile(path);
+    } catch (_) {}
+    if (!mounted) return;
     if (b == null) {
-      if (mounted) toast(context, 'No lo encuentro: vuelve a elegirlo');
+      toast(context, 'No lo encuentro: vuelve a elegirlo');
       return _pick();
     }
     Vault.instance.openedFile(e['name'], path, b.length);
@@ -175,7 +181,7 @@ class _FilesViewState extends State<FilesView> {
         )
       else ...[
         Padding(
-          padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
+          padding: EdgeInsets.fromLTRB(_narrow(context) ? M.side : 22, 0, _narrow(context) ? 0 : 22, 12),
           child: Row(children: [
             Expanded(
               child: SingleChildScrollView(
@@ -186,18 +192,40 @@ class _FilesViewState extends State<FilesView> {
                 ]),
               ),
             ),
-            Btn('Vaciar', dense: true, ghost: true, onTap: () async {
-              if (await confirmSq(context, '¿Vaciar recientes?', 'Solo se quita la lista; los archivos no se tocan.', ok: 'Vaciar')) v.clearFiles();
-            }),
-            const SizedBox(width: 6),
-            IconBtn(Ic.layoutGrid, size: 30, iconSize: 15, tip: 'Cuadrícula', on: grid, onTap: () => st.setSetting('filesGrid', true)),
-            IconBtn(Ic.list, size: 30, iconSize: 15, tip: 'Lista', on: !grid, onTap: () => st.setSetting('filesGrid', false)),
+            if (!_narrow(context)) ...[
+              Btn('Vaciar', dense: true, ghost: true, onTap: () async {
+                if (await confirmSq(context, '¿Vaciar recientes?', 'Solo se quita la lista; los archivos no se tocan.', ok: 'Vaciar')) v.clearFiles();
+              }),
+              const SizedBox(width: 6),
+              IconBtn(Ic.layoutGrid, size: 30, iconSize: 15, tip: 'Cuadrícula', on: grid, onTap: () => st.setSetting('filesGrid', true)),
+              IconBtn(Ic.list, size: 30, iconSize: 15, tip: 'Lista', on: !grid, onTap: () => st.setSetting('filesGrid', false)),
+            ],
           ]),
         ),
         Expanded(
           child: list.isEmpty
               ? const Center(child: Text('Nada por aquí', style: TextStyle(color: kFaint)))
-              : grid
+              : _narrow(context)
+                  ? ListView(padding: EdgeInsets.fromLTRB(M.side, 0, M.side, MediaQuery.paddingOf(context).bottom + Sp.xl), children: [
+                      MGroup(children: [
+                        for (final e in list)
+                          Builder(builder: (rc) {
+                            final (icon, c) = fileKind(e['name']);
+                            return MRow(
+                              leading: SizedBox(width: 26, child: Icon(icon, size: 22, color: c)),
+                              title: e['name'],
+                              sub: '${_ext(e['name']).toUpperCase()} · ${fmtSize((e['size'] as num?)?.toInt() ?? 0)} · ${_when(e['at'])}',
+                              chevron: false,
+                              onTap: () => _reopen(e),
+                              onLongPress: () {
+                                final box = rc.findRenderObject() as RenderBox;
+                                _menu(e, box.localToGlobal(Offset(box.size.width - 40, box.size.height / 2)));
+                              },
+                            );
+                          }),
+                      ]),
+                    ])
+                  : grid
                   ? LayoutBuilder(builder: (context, c) {
                       final cols = max(1, ((c.maxWidth - 44) / 200).floor());
                       return GridView.builder(
@@ -212,14 +240,16 @@ class _FilesViewState extends State<FilesView> {
                       child: Container(
                         decoration: BoxDecoration(color: C.s2, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
                         child: Column(children: [
-                          const Padding(
-                            padding: EdgeInsets.fromLTRB(20, 12, 20, 8),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
                             child: Row(children: [
-                              Expanded(flex: 6, child: Text('Nombre', style: _h)),
-                              Expanded(flex: 2, child: Text('Tipo', style: _h)),
-                              Expanded(flex: 2, child: Text('Tamaño', style: _h)),
-                              Expanded(flex: 2, child: Text('Abierto', style: _h, textAlign: TextAlign.end)),
-                              SizedBox(width: 32),
+                              const Expanded(flex: 6, child: Text('Nombre', style: _h)),
+                              if (!_narrow(context)) ...[
+                                const Expanded(flex: 2, child: Text('Tipo', style: _h)),
+                                const Expanded(flex: 2, child: Text('Tamaño', style: _h)),
+                              ],
+                              Expanded(flex: _narrow(context) ? 3 : 2, child: const Text('Abierto', style: _h, textAlign: TextAlign.end)),
+                              SizedBox(width: touchUI(context) ? 44 : 32),
                             ]),
                           ),
                           Expanded(
@@ -241,6 +271,8 @@ class _FilesViewState extends State<FilesView> {
 
 const _h = TextStyle(fontSize: 12, color: kFaint, fontWeight: FontWeight.w500);
 
+bool _narrow(BuildContext c) => MediaQuery.sizeOf(c).width < 600;
+
 String _when(String? iso) {
   final d = DateTime.tryParse(iso ?? '') ?? DateTime.now();
   final now = DateTime.now();
@@ -257,14 +289,16 @@ class _FileRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (icon, c) = fileKind(e['name']);
+    final narrow = _narrow(context), touch = touchUI(context);
     return GestureDetector(
       onSecondaryTapUp: (d) => onMenu(d.globalPosition),
+      onLongPressStart: (d) => onMenu(d.globalPosition),
       child: Hover(
         onTap: onTap,
         r: R.sm,
         padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm - 2),
         builder: (h) => SizedBox(
-          height: 32,
+          height: touch ? 40 : 32,
           child: Row(children: [
             Expanded(
               flex: 6,
@@ -274,15 +308,17 @@ class _FileRow extends StatelessWidget {
                 Expanded(child: Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.sm))),
               ]),
             ),
-            Expanded(flex: 2, child: Text(_ext(e['name']).toUpperCase(), maxLines: 1, style: _meta)),
-            Expanded(flex: 2, child: Text(fmtSize((e['size'] as num?)?.toInt() ?? 0), maxLines: 1, style: _meta)),
-            Expanded(flex: 2, child: Text(_when(e['at']), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: _meta.copyWith(color: kFaint))),
+            if (!narrow) ...[
+              Expanded(flex: 2, child: Text(_ext(e['name']).toUpperCase(), maxLines: 1, style: _meta)),
+              Expanded(flex: 2, child: Text(fmtSize((e['size'] as num?)?.toInt() ?? 0), maxLines: 1, style: _meta)),
+            ],
+            Expanded(flex: narrow ? 3 : 2, child: Text(_when(e['at']), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: _meta.copyWith(color: kFaint))),
             SizedBox(
-              width: 36,
+              width: touch ? 44 : 36,
               child: Align(
                 alignment: Alignment.centerRight,
                 child: AnimatedOpacity(
-                  opacity: h ? 1 : 0,
+                  opacity: h || touch ? 1 : 0,
                   duration: Mo.fast,
                   child: Builder(builder: (b) => IconBtn(Ic.ellipsis, size: 28, iconSize: 15, tip: 'Más', onTap: () {
                         final box = b.findRenderObject() as RenderBox;
@@ -320,6 +356,7 @@ class _FileCardState extends State<_FileCard> {
       child: GestureDetector(
         onTap: widget.onTap,
         onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
+        onLongPressStart: (d) => widget.onMenu(d.globalPosition),
         child: AnimatedContainer(
           duration: Mo.fast,
           curve: Mo.ease,
@@ -342,6 +379,20 @@ class _FileCardState extends State<_FileCard> {
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.xs - 1)),
                       child: Text(_ext(e['name']).toUpperCase(), style: const TextStyle(fontSize: 11, color: kMuted, fontWeight: FontWeight.w500, height: 1.2)),
+                    ),
+                  ),
+                  Positioned(
+                    right: Sp.xs,
+                    top: Sp.xs,
+                    child: AnimatedOpacity(
+                      opacity: _h || touchUI(context) ? 1 : 0,
+                      duration: Mo.fast,
+                      child: Builder(
+                        builder: (ctx) => IconBtn(Ic.ellipsis, size: 28, iconSize: 15, fill: C.s5, color: C.text2, tip: 'Más', onTap: () {
+                          final b = ctx.findRenderObject() as RenderBox;
+                          widget.onMenu(b.localToGlobal(Offset(0, b.size.height + 4)));
+                        }),
+                      ),
                     ),
                   ),
                 ]),
@@ -385,7 +436,7 @@ class _PillState extends State<_Pill> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             margin: const EdgeInsets.only(right: 4),
-            height: 30,
+            height: touchUI(context) ? 40 : 30,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
               color: widget.on ? C.s7 : (_h ? C.hover : Colors.transparent),
@@ -404,7 +455,8 @@ class _PillState extends State<_Pill> {
 }
 
 class FileViewer extends StatefulWidget {
-  const FileViewer({super.key, required this.name, required this.bytes, this.path, required this.onBack, this.onOpenOther});
+  const FileViewer({super.key, required this.name, required this.bytes, this.path, required this.onBack, this.onOpenOther, this.page});
+  final int? page;
   final String name;
   final Uint8List bytes;
   final String? path;
@@ -422,7 +474,8 @@ class _FileViewerState extends State<FileViewer> {
   final _query = TextEditingController();
   PdfDocument? _doc;
   int _page = 1;
-  bool _thumbs = true;
+  bool? _thumbs;
+  bool get _showThumbs => _thumbs ?? MediaQuery.sizeOf(context).width >= 700;
   bool _searching = false;
   bool _wrap = false;
 
@@ -519,7 +572,7 @@ class _FileViewerState extends State<FileViewer> {
                   ]),
                 ),
                 const SizedBox(width: Sp.md),
-                if (_isPdf && pages > 0) IconBtn(Ic.panelLeft, iconSize: 16, tip: _thumbs ? 'Ocultar miniaturas' : 'Ver miniaturas', on: _thumbs, onTap: () => setState(() => _thumbs = !_thumbs)),
+                if (_isPdf && pages > 0) IconBtn(Ic.panelLeft, iconSize: 16, tip: _showThumbs ? 'Ocultar miniaturas' : 'Ver miniaturas', on: _showThumbs, onTap: () => setState(() => _thumbs = !_showThumbs)),
                 if (_text.contains(e) && e != 'md') IconBtn(Ic.alignLeft, iconSize: 16, tip: 'Ajustar líneas', on: _wrap, onTap: () => setState(() => _wrap = !_wrap)),
                 if (_isPdf) IconBtn(Ic.search, iconSize: 16, tip: 'Buscar (Ctrl+F)', on: _searching, onTap: () => setState(() => _searching = !_searching)),
                 Builder(
@@ -570,14 +623,16 @@ class _FileViewerState extends State<FileViewer> {
                               IconBtn(Ic.chevronRight, size: 30, iconSize: 15, tip: 'Página siguiente', onTap: _page < pages ? () => _goPage(_page + 1) : null),
                               const _BarGap(),
                             ],
-                            IconBtn(Ic.minus, size: 30, iconSize: 15, tip: 'Alejar', onTap: () => _zoomBy(false)),
-                            SizedBox(
-                              width: 50,
-                              child: Text('${(_zoom * 100).round()} %',
-                                  textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xs, color: kText2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
-                            ),
-                            IconBtn(Ic.plus, size: 30, iconSize: 15, tip: 'Acercar', onTap: () => _zoomBy(true)),
-                            const _BarGap(),
+                            if (!(_isPdf && pages > 0 && MediaQuery.sizeOf(context).width < 480)) ...[
+                              IconBtn(Ic.minus, size: 30, iconSize: 15, tip: 'Alejar', onTap: () => _zoomBy(false)),
+                              SizedBox(
+                                width: 50,
+                                child: Text('${(_zoom * 100).round()} %',
+                                    textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xs, color: kText2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+                              ),
+                              IconBtn(Ic.plus, size: 30, iconSize: 15, tip: 'Acercar', onTap: () => _zoomBy(true)),
+                              const _BarGap(),
+                            ],
                             IconBtn(Ic.maximize2, size: 30, iconSize: 15, tip: _isPdf ? 'Ajustar al ancho' : 'Tamaño original', onTap: _fit),
                           ]),
                         ),
@@ -609,7 +664,7 @@ class _FileViewerState extends State<FileViewer> {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 780),
-          child: Markdown(data: text, styleSheet: mdStyle(context), padding: const EdgeInsets.fromLTRB(32, 28, 32, 60)),
+          child: Markdown(data: prepRich(text), builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder()}, inlineSyntaxes: [InlineMathSyntax()], styleSheet: mdStyle(context), padding: const EdgeInsets.fromLTRB(32, 28, 32, 60)),
         ),
       );
     }
@@ -655,7 +710,10 @@ class _FileViewerState extends State<FileViewer> {
           _page = c.pageNumber ?? 1;
           _search ??= PdfTextSearcher(_pdf)..addListener(_changed);
           Future.delayed(const Duration(milliseconds: 80), () {
-            if (mounted) _fit();
+            if (!mounted) return;
+            _fit();
+            final start = widget.page;
+            if (start != null && start > 1) _goPage(start);
           });
         }),
         onPageChanged: (p) {
@@ -676,7 +734,7 @@ class _FileViewerState extends State<FileViewer> {
       ),
     );
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (_thumbs && _doc != null)
+      if (_showThumbs && _doc != null)
         Container(
           width: 148,
           color: C.s1,
@@ -696,14 +754,14 @@ class _FileViewerState extends State<FileViewer> {
           ),
         ),
       Expanded(
-        child: Stack(children: [
+        child: LayoutBuilder(builder: (context, box) => Stack(children: [
           viewer,
           if (_searching)
             Positioned(
               top: 12,
-              right: 22,
+              right: box.maxWidth < 400 ? 12 : 22,
               child: Container(
-                width: 340,
+                width: min(340.0, box.maxWidth - 24),
                 height: 40,
                 padding: const EdgeInsets.symmetric(horizontal: Sp.xs),
                 decoration: BoxDecoration(
@@ -754,7 +812,7 @@ class _FileViewerState extends State<FileViewer> {
                 ]),
               ),
             ),
-        ]),
+        ])),
       ),
     ]);
   }
@@ -882,13 +940,13 @@ class _PageBoxState extends State<_PageBox> {
       ]);
 }
 
-void openBytes(BuildContext context, String name, Uint8List bytes) {
+void openBytes(BuildContext context, String name, Uint8List bytes, {int? page}) {
   Navigator.of(context).push(PageRouteBuilder(
     transitionDuration: Mo.page,
     reverseTransitionDuration: Mo.fast,
     pageBuilder: (ctx, _, _) => Scaffold(
       backgroundColor: kContent,
-      body: SafeArea(child: FileViewer(name: name, bytes: bytes, onBack: () => Navigator.pop(ctx))),
+      body: SafeArea(child: FileViewer(name: name, bytes: bytes, page: page, onBack: () => Navigator.pop(ctx))),
     ),
     transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: CurvedAnimation(parent: a, curve: Mo.ease), child: child),
   ));
