@@ -7,6 +7,8 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
+import 'sync_clock.dart';
+
 import '../logic/csv.dart';
 import '../logic/nlp.dart';
 import '../logic/recurrence.dart';
@@ -23,6 +25,20 @@ part 'state/io.dart';
 
 const _uuid = Uuid();
 String newId() => _uuid.v4();
+
+Future<Box<T>> openBoxSafe<T>(String name) async {
+  Object? last;
+  for (var i = 0; i < 4; i++) {
+    try {
+      return await Hive.openBox<T>(name, crashRecovery: true);
+    } catch (e) {
+      last = e;
+      debugPrint('Tiqo: no se pudo abrir la caja $name (intento ${i + 1}): $e');
+      await Future<void>.delayed(Duration(milliseconds: 250 * (i + 1)));
+    }
+  }
+  throw last!;
+}
 
 enum SmartList { inbox, today, tomorrow, week, all, notes, completed, wontDo, trash }
 
@@ -118,34 +134,50 @@ class AppState extends ChangeNotifier {
   final Map<String, CalEvent> events = {};
 
   final List<_Undo> _undo = [];
+
+  final List<_Undo> _redo = [];
   List<_Snap>? _batch;
+  final Set<String> _batchKeys = {};
   DateTime _lastAction = DateTime(2000);
+
+  static String? dataDir;
 
   static Future<AppState> load({String? path}) async {
     if (path != null) {
       Hive.init(path);
+      dataDir = '$path/data';
     } else if (kIsWeb) {
       await Hive.initFlutter();
     } else {
       final dir = await getApplicationSupportDirectory();
       Hive.init('${dir.path}/data');
+      dataDir = '${dir.path}/data';
     }
     final s = AppState._();
-    s._tasksBox = await Hive.openBox<String>('tasks');
-    s._listsBox = await Hive.openBox<String>('lists');
-    s._habitsBox = await Hive.openBox<String>('habits');
-    s._focusBox = await Hive.openBox<String>('focus');
-    s._countdownBox = await Hive.openBox<String>('countdowns');
-    s._filtersBox = await Hive.openBox<String>('filters');
-    s._sourcesBox = await Hive.openBox<String>('calsources');
-    s._eventsBox = await Hive.openBox<String>('calevents');
-    s._filesBox = await Hive.openBox<Uint8List>('attachments');
-    s._settings = await Hive.openBox('settings');
+    s._tasksBox = await openBoxSafe<String>('tasks');
+    s._listsBox = await openBoxSafe<String>('lists');
+    s._habitsBox = await openBoxSafe<String>('habits');
+    s._focusBox = await openBoxSafe<String>('focus');
+    s._countdownBox = await openBoxSafe<String>('countdowns');
+    s._filtersBox = await openBoxSafe<String>('filters');
+    s._sourcesBox = await openBoxSafe<String>('calsources');
+    s._eventsBox = await openBoxSafe<String>('calevents');
+    s._filesBox = await openBoxSafe<Uint8List>('attachments');
+    s._settings = await openBoxSafe<dynamic>('settings');
+    await SyncClock.open(openBoxSafe<int>);
     s._readAll();
+    Habit.weekStart = s.weekStart;
     if (s._settings.get('seeded') != true) s._seed();
     s._purgeOldTrash();
+    s.cleanOrphanFiles();
     instance = s;
     return s;
+  }
+
+  void reloadFromDisk() {
+    _readAll();
+    Habit.weekStart = weekStart;
+    _changed();
   }
 
   void _readAll() {
@@ -184,10 +216,11 @@ class AppState extends ChangeNotifier {
     _put(_listsBox, work.id, work.toJson());
     lists[personal.id] = personal;
     lists[work.id] = work;
+    final desktop = !kIsWeb && (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.linux);
     final samples = [
       'Bienvenido a Tiqo: escribe "Llamar a Ana mañana a las 17 #trabajo !alta"',
-      'Desliza a la derecha para completar, a la izquierda para borrar',
-      'Prueba la matriz y el Kanban arriba a la derecha',
+      if (desktop) 'Pulsa N para crear una tarea y Ctrl+K para buscar o hacer cualquier cosa' else 'Desliza a la derecha para completar, a la izquierda para borrar',
+      if (desktop) 'Ctrl+/ enseña todos los atajos de teclado' else 'Mantén pulsada una tarea para moverla o elegir varias',
     ];
     for (var i = 0; i < samples.length; i++) {
       final t = Task(
@@ -211,13 +244,31 @@ class AppState extends ChangeNotifier {
   void _purgeOldTrash() {
     final limit = addDays(DateTime.now(), -30);
     for (final t in tasks.values.where((t) => t.deletedAt != null && t.deletedAt!.isBefore(limit)).toList()) {
-      _dropFiles(t);
       tasks.remove(t.id);
       _tasksBox.delete(t.id);
+      SyncClock.del('tasks', t.id);
     }
   }
 
-  void _put(Box<String> box, String id, Map<String, dynamic> json) => box.put(id, jsonEncode(json));
+  void _put(Box<String> box, String id, Map<String, dynamic> json) {
+    final String raw;
+    try {
+      raw = jsonEncode(json);
+    } catch (e) {
+      debugPrint('Tiqo: no se pudo codificar $id: $e');
+      return;
+    }
+    box.put(id, raw).catchError((Object e) => debugPrint('Tiqo: no se pudo guardar $id: $e'));
+    SyncClock.put(box.name, id);
+  }
+
+  final Map<Object, Object> _queryCache = {};
+
+  @override
+  void notifyListeners() {
+    _queryCache.clear();
+    super.notifyListeners();
+  }
 
   Box<String> _box(String name) => switch (name) {
         'tasks' => _tasksBox,
@@ -233,17 +284,28 @@ class AppState extends ChangeNotifier {
   void _snap(String box, String id) {
     final b = _batch;
     if (b == null) return;
-    if (b.any((s) => s.box == box && s.id == id)) return;
+    if (!_batchKeys.add('$box|$id')) return;
     b.add(_Snap(box, id, _box(box).get(id)));
   }
 
   void _action(String label, void Function() change) {
     final outer = _batch != null;
-    if (!outer) _batch = [];
-    change();
     if (!outer) {
+      _batch = [];
+      _batchKeys.clear();
+    }
+    try {
+      change();
+    } finally {
+      if (!outer) _closeBatch(label);
+    }
+  }
+
+  void _closeBatch(String label) {
+    {
       final snaps = _batch!;
       _batch = null;
+      _batchKeys.clear();
       final now = DateTime.now();
       final last = _undo.isEmpty ? null : _undo.last;
       final merge = last != null &&
@@ -255,6 +317,7 @@ class AppState extends ChangeNotifier {
         _undo.add(_Undo(label, snaps));
         if (_undo.length > 100) _undo.removeAt(0);
       }
+      if (snaps.isNotEmpty) _redo.clear();
       notifyListeners();
     }
   }
@@ -263,19 +326,38 @@ class AppState extends ChangeNotifier {
 
   String? get undoLabel => _undo.isEmpty ? null : _undo.last.label;
 
-  bool undo() {
-    if (_undo.isEmpty) return false;
-    final u = _undo.removeLast();
+  String? get redoLabel => _redo.isEmpty ? null : _redo.last.label;
+  bool get canUndo => _undo.isNotEmpty;
+  bool get canRedo => _redo.isNotEmpty;
+
+  _Undo _apply(_Undo u) {
+    final back = <_Snap>[];
     for (final s in u.snaps.reversed) {
       final box = _box(s.box);
+      back.add(_Snap(s.box, s.id, box.get(s.id)));
       if (s.before == null) {
         box.delete(s.id);
+        SyncClock.del(box.name, s.id);
       } else {
         box.put(s.id, s.before!);
+        SyncClock.put(box.name, s.id);
       }
     }
     _readAll();
+    _lastAction = DateTime(2000);
     notifyListeners();
+    return _Undo(u.label, back.reversed.toList());
+  }
+
+  bool undo() {
+    if (_undo.isEmpty) return false;
+    _redo.add(_apply(_undo.removeLast()));
+    return true;
+  }
+
+  bool redo() {
+    if (_redo.isEmpty) return false;
+    _undo.add(_apply(_redo.removeLast()));
     return true;
   }
 
@@ -286,7 +368,8 @@ class AppState extends ChangeNotifier {
 
   void _drop(String box, String id) {
     _snap(box, id);
-    _box(box).delete(id);
+    _box(box).delete(id).catchError((Object e) => debugPrint('Tiqo: no se pudo borrar $id: $e'));
+    SyncClock.del(box, id);
   }
 
   void _saveTask(Task t) {
@@ -306,9 +389,14 @@ class AppState extends ChangeNotifier {
   }
 
   void _removeTask(String id) {
-    final t = tasks.remove(id);
-    if (t != null) _dropFiles(t);
+    tasks.remove(id);
     _drop('tasks', id);
+  }
+
+  Future<void> flushDisk() async {
+    for (final b in <Box>[_tasksBox, _listsBox, _habitsBox, _focusBox, _countdownBox, _filtersBox, _sourcesBox, _eventsBox, _filesBox, _settings]) {
+      if (b.isOpen) await b.flush();
+    }
   }
 
   T setting<T>(String key, T fallback) {
@@ -316,8 +404,11 @@ class AppState extends ChangeNotifier {
     return v is T ? v : fallback;
   }
 
+  void setSettingQuiet(String key, Object? value) => value == null ? _settings.delete(key) : _settings.put(key, value);
+
   void setSetting(String key, Object? value) {
     value == null ? _settings.delete(key) : _settings.put(key, value);
+    if (key == 'weekStart') Habit.weekStart = weekStart;
     notifyListeners();
   }
 
