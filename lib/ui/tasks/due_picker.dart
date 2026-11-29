@@ -1,3 +1,4 @@
+import '../pickers.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
@@ -16,8 +17,10 @@ class DueResult {
 }
 
 Future<DueResult?> pickDue(BuildContext context, {DateTime? due, bool hasTime = false, Recurrence? recurrence, int? duration}) {
-  return showDialog<DueResult>(
-    context: context,
+  return showSqDialog<DueResult>(
+    context,
+    width: 400,
+    scroll: true,
     builder: (_) => _DueDialog(due: due, hasTime: hasTime, recurrence: recurrence, duration: duration),
   );
 }
@@ -52,12 +55,8 @@ class _DueDialogState extends State<_DueDialog> {
   Widget build(BuildContext context) {
     final t = Tq.of(context);
     final nextMonday = addDays(_today, (8 - _today.weekday) % 7 == 0 ? 7 : (8 - _today.weekday) % 7);
-    return Dialog(
-      insetPadding: const EdgeInsets.all(16),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+    return Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.lg, Sp.lg, Sp.lg),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
               _QuickBtn(icon: Ic.sun, label: 'Hoy', on: _day == _today, onTap: () => _quick(_today)),
@@ -94,7 +93,7 @@ class _DueDialogState extends State<_DueDialog> {
               label: 'Hora',
               value: _time == null ? 'Ninguna' : _time!.format(context),
               onTap: () async {
-                final r = await showTimePicker(context: context, initialTime: _time ?? const TimeOfDay(hour: 9, minute: 0));
+                final r = await pickTimeSq(context: context, initialTime: _time ?? const TimeOfDay(hour: 9, minute: 0));
                 if (r != null) setState(() => _time = r);
               },
               onClear: _time == null ? null : () => setState(() => _time = null),
@@ -104,11 +103,9 @@ class _DueDialogState extends State<_DueDialog> {
               label: 'Duración',
               value: _duration == null ? 'Ninguna' : '$_duration min',
               onTap: () async {
-                final r = await showMenu<int>(
-                  context: context,
-                  position: const RelativeRect.fromLTRB(200, 400, 200, 0),
-                  items: [for (final m in [15, 30, 45, 60, 90, 120, 180]) PopupMenuItem(value: m, child: Text('$m min'))],
-                );
+                final r = await menuAt<int>(context, TapOrigin.last ?? const Offset(200, 400), [
+                  for (final m in [15, 30, 45, 60, 90, 120, 180]) MenuOpt(m, m < 60 ? '$m min' : (m % 60 == 0 ? '${m ~/ 60} h' : '${m ~/ 60} h ${m % 60} min')),
+                ]);
                 if (r != null) setState(() => _duration = r);
               },
               onClear: _duration == null ? null : () => setState(() => _duration = null),
@@ -123,15 +120,9 @@ class _DueDialogState extends State<_DueDialog> {
               },
               onClear: _rec == null ? null : () => setState(() => _rec = null),
             ),
-            const SizedBox(height: 10),
-            Row(children: [
-              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-              const Spacer(),
-              FilledButton(onPressed: () => Navigator.pop(context, _result()), child: const Text('Listo')),
-            ]),
+            const SizedBox(height: Sp.lg),
+            dialogActions(context, ok: 'Listo', onOk: () => Navigator.pop(context, _result())),
           ]),
-        ),
-      ),
     );
   }
 }
@@ -204,11 +195,7 @@ class RecPick {
 }
 
 Future<RecPick?> pickRecurrence(BuildContext context, Recurrence? current, DateTime day) {
-  return showModalBottomSheet<RecPick>(
-    context: context,
-    isScrollControlled: true,
-    builder: (_) => _RecSheet(current: current, day: day),
-  );
+  return showSqDialog<RecPick>(context, width: 440, scroll: true, builder: (_) => _RecSheet(current: current, day: day));
 }
 
 class _RecSheet extends StatefulWidget {
@@ -233,11 +220,10 @@ class _RecSheetState extends State<_RecSheet> {
       RepeatFreq.monthly: 'Mensual',
       RepeatFreq.yearly: 'Anual',
     };
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
+    return Padding(
+        padding: const EdgeInsets.all(Sp.xl),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Repetir', style: Theme.of(context).textTheme.titleLarge),
+          const Text('Repetir', style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
             Pill(label: 'No repetir', onTap: () => Navigator.pop(context, RecPick(null, null))),
@@ -252,16 +238,11 @@ class _RecSheetState extends State<_RecSheet> {
           if (_r.freq != RepeatFreq.weekdays) ...[
             const SizedBox(height: 16),
             Row(children: [
-              const Text('Cada'),
+              const Text('Cada', style: TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w500)),
               const SizedBox(width: 12),
-              IconButton.filledTonal(
-                  onPressed: _r.interval > 1 ? () => setState(() => _r = _r.copyWith(interval: _r.interval - 1)) : null,
-                  icon: const Icon(Ic.mRemove, size: 18)),
-              SizedBox(width: 36, child: Text('${_r.interval}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16))),
-              IconButton.filledTonal(
-                  onPressed: () => setState(() => _r = _r.copyWith(interval: _r.interval + 1)), icon: const Icon(Ic.mAdd, size: 18)),
+              _Stepper(value: _r.interval, min: 1, onChanged: (v) => setState(() => _r = _r.copyWith(interval: v))),
               const SizedBox(width: 12),
-              Text(switch (_r.freq) {
+              Text(style: const TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w500), switch (_r.freq) {
                 RepeatFreq.daily => _r.interval == 1 ? 'día' : 'días',
                 RepeatFreq.weekly => _r.interval == 1 ? 'semana' : 'semanas',
                 RepeatFreq.monthly => _r.interval == 1 ? 'mes' : 'meses',
@@ -316,38 +297,48 @@ class _RecSheetState extends State<_RecSheet> {
             }),
           ],
           const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Contar desde que se completa'),
-            subtitle: Text('La siguiente fecha sale del día en que la marcas', style: TextStyle(color: t.muted, fontSize: 12)),
-            value: _r.fromCompletion,
-            onChanged: (v) => setState(() => _r = _r.copyWith(fromCompletion: v)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: Sp.sm),
+            child: Row(children: [
+              const Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Contar desde que se completa', style: TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w500)),
+                  SizedBox(height: 2),
+                  Text('La siguiente fecha sale del día en que la marcas', style: TextStyle(color: C.faint, fontSize: Fs.xs)),
+                ]),
+              ),
+              const SizedBox(width: Sp.md),
+              Toggle(_r.fromCompletion, (v) => setState(() => _r = _r.copyWith(fromCompletion: v))),
+            ]),
           ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Termina'),
-            trailing: Text(
-              _r.until != null
-                  ? fmtDay(_r.until!, DateTime.now())
-                  : _r.count != null
-                      ? 'Tras ${_r.count} veces'
-                      : 'Nunca',
-              style: TextStyle(color: t.muted),
-            ),
+          Builder(builder: (rowCtx) => Hover(
+            r: R.sm,
+            padding: const EdgeInsets.symmetric(vertical: Sp.sm + 2),
+            builder: (h) => Row(children: [
+              const Expanded(child: Text('Termina', style: TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w500))),
+              Text(
+                _r.until != null
+                    ? fmtDay(_r.until!, DateTime.now())
+                    : _r.count != null
+                        ? 'Tras ${_r.count} veces'
+                        : 'Nunca',
+                style: TextStyle(fontSize: Fs.sm, color: h ? C.text : C.muted, fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(width: 4),
+              const Icon(Ic.chevronRight, size: 15, color: C.dim),
+            ]),
             onTap: () async {
-              final choice = await showMenu<String>(
-                context: context,
-                position: const RelativeRect.fromLTRB(300, 500, 20, 0),
-                items: const [
-                  PopupMenuItem(value: 'never', child: Text('Nunca')),
-                  PopupMenuItem(value: 'date', child: Text('En una fecha')),
-                  PopupMenuItem(value: 'count', child: Text('Tras un número de veces')),
-                ],
-              );
+              final box = rowCtx.findRenderObject() as RenderBox?;
+              final at = box == null ? Offset.zero : box.localToGlobal(box.size.bottomRight(Offset.zero));
+              final choice = await menuAt<String>(rowCtx, at, const [
+                MenuOpt('never', 'Nunca'),
+                MenuOpt('date', 'En una fecha', icon: Ic.calendar),
+                MenuOpt('count', 'Tras un número de veces'),
+              ]);
               if (!context.mounted) return;
               if (choice == 'never') setState(() => _r = _r.copyWith(clearUntil: true, clearCount: true));
               if (choice == 'date') {
-                final d = await showDatePicker(
+                final d = await pickDateSq(
                     context: context, firstDate: DateTime.now(), lastDate: DateTime(2100), initialDate: addDays(DateTime.now(), 30));
                 if (d != null) setState(() => _r = _r.copyWith(until: d, clearCount: true));
               }
@@ -355,23 +346,51 @@ class _RecSheetState extends State<_RecSheet> {
                 setState(() => _r = _r.copyWith(count: 10, clearUntil: true));
               }
             },
-          ),
+          )),
           if (_r.count != null)
-            Slider(
-              value: _r.count!.toDouble().clamp(2, 100),
-              min: 2,
-              max: 100,
-              divisions: 98,
-              label: '${_r.count}',
-              onChanged: (v) => setState(() => _r = _r.copyWith(count: v.round())),
+            Padding(
+              padding: const EdgeInsets.only(bottom: Sp.sm),
+              child: Row(children: [
+                const Expanded(child: Text('Veces', style: TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w500))),
+                _Stepper(value: _r.count!, min: 2, max: 365, onChanged: (v) => setState(() => _r = _r.copyWith(count: v))),
+              ]),
             ),
-          const SizedBox(height: 8),
+          const SizedBox(height: Sp.md),
           SizedBox(
             width: double.infinity,
-            child: FilledButton(onPressed: () => Navigator.pop(context, RecPick(_r.freq, _r)), child: Text(describeRecurrence(_r))),
+            child: Btn(describeRecurrence(_r), pill: true, primary: true, onTap: () => Navigator.pop(context, RecPick(_r.freq, _r))),
           ),
         ]),
-      ),
     );
   }
+}
+
+class _Stepper extends StatelessWidget {
+  const _Stepper({required this.value, required this.onChanged, this.min = 1, this.max = 99});
+  final int value;
+  final int min;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  Widget _b(IconData i, bool on, int d) => Pressable(
+        onTap: on ? () => onChanged(value + d) : null,
+        onLongPress: on ? () => onChanged((value + d * 10).clamp(min, max)) : null,
+        child: SizedBox(width: 38, height: 36, child: Icon(i, size: 16, color: on ? C.text2 : C.ghost)),
+      );
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 36,
+        decoration: BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(18)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          _b(Ic.mRemove, value > min, -1),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 28),
+            child: Text('$value',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: Fs.md, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+          ),
+          _b(Ic.mAdd, value < max, 1),
+        ]),
+      );
 }
