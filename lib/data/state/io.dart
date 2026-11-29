@@ -1,6 +1,6 @@
 part of '../app_state.dart';
 
-bool _secret(String k) => k.startsWith('aiKey:') || k == 'aiAccounts' || k == 'pinHash' || k == 'pinSalt';
+bool _secret(String k) => k.startsWith('aiKey:') || k.startsWith('sync') || k == 'aiAccounts' || k == 'pinHash' || k == 'pinSalt';
 bool _volatile(String k) => k == 'focusState' || k == 'firedReminders' || k.startsWith('snooze:');
 
 extension ImportExport on AppState {
@@ -34,10 +34,14 @@ extension ImportExport on AppState {
     var n = 0;
     _action('Importar', () {
       void each(String key, Map<String, dynamic> Function(Map) norm) {
-        for (final e in (j[key] as List? ?? const [])) {
-          final m = norm(e as Map);
-          _store(key, m['id'] as String, m);
-          n++;
+        for (final e in (j[key] is List ? j[key] as List : const [])) {
+          try {
+            final m = norm(e as Map);
+            final id = m['id'];
+            if (id is! String || id.isEmpty) continue;
+            _store(key, id, m);
+            n++;
+          } catch (_) {}
         }
       }
 
@@ -65,6 +69,7 @@ extension ImportExport on AppState {
         if (e.key != 'seeded' && !_secret('${e.key}') && !_volatile('${e.key}')) _settings.put(e.key, e.value);
       }
     }
+    Habit.weekStart = weekStart;
     final vault = j['vault'];
     if (vault is Map && Vault.instance.ready) n += Vault.instance.importMap(vault);
     _changed();
