@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -12,10 +13,12 @@ import '../../data/vault.dart';
 import '../../logic/assistant.dart';
 import '../../logic/net/net.dart';
 import '../common.dart';
+import '../notes/md_blocks.dart';
 import '../kit.dart';
-import '../../app/native/win_native.dart' show openExternal;
+import '../../app/native/win_native.dart' show openExternal, connectClaudeDesktop;
 import '../notes/notes_view.dart' show mdStyle;
 import 'ai_cover.dart';
+import 'web_chat.dart';
 
 class AiView extends StatefulWidget {
   const AiView({super.key, this.onMenu, this.compact = false});
@@ -41,10 +44,16 @@ class _AiViewState extends State<AiView> {
   bool _busy = false;
   bool _config = false;
 
+  final _live = ValueNotifier<String>('');
+  NetCancel? _cancel;
+
   @override
   void initState() {
     super.initState();
     AiView.pending.addListener(_takePending);
+    _focus.addListener(() {
+      if (_focus.hasFocus) Future.delayed(Mo.slow, _down);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _takePending());
   }
 
@@ -58,6 +67,8 @@ class _AiViewState extends State<AiView> {
   @override
   void dispose() {
     AiView.pending.removeListener(_takePending);
+    _cancel?.cancel();
+    _live.dispose();
     _input.dispose();
     _scroll.dispose();
     _focus.dispose();
@@ -73,12 +84,32 @@ class _AiViewState extends State<AiView> {
     setState(() => _busy = true);
     v.saveChat();
     _down();
-    final (reply, done) = await askAssistant(v.chat);
-    v.chat.add(ChatMsg('assistant', [if (reply.isNotEmpty) reply, for (final d in done) '> ✓ $d'].join('\n\n')));
+    _live.value = '';
+    final cancel = _cancel = NetCancel();
+    var lastLen = 0;
+    final (reply, done) = await askAssistant(v.chat, cancel: cancel, onDelta: (t) {
+      if (!mounted) return;
+      _live.value = t;
+      if (t.length - lastLen > 80) {
+        lastLen = t.length;
+        _down(animate: false);
+      }
+    });
+    _cancel = null;
+    final cut = cancel.cancelled;
+    final out = [
+      if (reply.isNotEmpty && reply != 'Cancelado') reply,
+      for (final d in done) '> ✓ $d',
+      if (cut && reply.isNotEmpty && reply != 'Cancelado') '_(respuesta cortada)_',
+    ].join('\n\n');
+    if (out.isNotEmpty) v.chat.add(ChatMsg('assistant', out));
     v.saveChat();
+    _live.value = '';
     if (mounted) setState(() => _busy = false);
     _down();
   }
+
+  void _stop() => _cancel?.cancel();
 
   Future<void> _accountMenu(BuildContext context) async {
     final s = AppState.instance;
@@ -89,27 +120,11 @@ class _AiViewState extends State<AiView> {
     }
     final box = context.findRenderObject() as RenderBox?;
     final at = box == null ? Offset.zero : box.localToGlobal(Offset(Sp.lg, box.size.height - 40));
-    final size = MediaQuery.sizeOf(context);
     final active = activeAiAccount(s);
-    final r = await showMenu<int>(
-      context: context,
-      position: RelativeRect.fromLTRB(at.dx, at.dy - 8, size.width - at.dx, size.height - at.dy),
-      items: [
-        for (var i = 0; i < list.length; i++)
-          PopupMenuItem(
-            value: i,
-            height: 38,
-            child: Row(children: [
-              Icon(list[i].name == active ? Ic.check : Ic.sparkle, size: 14, color: list[i].name == active ? C.text : C.faint),
-              const SizedBox(width: 10),
-              Expanded(child: Text(list[i].name, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500))),
-              Text(providerById(list[i].provider).name, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
-            ]),
-          ),
-        const PopupMenuDivider(height: 8),
-        const PopupMenuItem(value: -1, height: 38, child: Text('Configurar…', style: TextStyle(fontSize: Fs.sm))),
-      ],
-    );
+    final r = await menuAt<int>(context, at, [
+      for (var i = 0; i < list.length; i++) MenuOpt(i, '${list[i].name} · ${providerById(list[i].provider).name}', icon: Ic.sparkle, selected: list[i].name == active),
+      const MenuOpt(-1, 'Configurar…', icon: Ic.settings, divider: true),
+    ], title: 'Cuenta de IA');
     if (r == null) return;
     if (r < 0) {
       setState(() => _config = true);
@@ -118,8 +133,11 @@ class _AiViewState extends State<AiView> {
     }
   }
 
-  void _down() => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: Mo.slow, curve: Mo.ease);
+  void _down({bool animate = true}) => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scroll.hasClients) return;
+        final end = _scroll.position.maxScrollExtent;
+        if (!animate && end - _scroll.position.pixels > 320) return;
+        animate ? _scroll.animateTo(end, duration: Mo.slow, curve: Mo.ease) : _scroll.jumpTo(end);
       });
 
   @override
@@ -127,6 +145,14 @@ class _AiViewState extends State<AiView> {
     final v = context.watch<Vault>();
     final s = context.watch<AppState>();
     final p = providerById(s.setting('aiProvider', 'anthropic'));
+    final web = webChatSupported ? webChatById(s.setting<String>('aiWebChat', '')) : null;
+    final modes = SegTabs<String>(
+      dense: !touchUI(context),
+      items: [('', 'Tiqo', null), for (final w in webChats) (w.id, w.name, null)],
+      value: web?.id ?? '',
+      onChanged: (v) => s.setSetting('aiWebChat', v),
+    );
+    final touch = touchUI(context);
     final composer = Container(
       padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.xs, Sp.sm, Sp.sm),
       decoration: sqBox(
@@ -143,6 +169,9 @@ class _AiViewState extends State<AiView> {
             focusNode: _focus,
             minLines: v.chat.isEmpty && !widget.compact ? 2 : 1,
             maxLines: 6,
+            keyboardType: TextInputType.multiline,
+            textCapitalization: TextCapitalization.sentences,
+            scrollPadding: const EdgeInsets.only(bottom: 120),
             style: const TextStyle(color: C.text, fontSize: Fs.md, fontWeight: FontWeight.w500, height: 1.45),
             cursorColor: C.text,
             decoration: const InputDecoration(
@@ -165,7 +194,7 @@ class _AiViewState extends State<AiView> {
               r: R.sm,
               padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
               builder: (h) => SizedBox(
-                height: 28,
+                height: touch ? 40 : 28,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Flexible(
                     child: Text('${activeAiAccount(s) ?? p.name} · ${s.setting<String>('aiModel:${p.id}', p.model)}',
@@ -179,15 +208,19 @@ class _AiViewState extends State<AiView> {
             ),
           ),
           Tooltip(
-            message: 'Enviar · Mayús + Intro: salto de línea',
+            message: _busy ? 'Parar la respuesta' : 'Enviar · Mayús + Intro: salto de línea',
             child: Hover(
-              onTap: _busy ? null : _send,
+              onTap: _busy ? _stop : _send,
               r: 999,
               color: _busy ? C.s7 : C.primary,
               hoverColor: const Color(0x14000000),
               builder: (h) => SizedBox.square(
-                dimension: 32,
-                child: Center(child: Icon(Icons.arrow_upward_rounded, size: 18, color: _busy ? C.faint : C.onPrimary)),
+                dimension: touch ? 40 : 32,
+                child: Center(
+                  child: _busy
+                      ? Icon(Icons.stop_rounded, size: 18, color: h ? C.text : C.text2)
+                      : const Icon(Icons.arrow_upward_rounded, size: 18, color: C.onPrimary),
+                ),
               ),
             ),
           ),
@@ -227,13 +260,18 @@ class _AiViewState extends State<AiView> {
                   itemBuilder: (_, i) {
                     Widget wrap(Widget child) => Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: child));
                     if (i == v.chat.length) {
-                      return wrap(const Padding(
-                        padding: EdgeInsets.symmetric(vertical: Sp.md),
-                        child: Row(children: [
-                          BlockLoader(color: C.faint),
-                          SizedBox(width: Sp.sm + 2),
-                          Text('Pensando…', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
-                        ]),
+                      return wrap(ValueListenableBuilder<String>(
+                        valueListenable: _live,
+                        builder: (_, live, _) => live.isEmpty
+                            ? const Padding(
+                                padding: EdgeInsets.symmetric(vertical: Sp.md),
+                                child: Row(children: [
+                                  BlockLoader(color: C.faint),
+                                  SizedBox(width: Sp.sm + 2),
+                                  Text('Pensando…', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
+                                ]),
+                              )
+                            : Align(alignment: Alignment.centerLeft, child: _Answer(text: live, onConfig: () {}, live: true)),
                       ));
                     }
                     final m = v.chat[i];
@@ -286,8 +324,11 @@ class _AiViewState extends State<AiView> {
             IconBtn(_config ? Ic.x : Ic.slidersHorizontal, tip: _config ? 'Volver al chat' : 'Configurar', size: 30, iconSize: 16, onTap: () => setState(() => _config = !_config)),
           ]),
         ),
+        if (webChatSupported) Padding(padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), child: modes),
         Expanded(
-          child: _config
+          child: web != null && !_config
+              ? WebChat(service: web, compact: true)
+              : _config
               ? const Padding(padding: EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), child: _Config())
               : LayoutBuilder(
                   builder: (context, box) => Stack(children: [
@@ -315,9 +356,9 @@ class _AiViewState extends State<AiView> {
         left: 0,
         right: 0,
         height: min(box.maxHeight * .64, 600),
-        child: IgnorePointer(
-          child: AnimatedOpacity(opacity: v.chat.isEmpty ? 1 : 0, duration: Mo.slow, child: const AiCover()),
-        ),
+        child: Padding(padding: EdgeInsets.only(top: box.maxWidth < 600 ? 120 : 0), child: IgnorePointer(
+          child: AnimatedOpacity(opacity: v.chat.isEmpty && web == null ? 1 : 0, duration: Mo.slow, child: const AiCover()),
+        )),
       ),
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHead(
@@ -325,11 +366,23 @@ class _AiViewState extends State<AiView> {
         sub: null,
         onMenu: widget.onMenu,
         actions: [
-          if (v.chat.isNotEmpty) IconBtn(Ic.trash2, tip: 'Vaciar chat', onTap: v.clearChat),
+          if (webChatSupported && box.maxWidth >= 720) ...[SizedBox(width: 340, child: modes), const SizedBox(width: Sp.sm)],
+          if (v.chat.isNotEmpty && web == null) IconBtn(Ic.trash2, tip: 'Vaciar chat', onTap: v.clearChat),
           const SizedBox(width: 4),
-          Btn('Configurar', icon: Ic.slidersHorizontal, onTap: () => setState(() => _config = !_config)),
+          if (web == null) Btn('Configurar', icon: Ic.slidersHorizontal, onTap: () => setState(() => _config = !_config)),
         ],
       ),
+      if (webChatSupported && box.maxWidth < 720) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, Sp.md), child: modes),
+      if (web != null)
+        Expanded(child: WebChat(service: web))
+      else
+      if (box.maxWidth < 720 && web == null)
+        Expanded(
+          child: _config
+              ? const Padding(padding: EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), child: _Config())
+              : chat,
+        )
+      else
       Expanded(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(child: chat),
@@ -364,6 +417,26 @@ class _ConfigState extends State<_Config> {
   String? _status;
   List<String> _models = const [];
 
+  final _key = TextEditingController(), _model = TextEditingController(), _base = TextEditingController();
+
+  void _syncCtrls(AppState s, AiProvider p) {
+    void set(TextEditingController c, String v) {
+      if (c.text != v) c.value = TextEditingValue(text: v, selection: TextSelection.collapsed(offset: v.length));
+    }
+
+    set(_key, s.setting<String>('aiKey:${p.id}', ''));
+    set(_base, s.setting<String>('aiBase:${p.id}', p.base));
+    set(_model, s.setting<String>('aiModel:${p.id}', p.model));
+  }
+
+  @override
+  void dispose() {
+    _key.dispose();
+    _model.dispose();
+    _base.dispose();
+    super.dispose();
+  }
+
   void _pick(AppState s, String id) {
     s.setSetting('aiProvider', id);
     setState(() {
@@ -393,6 +466,8 @@ class _ConfigState extends State<_Config> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final p = providerById(s.setting('aiProvider', 'anthropic'));
+    _syncCtrls(s, p);
+    final desktop = netSupported && !kIsWeb && (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.linux);
     Widget label(String t) => Padding(
           padding: const EdgeInsets.fromLTRB(2, Sp.lg + 2, 0, Sp.sm),
           child: Text(t, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
@@ -449,8 +524,8 @@ class _ConfigState extends State<_Config> {
               child: Text(
                 p.local
                     ? '${p.name} corre en tu ordenador: nada sale de él. Instálalo, descarga un modelo y pulsa «Probar».'
-                    : 'Tiqo no entra en tu cuenta de Claude.ai o ChatGPT (no lo permiten a otras apps y podrían bloquearla). '
-                        'Usa una clave de API de ${p.name}: pagas lo que uses y se guarda solo en este equipo.',
+                    : 'Con tu suscripción de Claude, ChatGPT o Gemini: elígelo arriba y se abre su web oficial dentro de Tiqo. '
+                        'En «Tiqo», el asistente usa una clave de API de ${p.name} (pagas lo que uses, se guarda solo en este equipo) y puede tocar tus tareas y notas.',
                 style: const TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.45),
               ),
             ),
@@ -460,7 +535,7 @@ class _ConfigState extends State<_Config> {
           label('Clave de API'),
           Field(
             key: ValueKey('k${p.id}'),
-            controller: TextEditingController(text: s.setting<String>('aiKey:${p.id}', '')),
+            controller: _key,
             hint: 'Se guarda solo en este equipo',
             icon: Ic.lock,
             obscure: true,
@@ -495,7 +570,7 @@ class _ConfigState extends State<_Config> {
         ],
         Field(
           key: ValueKey('m${p.id}'),
-          controller: TextEditingController(text: s.setting<String>('aiModel:${p.id}', p.model)),
+          controller: _model,
           mono: true,
           icon: Ic.sparkle,
           onChanged: (t) => s.setSetting('aiModel:${p.id}', t.trim()),
@@ -503,13 +578,44 @@ class _ConfigState extends State<_Config> {
         label('Dirección'),
         Field(
           key: ValueKey('b${p.id}'),
-          controller: TextEditingController(text: s.setting<String>('aiBase:${p.id}', p.base)),
+          controller: _base,
           mono: true,
           icon: Ic.link,
           onChanged: (t) => s.setSetting('aiBase:${p.id}', t.trim()),
         ),
         const SizedBox(height: Sp.sm),
         const Text('El asistente puede crear y completar tareas, leer y crear notas y ver tus estudios.', style: TextStyle(color: C.faint, fontSize: Fs.xs, height: 1.45)),
+        if (desktop) ...[
+        label('¿Tienes Claude Pro, Max o Team?'),
+        Container(
+          padding: const EdgeInsets.all(Sp.md),
+          decoration: sqBox(color: C.s4, r: R.md, border: C.lineSoft),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text(
+              'Usa tu suscripción desde la app oficial de Claude: Tiqo se conecta a Claude Desktop y Claude podrá ver, crear y completar tus tareas y notas. Sin claves y sin riesgo para tu cuenta.',
+              style: TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.45),
+            ),
+            const SizedBox(height: Sp.md),
+            Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
+              Btn('Conectar Claude Desktop', icon: Ic.link, primary: true, dense: true, onTap: !netSupported
+                  ? null
+                  : () async {
+                      if (!McpHost.running) {
+                        _mcpError = await startMcp();
+                        s.setSetting('mcpOn', _mcpError == null);
+                      }
+                      final err = _mcpError ?? await connectClaudeDesktop(McpHost.port);
+                      if (!context.mounted) return;
+                      setState(() {});
+                      toast(context, err ?? 'Listo: cierra y vuelve a abrir Claude Desktop');
+                    }),
+              Btn('Copiar para Claude Code', icon: Ic.copy, dense: true, onTap: () {
+                Clipboard.setData(ClipboardData(text: 'claude mcp add --transport http tiqo http://127.0.0.1:${McpHost.running ? McpHost.port : s.setting('mcpPort', 7341)}/mcp'));
+                toast(context, 'Comando copiado: pégalo en la terminal');
+              }),
+            ]),
+          ]),
+        ),
         label('Servidor MCP'),
         Text(
           netSupported
@@ -562,20 +668,23 @@ class _ConfigState extends State<_Config> {
             ]),
           ),
         ],
+        ],
       ]),
     );
   }
 }
 
 class _Answer extends StatelessWidget {
-  const _Answer({required this.text, required this.onConfig});
+  const _Answer({required this.text, required this.onConfig, this.live = false});
   final String text;
   final VoidCallback onConfig;
 
+  final bool live;
+
   @override
   Widget build(BuildContext context) {
-    final noKey = text.startsWith('Añade tu clave');
-    final error = noKey || text.startsWith('Error ') || text.startsWith('Respuesta rara');
+    final noKey = !live && text.startsWith('Añade tu clave');
+    final error = !live && (noKey || text.startsWith('Error') || text.startsWith('Respuesta rara'));
     return Padding(
       padding: const EdgeInsets.only(top: Sp.md, bottom: Sp.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -586,7 +695,7 @@ class _Answer extends StatelessWidget {
         ]),
         const SizedBox(height: Sp.sm),
         if (!error)
-          MarkdownBody(data: text, selectable: true, styleSheet: mdStyle(context))
+          MarkdownBody(data: live ? text : prepRich(text), selectable: !live, builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder()}, inlineSyntaxes: [InlineMathSyntax()], styleSheet: mdStyle(context))
         else
           Container(
             padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.md),
