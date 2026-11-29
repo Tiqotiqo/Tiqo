@@ -1,3 +1,6 @@
+import '../pickers.dart';
+import '../../mobile/m_kit.dart';
+import '../../app/dock.dart' show dockTabs;
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -16,15 +19,21 @@ import '../../logic/reminders.dart';
 import '../../app/nav.dart';
 import '../../app/sidebar.dart' show destIcons;
 import '../../data/vault.dart';
+import '../../app/native/drag_zone.dart' show NativeWindow;
+import '../../app/native/win_native.dart' show isWindowsDesktop;
+import '../../logic/backups.dart';
+import '../../logic/system_notifications.dart';
 import '../../app/desk/host.dart' show DeskIslandHost;
 import '../ai/ai_cover.dart';
 import '../home/home_view.dart' show shrinkImage;
 import '../calendar/calendars_dialog.dart';
 import '../common.dart';
+import '../shortcuts_help.dart';
 import '../kit.dart';
 import '../lock.dart';
 import '../tasks/task_extras.dart' show pickReminder;
 import 'managers.dart';
+import 'sync_panel.dart';
 
 class _Sec {
   const _Sec(this.id, this.name, this.icon, this.sub);
@@ -62,7 +71,7 @@ class _It {
 }
 
 class SettingsView extends StatefulWidget {
-  const SettingsView({super.key, this.onMenu, this.initial = 'apariencia'});
+  const SettingsView({super.key, this.onMenu, this.initial = ''});
 
   static String? debugSec;
   final VoidCallback? onMenu;
@@ -73,9 +82,24 @@ class SettingsView extends StatefulWidget {
 }
 
 class _SettingsViewState extends State<SettingsView> {
-  late String _sec = SettingsView.debugSec ?? widget.initial;
+  static String? _keepSec;
+  static double _keepOffset = 0;
+
+  late String _sec = SettingsView.debugSec ?? (widget.initial.isNotEmpty ? widget.initial : (_keepSec ?? 'apariencia'));
   final _q = TextEditingController();
-  final _scroll = ScrollController();
+  late final ScrollController _scroll = ScrollController(initialScrollOffset: _sameSec ? _keepOffset : 0)
+    ..addListener(() {
+      if (_scroll.hasClients && _scroll.positions.length == 1) _keepOffset = _scroll.offset;
+    });
+
+  late final bool _sameSec;
+
+  @override
+  void initState() {
+    super.initState();
+    _sameSec = _keepSec == _sec;
+    _keepSec = _sec;
+  }
 
   @override
   void dispose() {
@@ -84,11 +108,162 @@ class _SettingsViewState extends State<SettingsView> {
     super.dispose();
   }
 
+  late bool _mHome = SettingsView.debugSec == null && widget.initial.isEmpty;
+
+  static const _pcSecs = {'fondo', 'barra', 'atajos'};
+  static const _pcOnly = {'Copia automática cada día', 'Última copia', 'Esquinas', 'Animar iconos', 'Isla de escritorio', 'Tarjetas', 'Contadores en la barra', 'Resumen en Hoy', 'Caja para apuntar en el Inicio', 'Abrir al encender el ordenador', 'Seguir en segundo plano al cerrar', 'Avisos de Windows'};
+
+  _It _dockItem(AppState s) {
+    final tabs = dockTabs(s);
+    final choices = [Dest.today, Dest.calendar, Dest.habits, Dest.notes, Dest.focus, Dest.upcoming, Dest.tasks, Dest.countdowns, Dest.matrix, Dest.stats, Dest.study, Dest.files, Dest.canvas, Dest.board, Dest.ai].where(destOn).toList();
+    return _It('apariencia', 'Barra de abajo', sub: 'Las 4 secciones a un toque. El resto está en el menú ⋯.', block: true, control: Wrap(spacing: 6, runSpacing: 6, children: [
+      for (final d in choices)
+        Pill(
+          label: destShort(d),
+          selected: tabs.contains(d),
+          onTap: () {
+            final next = [...tabs];
+            if (next.contains(d)) {
+              if (next.length <= 1) return;
+              next.remove(d);
+            } else {
+              if (next.length >= 4) next.removeLast();
+              next.add(d);
+            }
+            s.setSetting('mobileTabs4', next.map((x) => x.name).join(','));
+          },
+        ),
+    ]));
+  }
+
+  Widget _mobile(BuildContext context, List<_It> items, List<_It> shown, bool searching, _Sec sec) {
+    final secs = [for (final x in _secs) if (!onPhone || !_pcSecs.contains(x.id)) if (items.any((i) => i.sec == x.id)) x];
+    final home = _mHome && !searching;
+    final head = Padding(
+      padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, 0),
+      child: Row(children: [
+        if (_mHome && !searching)
+          MenuDots(onTap: widget.onMenu)
+        else
+          MRound(Ic.chevronLeft, tip: 'Atrás', onTap: () => setState(() {
+                _mHome = true;
+                _q.clear();
+              })),
+        const Spacer(),
+      ]),
+    );
+    final search = Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(22)),
+      child: Row(children: [
+        const Icon(Ic.search, size: 19, color: C.faint),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextField(
+            controller: _q,
+            onChanged: (_) => setState(() {}),
+            style: const TextStyle(fontSize: 15.5, color: C.text),
+            decoration: const InputDecoration(isCollapsed: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, hintText: 'Buscar ajustes', hintStyle: TextStyle(fontSize: 15.5, color: C.faint)),
+          ),
+        ),
+      ]),
+    );
+    final pad = MediaQuery.paddingOf(context);
+    final body = <Widget>[];
+    if (home) {
+      body.addAll([
+        const MTitle('Ajustes'),
+        const SizedBox(height: Sp.lg),
+        search,
+        const SizedBox(height: Sp.lg),
+        for (final (i, x) in secs.indexed) ...[
+          if (i > 0) const SizedBox(height: 10),
+          MBubble(icon: x.icon, color: mIcon, title: x.name, onTap: () {
+            _go(x.id);
+            setState(() => _mHome = false);
+          }),
+        ],
+      ]);
+    } else {
+      body.addAll([
+        MTitle(searching ? 'Resultados' : sec.name, sub: searching ? '${shown.length} con «${_q.text.trim()}»' : sec.sub),
+        if (searching) ...[const SizedBox(height: Sp.lg), search],
+        const SizedBox(height: Sp.sm),
+        ..._mGroups(shown, searching),
+        if (shown.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: Sp.x3),
+            child: EmptyState(icon: Ic.search, title: 'Nada por aquí', subtitle: 'Prueba con otra palabra: «PIN», «semana», «aviso»…'),
+          ),
+      ]);
+    }
+    return ColoredBox(
+      color: M.bg,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        head,
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 260),
+            switchInCurve: const Cubic(0.23, 1, 0.32, 1),
+            transitionBuilder: (child, a) => FadeTransition(
+              opacity: a,
+              child: SlideTransition(position: Tween(begin: Offset(home ? -.04 : .04, 0), end: Offset.zero).animate(a), child: child),
+            ),
+            child: ListView(
+              key: ValueKey(home ? '_home' : _sec),
+              controller: home ? null : _scroll,
+              padding: EdgeInsets.fromLTRB(M.side, Sp.lg, M.side, pad.bottom + Sp.xl),
+              children: body,
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  List<Widget> _mGroups(List<_It> shown, bool searching) {
+    final out = <Widget>[];
+    var cur = <Widget>[];
+    String? label;
+    void flush() {
+      if (cur.isEmpty) return;
+      out.add(label != null ? MLabel(label) : const SizedBox(height: Sp.md));
+      final rows = <Widget>[];
+      for (var i = 0; i < cur.length; i++) {
+        if (i > 0) rows.add(const Padding(padding: EdgeInsets.only(left: Sp.lg), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))));
+        rows.add(Padding(padding: const EdgeInsets.symmetric(horizontal: Sp.lg), child: cur[i]));
+      }
+      out.add(ClipRRect(borderRadius: BorderRadius.circular(M.radius), child: ColoredBox(color: M.card, child: Column(children: rows))));
+      cur = [];
+    }
+
+    String? lastSec;
+    for (final it in shown) {
+      final head = searching ? (it.sec != lastSec ? _secs.firstWhere((x) => x.id == it.sec, orElse: () => _secs.first).name : null) : it.group;
+      lastSec = it.sec;
+      if (head != null) {
+        flush();
+        if (head.length > 40) {
+          label = null;
+          out.add(Padding(padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.lg, Sp.xs, 0), child: Text(head, style: const TextStyle(fontSize: 13.5, color: C.faint, height: 1.4))));
+        } else {
+          label = head;
+        }
+      }
+      cur.add(_Row(it));
+    }
+    flush();
+    return out;
+  }
+
   void _go(String id) {
     setState(() {
       _sec = id;
+      _keepSec = id;
       _q.clear();
     });
+    _keepOffset = 0;
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
@@ -105,6 +280,10 @@ class _SettingsViewState extends State<SettingsView> {
     final s = context.watch<AppState>();
     final w = context.watch<Wallpaper>();
     final items = _items(context, s, w);
+    if (onPhone) {
+      items.removeWhere((i) => _pcSecs.contains(i.sec) || _pcOnly.contains(i.title));
+      items.insert(0, _dockItem(s));
+    }
     final q = _fold(_q.text.trim());
     final searching = q.isNotEmpty;
     final shown = searching
@@ -114,6 +293,7 @@ class _SettingsViewState extends State<SettingsView> {
 
     return LayoutBuilder(builder: (context, c) {
       final two = c.maxWidth >= 760;
+      if (!two) return _mobile(context, items, shown, searching, sec);
       final page = _Page(
         scroll: _scroll,
         title: searching ? 'Resultados' : sec.name,
@@ -143,7 +323,7 @@ class _SettingsViewState extends State<SettingsView> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.xs, Sp.sm, Sp.md + 2),
                 child: Row(children: [
-                  if (widget.onMenu != null) ...[IconBtn(Ic.menu, onTap: widget.onMenu), const SizedBox(width: 4)],
+                  if (widget.onMenu != null) ...[MenuDots(onTap: widget.onMenu), const SizedBox(width: 4)],
                   const Text('Ajustes', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
                 ]),
               ),
@@ -223,8 +403,8 @@ class _SettingsViewState extends State<SettingsView> {
         _It('apariencia', 'Isla de escritorio', sub: 'Una barra fina arriba de la pantalla con el Focus y la siguiente tarea, aunque Tiqo esté detrás.',
             control: _Switch(s.setting('deskIsland', false), (v) => s.setSetting('deskIsland', v))),
 
-      for (final (i, e) in optionalDests.entries.indexed)
-        _It('secciones', destIcons[e.key]?.$2 ?? e.key.name,
+      for (final (i, e) in optionalDests.entries.where((e) => !onPhone || e.key != Dest.home).indexed)
+        _It('secciones', onPhone ? destShort(e.key) : (destIcons[e.key]?.$2 ?? e.key.name),
             sub: e.value,
             group: i == 0 ? 'Apaga lo que no uses: se quita de la barra, el buscador, el Inicio y el móvil. Tus datos no se borran.' : null,
             control: _Switch(destOn(e.key), (v) => setDestOn(e.key, v))),
@@ -361,6 +541,23 @@ class _SettingsViewState extends State<SettingsView> {
           ),
       ])),
 
+      if (SystemNotifications.supported)
+        _It('avisos', 'Avisos del sistema', group: 'En este móvil', sub: 'Llegan aunque Tiqo esté cerrado. Si no llegan, mira que Tiqo pueda notificar y no tenga la batería restringida (en Xiaomi, también «Inicio automático»).',
+            control: _Switch(s.setting('systemNotify', true), (v) {
+              s.setSetting('systemNotify', v);
+              SystemNotifications.schedule();
+            })),
+      if (isWindowsDesktop) ...[
+        _It('avisos', 'Avisos de Windows', group: 'En este ordenador', sub: 'Si Tiqo está detrás, minimizado o en la bandeja, el aviso sale también en Windows.',
+            control: _Switch(s.setting('systemNotify', true), (v) => s.setSetting('systemNotify', v))),
+        _It('avisos', 'Seguir en segundo plano al cerrar', sub: 'La ✕ deja Tiqo en la bandeja y los avisos siguen saltando. Para salir: clic derecho en su icono › Salir.',
+            control: _Switch(s.setting('keepTray', true), (v) {
+              s.setSetting('keepTray', v);
+              NativeWindow.keepInTray(v);
+            })),
+        _It('avisos', 'Abrir al encender el ordenador', sub: 'Arranca escondido en la bandeja, listo para avisarte.',
+            control: _Autostart()),
+      ],
       _It('avisos', 'Recordatorio por defecto', sub: 'En las tareas con hora. Puedes elegir varios.', control: Row(mainAxisSize: MainAxisSize.min, children: [
         Btn(s.defaultReminders.isEmpty ? 'Ninguno' : s.defaultReminders.map((m) => describeReminder(m)).join(', '), dense: true, onTap: () async {
           final m = await pickReminder(context, allDay: false);
@@ -373,14 +570,14 @@ class _SettingsViewState extends State<SettingsView> {
       ])),
       _It('avisos', 'Hora de aviso de tareas sin hora', sub: 'Para las tareas de todo el día.', control: Btn(_hm(s.setting('allDayReminder', 9 * 60)), dense: true, onTap: () async {
         final v = s.setting('allDayReminder', 9 * 60);
-        final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: v ~/ 60, minute: v % 60));
+        final t = await pickTimeSq(context: context, initialTime: TimeOfDay(hour: v ~/ 60, minute: v % 60));
         if (t != null) s.setSetting('allDayReminder', t.hour * 60 + t.minute);
       })),
       _It('avisos', 'Resumen diario', sub: 'Un aviso con lo que tienes para hoy.', control: Row(mainAxisSize: MainAxisSize.min, children: [
         if (s.setting('dailyDigest', -1) >= 0) ...[
           Btn(_hm(s.setting('dailyDigest', -1)), dense: true, onTap: () async {
             final v = s.setting('dailyDigest', 8 * 60);
-            final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: v ~/ 60, minute: v % 60));
+            final t = await pickTimeSq(context: context, initialTime: TimeOfDay(hour: v ~/ 60, minute: v % 60));
             if (t != null) s.setSetting('dailyDigest', t.hour * 60 + t.minute);
           }),
           const SizedBox(width: Sp.sm),
@@ -395,6 +592,8 @@ class _SettingsViewState extends State<SettingsView> {
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TemplatesManager()))),
       _It('organizar', 'Calendarios externos', sub: '${s.sources.length} conectados · Google, Outlook, iCloud por .ics', control: const _Chevron(), onTap: () => showCalendars(context)),
 
+      _It('apariencia', 'Abrir donde lo dejé', group: 'Al abrir', sub: 'Las pestañas y la sección de la última vez. La ventana recuerda su tamaño y su sitio.',
+          control: _Switch(s.setting('restoreNav', true), (v) => s.setSetting('restoreNav', v))),
       _It('seguridad', 'Bloquear con PIN', sub: 'Al abrir y tras un rato fuera.', control: _Switch(AppLock.instance.enabled, (v) async {
         if (!v) {
           AppLock.instance.setPin(null);
@@ -412,6 +611,24 @@ class _SettingsViewState extends State<SettingsView> {
           onChanged: (v) => s.setSetting('lockAfter', v),
         )),
 
+      _It('datos', 'Sincronizar entre dispositivos', group: 'Sincronizar', sub: 'Lo mismo en el móvil, la tablet y el ordenador, por tu propia nube.', block: true, control: const SyncPanel()),
+      if (AutoBackup.folder != null) ...[
+        _It('datos', 'Copia automática cada día', group: 'Copias automáticas',
+            sub: 'Al abrir Tiqo, una vez al día. Se guardan las ${AutoBackup.keep} últimas en tu ordenador. Para recuperar una: «Importar copia».',
+            control: _Switch(s.setting('autoBackup', true), (v) => s.setSetting('autoBackup', v))),
+        _It('datos', 'Última copia', sub: s.setting<String>('lastBackup', '').isEmpty ? 'Aún ninguna' : s.setting<String>('lastBackup', ''),
+            control: Row(mainAxisSize: MainAxisSize.min, children: [
+              Btn('Hacer ahora', icon: Ic.archive, dense: true, onTap: () async {
+                final r = await AutoBackup.runNow();
+                if (context.mounted) toast(context, r == null ? 'No se pudo hacer la copia' : 'Copia hecha');
+                if (mounted) setState(() {});
+              }),
+              if (isWindowsDesktop) ...[
+                const SizedBox(width: Sp.sm),
+                Btn('Abrir carpeta', icon: Ic.folder, dense: true, ghost: true, onTap: AutoBackup.openFolder),
+              ],
+            ])),
+      ],
       _It('datos', 'Exportar copia', group: 'Copia completa', sub: 'Todo en un JSON: tareas, hábitos, Focus, bóveda, estudios, lienzos, adjuntos y ajustes.',
           control: Btn('Exportar', icon: Ic.download, dense: true, onTap: () => _export(context))),
       _It('datos', 'Importar copia', sub: 'Une la copia con lo que ya tienes.', control: Btn('Importar', icon: Ic.upload, dense: true, onTap: () => _import(context))),
@@ -430,22 +647,14 @@ class _SettingsViewState extends State<SettingsView> {
         toast(context, 'Resumen copiado');
       })),
 
-      for (final (k, d) in const [
-        ('N', 'Nueva tarea'),
-        ('Ctrl K', 'Buscar y comandos'),
-        ('Ctrl Z', 'Deshacer'),
-        ('Ctrl 1…7', 'Hoy, Mañana, 7 días, Calendario, Matriz, Hábitos, Focus'),
-        ('Ctrl T', 'Nueva pestaña'),
-        ('Ctrl W', 'Cerrar pestaña'),
-        ('Ctrl L', 'Bloquear (si hay PIN)'),
-        ('Esc', 'Cerrar detalle o selección'),
-      ])
-        _It('atajos', d, control: Row(mainAxisSize: MainAxisSize.min, children: [
-          for (final (i, part) in k.split(' ').indexed) ...[if (i > 0) const SizedBox(width: 4), Kbd(part)],
-        ])),
+      for (final g in shortcutGroups)
+        for (final (k, d) in g.$2)
+          _It('atajos', d, group: g.$1, control: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final (i, part) in k.split(' ').where((x) => x.isNotEmpty).indexed) ...[if (i > 0) const SizedBox(width: 4), Kbd(part)],
+          ])),
 
       const _It('acerca', 'Privado y sin conexión', sub: 'Sin anuncios ni rastreo. Todo se guarda en este dispositivo.'),
-      const _It('acerca', 'Versión', control: Text('0.1.0', style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: C.muted))),
+      const _It('acerca', 'Versión', control: Text('1.0.0', style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: C.muted))),
     ];
   }
 
@@ -593,7 +802,7 @@ class _Page extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 820),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  if (onMenu != null) ...[IconBtn(Ic.menu, onTap: onMenu), const SizedBox(width: 6)],
+                  if (onMenu != null) ...[MenuDots(onTap: onMenu), const SizedBox(width: 6)],
                   Expanded(child: Text(title, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.5))),
                 ]),
                 const SizedBox(height: Sp.xs),
@@ -621,6 +830,18 @@ class _Row extends StatefulWidget {
 class _RowState extends State<_Row> {
   bool _h = false;
 
+  static bool _fitsBeside(BuildContext context, String title, double w) {
+    final tp = TextPainter(
+      text: TextSpan(text: title, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500)),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final ok = tp.width <= w * .6;
+    tp.dispose();
+    return ok;
+  }
+
   @override
   Widget build(BuildContext context) {
     final it = widget.it;
@@ -628,7 +849,7 @@ class _RowState extends State<_Row> {
       AnimatedDefaultTextStyle(
         duration: Mo.fast,
         style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: _h ? Colors.white : C.text, height: 1.3),
-        child: Text(it.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+        child: it.title.split(' ').length <= 3 ? FitText(it.title, minScale: .85) : Text(it.title, maxLines: 2, overflow: TextOverflow.ellipsis),
       ),
       if (it.sub != null) ...[
         const SizedBox(height: 3),
@@ -651,7 +872,13 @@ class _RowState extends State<_Row> {
                   text,
                   if (control != null) ...[const SizedBox(height: Sp.md), Align(alignment: Alignment.centerLeft, child: control)],
                 ])
-              : Row(children: [Expanded(child: text), const SizedBox(width: Sp.lg), control]),
+              : _fitsBeside(context, it.title, c.maxWidth)
+              ? Row(children: [Expanded(child: text), const SizedBox(width: Sp.lg), control])
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  text,
+                  const SizedBox(height: Sp.sm),
+                  Align(alignment: Alignment.centerLeft, child: control),
+                ]),
         );
       }
       final link = control is _Chevron;
@@ -712,10 +939,10 @@ class _Slide extends StatelessWidget {
             ),
           ),
           const SizedBox(width: Sp.md),
-          SizedBox(
-            width: 46,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 46),
             child: Text(fmt?.call(value) ?? (max <= 1 ? '${(value * 100).round()} %' : value.toStringAsFixed(1)),
-                textAlign: TextAlign.end, style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: C.muted, fontFeatures: [ui.FontFeature.tabularFigures()])),
+                maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: C.muted, fontFeatures: [ui.FontFeature.tabularFigures()])),
           ),
         ]),
       );
@@ -752,7 +979,7 @@ class _Select<T> extends StatelessWidget {
         onTap: () async {
           final box = bc.findRenderObject() as RenderBox;
           final at = box.localToGlobal(Offset(0, box.size.height + 4));
-          final v = await menuAt<T>(bc, at, [for (final (v, l) in items) MenuOpt(v, l, icon: v == value ? Ic.check : null)]);
+          final v = await menuAt<T>(bc, at, [for (final (v, l) in items) MenuOpt(v, l, selected: v == value)]);
           if (v != null) onChanged(v);
         },
         color: C.s4,
@@ -775,7 +1002,15 @@ class _Thumbs extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Wrap(spacing: Sp.md, runSpacing: Sp.md, children: children);
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final n = children.length;
+        if (n <= 4 && c.maxWidth < n * 128 + (n - 1) * Sp.md) {
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var i = 0; i < n; i++) ...[if (i > 0) const SizedBox(width: Sp.sm + 2), Expanded(child: children[i])],
+          ]);
+        }
+        return Wrap(spacing: Sp.md, runSpacing: Sp.md, children: children);
+      });
 }
 
 class _Thumb extends StatefulWidget {
@@ -806,7 +1041,7 @@ class _ThumbState extends State<_Thumb> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             AnimatedContainer(
               duration: Mo.fast,
-              height: 80,
+              height: MediaQuery.sizeOf(context).width < 600 ? 56 : 80,
               decoration: sqBox(color: C.s1, r: R.md, border: w.on ? C.text2 : (_h ? C.lineStrong : C.line), bw: w.on ? 1.5 : 1),
               child: Stack(fit: StackFit.expand, children: [
                 Padding(padding: const EdgeInsets.all(1.5), child: SqClip(r: R.md - 1.5, child: w.child)),
@@ -934,4 +1169,30 @@ class _MiniLayout extends StatelessWidget {
       ]),
     );
   }
+}
+
+class _Autostart extends StatefulWidget {
+  const _Autostart();
+
+  @override
+  State<_Autostart> createState() => _AutostartState();
+}
+
+class _AutostartState extends State<_Autostart> {
+  bool _on = false;
+
+  @override
+  void initState() {
+    super.initState();
+    NativeWindow.autostart().then((v) {
+      if (mounted) setState(() => _on = v);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Toggle(_on, (v) async {
+        setState(() => _on = v);
+        final real = await NativeWindow.autostart(v);
+        if (mounted) setState(() => _on = real);
+      });
 }
