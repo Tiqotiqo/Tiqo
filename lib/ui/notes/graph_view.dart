@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -72,6 +73,16 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
   };
   final _focus = FocusNode();
 
+  final Map<int, Offset> _pointers = {};
+  double _pinchDist = 1;
+  double _pinchScale = 1;
+  Offset _pinchWorld = Offset.zero;
+  Timer? _longPress;
+
+  int _frame = 0;
+
+  int _resetGen = 0;
+
   double? _reveal;
   List<GraphNode> _chrono = [];
 
@@ -93,6 +104,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
+    _longPress?.cancel();
     _ticker.dispose();
     _focus.dispose();
     super.dispose();
@@ -112,6 +124,14 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
       _keepPos[n.id] = n.pos;
     }
     final (nodes, edges) = buildGraph(v.notes.values, _s, focus: _focusNote);
+    _frame++;
+    final ids = {for (final n in nodes) n.id};
+    _keepPos.removeWhere((id, _) => !ids.contains(id));
+    if (_hover != null && !ids.contains(_hover)) _hover = null;
+    if (_dragNode != null && !ids.contains(_dragNode)) {
+      _dragNode = null;
+      _downAt = null;
+    }
     if (_s.coverColors) {
       for (final n in nodes) {
         final note = n.noteId == null ? null : v.notes[n.noteId];
@@ -163,6 +183,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
       changed = true;
     }
     if (changed) {
+      _frame++;
       setState(() {});
     } else {
       _ticker.stop();
@@ -216,6 +237,35 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
     });
   }
 
+  void _endDrag() {
+    final n = _byId(_dragNode);
+    if (n != null) {
+      n.fixed = false;
+      _sim?.alphaTarget = 0;
+    }
+    _dragNode = null;
+    _panning = false;
+    _downAt = null;
+    _longPress?.cancel();
+  }
+
+  void _startPinch() {
+    final ps = _pointers.values.take(2).toList();
+    _pinchDist = max(1.0, (ps[0] - ps[1]).distance);
+    _pinchScale = _scale;
+    _pinchWorld = _toWorld((ps[0] + ps[1]) / 2);
+  }
+
+  void _updatePinch() {
+    final ps = _pointers.values.take(2).toList();
+    final mid = (ps[0] + ps[1]) / 2;
+    final d = max(1.0, (ps[0] - ps[1]).distance);
+    setState(() {
+      _scale = (_pinchScale * d / _pinchDist).clamp(.08, 6.0);
+      _pan = mid - _pinchWorld * _scale;
+    });
+  }
+
   void _openNode(GraphNode n) {
     if (n.kind == GraphKind.note) {
       NoteNav.instance.openNote(n.noteId);
@@ -227,28 +277,16 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
   }
 
   Future<void> _menu(GraphNode n, Offset at) async {
-    final size = MediaQuery.sizeOf(context);
-    final r = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(at.dx, at.dy, size.width - at.dx, size.height - at.dy),
-      color: _G.panel,
-      items: [
-        PopupMenuItem(
-          value: 'open',
-          height: 36,
-          child: Text(n.kind == GraphKind.ghost ? 'Crear nota' : (n.kind == GraphKind.tag ? 'Ver notas con la etiqueta' : 'Abrir')),
-        ),
-        if (n.kind == GraphKind.note) ...[
-          const PopupMenuItem(value: 'local', height: 36, child: Text('Ver su grafo local')),
-          const PopupMenuItem(value: 'link', height: 36, child: Text('Copiar enlace')),
-          const PopupMenuItem(
-            value: 'delete',
-            height: 36,
-            child: Text('Borrar nota', style: TextStyle(color: C.red)),
-          ),
-        ],
+    _longPress?.cancel();
+    final r = await menuAt<String>(context, at, [
+      MenuOpt('open', n.kind == GraphKind.ghost ? 'Crear nota' : (n.kind == GraphKind.tag ? 'Ver notas con la etiqueta' : 'Abrir'),
+          icon: n.kind == GraphKind.ghost ? Ic.plus : (n.kind == GraphKind.tag ? Ic.hash : Ic.maximize2)),
+      if (n.kind == GraphKind.note) ...[
+        MenuOpt('local', 'Ver su grafo local', icon: Ic.graph),
+        const MenuOpt('link', 'Copiar enlace', icon: Ic.link),
+        const MenuOpt('delete', 'Borrar nota', icon: Ic.trash2, danger: true, divider: true),
       ],
-    );
+    ], title: n.label);
     if (!mounted || r == null) return;
     switch (r) {
       case 'open':
@@ -264,17 +302,12 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
       case 'delete':
         final note = Vault.instance.notes[n.noteId];
         if (note == null) return;
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text('¿Borrar «${note.title}»?'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Borrar')),
-            ],
-          ),
-        );
-        if (ok == true) Vault.instance.deleteNote(note);
+        final ok = await confirmSq(context, '¿Borrar «${note.title.isEmpty ? 'Sin título' : note.title}»?', 'La nota se borra de la bóveda.');
+        if (!mounted || !ok) return;
+        if (Vault.instance.notes[note.id] == null) return;
+        if (NoteNav.instance.lastNote == note.id) NoteNav.instance.lastNote = null;
+        _keepPos.remove(n.id);
+        Vault.instance.deleteNote(note);
     }
   }
 
@@ -365,7 +398,22 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                           if (n != null) _menu(n, e.position);
                           return;
                         }
+                        _pointers[e.pointer] = e.localPosition;
+                        if (_pointers.length >= 2) {
+                          _endDrag();
+                          _startPinch();
+                          return;
+                        }
                         _downAt = e.localPosition;
+                        _longPress?.cancel();
+                        if (n != null && e.kind == PointerDeviceKind.touch) {
+                          final at = e.position;
+                          _longPress = Timer(const Duration(milliseconds: 500), () {
+                            if (!mounted || _moved || _pointers.length != 1) return;
+                            _endDrag();
+                            _menu(n, at);
+                          });
+                        }
                         _moved = false;
                         if (n != null) {
                           _dragNode = n.id;
@@ -378,31 +426,47 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                         }
                       },
                       onPointerMove: (e) {
+                        if (_pointers.containsKey(e.pointer)) _pointers[e.pointer] = e.localPosition;
+                        if (_pointers.length >= 2) {
+                          _updatePinch();
+                          return;
+                        }
                         if (_downAt == null) return;
-                        if ((e.localPosition - _downAt!).distance > 4) _moved = true;
+                        if ((e.localPosition - _downAt!).distance > (e.kind == PointerDeviceKind.touch ? 10 : 4)) {
+                          _moved = true;
+                          _longPress?.cancel();
+                        }
                         final n = _byId(_dragNode);
                         if (n != null) {
                           n.pos = _toWorld(e.localPosition);
                           n.vel = Offset.zero;
+                          _frame++;
                           setState(() {});
                         } else if (_panning) {
                           setState(() => _pan += e.delta);
                         }
                       },
                       onPointerUp: (e) {
-                        final n = _byId(_dragNode);
-                        if (n != null) {
-                          n.fixed = false;
-                          sim.alphaTarget = 0;
-                          if (!_moved) _openNode(n);
+                        final wasPinch = _pointers.length >= 2;
+                        _pointers.remove(e.pointer);
+                        if (wasPinch) {
+                          _downAt = null;
+                          return;
                         }
-                        _dragNode = null;
-                        _panning = false;
-                        _downAt = null;
+                        final n = _byId(_dragNode);
+                        final tap = n != null && !_moved && _downAt != null;
+                        _endDrag();
+                        if (tap) _openNode(n);
                       },
-                      child: CustomPaint(
+                      onPointerCancel: (e) {
+                        _pointers.remove(e.pointer);
+                        _endDrag();
+                      },
+                      child: RepaintBoundary(
+                        child: CustomPaint(
                         size: Size.infinite,
                         painter: _GraphPainter(
+                          frame: _frame,
                           nodes: _visible,
                           edges: sim.edges,
                           scale: _scale,
@@ -414,6 +478,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                           focus: _s.local ? _focusNote : NoteNav.instance.open,
                           radius: _radius,
                         ),
+                      ),
                       ),
                     ),
                   );
@@ -431,8 +496,8 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          IconBtn(Ic.maximize2, tip: 'Encuadrar', size: 30, iconSize: 16, onTap: () => setState(_fit)),
-                          IconBtn(Ic.settings, tip: 'Ajustes del grafo', size: 30, iconSize: 16, onTap: () => setState(() => _panel = true)),
+                          IconBtn(Ic.maximize2, tip: 'Encuadrar', size: 40, iconSize: 17, onTap: () => setState(_fit)),
+                          IconBtn(Ic.settings, tip: 'Ajustes del grafo', size: 40, iconSize: 17, onTap: () => setState(() => _panel = true)),
                         ],
                       ),
                     ),
@@ -445,7 +510,8 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                   child: Text('Grafo local · profundidad ${_s.depth} · ${sim.nodes.length} notas', style: const TextStyle(fontSize: Fs.xs, color: _G.faint, fontFeatures: [FontFeature.tabularFigures()])),
                 ),
               ),
-            if (hoverNode != null && hoverNode.kind == GraphKind.note) Positioned(left: 14, top: 12, child: IgnorePointer(child: _preview(hoverNode))),
+            if (hoverNode != null && hoverNode.kind == GraphKind.note && !(_panel && _size.width < 600))
+              Positioned(left: 14, top: 12, child: IgnorePointer(child: _preview(hoverNode))),
             if (sim.nodes.isEmpty)
               EmptyState(icon: Ic.graph, title: 'Nada que mostrar', subtitle: 'Ninguna nota cumple estos filtros. Prueba a quitar alguno en Ajustes del grafo.'),
           ],
@@ -459,7 +525,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
     if (note == null) return const SizedBox();
     final body = note.body.replaceAll(Note.linkRe, '').replaceAll(RegExp(r'\s+'), ' ').trim();
     return Container(
-      width: 248,
+      width: min(248.0, max(160.0, _size.width - 28)),
       padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md - 2, Sp.md, Sp.md - 2),
       decoration: BoxDecoration(
         color: _G.panel,
@@ -623,8 +689,8 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onChanged(!value),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 40),
         child: Row(
           children: [
             Expanded(
@@ -673,7 +739,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
             padding: EdgeInsets.zero,
           ),
           child: SizedBox(
-            height: 22,
+            height: 32,
             child: Slider(value: value.clamp(lo, hi), min: lo, max: hi, onChanged: onChanged),
           ),
         ),
@@ -704,7 +770,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
 
   Widget _settingsPanel(GraphSim sim, Color accent) {
     return Container(
-      width: 272,
+      width: min(272.0, max(200.0, _size.width - 24)),
       constraints: BoxConstraints(maxHeight: max(200, _size.height - 24)),
       decoration: BoxDecoration(
         color: _G.panel,
@@ -728,8 +794,11 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                     style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text),
                   ),
                 ),
-                IconBtn(Ic.rotateCcw, tip: 'Restaurar ajustes', size: 28, iconSize: 15, onTap: () => _set(() => _s = GraphSettings()..groups = _s.groups, forces: true)),
-                IconBtn(Ic.x, tip: 'Cerrar', size: 28, iconSize: 15, onTap: () => setState(() => _panel = false)),
+                IconBtn(Ic.rotateCcw, tip: 'Restaurar ajustes', size: 40, iconSize: 15, onTap: () => _set(() {
+                  _s = GraphSettings()..groups = _s.groups;
+                  _resetGen++;
+                }, forces: true)),
+                IconBtn(Ic.x, tip: 'Cerrar', size: 40, iconSize: 15, onTap: () => setState(() => _panel = false)),
               ],
             ),
           ),
@@ -741,7 +810,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                 children: [
                   _section('filters', 'Filtros', [
                     TextFormField(
-                      key: ValueKey('q${_s.search.isEmpty}'),
+                      key: ValueKey('q$_resetGen'),
                       initialValue: _s.search,
                       style: const TextStyle(fontSize: Fs.sm, color: _G.text),
                       cursorColor: C.text,
@@ -799,7 +868,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                               ),
                             ),
                             const SizedBox(width: 2),
-                            IconBtn(Ic.x, tip: 'Quitar grupo', size: 28, iconSize: 14, onTap: () => _set(() => _s.groups.removeAt(i))),
+                            IconBtn(Ic.x, tip: 'Quitar grupo', size: 40, iconSize: 14, onTap: () => _set(() => _s.groups.removeAt(i))),
                           ],
                         ),
                       ),
@@ -854,6 +923,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
 
 class _GraphPainter extends CustomPainter {
   _GraphPainter({
+    required this.frame,
     required this.nodes,
     required this.edges,
     required this.scale,
@@ -866,6 +936,7 @@ class _GraphPainter extends CustomPainter {
     required this.radius,
   });
 
+  final int frame;
   final List<GraphNode> nodes;
   final List<GraphEdge> edges;
   final double scale;
@@ -883,6 +954,7 @@ class _GraphPainter extends CustomPainter {
 
   TextPainter _label(String text) {
     final color = _c('text', _G.text);
+    if (_labels.length > 3000) _labels.clear();
     return _labels.putIfAbsent(
     '${color.toARGB32()}|$text',
     () => TextPainter(
@@ -986,5 +1058,15 @@ class _GraphPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_GraphPainter o) => true;
+  bool shouldRepaint(_GraphPainter o) =>
+      o.frame != frame ||
+      o.scale != scale ||
+      o.pan != pan ||
+      o.hovered != hovered ||
+      o.focus != focus ||
+      o.accent != accent ||
+      !identical(o.nodes, nodes) ||
+      !identical(o.edges, edges) ||
+      !identical(o.s, s) ||
+      o.neighbors.length != neighbors.length;
 }
