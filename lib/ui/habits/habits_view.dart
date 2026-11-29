@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../mobile/m_habits.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +13,7 @@ import '../../app/icons.dart';
 import '../glyph.dart';
 import '../empty.dart';
 import '../kit.dart';
+import '../pickers.dart';
 import '../../logic/recurrence.dart' show weekdayLong;
 
 part 'habit_editor.dart';
@@ -35,6 +37,34 @@ const _partNames = {
   HabitPart.afternoon: 'Tarde',
   HabitPart.evening: 'Noche',
 };
+
+abstract final class _Memo {
+  static int ver = 0;
+  static bool _hooked = false;
+  static final _cur = <String, (int, String, int)>{};
+  static final _best = <String, (int, String, int)>{};
+
+  static void _hook() {
+    if (_hooked) return;
+    _hooked = true;
+    AppState.instance.addListener(() => ver++);
+  }
+
+  static int _get(Map<String, (int, String, int)> m, Habit h, DateTime today, int Function() f) {
+    _hook();
+    final k = dayKey(today);
+    final c = m[h.id];
+    if (c != null && c.$1 == ver && c.$2 == k) return c.$3;
+    final n = f();
+    m[h.id] = (ver, k, n);
+    return n;
+  }
+
+  static int streak(Habit h, DateTime today) => _get(_cur, h, today, () => h.currentStreak(today));
+  static int best(Habit h, DateTime today) => _get(_best, h, today, h.bestStreak);
+}
+
+DateTime _firstOf(Habit h) => dateOnly(h.start ?? h.createdAt);
 
 abstract final class HabitNav {
   static final open = ValueNotifier<String?>(null);
@@ -84,6 +114,7 @@ class HabitsView extends StatelessWidget {
 
     return LayoutBuilder(builder: (context, c) {
       final narrow = c.maxWidth < 620;
+      if (narrow && habits.isNotEmpty && MediaQuery.sizeOf(context).width < 600) return MHabits(habits: habits, onMenu: onMenu);
       final side = c.maxWidth >= 1180 && habits.isNotEmpty;
       final pad = narrow ? Sp.md : Sp.xl;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -119,7 +150,14 @@ class HabitsView extends StatelessWidget {
                         const SizedBox(height: Sp.x2),
                         _Consistency(habits: habits),
                         group('Ideas para el siguiente'),
-                        Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
+                        (MediaQuery.sizeOf(context).width < 600
+                            ? (List<Widget> c) => SizedBox(
+                                  height: 42,
+                                  child: ListView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, children: [
+                                    for (final (i, w) in c.indexed) Padding(padding: EdgeInsets.only(left: i == 0 ? 0 : Sp.sm), child: w),
+                                  ]),
+                                )
+                            : (List<Widget> c) => Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: c))([
                           for (var i = 0; i < _templates.length; i++)
                             if (!habits.any((h) => h.name == _templates[i].$1))
                               Hover(
@@ -177,7 +215,7 @@ class _HabitSide extends StatelessWidget {
     final todays = habits.where((h) => h.scheduledOn(today)).toList();
     final done = todays.where((h) => h.doneOn(today)).length;
     final ratio = todays.isEmpty ? 0.0 : done / todays.length;
-    final streaks = [for (final h in habits) (h, h.currentStreak(today))]..sort((a, b) => b.$2.compareTo(a.$2));
+    final streaks = [for (final h in habits) (h, _Memo.streak(h, today))]..sort((a, b) => b.$2.compareTo(a.$2));
     final top = streaks.where((x) => x.$2 > 0).take(5).toList();
     final days = [for (var i = 6; i >= 0; i--) addDays(today, -i)];
     double rateOn(DateTime d) {
@@ -203,7 +241,7 @@ class _HabitSide extends StatelessWidget {
           SizedBox(
             width: 76,
             height: 76,
-            child: TweenAnimationBuilder<double>(
+            child: RepaintBoundary(child: TweenAnimationBuilder<double>(
               tween: Tween(end: ratio),
               duration: const Duration(milliseconds: 700),
               curve: Mo.settle,
@@ -211,7 +249,7 @@ class _HabitSide extends StatelessWidget {
                 SizedBox.expand(child: CircularProgressIndicator(value: v, strokeWidth: 7, strokeCap: StrokeCap.round, color: C.sand, backgroundColor: const Color(0x14FFFFFF))),
                 Text('${(v * 100).round()} %', style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
               ]),
-            ),
+            )),
           ),
           const SizedBox(width: Sp.lg),
           Expanded(
@@ -326,7 +364,7 @@ class _HabitRowState extends State<_HabitRow> {
     final today = dateOnly(DateTime.now());
     final count = h.countOn(today);
     final done = h.doneOn(today);
-    final streak = h.currentStreak(today);
+    final streak = _Memo.streak(h, today);
     final scheduled = h.scheduledOn(today);
     final g = h.goalOn(today);
     final sub = h.restOn(today)
@@ -347,6 +385,7 @@ class _HabitRowState extends State<_HabitRow> {
         behavior: HitTestBehavior.opaque,
         onTap: () => HabitNav.open.value = h.id,
         onSecondaryTapUp: (d) => habitMenu(context, h, d.globalPosition),
+        onLongPressStart: (d) => habitMenu(context, h, d.globalPosition),
         child: AnimatedContainer(
           duration: Mo.fast,
           curve: Mo.ease,
@@ -411,18 +450,9 @@ class _Consistency extends StatelessWidget {
     final today = dateOnly(DateTime.now());
     return LayoutBuilder(builder: (context, box) {
     final weeks = ((box.maxWidth - 2 * (Sp.lg + 2) - 26) / 18).floor().clamp(10, 53);
-    final start = addDays(today, -(today.weekday - 1 + (weeks - 1) * 7));
-    double ratio(DateTime d) {
-      final sch = habits.where((h) => h.scheduledOn(d) && !h.createdAt.isAfter(addDays(d, 1))).toList();
-      if (sch.isEmpty) return -1;
-      return sch.where((h) => h.doneOn(d)).length / sch.length;
-    }
-
-    var perfect = 0;
-    for (var i = 0; i < weeks * 7; i++) {
-      final d = addDays(start, i);
-      if (!d.isAfter(today) && ratio(d) == 1) perfect++;
-    }
+    final ws = AppState.instance.weekStart;
+    final start = addDays(today, -((today.weekday - ws) % 7 + (weeks - 1) * 7));
+    final (cells, perfect) = _ratios(start, weeks * 7, today);
     return Panel(
       padding: const EdgeInsets.fromLTRB(Sp.lg + 2, Sp.lg, Sp.lg + 2, Sp.lg + 2),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -437,14 +467,14 @@ class _Consistency extends StatelessWidget {
         const SizedBox(height: Sp.md + 2),
         LayoutBuilder(builder: (context, c) {
           final cell = ((c.maxWidth - 26) / weeks - 4).clamp(8.0, 16.0);
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          return RepaintBoundary(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Column(children: [
               for (var r = 0; r < 7; r++)
                 SizedBox(
                   height: cell + 4,
                   width: 20,
                   child: r.isEven
-                      ? Align(alignment: Alignment.centerLeft, child: Text(weekdayShort[r], style: const TextStyle(fontSize: 11, color: C.dim, fontWeight: FontWeight.w500, height: 1)))
+                      ? Align(alignment: Alignment.centerLeft, child: Text(weekdayShort[(ws - 1 + r) % 7], style: const TextStyle(fontSize: 11, color: C.dim, fontWeight: FontWeight.w500, height: 1)))
                       : null,
                 ),
             ]),
@@ -455,7 +485,7 @@ class _Consistency extends StatelessWidget {
                   Builder(builder: (_) {
                     final d = addDays(start, w * 7 + r);
                     final future = d.isAfter(today);
-                    final v = future ? -1.0 : ratio(d);
+                    final v = cells[w * 7 + r];
                     return Tooltip(
                       message: future ? '' : '${fmtShortDay(d, today)} · ${v < 0 ? 'sin hábitos' : '${(v * 100).round()} %'}',
                       child: Container(
@@ -471,11 +501,32 @@ class _Consistency extends StatelessWidget {
                     );
                   }),
               ]),
-          ]);
+          ]));
         }),
       ]),
     );
     });
+  }
+
+  static String? _key;
+  static (List<double>, int)? _val;
+
+  (List<double>, int) _ratios(DateTime start, int n, DateTime today) {
+    _Memo._hook();
+    final key = '${_Memo.ver}|${dayKey(start)}|$n|${dayKey(today)}|${habits.map((h) => h.id).join(',')}';
+    if (key == _key && _val != null) return _val!;
+    final out = List<double>.filled(n, -1);
+    var perfect = 0;
+    for (var i = 0; i < n; i++) {
+      final d = addDays(start, i);
+      if (d.isAfter(today)) continue;
+      final sch = habits.where((h) => !d.isBefore(_firstOf(h)) && h.scheduledOn(d)).toList();
+      if (sch.isEmpty) continue;
+      out[i] = sch.where((h) => h.doneOn(d)).length / sch.length;
+      if (out[i] == 1) perfect++;
+    }
+    _key = key;
+    return _val = (out, perfect);
   }
 }
 
@@ -492,10 +543,23 @@ class _WeekStrip extends StatelessWidget {
         Builder(builder: (_) {
           final d = addDays(today, -i);
           final done = habit.doneOn(d);
-          final partial = habit.countOn(d) > 0 && !done;
-          final sched = habit.scheduledOn(d);
+          final relapse = habit.relapseOn(d);
+          final partial = habit.countOn(d) > 0 && !done && !relapse;
+          final before = d.isBefore(_firstOf(habit));
+          final sched = !before && habit.scheduledOn(d);
+          final what = done
+              ? (habit.quit ? 'día limpio' : 'hecho')
+              : relapse
+                  ? 'recaída'
+                  : partial
+                      ? 'a medias'
+                      : before
+                          ? 'aún no empezado'
+                          : habit.restOn(d)
+                              ? 'saltado'
+                              : (sched ? 'sin hacer' : 'descanso');
           return Tooltip(
-            message: '${toBeginningOfSentenceCase(DateFormat('EEEE d', 'es').format(d))} · ${done ? 'hecho' : (partial ? 'a medias' : (sched ? 'sin hacer' : 'descanso'))}',
+            message: '${toBeginningOfSentenceCase(DateFormat('EEEE d', 'es').format(d))} · $what',
             child: MouseRegion(
               cursor: SystemMouseCursors.click,
               child: GestureDetector(
@@ -507,9 +571,9 @@ class _WeekStrip extends StatelessWidget {
                     width: 18,
                     height: 18,
                     decoration: BoxDecoration(
-                      color: done ? c : (partial ? c.withValues(alpha: .3) : (sched ? C.s4 : Colors.transparent)),
+                      color: done ? c : (relapse ? C.red.withValues(alpha: .55) : (partial ? c.withValues(alpha: .3) : (sched ? C.s4 : Colors.transparent))),
                       borderRadius: BorderRadius.circular(R.xs - 1),
-                      border: d == today ? Border.all(color: C.text2, width: 1.2) : (sched || done ? null : Border.all(color: C.line)),
+                      border: d == today ? Border.all(color: C.text2, width: 1.2) : (sched || done || relapse ? null : Border.all(color: C.line)),
                     ),
                   ),
                 ),
@@ -539,7 +603,7 @@ class _HabitButtonState extends State<_HabitButton> {
 
   @override
   Widget build(BuildContext context) {
-    final g = widget.habit.goal;
+    final g = widget.habit.goalOn(DateTime.now());
     final v = g <= 0 ? 0.0 : (widget.count / g).clamp(0.0, 1.0);
     final c = widget.color;
     return Tooltip(
@@ -727,6 +791,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                   final rest = h.restOn(d);
                   final part = h.countOn(d) > 0 && !done;
                   final future = d.isAfter(today);
+                  final off = !done && !part && !rest && (d.isBefore(_firstOf(h)) || !h.scheduledOn(d));
                   final hasNote = h.notes.containsKey(dayKey(d));
                   return MouseRegion(
                     cursor: future ? MouseCursor.defer : SystemMouseCursors.click,
@@ -751,7 +816,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                                 style: TextStyle(
                                   fontSize: Fs.xs,
                                   fontWeight: FontWeight.w600,
-                                  color: done ? onAccent(color) : (future || rest ? C.dim : C.text2),
+                                  color: done ? onAccent(color) : (future || rest || off ? C.dim : C.text2),
                                   fontFeatures: const [FontFeature.tabularFigures()],
                                 )),
                             if (hasNote) Positioned(bottom: 3, child: Container(width: 3, height: 3, decoration: BoxDecoration(shape: BoxShape.circle, color: done ? onAccent(color) : C.muted))),
@@ -794,8 +859,8 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
       crossAxisSpacing: Sp.sm + 2,
       childAspectRatio: 1.7,
       children: [
-        _Stat(label: h.quit ? 'Días limpios seguidos' : 'Racha', value: '${h.currentStreak(today)}', icon: IcF.flame, color: C.amber),
-        _Stat(label: 'Mejor racha', value: '${h.bestStreak()}', icon: Ic.trophy),
+        _Stat(label: h.quit ? 'Días limpios seguidos' : 'Racha', value: '${_Memo.streak(h, today)}', icon: IcF.flame, color: C.amber),
+        _Stat(label: 'Mejor racha', value: '${max(_Memo.best(h, today), _Memo.streak(h, today))}', icon: Ic.trophy),
         _Stat(label: 'Últimos 30 días', value: '${(h.rate(today) * 100).round()} %', icon: Ic.chartPie),
         _Stat(label: h.quit ? 'Recaídas en total' : (h.unit.isEmpty || h.goal <= 1 ? 'Veces en total' : 'Total de ${h.unit}'), value: '$total', icon: Ic.sigma),
       ],
@@ -860,13 +925,14 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     final monday = addDays(today, -(today.weekday - 1));
     for (var i = 0; i < 84; i++) {
       final d = addDays(today, -i);
-      if (d.isBefore(dateOnly(h.start ?? h.createdAt))) break;
+      if (d.isBefore(_firstOf(h))) break;
       final done = h.doneOn(d);
+      if (i == 0 && !done && !h.relapseOn(d)) continue;
       if (h.scheduledOn(d) || done) {
         schedWd[d.weekday - 1]++;
         if (done) byWd[d.weekday - 1]++;
       }
-      final w = (monday.difference(dateOnly(addDays(d, -(d.weekday - 1)))).inDays / 7).round();
+      final w = calDays(addDays(d, -(d.weekday - 1)), monday) ~/ 7;
       if (done && w >= 0 && w < 12) weeks[11 - w]++;
     }
     Widget bars(List<double> v, List<String> labels, {String Function(int)? tip, int? hi}) => SizedBox(
@@ -1027,6 +1093,7 @@ Future<void> _editDay(BuildContext context, Habit h, DateTime d) async {
   final ok = await showSqDialog<bool>(
     context,
     width: 420,
+    scroll: true,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) => Padding(
         padding: const EdgeInsets.all(Sp.xl),
