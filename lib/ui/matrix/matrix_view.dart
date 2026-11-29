@@ -53,35 +53,49 @@ class MatrixView extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHead(
         title: 'Matriz',
-        sub: '$total tareas · $rule',
+        sub: '$total ${total == 1 ? 'tarea' : 'tareas'} · $rule',
         onMenu: onMenu,
         actions: [Btn('Configurar', icon: Ic.slidersHorizontal, onTap: () => _configure(context))],
       ),
       Expanded(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(wide ? 22 : 10, 2, wide ? 22 : 10, wide ? 22 : 90),
-          child: wide
-              ? Column(children: [
-                  Expanded(
-                    child: Row(children: [
-                      Expanded(child: _QuadCard(q: _quads[0], items: items(_quads[0]))),
-                      const SizedBox(width: 12),
-                      Expanded(child: _QuadCard(q: _quads[1], items: items(_quads[1]))),
-                    ]),
-                  ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: Row(children: [
-                      Expanded(child: _QuadCard(q: _quads[2], items: items(_quads[2]))),
-                      const SizedBox(width: 12),
-                      Expanded(child: _QuadCard(q: _quads[3], items: items(_quads[3]))),
-                    ]),
-                  ),
-                ])
-              : ListView(children: [
-                  for (final q in _quads) Padding(padding: const EdgeInsets.only(bottom: 12), child: SizedBox(height: 320, child: _QuadCard(q: q, items: items(q)))),
+        child: LayoutBuilder(builder: (context, c) {
+          final grid = wide && c.maxWidth >= 640 && c.maxHeight >= 440;
+          if (!grid) {
+            return ListView(
+              padding: EdgeInsets.fromLTRB(wide ? 22 : 10, 2, wide ? 22 : 10, 90),
+              children: [
+                for (final q in _quads)
+                  Builder(builder: (_) {
+                    final its = items(q);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: SizedBox(height: its.isEmpty ? 150 : (96 + its.length * 46.0).clamp(180.0, 380.0), child: _QuadCard(q: q, items: its)),
+                    );
+                  }),
+              ],
+            );
+          }
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(22, 2, 22, 22),
+            child: Column(children: [
+              Expanded(
+                child: Row(children: [
+                  Expanded(child: _QuadCard(q: _quads[0], items: items(_quads[0]))),
+                  const SizedBox(width: 12),
+                  Expanded(child: _QuadCard(q: _quads[1], items: items(_quads[1]))),
                 ]),
-        ),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: Row(children: [
+                  Expanded(child: _QuadCard(q: _quads[2], items: items(_quads[2]))),
+                  const SizedBox(width: 12),
+                  Expanded(child: _QuadCard(q: _quads[3], items: items(_quads[3]))),
+                ]),
+              ),
+            ]),
+          );
+        }),
       ),
     ]);
   }
@@ -223,7 +237,7 @@ Future<void> _configure(BuildContext context) => showSqDialog(
             label('Listas (ninguna marcada = todas)'),
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final l in s.activeLists)
-                Chip2(l.name, on: lists.contains(l.id), onTap: () => set(() => s.setSetting('mxLists', lists.contains(l.id) ? (lists..remove(l.id)) : [...lists, l.id]))),
+                Chip2(l.name, on: lists.contains(l.id), onTap: () => set(() => s.setSetting('mxLists', lists.contains(l.id) ? [for (final x in lists) if (x != l.id) x] : [...lists, l.id]))),
             ]),
             const SizedBox(height: 22),
             Align(alignment: Alignment.centerRight, child: Btn('Listo', primary: true, onTap: () => Navigator.pop(ctx))),
