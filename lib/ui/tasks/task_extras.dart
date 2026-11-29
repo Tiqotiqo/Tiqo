@@ -1,5 +1,10 @@
+import '../pickers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../../data/vault.dart';
+import '../../app/nav.dart';
+import '../notes/notes_view.dart' show NoteNav;
+import '../../app/native/win_native.dart' show openExternal;
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:intl/intl.dart';
@@ -10,8 +15,8 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../logic/reminders.dart';
+import '../kit.dart';
 import '../common.dart';
-import '../kit.dart' show Btn;
 import '../files/files_view.dart' show openBytes, fmtSize;
 
 String taskLink(Task t) => 'tiqo://task/${t.id}';
@@ -26,24 +31,23 @@ const reminderChoices = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
 
 Future<int?> pickReminder(BuildContext context, {required bool allDay}) async {
   final custom = TextEditingController();
-  return showDialog<int>(
-    context: context,
-    builder: (ctx) => SimpleDialog(
-      title: const Text('Añadir recordatorio'),
-      children: [
-        for (final m in reminderChoices) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, m), child: Text(describeReminder(m, allDay: allDay))),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-          child: TextField(
-            controller: custom,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(hintText: 'Otro: minutos antes', isDense: true),
-            onSubmitted: (v) => Navigator.pop(ctx, int.tryParse(v.trim())),
-          ),
-        ),
-      ],
+  final r = await showSqDialog<int>(
+    context,
+    width: 400,
+    scroll: true,
+    builder: (ctx) => SqAlert(
+      title: 'Añadir recordatorio',
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final m in reminderChoices) Chip2(describeReminder(m, allDay: allDay), raised: true, onTap: () => Navigator.pop(ctx, m)),
+        ]),
+        const SizedBox(height: Sp.md),
+        Field(controller: custom, hint: 'Otro: minutos antes', icon: Ic.bell, onSubmit: (v) => Navigator.pop(ctx, int.tryParse(v.trim()))),
+      ]),
     ),
   );
+  Future.delayed(Mo.slow + const Duration(milliseconds: 200), custom.dispose);
+  return r;
 }
 
 List<Widget> taskExtraPills(BuildContext context, Task task) {
@@ -58,11 +62,12 @@ List<Widget> taskExtraPills(BuildContext context, Task task) {
       color: tq.accent,
       onTap: () async {
         if (task.start != null) {
-          final clear = await showMenu<String>(
-            context: context,
-            position: const RelativeRect.fromLTRB(200, 260, 200, 0),
-            items: const [PopupMenuItem(value: 'edit', child: Text('Cambiar inicio')), PopupMenuItem(value: 'clear', child: Text('Quitar inicio'))],
-          );
+          final box = context.findRenderObject() as RenderBox?;
+          final at = box == null ? const Offset(200, 260) : box.localToGlobal(Offset(box.size.width / 2, box.size.height / 2));
+          final clear = await menuAt<String>(context, at, const [
+            MenuOpt('edit', 'Cambiar inicio', icon: Ic.calendar),
+            MenuOpt('clear', 'Quitar inicio', icon: Ic.x, danger: true),
+          ]);
           if (clear == 'clear') {
             s.update(task, (t) => t.start = null);
             return;
@@ -70,7 +75,7 @@ List<Widget> taskExtraPills(BuildContext context, Task task) {
           if (clear != 'edit') return;
         }
         if (!context.mounted) return;
-        final d = await showDatePicker(
+        final d = await pickDateSq(
           context: context,
           firstDate: DateTime(2000),
           lastDate: DateTime(2100),
@@ -111,16 +116,7 @@ List<Widget> taskExtraPills(BuildContext context, Task task) {
       color: habit?.colorValue,
       onTap: () async {
         final hs = s.activeHabits;
-        final r = await showDialog<String>(
-          context: context,
-          builder: (ctx) => SimpleDialog(
-            title: const Text('Suma a un hábito al completarla'),
-            children: [
-              SimpleDialogOption(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Ninguno')),
-              for (final h in hs) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, h.id), child: Text(h.name)),
-            ],
-          ),
-        );
+        final r = await pickSq<String>(context, 'Suma a un hábito al completarla', [('', 'Ninguno'), for (final h in hs) (h.id, h.name)]);
         if (r != null) s.update(task, (t) => t.habitId = r.isEmpty ? null : r, label: 'Enlazar hábito');
       },
     ),
@@ -171,8 +167,23 @@ class _NotesEditorState extends State<NotesEditor> {
           child: Builder(builder: (context) {
             var box = 0;
             return MarkdownBody(
-              data: widget.controller.text,
+              data: widget.controller.text.replaceAllMapped(RegExp(r'\[\[([^\]\n]+)\]\]'), (m) => '[${m[1]}](tiqo-nota:${Uri.encodeComponent(m[1]!)})'),
               selectable: true,
+              onTapLink: (_, href, _) {
+                if (href == null) return;
+                if (href.startsWith('tiqo-nota:')) {
+                  final title = Uri.decodeComponent(href.substring(10));
+                  final n = Vault.instance.notes.values.where((x) => x.title.toLowerCase() == title.toLowerCase()).firstOrNull;
+                  if (n == null) {
+                    toast(context, 'No existe la nota «$title»');
+                    return;
+                  }
+                  NoteNav.instance.openNote(n.id);
+                  Nav.instance.go(Dest.notes);
+                  return;
+                }
+                openExternal(href);
+              },
               checkboxBuilder: (checked) {
                 final i = box++;
                 return GestureDetector(
@@ -192,7 +203,7 @@ class _NotesEditorState extends State<NotesEditor> {
           maxLines: null,
           minLines: 3,
           decoration: const InputDecoration(filled: false, border: InputBorder.none, hintText: 'Escribe una nota… (Markdown: **negrita**, - [ ] casilla, # título)'),
-          onChanged: (v) => s.update(widget.task, (t) => t.notes = v),
+          onChanged: (v) => saveSoon('t:${widget.task.id}:notes', () => s.update(widget.task, (t) => t.notes = v)),
         ),
     ]);
   }
@@ -242,12 +253,9 @@ class AttachmentsSection extends StatelessWidget {
           ]),
         ),
       for (final a in task.attachments)
-        ListTile(
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(a.isImage ? Ic.imagePlus : (a.ext == 'pdf' ? Ic.pdf : Ic.file), size: 18, color: tq.muted),
-          title: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text('${fmtSize(a.size)} · ${DateFormat('d MMM', 'es').format(a.added)}', style: TextStyle(color: tq.muted, fontSize: 12)),
+        Hover(
+          r: R.sm,
+          padding: const EdgeInsets.symmetric(horizontal: Sp.xs, vertical: 6),
           onTap: () {
             final b = s.fileBytes(a.id);
             if (b == null) {
@@ -256,19 +264,31 @@ class AttachmentsSection extends StatelessWidget {
               openBytes(context, a.name, b);
             }
           },
-          trailing: PopupMenuButton<String>(
-            onSelected: (v) async {
-              if (v == 'save') {
-                final b = s.fileBytes(a.id);
-                if (b != null) await FilePicker.platform.saveFile(fileName: a.name, bytes: b);
-              }
-              if (v == 'remove') s.detach(task, a);
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'save', child: Text('Guardar como…')),
-              PopupMenuItem(value: 'remove', child: Text('Quitar')),
-            ],
-          ),
+          builder: (h) => Row(children: [
+            Icon(a.isImage ? Ic.imagePlus : (a.ext == 'pdf' ? Ic.pdf : Ic.file), size: 18, color: h ? C.text2 : tq.muted),
+            const SizedBox(width: Sp.md),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2)),
+                Text('${fmtSize(a.size)} · ${DateFormat('d MMM', 'es').format(a.added)}', style: const TextStyle(color: C.faint, fontSize: Fs.xs)),
+              ]),
+            ),
+            KMenu<String>(
+              tip: 'Opciones',
+              onSelected: (v) async {
+                if (v == 'save') {
+                  final b = s.fileBytes(a.id);
+                  if (b != null) await FilePicker.platform.saveFile(fileName: a.name, bytes: b);
+                }
+                if (v == 'remove') s.detach(task, a);
+              },
+              items: () => const [
+                MenuOpt('save', 'Guardar como…', icon: Ic.download),
+                MenuOpt('remove', 'Quitar', icon: Ic.x, danger: true),
+              ],
+              child: const Padding(padding: EdgeInsets.all(6), child: Icon(Ic.ellipsis, size: 16, color: C.faint)),
+            ),
+          ]),
         ),
     ]);
   }
@@ -306,7 +326,7 @@ class _CommentsSectionState extends State<CommentsSection> {
       SectionHeader(
         title: _history ? 'Historial' : 'Comentarios',
         count: _history ? (t.history.isEmpty ? null : t.history.length) : (t.comments.isEmpty ? null : t.comments.length),
-        trailing: TextButton(onPressed: () => setState(() => _history = !_history), child: Text(_history ? 'Comentarios' : 'Historial')),
+        trailing: Btn(_history ? 'Comentarios' : 'Historial', ghost: true, dense: true, onTap: () => setState(() => _history = !_history)),
       ),
       if (_history)
         for (final e in t.history.reversed)
@@ -331,26 +351,15 @@ class _CommentsSectionState extends State<CommentsSection> {
                   SelectableText(c.text),
                 ]),
               ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: 'Borrar',
-                icon: Icon(Ic.mClose, size: 14, color: tq.muted),
-                onPressed: () => AppState.instance.deleteComment(t, c.id),
-              ),
+              IconBtn(Ic.mClose, size: 28, iconSize: 14, tip: 'Borrar', onTap: () => AppState.instance.deleteComment(t, c.id)),
             ]),
           ),
-        TextField(
-          controller: _c,
-          minLines: 1,
-          maxLines: 4,
-          textInputAction: TextInputAction.send,
-          decoration: InputDecoration(
-            hintText: 'Escribe un comentario',
-            isDense: true,
-            suffixIcon: IconButton(icon: const Icon(Ic.send, size: 16), onPressed: _send),
-          ),
-          onSubmitted: (_) => _send(),
-        ),
+        const SizedBox(height: Sp.xs),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(child: Field(controller: _c, hint: 'Escribe un comentario', onSubmit: (_) => _send())),
+          const SizedBox(width: Sp.sm),
+          IconBtn(Ic.send, tip: 'Enviar', onTap: _send),
+        ]),
       ],
     ]);
   }
