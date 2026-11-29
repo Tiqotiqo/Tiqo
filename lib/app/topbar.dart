@@ -21,7 +21,8 @@ class TopBar2 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nav = context.watch<Nav>();
-    final s = context.watch<AppState>();
+    final s = context.read<AppState>();
+    context.select<AppState, String>((s) => '${s.setting('topPinned', true)}|${nav.tabs.map((t) => t.dest == Dest.tasks ? s.titleOf(t.sel) : '').join('|')}');
     (IconData, String) info(NavTab t) {
       if (t.dest == Dest.tasks) {
         return (
@@ -55,7 +56,9 @@ class TopBar2 extends StatelessWidget {
                     builder: (context, c) {
                       final w = (c.maxWidth - 36) / nav.tabs.length;
                       final tw = w.clamp(90.0, 210.0);
-                      return Row(
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           for (var i = 0; i < nav.tabs.length; i++)
@@ -75,6 +78,7 @@ class TopBar2 extends StatelessWidget {
                             () => nav.newTab(),
                           ),
                         ],
+                      ),
                       );
                     },
                   ),
@@ -323,7 +327,8 @@ class _AutoTopBarState extends State<AutoTopBar> {
 
   @override
   Widget build(BuildContext context) {
-    final pinned = context.watch<AppState>().setting('topPinned', true);
+    final pinned = context.select<AppState, bool>((s) => s.setting('topPinned', true) == true);
+    final flat = context.select<AppState, bool>((s) => s.setting('frame', 'cards') == 'flat');
     final shown = _shown || pinned;
     return MouseRegion(
       opaque: false,
@@ -333,7 +338,7 @@ class _AutoTopBarState extends State<AutoTopBar> {
         duration: shown ? Mo.page : Mo.panel,
         curve: Mo.settle,
         height: shown ? kTopH : Sp.sm,
-        color: context.watch<AppState>().setting('frame', 'cards') == 'flat' && !Wallpaper.instance.active ? C.s3 : kBackdrop,
+        color: flat && !context.select<Wallpaper, bool>((w) => w.active) ? C.s3 : kBackdrop,
         child: ClipRect(
           child: OverflowBox(
             alignment: Alignment.bottomCenter,
