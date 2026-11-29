@@ -1,3 +1,8 @@
+import 'logic/sync.dart';
+import 'mobile/m_widgets.dart';
+import 'dart:async';
+import 'mobile/m_kit.dart' show debugPhone;
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -13,6 +18,8 @@ import 'package:provider/provider.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import 'app/desk/host.dart';
+import 'app/desk/app.dart';
+import 'app/desk/shape.dart';
 import 'app/nav.dart';
 import 'app/shell.dart';
 import 'app/theme.dart';
@@ -32,6 +39,9 @@ import 'ui/canvas/canvas_view.dart' show CanvasNav;
 import 'ui/board/board_view.dart' show BoardNav;
 import 'ui/canvas/draw_board.dart';
 import 'ui/lock.dart';
+import 'logic/backups.dart';
+import 'logic/system_notifications.dart';
+import 'app/native/drag_zone.dart' show NativeWindow;
 import 'ui/kit.dart' show TapOrigin;
 import 'ui/calendar/calendar_view.dart' show CalendarView, CalMode;
 import 'ui/home/home_view.dart' show HomeView;
@@ -46,8 +56,29 @@ Future<void> main([List<String> args = const []]) async {
   if (dataArg != null) logErrorsTo('${dataArg.substring(7)}/errors.log');
   if (kDebugMode && args.contains('--demo')) seedDemo(state);
   await Vault.instance.load();
+  if (kDebugMode && args.contains('--demo')) seedDemoAll(Vault.instance, dataArg?.substring(7) ?? Directory.systemTemp.path);
+  TapOrigin.init();
+  final debugNav = kDebugMode && args.any((a) => a.startsWith('--') && !a.startsWith('--data=') && a != '--background');
+  if (!debugNav && state.setting('restoreNav', true)) {
+    final raw = state.setting<String>('lastNav', '');
+    if (raw.isNotEmpty) {
+      try {
+        Nav.instance.restore((jsonDecode(raw) as Map).cast<String, Object?>());
+      } catch (_) {}
+    }
+  }
+  Timer? navSave;
+  Nav.instance.addListener(() {
+    navSave?.cancel();
+    navSave = Timer(const Duration(milliseconds: 800), () => state.setSettingQuiet('lastNav', jsonEncode(Nav.instance.snapshot())));
+  });
+  WidgetsBinding.instance.addPostFrameCallback((_) => NativeWindow.keepInTray(state.setting('keepTray', true)));
+  if (dataArg == null) Future.delayed(const Duration(seconds: 20), AutoBackup.runIfDue);
+  if (dataArg == null) Timer.periodic(const Duration(hours: 1), (_) => AutoBackup.runIfDue());
+  if (dataArg == null) Sync.start();
+  WidgetsBinding.instance.addPostFrameCallback((_) => SystemNotifications.init());
+  WidgetsBinding.instance.addPostFrameCallback((_) => HomeWidgets.init());
   for (final a in args) {
-    TapOrigin.init();
     if (a.startsWith('--calmode=') && kDebugMode) CalendarView.debugMode = CalMode.values.byName(a.substring(10));
     if (a.startsWith('--scroll=') && kDebugMode) HomeView.debugScroll = double.tryParse(a.substring(9)) ?? 0;
     if (a.startsWith('--dest=')) {
@@ -66,6 +97,8 @@ Future<void> main([List<String> args = const []]) async {
     }
     if (a == '--palette' && kDebugMode) Shell.debugPalette = true;
     if (a == '--more' && kDebugMode) Shell.debugMore = true;
+    if (a == '--phone' && kDebugMode) debugPhone = true;
+    if (a.startsWith('--dialog=') && kDebugMode) Shell.debugDialog = a.substring(9);
     if (a == '--graph-panel' && kDebugMode) NoteGraph.debugPanel = true;
     if (a == '--boards' && kDebugMode) {
       seedDemoNotes(Vault.instance);
@@ -157,7 +190,10 @@ Future<void> main([List<String> args = const []]) async {
   await Wallpaper.instance.prepareWindow();
   if (state.setting('mcpOn', false)) startMcp();
   syncStale();
-  (DeskIslandHost.supported ? runWidget : runApp)(MultiProvider(
+  final preview = kDebugMode ? args.where((a) => a.startsWith('--island-preview=')).firstOrNull?.substring(17) : null;
+  DeskIsland.debugMode = preview;
+  if (preview == 'focus') FocusController.instance.start();
+  (DeskIslandHost.supported && preview == null ? runWidget : runApp)(MultiProvider(
     providers: [
       ChangeNotifierProvider.value(value: state),
       ChangeNotifierProvider.value(value: Nav.instance),
@@ -166,7 +202,9 @@ Future<void> main([List<String> args = const []]) async {
       ChangeNotifierProvider.value(value: Vault.instance),
       ChangeNotifierProvider.value(value: NoteNav.instance),
     ],
-    child: DeskIslandHost.supported ? const DeskIslandViews(app: TiqoApp()) : const TiqoApp(),
+    child: preview != null
+        ? const _IslandPreview()
+        : (DeskIslandHost.supported ? const DeskIslandViews(app: TiqoApp()) : const TiqoApp()),
   ));
   final shot = kDebugMode ? args.where((a) => a.startsWith('--shot=')).firstOrNull?.substring(7) : null;
   if (shot != null) {
@@ -191,7 +229,9 @@ class TiqoApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = context.watch<AppState>();
+    context.select<AppState, (Color, AppStyle, String, String, double)>(
+        (s) => (s.accent, s.style, s.setting<String>('layout', 'studio'), s.setting<String>('font', 'Geist'), s.setting<double>('textScale', 1.0)));
+    final s = context.read<AppState>();
     final wp = context.watch<Wallpaper>();
     final glass = wp.active;
     final sys = wp.system;
@@ -255,4 +295,31 @@ class TiqoApp extends StatelessWidget {
       home: const LockGate(child: AlertLayer(child: Shell())),
     );
   }
+}
+
+class _IslandPreview extends StatelessWidget {
+  const _IslandPreview();
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: Stack(children: [
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2B3A55), Color(0xFF6B4E71), Color(0xFF1E2A38)])),
+            ),
+          ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: IslandShape.window.width,
+              height: IslandShape.window.height,
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(size: IslandShape.window),
+                child: const DeskIslandApp(),
+              ),
+            ),
+          ),
+        ]),
+      );
 }
