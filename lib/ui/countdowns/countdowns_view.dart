@@ -10,6 +10,7 @@ import '../../app/icons.dart';
 import '../glyph.dart';
 import '../empty.dart';
 import '../kit.dart';
+import '../pickers.dart';
 
 const _glyphs = ['confetti', 'cake', 'plane', 'ring', 'student', 'beach', 'tree', 'heart', 'flag', 'calendar', 'rocket', 'baby', 'gift'];
 
@@ -22,7 +23,12 @@ class CountdownsView extends StatelessWidget {
     final s = context.watch<AppState>();
     final wide = Nav.instance.wide;
     final today = DateTime.now();
-    final items = s.countdowns.values.toList()..sort((a, b) => a.daysFrom(today).abs().compareTo(b.daysFrom(today).abs()));
+    final items = s.countdowns.values.toList()
+      ..sort((a, b) {
+        final da = a.daysFrom(today), db = b.daysFrom(today);
+        if ((da < 0) != (db < 0)) return da < 0 ? 1 : -1;
+        return da.abs().compareTo(db.abs());
+      });
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHead(
         title: 'Cuentas atrás',
@@ -48,7 +54,7 @@ class CountdownsView extends StatelessWidget {
                 itemCount: items.length + 1,
                 itemBuilder: (_, i) => i == 0
                     ? NewTile(label: 'Nueva', onTap: () => _edit(context, null))
-                    : Entrance(delay: Duration(milliseconds: i * 40), child: _Card(c: items[i - 1], onTap: () => _edit(context, items[i - 1]))),
+                    : Entrance(delay: Duration(milliseconds: (i > 12 ? 12 : i) * 40), child: _Card(c: items[i - 1], onTap: () => _edit(context, items[i - 1]))),
               ),
       ),
     ]);
@@ -61,12 +67,13 @@ class CountdownsView extends StatelessWidget {
     var yearly = c?.yearly ?? false;
     var glyph = c?.emoji ?? emoji ?? 'confetti';
     var color = c?.color ?? listColors[4];
-    final r = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
+    final r = await showSqDialog<String>(
+      context,
+      width: 460,
+      scroll: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         return Padding(
-          padding: EdgeInsets.fromLTRB(Sp.xl, 0, Sp.xl, Sp.xl + MediaQuery.viewInsetsOf(ctx).bottom),
+          padding: const EdgeInsets.all(Sp.xl),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(c == null ? 'Nueva cuenta atrás' : 'Editar cuenta atrás',
                 style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
@@ -75,13 +82,13 @@ class CountdownsView extends StatelessWidget {
             const SizedBox(height: Sp.md),
             Row(children: [
               Btn(DateFormat('d MMMM y', 'es').format(date), icon: Ic.calendar, onTap: () async {
-                final d = await showDatePicker(context: ctx, firstDate: DateTime(1900), lastDate: DateTime(2200), initialDate: date);
+                final d = await pickDateSq(context: ctx, firstDate: DateTime(1900), lastDate: DateTime(2200), initialDate: date);
                 if (d != null) set(() => date = d);
               }),
               const Spacer(),
               const Text('Cada año', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2)),
               const SizedBox(width: Sp.sm),
-              Switch(value: yearly, onChanged: (v) => set(() => yearly = v), materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              Toggle(yearly, (v) => set(() => yearly = v)),
             ]),
             const SizedBox(height: Sp.lg),
             GlyphPicker(value: glyph, color: Color(color), onChanged: (k) => set(() => glyph = k), keys: _glyphs),
@@ -97,10 +104,11 @@ class CountdownsView extends StatelessWidget {
         );
       }),
     );
-    if (r == 'ok' && titleC.text.trim().isNotEmpty) {
+    final title0 = titleC.text.trim();
+    if (r == 'ok' && title0.isNotEmpty) {
       final x = c ?? Countdown(id: newId(), title: '', date: date);
       x
-        ..title = titleC.text.trim()
+        ..title = title0
         ..date = date
         ..yearly = yearly
         ..emoji = glyph
@@ -149,14 +157,24 @@ class _Card extends StatelessWidget {
         ]),
         const Spacer(),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(days == 0 ? '¡Hoy!' : '$n',
-              style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, color: days == 0 ? C.amber : color, letterSpacing: -1.5, height: 1, fontFeatures: const [FontFeature.tabularFigures()])),
+          Flexible(
+            flex: 3,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.bottomLeft,
+              child: Text(days == 0 ? '¡Hoy!' : '$n',
+                  style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, color: days == 0 ? C.amber : (days < 0 ? color.withValues(alpha: .6) : color), letterSpacing: -1.5, height: 1, fontFeatures: const [FontFeature.tabularFigures()])),
+            ),
+          ),
           const SizedBox(width: 6),
           if (days != 0)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 5),
-              child: Text(days > 0 ? (n == 1 ? 'día' : 'días') : (n == 1 ? 'día desde' : 'días desde'),
-                  style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
+            Flexible(
+              flex: 2,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 5),
+                child: Text(days > 0 ? (n == 1 ? 'día' : 'días') : (n == 1 ? 'día desde' : 'días desde'),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
+              ),
             ),
           const Spacer(),
           if (c.yearly) const Padding(padding: EdgeInsets.only(bottom: 6), child: Tooltip(message: 'Cada año', child: Icon(Ic.repeat, size: 13, color: C.faint))),
