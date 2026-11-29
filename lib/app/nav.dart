@@ -112,6 +112,9 @@ class Nav extends ChangeNotifier {
   final Set<String> selected = {};
   bool wide = false;
   final quickAddFocus = FocusNode();
+  final quickAddRequest = ValueNotifier<int>(0);
+
+  void requestQuickAdd() => quickAddRequest.value++;
   final GlobalKey<NavigatorState> navigatorKey = GlobalKey();
 
   bool get selecting => selected.isNotEmpty;
@@ -151,6 +154,50 @@ class Nav extends ChangeNotifier {
     notifyListeners();
   }
 
+  Map<String, Object?> snapshot() {
+    _syncTab();
+    Map<String, Object?> sj(Sel s) => {'sm': s.smart?.name, 'l': s.listId, 't': s.tag, 'f': s.filter};
+    return {
+      'tab': tab,
+      'tabs': [for (final t in tabs) {'d': t.dest.name, 's': sj(t.sel)}],
+      'sb': sidebar,
+      'r': right,
+    };
+  }
+
+  void restore(Map<String, Object?> m) {
+    Sel? sel0(Object? o) {
+      if (o is! Map) return null;
+      final sm = SmartList.values.where((x) => x.name == o['sm']).firstOrNull;
+      if (sm != null) return Sel.smart(sm);
+      if (o['l'] is String) return Sel.list(o['l'] as String);
+      if (o['t'] is String) return Sel.tag(o['t'] as String);
+      if (o['f'] is String) return Sel.filter(o['f'] as String);
+      return null;
+    }
+
+    final list = <NavTab>[];
+    for (final t in (m['tabs'] as List? ?? const [])) {
+      if (t is! Map) continue;
+      final d = Dest.values.where((x) => x.name == t['d']).firstOrNull;
+      if (d == null || !destOn(d)) continue;
+      list.add(NavTab(d, sel0(t['s']) ?? const Sel.smart(SmartList.today)));
+    }
+    if (list.isEmpty) return;
+    tabs
+      ..clear()
+      ..addAll(list);
+    tab = ((m['tab'] as num?)?.toInt() ?? 0).clamp(0, tabs.length - 1);
+    dest = tabs[tab].dest;
+    sel = tabs[tab].sel;
+    if (m['sb'] is bool) sidebar = m['sb'] as bool;
+    if (m.containsKey('r')) {
+      right = m['r'] as String?;
+      sidePanel = right != null;
+    }
+    notifyListeners();
+  }
+
   void togglePanel() {
     sidePanel = !sidePanel;
     right = sidePanel ? (right ?? 'inbox') : null;
@@ -169,6 +216,16 @@ class Nav extends ChangeNotifier {
     if (!destOn(d)) d = Dest.today;
     if (dest == d) return;
     _push();
+    dest = d;
+    selected.clear();
+    notifyListeners();
+  }
+
+  void goRoot(Dest d) {
+    if (!destOn(d)) d = Dest.today;
+    _back.clear();
+    _forward.clear();
+    if (dest == d) return;
     dest = d;
     selected.clear();
     notifyListeners();
