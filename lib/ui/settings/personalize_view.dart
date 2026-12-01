@@ -32,7 +32,7 @@ class PersonalizeView extends StatelessWidget {
         ),
       );
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        PageHead(title: 'Personalizar', sub: 'Tu Tiqo, a tu manera', onMenu: onMenu),
+        PageHead(title: 'Personalizar', sub: 'Tu Tiqotiqo, a tu manera', onMenu: onMenu),
         Expanded(
           child: two
               ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -78,8 +78,8 @@ class _Preview extends StatelessWidget {
             Expanded(
               child: Text(t,
                   style: TextStyle(
-                      fontWeight: FontWeight.w500,
-                      fontSize: 15,
+                      fontWeight: FontWeight.w400,
+                      fontSize: Fs.base,
                       color: done ? kMuted : kText,
                       decoration: done ? TextDecoration.lineThrough : null,
                       decorationColor: kMuted)),
@@ -90,7 +90,7 @@ class _Preview extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Padding(
         padding: EdgeInsets.only(left: 4, bottom: 8),
-        child: Text('VISTA PREVIA', style: TextStyle(fontFamily: 'GeistMono', fontSize: 11, letterSpacing: 1.4, color: kFaint)),
+        child: Text('VISTA PREVIA', style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, letterSpacing: 1.4, color: kFaint)),
       ),
       Expanded(
         child: SqClip(
@@ -103,7 +103,7 @@ class _Preview extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text('Buenos días', style: TextStyle(fontFamily: appFont, fontSize: 30, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.8)),
                 const SizedBox(height: 4),
-                Text('3 tareas · 1 hábito · 25 min de Focus', style: TextStyle(fontFamily: appFont, color: kMuted, fontWeight: FontWeight.w500)),
+                Text('3 tareas · 1 hábito · 25 min de Focus', style: TextStyle(fontFamily: appFont, color: kMuted, fontWeight: FontWeight.w400)),
                 const SizedBox(height: 16),
                 Panel(
                   r: r,
@@ -121,9 +121,9 @@ class _Preview extends StatelessWidget {
                       r: r,
                       padding: const EdgeInsets.all(14),
                       child: Row(children: [
-                        Ring(value: .68, size: 46, stroke: 6, child: Text('68', style: TextStyle(fontFamily: 'GeistMono', fontSize: 12, color: kText))),
+                        Ring(value: .68, size: 46, stroke: 6, child: Text('68', style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: kText))),
                         const SizedBox(width: 12),
-                        const Expanded(child: Text('Semana', style: TextStyle(fontWeight: FontWeight.w500, color: kText))),
+                        const Expanded(child: Text('Semana', style: TextStyle(fontWeight: FontWeight.w400, color: kText))),
                       ]),
                     ),
                   ),
