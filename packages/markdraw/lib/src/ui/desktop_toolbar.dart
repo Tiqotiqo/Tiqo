@@ -3,6 +3,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../markdraw.dart' hide TextAlign;
+import 'hamburger_menu.dart' show showExMenu, ExMenuPanel, ExMenuItem;
 
 /// Barra de herramientas de escritorio, medida sobre la de Excalidraw: isla de 44 px de alto
 /// (relleno 4), botones de 36 px separados 4, icono de 16, atajo de 10 px abajo a la derecha,
@@ -68,7 +69,7 @@ class DesktopToolbar extends StatelessWidget {
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
           color: ExColors.island,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(14),
           boxShadow: ExColors.islandShadow,
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -86,28 +87,29 @@ class DesktopToolbar extends StatelessWidget {
           ],
           tool(ToolType.eraser),
           const _ExDivider(8, 4),
-          PopupMenuButton<ToolType>(
-            tooltip: 'Más herramientas',
-            position: PopupMenuPosition.under,
-            offset: const Offset(0, 8),
-            color: ExColors.island,
-            constraints: const BoxConstraints(minWidth: 200),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            onSelected: controller.switchTool,
-            itemBuilder: (_) => [
-              for (final t in const [ToolType.frame, ToolType.laser])
-                PopupMenuItem(
-                  value: t,
-                  height: 36,
-                  child: Row(children: [
-                    ExIcon(exIconNameFor(t), size: 16, color: active == t ? ExColors.primary : ExColors.onSurface),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(names[t]!, style: const TextStyle(fontSize: 13.5, color: ExColors.onSurface))),
-                    Text(shortcutForToolType(t) ?? '', style: const TextStyle(fontSize: 12, color: ExColors.keybinding)),
-                  ]),
+          Builder(
+            builder: (anchor) => _ExToolButton(
+              icon: 'moreTools',
+              tooltip: 'Más herramientas',
+              active: extraActive,
+              onTap: () => showExMenu(
+                anchor,
+                (ctx) => ExMenuPanel(
+                  width: 220,
+                  onSelected: (v) {
+                    Navigator.of(ctx).pop();
+                    controller.switchTool(ToolType.values.firstWhere((t) => t.name == v));
+                  },
+                  sections: [
+                    [
+                      for (final t in const [ToolType.frame, ToolType.laser])
+                        ExMenuItem(t.name, null, names[t]!, exIcon: exIconNameFor(t), shortcut: shortcutForToolType(t), checked: active == t),
+                    ],
+                  ],
                 ),
-            ],
-            child: _ExToolButton(icon: 'moreTools', tooltip: 'Más herramientas', active: extraActive, onTap: null),
+                offset: const Offset(-180, 44),
+              ),
+            ),
           ),
         ]),
       ),
@@ -153,29 +155,20 @@ class _ExToolButtonState extends State<_ExToolButton> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOut,
         width: 36,
         height: 36,
         decoration: BoxDecoration(
           color: on ? ExColors.primaryContainer : (_hover ? ExColors.surfaceHigh : Colors.transparent),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
         ),
-        child: Stack(children: [
-          Center(
-            child: widget.icon == 'moreTools'
-                ? Icon(Icons.more_vert, size: 16, color: iconColor)
-                : ExIcon(widget.icon, size: 16, color: iconColor, filled: on && widget.fillable),
-          ),
-          if (widget.shortcut != null)
-            Positioned(
-              right: 3,
-              bottom: 2,
-              child: Text(
-                widget.shortcut!,
-                style: TextStyle(fontSize: 10, height: 1, color: on ? ExColors.onPrimaryContainer : ExColors.keybinding),
-              ),
-            ),
-        ]),
+        child: Center(
+          child: widget.icon == 'moreTools'
+              ? Icon(Icons.more_horiz, size: 18, color: iconColor)
+              : ExIcon(widget.icon, size: 17, color: iconColor, filled: on && widget.fillable),
+        ),
       ),
     );
     return Semantics(
