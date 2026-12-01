@@ -24,35 +24,51 @@ abstract final class ExTheme {
 Widget exFiltered(Widget child) => ExTheme.dark ? ColorFiltered(colorFilter: exDarkFilter, child: child) : child;
 
 /// Colores del tema oscuro de Excalidraw (packages/excalidraw/css/theme.scss).
-abstract final class ExColors {
-  static const canvas = Color(0xFF121212);
-  static const island = Color(0xFF232329);
-  static const onSurface = Color(0xFFE3E3E8);
-  static const surfaceHigh = Color(0xFF2E2D39);
-  static const surfaceLow = Color(0xFF232329);
-  static const surfaceMid = Color(0xFF18181B);
-  static const primary = Color(0xFFA8A5FF);
-  static const primaryContainer = Color(0xFF403E6A);
-  static const onPrimaryContainer = Color(0xFFE0DFFF);
-  static const outline = Color(0xFF8E8D9C);
-  static const outlineVariant = Color(0xFF46464F);
-  static const keybinding = Color(0xFF7A7A7A);
-  static const danger = Color(0xFFFFA8A5);
-  static const input = Color(0xFF121212);
-  static const inputBorder = Color(0xFF2E2E2E);
-
-  static const islandShadow = [
-    BoxShadow(color: Color(0x2B000000), blurRadius: 1),
-    BoxShadow(color: Color(0x14000000), blurRadius: 3),
-    BoxShadow(color: Color(0x0D000000), blurRadius: 14, offset: Offset(0, 7)),
-  ];
+class ExCompact extends InheritedWidget {
+  const ExCompact({super.key, required super.child});
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ExCompact>() != null;
+  @override
+  bool updateShouldNotify(ExCompact oldWidget) => false;
 }
 
-/// Tema de Flutter con los colores de Excalidraw en oscuro, para envolver el editor.
-ThemeData excalidrawDarkTheme(ThemeData base) {
-  const cs = ColorScheme.dark(
+abstract final class ExColors {
+  static bool get _d => ExTheme.dark;
+  static Color get canvas => _d ? const Color(0xFF121212) : const Color(0xFFFFFFFF);
+  static Color get island => _d ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF);
+  static Color get onSurface => _d ? const Color(0xFFF2F2F4) : const Color(0xFF1B1B1F);
+  static Color get surfaceHigh => _d ? const Color(0xFF2C2C2F) : const Color(0xFFF1F0FF);
+  static Color get surfaceLow => _d ? const Color(0xFF232325) : const Color(0xFFECECF4);
+  static Color get surfaceMid => _d ? const Color(0xFF161617) : const Color(0xFFF6F6F9);
+  static Color get primary => _d ? const Color(0xFFE8E8EC) : const Color(0xFF6965DB);
+  static Color get primaryContainer => _d ? const Color(0xFF3A3A3F) : const Color(0xFFE0DFFF);
+  static Color get onPrimaryContainer => _d ? const Color(0xFFFFFFFF) : const Color(0xFF030064);
+  static Color get outline => _d ? const Color(0xFF8E8E95) : const Color(0xFF767680);
+  static Color get outlineVariant => _d ? const Color(0xFF3A3A3F) : const Color(0xFFC5C5D0);
+  static Color get keybinding => _d ? const Color(0xFF7A7A7A) : const Color(0xFF9B9BA6);
+  static Color get danger => _d ? const Color(0xFFFFA8A5) : const Color(0xFFDB6965);
+  static Color get input => _d ? const Color(0xFF161617) : const Color(0xFFFFFFFF);
+  static Color get inputBorder => _d ? const Color(0xFF2C2C2F) : const Color(0xFFD6D6DE);
+  static Color get disabled => _d ? const Color(0xFF5C5C5C) : const Color(0xFFB8B8C2);
+  static Color get tooltip => _d ? const Color(0xFF1B1B1F) : const Color(0xFF1B1B1F);
+  static Color get sliderTrack => _d ? const Color(0xFF3A3A3F) : const Color(0xFFD9D8FF);
+
+  static List<BoxShadow> get islandShadow => _d
+      ? const [
+          BoxShadow(color: Color(0x14FFFFFF), spreadRadius: .5),
+          BoxShadow(color: Color(0x40000000), blurRadius: 18, offset: Offset(0, 8), spreadRadius: -4),
+        ]
+      : const [
+          BoxShadow(color: Color(0x1A000000), blurRadius: 1),
+          BoxShadow(color: Color(0x0F000000), blurRadius: 4, offset: Offset(0, 1)),
+          BoxShadow(color: Color(0x0D000000), blurRadius: 14, offset: Offset(0, 7)),
+        ];
+}
+
+ThemeData excalidrawTheme(ThemeData base) {
+  final d = ExTheme.dark;
+  final cs = (d ? const ColorScheme.dark() : const ColorScheme.light()).copyWith(
     primary: ExColors.primary,
-    onPrimary: Color(0xFF121212),
+    onPrimary: d ? const Color(0xFF121212) : Colors.white,
     primaryContainer: ExColors.primaryContainer,
     onPrimaryContainer: ExColors.onPrimaryContainer,
     secondary: ExColors.primary,
@@ -72,6 +88,7 @@ ThemeData excalidrawDarkTheme(ThemeData base) {
   );
   const font = 'packages/markdraw/Assistant';
   return base.copyWith(
+    brightness: d ? Brightness.dark : Brightness.light,
     textTheme: base.textTheme.apply(fontFamily: font, bodyColor: ExColors.onSurface, displayColor: ExColors.onSurface),
     colorScheme: cs,
     scaffoldBackgroundColor: ExColors.canvas,
@@ -81,17 +98,17 @@ ThemeData excalidrawDarkTheme(ThemeData base) {
     hoverColor: ExColors.surfaceHigh,
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,
-    iconTheme: const IconThemeData(color: ExColors.onSurface, size: 16),
-    tooltipTheme: const TooltipThemeData(
-      decoration: BoxDecoration(color: Color(0xFF1B1B1F), borderRadius: BorderRadius.all(Radius.circular(6))),
-      textStyle: TextStyle(color: ExColors.onSurface, fontSize: 12, fontFamily: 'packages/markdraw/Assistant'),
-      waitDuration: Duration(milliseconds: 400),
+    iconTheme: IconThemeData(color: ExColors.onSurface, size: 16),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(color: ExColors.tooltip, borderRadius: const BorderRadius.all(Radius.circular(6))),
+      textStyle: const TextStyle(color: Color(0xFFE3E3E8), fontSize: 12, fontFamily: 'packages/markdraw/Assistant'),
+      waitDuration: const Duration(milliseconds: 400),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: ExColors.island,
       elevation: 8,
-      textStyle: const TextStyle(color: ExColors.onSurface, fontSize: 13.5, fontFamily: 'packages/markdraw/Assistant'),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: ExColors.surfaceHigh)),
+      textStyle: TextStyle(color: ExColors.onSurface, fontSize: 13.5, fontFamily: 'packages/markdraw/Assistant'),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: ExColors.surfaceHigh)),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: ExColors.island,
@@ -101,18 +118,20 @@ ThemeData excalidrawDarkTheme(ThemeData base) {
       filled: true,
       fillColor: ExColors.input,
       isDense: true,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: ExColors.inputBorder)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: ExColors.inputBorder)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: ExColors.primary)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: ExColors.inputBorder)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: ExColors.inputBorder)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: ExColors.primary)),
     ),
-    sliderTheme: const SliderThemeData(
+    sliderTheme: SliderThemeData(
       activeTrackColor: ExColors.primary,
-      inactiveTrackColor: Color(0xFF4F4D6F),
+      inactiveTrackColor: ExColors.sliderTrack,
       thumbColor: ExColors.primary,
       trackHeight: 4,
     ),
   );
 }
+
+ThemeData excalidrawDarkTheme(ThemeData base) => excalidrawTheme(base);
 
 /// Icono de Excalidraw por nombre (ver excalidraw_icons.dart).
 class ExIcon extends StatelessWidget {
@@ -156,7 +175,7 @@ class ExIsland extends StatelessWidget {
         decoration: BoxDecoration(
           color: ExColors.island,
           borderRadius: BorderRadius.circular(8),
-          boxShadow: flat ? const [BoxShadow(color: ExColors.canvas, spreadRadius: 1)] : ExColors.islandShadow,
+          boxShadow: flat ? [BoxShadow(color: ExColors.canvas, spreadRadius: 1)] : ExColors.islandShadow,
         ),
         child: child,
       );
@@ -335,8 +354,38 @@ class ExRange extends StatelessWidget {
   static const _track = Color(0xFF534F7A);
   static const _thumb = Color(0xFF3D3D3D);
 
+  Widget _compact(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final w = c.maxWidth;
+        void set(double dx) => onChanged(((dx - 13) / (w - 26)).clamp(0.0, 1.0));
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (d) => set(d.localPosition.dx),
+          onHorizontalDragUpdate: (d) => set(d.localPosition.dx),
+          child: SizedBox(
+            height: 44,
+            child: Stack(alignment: Alignment.centerLeft, children: [
+              Container(height: 44, decoration: BoxDecoration(color: const Color(0xFF232325), borderRadius: BorderRadius.circular(14))),
+              Container(
+                width: 26 + (w - 26) * value,
+                height: 44,
+                decoration: BoxDecoration(color: const Color(0xFF3A3A3F), borderRadius: BorderRadius.circular(14)),
+              ),
+              Positioned(
+                left: 14,
+                child: Text('${(value * 100).round()} %', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFFF2F2F4))),
+              ),
+              Positioned(
+                left: (w - 26) * value + 9,
+                child: Container(width: 4, height: 20, decoration: BoxDecoration(color: const Color(0xFFF2F2F4), borderRadius: BorderRadius.circular(2))),
+              ),
+            ]),
+          ),
+        );
+      });
+
   @override
   Widget build(BuildContext context) {
+    if (ExCompact.of(context)) return _compact(context);
     return LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth;
       void set(double dx) => onChanged(((dx - 8) / (w - 16)).clamp(0.0, 1.0));
@@ -356,7 +405,7 @@ class ExRange extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(2),
                   gradient: LinearGradient(
-                    colors: const [_track, _track, ExColors.surfaceHigh, ExColors.surfaceHigh],
+                    colors: [_track, _track, ExColors.surfaceHigh, ExColors.surfaceHigh],
                     stops: [0, value, value, 1],
                   ),
                 ),
@@ -367,11 +416,11 @@ class ExRange extends StatelessWidget {
               top: 2,
               child: Container(width: 16, height: 16, decoration: const BoxDecoration(color: _thumb, shape: BoxShape.circle)),
             ),
-            const Positioned(left: 4, top: 21, child: Text('0', style: TextStyle(fontSize: 12, color: ExColors.onSurface))),
+            Positioned(left: 4, top: 21, child: Text('0', style: TextStyle(fontSize: 12, color: ExColors.onSurface))),
             Positioned(
               right: 0,
               top: 21,
-              child: Text('${(value * 100).round()}', style: const TextStyle(fontSize: 12, color: ExColors.onSurface)),
+              child: Text('${(value * 100).round()}', style: TextStyle(fontSize: 12, color: ExColors.onSurface)),
             ),
           ]),
         ),
