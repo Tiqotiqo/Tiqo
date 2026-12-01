@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../data/app_state.dart';
 
@@ -40,9 +41,60 @@ class NavTab {
   Sel sel;
 }
 
+class BackEntry {
+  BackEntry(this.onBack, this.hideDock);
+  final VoidCallback onBack;
+  final bool hideDock;
+}
+
+class FabEntry {
+  FabEntry(this.onTap);
+  VoidCallback onTap;
+}
+
 class Nav extends ChangeNotifier {
   Nav._();
   static final instance = Nav._();
+
+  final List<FabEntry> fabs = [];
+  VoidCallback? get fab => fabs.isEmpty ? null : fabs.last.onTap;
+
+  void addFab(FabEntry e) {
+    fabs.add(e);
+    _notifyLater();
+  }
+
+  void removeFab(FabEntry e) {
+    fabs.remove(e);
+    _notifyLater();
+  }
+
+  final List<BackEntry> layers = [];
+  bool get dockHidden => layers.any((l) => l.hideDock);
+
+  void addLayer(BackEntry e) {
+    layers.add(e);
+    _notifyLater();
+  }
+
+  void removeLayer(BackEntry e) {
+    layers.remove(e);
+    _notifyLater();
+  }
+
+  bool popLayer() {
+    if (layers.isEmpty) return false;
+    layers.last.onBack();
+    return true;
+  }
+
+  void _notifyLater() {
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.idle) {
+      notifyListeners();
+    } else {
+      SchedulerBinding.instance.addPostFrameCallback((_) => notifyListeners());
+    }
+  }
 
   final List<NavTab> tabs = [NavTab(Dest.home, const Sel.smart(SmartList.today))];
   int tab = 0;
