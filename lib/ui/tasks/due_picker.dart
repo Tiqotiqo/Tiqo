@@ -145,14 +145,14 @@ class _QuickBtn extends StatelessWidget {
           width: 46,
           height: 46,
           decoration: BoxDecoration(
-            color: on ? C.s7 : C.s4,
+            color: C.s4,
             borderRadius: BorderRadius.circular(R.md),
-            border: Border.all(color: on ? C.lineStrong : C.line),
+            border: Border.all(color: on ? C.text : C.line, width: on ? 2 : 1),
           ),
-          child: Icon(on ? icon : icon, size: 20, color: on ? C.text : C.muted),
+          child: Icon(icon, size: 20, color: on ? C.text : C.muted),
         ),
         const SizedBox(height: Sp.xs + 2),
-        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: on ? C.text : C.faint)),
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: on ? C.text : C.faint, fontWeight: on ? FontWeight.w700 : FontWeight.w400)),
       ]),
     );
   }
@@ -238,11 +238,11 @@ class _RecSheetState extends State<_RecSheet> {
           if (_r.freq != RepeatFreq.weekdays) ...[
             const SizedBox(height: 16),
             Row(children: [
-              const Text('Cada', style: TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w500)),
+              const Text('Cada', style: TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w400)),
               const SizedBox(width: 12),
               _Stepper(value: _r.interval, min: 1, onChanged: (v) => setState(() => _r = _r.copyWith(interval: v))),
               const SizedBox(width: 12),
-              Text(style: const TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w500), switch (_r.freq) {
+              Text(style: const TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w400), switch (_r.freq) {
                 RepeatFreq.daily => _r.interval == 1 ? 'día' : 'días',
                 RepeatFreq.weekly => _r.interval == 1 ? 'semana' : 'semanas',
                 RepeatFreq.monthly => _r.interval == 1 ? 'mes' : 'meses',
@@ -272,7 +272,7 @@ class _RecSheetState extends State<_RecSheet> {
                       border: Border.all(color: _r.weekdays.contains(d) ? C.primary : C.line),
                     ),
                     child: Text(weekdayShort[d - 1],
-                        style: TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.sm, color: _r.weekdays.contains(d) ? C.onPrimary : C.text2)),
+                        style: TextStyle(fontWeight: FontWeight.w400, fontSize: Fs.sm, color: _r.weekdays.contains(d) ? C.onPrimary : C.text2)),
                   ),
                 ),
             ]),
@@ -302,7 +302,7 @@ class _RecSheetState extends State<_RecSheet> {
             child: Row(children: [
               const Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Contar desde que se completa', style: TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w500)),
+                  Text('Contar desde que se completa', style: TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w400)),
                   SizedBox(height: 2),
                   Text('La siguiente fecha sale del día en que la marcas', style: TextStyle(color: C.faint, fontSize: Fs.xs)),
                 ]),
@@ -315,14 +315,14 @@ class _RecSheetState extends State<_RecSheet> {
             r: R.sm,
             padding: const EdgeInsets.symmetric(vertical: Sp.sm + 2),
             builder: (h) => Row(children: [
-              const Expanded(child: Text('Termina', style: TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w500))),
+              const Expanded(child: Text('Termina', style: TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w400))),
               Text(
                 _r.until != null
                     ? fmtDay(_r.until!, DateTime.now())
                     : _r.count != null
                         ? 'Tras ${_r.count} veces'
                         : 'Nunca',
-                style: TextStyle(fontSize: Fs.sm, color: h ? C.text : C.muted, fontWeight: FontWeight.w500),
+                style: TextStyle(fontSize: Fs.sm, color: h ? C.text : C.muted, fontWeight: FontWeight.w400),
               ),
               const SizedBox(width: 4),
               const Icon(Ic.chevronRight, size: 15, color: C.dim),
@@ -351,7 +351,7 @@ class _RecSheetState extends State<_RecSheet> {
             Padding(
               padding: const EdgeInsets.only(bottom: Sp.sm),
               child: Row(children: [
-                const Expanded(child: Text('Veces', style: TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w500))),
+                const Expanded(child: Text('Veces', style: TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w400))),
                 _Stepper(value: _r.count!, min: 2, max: 365, onChanged: (v) => setState(() => _r = _r.copyWith(count: v))),
               ]),
             ),
