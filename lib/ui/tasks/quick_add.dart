@@ -35,7 +35,7 @@ class QuickAddController extends TextEditingController {
       };
       spans.add(TextSpan(
         text: text.substring(tk.start, tk.end),
-        style: TextStyle(color: c, backgroundColor: c.withValues(alpha: .14), fontWeight: FontWeight.w500),
+        style: TextStyle(color: c, backgroundColor: c.withValues(alpha: .14), fontWeight: FontWeight.w400),
       ));
       i = tk.end;
     }
@@ -148,9 +148,9 @@ class _QuickAddState extends State<QuickAdd> {
               autofocus: widget.autofocus,
               onSubmitted: (_) => _submit(),
               textInputAction: TextInputAction.done,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: C.text),
+              style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text),
               decoration: InputDecoration(
-                hintStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: C.faint),
+                hintStyle: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.faint),
                 filled: false,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
@@ -164,7 +164,7 @@ class _QuickAddState extends State<QuickAdd> {
           if (p != null)
             Padding(
               padding: const EdgeInsets.only(left: 6),
-              child: MRound(Ic.mArrowUpwardRounded, tip: 'Añadir', size: 34, color: C.onPrimary, fill: C.primary, onTap: _submit),
+              child: Padding(padding: EdgeInsets.only(right: widget.compact ? 6 : 0), child: MRound(Ic.mArrowUpwardRounded, tip: 'Añadir', size: widget.compact ? 24 : 34, color: C.onPrimary, fill: C.primary, onTap: _submit)),
             ),
         ]),
         AnimatedSize(
@@ -190,7 +190,7 @@ class _QuickAddState extends State<QuickAdd> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: 12, color: c),
             const SizedBox(width: 4),
-            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: c, fontWeight: FontWeight.w500)),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: c, fontWeight: FontWeight.w400)),
           ]),
         ),
       );
