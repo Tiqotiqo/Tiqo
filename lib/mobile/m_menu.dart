@@ -8,12 +8,13 @@ import '../app/nav.dart';
 import '../app/sidebar.dart' show PanelCounts;
 import '../app/theme.dart';
 import '../data/app_state.dart';
-import '../ui/common.dart' show toast;
+import '../ui/common.dart' show toast, EdgeFade;
 import '../ui/glyph.dart';
 import '../ui/kit.dart' show FitText;
 import '../ui/lists/list_dialogs.dart';
 import '../ui/search/command_palette.dart';
 import 'm_kit.dart';
+import 'm_sheet.dart';
 
 class _Spot {
   const _Spot(this.label, this.icon, this.color, this.dest, {this.sel});
@@ -31,7 +32,7 @@ const _spots = [
   _Spot('Calendario', Ic.calendarDays, mIcon, Dest.calendar),
   _Spot('Hábitos', Ic.flame, mIcon, Dest.habits),
   _Spot('Notas', Ic.notebook, mIcon, Dest.notes),
-  _Spot('Enfoque', Ic.timer, mIcon, Dest.focus),
+  _Spot('Focus', Ic.timer, mIcon, Dest.focus),
   _Spot('Todas', Ic.squareCheck, mIcon, Dest.tasks, sel: Sel.smart(SmartList.all)),
   _Spot('Cuentas', Ic.hourglass, mIcon, Dest.countdowns),
 ];
@@ -88,7 +89,7 @@ class MobileMenu extends StatelessWidget {
                     child: const Row(children: [
                       Icon(Ic.search, size: 19, color: C.faint),
                       SizedBox(width: 10),
-                      Expanded(child: Text('Buscar', maxLines: 1, style: TextStyle(fontSize: 15.5, color: C.faint, fontWeight: FontWeight.w500))),
+                      Expanded(child: Text('Buscar', maxLines: 1, style: TextStyle(fontSize: Fs.base, color: C.faint, fontWeight: FontWeight.w400))),
                     ]),
                   ),
                 ),
@@ -98,7 +99,7 @@ class MobileMenu extends StatelessWidget {
             ]),
           ),
           Expanded(
-            child: ListView(padding: const EdgeInsets.fromLTRB(M.side, 0, M.side, Sp.x2), children: [
+            child: EdgeFade(top: 18, bottom: 40, child: ListView(padding: const EdgeInsets.fromLTRB(M.side, 0, M.side, Sp.x2), children: [
               GridView.count(
                 crossAxisCount: 3,
                 shrinkWrap: true,
@@ -113,12 +114,7 @@ class MobileMenu extends StatelessWidget {
                       on: isOn(x),
                       count: count(x),
                       onTap: () => go(() => x.sel != null ? nav.select(x.sel!) : nav.go(x.dest)),
-                      onLongPress: x.sel != null || dockTabs(s).contains(x.dest)
-                          ? null
-                          : () {
-                              pinToDock(x.dest);
-                              toast(context, '${destShort(x.dest)} está en la barra');
-                            },
+                      onLongPress: x.sel != null || dockTabs(s).contains(x.dest) ? null : () => _pinSheet(context, x.dest),
                     ),
                 ],
               ),
@@ -143,24 +139,79 @@ class MobileMenu extends StatelessWidget {
                     label: destShort(d),
                     on: nav.dest == d,
                     onTap: () => go(() => nav.go(d)),
-                    onLongPress: dockTabs(s).contains(d)
-                        ? null
-                        : () {
-                            pinToDock(d);
-                            toast(context, '${destShort(d)} está en la barra');
-                          },
+                    onLongPress: dockTabs(s).contains(d) ? null : () => _pinSheet(context, d),
                   ),
               ],
-              const Padding(
-                padding: EdgeInsets.fromLTRB(Sp.xs, Sp.xl, Sp.xs, 0),
-                child: Text('Mantén pulsada una sección para ponerla en la barra de abajo.', style: TextStyle(fontSize: 12.5, color: C.dim, height: 1.4)),
+              Padding(
+                padding: const EdgeInsets.only(top: Sp.xl),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white.withValues(alpha: .06))),
+                  child: const Row(children: [
+                    Icon(SolarIconsOutline.pinList, size: 20, color: C.faint),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Tu barra de abajo', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
+                        SizedBox(height: 2),
+                        Text('Deja el dedo sobre una sección y elige qué hueco ocupa.', style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.35)),
+                      ]),
+                    ),
+                  ]),
+                ),
               ),
-            ]),
+            ])),
           ),
         ]),
       ),
     );
   }
+}
+
+Future<void> _pinSheet(BuildContext context, Dest d) async {
+  final tabs = dockTabs(AppState.instance);
+  final at = await showMSheet<int>(
+    context,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(destLine(d), size: 22, color: destColor(d)),
+          const SizedBox(width: 10),
+          Expanded(child: Text('Poner ${destShort(d)} en la barra', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.3))),
+        ]),
+        const Padding(
+          padding: EdgeInsets.only(top: 4, bottom: 16),
+          child: Text('Toca la sección que quieres cambiar.', style: TextStyle(fontSize: Fs.md, color: C.faint)),
+        ),
+        Row(children: [
+          for (var i = 0; i < tabs.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: MPress(
+                onTap: () => Navigator.pop(ctx, i),
+                haptic: true,
+                radius: 18,
+                scale: .94,
+                child: Container(
+                  height: 78,
+                  decoration: BoxDecoration(color: M.card2, borderRadius: BorderRadius.circular(18)),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Icon(destLine(tabs[i]), size: 22, color: C.text2),
+                    const SizedBox(height: 8),
+                    FitText(destShort(tabs[i]), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.muted), minScale: .75),
+                  ]),
+                ),
+              ),
+            ),
+          ],
+        ]),
+      ]),
+    ),
+  );
+  if (at == null) return;
+  pinToDock(d, at: at);
+  if (context.mounted) toast(context, '${destShort(d)} está en la barra');
 }
 
 class _Tile extends StatelessWidget {
@@ -191,10 +242,10 @@ class _Tile extends StatelessWidget {
               Icon(spot.icon, size: 22, color: spot.color),
               const Spacer(),
               if (count != null && count! > 0)
-                Text('$count', textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                Text('$count', textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
             ]),
             const Spacer(),
-            FitText(spot.label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: on ? C.text : C.text2), minScale: .8),
+            FitText(spot.label, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: on ? C.text : C.text2), minScale: .8),
           ]),
         ),
       );
@@ -209,7 +260,7 @@ class _Head extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.xl, 0, Sp.xs),
         child: Row(children: [
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: C.faint))),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.faint))),
           if (onAdd != null) MRound(Ic.plus, tip: 'Nueva lista', size: 32, fill: Colors.transparent, color: C.faint, onTap: onAdd),
         ]),
       );
@@ -239,8 +290,8 @@ class _Line extends StatelessWidget {
           child: Row(children: [
             SizedBox(width: 24, child: Center(child: lead)),
             const SizedBox(width: 14),
-            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w500, color: dim ? C.faint : (on ? C.text : C.text2)))),
-            if (count > 0) Text('$count', style: const TextStyle(fontSize: 13.5, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w400, color: dim ? C.faint : (on ? C.text : C.text2)))),
+            if (count > 0) ...[const SizedBox(width: 12), Text('$count', style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]))],
           ]),
         ),
       );
