@@ -5,9 +5,12 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tiqo/ui/tasks/quick_add.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:tiqo/mobile/m_menu.dart';
+import 'package:tiqo/mobile/m_kit.dart' show MenuDots;
 import 'package:tiqo/app/nav.dart';
 import 'package:tiqo/app/wallpaper.dart';
 import 'package:tiqo/data/app_state.dart';
@@ -110,6 +113,15 @@ void main() {
     s.updateList(work, (l) => l.view = 'kanban');
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
     expect(find.text('Por hacer'), findsWidgets);
+    final before = s.tasks.length;
+    await tester.tap(find.text('Añadir tarea').first);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    await tester.enterText(find.descendant(of: find.byType(QuickAdd).last, matching: find.byType(TextField)), 'Tarea desde el tablero');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('Añadir').last);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    expect(s.tasks.length, before + 1, reason: 'el botón del tablero crea la tarea');
+    expect(find.text('Tarea desde el tablero'), findsOneWidget);
 
     s.complete(t);
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
@@ -117,6 +129,7 @@ void main() {
     s.undo();
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
     expect(s.tasks[t.id]!.isOpen, true);
+    await tester.pump(const Duration(seconds: 3));
   });
 
   testWidgets('móvil: todas las pantallas', (tester) async {
@@ -130,7 +143,7 @@ void main() {
     }
     Nav.instance.go(Dest.tasks);
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.bySemanticsLabel('Nueva tarea'));
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
     expect(find.byType(BottomSheet), findsOneWidget);
   });
@@ -366,7 +379,8 @@ void main() {
     await tester.tap(find.text('Física').first);
     await settle('asignatura: resumen');
     for (final t in ['Temas', 'Materiales', 'Evaluación', 'Tareas', 'Estudiar con IA', 'Tiempo', 'Resumen']) {
-      await tester.tap(find.text(t).hitTestable().first);
+      final f = find.text(t).hitTestable();
+      await tester.tap((f.evaluate().isEmpty && t == 'Estudiar con IA' ? find.text('IA').hitTestable() : f).first);
       await settle('asignatura: $t');
     }
     await tester.tap(find.text('Temas').hitTestable().first);
@@ -425,7 +439,7 @@ void main() {
     await tester.pump();
     final handles = find.byWidgetPredicate((w) => w is Container && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).shape == BoxShape.circle && (w.decoration as BoxDecoration).border != null && w.constraints?.maxWidth == 10);
     expect(handles, findsNWidgets(4));
-    final from = tester.getCenter(handles.at(1)); // derecha
+    final from = tester.getCenter(handles.at(1));
     final to = tester.getCenter(find.text('Regla de la cadena con raíces'));
     final drag = await tester.startGesture(from, kind: PointerDeviceKind.mouse);
     for (var i = 1; i <= 12; i++) {
@@ -441,7 +455,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
   });
 
-  testWidgets('móvil con datos: todas las pantallas, detalle, ajustes y «Más» a 360 y 430', (tester) async {
+  testWidgets('móvil con datos: todas las pantallas, detalle, ajustes y menú a 360 y 430', (tester) async {
     final s = await _boot(tester, const Size(360, 780));
     seedDemo(s);
     seedDemoNotes(Vault.instance);
@@ -499,14 +513,16 @@ void main() {
       Navigator.of(tester.element(find.byType(TaskDetailPage))).pop();
       await settle('volver del detalle');
       expect(find.byType(TaskDetailPage), findsNothing);
-      await tester.tap(find.text('Más'));
-      await settle('panel Más a $size');
-      for (final label in ['Próximos', 'Tareas', 'Bóveda', 'Estudios', 'Canvas', 'Lienzo', 'Archivos', 'Asistente', 'Focus', 'Matriz', 'Cuentas atrás', 'Resumen', 'Ajustes']) {
-        expect(find.text(label), findsWidgets, reason: label);
+      await tester.tap(find.byType(MenuDots).first);
+      await settle('menú a $size');
+      for (final label in ['Hoy', 'Bandeja', 'Calendario', 'Hábitos', 'Notas', 'Listas', 'Más', 'Matriz', 'Estudios']) {
+        final f = find.descendant(of: find.byType(MobileMenu), matching: find.text(label));
+        await tester.scrollUntilVisible(f, 200, scrollable: find.descendant(of: find.byType(MobileMenu), matching: find.byType(Scrollable)).first);
+        expect(f, findsOneWidget, reason: label);
       }
-      await tester.tap(find.text('Bóveda').last);
-      await settle('ir a Bóveda');
-      expect(Nav.instance.dest, Dest.notes);
+      await tester.tap(find.descendant(of: find.byType(MobileMenu), matching: find.text('Estudios')));
+      await settle('ir a Estudios');
+      expect(Nav.instance.dest, Dest.study);
     }
     Nav.instance.go(Dest.today);
     await settle('fin');
