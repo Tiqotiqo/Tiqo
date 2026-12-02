@@ -14,6 +14,24 @@ import 'kit.dart';
 import 'notes/notes_view.dart' show NoteNav;
 import 'study/study_view.dart' show StudyNav;
 
+void openAlert(Alert a) {
+  final nav = Nav.instance;
+  if (a.taskId != null) {
+    nav.open(a.taskId);
+  } else if (a.habitId != null) {
+    nav.go(Dest.habits);
+  } else if (a.noteId != null) {
+    NoteNav.instance.openNote(a.noteId);
+    nav.go(Dest.notes);
+  } else if (a.countdownId != null) {
+    nav.go(Dest.countdowns);
+  } else if (a.subjectId != null) {
+    StudyNav.open = a.subjectId;
+    nav.go(Dest.study);
+  }
+  Reminders.instance.dismiss(a);
+}
+
 class AlertLayer extends StatefulWidget {
   const AlertLayer({super.key, required this.child});
   final Widget child;
@@ -30,6 +48,21 @@ class _AlertLayerState extends State<AlertLayer> {
     super.initState();
     Reminders.instance.addListener(_changed);
     Reminders.instance.start();
+    NativeWindow.onNotification(_fromSystem);
+  }
+
+  void _fromSystem(String? key, String action) {
+    final r = Reminders.instance;
+    final a = key == null ? null : r.pending.where((x) => x.key == key).firstOrNull;
+    if (a == null) return;
+    switch (action) {
+      case 'done':
+        r.done(a);
+      case 'snooze':
+        r.snooze(a, const Duration(minutes: 15));
+      default:
+        openAlert(a);
+    }
   }
 
   @override
@@ -38,15 +71,25 @@ class _AlertLayerState extends State<AlertLayer> {
     super.dispose();
   }
 
+  final Set<String> _notified = {};
+
   void _changed() {
-    final n = Reminders.instance.pending.length;
+    final pending = Reminders.instance.pending;
+    final n = pending.length;
     if (n > _seen && AppState.instance.setting('reminderSound', true)) {
       SystemSound.play(SystemSoundType.alert);
       flashWindow();
     }
     if (n > _seen && AppState.instance.setting('systemNotify', true)) {
-      final a = Reminders.instance.pending.last;
-      NativeWindow.notify(a.title, a.body);
+      for (final a in pending.skip(_seen)) {
+        _notified.add(a.key);
+        NativeWindow.notify(a.title, a.body, key: a.key, actions: a.taskId != null || a.habitId != null || a.noteId != null);
+      }
+    }
+    final live = {for (final a in pending) a.key};
+    for (final k in _notified.where((k) => !live.contains(k)).toList()) {
+      _notified.remove(k);
+      NativeWindow.withdraw(k);
     }
     for (final a in Reminders.instance.pending.skip(_seen)) {
       SystemNotifications.consumed(a.key);
