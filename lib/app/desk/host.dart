@@ -20,7 +20,7 @@ class DeskIslandHost {
   static bool _listening = false;
   static Future<void> _queue = Future.value();
 
-  static bool get supported => !kIsWeb && Platform.isWindows;
+  static bool get supported => !kIsWeb && (Platform.isWindows || Platform.isLinux);
 
   static void want(bool on) {
     if (!supported || on == _wanted) return;
