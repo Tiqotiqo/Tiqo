@@ -13,6 +13,10 @@ String netError(Object e) => '$e';
 Future<(int, String)> postJson(String url, Map<String, String> headers, String body, {NetCancel? cancel}) async =>
     (0, 'El chat de IA todavía no funciona en la versión web.');
 
+Future<(int, String)> postMultipart(String url, Map<String, String> headers, Map<String, String> fields, String fileField, String filename, Uint8List bytes,
+        {String mime = 'application/octet-stream', NetCancel? cancel}) async =>
+    (0, 'No disponible en la versión web.');
+
 Future<(int, String)> postStream(String url, Map<String, String> headers, String body, void Function(String line) onLine,
         {NetCancel? cancel}) async =>
     (0, 'El chat de IA todavía no funciona en la versión web.');
