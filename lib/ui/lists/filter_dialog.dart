@@ -74,7 +74,7 @@ Future<void> filterDialog(BuildContext context, [SavedFilter? editing]) async {
             Field(controller: query, hint: 'Contiene… (opcional)', icon: Ic.search),
             const SizedBox(height: Sp.md),
             Row(children: [
-              const Expanded(child: Text('Incluir completadas', style: TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500))),
+              const Expanded(child: Text('Incluir completadas', style: TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w400))),
               Toggle(f.includeDone, (v) => set(() => f.includeDone = v)),
             ]),
           ]),
