@@ -34,7 +34,9 @@ class TaskDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: M.bg,
-      body: SafeArea(child: TaskDetail(id: id, onClose: () => Navigator.of(context).maybePop())),
+      body: SafeArea(
+        child: TaskDetail(id: id, onClose: () => Navigator.of(context).maybePop()),
+      ),
     );
   }
 }
@@ -49,6 +51,7 @@ class TaskDetail extends StatefulWidget {
 }
 
 class _TaskDetailState extends State<TaskDetail> {
+  bool _closing = false;
   late final _title = TextEditingController();
   late final _notes = TextEditingController();
   final _newCheck = TextEditingController();
@@ -78,15 +81,20 @@ class _TaskDetailState extends State<TaskDetail> {
   }
 
   final _titleFocus = FocusNode();
-  bool get _notesFocused => FocusManager.instance.primaryFocus?.context?.widget is EditableText &&
-      (FocusManager.instance.primaryFocus!.context!.widget as EditableText).controller == _notes;
+  bool get _notesFocused => FocusManager.instance.primaryFocus?.context?.widget is EditableText && (FocusManager.instance.primaryFocus!.context!.widget as EditableText).controller == _notes;
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final task = s.tasks[widget.id];
     final tq = Tq.of(context);
-    if (task == null) {
+    if (task == null || task.inTrash) {
+      if (!_closing) {
+        _closing = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) widget.onClose();
+        });
+      }
       return const EmptyState(icon: Ic.squareDashed, title: 'Esta tarea ya no existe');
     }
     _sync(task);
@@ -96,10 +104,23 @@ class _TaskDetailState extends State<TaskDetail> {
     final list = s.listOf(task);
     final parent = task.parentId == null ? null : s.tasks[task.parentId];
     final phone = !Nav.instance.wide;
+    Widget head(IconData icon, String title, {int? count, Widget? trailing}) => !phone
+        ? SectionHeader(title: title, count: count, trailing: trailing)
+        : Padding(
+            padding: EdgeInsets.fromLTRB(4, trailing == null ? 14 : 6, 0, trailing == null ? 6 : 0),
+            child: Row(children: [
+              Icon(icon, size: 16, color: C.faint),
+              const SizedBox(width: 8),
+              Text(title, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted)),
+              if (count != null) ...[const SizedBox(width: 6), Text('$count', style: const TextStyle(fontSize: Fs.sm, color: C.dim))],
+              const Spacer(),
+              ?trailing,
+            ]),
+          );
     Widget card(List<Widget> children) => phone
         ? Container(
             margin: const EdgeInsets.only(top: Sp.sm),
-            padding: const EdgeInsets.fromLTRB(Sp.md, Sp.sm, Sp.md, Sp.sm),
+            padding: const EdgeInsets.fromLTRB(Sp.md, 0, Sp.md, Sp.md),
             decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(M.radius)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
           )
@@ -110,87 +131,54 @@ class _TaskDetailState extends State<TaskDetail> {
       if (p != null) s.update(task, (t) => t.priority = p);
     }
 
-    return Column(children: [
-      if (phone)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, 0),
-          child: Row(children: [
-            MRound(Ic.chevronLeft, tip: 'Atrás', onTap: widget.onClose),
-            const Spacer(),
-            MRound(
-              task.priority == Priority.none ? Ic.flag : IcF.flag,
-              tip: 'Prioridad',
-              color: task.priority == Priority.none ? null : priorityColor(task.priority, tq.muted),
-              onTap: prio,
+    return Column(
+      children: [
+        if (phone)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, 0),
+            child: Row(
+              children: [
+                MRound(Ic.chevronLeft, tip: 'Atrás', onTap: widget.onClose),
+                const Spacer(),
+                MRound(task.priority == Priority.none ? Ic.flag : IcF.flag, tip: 'Prioridad', color: task.priority == Priority.none ? null : priorityColor(task.priority, tq.muted), onTap: prio),
+                const SizedBox(width: 6),
+                Builder(
+                  builder: (bctx) => MRound(
+                    Ic.ellipsis,
+                    tip: 'Más',
+                    onTap: () {
+                      final box = bctx.findRenderObject() as RenderBox;
+                      showTaskMenu(context, task, box.localToGlobal(Offset(0, box.size.height)), fromDetail: true);
+                    },
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 6),
-            Builder(
-              builder: (bctx) => MRound(Ic.ellipsis, tip: 'Más', onTap: () {
-                final box = bctx.findRenderObject() as RenderBox;
-                showTaskMenu(context, task, box.localToGlobal(Offset(0, box.size.height)));
-              }),
-            ),
-          ]),
-        )
-      else
-      Padding(
-        padding: const EdgeInsets.fromLTRB(Sp.md, Sp.sm, Sp.md, 0),
-        child: Row(children: [
-          IconBtn(Ic.mCloseRounded, onTap: widget.onClose, tip: 'Cerrar'),
-          const SizedBox(width: Sp.xs),
-          if (!task.isNote)
-            CheckBurst(
-              checked: task.status != TaskStatus.open,
-              wontDo: task.status == TaskStatus.wontDo,
-              color: task.priority == Priority.none ? color : priorityColor(task.priority, tq.muted),
-              onTap: () => s.toggle(task),
-            ),
-          const Spacer(),
-          IconBtn(
-            task.priority == Priority.none ? Ic.flag : IcF.flag,
-            tip: 'Prioridad',
-            color: task.priority == Priority.none ? null : priorityColor(task.priority, tq.muted),
-            onTap: prio,
-          ),
-          Builder(
-            builder: (bctx) => IconBtn(
-              Ic.ellipsis,
-              tip: 'Más',
-              onTap: () {
-                final box = bctx.findRenderObject() as RenderBox;
-                showTaskMenu(context, task, box.localToGlobal(Offset(0, box.size.height)));
-              },
-            ),
-          ),
-        ]),
-      ),
-      Expanded(
-        child: ListView(padding: phone ? const EdgeInsets.fromLTRB(M.side, Sp.md, M.side, Sp.x3) : const EdgeInsets.fromLTRB(Sp.xl, Sp.xs, Sp.xl, Sp.x3), children: [
-          if (parent != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Hover(
-                onTap: () => openTask(context, parent),
-                r: R.sm,
-                padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 6),
-                builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Ic.cornerLeftUp, size: 14, color: h ? C.text2 : C.faint),
-                  const SizedBox(width: 6),
-                  Flexible(child: Text(parent.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text2 : C.faint))),
-                ]),
-              ),
-            ),
-          if (phone)
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (!task.isNote)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10, right: Sp.md),
-                  child: CheckBurst(
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Sp.md, Sp.sm, Sp.md, 0),
+            child: Row(
+              children: [
+                IconBtn(Ic.mCloseRounded, onTap: widget.onClose, tip: 'Cerrar'),
+                const SizedBox(width: Sp.xs),
+                if (!task.isNote)
+                  CheckBurst(
                     checked: task.status != TaskStatus.open,
                     wontDo: task.status == TaskStatus.wontDo,
-                    size: 24,
                     color: task.priority == Priority.none ? color : priorityColor(task.priority, tq.muted),
                     onTap: () => s.toggle(task),
+                  ),
+                const Spacer(),
+                IconBtn(task.priority == Priority.none ? Ic.flag : IcF.flag, tip: 'Prioridad', color: task.priority == Priority.none ? null : priorityColor(task.priority, tq.muted), onTap: prio),
+                Builder(
+                  builder: (bctx) => IconBtn(
+                    Ic.ellipsis,
+                    tip: 'Más',
+                    onTap: () {
+                      final box = bctx.findRenderObject() as RenderBox;
+                      showTaskMenu(context, task, box.localToGlobal(Offset(0, box.size.height)), fromDetail: true);
+                    },
                   ),
                 ),
               Expanded(
