@@ -54,7 +54,7 @@ Color _linkColor(Map link) {
         'board' => C.rose,
         'habits' => C.sand,
         'focus' => C.green,
-        'stats' => const Color(0xFFA48BFF),
+        'stats' => C.violet,
         _ => C.slate,
       },
     'list' => Color(AppState.instance.lists[id]?.color ?? C.slate.toARGB32()),
@@ -217,7 +217,7 @@ class _HolePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rr = RRect.fromRectAndRadius((Offset.zero & size).deflate(.75), const Radius.circular(R.md));
-    canvas.drawRRect(rr, Paint()..color = const Color(0x08FFFFFF));
+    canvas.drawRRect(rr, Paint()..color = C.lineSoft);
     final p = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2
@@ -271,22 +271,16 @@ class _LinkTileState extends State<_LinkTile> {
             color: on ? Color.alphaBlend(C.hover, _box) : _box,
             borderRadius: BorderRadius.circular(R.md),
             border: Border.all(color: on ? C.lineStrong : _boxLine),
-            boxShadow: widget.lifted ? const [BoxShadow(color: Color(0x99000000), blurRadius: 24, offset: Offset(0, 10))] : kDepth,
+            boxShadow: widget.lifted ? Sh.lifted : kDepth,
           ),
           child: Row(children: [
-            AnimatedContainer(
-              duration: Mo.fast,
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(color: _linkColor(widget.link).withValues(alpha: on ? .22 : .14), borderRadius: BorderRadius.circular(R.sm)),
-              child: Icon(icon, size: 16, color: _linkColor(widget.link)),
-            ),
-            const SizedBox(width: 12),
+            SizedBox(width: 22, child: Icon(icon, size: 18, color: _linkColor(widget.link))),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                FitText(label, style: const TextStyle(color: kText, fontSize: Fs.md, fontWeight: FontWeight.w500)),
+                FitText(label, style: const TextStyle(color: kText, fontSize: Fs.md, fontWeight: FontWeight.w400)),
                 const SizedBox(height: 2),
-                FitText(sub, minScale: .7, style: const TextStyle(color: _faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
+                FitText(sub, minScale: .7, style: const TextStyle(color: _faint, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
               ]),
             ),
           ]),
@@ -318,7 +312,7 @@ class _Agenda extends StatelessWidget {
             onTap: onTap,
             child: Text.rich(TextSpan(children: [
               TextSpan(text: a, style: const TextStyle(color: kText, fontWeight: FontWeight.w600)),
-              TextSpan(text: '  $b', style: const TextStyle(color: _faint, fontWeight: FontWeight.w500)),
+              TextSpan(text: '  $b', style: const TextStyle(color: _faint, fontWeight: FontWeight.w400)),
             ]), style: const TextStyle(fontSize: Fs.sm)),
           ),
         );
@@ -328,8 +322,10 @@ class _Agenda extends StatelessWidget {
       rows.add(Padding(
         padding: EdgeInsets.only(top: rows.isEmpty ? 0 : 18),
         child: Text(
-          free.length == 1 ? '${toBeginningOfSentenceCase(f.format(free.first))}  sin nada' : '${toBeginningOfSentenceCase(f.format(free.first))} a ${f.format(free.last)}  sin nada',
-          style: const TextStyle(color: _faint, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+          free.length == 1
+              ? '${toBeginningOfSentenceCase(f.format(free.first).replaceAll('.', ''))} · libre'
+              : '${toBeginningOfSentenceCase(f.format(free.first).replaceAll('.', ''))} a ${f.format(free.last).replaceAll('.', '')} · libres',
+          style: const TextStyle(color: _faint, fontSize: Fs.sm, fontWeight: FontWeight.w400),
         ),
       ));
       free.clear();
@@ -339,7 +335,7 @@ class _Agenda extends StatelessWidget {
       final d = addDays(today, i);
       final ts = [if (i == 0) ...overdue, ...(byDay[d] ?? const <Task>[])]
         ..sort((x, y) {
-          if (x.isOpen != y.isOpen) return x.isOpen ? -1 : 1;
+          if (x.shownOpen != y.shownOpen) return x.shownOpen ? -1 : 1;
           return x.due!.compareTo(y.due!);
         });
       if (ts.isEmpty && i > 0) {
@@ -350,13 +346,13 @@ class _Agenda extends StatelessWidget {
       final cap = i == 0 ? 6 : 3;
       rows.add(head(
         i == 0 ? 'Hoy' : (i == 1 ? 'Mañana' : toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(d))),
-        i < 2 ? toBeginningOfSentenceCase(f.format(d)) : '${d.day}',
+        i < 2 ? f.format(d).replaceAll('.', '') : DateFormat('d MMM', 'es').format(d).replaceAll('.', ''),
         onTap: () => onDay(d),
       ));
       if (ts.isEmpty) {
         rows.add(const Padding(
           padding: EdgeInsets.symmetric(vertical: 6),
-          child: Text('Nada para hoy.', style: TextStyle(color: _faint, fontSize: 13)),
+          child: Text('Nada para hoy.', style: TextStyle(color: _faint, fontSize: Fs.sm)),
         ));
       }
       for (final t in ts.take(cap)) {
@@ -410,7 +406,7 @@ class _AgendaRowState extends State<_AgendaRow> {
                   maxLines: 1,
                   overflow: TextOverflow.fade,
                   softWrap: false,
-                  style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: late ? C.red : _faint, fontFeatures: const [ui.FontFeature.tabularFigures()])),
+                  style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: late ? C.red : _faint, fontFeatures: const [ui.FontFeature.tabularFigures()])),
             ),
             const SizedBox(width: 6),
             Expanded(
@@ -420,7 +416,7 @@ class _AgendaRowState extends State<_AgendaRow> {
                   style: TextStyle(
                     color: t.isOpen ? kText : _faint,
                     fontSize: Fs.md,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w400,
                     decoration: t.isOpen ? null : TextDecoration.lineThrough,
                     decorationColor: _faint,
                   )),
