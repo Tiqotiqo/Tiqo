@@ -3,3 +3,9 @@ include: package:flutter_lints/flutter.yaml
 analyzer:
   exclude:
     - packages/**
+    - build/**
+    - android/**
+    - web/**
+    - windows/**
+    - linux/**
+    - doc-personal/**
