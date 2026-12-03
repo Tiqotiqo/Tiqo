@@ -24,6 +24,19 @@ class ColorSwatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (ExCompact.of(context)) {
+      return GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          width: 40,
+          height: 40,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: isSelected ? const Color(0xFFD1D1D6) : Colors.transparent, width: 2)),
+          child: ClipOval(child: exSwatchFill(color)),
+        ),
+      );
+    }
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
@@ -34,7 +47,7 @@ class ColorSwatch extends StatelessWidget {
           padding: const EdgeInsets.all(1),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(5),
-            border: Border.all(color: isSelected ? const Color(0xFFBEB9FF) : Colors.transparent),
+            border: Border.all(color: isSelected ? ExColors.onSurface : Colors.transparent, width: isSelected ? 1.5 : 1),
           ),
           child: ClipRRect(borderRadius: BorderRadius.circular(4), child: exSwatchFill(color)),
         ),
@@ -155,15 +168,23 @@ class _ColorPickerButtonState extends State<ColorPickerButton> {
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         onTap: _showPalettePopup,
-        child: Container(
-          width: 26,
-          height: 26,
-          padding: const EdgeInsets.all(1),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: widget.isActive ? const Color(0xFFBEB9FF) : ExColors.surfaceHigh),
+        child: Tooltip(
+          message: 'Más colores',
+          child: Container(
+            width: ExCompact.of(context) ? 40 : 26,
+            height: ExCompact.of(context) ? 40 : 26,
+            padding: EdgeInsets.all(widget.isActive ? 3 : 0),
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: SweepGradient(colors: [Color(0xFFFF5A4E), Color(0xFFFFCF33), Color(0xFF30D158), Color(0xFF2ED3C6), Color(0xFF3D8BFF), Color(0xFFA48BFF), Color(0xFFF472D0), Color(0xFFFF5A4E)]),
+            ),
+            child: widget.isActive
+                ? Container(
+                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: ExColors.island, width: 1.5)),
+                    child: ClipOval(child: exSwatchFill(widget.color)),
+                  )
+                : null,
           ),
-          child: ClipRRect(borderRadius: BorderRadius.circular(6), child: exSwatchFill(widget.color)),
         ),
       ),
     );
@@ -333,12 +354,12 @@ class _ColorPaletteOverlayState extends State<ColorPaletteOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    const swatchSize = 24.0;
-    const spacing = 3.0;
-    const cols = 5;
-    const rows = 12;
-    const popupWidth = cols * (swatchSize + spacing) + spacing + 24;
-    const popupHeight = (rows + 1) * (swatchSize + spacing) + spacing + 60;
+    const swatchSize = 22.0;
+    const spacing = 4.0;
+    const cols = 12;
+    const rows = 5;
+    const popupWidth = cols * (swatchSize + spacing) - spacing + 28;
+    const popupHeight = rows * (swatchSize + spacing) + 130;
 
     final screen = MediaQuery.of(context).size;
     var left = widget.anchor.dx - popupWidth / 2 + 14;
@@ -382,54 +403,52 @@ class _ColorPaletteOverlayState extends State<ColorPaletteOverlay> {
           left: left,
           top: top,
           child: Material(
-            elevation: 8,
-            borderRadius: BorderRadius.circular(8),
+            color: Colors.transparent,
             child: Container(
               width: popupWidth,
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(8),
-              ),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              decoration: BoxDecoration(color: ExColors.island, borderRadius: BorderRadius.circular(16), boxShadow: ExColors.islandShadow),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  InkWell(
-                    onTap: () => widget.onSelect('transparent'),
-                    borderRadius: BorderRadius.circular(4),
-                    child: Container(
-                      width: swatchSize,
-                      height: swatchSize,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.surface,
-                        border: Border.all(
-                          color: widget.currentColor == 'transparent'
-                              ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context).colorScheme.outlineVariant,
-                          width: widget.currentColor == 'transparent' ? 2 : 1,
+                  Row(children: [
+                    Text('Colores', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ExColors.onSurface)),
+                    const Spacer(),
+                    Tooltip(
+                      message: 'Sin color',
+                      child: InkWell(
+                        onTap: () => widget.onSelect('transparent'),
+                        borderRadius: BorderRadius.circular(6),
+                        child: Container(
+                          width: swatchSize,
+                          height: swatchSize,
+                          decoration: BoxDecoration(
+                            color: ExColors.island,
+                            border: Border.all(color: widget.currentColor == 'transparent' ? ExColors.onSurface : ExColors.outlineVariant, width: widget.currentColor == 'transparent' ? 1.5 : 1),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: CustomPaint(painter: DiagonalLinePainter()),
                         ),
-                        borderRadius: BorderRadius.circular(4),
                       ),
-                      child: CustomPaint(painter: DiagonalLinePainter()),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  for (final row in ColorPickerButton.paletteColors)
+                  ]),
+                  const SizedBox(height: 10),
+                  for (var shade = 0; shade < rows; shade++)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: spacing),
+                      padding: EdgeInsets.only(bottom: shade == rows - 1 ? 0 : spacing),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          for (final hex in row)
+                          for (var hue = 0; hue < cols; hue++)
                             Padding(
-                              padding: const EdgeInsets.only(right: spacing),
-                              child: _buildGridSwatch(hex, swatchSize),
+                              padding: EdgeInsets.only(right: hue == cols - 1 ? 0 : spacing),
+                              child: _buildGridSwatch(ColorPickerButton.paletteColors[hue][shade], swatchSize),
                             ),
                         ],
                       ),
                     ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 12),
                   _buildHexInputRow(),
                 ],
               ),
@@ -468,26 +487,33 @@ class _ColorPaletteOverlayState extends State<ColorPaletteOverlay> {
   }
 
   Widget _buildHexInputRow() {
-    return SizedBox(
-      height: 32,
+    final cur = widget.currentColor;
+    return Container(
+      height: 38,
+      padding: const EdgeInsets.only(left: 5, right: 3),
+      decoration: BoxDecoration(color: ExColors.surfaceMid, borderRadius: BorderRadius.circular(10), border: Border.all(color: ExColors.inputBorder)),
       child: Row(
         children: [
+          Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(7), border: Border.all(color: ExColors.outlineVariant)),
+            child: ClipRRect(borderRadius: BorderRadius.circular(6), child: exSwatchFill(cur)),
+          ),
+          const SizedBox(width: 8),
           Expanded(
             child: TextField(
               controller: _hexController,
               decoration: InputDecoration(
-                labelText: 'Hex color',
                 hintText: '#rrggbb',
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 6,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(4),
-                ),
+                isCollapsed: true,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                hintStyle: TextStyle(fontSize: 13, color: ExColors.outline),
               ),
-              style: const TextStyle(fontSize: 13),
+              style: TextStyle(fontSize: 13, color: ExColors.onSurface, letterSpacing: .4, fontFeatures: const [FontFeature.tabularFigures()]),
               onSubmitted: (value) {
                 final hex = value.trim();
                 if (_isValidHex(hex)) {
@@ -496,10 +522,7 @@ class _ColorPaletteOverlayState extends State<ColorPaletteOverlay> {
               },
             ),
           ),
-          if (_hasEyedropper) ...[
-            const SizedBox(width: 4),
-            _buildEyedropperButton(),
-          ],
+          if (_hasEyedropper) _buildEyedropperButton(),
         ],
       ),
     );
@@ -539,22 +562,23 @@ class _ColorPaletteOverlayState extends State<ColorPaletteOverlay> {
     final isSelected = widget.currentColor.toLowerCase() == hex.toLowerCase();
     return InkWell(
       onTap: () => widget.onSelect(hex),
-      borderRadius: BorderRadius.circular(3),
+      borderRadius: BorderRadius.circular(6),
       child: Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: parsed,
           border: Border.all(
             color: isSelected
-                ? cs.primary
+                ? cs.onSurface
                 : isLight
                 ? cs.outlineVariant
                 : Colors.transparent,
-            width: isSelected ? 2 : 1,
+            width: isSelected ? 1.5 : 1,
           ),
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: BorderRadius.circular(6),
         ),
+        padding: EdgeInsets.all(isSelected ? 2 : 0),
+        child: ClipRRect(borderRadius: BorderRadius.circular(4), child: exSwatchFill(hex)),
       ),
     );
   }
