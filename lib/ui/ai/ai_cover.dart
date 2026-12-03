@@ -17,9 +17,10 @@ String aiCoverKind(AppState s) {
 }
 
 class AiCover extends StatelessWidget {
-  const AiCover({super.key, this.kind});
+  const AiCover({super.key, this.kind, this.fadeTop = false});
 
   final String? kind;
+  final bool fadeTop;
 
   @override
   Widget build(BuildContext context) {
@@ -31,19 +32,21 @@ class AiCover extends StatelessWidget {
     final Widget art = img != null
         ? Image.memory(b64Bytes(img), fit: BoxFit.cover, gaplessPlayback: true)
         : k == 'ascii'
-            ? AsciiField(tint: Color.lerp(const Color(0xFFD9D6CF), Tq.of(context).accent, .15)!, cell: kind == null ? 12 : 6, stars: kind == null, ink: .8)
-            : CustomPaint(painter: _SoftPainter(Tq.of(context).accent));
+        ? AsciiField(tint: Color.lerp(const Color(0xFFD9D6CF), Tq.of(context).accent, .15)!, cell: kind == null ? 12 : 6, stars: kind == null, ink: .8)
+        : CustomPaint(painter: _SoftPainter(Tq.of(context).accent));
     return ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (r) => LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [for (var i = 0; i <= 8; i++) Colors.white.withValues(alpha: _smooth(1 - i / 8))],
-        stops: [for (var i = 0; i <= 8; i++) i / 8],
+        colors: [for (var i = 0; i <= 12; i++) Colors.white.withValues(alpha: _alpha(i / 12))],
+        stops: [for (var i = 0; i <= 12; i++) i / 12],
       ).createShader(r),
       child: SizedBox.expand(child: img != null ? Opacity(opacity: .85, child: art) : art),
     );
   }
+
+  double _alpha(double t) => fadeTop ? _smooth((t / .3).clamp(0, 1)) * _smooth(((1 - t) / .55).clamp(0, 1)) : _smooth(1 - t);
 
   static double _smooth(double x) => x * x * (3 - 2 * x);
 }
@@ -96,12 +99,12 @@ class AiAccount {
 
   Map<String, dynamic> toJson() => {'name': name, 'provider': provider, 'key': key, 'model': model, 'base': base};
   factory AiAccount.fromJson(Map j) => AiAccount(
-        name: j['name'] as String? ?? 'Cuenta',
-        provider: j['provider'] as String? ?? 'anthropic',
-        key: j['key'] as String? ?? '',
-        model: j['model'] as String? ?? '',
-        base: j['base'] as String? ?? '',
-      );
+    name: j['name'] as String? ?? 'Cuenta',
+    provider: j['provider'] as String? ?? 'anthropic',
+    key: j['key'] as String? ?? '',
+    model: j['model'] as String? ?? '',
+    base: j['base'] as String? ?? '',
+  );
 }
 
 List<AiAccount> aiAccounts(AppState s) {
@@ -116,13 +119,7 @@ void saveAiAccounts(AppState s, List<AiAccount> l) => s.setSetting('aiAccounts',
 
 AiAccount currentAiAccount(AppState s, String name) {
   final p = providerById(s.setting('aiProvider', 'anthropic'));
-  return AiAccount(
-    name: name,
-    provider: p.id,
-    key: s.setting<String>('aiKey:${p.id}', ''),
-    model: s.setting<String>('aiModel:${p.id}', p.model),
-    base: s.setting<String>('aiBase:${p.id}', p.base),
-  );
+  return AiAccount(name: name, provider: p.id, key: s.setting<String>('aiKey:${p.id}', ''), model: s.setting<String>('aiModel:${p.id}', p.model), base: s.setting<String>('aiBase:${p.id}', p.base));
 }
 
 void useAiAccount(AppState s, AiAccount a) {
