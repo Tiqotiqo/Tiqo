@@ -16,6 +16,7 @@ abstract final class Ic {
   static const send = SolarIconsOutline.plain;
   static const funnel = SolarIconsOutline.filter;
   static const timeline = SolarIconsOutline.chartSquare;
+  static const daysCols = SolarIconsOutline.alignHorizontalSpacing;
   static const bookmark = SolarIconsOutline.bookmark;
   static const lockKey = SolarIconsOutline.lockKeyhole;
   static const magic = SolarIconsOutline.magicStick;
@@ -42,12 +43,12 @@ abstract final class Ic {
   static const coffee = SolarIconsOutline.cupHot;
   static const moonStars = SolarIconsOutline.moonStars;
   static const dot = Icons.fiber_manual_record_outlined;
-  static const mAdd = Icons.add_rounded; // Solar solo trae "más/menos" juntos
+  static const mAdd = Icons.add_rounded;
   static const mBlock = SolarIconsOutline.forbidden;
   static const mClose = Icons.close_rounded;
   static const mRemove = Icons.remove_rounded;
   static const mCheck = Icons.check_rounded;
-  static const add = Icons.add_rounded; // Solar solo trae "más/menos" juntos
+  static const add = Icons.add_rounded;
   static const alignLeft = SolarIconsOutline.alignLeft;
   static const appWindow = SolarIconsOutline.windowFrame;
   static const archive = SolarIconsOutline.archive;
@@ -106,7 +107,7 @@ abstract final class Ic {
   static const listTodo = SolarIconsOutline.checklistMinimalistic;
   static const lock = SolarIconsOutline.lock;
   static const lockOpen = SolarIconsOutline.lockUnlocked;
-  static const mAddRounded = Icons.add_rounded; // Solar solo trae "más/menos" juntos
+  static const mAddRounded = Icons.add_rounded;
   static const mArrowUpwardRounded = SolarIconsOutline.arrowUp;
   static const mCheckCircle = SolarIconsOutline.checkCircle;
   static const mCheckCircleOutline = SolarIconsOutline.checkCircle;
@@ -141,7 +142,7 @@ abstract final class Ic {
   static const pencilLine = SolarIconsOutline.pen2;
   static const pin = SolarIconsOutline.pin;
   static const play = SolarIconsOutline.play;
-  static const plus = Icons.add_rounded; // Solar solo trae "más/menos" juntos
+  static const plus = Icons.add_rounded;
   static const refreshCw = SolarIconsOutline.refresh;
   static const remove = Icons.remove_rounded;
   static const repeat = SolarIconsOutline.repeat;
@@ -163,7 +164,7 @@ abstract final class Ic {
   static const squaresFour = SolarIconsOutline.widget;
   static const stickyNote = SolarIconsOutline.notes;
   static const student = SolarIconsOutline.squareAcademicCap;
-  static const sun = SolarIconsOutline.sun;
+  static const sun = SolarIconsOutline.sun2;
   static const sunMoon = Icons.contrast_rounded;
   static const sunrise = SolarIconsOutline.sunrise;
   static const tag = SolarIconsOutline.tag;
@@ -218,12 +219,12 @@ abstract final class IcF {
   static const coffee = SolarIconsBold.cupHot;
   static const moonStars = SolarIconsBold.moonStars;
   static const dot = Icons.fiber_manual_record;
-  static const mAdd = Icons.add_rounded; // Solar solo trae "más/menos" juntos
+  static const mAdd = Icons.add_rounded;
   static const mBlock = SolarIconsBold.forbidden;
   static const mClose = Icons.close_rounded;
   static const mRemove = Icons.remove_rounded;
   static const mCheck = Icons.check_rounded;
-  static const add = Icons.add_rounded; // Solar solo trae "más/menos" juntos
+  static const add = Icons.add_rounded;
   static const alignLeft = SolarIconsBold.alignLeft;
   static const appWindow = SolarIconsBold.windowFrame;
   static const archive = SolarIconsBold.archive;
@@ -282,7 +283,7 @@ abstract final class IcF {
   static const listTodo = SolarIconsBold.checklistMinimalistic;
   static const lock = SolarIconsBold.lock;
   static const lockOpen = SolarIconsBold.lockUnlocked;
-  static const mAddRounded = Icons.add_rounded; // Solar solo trae "más/menos" juntos
+  static const mAddRounded = Icons.add_rounded;
   static const mArrowUpwardRounded = SolarIconsBold.arrowUp;
   static const mCheckCircle = SolarIconsBold.checkCircle;
   static const mCheckCircleOutline = SolarIconsBold.checkCircle;
@@ -317,7 +318,7 @@ abstract final class IcF {
   static const pencilLine = SolarIconsBold.pen2;
   static const pin = SolarIconsBold.pin;
   static const play = SolarIconsBold.play;
-  static const plus = Icons.add_rounded; // Solar solo trae "más/menos" juntos
+  static const plus = Icons.add_rounded;
   static const refreshCw = SolarIconsBold.refresh;
   static const remove = Icons.remove_rounded;
   static const repeat = SolarIconsBold.repeat;
@@ -339,7 +340,7 @@ abstract final class IcF {
   static const squaresFour = SolarIconsBold.widget;
   static const stickyNote = SolarIconsBold.notes;
   static const student = SolarIconsBold.squareAcademicCap;
-  static const sun = SolarIconsBold.sun;
+  static const sun = SolarIconsBold.sun2;
   static const sunMoon = Icons.contrast_rounded;
   static const sunrise = SolarIconsBold.sunrise;
   static const tag = SolarIconsBold.tag;
