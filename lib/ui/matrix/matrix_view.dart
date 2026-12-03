@@ -5,6 +5,8 @@ import '../../app/icons.dart';
 import '../../app/nav.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
+import '../common.dart' show EdgeFade;
+import '../../mobile/m_kit.dart' show M;
 import '../kit.dart';
 import '../tasks/task_tile.dart';
 
@@ -43,7 +45,7 @@ class MatrixView extends StatelessWidget {
     final wide = Nav.instance.wide;
     final today = dateOnly(DateTime.now());
     final scope = _lists;
-    final open = s.tasks.values.where((t) => t.isOpen && !t.isNote && !t.template && (scope.isEmpty || scope.contains(t.listId ?? ''))).toList()
+    final open = s.tasks.values.where((t) => t.isOpen && !t.isNote && !t.template && (scope.isEmpty || scope.contains(t.listId ?? '')) && !(t.parentId != null && (s.tasks[t.parentId]?.isOpen ?? false))).toList()
       ..sort(s.compareFor(SortBy.smart));
     List<Task> items(_Quad q) => open.where((t) => important(t) == q.imp && urgent(t, today) == q.urg).toList();
     final total = open.length;
@@ -54,6 +56,7 @@ class MatrixView extends StatelessWidget {
       PageHead(
         title: 'Matriz',
         sub: '$total ${total == 1 ? 'tarea' : 'tareas'} · $rule',
+        phoneSub: '$total ${total == 1 ? 'tarea' : 'tareas'}',
         onMenu: onMenu,
         actions: [Btn('Configurar', icon: Ic.slidersHorizontal, onTap: () => _configure(context))],
       ),
@@ -61,18 +64,21 @@ class MatrixView extends StatelessWidget {
         child: LayoutBuilder(builder: (context, c) {
           final grid = wide && c.maxWidth >= 640 && c.maxHeight >= 440;
           if (!grid) {
-            return ListView(
-              padding: EdgeInsets.fromLTRB(wide ? 22 : 10, 2, wide ? 22 : 10, 90),
+            return EdgeFade(
+              bottom: 0,
+              child: ListView(
+              padding: EdgeInsets.fromLTRB(wide ? 22 : M.side, 2, wide ? 22 : M.side, MediaQuery.paddingOf(context).bottom + 24),
               children: [
                 for (final q in _quads)
                   Builder(builder: (_) {
                     final its = items(q);
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: SizedBox(height: its.isEmpty ? 150 : (96 + its.length * 46.0).clamp(180.0, 380.0), child: _QuadCard(q: q, items: its)),
+                      child: _QuadCard(q: q, items: its, flow: true),
                     );
                   }),
               ],
+            ),
             );
           }
           return Padding(
@@ -102,7 +108,8 @@ class MatrixView extends StatelessWidget {
 }
 
 class _QuadCard extends StatefulWidget {
-  const _QuadCard({required this.q, required this.items});
+  const _QuadCard({required this.q, required this.items, this.flow = false});
+  final bool flow;
   final _Quad q;
   final List<Task> items;
 
@@ -156,22 +163,23 @@ class _QuadCardState extends State<_QuadCard> {
       },
       builder: (ctx, cand, _) {
         final hot = cand.isNotEmpty;
+        final phone = MediaQuery.sizeOf(ctx).width < 600;
         return AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           decoration: BoxDecoration(
-            color: hot ? C.s4 : C.s2,
-            borderRadius: BorderRadius.circular(R.md),
-            border: Border.all(color: hot ? C.lineStrong : C.line),
+            color: phone ? (hot ? M.card2 : M.card) : (hot ? C.s4 : C.s2),
+            borderRadius: BorderRadius.circular(phone ? M.radius : R.md),
+            border: phone ? null : Border.all(color: hot ? C.lineStrong : C.line),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 10, 10),
               child: Row(children: [
-                SizedBox(width: 26, height: 26, child: Center(child: Icon(q.icon, size: 16, color: q.color))),
+                SizedBox(width: 26, height: 26, child: Center(child: Icon(q.icon, size: phone ? 21 : 16, color: q.color))),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(q.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: kText)),
+                    Text(q.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: phone ? Fs.lg : Fs.md, fontWeight: phone ? FontWeight.w700 : FontWeight.w400, color: kText)),
                     Text(q.hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: kFaint)),
                   ]),
                 ),
@@ -193,14 +201,29 @@ class _QuadCardState extends State<_QuadCard> {
                   child: Field(controller: _ctrl, focus: _focus, dense: true, hint: 'Nueva tarea en «${q.title}»', icon: Ic.plus, onSubmit: _add),
                 ),
               ),
+            if (widget.flow)
+              widget.items.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+                      child: Text(hot ? 'Suelta aquí' : 'Vacío. Pulsa + para añadir', style: const TextStyle(color: kFaint, fontSize: Fs.xs)),
+                    )
+                  : Padding(
+                      padding: EdgeInsets.fromLTRB(phone ? 0 : 6, 0, phone ? 0 : 6, 8),
+                      child: Column(children: [for (final t in widget.items) TaskTile(key: ValueKey(t.id), task: t, draggable: true, reorder: false, dense: true)]),
+                    )
+            else
             Expanded(
               child: widget.items.isEmpty
                   ? Center(
-                      child: Text(hot ? 'Suelta aquí' : 'Nada por aquí. Arrastra una tarea o pulsa +', textAlign: TextAlign.center, style: const TextStyle(color: kFaint, fontSize: Fs.xs)),
+                      child: Text(hot ? 'Suelta aquí' : 'Vacío. Arrastra aquí una tarea de otro cuadrante o pulsa +', textAlign: TextAlign.center, style: const TextStyle(color: kFaint, fontSize: Fs.xs)),
                     )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-                      children: [for (final t in widget.items) TaskTile(key: ValueKey(t.id), task: t, draggable: true, dense: true)],
+                  : EdgeFade(
+                      top: 0,
+                      bottom: 40,
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(6, 0, 6, 28),
+                        children: [for (final t in widget.items) TaskTile(key: ValueKey(t.id), task: t, draggable: true, reorder: false, dense: true)],
+                      ),
                     ),
             ),
           ]),
@@ -220,7 +243,7 @@ Future<void> _configure(BuildContext context) => showSqDialog(
         final lists = [for (final v in s.setting<List>('mxLists', const [])) v as String];
         Widget label(String t) => Padding(
               padding: const EdgeInsets.only(top: 16, bottom: 8),
-              child: Text(t, style: const TextStyle(fontSize: Fs.xs, color: kMuted, fontWeight: FontWeight.w500)),
+              child: Text(t, style: const TextStyle(fontSize: Fs.xs, color: kMuted, fontWeight: FontWeight.w400)),
             );
         return Padding(
           padding: const EdgeInsets.all(22),
