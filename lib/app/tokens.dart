@@ -1,40 +1,42 @@
 import 'package:flutter/animation.dart';
+import 'package:flutter/painting.dart';
 
 abstract final class C {
-  static const bg = Color(0xFF161616); // marco
-  static const s1 = Color(0xFF1D1D1D); // paneles laterales
-  static const s2 = Color(0xFF1B1B1B); // tarjeta de contenido
-  static const s3 = Color(0xFF202020); // tarjetas dentro del contenido
-  static const s4 = Color(0xFF232323); // campos, filas activas
-  static const s5 = Color(0xFF222222); // menús, ventanas modales
-  static const s6 = Color(0xFF2A2A2A); // hover sobre s5
-  static const s7 = Color(0xFF282828); // botón secundario relleno
+  static const bg = Color(0xFF0B0B0C);
+  static const s1 = Color(0xFF151516);
+  static const s2 = Color(0xFF19191A);
+  static const s3 = Color(0xFF1E1E20);
+  static const s4 = Color(0xFF232325);
+  static const s5 = Color(0xFF212123);
+  static const s6 = Color(0xFF2A2A2D);
+  static const s7 = Color(0xFF2C2C2F);
 
-  static const text = Color(0xFFECECEC);
-  static const text2 = Color(0xFFD4D4D4);
-  static const muted = Color(0xFFA3A3A3);
-  static const faint = Color(0xFF8A8A8A);
-  static const dim = Color(0xFF6F6F6F); // solo iconos de adorno o texto grande
-  static const ghost = Color(0xFF4A4A4A); // solo líneas
+  static const text = Color(0xFFF5F5F7);
+  static const text2 = Color(0xFFD1D1D6);
+  static const muted = Color(0xFFA1A1A8);
+  static const faint = Color(0xFF8E8E95);
+  static const dim = Color(0xFF68686F);
+  static const ghost = Color(0xFF48484E);
 
-  static const lineSoft = Color(0x0AFFFFFF);
-  static const line = Color(0x12FFFFFF);
+  static const lineSoft = Color(0x08FFFFFF);
+  static const line = Color(0x0FFFFFFF);
   static const lineStrong = Color(0x2EFFFFFF);
 
-  static const hover = Color(0x08FFFFFF);
-  static const active = Color(0x0DFFFFFF);
+  static const hover = Color(0x0DFFFFFF);
+  static const active = Color(0x14FFFFFF);
 
-  static const primary = Color(0xFFE1DFE0); // botón principal de la 08
-  static const onPrimary = Color(0xFF161616);
+  static const primary = Color(0xFFF2F2F4);
+  static const onPrimary = Color(0xFF111112);
   static const amber = Color(0xFFFFCF33);
 
-  static const green = Color(0xFF30D158); // hecho
-  static const blue = Color(0xFF3D8BFF); // info
-  static const red = Color(0xFFFF5A4E); // vencido, borrar
+  static const green = Color(0xFF30D158);
+  static const blue = Color(0xFF3D8BFF);
+  static const red = Color(0xFFFF5A4E);
   static const slate = Color(0xFF98A2B3);
   static const rose = Color(0xFFFF5E8E);
   static const teal = Color(0xFF2ED3C6);
   static const sand = Color(0xFFFF9F0A);
+  static const violet = Color(0xFFA48BFF);
 
   static const palette = [0xFF3D8BFF, 0xFF98A2B3, 0xFFFF5E8E, 0xFFFF5A4E, 0xFFFF9F0A, 0xFFFFCF33, 0xFF30D158, 0xFF2ED3C6, 0xFFA3A3A3];
 }
@@ -70,9 +72,14 @@ abstract final class Sp {
 }
 
 abstract final class Fs {
+  static const micro = 10.0;
+
+  static const xxs = 11.0;
   static const xs = 12.0;
   static const sm = 13.0;
   static const md = 14.0;
+
+  static const base = 15.0;
   static const lg = 16.0;
   static const xl = 20.0;
   static const x2 = 24.0;
@@ -81,10 +88,10 @@ abstract final class Fs {
 
 abstract final class R {
   static const xs = 6.0;
-  static const sm = 8.0; // controles
-  static const md = 12.0; // tarjetas interiores
-  static const lg = 16.0; // tarjetas grandes
-  static const xl = 20.0; // ventanas
+  static const sm = 8.0;
+  static const md = 12.0;
+  static const lg = 16.0;
+  static const xl = 20.0;
 }
 
 abstract final class Mo {
@@ -97,4 +104,10 @@ abstract final class Mo {
   static const ease = Cubic(.25, .1, .25, 1);
 
   static const settle = Cubic(.22, 1, .36, 1);
+}
+
+abstract final class Sh {
+  static const float = [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10), spreadRadius: -6)];
+  static const lifted = [BoxShadow(color: Color(0x8C000000), blurRadius: 28, offset: Offset(0, 14), spreadRadius: -6)];
+  static const modal = [BoxShadow(color: Color(0x80000000), blurRadius: 48, offset: Offset(0, 24), spreadRadius: -8)];
 }
