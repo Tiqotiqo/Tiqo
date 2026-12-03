@@ -80,24 +80,50 @@ class _ExChipState extends State<_ExChip> {
   bool _h = false;
 
   @override
-  Widget build(BuildContext context) => MouseRegion(
+  Widget build(BuildContext context) {
+    if (ExCompact.of(context)) {
+      return GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          width: widget.width == null ? null : 52,
+          height: 44,
+          padding: widget.padding,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: widget.selected ? const Color(0xFF3A3A3F) : const Color(0xFF232325),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: IconTheme.merge(
+            data: IconThemeData(size: 20, color: widget.selected ? const Color(0xFFFFFFFF) : const Color(0xFFA1A1A8)),
+            child: DefaultTextStyle.merge(
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: widget.selected ? const Color(0xFFFFFFFF) : const Color(0xFFA1A1A8)),
+              child: widget.child,
+            ),
+          ),
+        ),
+      );
+    }
+    return MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _h = true),
         onExit: (_) => setState(() => _h = false),
         child: GestureDetector(
           onTap: widget.onTap,
-          child: Container(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
             width: widget.width,
             height: 32,
             padding: widget.padding,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: widget.selected ? ExColors.primaryContainer : (_h ? const Color(0xFF363541) : ExColors.surfaceHigh),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: widget.selected ? ExColors.primaryContainer : Colors.transparent),
+              color: widget.selected ? ExColors.primaryContainer : (_h ? ExColors.surfaceHigh : ExColors.surfaceLow),
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: widget.selected ? ExColors.outline.withValues(alpha: .35) : Colors.transparent),
             ),
             child: widget.child,
           ),
         ),
       );
+  }
 }
