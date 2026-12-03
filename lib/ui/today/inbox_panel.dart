@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../app/nav.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../logic/nlp.dart';
@@ -10,6 +9,7 @@ import '../empty.dart';
 import '../kit.dart';
 import '../tasks/task_tile.dart';
 import '../../app/icons.dart';
+import '../../app/nav.dart';
 
 const _inset = 22.0;
 
@@ -28,14 +28,17 @@ class _InboxPanelState extends State<InboxPanel> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final nav = Nav.instance;
     final now = DateTime.now();
     final today = dateOnly(now);
+    final dest = context.select<Nav, Dest>((n) => n.dest);
+    final dup = dest == Dest.today || dest == Dest.home;
     bool keep(Task t) => _filter == 'all' || (_filter == 'tasks' ? !t.isNote : t.isNote);
     final top = s.tasks.values.where((t) => t.deletedAt == null && (t.parentId == null || !s.tasks.containsKey(t.parentId))).where(keep);
-    final overdue = top.where((t) => t.isOpen && !t.isNote && t.isOverdue(now) && dateOnly(t.due!) != today).toList()..sort(s.compareFor(SortBy.date));
+    final overdue = dup ? <Task>[] : top.where((t) => t.isOpen && !t.isNote && t.isOverdue(now) && dateOnly(t.due!) != today).toList()
+      ..sort(s.compareFor(SortBy.date));
     final inbox = top.where((t) => t.isOpen && (t.listId == null || !s.lists.containsKey(t.listId)) && t.due == null).toList()..sort(s.compareFor(SortBy.created));
-    final todayT = top.where((t) => t.isOpen && !t.isNote && t.due != null && dateOnly(t.due!) == today).toList()..sort(s.compareFor(SortBy.smart));
+    final todayT = dup ? <Task>[] : top.where((t) => t.isOpen && !t.isNote && t.due != null && dateOnly(t.due!) == today).toList()
+      ..sort(s.compareFor(SortBy.smart));
     final notes = _filter == 'tasks' ? <Task>[] : (top.where((t) => t.isNote && t.listId != null).toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt)));
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -61,7 +64,7 @@ class _InboxPanelState extends State<InboxPanel> {
                   height: 28,
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Text(_filters.firstWhere((f) => f.$1 == _filter).$2,
-                        style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text : C.muted)),
+                        style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: h ? C.text : C.muted)),
                     const SizedBox(width: 2),
                     Icon(Ic.mExpandMoreRounded, size: 16, color: h ? C.text : C.faint),
                   ]),
@@ -69,7 +72,7 @@ class _InboxPanelState extends State<InboxPanel> {
               ),
             ),
             const SizedBox(width: 2),
-            IconBtn(Ic.panelRightClose, tip: 'Ocultar panel', size: 28, iconSize: 16, onTap: nav.togglePanel),
+
           ]),
         ),
       ),
@@ -85,14 +88,19 @@ class _InboxPanelState extends State<InboxPanel> {
               _H('Vencidas', overdue.length, color: C.red),
               for (final t in overdue) TaskTile(key: ValueKey('io${t.id}'), task: t, dense: true, showList: false, draggable: true),
             ],
-            _H('Bandeja', inbox.length),
-            if (inbox.isEmpty)
+            if (overdue.isNotEmpty || notes.isNotEmpty || todayT.isNotEmpty) _H('Bandeja', inbox.length),
+            if (inbox.isEmpty && (overdue.isNotEmpty || notes.isNotEmpty || todayT.isNotEmpty))
+              const Padding(
+                padding: EdgeInsets.fromLTRB(_inset - Sp.sm - 2, 0, Sp.md, Sp.sm),
+                child: Text('Nada sin ordenar. Lo que apuntes arriba cae aquí.', style: TextStyle(color: C.faint, fontSize: Fs.sm)),
+              )
+            else if (inbox.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: Sp.sm),
                 child: Column(children: [
                   EmptyArt(icon: Ic.inbox, size: 120),
                   SizedBox(height: Sp.xs),
-                  Text('Bandeja vacía', style: TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+                  Text('Bandeja vacía', style: TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
                 ]),
               ),
             for (final t in inbox) TaskTile(key: ValueKey('ii${t.id}'), task: t, dense: true, showList: false, draggable: true),
@@ -186,14 +194,14 @@ class _InboxAddState extends State<_InboxAdd> {
                 focusNode: _f,
                 onSubmitted: (_) => _submit(),
                 textAlignVertical: TextAlignVertical.center,
-                style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text, height: 1.2, leadingDistribution: TextLeadingDistribution.even),
+                style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.text, height: 1.2, leadingDistribution: TextLeadingDistribution.even),
                 strutStyle: const StrutStyle(fontSize: Fs.sm, height: 1.2, leadingDistribution: TextLeadingDistribution.even, forceStrutHeight: true),
                 cursorColor: C.text,
                 cursorWidth: 1.5,
                 cursorHeight: 16,
                 decoration: const InputDecoration(
                   hintText: 'Apuntar en la bandeja',
-                  hintStyle: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint, height: 1.2, leadingDistribution: TextLeadingDistribution.even),
+                  hintStyle: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.faint, height: 1.2, leadingDistribution: TextLeadingDistribution.even),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -238,10 +246,10 @@ class _H extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(_inset - Sp.sm - 2, Sp.lg + 4, Sp.md, Sp.xs + 2),
       child: Row(children: [
-        Text(title, style: TextStyle(color: color ?? C.muted, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
+        Text(title, style: TextStyle(color: color ?? C.muted, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
         if (count > 0) ...[
           const SizedBox(width: 6),
-          Text('$count', style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+          Text('$count', style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
         ],
       ]),
     );
