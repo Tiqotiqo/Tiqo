@@ -181,12 +181,84 @@ class _TaskDetailState extends State<TaskDetail> {
                     },
                   ),
                 ),
-              Expanded(
-                child: TextField(
+              ],
+            ),
+          ),
+        Expanded(
+          child: EdgeFade(
+            bottom: 0,
+            child: ListView(
+            padding: phone ? EdgeInsets.fromLTRB(M.side, Sp.md, M.side, MediaQuery.paddingOf(context).bottom + Sp.x3) : const EdgeInsets.fromLTRB(Sp.xl, Sp.xs, Sp.xl, Sp.x3),
+            children: [
+              if (parent != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Hover(
+                    onTap: () => openTask(context, parent),
+                    r: R.sm,
+                    padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 6),
+                    builder: (h) => Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Ic.cornerLeftUp, size: 14, color: h ? C.text2 : C.faint),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            parent.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: h ? C.text2 : C.faint),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (phone)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!task.isNote && !phone)
+                      Transform.translate(
+                        offset: const Offset(-9, 0),
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 2, right: 1),
+                          child: CheckBurst(
+                            checked: task.status != TaskStatus.open,
+                            wontDo: task.status == TaskStatus.wontDo,
+                            size: 24,
+                            square: !phone,
+                            color: task.priority == Priority.none ? color : priorityColor(task.priority, tq.muted),
+                            onTap: () => s.toggle(task),
+                          ),
+                        ),
+                      ),
+                    Expanded(
+                      child: TextField(
+                        controller: _title,
+                        focusNode: _titleFocus,
+                        maxLines: null,
+                        style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.2, color: C.text),
+                        decoration: const InputDecoration(
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          hintText: 'Título',
+                          hintStyle: TextStyle(color: C.dim),
+                          contentPadding: EdgeInsets.symmetric(vertical: Sp.sm),
+                        ),
+                        onChanged: (v) => saveSoon('t:${task.id}:title', () => s.update(task, (t) => t.title = v)),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                TextField(
                   controller: _title,
                   focusNode: _titleFocus,
                   maxLines: null,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.2, color: C.text),
+                  style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, letterSpacing: -.5, height: 1.2, color: C.text),
                   decoration: const InputDecoration(
                     filled: false,
                     border: InputBorder.none,
@@ -198,232 +270,266 @@ class _TaskDetailState extends State<TaskDetail> {
                   ),
                   onChanged: (v) => saveSoon('t:${task.id}:title', () => s.update(task, (t) => t.title = v)),
                 ),
+              const SizedBox(height: Sp.md),
+              _Props(
+                phone: phone,
+                children: [
+                  _Prop(
+                    icon: Ic.calendar,
+                    label: 'Fecha',
+                    value: task.due == null ? null : fmtDue(task, now),
+                    valueColor: task.isOverdue(now) ? C.red : null,
+                    empty: 'Sin fecha',
+                    onTap: () async {
+                      final d = await pickDue(context, due: task.due, hasTime: task.hasTime, recurrence: task.recurrence, duration: task.duration);
+                      if (d != null) {
+                        s.update(task, (t) {
+                          t.due = d.due;
+                          t.hasTime = d.hasTime;
+                          t.recurrence = d.recurrence;
+                          t.duration = d.duration;
+                        });
+                      }
+                    },
+                  ),
+                  if (task.recurrence != null)
+                    _Prop(
+                      icon: Ic.repeat,
+                      label: 'Repetir',
+                      value: describeRecurrence(task.recurrence!),
+                      onTap: () async {
+                        final r = await pickRecurrence(context, task.recurrence, task.due ?? now);
+                        if (r != null) s.update(task, (t) => t.recurrence = r.freq == null ? null : r.value);
+                      },
+                    ),
+                  _Prop(
+                    icon: Ic.list,
+                    label: 'Lista',
+                    value: list?.name ?? 'Bandeja de entrada',
+                    dot: list?.colorValue.toARGB32(),
+                    onTap: () async {
+                      final l = await pickList(context, current: task.listId);
+                      if (l != null) {
+                        s.update(task, (t) {
+                          t.listId = l.isEmpty ? null : l;
+                          t.sectionId = null;
+                        });
+                      }
+                    },
+                  ),
+                  if (list != null && list.sections.isNotEmpty)
+                    Builder(
+                      builder: (bctx) => _Prop(
+                        icon: Ic.columns3,
+                        label: 'Sección',
+                        value: list.sections.where((x) => x.id == task.sectionId).firstOrNull?.name,
+                        empty: 'Sin sección',
+                        onTap: () async {
+                          final box = bctx.findRenderObject() as RenderBox;
+                          final r = await menuAt<String>(bctx, box.localToGlobal(Offset(112, box.size.height)), [
+                            MenuOpt('', 'Sin sección', selected: task.sectionId == null),
+                            for (final sec in list.sections) MenuOpt(sec.id, sec.name, selected: task.sectionId == sec.id),
+                          ]);
+                          if (r != null) s.update(task, (t) => t.sectionId = r.isEmpty ? null : r);
+                        },
+                      ),
+                    ),
+                  _Prop(
+                    icon: Ic.tag,
+                    label: 'Etiquetas',
+                    empty: 'Añadir etiqueta',
+                    onTap: () => _addTag(context, task),
+                    child: task.tags.isEmpty
+                        ? null
+                        : Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final tag in task.tags) Pill(icon: Ic.hash, label: tag, color: tagColor(tag), selected: true, onTap: () => s.update(task, (t) => t.tags = [...t.tags]..remove(tag))),
+                            ],
+                          ),
+                  ),
+                  Builder(
+                    builder: (bctx) => _Prop(
+                      icon: Ic.hourglass,
+                      label: 'Estimación',
+                      value: task.estimate > 0 ? '${task.focusMinutes} / ${task.estimate * 25} min' : null,
+                      empty: 'Sin estimar',
+                      onTap: () async {
+                        final box = bctx.findRenderObject() as RenderBox;
+                        final r = await menuAt<int>(bctx, box.localToGlobal(Offset(112, box.size.height)), [
+                          for (var i = 0; i <= 8; i++) MenuOpt(i, i == 0 ? 'Sin estimación' : '$i ${i == 1 ? 'pomodoro' : 'pomodoros'} · ${i * 25} min', selected: task.estimate == i),
+                        ]);
+                        if (r != null) s.update(task, (t) => t.estimate = r);
+                      },
+                    ),
+                  ),
+                ],
               ),
-            ])
-          else
-          TextField(
-            controller: _title,
-            focusNode: _titleFocus,
-            maxLines: null,
-            style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, letterSpacing: -.5, height: 1.2, color: C.text),
-            decoration: const InputDecoration(
-              filled: false,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              hintText: 'Título',
-              hintStyle: TextStyle(color: C.dim),
-              contentPadding: EdgeInsets.symmetric(vertical: Sp.sm),
-            ),
-            onChanged: (v) => saveSoon('t:${task.id}:title', () => s.update(task, (t) => t.title = v)),
-          ),
-          const SizedBox(height: Sp.md),
-          _Props(phone: phone, children: [
-          _Prop(
-            icon: Ic.calendar,
-            label: 'Fecha',
-            value: task.due == null ? null : fmtDue(task, now),
-            valueColor: task.isOverdue(now) ? C.red : null,
-            empty: 'Sin fecha',
-            onTap: () async {
-              final d = await pickDue(context, due: task.due, hasTime: task.hasTime, recurrence: task.recurrence, duration: task.duration);
-              if (d != null) {
-                s.update(task, (t) {
-                  t.due = d.due;
-                  t.hasTime = d.hasTime;
-                  t.recurrence = d.recurrence;
-                  t.duration = d.duration;
-                });
-              }
-            },
-          ),
-          if (task.recurrence != null)
-            _Prop(icon: Ic.repeat, label: 'Repetir', value: describeRecurrence(task.recurrence!), onTap: () async {
-              final r = await pickRecurrence(context, task.recurrence, task.due ?? now);
-              if (r != null) s.update(task, (t) => t.recurrence = r.freq == null ? null : r.value);
-            }),
-          _Prop(
-            icon: Ic.list,
-            label: 'Lista',
-            value: list?.name ?? 'Bandeja de entrada',
-            dot: list?.colorValue.toARGB32(),
-            onTap: () async {
-              final l = await pickList(context, current: task.listId);
-              if (l != null) {
-                s.update(task, (t) {
-                  t.listId = l.isEmpty ? null : l;
-                  t.sectionId = null;
-                });
-              }
-            },
-          ),
-          if (list != null && list.sections.isNotEmpty)
-            Builder(
-              builder: (bctx) => _Prop(
-                icon: Ic.columns3,
-                label: 'Sección',
-                value: list.sections.where((x) => x.id == task.sectionId).firstOrNull?.name,
-                empty: 'Sin sección',
-                onTap: () async {
-                  final box = bctx.findRenderObject() as RenderBox;
-                  final r = await menuAt<String>(bctx, box.localToGlobal(Offset(112, box.size.height)), [
-                    MenuOpt('', 'Sin sección', selected: task.sectionId == null),
-                    for (final sec in list.sections) MenuOpt(sec.id, sec.name, selected: task.sectionId == sec.id),
-                  ]);
-                  if (r != null) s.update(task, (t) => t.sectionId = r.isEmpty ? null : r);
+              Builder(
+                builder: (_) {
+                  final extras = taskExtraPills(context, task);
+                  if (extras.isEmpty) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: Sp.sm),
+                    child: Wrap(spacing: 6, runSpacing: 6, children: extras),
+                  );
                 },
               ),
-            ),
-          _Prop(
-            icon: Ic.tag,
-            label: 'Etiquetas',
-            empty: 'Añadir etiqueta',
-            onTap: () => _addTag(context, task),
-            child: task.tags.isEmpty
-                ? null
-                : Wrap(spacing: 6, runSpacing: 6, children: [
-                    for (final tag in task.tags)
-                      Pill(icon: Ic.hash, label: tag, color: tagColor(tag), selected: true, onTap: () => s.update(task, (t) => t.tags = [...t.tags]..remove(tag))),
-                  ]),
-          ),
-          Builder(
-            builder: (bctx) => _Prop(
-              icon: Ic.hourglass,
-              label: 'Estimación',
-              value: task.estimate > 0 ? '${task.focusMinutes} / ${task.estimate * 25} min' : null,
-              empty: 'Sin estimar',
-              onTap: () async {
-                final box = bctx.findRenderObject() as RenderBox;
-                final r = await menuAt<int>(bctx, box.localToGlobal(Offset(112, box.size.height)), [
-                  for (var i = 0; i <= 8; i++) MenuOpt(i, i == 0 ? 'Sin estimación' : '$i pomodoros · ${i * 25} min', selected: task.estimate == i),
-                ]);
-                if (r != null) s.update(task, (t) => t.estimate = r);
-              },
-            ),
-          ),
-          ]),
-          Builder(builder: (_) {
-            final extras = taskExtraPills(context, task);
-            if (extras.isEmpty) return const SizedBox.shrink();
-            return Padding(
-              padding: const EdgeInsets.only(top: Sp.sm),
-              child: Wrap(spacing: 6, runSpacing: 6, children: extras),
-            );
-          }),
-          if (s.isBlocked(task))
-            Padding(
-              padding: const EdgeInsets.only(top: Sp.md),
-              child: Row(children: [
-                const Icon(Ic.lock, size: 14, color: C.amber),
-                const SizedBox(width: Sp.sm),
-                Expanded(
-                    child: Text('Espera a: ${task.dependsOn.map((d) => s.tasks[d]?.title).whereType<String>().join(', ')}',
-                        maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: Fs.sm))),
-              ]),
-            ),
-          const SizedBox(height: Sp.lg),
-          if (phone)
-            Container(
-              padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.sm, Sp.lg, Sp.md),
-              decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(M.radius)),
-              child: NotesEditor(key: ValueKey('notes-${task.id}'), task: task, controller: _notes),
-            )
-          else
-            NotesEditor(key: ValueKey('notes-${task.id}'), task: task, controller: _notes),
-          SizedBox(height: phone ? Sp.sm : 18),
-          card([
-          SectionHeader(
-            title: 'Checklist',
-            count: task.checklist.isEmpty ? null : task.checklist.length,
-            trailing: task.checklist.isEmpty
-                ? null
-                : Btn('Pasar a subtareas', ghost: true, dense: true, onTap: () => s.checklistToSubtasks(task)),
-          ),
-          if (task.checklist.isNotEmpty)
-            ReorderableListView(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              buildDefaultDragHandles: false,
-              onReorder: (a, b) => s.update(task, (t) {
-                if (b > a) b--;
-                final item = t.checklist.removeAt(a);
-                t.checklist.insert(b, item);
-              }),
-              children: [
-                for (var i = 0; i < task.checklist.length; i++)
-                  _CheckRow(key: ValueKey(task.checklist[i].id), task: task, item: task.checklist[i], index: i, color: color),
-              ],
-            ),
-          TextField(
-            controller: _newCheck,
-            style: const TextStyle(fontSize: Fs.md, color: C.text),
-            decoration: _addField('Añadir elemento'),
-            onSubmitted: (v) {
-              if (v.trim().isEmpty) return;
-              s.update(task, (t) => t.checklist.add(ChecklistItem(id: newId(), title: v.trim())));
-              _newCheck.clear();
-            },
-          ),
-          ]),
-          SizedBox(height: phone ? 0 : 10),
-          card([
-          SectionHeader(
-            title: 'Subtareas',
-            count: subs.isEmpty ? null : subs.length,
-            trailing: subs.isEmpty ? null : Btn('Pasar a checklist', ghost: true, dense: true, onTap: () => s.subtasksToChecklist(task)),
-          ),
-          for (final sub in subs) TaskTile(key: ValueKey(sub.id), task: sub, showList: false, dense: true),
-          TextField(
-            controller: _newSub,
-            style: const TextStyle(fontSize: Fs.md, color: C.text),
-            decoration: _addField('Añadir subtarea'),
-            onSubmitted: (v) {
-              if (v.trim().isEmpty) return;
-              s.addParsed(parseQuick(v.trim(), DateTime.now(), listNames: [for (final l in s.activeLists) l.name]), parentId: task.id);
-              _newSub.clear();
-            },
-          ),
-          ]),
-          SizedBox(height: phone ? 0 : 10),
-          card([
-          SectionHeader(
-            title: 'Depende de',
-            trailing: Btn('Añadir', icon: Ic.plus, ghost: true, dense: true, onTap: () => _addDependency(context, task)),
-          ),
-          for (final d in task.dependsOn)
-            if (s.tasks[d] != null)
-              SizedBox(
-                height: 36,
-                child: Row(children: [
-                  Icon(s.tasks[d]!.isOpen ? Ic.lock : Ic.lockOpen, size: 15, color: C.faint),
-                  const SizedBox(width: Sp.sm + 2),
-                  Expanded(
-                    child: Text(s.tasks[d]!.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: Fs.md,
-                            color: s.tasks[d]!.isOpen ? C.text2 : C.faint,
-                            decoration: s.tasks[d]!.isOpen ? null : TextDecoration.lineThrough,
-                            decorationColor: C.faint)),
+              if (s.isBlocked(task))
+                Padding(
+                  padding: const EdgeInsets.only(top: Sp.md),
+                  child: Row(
+                    children: [
+                      const Icon(Ic.lock, size: 14, color: C.amber),
+                      const SizedBox(width: Sp.sm),
+                      Expanded(
+                        child: Text(
+                          'Espera a: ${task.dependsOn.map((d) => s.tasks[d]?.title).whereType<String>().join(', ')}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: C.muted, fontSize: Fs.sm),
+                        ),
+                      ),
+                    ],
                   ),
-                  IconBtn(Ic.mClose, size: 28, iconSize: 14, tip: 'Quitar', onTap: () => s.update(task, (t) => t.dependsOn = [...t.dependsOn]..remove(d))),
-                ]),
+                ),
+              const SizedBox(height: Sp.lg),
+              if (phone)
+                Container(
+                  padding: const EdgeInsets.fromLTRB(Sp.md, 0, Sp.md, Sp.md),
+                  decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(M.radius)),
+                  child: NotesEditor(key: ValueKey('notes-${task.id}'), task: task, controller: _notes),
+                )
+              else
+                NotesEditor(key: ValueKey('notes-${task.id}'), task: task, controller: _notes),
+              SizedBox(height: phone ? Sp.sm : 18),
+              card([
+                head(
+                  Ic.listChecks,
+                  'Checklist',
+                  count: task.checklist.isEmpty ? null : task.checklist.length,
+                  trailing: task.checklist.isEmpty ? null : Btn('Pasar a subtareas', ghost: true, dense: true, onTap: () => s.checklistToSubtasks(task)),
+                ),
+                if (task.checklist.isNotEmpty)
+                  ReorderableListView(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    buildDefaultDragHandles: false,
+                    proxyDecorator: (child, i, a) => AnimatedBuilder(
+                      animation: a,
+                      child: child,
+                      builder: (_, child) {
+                        final v = Curves.easeOutCubic.transform(a.value);
+                        return Transform.scale(
+                          scale: 1 + .03 * v,
+                          child: Material(
+                            color: Color.lerp(M.card, M.card2, v),
+                            borderRadius: BorderRadius.circular(14),
+                            elevation: 0,
+                            shadowColor: Colors.transparent,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .45 * v), blurRadius: 24, offset: const Offset(0, 10), spreadRadius: -6)],
+                              ),
+                              child: child,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    onReorder: (a, b) => s.update(task, (t) {
+                      if (b > a) b--;
+                      final item = t.checklist.removeAt(a);
+                      t.checklist.insert(b, item);
+                    }),
+                    children: [for (var i = 0; i < task.checklist.length; i++) _CheckRow(key: ValueKey(task.checklist[i].id), task: task, item: task.checklist[i], index: i, color: color)],
+                  ),
+                TextField(
+                  controller: _newCheck,
+                  style: const TextStyle(fontSize: Fs.md, color: C.text),
+                  decoration: _addField('Añadir elemento'), onEditingComplete: () {},
+                  onSubmitted: (v) {
+                    if (v.trim().isEmpty) return;
+                    s.update(task, (t) => t.checklist.add(ChecklistItem(id: newId(), title: v.trim())));
+                    _newCheck.clear();
+                  },
+                ),
+              ]),
+              SizedBox(height: phone ? 0 : 10),
+              card([
+                head(
+                  Ic.listTodo,
+                  'Subtareas',
+                  count: subs.isEmpty ? null : subs.length,
+                  trailing: subs.isEmpty ? null : Btn('Pasar a checklist', ghost: true, dense: true, onTap: () => s.subtasksToChecklist(task)),
+                ),
+                for (final sub in subs) TaskTile(key: ValueKey(sub.id), task: sub, showList: false, dense: true),
+                TextField(
+                  controller: _newSub,
+                  style: const TextStyle(fontSize: Fs.md, color: C.text),
+                  decoration: _addField('Añadir subtarea'), onEditingComplete: () {},
+                  onSubmitted: (v) {
+                    if (v.trim().isEmpty) return;
+                    s.addParsed(parseQuick(v.trim(), DateTime.now(), listNames: [for (final l in s.activeLists) l.name]), parentId: task.id);
+                    _newSub.clear();
+                  },
+                ),
+              ]),
+              SizedBox(height: phone ? 0 : 10),
+              card([
+                head(
+                  Ic.link,
+                  'Depende de',
+                  trailing: Btn('Añadir', icon: Ic.plus, ghost: true, dense: true, onTap: () => _addDependency(context, task)),
+                ),
+                for (final d in task.dependsOn)
+                  if (s.tasks[d] != null)
+                    SizedBox(
+                      height: 36,
+                      child: Row(
+                        children: [
+                          Icon(s.tasks[d]!.isOpen ? Ic.lock : Ic.lockOpen, size: 15, color: C.faint),
+                          const SizedBox(width: Sp.sm + 2),
+                          Expanded(
+                            child: Text(
+                              s.tasks[d]!.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: Fs.md,
+                                color: s.tasks[d]!.isOpen ? C.text2 : C.faint,
+                                decoration: s.tasks[d]!.isOpen ? null : TextDecoration.lineThrough,
+                                decorationColor: C.faint,
+                              ),
+                            ),
+                          ),
+                          IconBtn(Ic.mClose, size: 28, iconSize: 14, tip: 'Quitar', onTap: () => s.update(task, (t) => t.dependsOn = [...t.dependsOn]..remove(d))),
+                        ],
+                      ),
+                    ),
+              ]),
+              SizedBox(height: phone ? 0 : 10),
+              if (phone) card([AttachmentsSection(task: task)]) else AttachmentsSection(task: task),
+              SizedBox(height: phone ? 0 : 10),
+              if (phone) card([CommentsSection(key: ValueKey('c-${task.id}'), task: task)]) else CommentsSection(key: ValueKey('c-${task.id}'), task: task),
+              const SizedBox(height: Sp.xl),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: phone ? 4 : 0),
+                child: Text(
+                'Creada ${DateFormat('d MMM y, HH:mm', 'es').format(task.createdAt)} · Editada ${DateFormat('d MMM, HH:mm', 'es').format(task.updatedAt)}'
+                '${task.completedAt != null ? ' · Hecha ${DateFormat('d MMM, HH:mm', 'es').format(task.completedAt!)}' : ''}',
+                textAlign: phone ? TextAlign.center : TextAlign.start,
+                style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()]),
               ),
-          ]),
-          const SizedBox(height: 10),
-          AttachmentsSection(task: task),
-          const SizedBox(height: 10),
-          CommentsSection(key: ValueKey('c-${task.id}'), task: task),
-          const SizedBox(height: Sp.xl),
-          Text(
-            'Creada ${DateFormat('d MMM y, HH:mm', 'es').format(task.createdAt)} · Editada ${DateFormat('d MMM, HH:mm', 'es').format(task.updatedAt)}'
-            '${task.completedAt != null ? ' · Hecha ${DateFormat('d MMM, HH:mm', 'es').format(task.completedAt!)}' : ''}',
-            style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()]),
+              ),
+            ],
           ),
-        ]),
-      ),
-    ]);
+          ),
+        ),
+      ],
+    );
   }
 
   Future<void> _addTag(BuildContext context, Task task) async {
@@ -437,13 +543,21 @@ class _TaskDetailState extends State<TaskDetail> {
       builder: (ctx) => SqAlert(
         title: 'Etiqueta',
         actions: dialogActions(ctx, ok: 'Añadir', onOk: () => Navigator.pop(ctx, c.text)),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Field(controller: c, autofocus: true, hint: 'nombre o padre/hija', icon: Ic.hash, onSubmit: (v) => Navigator.pop(ctx, v)),
-          if (tags.isNotEmpty) ...[
-            const SizedBox(height: Sp.md),
-            Wrap(spacing: 6, runSpacing: 6, children: [for (final t in tags) Chip2('#$t', color: tagColor(t), raised: true, onTap: () => Navigator.pop(ctx, t))]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Field(controller: c, autofocus: true, hint: 'nombre o padre/hija', icon: Ic.hash, onSubmit: (v) => Navigator.pop(ctx, v)),
+            if (tags.isNotEmpty) ...[
+              const SizedBox(height: Sp.md),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [for (final t in tags) Chip2('#$t', color: tagColor(t), raised: true, onTap: () => Navigator.pop(ctx, t))],
+              ),
+            ],
           ],
-        ]),
+        ),
       ),
     );
     Future.delayed(Mo.slow + const Duration(milliseconds: 200), c.dispose);
