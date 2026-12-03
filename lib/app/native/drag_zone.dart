@@ -1,16 +1,17 @@
+import 'package:flutter/gestures.dart' show kPrimaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
-import 'win_native.dart' show isWindowsDesktop;
+import 'win_native.dart' show hasNativeWindow, isWindowsDesktop;
 
 const _channel = MethodChannel('tiqo/window');
 
 abstract final class NativeWindow {
   static Future<void> _call(String m, [Object? a]) async {
-    if (!isWindowsDesktop) return;
+    if (!hasNativeWindow) return;
     try {
       await _channel.invokeMethod(m, a);
     } catch (_) {}
@@ -25,15 +26,55 @@ abstract final class NativeWindow {
 
   static void quit() => _call('quit');
 
-  static void notify(String title, String body) => _call('notify', {'title': title, 'body': body});
+  static void notify(String title, String body, {String? key, bool actions = false}) =>
+      _call('notify', {'title': title, 'body': body, if (key != null) 'key': key, 'actions': actions});
+
+  static void withdraw(String key) => _call('unnotify', key);
+
+  static void onNotification(void Function(String? key, String action) handler) {
+    if (!hasNativeWindow) return;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'notifyClick') {
+        final a = call.arguments;
+        handler(a is Map ? a['key'] as String? : null, a is Map ? (a['action'] as String? ?? 'open') : 'open');
+      }
+      return null;
+    });
+  }
 
   static Future<bool> autostart([bool? on]) async {
-    if (!isWindowsDesktop) return false;
+    if (!hasNativeWindow) return false;
     try {
       return await _channel.invokeMethod<bool>('autostart', on) ?? false;
     } catch (_) {
       return false;
     }
+  }
+}
+
+class WindowDragListener extends StatelessWidget {
+  const WindowDragListener({super.key, required this.child});
+  final Widget child;
+  static DateTime _last = DateTime(0);
+
+  @override
+  Widget build(BuildContext context) {
+    if (!hasNativeWindow) return child;
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (e) {
+        if (e.buttons != kPrimaryMouseButton) return;
+        final now = DateTime.now();
+        if (now.difference(_last) < const Duration(milliseconds: 400)) {
+          _last = DateTime(0);
+          NativeWindow.toggleMaximize();
+          return;
+        }
+        _last = now;
+        NativeWindow.drag();
+      },
+      child: child,
+    );
   }
 }
 
@@ -101,5 +142,5 @@ class _DragZoneState extends State<DragZone> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) => isWindowsDesktop || !hasNativeWindow ? widget.child : WindowDragListener(child: widget.child);
 }
