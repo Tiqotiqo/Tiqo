@@ -225,6 +225,8 @@ extension Queries on AppState {
             add('d:0', 'Vencidas', t);
           } else if (d == today) {
             add('d:1', 'Hoy', t);
+          } else if (t.start != null && !dateOnly(t.start!).isAfter(today)) {
+            add('d:15', 'En curso', t);
           } else if (d == addDays(today, 1)) {
             add('d:2', 'Mañana', t);
           } else if (!d.isAfter(addDays(today, 7))) {
