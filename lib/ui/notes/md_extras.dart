@@ -7,7 +7,6 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
 import '../../app/icons.dart';
-import '../../app/theme.dart';
 import '../../data/vault.dart';
 import '../common.dart' show toast;
 import '../files/files_view.dart' show openBytes;
@@ -176,7 +175,7 @@ class IconSyntax extends md.InlineSyntax {
 class IconBuilder extends MarkdownElementBuilder {
   @override
   Widget? visitElementAfterWithContext(BuildContext context, md.Element element, TextStyle? preferredStyle, TextStyle? parentStyle) {
-    final st = parentStyle ?? preferredStyle ?? const TextStyle(fontSize: 15.5, color: C.text);
+    final st = parentStyle ?? preferredStyle ?? const TextStyle(fontSize: Fs.base, color: C.text);
     final size = (st.fontSize ?? 15.5) * 1.05;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 1),
@@ -251,7 +250,8 @@ class EmbedBlock extends StatelessWidget {
         MarkdownBody(
           data: prepRich(body.length > 6000 ? '${body.substring(0, 6000)}…' : body),
           styleSheet: styleSheet,
-          builders: {'pre': RichBlockBuilder(styleSheet: styleSheet, depth: depth + 1)},
+          builders: {'pre': RichBlockBuilder(styleSheet: styleSheet, depth: depth + 1), 'math': InlineMathBuilder()},
+          inlineSyntaxes: [InlineMathSyntax()],
           imageBuilder: (uri, title, alt) => noteImage(context, uri, title, alt),
         ),
       ]),
