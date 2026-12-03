@@ -98,8 +98,6 @@ Future<Uint8List?> _pickImage(BuildContext context, int maxW) async {
   }
 }
 
-Future<ui.Image?>? _defaultBanner;
-
 String bannerMode(AppState s) => s.setting<String>('bannerMode', s.setting('bannerAscii', true) ? 'both' : 'image');
 
 double bannerHeight(AppState s) => s.setting<double>('bannerHeight', 136.0).clamp(72.0, 280.0);
@@ -234,7 +232,7 @@ class _Header extends StatelessWidget {
           style: TextStyle(
             color: _muted,
             fontSize: Fs.md,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w400,
           ),
         ),
         const Padding(
@@ -249,7 +247,7 @@ class _Header extends StatelessWidget {
             style: const TextStyle(
               color: kText,
               fontSize: Fs.md,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w400,
             ),
           ),
         ),
@@ -299,15 +297,14 @@ class _SearchPillState extends State<_SearchPill> {
                           overflow: TextOverflow.clip,
                           style: TextStyle(
                             color: _muted,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
+                            fontSize: Fs.sm,
+                            fontWeight: FontWeight.w400,
                           ),
                         ),
                       ),
                       Text(
                         'Ctrl K',
                         style: TextStyle(
-                          fontFamily: 'GeistMono',
                           color: _faint,
                           fontSize: Fs.xs,
                         ),
@@ -398,7 +395,6 @@ class _BannerState extends State<_Banner> {
         }).catchError((_) {});
       }
     }
-    _defaultBanner ??= Wallpaper.instance.renderSky(0, const Size(1800, 900));
     return LayoutBuilder(
       builder: (context, c) {
         final h = widget.height ?? (c.maxWidth * .26).clamp(150.0, 250.0);
@@ -423,14 +419,7 @@ class _BannerState extends State<_Banner> {
                       gaplessPlayback: true,
                     )
                   else
-                    FutureBuilder<ui.Image?>(
-                      future: _defaultBanner,
-                      builder: (_, snap) => snap.data == null
-                          ? const SizedBox.shrink()
-                          : ascii
-                              ? AsciiField(image: snap.data, cell: 11, backdrop: .62, ink: .55, stars: false)
-                              : RawImage(image: snap.data, fit: BoxFit.cover, alignment: Alignment.topCenter),
-                    ),
+                    CustomPaint(painter: _CardBanner(Tq.of(context).accent)),
                   IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -449,6 +438,38 @@ class _BannerState extends State<_Banner> {
       },
     );
   }
+}
+
+class _CardBanner extends CustomPainter {
+  _CardBanner(this.accent);
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    canvas.drawRect(r, Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [C.s5, C.s2]).createShader(r));
+    canvas.drawRect(
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(.75, -.9),
+          radius: 1.1,
+          colors: [accent.withValues(alpha: .20), accent.withValues(alpha: 0)],
+        ).createShader(r),
+    );
+    const g = 18.0;
+    final dot = Paint();
+    for (var y = g / 2; y < size.height; y += g) {
+      for (var x = g / 2; x < size.width; x += g) {
+        final fx = x / size.width, fy = y / size.height;
+        final a = (.05 + .07 * (1 - fy) * fx).clamp(0.0, .14);
+        canvas.drawCircle(Offset(x, y), 1, dot..color = Colors.white.withValues(alpha: a));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CardBanner o) => o.accent != accent;
 }
 
 class _Cards extends StatefulWidget {
@@ -545,7 +566,7 @@ class _EmptyCardsState extends State<_EmptyCards> {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Ic.plus, size: 18, color: _muted),
                 SizedBox(height: 8),
-                Text('Crea tu primera tarjeta', style: TextStyle(color: kText, fontWeight: FontWeight.w500, fontSize: Fs.md)),
+                Text('Crea tu primera tarjeta', style: TextStyle(color: kText, fontWeight: FontWeight.w400, fontSize: Fs.md)),
                 SizedBox(height: 2),
                 Text('Notas rápidas, accesos a una asignatura, nota o lista…', style: TextStyle(color: _faint, fontSize: Fs.sm)),
               ]),
@@ -635,7 +656,7 @@ class _CardState extends State<_Card> {
             color: _h || widget.dragging ? C.hover : _box,
             borderRadius: BorderRadius.circular(R.md),
             border: Border.all(color: _h || widget.dragging ? C.lineStrong : _boxLine),
-            boxShadow: widget.dragging ? const [BoxShadow(color: Color(0x99000000), blurRadius: 30, offset: Offset(0, 12))] : kDepth,
+            boxShadow: widget.dragging ? Sh.lifted : kDepth,
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             if (img != null)
@@ -663,7 +684,7 @@ class _CardState extends State<_Card> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(title.isEmpty ? 'Sin título' : title,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kText, fontSize: 14, fontWeight: FontWeight.w500)),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kText, fontSize: Fs.md, fontWeight: FontWeight.w400)),
                   ),
                   AnimatedOpacity(
                     opacity: _h || touch ? 1 : 0,
@@ -695,7 +716,7 @@ class _CardState extends State<_Card> {
                       child: Text(info.$2,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: _h ? kText : _muted, fontSize: 12, fontWeight: FontWeight.w500)),
+                          style: TextStyle(color: _h ? kText : _muted, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
                     ),
                     AnimatedSlide(
                       offset: _h ? Offset.zero : const Offset(-.4, 0),
@@ -730,7 +751,7 @@ Future<Map<String, dynamic>?> _pickLink(BuildContext context) async {
     builder: (ctx) => Padding(
       padding: const EdgeInsets.all(18),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Enlazar con…', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: kText)),
+        const Text('Enlazar con…', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText)),
         const SizedBox(height: 12),
         Field(hint: 'Buscar', icon: Ic.search, autofocus: true, onChanged: (t) => q.value = t.toLowerCase()),
         const SizedBox(height: 10),
@@ -748,7 +769,7 @@ Future<Map<String, dynamic>?> _pickLink(BuildContext context) async {
                 if (found.isEmpty) continue;
                 rows.add(Padding(
                   padding: const EdgeInsets.fromLTRB(6, 10, 6, 4),
-                  child: Text(name, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: _faint)),
+                  child: Text(name, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: _faint)),
                 ));
                 for (final (t, id, icon) in found.take(query.isEmpty ? 6 : 20)) {
                   rows.add(_PickRow(icon: icon, label: linkInfo({'t': t, 'id': id})!.$2, onTap: () => Navigator.pop(ctx, {'t': t, 'id': id})));
@@ -791,7 +812,7 @@ class _PickRowState extends State<_PickRow> {
             child: Row(children: [
               Icon(widget.icon, size: 14, color: _h ? kText : _muted),
               const SizedBox(width: 10),
-              Expanded(child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: _h ? kText : kText.withValues(alpha: .85), fontSize: Fs.md, fontWeight: FontWeight.w500))),
+              Expanded(child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: _h ? kText : kText.withValues(alpha: .85), fontSize: Fs.md, fontWeight: FontWeight.w400))),
             ]),
           ),
         ),
@@ -849,7 +870,7 @@ Future<void> _editCard(BuildContext context, int? index) async {
                     onChanged: (x) => set(() => card['imgY'] = x),
                   ),
                 Row(children: [
-                  const SizedBox(width: 70, child: Text('Ajuste', style: TextStyle(color: _muted, fontSize: Fs.sm, fontWeight: FontWeight.w500))),
+                  const SizedBox(width: 70, child: Text('Ajuste', style: TextStyle(color: _muted, fontSize: Fs.sm, fontWeight: FontWeight.w400))),
                   _Choice('Rellenar', card['imgFit'] != 'contain', () => set(() => card['imgFit'] = 'cover')),
                   const SizedBox(width: 6),
                   _Choice('Completa', card['imgFit'] == 'contain', () => set(() => card['imgFit'] = 'contain')),
@@ -869,7 +890,7 @@ Future<void> _editCard(BuildContext context, int? index) async {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(info == null ? 'Sin enlace' : info.$2,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: info == null ? _faint : kText, fontSize: Fs.md, fontWeight: FontWeight.w500)),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: info == null ? _faint : kText, fontSize: Fs.md, fontWeight: FontWeight.w400)),
                   ),
                   if (info != null) _TextBtn(label: 'Quitar', onTap: () => set(() => card.remove('link'))),
                   _TextBtn(
@@ -992,7 +1013,7 @@ class _CalendarState extends State<_Calendar> {
                       style: const TextStyle(
                         color: _faint,
                         fontSize: Fs.xs,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w400,
                       ),
                     ),
                   ),
@@ -1047,7 +1068,7 @@ class _CalendarState extends State<_Calendar> {
 
     final dayTasks = (byDay[widget.day] ?? const <Task>[]).toList()
       ..sort((x, y) {
-        if (x.isOpen != y.isOpen) return x.isOpen ? -1 : 1;
+        if (x.shownOpen != y.shownOpen) return x.shownOpen ? -1 : 1;
         return x.due!.compareTo(y.due!);
       });
 
@@ -1084,8 +1105,8 @@ class _CalendarState extends State<_Calendar> {
                 title,
                 style: const TextStyle(
                   color: kText,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
+                  fontSize: Fs.sm,
+                  fontWeight: FontWeight.w400,
                 ),
               ),
               const SizedBox(width: 8),
@@ -1113,7 +1134,7 @@ class _CalendarState extends State<_Calendar> {
               style: const TextStyle(
                 color: kText,
                 fontSize: Fs.md,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w400,
               ),
             ),
             const SizedBox(width: 8),
@@ -1129,7 +1150,7 @@ class _CalendarState extends State<_Calendar> {
             padding: EdgeInsets.symmetric(vertical: 10),
             child: Text(
               'Nada para este día',
-              style: TextStyle(color: _faint, fontSize: 13),
+              style: TextStyle(color: _faint, fontSize: Fs.sm),
             ),
           )
         else
@@ -1189,8 +1210,8 @@ class _DayCellState extends State<_DayCell> {
             child: Text(
               '${widget.day.day}',
               style: TextStyle(
-                fontSize: 13,
-                fontWeight: isToday || busy ? FontWeight.w600 : FontWeight.w500,
+                fontSize: Fs.sm,
+                fontWeight: isToday || busy ? FontWeight.w600 : FontWeight.w400,
                 color: !widget.inMonth ? _faint.withValues(alpha: .45) : (isToday || busy ? kText : _faint),
                 fontFeatures: const [ui.FontFeature.tabularFigures()],
               ),
@@ -1259,7 +1280,7 @@ class _SectionHead extends StatelessWidget {
                   style: TextStyle(
                     color: i == selected ? kText : _muted,
                     fontSize: Fs.sm,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w400,
                   ),
                 ),
               ),
@@ -1319,7 +1340,7 @@ class _TextBtnState extends State<_TextBtn> {
               style: TextStyle(
                 color: _h ? kText : _muted,
                 fontSize: Fs.sm,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w400,
               ),
             ),
           ],
@@ -1347,7 +1368,7 @@ Future<void> renameCards(BuildContext context) async {
     builder: (ctx) => Padding(
       padding: const EdgeInsets.all(20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Nombre de la sección', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: kText)),
+        const Text('Nombre de la sección', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText)),
         const SizedBox(height: 12),
         Field(controller: ctrl, autofocus: true, hint: 'Tarjetas', onSubmit: (_) => Navigator.pop(ctx, true)),
         const SizedBox(height: 16),
@@ -1376,7 +1397,7 @@ class _Slide extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
         height: 34,
         child: Row(children: [
-          SizedBox(width: 70, child: Text(label, style: const TextStyle(color: _muted, fontSize: Fs.sm, fontWeight: FontWeight.w500))),
+          SizedBox(width: 70, child: Text(label, style: const TextStyle(color: _muted, fontSize: Fs.sm, fontWeight: FontWeight.w400))),
           Expanded(
             child: SliderTheme(
               data: SliderThemeData(
@@ -1390,7 +1411,7 @@ class _Slide extends StatelessWidget {
               child: Slider(value: value.clamp(min, max), min: min, max: max, onChanged: onChanged),
             ),
           ),
-          SizedBox(width: 58, child: Text(text, textAlign: TextAlign.end, style: const TextStyle(color: _faint, fontSize: 12))),
+          SizedBox(width: 58, child: Text(text, textAlign: TextAlign.end, style: const TextStyle(color: _faint, fontSize: Fs.xs))),
         ]),
       );
 }
@@ -1415,7 +1436,7 @@ class _Choice extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: on ? C.lineStrong : _boxLine),
             ),
-            child: Text(label, style: TextStyle(color: on ? kText : _muted, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+            child: Text(label, style: TextStyle(color: on ? kText : _muted, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
           ),
         ),
       );
