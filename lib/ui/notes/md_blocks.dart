@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import '../voice/voice_ui.dart' show AudioBlock;
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:re_highlight/languages/all.dart';
@@ -119,6 +120,7 @@ class RichBlockBuilder extends MarkdownElementBuilder {
     if (code.endsWith('\n')) code = code.substring(0, code.length - 1);
     if (lang == 'embed') return depth > 2 ? const SizedBox.shrink() : EmbedBlock(source: code, styleSheet: styleSheet, depth: depth);
     if (lang == 'mermaid') return FlowDiagram(source: code);
+    if (lang == 'audio') return AudioBlock.fromCode(code) ?? CodeBlock(code: code, lang: lang);
     if (lang == 'math' || lang == 'latex' || lang == 'tex' || lang == 'katex') return MathBlock(code);
     if (lang.startsWith('callout-')) return Callout(kind: lang.substring(8), source: code, styleSheet: styleSheet);
     return CodeBlock(code: code, lang: lang);
@@ -139,7 +141,7 @@ const _langNames = {
 
 String langName(String l) => _langNames[l] ?? (l.isEmpty ? 'Código' : l[0].toUpperCase() + l.substring(1));
 
-const _mono = TextStyle(fontFamily: 'GeistMono', fontSize: 13.5, height: 1.55, color: Color(0xFFE6EDF3));
+const _mono = TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, height: 1.55, color: Color(0xFFE6EDF3));
 
 TextSpan highlightCode(String code, String lang) {
   final known = lang.isNotEmpty && _hl.getLanguage(lang) != null;
@@ -173,7 +175,7 @@ class CodeBlock extends StatelessWidget {
           child: Row(children: [
             Icon(Ic.code, size: 13, color: C.faint),
             const SizedBox(width: 6),
-            Expanded(child: Text(langName(lang), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted))),
+            Expanded(child: Text(langName(lang), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.muted))),
             Hover(
               onTap: () {
                 Clipboard.setData(ClipboardData(text: code));
@@ -184,7 +186,7 @@ class CodeBlock extends StatelessWidget {
               builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Ic.copy, size: 13, color: h ? C.text : C.faint),
                 const SizedBox(width: 5),
-                Text('Copiar', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: h ? C.text : C.faint)),
+                Text('Copiar', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: h ? C.text : C.faint)),
               ]),
             ),
           ]),
@@ -213,7 +215,7 @@ class MathBlock extends StatelessWidget {
               tex,
               mathStyle: MathStyle.display,
               textStyle: const TextStyle(fontSize: 18, color: C.text),
-              onErrorFallback: (e) => Text('$tex\n(${e.message})', style: _mono.copyWith(color: C.red, fontSize: 12.5)),
+              onErrorFallback: (e) => Text('$tex\n(${e.message})', style: _mono.copyWith(color: C.red, fontSize: Fs.xs)),
             ),
           ),
         ),
@@ -228,10 +230,10 @@ class Callout extends StatelessWidget {
 
   static (IconData, Color, String) look(String k) => switch (k) {
         'tip' || 'hint' || 'consejo' || 'truco' => (Ic.sparkle, C.green, 'Consejo'),
-        'important' || 'importante' => (Ic.star, const Color(0xFFA48BFF), 'Importante'),
+        'important' || 'importante' => (Ic.star, C.violet, 'Importante'),
         'warning' || 'caution' || 'attention' || 'cuidado' || 'aviso' => (SolarIconsOutline.dangerTriangle, C.amber, 'Cuidado'),
         'danger' || 'error' || 'bug' || 'peligro' => (SolarIconsOutline.dangerTriangle, C.red, 'Peligro'),
-        'example' || 'ejemplo' => (Ic.listChecks, const Color(0xFFA48BFF), 'Ejemplo'),
+        'example' || 'ejemplo' => (Ic.listChecks, C.violet, 'Ejemplo'),
         'question' || 'faq' || 'help' || 'pregunta' => (SolarIconsOutline.questionCircle, C.amber, 'Pregunta'),
         'success' || 'done' || 'check' || 'hecho' => (Ic.check, C.green, 'Hecho'),
         'quote' || 'cite' || 'cita' => (SolarIconsOutline.chatSquare, C.muted, 'Cita'),
@@ -254,11 +256,11 @@ class Callout extends StatelessWidget {
         Row(children: [
           Icon(icon, size: 16, color: color),
           const SizedBox(width: 8),
-          Expanded(child: Text(title.isEmpty ? name : title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: color))),
+          Expanded(child: Text(title.isEmpty ? name : title, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: color))),
         ]),
         if (body.isNotEmpty) ...[
           const SizedBox(height: 6),
-          MarkdownBody(data: body, styleSheet: styleSheet, builders: {'pre': RichBlockBuilder(styleSheet: styleSheet)}),
+          MarkdownBody(data: body, styleSheet: styleSheet, builders: {'pre': RichBlockBuilder(styleSheet: styleSheet), 'math': InlineMathBuilder()}, inlineSyntaxes: [InlineMathSyntax()]),
         ],
       ]),
     );
@@ -269,7 +271,7 @@ class _Node {
   _Node(this.id, this.label, this.shape);
   final String id;
   String label;
-  String shape; // box, round, diamond, circle
+  String shape;
   int layer = 0;
   double order = 0;
   Size size = Size.zero;
@@ -382,7 +384,7 @@ class FlowDiagram extends StatelessWidget {
         CodeBlock(code: source, lang: 'mermaid'),
         const Padding(
           padding: EdgeInsets.only(left: 4, bottom: Sp.sm),
-          child: Text('De Mermaid, Tiqo dibuja los diagramas de flujo (graph / flowchart). Los demás tipos se ven como código.',
+          child: Text('De Mermaid, Tiqotiqo dibuja los diagramas de flujo (graph / flowchart). Los demás tipos se ven como código.',
               style: TextStyle(fontSize: Fs.xs, color: C.faint)),
         ),
       ]);
@@ -414,7 +416,7 @@ class FlowDiagram extends StatelessWidget {
     );
   }
 
-  static const _font = TextStyle(fontSize: 13.5, height: 1.3, fontWeight: FontWeight.w500, color: C.text);
+  static const _font = TextStyle(fontSize: Fs.sm, height: 1.3, fontWeight: FontWeight.w400, color: C.text);
 
   static void _layout(Map<String, _Node> nodes, List<_Edge> edges, bool lr) {
     final out = <String, List<String>>{};
@@ -566,7 +568,7 @@ class _FlowPainter extends CustomPainter {
         }
         if (e.label.isNotEmpty) {
           final mid = m.getTangentForOffset(m.length / 2)!.position;
-          final tp = TextPainter(text: TextSpan(text: e.label, style: const TextStyle(fontSize: 12, color: C.muted, fontWeight: FontWeight.w500)), textDirection: TextDirection.ltr)..layout(maxWidth: 140);
+          final tp = TextPainter(text: TextSpan(text: e.label, style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w400)), textDirection: TextDirection.ltr)..layout(maxWidth: 140);
           final rr = RRect.fromRectAndRadius(Rect.fromCenter(center: mid, width: tp.width + 12, height: tp.height + 6), const Radius.circular(6));
           canvas.drawRRect(rr, Paint()..color = const Color(0xFF151515));
           tp.paint(canvas, mid - Offset(tp.width / 2, tp.height / 2));
