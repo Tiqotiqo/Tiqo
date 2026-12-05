@@ -15,6 +15,7 @@ import 'm_kit.dart';
 Future<void> showMQuickAdd(BuildContext context, Sel sel, {DateTime? day}) => showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      showDragHandle: false,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: .5),
       elevation: 0,
@@ -163,6 +164,7 @@ class _SheetState extends State<_Sheet> {
               minLines: 1,
               maxLines: 4,
               textInputAction: TextInputAction.done,
+              keyboardType: TextInputType.text,
               onSubmitted: (_) => _submit(),
               textCapitalization: TextCapitalization.sentences,
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: C.text, height: 1.3),
@@ -173,7 +175,7 @@ class _SheetState extends State<_Sheet> {
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 hintText: _added > 0 ? 'Otra más…' : 'Nueva tarea',
-                hintStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: C.dim),
+                hintStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: C.dim),
               ),
             ),
           ),
@@ -185,7 +187,7 @@ class _SheetState extends State<_Sheet> {
                 ? Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(_added > 0 ? (_added == 1 ? '1 añadida' : '$_added añadidas') : 'Prueba «mañana 17:00 #trabajo !alta»',
-                        style: const TextStyle(fontSize: 13, color: C.faint)),
+                        style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
                   )
                 : extra.isEmpty
                     ? const SizedBox(width: double.infinity)
@@ -195,14 +197,20 @@ class _SheetState extends State<_Sheet> {
           Row(children: [
             Expanded(
               child: SizedBox(
-                height: 36,
-                child: ListView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, children: [
+                height: 40,
+                child: EdgeFade(
+                  horizontal: true,
+                  top: 0,
+                  bottom: 24,
+                  child: ListView(scrollDirection: Axis.horizontal, children: [
                   _Opt(icon: Ic.calendar, label: dueLabel(), on: due != null, color: C.text, onTap: _pickDate),
                   const SizedBox(width: 6),
                   Builder(builder: (bc) => _Opt(icon: Ic.flag, label: prio == null ? 'Prioridad' : priorityNames[prio]!, on: prio != null, color: prio == null ? M.slate : priorityColor(prio, C.muted), onTap: () => _pickPrio(bc))),
                   const SizedBox(width: 6),
-                  Builder(builder: (bc) => _Opt(icon: Ic.list, label: list ?? 'Bandeja', on: list != null, color: C.text, onTap: () => _pickList(bc))),
+                  Builder(builder: (bc) => _Opt(icon: Ic.list, label: list ?? 'Lista', on: list != null, color: C.text, onTap: () => _pickList(bc))),
+                  const SizedBox(width: 12),
                 ]),
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -230,7 +238,7 @@ class _SheetState extends State<_Sheet> {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 13, color: c),
           const SizedBox(width: 4),
-          Text(label, maxLines: 1, style: TextStyle(fontSize: 12.5, color: c, fontWeight: FontWeight.w600)),
+          Text(label, maxLines: 1, style: TextStyle(fontSize: Fs.xs, color: c, fontWeight: FontWeight.w600)),
         ]),
       );
 }
@@ -249,18 +257,25 @@ class _Opt extends StatelessWidget {
         haptic: true,
         radius: 18,
         scale: .95,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: on ? color.withValues(alpha: .16) : Colors.white.withValues(alpha: .06),
-            borderRadius: BorderRadius.circular(18),
+        child: Semantics(
+          label: label,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            height: 40,
+            constraints: const BoxConstraints(minWidth: 40),
+            padding: EdgeInsets.symmetric(horizontal: on ? 12 : 0),
+            decoration: BoxDecoration(
+              color: on ? color.withValues(alpha: .16) : Colors.white.withValues(alpha: .06),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icon, size: 18, color: on ? color : C.muted),
+              if (on) ...[
+                const SizedBox(width: 6),
+                Text(label, maxLines: 1, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: color)),
+              ],
+            ]),
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 16, color: on ? color : C.muted),
-            const SizedBox(width: 6),
-            Text(label, maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: on ? color : C.text2)),
-          ]),
         ),
       );
 }
