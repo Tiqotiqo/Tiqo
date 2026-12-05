@@ -23,6 +23,7 @@ String _hm(int m) => m < 60 ? '$m min' : '${m ~/ 60} h ${(m % 60).toString().pad
 class StatsView extends StatefulWidget {
   const StatsView({super.key, this.onMenu});
   final VoidCallback? onMenu;
+  static double debugScroll = 0;
 
   @override
   State<StatsView> createState() => _StatsViewState();
@@ -30,6 +31,7 @@ class StatsView extends StatefulWidget {
 
 class _StatsViewState extends State<StatsView> {
   int _days = 7;
+  late final _scroll = ScrollController(initialScrollOffset: StatsView.debugScroll);
   _Memo? _memo;
   bool _stale = true;
 
@@ -46,6 +48,7 @@ class _StatsViewState extends State<StatsView> {
   @override
   void dispose() {
     AppState.instance.removeListener(_invalidate);
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -68,8 +71,9 @@ class _StatsViewState extends State<StatsView> {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHead(
-        title: 'Estadísticas',
+        title: 'Resumen',
         sub: 'Lo que has hecho $_period y cuándo rindes más',
+        phoneSub: '',
         onMenu: widget.onMenu,
         maxWidth: 1080,
         actions: [
@@ -86,10 +90,10 @@ class _StatsViewState extends State<StatsView> {
       ),
       Expanded(
         child: EdgeFade(
-          top: 0,
+          top: 24,
           bottom: 48,
           child: LayoutBuilder(builder: (context, c) {
-            final pad = c.maxWidth > 700 ? Sp.xl + 2 : Sp.md;
+            final pad = c.maxWidth > 700 ? Sp.xl + 2 : Sp.lg;
             final wide = c.maxWidth - pad * 2 >= 820;
             Widget two(Widget a, Widget b, {int fa = 1, int fb = 1}) => wide
                 ? IntrinsicHeight(
@@ -102,6 +106,7 @@ class _StatsViewState extends State<StatsView> {
                 : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: Sp.md), b]);
 
             return ListView(
+              controller: _scroll,
               padding: EdgeInsets.fromLTRB(pad, Sp.xs, pad, 120),
               children: [
                 Center(
@@ -179,7 +184,7 @@ class _StatsViewState extends State<StatsView> {
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             const _Head('Por hora del día'),
                             const SizedBox(height: Sp.lg),
-                            _Bars(values: st.byHour, color: const Color(0xFFA48BFF), labels: [for (var h = 0; h < 24; h++) h % 3 == 0 ? '$h' : ''], highlight: st.bestHour, height: 96),
+                            _Bars(values: st.byHour, color: C.violet, labels: [for (var h = 0; h < 24; h++) h % 3 == 0 ? '$h' : ''], highlight: st.bestHour, height: 96),
                           ]),
                         ),
                         const SizedBox(height: Sp.md),
@@ -196,12 +201,12 @@ class _StatsViewState extends State<StatsView> {
                                       ? 'Aún no hay movimiento.'
                                       : (totalDone >= totalMade ? 'Completas más de lo que apuntas: tu lista se vacía.' : 'Apuntas más de lo que completas: tu lista crece.')),
                               const SizedBox(height: Sp.lg),
-                              SizedBox(height: 150, child: _Line(a: done, b: made, color: C.text2)),
+                              _WeekPairs(done: done, made: made, today: st.today),
                               const SizedBox(height: Sp.md),
                               Row(children: [
-                                _Legend(color: C.text2, label: 'Hechas ${totalDone.round()}'),
+                                _Legend(color: C.green, label: 'Hechas ${totalDone.round()}'),
                                 const SizedBox(width: Sp.lg),
-                                _Legend(color: C.faint, label: 'Creadas ${totalMade.round()}', dashed: true),
+                                _Legend(color: C.faint, label: 'Creadas ${totalMade.round()}'),
                               ]),
                             ]);
                           }),
@@ -385,95 +390,14 @@ class _Memo {
   late final List<(Habit, double, int)> habits;
 }
 
-class _Line extends StatelessWidget {
-  const _Line({required this.a, required this.b, required this.color});
-  final List<double> a, b;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: const Duration(milliseconds: 700),
-        curve: Mo.settle,
-        builder: (_, t, _) => CustomPaint(size: Size.infinite, painter: _LinePainter(a, b, color, t)),
-      );
-}
-
-class _LinePainter extends CustomPainter {
-  _LinePainter(this.a, this.b, this.color, this.t);
-  final List<double> a, b;
-  final Color color;
-  final double t;
-
-  Path _smooth(List<Offset> p) {
-    final path = Path()..moveTo(p.first.dx, p.first.dy);
-    for (var i = 0; i < p.length - 1; i++) {
-      final c = (p[i].dx + p[i + 1].dx) / 2;
-      path.cubicTo(c, p[i].dy, c, p[i + 1].dy, p[i + 1].dx, p[i + 1].dy);
-    }
-    return path;
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final top = [...a, ...b, 1.0].reduce(max);
-    const pad = 16.0;
-    final h = size.height - pad;
-    List<Offset> pts(List<double> v) => [for (var i = 0; i < v.length; i++) Offset(i / (v.length - 1) * size.width, h - h * (v[i] / top) * t + 4)];
-    final grid = Paint()..color = const Color(0x0DFFFFFF);
-    for (var i = 1; i <= 3; i++) {
-      canvas.drawLine(Offset(0, h * i / 3 + 4), Offset(size.width, h * i / 3 + 4), grid);
-    }
-    final pa = pts(a), pb = pts(b);
-    final dash = Paint()
-      ..color = C.faint
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-    for (final m in _smooth(pb).computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += 7) {
-        canvas.drawPath(m.extractPath(d, d + 3.5), dash);
-      }
-    }
-    final line = _smooth(pa);
-    final area = Path.from(line)
-      ..lineTo(size.width, h + 4)
-      ..lineTo(0, h + 4)
-      ..close();
-    canvas.drawPath(
-        area,
-        Paint()
-          ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color.withValues(alpha: .22), color.withValues(alpha: 0)])
-              .createShader(Offset.zero & size));
-    canvas.drawPath(
-        line,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..strokeCap = StrokeCap.round);
-    canvas.drawCircle(pa.last, 4, Paint()..color = color);
-    canvas.drawCircle(pa.last, 7, Paint()..color = color.withValues(alpha: .18));
-  }
-
-  @override
-  bool shouldRepaint(_LinePainter o) => o.t != t || o.a != a || o.b != b || o.color != color;
-}
-
 class _Legend extends StatelessWidget {
-  const _Legend({required this.color, required this.label, this.dashed = false});
+  const _Legend({required this.color, required this.label});
   final Color color;
   final String label;
-  final bool dashed;
 
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(
-          width: 16,
-          height: 2,
-          child: dashed
-              ? Row(children: [for (var i = 0; i < 3; i++) ...[if (i > 0) const SizedBox(width: 2), Container(width: 4, height: 2, color: color)]])
-              : ColoredBox(color: color),
-        ),
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
         const SizedBox(width: 6),
         Text(label, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
       ]);
@@ -547,7 +471,7 @@ class _Overdue extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xs + 2, Sp.xs + 2, Sp.xs + 2),
-        decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
+        decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.lg)),
         child: Row(children: [
           const Icon(Ic.triangleAlert, size: 16, color: C.red),
           const SizedBox(width: Sp.sm + 2),
@@ -583,12 +507,12 @@ class _Bars extends StatelessWidget {
     if (peak == 0) {
       return SizedBox(
         height: height,
-        child: const Center(child: Text('Aún no hay nada en este periodo', style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500))),
+        child: const Center(child: Text('Aún no hay nada en este periodo', style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400))),
       );
     }
     final gap = shown.length > 20 ? 2.0 : (shown.length > 10 ? 4.0 : 8.0);
 
-    final every = labels == null || shown.length <= 12 ? 1 : (shown.length / 7).ceil();
+    final every = labels == null || shown.length <= 12 || labels!.any((l) => l.isEmpty) ? 1 : (shown.length / 7).ceil();
     final widest = labels == null ? 0.0 : labels!.fold<double>(0, (a, l) => max(a, l.length * 8.0 + 8));
     return SizedBox(
       height: height,
@@ -598,7 +522,7 @@ class _Bars extends StatelessWidget {
           right: 0,
           top: 0,
           child: Row(children: [
-            Text(peak == 0 ? '0' : '$peak$unit', style: const TextStyle(fontSize: 11, color: C.dim, fontFeatures: _tab)),
+            Text(peak == 0 ? '0' : '$peak$unit', style: const TextStyle(fontSize: Fs.xxs, color: C.dim, fontFeatures: _tab)),
             const SizedBox(width: Sp.sm),
             const Expanded(child: Divider(height: 1, thickness: 1, color: C.lineSoft)),
           ]),
@@ -628,7 +552,7 @@ class _Bars extends StatelessWidget {
                         builder: (_, v, __) => Container(
                           height: shown[i] == 0 ? 2 : max(3.0, (plotH - 15) * v),
                           decoration: BoxDecoration(
-                            color: shown[i] == 0 ? C.s4 : (i == hi ? color : color.withValues(alpha: .28)),
+                            color: shown[i] == 0 ? C.s4 : color,
                             borderRadius: const BorderRadius.vertical(top: Radius.circular(3), bottom: Radius.circular(1)),
                           ),
                         ),
@@ -644,7 +568,7 @@ class _Bars extends StatelessWidget {
                                   child: Text(labels![i],
                                       maxLines: 1,
                                       softWrap: false,
-                                      style: TextStyle(fontSize: 11, color: i == hi ? C.text2 : C.faint, fontWeight: i == hi ? FontWeight.w600 : FontWeight.w400)),
+                                      style: TextStyle(fontSize: Fs.xxs, color: i == hi ? C.text2 : C.faint, fontWeight: i == hi ? FontWeight.w600 : FontWeight.w400)),
                                 ),
                         ),
                     ]),
@@ -653,6 +577,66 @@ class _Bars extends StatelessWidget {
               ),
           ]),
         ),
+      ]),
+    );
+  }
+}
+
+class _WeekPairs extends StatelessWidget {
+  const _WeekPairs({required this.done, required this.made, required this.today});
+  final List<double> done, made;
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = max(1.0, [...done, ...made].reduce(max));
+    final monday = addDays(today, -(today.weekday - 1));
+    final fmt = DateFormat('d MMM', 'es');
+    const plot = 120.0;
+    return SizedBox(
+      height: plot + 22,
+      child: Stack(children: [
+        for (var i = 1; i <= 3; i++) Positioned(left: 0, right: 0, top: plot * (i - 1) / 3, child: const Divider(height: 1, thickness: 1, color: C.lineSoft)),
+        Positioned(left: 0, right: 0, top: plot - 1, child: const Divider(height: 1, thickness: 1, color: C.line)),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          for (var i = 0; i < 12; i++)
+            Expanded(
+              child: Tooltip(
+                message: 'Semana del ${fmt.format(addDays(monday, -7 * (11 - i))).replaceAll('.', '')} · ${done[i].round()} hechas · ${made[i].round()} creadas',
+                child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                  SizedBox(
+                    height: plot,
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      for (final (v, c) in [(done[i], C.green), (made[i], C.faint)]) ...[
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: v / top),
+                          duration: Mo.panel,
+                          curve: Mo.ease,
+                          builder: (_, k, _) => Container(
+                            width: 9,
+                            height: v == 0 ? 2 : max(3.0, (plot - 6) * k),
+                            decoration: BoxDecoration(color: v == 0 ? C.s3 : c, borderRadius: const BorderRadius.vertical(top: Radius.circular(3), bottom: Radius.circular(1))),
+                          ),
+                        ),
+                        const SizedBox(width: 3),
+                      ],
+                    ]),
+                  ),
+                  SizedBox(
+                    height: 22,
+                    child: i % 3 != 2 && i != 11
+                        ? null
+                        : OverflowBox(
+                            maxWidth: 80,
+                            alignment: Alignment.bottomCenter,
+                            child: Text(i == 11 ? 'Esta' : fmt.format(addDays(monday, -7 * (11 - i))).replaceAll('.', ''),
+                                maxLines: 1, softWrap: false, style: TextStyle(fontSize: Fs.xxs, color: i == 11 ? C.text2 : C.faint, fontWeight: i == 11 ? FontWeight.w600 : FontWeight.w400)),
+                          ),
+                  ),
+                ]),
+              ),
+            ),
+        ]),
       ]),
     );
   }
@@ -752,7 +736,7 @@ class _YearHeat extends StatelessWidget {
                     Positioned(
                       left: w * col,
                       child: Text(DateFormat('MMM', 'es').format(addDays(start, w * 7)).replaceAll('.', ''),
-                          style: const TextStyle(fontSize: 11, color: C.faint)),
+                          style: const TextStyle(fontSize: Fs.xxs, color: C.faint)),
                     ),
               ]),
             ),
@@ -784,7 +768,7 @@ class _YearHeat extends StatelessWidget {
         ),
         const SizedBox(height: Sp.md),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          const Text('Menos', style: TextStyle(fontSize: 11, color: C.faint)),
+          const Text('Menos', style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
           const SizedBox(width: 6),
           for (final f in [0, 1, 2, 3, 4])
             Container(
@@ -794,7 +778,7 @@ class _YearHeat extends StatelessWidget {
               decoration: BoxDecoration(color: f == 0 ? empty : color.withValues(alpha: .25 + .75 * f / 4), borderRadius: BorderRadius.circular(2)),
             ),
           const SizedBox(width: 6),
-          const Text('Más', style: TextStyle(fontSize: 11, color: C.faint)),
+          const Text('Más', style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
         ]),
       ]);
     });
