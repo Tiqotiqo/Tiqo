@@ -4,18 +4,24 @@ import 'package:flutter/material.dart' hide Element, SelectionOverlay;
 
 import 'package:markdraw/markdraw.dart' hide TextAlign;
 
+import 'excalidraw_look.dart';
+
 /// Shows compact property panel as a bottom sheet.
 void showCompactPropertyPanel(
   BuildContext context,
   MarkdrawController controller,
 ) {
+  final appFont = Theme.of(Navigator.of(context, rootNavigator: true).context).textTheme.bodyMedium?.fontFamily;
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    showDragHandle: false,
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black.withValues(alpha: .35),
     builder: (ctx) => DraggableScrollableSheet(
-      initialChildSize: 0.35,
-      minChildSize: 0.15,
-      maxChildSize: 0.7,
+      initialChildSize: 0.55,
+      minChildSize: 0.25,
+      maxChildSize: 0.92,
       expand: false,
       builder: (ctx, scrollController) {
         final elements = controller.selectedElements;
@@ -45,31 +51,49 @@ void showCompactPropertyPanel(
                 elements.whereType<TextElement>().isNotEmpty);
         final textOnly = elements.every((e) => e is TextElement);
 
-        final cs = Theme.of(ctx).colorScheme;
-        return TextFieldTapRegion(
+        final t = Theme.of(ctx);
+        return Theme(
+          data: t.copyWith(textTheme: t.textTheme.apply(fontFamily: appFont)),
+          child: DefaultTextStyle.merge(
+            style: TextStyle(fontFamily: appFont),
+            child: TextFieldTapRegion(
           child: Container(
-            decoration: BoxDecoration(
-              color: cs.surface,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(16),
-              ),
+            decoration: const BoxDecoration(
+              color: Color(0xFF151516),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
             ),
             child: ListView(
               controller: scrollController,
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.fromLTRB(20, 10, 20, 24 + MediaQuery.paddingOf(ctx).bottom),
               children: [
                 Center(
                   child: Container(
-                    width: 32,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 12),
-                    decoration: BoxDecoration(
-                      color: Theme.of(ctx).dividerColor,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
+                    width: 36,
+                    height: 5,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(color: const Color(0xFF48484E), borderRadius: BorderRadius.circular(3)),
                   ),
                 ),
-                PropertyPanelContent(
+                Row(children: [
+                  Expanded(
+                    child: Text(
+                      elements.length == 1 ? 'Estilo' : 'Estilo de ${elements.length} elementos',
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFFF5F5F7), letterSpacing: -.4),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => Navigator.maybePop(ctx),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: const BoxDecoration(color: Color(0xFF232325), shape: BoxShape.circle),
+                      child: const Icon(Icons.close_rounded, size: 18, color: Color(0xFFD1D1D6)),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                ExCompact(
+                  child: PropertyPanelContent(
                   controller: controller,
                   style: style,
                   elements: elements,
@@ -78,8 +102,11 @@ void showCompactPropertyPanel(
                   isEditingText: isEditingText,
                   textOnly: textOnly,
                   canvasSize: MediaQuery.of(context).size,
+                  ),
                 ),
               ],
+            ),
+          ),
             ),
           ),
         );
