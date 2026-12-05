@@ -18,6 +18,13 @@ const shortcutGroups = <(String, List<(String, String)>)>[
     ('Ctrl N', 'Nueva tarea desde un campo'),
     ('Ctrl Mayús N', 'Nueva nota'),
   ]),
+  ('Isla de escritorio', [
+    ('Encima', 'Pasar el ratón: se abre la isla'),
+    ('Clic', 'Abrirla al momento'),
+    ('Fuera', 'Quitar el ratón: se recoge sola'),
+    ('Escribe Intro', 'Apuntar tarea (pestaña Tareas)'),
+    ('Clic', 'En una tarea: abrirla en Tiqotiqo'),
+  ]),
   ('Ventana y pestañas', [
     ('Ctrl T', 'Nueva pestaña'),
     ('Ctrl W', 'Cerrar pestaña'),
