@@ -7,14 +7,10 @@
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
-  // Attach to console when present (e.g., 'flutter run') or create a
-  // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
     CreateAndAttachConsole();
   }
 
-  // Initialize COM, so that it is available for use in the library and/or
-  // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
   flutter::DartProject project(L"data");
@@ -27,12 +23,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1360, 860);
-  // Pruebas automaticas (TIQO_HIDDEN=1): la ventana nace fuera de la pantalla y sin quitar el foco,
-  // para capturar sin molestar a quien usa el PC.
   if (GetEnvironmentVariableW(L"TIQO_HIDDEN", nullptr, 0) > 0) {
     size = Win32Window::Size(1500, 950);
   }
-  if (!window.Create(L"Tiqo", origin, size)) {
+  if (!window.Create(L"Tiqotiqo", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
