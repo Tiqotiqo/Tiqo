@@ -1,7 +1,10 @@
+import 'dart:math';
 import '../../mobile/m_kit.dart' show MenuDots, MRound, MPress, M;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../motion/motion.dart' show FlowText;
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -51,7 +54,7 @@ class PageHeader extends StatelessWidget {
               if (subtitle != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
-                  child: Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+                  child: Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
                 ),
             ]),
           ),
@@ -84,7 +87,7 @@ class SoftButton extends StatelessWidget {
           decoration: BoxDecoration(color: on ? M.card2 : M.card, borderRadius: BorderRadius.circular(20)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             if (icon != null) ...[Icon(icon, size: 17, color: C.text2), const SizedBox(width: 6)],
-            Text(label!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.text2)),
+            Text(label!, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
           ]),
         ),
       );
@@ -102,7 +105,7 @@ class SoftButton extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
             if (icon != null) Icon(icon, size: 16, color: on || h ? C.text : C.muted),
             if (icon != null && label != null) const SizedBox(width: 6),
-            if (label != null) Text(label!, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: on || h ? C.text : C.text2)),
+            if (label != null) Text(label!, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: on || h ? C.text : C.text2)),
           ]),
         ),
       ),
@@ -180,9 +183,9 @@ class _TodayViewState extends State<TodayView> {
     final isToday = _day == today;
     final all = s.tasks.values.where((t) => t.deletedAt == null && !t.isNote && (t.parentId == null || !s.tasks.containsKey(t.parentId)));
     final dayTasks = all.where((t) => t.deletedAt == null && t.due != null && dateOnly(t.due!) == _day).toList()..sort(s.compareFor(SortBy.smart));
-    final overdue = isToday ? (all.where((t) => t.isOpen && t.isOverdue(now) && dateOnly(t.due!) != today).toList()..sort(s.compareFor(SortBy.date))) : <Task>[];
-    final open = dayTasks.where((t) => t.isOpen).toList();
-    final done = dayTasks.where((t) => !t.isOpen).toList();
+    final overdue = isToday ? (all.where((t) => t.shownOpen && (t.isOverdue(now) || !t.isOpen && dateOnly(t.due!).isBefore(today)) && dateOnly(t.due!) != today).toList()..sort(s.compareFor(SortBy.date))) : <Task>[];
+    final open = dayTasks.where((t) => t.shownOpen).toList();
+    final done = dayTasks.where((t) => !t.shownOpen).toList();
     final habits = s.habits.values.where((h) => !h.archived && h.scheduledOn(_day)).toList()..sort((a, b) => a.order.compareTo(b.order));
     final side = nav.wide ? Sp.x2 - 2 : Sp.md;
     final busy = <DateTime>{
@@ -220,8 +223,9 @@ class _TodayViewState extends State<TodayView> {
       SizedBox(
         height: 64,
         child: EdgeFade(
-          top: 0,
-          bottom: 0,
+          horizontal: true,
+          top: 12,
+          bottom: 56,
           child: ListView.builder(
             controller: _strip,
             scrollDirection: Axis.horizontal,
@@ -245,7 +249,7 @@ class _TodayViewState extends State<TodayView> {
     final listBlock = EdgeFade(
       child: ListView(shrinkWrap: studio, padding: EdgeInsets.fromLTRB(side, Sp.lg, side, studio ? Sp.xl : 120), children: [
         if (s.setting('todaySummary', true)) ...[
-          _Summary(day: _day, open: open, done: done, habits: habits, isToday: isToday),
+          _Summary(day: _day, open: [...overdue, ...open], done: done, habits: habits, isToday: isToday),
           const SizedBox(height: Sp.md),
         ],
         QuickAdd(sel: const Sel.smart(SmartList.inbox), day: _day, focusNode: nav.quickAddFocus),
@@ -276,7 +280,7 @@ class _TodayViewState extends State<TodayView> {
             child: EmptyState(
               icon: Ic.sun,
               title: isToday ? 'Día despejado' : 'Nada para este día',
-              subtitle: 'Escribe arriba una tarea o arrastra una a esta fecha en la tira de días.',
+              subtitle: touchUI(context) ? 'Pulsa + para añadir una tarea a este día.' : 'Escribe arriba una tarea o arrastra una a esta fecha en la tira de días.',
             ),
           ),
         if (habits.isNotEmpty && showHabits && destOn(Dest.habits)) ...[
@@ -351,7 +355,7 @@ class _TodayViewState extends State<TodayView> {
         final parts = <(String, Color, bool Function(Task))>[
           ('Mañana', C.amber, (t) => t.hasTime && t.due!.hour < 12),
           ('Tarde', C.sand, (t) => t.hasTime && t.due!.hour >= 12 && t.due!.hour < 20),
-          ('Noche', const Color(0xFFA48BFF), (t) => t.hasTime && t.due!.hour >= 20),
+          ('Noche', C.violet, (t) => t.hasTime && t.due!.hour >= 20),
           ('Cuando sea', C.slate, (t) => !t.hasTime),
         ];
         return [
@@ -407,12 +411,12 @@ class _Summary extends StatelessWidget {
         color: C.blue,
         icon: Ic.clock,
         label: 'Siguiente',
-        value: next == null ? 'Nada' : DateFormat('HH:mm').format(next.due!),
-        sub: next?.title ?? 'Nada más con hora',
+        value: next == null ? 'Libre' : DateFormat('HH:mm').format(next.due!),
+        sub: next?.title ?? 'Sin más citas hoy',
         onTap: next == null ? null : () => Nav.instance.open(next.id),
       ),
       _Stat(color: C.sand, icon: Ic.flame, label: 'Hábitos', value: '$hDone/${habits.length}', progress: habits.isEmpty ? 0 : hDone / habits.length),
-      _Stat(color: C.amber, icon: Ic.timer, label: 'Focus', value: focus < 60 ? '$focus min' : (focus % 60 == 0 ? '${focus ~/ 60} h' : '${focus ~/ 60} h ${focus % 60} min'), onTap: () => Nav.instance.go(Dest.focus)),
+      _Stat(color: C.amber, icon: Ic.timer, label: 'Focus', value: focus < 60 ? '$focus min' : (focus % 60 == 0 ? '${focus ~/ 60} h' : '${focus ~/ 60} h ${focus % 60} min'), progress: focus / max(1, s.setting('focusGoal', 120)), onTap: () => Nav.instance.go(Dest.focus)),
     ];
     return LayoutBuilder(builder: (context, c) {
       final cols = c.maxWidth >= 460 ? 4 : 2;
@@ -440,17 +444,16 @@ class _Stat extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md - 2, Sp.md, Sp.md - 2),
         builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(color: color.withValues(alpha: .16), borderRadius: BorderRadius.circular(R.xs)),
-              child: Icon(icon, size: 13, color: color),
-            ),
+            Icon(icon, size: 15, color: color),
             const SizedBox(width: Sp.sm),
-            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500))),
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400))),
           ]),
           const SizedBox(height: Sp.sm),
-          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg + 2, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.4, height: 1.1, fontFeatures: [FontFeature.tabularFigures()])),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: FlowText(value, style: const TextStyle(fontSize: Fs.lg + 2, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.4, height: 1.1)),
+          ),
           const SizedBox(height: 6),
           SizedBox(
             height: 14,
@@ -461,13 +464,14 @@ class _Stat extends StatelessWidget {
                       borderRadius: BorderRadius.circular(3),
                       child: SizedBox(
                         height: 4,
+                        width: double.infinity,
                         child: Stack(children: [
-                          const Positioned.fill(child: ColoredBox(color: Color(0x14FFFFFF))),
+                          const Positioned.fill(child: ColoredBox(color: C.active)),
                           TweenAnimationBuilder<double>(
                             tween: Tween(begin: 0, end: progress!.clamp(0, 1)),
                             duration: const Duration(milliseconds: 600),
                             curve: Mo.settle,
-                            builder: (_, v, _) => FractionallySizedBox(widthFactor: v, child: ColoredBox(color: color)),
+                            builder: (_, v, _) => FractionallySizedBox(widthFactor: v, heightFactor: 1, alignment: Alignment.centerLeft, child: ColoredBox(color: color)),
                           ),
                         ]),
                       ),
@@ -532,7 +536,7 @@ class _DayCellState extends State<_DayCell> {
                 toBeginningOfSentenceCase(DateFormat('E', 'es').format(d).replaceAll('.', '')),
                 maxLines: 1,
                 overflow: TextOverflow.clip,
-                style: TextStyle(fontSize: Fs.xs - 1, fontWeight: FontWeight.w500, color: on ? C.muted : (weekend ? C.dim : C.faint)),
+                style: TextStyle(fontSize: Fs.xs - 1, fontWeight: FontWeight.w400, color: on ? C.muted : (weekend ? C.dim : C.faint)),
               ),
               const SizedBox(height: 2),
               Text('${d.day}',
@@ -597,7 +601,7 @@ class HabitRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     fontSize: Fs.md,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w400,
                     color: done ? C.faint : C.text,
                     decoration: done ? TextDecoration.lineThrough : null,
                     decorationColor: C.faint)),
