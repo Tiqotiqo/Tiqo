@@ -71,7 +71,7 @@ class _Hero extends StatelessWidget {
                   borderRadius: BorderRadius.circular(R.lg),
                   child: const DecoratedBox(
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.35, 1], colors: [Color(0x00000000), Color(0xB3000000)]),
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.35, 1], colors: [Colors.transparent, Color(0xB3000000)]),
                     ),
                   ),
                 ),
@@ -138,7 +138,7 @@ class _HeroTextState extends State<_HeroText> {
                 toBeginningOfSentenceCase(DateFormat("EEEE, d 'de' MMMM", 'es').format(_now)),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: Fs.md, fontWeight: FontWeight.w500, shadows: shadow),
+                style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: Fs.md, fontWeight: FontWeight.w400, shadows: shadow),
               ),
             ],
           ),
@@ -147,7 +147,7 @@ class _HeroTextState extends State<_HeroText> {
         const SizedBox(width: Sp.lg),
         Text(
           DateFormat('HH:mm').format(_now),
-          style: const TextStyle(color: Colors.white, fontSize: 38, height: 1, fontWeight: FontWeight.w500, letterSpacing: -2, shadows: shadow, fontFeatures: [ui.FontFeature.tabularFigures()]),
+          style: const TextStyle(color: Colors.white, fontSize: 38, height: 1, fontWeight: FontWeight.w400, letterSpacing: -2, shadows: shadow, fontFeatures: [ui.FontFeature.tabularFigures()]),
         ),
         ],
       ],
@@ -371,7 +371,7 @@ class _TileState extends State<_Tile> {
                           const SizedBox(width: Sp.sm),
                           Text(
                             widget.meta!,
-                            style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [ui.FontFeature.tabularFigures()]),
+                            style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400, fontFeatures: [ui.FontFeature.tabularFigures()]),
                           ),
                         ],
                       ],
@@ -434,7 +434,7 @@ class _TileLink extends StatelessWidget {
       children: [
         Text(
           label,
-          style: TextStyle(color: h ? C.text : C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500),
+          style: TextStyle(color: h ? C.text : C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400),
         ),
         Icon(Ic.chevronRight, size: 12, color: h ? C.text : C.faint),
       ],
@@ -481,7 +481,7 @@ class _Bar extends StatelessWidget {
       height: height,
       child: Stack(
         children: [
-          const Positioned.fill(child: ColoredBox(color: Color(0x14FFFFFF))),
+          const Positioned.fill(child: ColoredBox(color: C.active)),
           FractionallySizedBox(
             widthFactor: value.clamp(0, 1),
             child: TweenAnimationBuilder<double>(
@@ -624,7 +624,7 @@ class _CheckRowState extends State<_CheckRow> {
                     t.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: C.text, fontSize: Fs.sm + .5, fontWeight: FontWeight.w500, decoration: _done ? TextDecoration.lineThrough : null, decorationColor: C.faint),
+                    style: TextStyle(color: C.text, fontSize: Fs.sm + .5, fontWeight: FontWeight.w400, decoration: _done ? TextDecoration.lineThrough : null, decorationColor: C.faint),
                   ),
                 ),
               ),
@@ -673,7 +673,7 @@ class _HabitsTile extends StatelessWidget {
                         child: Text(
                           DateFormat('E', 'es').format(d).substring(0, 1).toUpperCase(),
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: d == today ? C.text : C.dim, fontSize: 10, fontWeight: FontWeight.w600),
+                          style: TextStyle(color: d == today ? C.text : C.dim, fontSize: Fs.micro, fontWeight: FontWeight.w600),
                         ),
                       ),
                     const SizedBox(width: 40),
@@ -714,12 +714,12 @@ class _HabitRow extends StatelessWidget {
                   h.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+                  style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400),
                 ),
                 if (streak > 1 || h.goal > 1)
                   FitText(
                     [if (h.goal > 1) '$count/${h.goal}${h.unit.isEmpty ? '' : ' ${h.unit}'}', if (streak > 1) '$streak días seguidos'].join(' · '),
-                    style: const TextStyle(color: C.faint, fontSize: 11),
+                    style: const TextStyle(color: C.faint, fontSize: Fs.xxs),
                   ),
               ],
             ),
@@ -736,8 +736,8 @@ class _HabitRow extends StatelessWidget {
                     height: 13,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(4),
-                      color: h.doneOn(d) ? c : (h.countOn(d) > 0 ? c.withValues(alpha: .35) : (h.scheduledOn(d) ? const Color(0x14FFFFFF) : Colors.transparent)),
-                      border: h.scheduledOn(d) || h.doneOn(d) ? null : Border.all(color: const Color(0x0FFFFFFF)),
+                      color: h.doneOn(d) ? c : (h.countOn(d) > 0 ? c.withValues(alpha: .35) : (h.scheduledOn(d) ? C.active : Colors.transparent)),
+                      border: h.scheduledOn(d) || h.doneOn(d) ? null : Border.all(color: C.line),
                     ),
                   ),
                 ),
@@ -812,6 +812,12 @@ class _FocusTile extends StatelessWidget {
           const SizedBox(height: Sp.md),
           _Bar(goal == 0 ? 0 : mins / goal, color: C.amber),
           const SizedBox(height: Sp.lg),
+          if (per.every((m) => m == 0))
+            const Padding(
+              padding: EdgeInsets.only(bottom: Sp.xs),
+              child: Text('Sin sesiones esta semana.', style: TextStyle(color: C.faint, fontSize: Fs.sm)),
+            )
+          else
           SizedBox(
             height: 56,
             child: Row(
@@ -837,7 +843,7 @@ class _FocusTile extends StatelessWidget {
                           const SizedBox(height: 4),
                           Text(
                             DateFormat('E', 'es').format(week[i]).substring(0, 1).toUpperCase(),
-                            style: TextStyle(color: i == 6 ? C.text : C.dim, fontSize: 10, fontWeight: FontWeight.w600),
+                            style: TextStyle(color: i == 6 ? C.text : C.dim, fontSize: Fs.micro, fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
@@ -919,7 +925,7 @@ class _WeekTile extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.end,
-                          style: TextStyle(color: diff > 0 ? C.green : (diff < 0 ? C.muted : C.faint), fontSize: Fs.xs, fontWeight: FontWeight.w500),
+                          style: TextStyle(color: diff > 0 ? C.green : (diff < 0 ? C.muted : C.faint), fontSize: Fs.xs, fontWeight: FontWeight.w400),
                         ),
                       )
                     : const SizedBox.shrink(),
@@ -942,7 +948,7 @@ class _WeekTile extends StatelessWidget {
                         if (counts[days[i]]! > 0)
                           Text(
                             '${counts[days[i]]}',
-                            style: TextStyle(color: days[i] == today ? C.text : C.faint, fontSize: 10, fontWeight: FontWeight.w600),
+                            style: TextStyle(color: days[i] == today ? C.text : C.faint, fontSize: Fs.micro, fontWeight: FontWeight.w600),
                           ),
                         const SizedBox(height: 3),
                         TweenAnimationBuilder<double>(
@@ -960,7 +966,7 @@ class _WeekTile extends StatelessWidget {
                         const SizedBox(height: 6),
                         Text(
                           DateFormat('E', 'es').format(days[i]).substring(0, 1).toUpperCase(),
-                          style: TextStyle(color: days[i] == today ? C.text : C.dim, fontSize: 10, fontWeight: FontWeight.w600),
+                          style: TextStyle(color: days[i] == today ? C.text : C.dim, fontSize: Fs.micro, fontWeight: FontWeight.w600),
                         ),
                       ],
                     ),
@@ -995,7 +1001,7 @@ class _ProgressTile extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(color: C.text2, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+                style: const TextStyle(color: C.text2, fontSize: Fs.sm, fontWeight: FontWeight.w400),
               ),
               const SizedBox(width: Sp.sm),
               Expanded(
@@ -1081,7 +1087,7 @@ class _DatesTile extends StatelessWidget {
                             c.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+                            style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400),
                           ),
                         ),
                         Text(() {
@@ -1150,13 +1156,13 @@ class _NotesTile extends StatelessWidget {
                                   n.title.isEmpty ? 'Sin título' : n.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+                                  style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400),
                                 ),
                                 Text(
                                   [if (n.folder.isNotEmpty) n.folder, '${n.words} palabras'].join(' · '),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: C.faint, fontSize: 11),
+                                  style: const TextStyle(color: C.faint, fontSize: Fs.xxs),
                                 ),
                               ],
                             ),
