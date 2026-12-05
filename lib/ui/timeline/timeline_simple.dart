@@ -80,7 +80,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
           width: _leftW,
           child: Row(children: [
             const SizedBox(width: 12),
-            Expanded(child: Text('${rows.length} tareas', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: tq.muted, fontSize: 12))),
+            Expanded(child: Text('${rows.length} tareas', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: tq.muted, fontSize: Fs.xs))),
             IconBtn(Ic.minus, tip: 'Alejar', size: 30, iconSize: 15, onTap: _dw > 16 ? () => setState(() => _dw = (_dw * .75).clamp(16, 120)) : null),
             IconBtn(Ic.plus, tip: 'Acercar', size: 30, iconSize: 15, onTap: _dw < 120 ? () => setState(() => _dw = (_dw / .75).clamp(16, 120)) : null),
             IconBtn(Ic.layers, tip: 'Vista detallada (fases, dependencias, conflictos)', size: 30, iconSize: 15, onTap: () => AppState.instance.setSetting('timelineStyle', 'full')),
@@ -275,7 +275,7 @@ class _BarState extends State<_Bar> {
                       child: Text(t.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: t.isOpen ? C.text : C.faint, decoration: t.isOpen ? null : TextDecoration.lineThrough, decorationColor: C.faint)),
+                          style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: t.isOpen ? C.text : C.faint, decoration: t.isOpen ? null : TextDecoration.lineThrough, decorationColor: C.faint)),
                     ),
                   ]),
                 ),
@@ -338,7 +338,7 @@ class _HeadPainter extends CustomPainter {
       final d = _plus(first, i);
       final x = i * dw;
       if (d.day == 1 || i == 0) {
-        final tp = TextPainter(text: TextSpan(text: month.format(d), style: TextStyle(color: text, fontSize: Fs.xs, fontWeight: FontWeight.w500)), textDirection: TextDirection.ltr)
+        final tp = TextPainter(text: TextSpan(text: month.format(d), style: TextStyle(color: text, fontSize: Fs.xs, fontWeight: FontWeight.w400)), textDirection: TextDirection.ltr)
           ..layout();
         tp.paint(canvas, Offset(x + 4, 4));
       }
@@ -347,7 +347,7 @@ class _HeadPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: '${d.day}',
-          style: TextStyle(color: isToday ? accent : (d.weekday > 5 ? muted.withValues(alpha: .75) : muted), fontSize: Fs.xs, fontWeight: isToday ? FontWeight.w600 : FontWeight.w500),
+          style: TextStyle(color: isToday ? accent : (d.weekday > 5 ? muted.withValues(alpha: .75) : muted), fontSize: Fs.xs, fontWeight: isToday ? FontWeight.w600 : FontWeight.w400),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
