@@ -158,7 +158,7 @@ class _LockGateState extends State<LockGate> {
             const Icon(Ic.lock, size: 24, color: C.faint),
             const SizedBox(height: Sp.lg),
             Text(_wrong ? 'PIN incorrecto. Prueba otra vez' : 'Introduce tu PIN',
-                style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w500, color: _wrong ? C.red : C.text)),
+                style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w400, color: _wrong ? C.red : C.text)),
             const SizedBox(height: Sp.xl - 4),
             Row(mainAxisSize: MainAxisSize.min, children: [
               for (var i = 0; i < 4 || i < _pin.length; i++)
@@ -189,7 +189,7 @@ class _LockGateState extends State<LockGate> {
                             ? Icon(Ic.chevronLeft, size: 20, color: h ? C.text : C.faint)
                             : k == 'ok'
                                 ? const Icon(Ic.check, size: 20, color: C.onPrimary)
-                                : Text(k, style: const TextStyle(fontSize: Fs.xl + 2, fontWeight: FontWeight.w500, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                                : Text(k, style: const TextStyle(fontSize: Fs.xl + 2, fontWeight: FontWeight.w400, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
                       ),
                     ),
                 ],
