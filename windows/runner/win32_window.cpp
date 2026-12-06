@@ -7,39 +7,24 @@
 #include "resource.h"
 
 namespace {
-
-/// Window attribute that enables dark mode window decorations.
-///
-/// Redefined in case the developer's machine has a Windows SDK older than
-/// version 10.0.22000.0.
-/// See: https://docs.microsoft.com/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
 constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 
-/// Registry key for app theme preference.
-///
-/// A value of 0 indicates apps should use dark mode. A non-zero or missing
-/// value indicates apps should use light mode.
 constexpr const wchar_t kGetPreferredBrightnessRegKey[] =
   L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
 constexpr const wchar_t kGetPreferredBrightnessRegValue[] = L"AppsUseLightTheme";
 
-// The number of Win32Window objects that currently exist.
 static int g_active_window_count = 0;
 
 using EnableNonClientDpiScaling = BOOL __stdcall(HWND hwnd);
 
-// Scale helper to convert logical scaler values to physical using passed in
-// scale factor
 int Scale(int source, double scale_factor) {
   return static_cast<int>(source * scale_factor);
 }
 
-// Dynamically loads the |EnableNonClientDpiScaling| from the User32 module.
-// This API is only needed for PerMonitor V1 awareness mode.
 void EnableFullDpiSupportIfAvailable(HWND hwnd) {
   HMODULE user32_module = LoadLibraryA("User32.dll");
   if (!user32_module) {
@@ -56,12 +41,10 @@ void EnableFullDpiSupportIfAvailable(HWND hwnd) {
 
 }  // namespace
 
-// Manages the Win32Window's window class registration.
 class WindowClassRegistrar {
  public:
   ~WindowClassRegistrar() = default;
 
-  // Returns the singleton registrar instance.
   static WindowClassRegistrar* GetInstance() {
     if (!instance_) {
       instance_ = new WindowClassRegistrar();
@@ -69,12 +52,8 @@ class WindowClassRegistrar {
     return instance_;
   }
 
-  // Returns the name of the window class, registering the class if it hasn't
-  // previously been registered.
   const wchar_t* GetWindowClass();
 
-  // Unregisters the window class. Should only be called if there are no
-  // instances of the window.
   void UnregisterWindowClass();
 
  private:
@@ -121,6 +100,54 @@ Win32Window::~Win32Window() {
   Destroy();
 }
 
+namespace {
+constexpr wchar_t kPlacementKey[] = L"Software\\Tiqo";
+constexpr wchar_t kPlacementValue[] = L"WindowPlacement";
+
+bool IsHiddenRun() { return GetEnvironmentVariableW(L"TIQO_HIDDEN", nullptr, 0) > 0; }
+
+void SavePlacement(HWND hwnd) {
+  if (IsHiddenRun() || !hwnd) return;
+  WINDOWPLACEMENT wp{};
+  wp.length = sizeof(wp);
+  if (!GetWindowPlacement(hwnd, &wp)) return;
+  if (wp.showCmd == SW_SHOWMINIMIZED || wp.showCmd == SW_MINIMIZE) {
+    wp.showCmd = (wp.flags & WPF_RESTORETOMAXIMIZED) ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+  }
+  RegSetKeyValueW(HKEY_CURRENT_USER, kPlacementKey, kPlacementValue, REG_BINARY, &wp, sizeof(wp));
+}
+
+bool RestorePlacement(HWND hwnd) {
+  if (IsHiddenRun()) return false;
+  WINDOWPLACEMENT wp{};
+  DWORD size = sizeof(wp);
+  if (RegGetValueW(HKEY_CURRENT_USER, kPlacementKey, kPlacementValue, RRF_RT_REG_BINARY, nullptr, &wp, &size) != ERROR_SUCCESS ||
+      size != sizeof(wp) || wp.length != sizeof(wp)) {
+    return false;
+  }
+  if (!MonitorFromRect(&wp.rcNormalPosition, MONITOR_DEFAULTTONULL)) return false;
+  const LONG w = wp.rcNormalPosition.right - wp.rcNormalPosition.left;
+  const LONG h = wp.rcNormalPosition.bottom - wp.rcNormalPosition.top;
+  if (w < 400 || h < 300) return false;
+  if (wp.showCmd != SW_SHOWMAXIMIZED) wp.showCmd = SW_SHOWNORMAL;
+  wp.flags = 0;
+  return SetWindowPlacement(hwnd, &wp) != FALSE;
+}
+
+void RestorePlacementHidden(HWND hwnd) {
+  WINDOWPLACEMENT wp{};
+  DWORD size = sizeof(wp);
+  if (RegGetValueW(HKEY_CURRENT_USER, kPlacementKey, kPlacementValue, RRF_RT_REG_BINARY, nullptr, &wp, &size) != ERROR_SUCCESS ||
+      size != sizeof(wp) || wp.length != sizeof(wp) || !MonitorFromRect(&wp.rcNormalPosition, MONITOR_DEFAULTTONULL)) {
+    return;
+  }
+  wp.showCmd = SW_HIDE;
+  wp.flags = 0;
+  SetWindowPlacement(hwnd, &wp);
+}
+
+}  // namespace
+
 bool Win32Window::Create(const std::wstring& title,
                          const Point& origin,
                          const Size& size) {
@@ -156,10 +183,14 @@ bool Win32Window::Show() {
     SetWindowPos(window_handle_, nullptr, -6000, 0, 0, 0,
                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
   }
+  if (!hidden && wcsstr(GetCommandLineW(), L"--background") != nullptr) {
+    RestorePlacementHidden(window_handle_);
+    return true;
+  }
+  if (!hidden && RestorePlacement(window_handle_)) return true;
   return ShowWindow(window_handle_, hidden ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL);
 }
 
-// static
 LRESULT CALLBACK Win32Window::WndProc(HWND const window,
                                       UINT const message,
                                       WPARAM const wparam,
@@ -186,6 +217,7 @@ Win32Window::MessageHandler(HWND hwnd,
                             LPARAM const lparam) noexcept {
   switch (message) {
     case WM_DESTROY:
+      SavePlacement(hwnd);
       window_handle_ = nullptr;
       Destroy();
       if (quit_on_close_) {
@@ -206,16 +238,12 @@ Win32Window::MessageHandler(HWND hwnd,
     case WM_SIZE: {
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
-        // Size and position the child window.
         MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
                    rect.bottom - rect.top, TRUE);
       }
       return 0;
     }
 
-    // Sin barra de título, Windows trataba los ~8 px de arriba como borde de redimensionar: ahí los
-    // clics y el ratón no llegaban a la app (botones de ventana y barra oculta fallaban "a veces").
-    // Arriba solo se deja 3 px para redimensionar; maximizada, nada.
     case WM_NCHITTEST: {
       if ((GetWindowLongPtr(hwnd, GWL_STYLE) & WS_CAPTION) == 0) {
         LRESULT hit = DefWindowProc(hwnd, message, wparam, lparam);
@@ -243,9 +271,6 @@ Win32Window::MessageHandler(HWND hwnd,
       UpdateTheme(hwnd);
       return 0;
 
-    // Sin barra de título (Tiqo la quita desde Dart), Windows deja arriba la franja gris del marco
-    // de redimensionar. Aquí el área de la app sube hasta el borde: se conserva el marco de los
-    // lados y de abajo (para redimensionar) y arriba no queda nada gris.
     case WM_NCCALCSIZE: {
       if (wparam == TRUE &&
           (GetWindowLongPtr(hwnd, GWL_STYLE) & WS_CAPTION) == 0) {
@@ -254,8 +279,6 @@ Win32Window::MessageHandler(HWND hwnd,
         DefWindowProc(hwnd, message, wparam, lparam);
         params->rgrc[0].top = top;
         if (IsZoomed(hwnd)) {
-          // Maximizada, Windows la saca del monitor tanto como mide el marco. Se usa el borde real
-          // del área de trabajo: sumar las métricas dejaba 1 px transparente arriba (puntos blancos).
           MONITORINFO mi{sizeof(mi)};
           if (GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) {
             params->rgrc[0].top = mi.rcWork.top;
@@ -317,12 +340,10 @@ void Win32Window::SetQuitOnClose(bool quit_on_close) {
 }
 
 bool Win32Window::OnCreate() {
-  // No-op; provided for subclasses.
   return true;
 }
 
 void Win32Window::OnDestroy() {
-  // No-op; provided for subclasses.
 }
 
 void Win32Window::UpdateTheme(HWND const window) {
@@ -333,14 +354,10 @@ void Win32Window::UpdateTheme(HWND const window) {
                                RRF_RT_REG_DWORD, nullptr, &light_mode,
                                &light_mode_size);
 
-  // Tiqo es solo oscuro: el marco nativo siempre en oscuro, aunque Windows esté en claro. Si siguiera
-  // al sistema, la franja de marco de arriba salía blanca o gris (líneas blancas al maximizar).
   (void)result;
   BOOL enable_dark_mode = TRUE;
   DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE,
                         &enable_dark_mode, sizeof(enable_dark_mode));
-  // Borde de la ventana (Windows 11) del mismo oscuro que el fondo de Tiqo, sin línea gris.
-  // 34 = DWMWA_BORDER_COLOR; en Windows 10 no existe y se ignora.
   COLORREF border = RGB(6, 6, 7);
   DwmSetWindowAttribute(window, 34, &border, sizeof(border));
 }
