@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../app/icons.dart';
-import '../app/theme.dart';
 import 'common.dart';
 import '../data/models.dart' show addDays;
 import 'kit.dart';
@@ -20,7 +19,7 @@ Future<DateTime?> pickDateSq({
 }) =>
     showSqDialog<DateTime>(
       context,
-      width: 380,
+      width: 440,
       scroll: true,
       builder: (ctx) => _DateBody(title: title, initial: _d(initialDate ?? DateTime.now()), first: _d(firstDate), last: _d(lastDate)),
     );
@@ -60,7 +59,7 @@ class _DateBodyState extends State<_DateBody> {
       ('Hoy', today),
       ('Mañana', addDays(today, 1)),
       ('Lunes', addDays(today, (8 - today.weekday) % 7 == 0 ? 7 : (8 - today.weekday) % 7)),
-      ('En 1 sem.', addDays(today, 7)),
+      ('En una semana', addDays(today, 7)),
     ].where((e) => _ok(e.$2)).toList();
     final title = DateFormat('MMMM y', 'es').format(_month);
     return Padding(
@@ -150,7 +149,7 @@ class _DateBodyState extends State<_DateBody> {
                     child: Text('$n',
                         style: TextStyle(
                           fontSize: Fs.md,
-                          fontWeight: on || isToday ? FontWeight.w700 : FontWeight.w500,
+                          fontWeight: on || isToday ? FontWeight.w700 : FontWeight.w400,
                           color: on ? C.onPrimary : (!ok ? C.ghost : (isToday ? C.text : C.text2)),
                           fontFeatures: const [FontFeature.tabularFigures()],
                         )),
