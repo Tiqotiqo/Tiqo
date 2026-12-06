@@ -6,6 +6,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../app/tokens.dart';
+
 abstract final class AsciiMotion {
   static bool enabled = true;
 }
@@ -441,7 +443,7 @@ const _markRamp = ':-=+*#%@';
 const _scramble = r'!?$&<>/\{}[]01';
 
 class AsciiMark extends StatefulWidget {
-  const AsciiMark({super.key, this.text = 'TIQO', this.height = 96, this.colors = const [Color(0xFFECECEC), Color(0xFFFFCF33), Color(0xFFECECEC), Color(0xFF3D8BFF)], this.bg = const Color(0xFF1B1B1B)});
+  const AsciiMark({super.key, this.text = 'TIQO', this.height = 96, this.colors = const [Color(0xFFECECEC), C.amber, Color(0xFFECECEC), C.blue], this.bg = const Color(0xFF1B1B1B)});
   final String text;
   final double height;
   final List<Color> colors;
