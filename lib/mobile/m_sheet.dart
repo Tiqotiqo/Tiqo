@@ -12,6 +12,7 @@ Future<T?> showMSheet<T>(BuildContext context, {required WidgetBuilder builder, 
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
+    showDragHandle: false,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: .5),
@@ -39,7 +40,7 @@ class _Sheet extends StatelessWidget {
         top: false,
         minimum: const EdgeInsets.only(bottom: 8),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: EdgeInsets.fromLTRB(8, 0, 8, mq.padding.bottom > 0 ? 6 : 0),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: max),
             child: Material(
@@ -104,7 +105,7 @@ Future<T?> showMActions<T>(BuildContext context, List<MAction<T>> opts, {String?
                   if (sub != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
-                      child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, color: C.faint)),
+                      child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
                     ),
                 ]),
               ),
@@ -127,7 +128,7 @@ class _Block extends StatelessWidget {
   Widget build(BuildContext context) {
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {
-      if (i > 0) rows.add(const Padding(padding: EdgeInsets.only(left: 52), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))));
+      if (i > 0) rows.add(const Padding(padding: EdgeInsets.only(left: 16), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))));
       rows.add(children[i]);
     }
     return ClipRRect(
@@ -153,12 +154,15 @@ class _ActionRow<T> extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(children: [
-            SizedBox(width: 22, child: o.icon == null ? null : Icon(o.icon, size: 20, color: o.danger ? M.red : (o.color ?? C.text2))),
-            const SizedBox(width: 14),
+            if (o.icon != null) ...[
+              SizedBox(width: 22, child: Icon(o.icon, size: 20, color: o.danger ? M.red : (o.color ?? C.text2))),
+              const SizedBox(width: 14),
+            ] else
+              const SizedBox(width: 4),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(o.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: fg)),
-                if (o.sub != null) Text(o.sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: C.faint)),
+                Text(o.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: fg)),
+                if (o.sub != null) Text(o.sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
               ]),
             ),
             if (o.selected) const MTick(size: 20, color: C.text),
@@ -178,7 +182,7 @@ class MSheetHead extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
         child: Row(children: [
-          Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4))),
+          Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4))),
           trailing ?? MRound(SolarIconsOutline.closeCircle, size: 34, fill: M.card2, tip: 'Cerrar', onTap: () => Navigator.maybePop(context)),
         ]),
       );
