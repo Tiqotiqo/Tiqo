@@ -37,7 +37,6 @@ IslandWindow::~IslandWindow() {
 }
 
 bool IslandWindow::Create() {
-  // En pruebas ocultas (TIQO_HIDDEN) no sale la isla sobre el escritorio.
   if (GetEnvironmentVariableW(L"TIQO_HIDDEN", nullptr, 0) > 0) return false;
   static bool registered = false;
   HINSTANCE instance = GetModuleHandle(nullptr);
