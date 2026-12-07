@@ -25,22 +25,34 @@ extension TaskOps on AppState {
       listId = lists.values.where((l) => !l.template && l.name.toLowerCase() == name).firstOrNull?.id;
     }
     listId ??= context?.listId;
+    final f = context?.filter == null ? null : filters[context!.filter];
+    if (listId == null && f != null && f.lists.isNotEmpty && f.lists.first.isNotEmpty) listId = f.lists.first;
     if (listId == null && parentId != null) listId = tasks[parentId]?.listId;
     var due = p.due;
     final tags = [...p.tags];
     if (context?.tag != null && !tags.contains(context!.tag)) tags.add(context.tag!);
+    if (f != null && f.tags.isNotEmpty && !tags.any((x) => f.tags.any((y) => x == y || x.startsWith('$y/')))) tags.add(f.tags.first);
+    var prio = p.priority;
+    if (prio == null && f != null && f.priorities.isNotEmpty) prio = Priority.values[f.priorities.first];
     if (due == null && parentId == null && !asNote) {
       final today = dateOnly(now);
       if (day != null) due = dateOnly(day);
-      if (context?.smart == SmartList.today) due = today;
+      if (context?.smart == SmartList.today || context?.smart == SmartList.week) due = today;
       if (context?.smart == SmartList.tomorrow) due = addDays(today, 1);
+      if (f != null) {
+        due ??= switch (f.when) {
+          'today' || 'week' || 'month' => today,
+          'tomorrow' => addDays(today, 1),
+          _ => null,
+        };
+      }
     }
     final t = Task(
       id: newId(),
       title: p.title.isEmpty ? 'Sin título' : p.title,
       due: due,
       hasTime: p.hasTime,
-      priority: p.priority ?? Priority.none,
+      priority: prio ?? Priority.none,
       tags: tags,
       listId: listId,
       sectionId: sectionId,
@@ -144,6 +156,7 @@ extension TaskOps on AppState {
       _saveTask(t);
       _habitStep(t, 1, now);
     });
+    Future.delayed(Task.settle + const Duration(milliseconds: 80), _changed);
   }
 
   void setStage(Task t, int stage) {
