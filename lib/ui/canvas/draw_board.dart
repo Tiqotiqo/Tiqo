@@ -4,12 +4,16 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:markdraw/markdraw.dart' as md;
+import 'package:solar_icons/solar_icons.dart';
 
 import '../../app/icons.dart';
+import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../../logic/excalidraw_convert.dart';
 import '../common.dart';
 import '../kit.dart';
+import '../../mobile/m_kit.dart' show M, MRound, MenuDots, MPress;
+import '../../mobile/m_sheet.dart' show showMActions, MAction;
 
 class DrawBoard extends StatefulWidget {
   static String? debugScene;
@@ -24,9 +28,7 @@ class DrawBoard extends StatefulWidget {
 }
 
 class _DrawBoardState extends State<DrawBoard> {
-  static const _config = md.MarkdrawEditorConfig(
-    showMarkdownButton: false,
-    initialStyle: md.ElementStyle(
+  static const _style = md.ElementStyle(
       strokeColor: '#1e1e1e',
       backgroundColor: 'transparent',
       fillStyle: md.FillStyle.solid,
@@ -36,20 +38,43 @@ class _DrawBoardState extends State<DrawBoard> {
       opacity: 1,
       roundness: md.Roundness.adaptive(value: 0),
       arrowType: md.ArrowType.round,
-      fontSize: 20,
+      fontSize: Fs.xl,
       fontFamily: 'Excalifont',
-    ),
-  );
+    );
+  static const _config = md.MarkdrawEditorConfig(showMarkdownButton: false, initialStyle: _style);
+  static const _phoneConfig = md.MarkdrawEditorConfig(showMarkdownButton: false, showMenu: false, initialStyle: _style);
   late final md.MarkdrawController _c = md.MarkdrawController(config: _config);
   late final md.MarkdrawFileHandler _files = md.MarkdrawFileHandler(controller: _c);
   late final _title = TextEditingController(text: widget.sketch.title);
   Timer? _debounce;
   bool _dirty = false;
+  ThemeMode _mode = ThemeMode.values.firstWhere((m) => m.name == AppState.instance.setting<String>('sketchTheme', 'dark'), orElse: () => ThemeMode.dark);
+
+  bool _darkFor(ThemeMode m) => switch (m) {
+        ThemeMode.dark => true,
+        ThemeMode.light => false,
+        ThemeMode.system => WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark,
+      };
+
+  void _setMode(ThemeMode m) {
+    AppState.instance.setSetting('sketchTheme', m.name);
+    setState(() {
+      _mode = m;
+      md.ExTheme.dark = _darkFor(m);
+    });
+  }
+
+  static bool _patternHooked = false;
 
   @override
   void initState() {
     super.initState();
-    md.ExTheme.dark = true;
+    md.ExTheme.dark = _darkFor(_mode);
+    if (!_patternHooked) {
+      _patternHooked = true;
+      md.CanvasPattern.value.value = AppState.instance.setting('drawPattern', 'dots');
+      md.CanvasPattern.value.addListener(() => AppState.instance.setSetting('drawPattern', md.CanvasPattern.value.value));
+    }
     final s = widget.sketch;
     final content = lightScene(s.scene ?? (s.elements.isEmpty ? null : legacyToExcalidraw(s.elements)));
     if (content != null) {
@@ -116,10 +141,84 @@ class _DrawBoardState extends State<DrawBoard> {
     await FilePicker.platform.saveFile(fileName: name, bytes: utf8.encode(text));
   }
 
+  Future<void> _rename() async {
+    final r = await askText(context, 'Nombre del dibujo', hint: 'Título', initial: widget.sketch.title, ok: 'Guardar');
+    if (r == null) return;
+    setState(() {
+      widget.sketch.title = r.trim();
+      _title.text = r.trim();
+    });
+    Vault.instance.saveSketch(widget.sketch, notify: false);
+  }
+
+  Future<void> _phoneMenu() async {
+    final grid = _c.gridSize != null;
+    final dark = _darkFor(_mode);
+    final v = await showMActions<String>(context, [
+      const MAction('rename', 'Cambiar nombre', icon: Ic.pencilLine),
+      MAction('grid', grid ? 'Quitar cuadrícula' : 'Mostrar cuadrícula', icon: Ic.layoutGrid),
+      MAction('theme', dark ? 'Lienzo claro' : 'Lienzo oscuro', icon: dark ? Ic.sun : Ic.moon),
+      const MAction('library', 'Biblioteca de formas', icon: SolarIconsOutline.library),
+      const MAction('image', 'Insertar imagen', icon: Ic.imagePlus, group: 1),
+      const MAction('open', 'Abrir un .excalidraw', icon: Ic.folderOpen, group: 1),
+      const MAction('saveas', 'Guardar una copia', icon: Ic.download, group: 2),
+      const MAction('png', 'Exportar como imagen', icon: SolarIconsOutline.gallery, group: 2),
+      const MAction('svg', 'Exportar como SVG', icon: Ic.code, group: 2),
+    ]);
+    if (!mounted || v == null) return;
+    switch (v) {
+      case 'rename':
+        _rename();
+      case 'grid':
+        setState(_c.toggleGrid);
+      case 'theme':
+        _setMode(dark ? ThemeMode.light : ThemeMode.dark);
+      case 'library':
+        md.showCompactLibrary(context, _c, onImportLibrary: _files.importLibrary, onExportLibrary: _files.exportLibrary);
+      case 'image':
+        _files.importImage(context);
+      case 'open':
+        _importExcalidraw();
+      case 'saveas':
+        _exportExcalidraw();
+      case 'png':
+        _files.exportPng();
+      case 'svg':
+        _files.exportSvg();
+    }
+  }
+
+  Widget _phoneHead() => Padding(
+        padding: const EdgeInsets.fromLTRB(M.side, 8, M.side, 10),
+        child: Row(children: [
+          MRound(Ic.chevronLeft, tip: 'Volver', onTap: () async {
+            if (_dirty) await _save();
+            if (mounted) widget.onBack();
+          }),
+          const SizedBox(width: Sp.md),
+          Expanded(
+            child: MPress(
+              onTap: _rename,
+              scale: .98,
+              wash: false,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(widget.sketch.title.trim().isEmpty ? 'Sin título' : widget.sketch.title.trim(),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.5, height: 1.15, color: C.text)),
+                const SizedBox(height: 2),
+                const Text('Lienzo', style: TextStyle(fontSize: Fs.sm, color: C.faint)),
+              ]),
+            ),
+          ),
+          const SizedBox(width: Sp.sm),
+          MenuDots(onTap: _phoneMenu),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
+      if (phone) _phoneHead() else Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
         child: Row(children: [
           IconBtn(Ic.chevronLeft, tip: 'Volver', onTap: () async {
@@ -134,23 +233,25 @@ class _DrawBoardState extends State<DrawBoard> {
                 widget.sketch.title = t;
                 Vault.instance.saveSketch(widget.sketch, notify: false);
               },
-              style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.lg),
-              decoration: const InputDecoration(border: InputBorder.none, filled: false, isDense: true, hintText: 'Sin título'),
+              style: const TextStyle(fontWeight: FontWeight.w400, color: kText, fontSize: Fs.lg),
+              decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false, isDense: true, hintText: 'Título', hintStyle: TextStyle(color: C.dim)),
             ),
           ),
         ]),
       ),
       Expanded(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          padding: EdgeInsets.fromLTRB(phone ? M.side - 6 : 10, 0, phone ? M.side - 6 : 10, 10 + MediaQuery.viewPaddingOf(context).bottom),
           child: SqClip(
             r: 16,
             child: Theme(
-              data: md.excalidrawDarkTheme(Theme.of(context)),
+              data: md.excalidrawTheme(Theme.of(context)),
               child: md.MarkdrawEditor(
+              key: ValueKey(md.ExTheme.dark),
               controller: _c,
-              config: _config,
-              currentThemeMode: ThemeMode.dark,
+              config: phone ? _phoneConfig : _config,
+              currentThemeMode: _mode,
+              onThemeModeChanged: _setMode,
               onSceneChanged: _changed,
               onOpen: _importExcalidraw,
               onSave: _save,
