@@ -24,7 +24,7 @@ void seedDemo(AppState s) {
   s.saveHabit(Habit(
     id: newId(),
     name: 'Sin azúcar',
-    emoji: 'apple',
+    emoji: 'donut',
     color: 0xFFFF5E8E,
     quit: true,
     why: 'Quiero dormir mejor y no tener bajones por la tarde',
@@ -40,7 +40,7 @@ void seedDemo(AppState s) {
     ('Cumpleaños de Ana', 47, 'cake', 0xFFFF5A4E, true),
     ('Entrega del proyecto', 3, 'flag', 0xFFFFCF33, false),
   ]) {
-    s.saveCountdown(Countdown(id: newId(), title: t, date: addDays(today, d), emoji: e, color: c, yearly: y));
+    s.saveCountdown(Countdown(id: newId(), title: t, date: addDays(dateOnly(today), d), emoji: e, color: c, yearly: y));
   }
   final l = s.addList('Rediseño web', color: 0xFF3D8BFF, emoji: 'code', folder: 'Proyectos');
   final sections = [Section(id: newId(), name: 'Por hacer'), Section(id: newId(), name: 'En curso'), Section(id: newId(), name: 'Revisión')];
@@ -219,8 +219,9 @@ graph LR
   }
 }
 
-void seedDemoStudy(Vault v) {
-  if (v.subjects.isNotEmpty) return;
+List<String> seedDemoStudy(Vault v, {bool force = false}) {
+  final ids = <String>[];
+  if (v.subjects.isNotEmpty && !force) return ids;
   final now = DateTime.now();
   final rows = [
     ('Física', 'physics', 0xFF3D8BFF, 'Prof. Ruiz', 'Aula 2.1', 1, ['Cinemática', 'Dinámica', 'Trabajo y energía', 'Ondas', 'Óptica'], ('Parcial 1', 'Parcial', 6, 40.0)),
@@ -234,7 +235,7 @@ void seedDemoStudy(Vault v) {
       ..teacher = r.$4
       ..room = r.$5
       ..goal = 7.5
-      ..cover = k % 3
+      ..cover = 2
       ..layout = k == 2 ? 'compact' : 'banner';
     s.slots.addAll([StudySlot(r.$6, 540 + k * 60, 600 + k * 60), StudySlot(r.$6 + 2, 660, 750)]);
     var j = 0;
@@ -253,8 +254,10 @@ void seedDemoStudy(Vault v) {
       if ((d + k) % 3 != 0) s.log[addDays(now, -d).toIso8601String().substring(0, 10)] = 20 + ((d * 17 + k * 11) % 70);
     }
     v.saveSubject(s);
+    ids.add(s.id);
     k++;
   }
+  return ids;
 }
 
 Board seedDemoBoard(Vault v) {
@@ -306,4 +309,110 @@ void seedDemoAll(Vault v, String dir) {
       v.openedFile(e.key, f.path, f.lengthSync());
     }
   }
+}
+
+void seedDemoMore(AppState s) {
+  if (s.lists.values.any((l) => l.name == 'Casa')) return;
+  final now = DateTime.now();
+  final today = dateOnly(now);
+  final casa = s.addList('Casa', color: 0xFF30D158, emoji: 'house');
+  final uni = s.addList('Universidad', color: 0xFFA48BFF, emoji: 'student');
+  final salud = s.addList('Salud', color: 0xFFFF5E8E, emoji: 'heart');
+  Task add(String title, TaskList l, int day, {int? h, int m = 0, Priority p = Priority.none, List<String> tags = const [], int? from, Recurrence? rep, String? parent, String notes = ''}) {
+    final due = h == null ? addDays(today, day) : DateTime(today.year, today.month, today.day + day, h, m);
+    return s.addTask(Task(
+      id: newId(),
+      title: title,
+      listId: l.id,
+      due: due,
+      hasTime: h != null,
+      start: from == null ? null : addDays(today, from),
+      priority: p,
+      tags: tags,
+      recurrence: rep,
+      parentId: parent,
+      notes: notes,
+      createdAt: now,
+      updatedAt: now,
+    ));
+  }
+
+  add('Regar las plantas', casa, 0, h: 20, rep: const Recurrence(freq: RepeatFreq.daily, interval: 3));
+  add('Poner lavadora', casa, 0, h: 19, m: 30, tags: ['rápido']);
+  add('Pagar la luz', casa, 1, p: Priority.high, tags: ['facturas']);
+  final mudanza = add('Ordenar el trastero', casa, 5, from: 2, p: Priority.medium, notes: 'Separar lo que se regala y lo que se tira.');
+  add('Cajas de ropa', casa, 3, parent: mudanza.id);
+  add('Llevar libros a la biblioteca', casa, 4, parent: mudanza.id);
+  add('Comprar bombillas', casa, 2, tags: ['compra']);
+  add('Hacer la compra grande', casa, 6, h: 11, tags: ['compra'], rep: const Recurrence(freq: RepeatFreq.weekly));
+  add('Entregar práctica de Física', uni, 2, h: 23, m: 59, p: Priority.high, tags: ['entrega']);
+  add('Trabajo en grupo de Historia', uni, 7, from: 3, p: Priority.medium, tags: ['grupo']);
+  add('Estudiar para el parcial de Mates', uni, 9, from: 4, p: Priority.high, tags: ['examen']);
+  add('Leer capítulo 4', uni, 1, h: 17);
+  add('Tutoría con la profe', uni, 3, h: 12, m: 15);
+  add('Pasar apuntes a limpio', uni, 5);
+  add('Repasar vocabulario de inglés', uni, 0, h: 21, rep: const Recurrence(freq: RepeatFreq.daily));
+  add('Cita con el dentista', salud, 4, h: 10, m: 30, tags: ['cita']);
+  add('Comprar vitamina D', salud, 1, tags: ['compra']);
+  add('Correr 5 km', salud, 2, h: 8, rep: const Recurrence(freq: RepeatFreq.weekly, weekdays: [1, 3, 5]));
+  add('Pedir análisis', salud, 8, p: Priority.low);
+  add('Preparar la maleta', casa, 10, from: 8);
+  add('Felicitar a Marta', casa, 11, h: 9);
+  add('Renovar el abono transporte', casa, -1, p: Priority.medium);
+}
+
+void seedDemoStress(AppState s) {
+  if (s.lists.values.any((l) => l.name.startsWith('Lista con un nombre larguísimo'))) return;
+  final now = DateTime.now();
+  final today = dateOnly(now);
+  final long = s.addList('Lista con un nombre larguísimo para ver si se corta bien en todas partes', color: 0xFF00BCD4, emoji: 'briefcase', folder: 'Carpeta también bastante larga de verdad');
+  final short = s.addList('X', color: 0xFFE91E63, emoji: 'star');
+  const titles = [
+    'Revisar el contrato del alquiler y mandar las dudas a la inmobiliaria antes del viernes sin falta',
+    'a',
+    'Llamar',
+    'Supercalifragilisticoespialidosoextraordinariamenteincomprensible',
+    'Correo: maria.fernandez.gonzalez.de.la.vega@empresa-con-nombre-largo.example.com',
+    '📚✏️ Estudiar 🧪 química 🔬 y 🧮 mates',
+    '日本語の勉強をする',
+    'Comprar: leche, pan, huevos, tomates, aceite, sal, arroz, pasta, café, azúcar, galletas',
+    'Tarea con #etiqueta y @mención y enlace https://ejemplo.com/una/ruta/muy/larga/que/no/se/acaba',
+    '12345678901234567890',
+    'Pagar 1.234,56 € de la matrícula',
+    'Reunión',
+  ];
+  for (var i = 0; i < titles.length * 2; i++) {
+    final t = titles[i % titles.length];
+    s.addTask(Task(
+      id: newId(),
+      title: i < titles.length ? t : '$t (2)',
+      listId: i.isEven ? long.id : short.id,
+      due: i % 3 == 0 ? DateTime(today.year, today.month, today.day, 7 + i % 15, (i * 13) % 60) : today,
+      hasTime: i % 3 == 0,
+      priority: Priority.values[i % Priority.values.length],
+      tags: i % 4 == 0 ? ['etiqueta-muy-larga-de-prueba', 'otra', 'y-otra-más', 'cuarta'] : const [],
+      notes: i % 5 == 0 ? 'Nota larga. ' * 30 : '',
+      createdAt: now,
+      updatedAt: now,
+    ));
+  }
+  for (var i = 0; i < 6; i++) {
+    s.addTask(Task(id: newId(), title: 'Atrasada número ${i + 1} con un texto medianamente largo', listId: short.id, due: addDays(today, -(i * 9 + 3)), createdAt: now, updatedAt: now));
+  }
+  const names = ['Beber dos litros de agua repartidos a lo largo de todo el día', 'Yoga', 'Leer 30 páginas de un libro de no ficción', 'Sin redes sociales después de las diez de la noche', 'Paseo', 'Diario'];
+  for (var i = 0; i < names.length; i++) {
+    s.saveHabit(Habit(
+      id: newId(),
+      name: names[i],
+      emoji: const ['drop', 'meditate', 'book', 'phone', 'walk', 'pen'][i],
+      color: const [0xFF2E9BFF, 0xFF9B7BFF, 0xFFFFB020, 0xFFFF5E8E, 0xFF30D158, 0xFF00BCD4][i],
+      goal: i == 0 ? 8 : 1,
+      unit: i == 0 ? 'vasos' : '',
+      log: {for (var d = 0; d < 400; d++) if ((d * (i + 3)) % 7 < 5) dayKey(addDays(today, -d)): i == 0 ? 8 : 1},
+      createdAt: addDays(today, -400),
+      order: 10.0 + i,
+    ));
+  }
+  s.saveCountdown(Countdown(id: newId(), title: 'Viaje de fin de carrera a Japón con todo el grupo de la universidad', date: addDays(today, 412), emoji: 'plane', color: 0xFF2E9BFF));
+  s.saveCountdown(Countdown(id: newId(), title: 'Hoy', date: today, emoji: 'cake', color: 0xFFFF5E8E));
 }
