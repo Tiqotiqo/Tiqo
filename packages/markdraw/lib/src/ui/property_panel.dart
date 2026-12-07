@@ -78,13 +78,13 @@ class PropertyPanel extends StatelessWidget {
       child: Align(
         alignment: Alignment.topLeft,
         child: Container(
-        width: 196,
-        decoration: BoxDecoration(color: ExColors.island, borderRadius: BorderRadius.circular(8), boxShadow: ExColors.islandShadow),
+        width: 212,
+        decoration: BoxDecoration(color: ExColors.island, borderRadius: BorderRadius.circular(16), boxShadow: ExColors.islandShadow),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(16),
           child: ListView(
             shrinkWrap: true,
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
             children: [
               PropertyPanelContent(
                 controller: controller,
