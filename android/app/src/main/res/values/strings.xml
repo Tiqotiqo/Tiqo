@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_today_desc">Lo que te queda hoy, con un botón para apuntar</string>
+    <string name="widget_habits_desc">Tus hábitos de hoy y sus rachas</string>
+    <string name="widget_week_desc">La semana y lo próximo con hora</string>
+    <string name="widget_focus_desc">Tu tiempo de Focus de hoy</string>
+    <string name="widget_countdown_desc">Los días que faltan para lo próximo</string>
+</resources>
