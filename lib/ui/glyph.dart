@@ -4,7 +4,6 @@ import 'package:solar_icons/solar_icons.dart';
 import 'dart:math';
 
 import '../app/icons.dart';
-import 'common.dart' show EdgeFade;
 import 'icon_catalog.dart';
 import 'kit.dart';
 
@@ -205,6 +204,7 @@ class IconGrid extends StatelessWidget {
     final c = color ?? kText;
     return LayoutBuilder(builder: (context, box) {
       final per = max(2, ((box.maxWidth + 6) / 42).floor());
+      final w = box.maxWidth.isFinite ? (box.maxWidth - (per - 1) * 6) / per - .01 : 36.0;
       final slots = per * rows - 1;
       final shown = items.take(slots).toList();
       if (value.isNotEmpty && !shown.any((e) => e.$1 == value)) {
@@ -220,7 +220,7 @@ class IconGrid extends StatelessWidget {
             on: value == k,
             onColor: c.withValues(alpha: .2),
             color: Colors.white.withValues(alpha: .04),
-            builder: (h) => SizedBox(width: 36, height: 36, child: Icon(ic, size: 17, color: value == k ? c : (h ? kText : kMuted))),
+            builder: (h) => SizedBox(width: w, height: 36, child: Icon(ic, size: 17, color: value == k ? c : (h ? kText : kMuted))),
           );
       return Wrap(spacing: 6, runSpacing: 6, children: [
         for (final e in shown) cell(e.$1, e.$2),
@@ -234,7 +234,7 @@ class IconGrid extends StatelessWidget {
             },
             r: 10,
             color: Colors.white.withValues(alpha: .04),
-            builder: (h) => SizedBox(width: 36, height: 36, child: Icon(SolarIconsOutline.menuDots, size: 17, color: h ? kText : kMuted)),
+            builder: (h) => SizedBox(width: w, height: 36, child: Icon(SolarIconsOutline.menuDots, size: 17, color: h ? kText : kMuted)),
           ),
         ),
       ]);
@@ -306,6 +306,7 @@ Future<String?> pickIcon(BuildContext context, {required List<(String, IconData)
     for (final e in solarAll.entries) ('sol:${e.key}', e.value),
   ];
   final q = ValueNotifier('');
+  final cache = <String, List<(String, IconData)>>{};
   return showSqDialog<String>(
     context,
     width: 560,
@@ -320,30 +321,26 @@ Future<String?> pickIcon(BuildContext context, {required List<(String, IconData)
             child: ValueListenableBuilder<String>(
               valueListenable: q,
               builder: (_, v, __) {
-                final seen = <int>{};
-                final list = [
-                  for (final e in all)
-                    if ((v.isEmpty || _matches(e.$1.replaceFirst('sol:', ''), v)) && seen.add(e.$2.codePoint)) e,
-                ];
+                final list = cache.putIfAbsent(v, () {
+                  final seen = <int>{};
+                  return [
+                    for (final e in all)
+                      if ((v.isEmpty || _matches(e.$1.replaceFirst('sol:', ''), v)) && seen.add(e.$2.codePoint)) e,
+                  ];
+                });
                 if (list.isEmpty) {
                   return const Center(child: Text('Ningún icono con ese nombre', style: TextStyle(fontSize: Fs.sm, color: C.faint)));
                 }
-                return EdgeFade(
-                  top: 6,
-                  bottom: 14,
+                return RepaintBoundary(
                   child: GridView.builder(
+                    addAutomaticKeepAlives: false,
                     gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 44, mainAxisSpacing: 6, crossAxisSpacing: 6),
                     itemCount: list.length,
                     itemBuilder: (_, i) {
                       final e = list[i];
                       final on = e.$1 == value;
-                      return Hover(
-                        onTap: () => Navigator.pop(ctx, e.$1),
-                        r: 10,
-                        on: on,
-                        onColor: c.withValues(alpha: .2),
-                        color: Colors.white.withValues(alpha: .04),
-                        builder: (h) => Center(child: Icon(e.$2, size: 18, color: on ? c : (h ? kText : kMuted))),
+                      return RepaintBoundary(
+                        child: _IconCell(icon: e.$2, on: on, color: c, onTap: () => Navigator.pop(ctx, e.$1)),
                       );
                     },
                   ),
@@ -355,4 +352,36 @@ Future<String?> pickIcon(BuildContext context, {required List<(String, IconData)
       ),
     ),
   ).whenComplete(() => Future.delayed(const Duration(milliseconds: 600), q.dispose));
+}
+
+class _IconCell extends StatefulWidget {
+  const _IconCell({required this.icon, required this.on, required this.color, required this.onTap});
+  final IconData icon;
+  final bool on;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  State<_IconCell> createState() => _IconCellState();
+}
+
+class _IconCellState extends State<_IconCell> {
+  bool _h = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: widget.on ? widget.color.withValues(alpha: .2) : Colors.white.withValues(alpha: _h ? .09 : .04),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Center(child: Icon(widget.icon, size: 18, color: widget.on ? widget.color : (_h ? kText : kMuted))),
+          ),
+        ),
+      );
 }
