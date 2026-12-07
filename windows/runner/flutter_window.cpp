@@ -3,10 +3,58 @@
 #include <flutter/standard_method_codec.h>
 
 #include <windowsx.h>
+#include <shellapi.h>
+
+#include "resource.h"
 
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+constexpr UINT kTrayMsg = WM_APP + 41;
+constexpr UINT kTrayId = 1;
+constexpr UINT kMenuOpen = 1001;
+constexpr UINT kMenuQuit = 1002;
+constexpr wchar_t kRunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+
+std::wstring Wide(const std::string& s) {
+  if (s.empty()) return L"";
+  const int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), nullptr, 0);
+  std::wstring w(n, 0);
+  MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), w.data(), n);
+  return w;
+}
+
+std::string StrArg(const flutter::EncodableValue* args, const char* key) {
+  const auto* map = std::get_if<flutter::EncodableMap>(args);
+  if (!map) return "";
+  const auto it = map->find(flutter::EncodableValue(key));
+  if (it == map->end()) return "";
+  const auto* s = std::get_if<std::string>(&it->second);
+  return s ? *s : "";
+}
+
+void SetAutostart(bool on) {
+  if (!on) {
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, kRunKey, L"Tiqo");
+    return;
+  }
+  wchar_t path[MAX_PATH];
+  const DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
+  if (n == 0 || n >= MAX_PATH) return;
+  const std::wstring cmd = L"\"" + std::wstring(path) + L"\" --background";
+  RegSetKeyValueW(HKEY_CURRENT_USER, kRunKey, L"Tiqo", REG_SZ, cmd.c_str(), static_cast<DWORD>((cmd.size() + 1) * sizeof(wchar_t)));
+}
+
+bool HasAutostart() {
+  DWORD size = 0;
+  return RegGetValueW(HKEY_CURRENT_USER, kRunKey, L"Tiqo", RRF_RT_REG_SZ, nullptr, nullptr, &size) == ERROR_SUCCESS;
+}
+
+bool HiddenRun() { return GetEnvironmentVariableW(L"TIQO_HIDDEN", nullptr, 0) > 0; }
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -20,11 +68,8 @@ bool FlutterWindow::OnCreate() {
 
   RECT frame = GetClientArea();
 
-  // The size here must match the window dimensions to avoid unnecessary surface
-  // creation / destruction in the startup path.
   flutter_controller_ = std::make_unique<flutter::FlutterViewController>(
       frame.right - frame.left, frame.bottom - frame.top, project_);
-  // Ensure that basic setup of the controller was successful.
   if (!flutter_controller_->engine() || !flutter_controller_->view()) {
     return false;
   }
@@ -45,9 +90,6 @@ bool FlutterWindow::OnCreate() {
   });
   view_ = flutter_controller_->view()->GetNativeWindow();
   SetChildContent(view_);
-  // La vista de Flutter tapa toda la ventana: en las zonas de arrastre contesta HTTRANSPARENT para
-  // que la pregunta llegue a la ventana padre, que dice HTCAPTION.
-  // (Subclase clásica: SetWindowSubclass necesita Common Controls 6 y aquí no hacía nada.)
   view_owner_ = this;
   view_proc_ = reinterpret_cast<WNDPROC>(
       SetWindowLongPtr(view_, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&FlutterWindow::ViewProc)));
@@ -55,10 +97,8 @@ bool FlutterWindow::OnCreate() {
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
   });
+  AddTrayIcon();
 
-  // Flutter can complete the first frame before the "show window" callback is
-  // registered. The following call ensures a frame is pending to ensure the
-  // window is shown. It is a no-op if the first frame hasn't completed yet.
   flutter_controller_->ForceRedraw();
 
   return true;
@@ -163,13 +203,9 @@ void FlutterWindow::HandleWindow(
       }
     }
   } else if (method == "drag") {
-    // Arrastre desde una cabecera con botones: se hace aquí, en el hilo de la ventana (desde Dart, con
-    // otro hilo, la captura del ratón no se soltaba y a veces no se movía o se comía el siguiente clic).
     if (GetAsyncKeyState(VK_LBUTTON) & 0x8000) {
       ReleaseCapture();
       SendMessage(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
-      // Windows se queda el «soltar» del bucle de mover: se lo damos a Flutter para que no crea que
-      // el botón sigue pulsado.
       if (view_) {
         POINT pt;
         GetCursorPos(&pt);
@@ -182,6 +218,21 @@ void FlutterWindow::HandleWindow(
   } else if (method == "maximize") {
     ShowWindow(hwnd, IsZoomed(hwnd) ? SW_RESTORE : SW_MAXIMIZE);
   } else if (method == "close") {
+    PostMessage(hwnd, WM_CLOSE, 0, 0);
+  } else if (method == "background") {
+    const auto* on = std::get_if<bool>(call.arguments());
+    keep_in_tray_ = on != nullptr && *on;
+  } else if (method == "autostart") {
+    const auto* on = std::get_if<bool>(call.arguments());
+    if (on) SetAutostart(*on);
+    result->Success(flutter::EncodableValue(HasAutostart()));
+    return;
+  } else if (method == "notify") {
+    if (GetForegroundWindow() != hwnd || !IsWindowVisible(hwnd) || IsIconic(hwnd)) {
+      Notify(Wide(StrArg(call.arguments(), "title")), Wide(StrArg(call.arguments(), "body")));
+    }
+  } else if (method == "quit") {
+    quitting_ = true;
     PostMessage(hwnd, WM_CLOSE, 0, 0);
   } else if (method == "isMaximized") {
     result->Success(flutter::EncodableValue(IsZoomed(hwnd) != 0));
@@ -201,7 +252,72 @@ void FlutterWindow::BringToFront() {
   SetForegroundWindow(hwnd);
 }
 
+void FlutterWindow::AddTrayIcon() {
+  if (tray_added_ || HiddenRun() || !GetHandle()) return;
+  NOTIFYICONDATAW nid{};
+  nid.cbSize = sizeof(nid);
+  nid.hWnd = GetHandle();
+  nid.uID = kTrayId;
+  nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+  nid.uCallbackMessage = kTrayMsg;
+  nid.hIcon = static_cast<HICON>(LoadImageW(GetModuleHandle(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
+                                            GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0));
+  wcscpy_s(nid.szTip, L"Tiqotiqo");
+  tray_added_ = Shell_NotifyIconW(NIM_ADD, &nid) != FALSE;
+  if (tray_added_) {
+    nid.uVersion = NOTIFYICON_VERSION_4;
+    Shell_NotifyIconW(NIM_SETVERSION, &nid);
+  }
+}
+
+void FlutterWindow::RemoveTrayIcon() {
+  if (!tray_added_) return;
+  NOTIFYICONDATAW nid{};
+  nid.cbSize = sizeof(nid);
+  nid.hWnd = GetHandle();
+  nid.uID = kTrayId;
+  Shell_NotifyIconW(NIM_DELETE, &nid);
+  tray_added_ = false;
+}
+
+void FlutterWindow::Notify(const std::wstring& title, const std::wstring& body) {
+  AddTrayIcon();
+  if (!tray_added_) return;
+  NOTIFYICONDATAW nid{};
+  nid.cbSize = sizeof(nid);
+  nid.hWnd = GetHandle();
+  nid.uID = kTrayId;
+  nid.uFlags = NIF_INFO;
+  nid.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
+  nid.hBalloonIcon = static_cast<HICON>(LoadImageW(GetModuleHandle(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
+                                                   GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), 0));
+  wcsncpy_s(nid.szInfoTitle, title.empty() ? L"Tiqotiqo" : title.c_str(), _TRUNCATE);
+  wcsncpy_s(nid.szInfo, body.empty() ? L" " : body.c_str(), _TRUNCATE);
+  Shell_NotifyIconW(NIM_MODIFY, &nid);
+}
+
+void FlutterWindow::ShowTrayMenu() {
+  HWND hwnd = GetHandle();
+  HMENU menu = CreatePopupMenu();
+  AppendMenuW(menu, MF_STRING, kMenuOpen, L"Abrir Tiqotiqo");
+  AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+  AppendMenuW(menu, MF_STRING, kMenuQuit, L"Salir");
+  SetMenuDefaultItem(menu, kMenuOpen, FALSE);
+  POINT pt;
+  GetCursorPos(&pt);
+  SetForegroundWindow(hwnd);
+  const UINT cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.x, pt.y, 0, hwnd, nullptr);
+  DestroyMenu(menu);
+  if (cmd == kMenuOpen) {
+    BringToFront();
+  } else if (cmd == kMenuQuit) {
+    quitting_ = true;
+    PostMessage(hwnd, WM_CLOSE, 0, 0);
+  }
+}
+
 void FlutterWindow::OnDestroy() {
+  RemoveTrayIcon();
   if (view_ && view_proc_) {
     SetWindowLongPtr(view_, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(view_proc_));
   }
@@ -220,13 +336,11 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
-  // Zonas de arrastre: barra de título de verdad (salvo los 3 px de arriba, que redimensionan).
   if (message == WM_NCHITTEST && InDragZone(hwnd, lparam)) {
     RECT wr;
     GetWindowRect(hwnd, &wr);
     if (IsZoomed(hwnd) || GET_Y_LPARAM(lparam) - wr.top > 3) return HTCAPTION;
   }
-  // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
@@ -240,6 +354,40 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
+    case WM_CLOSE:
+      if (keep_in_tray_ && !quitting_ && tray_added_) {
+        ShowWindow(hwnd, SW_HIDE);
+        DWORD seen = 0, size = sizeof(seen);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Tiqo", L"TrayHint", RRF_RT_REG_DWORD, nullptr, &seen, &size) != ERROR_SUCCESS || !seen) {
+          seen = 1;
+          RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\Tiqo", L"TrayHint", REG_DWORD, &seen, sizeof(seen));
+          Notify(L"Tiqotiqo sigue en la bandeja", L"Los avisos seguirán saltando. Para salir: clic derecho en el icono y Salir.");
+        }
+        return 0;
+      }
+      break;
+    case kTrayMsg:
+      switch (LOWORD(lparam)) {
+        case WM_LBUTTONUP:
+        case NIN_SELECT:
+        case NIN_KEYSELECT:
+        case NIN_BALLOONUSERCLICK:
+          BringToFront();
+          if (window_channel_ && LOWORD(lparam) == NIN_BALLOONUSERCLICK) {
+            window_channel_->InvokeMethod("notifyClick", nullptr);
+          }
+          return 0;
+        case WM_CONTEXTMENU:
+        case WM_RBUTTONUP:
+          ShowTrayMenu();
+          return 0;
+      }
+      return 0;
+  }
+  static const UINT taskbar_created = RegisterWindowMessageW(L"TaskbarCreated");
+  if (message == taskbar_created) {
+    tray_added_ = false;
+    AddTrayIcon();
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
