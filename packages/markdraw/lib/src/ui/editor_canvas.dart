@@ -3,6 +3,7 @@ library;
 import 'package:flutter/material.dart' hide Element, SelectionOverlay;
 
 import 'package:markdraw/markdraw.dart' hide TextAlign;
+import 'color_utils.dart';
 import 'excalidraw_look.dart';
 
 /// The main canvas area with pointer/gesture handling.
@@ -48,7 +49,8 @@ class _EditorCanvasState extends State<EditorCanvas> {
       marqueeRect = Rect.fromLTWH(b.left, b.top, b.size.width, b.size.height);
     }
 
-    return exFiltered(ColoredBox(
+    return Stack(fit: StackFit.expand, children: [
+      exFiltered(ColoredBox(
       color: parseColor(controller.canvasBackgroundColor),
       child: MouseRegion(
         cursor: controller.cursorForTool,
@@ -131,17 +133,17 @@ class _EditorCanvasState extends State<EditorCanvas> {
               TextEditingOverlay(controller: controller),
             if (controller.editingFrameLabelId != null)
               _FrameLabelEditingOverlay(controller: controller),
-            // Compact property panel trigger
-            if (controller.isCompact && controller.selectedElements.isNotEmpty)
-              Positioned(
-                bottom: 72,
-                right: 12,
-                child: _CompactPropertyButton(controller: controller),
-              ),
           ],
         ),
       ),
-    ));
+    )),
+      if (controller.isCompact && controller.selectedElements.isNotEmpty)
+        Positioned(
+          bottom: 72,
+          right: 12,
+          child: _CompactPropertyButton(controller: controller),
+        ),
+    ]);
   }
 }
 
@@ -274,21 +276,29 @@ class _CompactPropertyButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(8),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.17), blurRadius: 1),
-          BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 3),
-        ],
-      ),
-      child: IconButton(
-        icon: const XIcon(Icons.tune, size: 22),
-        tooltip: 'Properties',
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-        onPressed: () => showCompactPropertyPanel(context, controller),
+    final els = controller.selectedElements;
+    final hex = els.isEmpty ? '#ffffff' : els.first.strokeColor;
+    final dot = parseColor(hex);
+    return GestureDetector(
+      onTap: () => showCompactPropertyPanel(context, controller),
+      child: Container(
+        height: 46,
+        padding: const EdgeInsets.only(left: 12, right: 16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF232325),
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .35), blurRadius: 16, offset: const Offset(0, 6))],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0x33FFFFFF), width: 1.5)),
+            child: ClipOval(child: exFiltered(ColoredBox(color: dot, child: const SizedBox.expand()))),
+          ),
+          const SizedBox(width: 10),
+          Text('Estilo', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: const Color(0xFFF5F5F7), fontFamily: Theme.of(Navigator.of(context, rootNavigator: true).context).textTheme.bodyMedium?.fontFamily)),
+        ]),
       ),
     );
   }
