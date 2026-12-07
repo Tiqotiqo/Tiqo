@@ -3,6 +3,14 @@ import 'dart:ui';
 
 bool get isWindowsDesktop => false;
 
+bool get isLinuxDesktop => false;
+
+bool get isDesktop => false;
+
+bool get hasNativeWindow => false;
+
+String get desktopName => '';
+
 String? desktopWallpaperPath() => null;
 
 Rect? clientRectOnScreen() => null;
