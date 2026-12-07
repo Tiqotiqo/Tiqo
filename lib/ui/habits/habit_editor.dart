@@ -2,13 +2,13 @@ part of 'habits_view.dart';
 
 const _templates = [
   ('Beber agua', 'drop', 0xFF3D8BFF, 8, 'vasos', false, 0),
-  ('Leer', 'book', 0xFF98A2B3, 20, 'min', false, 0),
+  ('Leer', 'book', 0xFFFF9F0A, 20, 'min', false, 0),
   ('Meditar', 'leaf', 0xFF30D158, 10, 'min', false, 0),
   ('Ejercicio', 'barbell', 0xFFFF5A4E, 1, '', false, 3),
-  ('Dormir 8 h', 'moon', 0xFF3D8BFF, 1, '', false, 0),
+  ('Dormir 8 h', 'moon', 0xFF5E5CE6, 1, '', false, 0),
   ('Estudiar', 'student', 0xFFFFCF33, 60, 'min', false, 0),
   ('Caminar', 'walk', 0xFF2ED3C6, 30, 'min', false, 0),
-  ('Diario', 'pen', 0xFF98A2B3, 1, '', false, 0),
+  ('Diario', 'pen', 0xFFBF5AF2, 1, '', false, 0),
   ('Sin azúcar', 'apple', 0xFFFF5E8E, 1, '', true, 0),
   ('Menos móvil', 'phoneOff', 0xFFFF9F0A, 1, '', true, 0),
   ('Dejar de fumar', 'fire', 0xFFFF5A4E, 1, 'cigarros', true, 0),
@@ -76,7 +76,7 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             builder: (hv) => Row(mainAxisSize: MainAxisSize.min, children: [
               if (icon != null) ...[Icon(icon, size: 14, color: on ? c : C.faint), const SizedBox(width: 6)],
-              Text(t, style: TextStyle(color: on ? C.text : (hv ? C.text : C.muted), fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+              Text(t, style: TextStyle(color: on ? C.text : (hv ? C.text : C.muted), fontSize: Fs.sm, fontWeight: FontWeight.w400)),
             ]),
           );
       final date = DateFormat('d MMM y', 'es');
@@ -216,7 +216,7 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         const Icon(Ic.bell, size: 13, color: C.faint),
                         const SizedBox(width: 6),
-                        Text(hm(m), style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+                        Text(hm(m), style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
                         IconBtn(Ic.x, size: 24, iconSize: 12, tip: 'Quitar', onTap: () => set(() => reminders.remove(m))),
                       ]),
                     ),
