@@ -19,10 +19,10 @@ class EmptyArt extends StatefulWidget {
 
 class _Dot {
   _Dot(this.home, this.v, this.r);
-  final Offset home; // sitio de reposo
-  final double v; // 1 junto al icono, 0 en el borde (opacidad y tamaño)
+  final Offset home;
+  final double v;
   final double r;
-  Offset off = Offset.zero; // desplazamiento actual
+  Offset off = Offset.zero;
 }
 
 class _EmptyArtState extends State<EmptyArt> with SingleTickerProviderStateMixin {
@@ -182,9 +182,9 @@ class EmptyHero extends StatelessWidget {
             EmptyArt(icon: icon, size: big ? 340 : 220),
             Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: big ? Fs.x2 : Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.4)),
             const SizedBox(height: Sp.lg),
-            Wrap(alignment: WrapAlignment.center, spacing: Sp.sm, runSpacing: Sp.sm, children: [
-              Btn(action, icon: actionIcon, primary: true, onTap: onAction),
-              if (secondary != null) Btn(secondary!, onTap: onSecondary),
+            Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: Sp.sm, runSpacing: Sp.sm, children: [
+              SizedBox(height: 34, child: Btn(action, icon: actionIcon, primary: true, onTap: onAction)),
+              if (secondary != null) SizedBox(height: 34, child: Btn(secondary!, icon: Ic.upload, onTap: onSecondary)),
             ]),
           ]),
         ),
