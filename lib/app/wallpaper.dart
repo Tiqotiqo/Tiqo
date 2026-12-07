@@ -22,8 +22,6 @@ class BackdropKind {
 
 const skies = [
   BackdropKind('launch', 'Despegue', 0),
-  BackdropKind('cosmos', 'Cosmos', 1),
-  BackdropKind('pastel', 'Pastel', 2),
 ];
 
 const textureNames = ['ASCII', 'Puntos', 'Bloques', 'Malla', 'Ninguna'];
@@ -56,6 +54,7 @@ class Wallpaper extends ChangeNotifier {
     if (darkOnly) return 'solid';
     final k = _s.setting<String>('backdrop', '');
     if (k.isEmpty) return 'solid';
+    if (k == 'cosmos' || k == 'pastel') return 'launch';
     if ((k == 'desktop' || k == 'mica' || k == 'acrylic') && !systemGlassSupported) return 'launch';
     return k;
   }
@@ -69,13 +68,15 @@ class Wallpaper extends ChangeNotifier {
   double get dot => _s.setting('bdDot', .9);
   double get mix => _s.setting('bdMix', 1.0);
   double get backDim => (_s.setting('bdBackDim', .12) + max(0.0, lum - .45) * .55).clamp(0.0, .9);
-  double get panelDim => (_s.setting('bdPanelDim', .42) + max(0.0, lum - .4) * .75).clamp(0.0, .92);
+  double get panelDim => (_s.setting('bdPanelDim', .42) + max(0.0, lum - .35) * 1.1).clamp(0.0, .92);
   double get rawBackDim => _s.setting('bdBackDim', .12);
   double get rawPanelDim => _s.setting('bdPanelDim', .42);
   double get blur => _s.setting('bdBlur', desktop ? 16.0 : 0.0);
-  bool get rootTexture => _s.setting('bdRootTexture', false);
+  bool get rootTexture => _s.setting('bdRootTexture', true);
   bool get useAutoAccent => _s.setting('accentAuto', false);
   bool get hideTitle => _s.setting('hideTitle', true);
+
+  bool get ownTitleBar => isLinuxDesktop || (isWindowsDesktop && hideTitle);
 
   Future<void> init() async {
     if (systemGlassSupported) {
@@ -366,7 +367,7 @@ class RenderBackdrop extends RenderBox {
     final local = localToGlobal(Offset.zero);
     final o = local + w.origin.value;
     final scr = w.desktop && w.screen != Size.zero ? w.screen : windowLogicalSize();
-    final tex = _textured ? w.texture : (w.rootTexture ? w.texture : 4);
+    final tex = _textured ? w.texture : (w.rootTexture && _extraDim >= 0 ? w.texture : 4);
     final dim = _extraDim < 0 ? (w.rawBackDim * .6 + max(0.0, w.lum - .55) * .3).clamp(0.0, .9) : (w.backDim + _extraDim).clamp(0.0, .95);
     if (prog == null) {
       canvas.save();
