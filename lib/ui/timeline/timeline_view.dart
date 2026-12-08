@@ -13,6 +13,7 @@ import '../../data/models.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../tasks/task_detail.dart';
+import '../../app/lang.dart';
 
 class TimelineView extends StatefulWidget {
   const TimelineView({super.key, required this.tasks, this.sections = const [], this.listId});
@@ -29,7 +30,7 @@ class TimelineView extends StatefulWidget {
 const _rowH = 32.0;
 const _headH = 52.0;
 const _barH = 22.0;
-const _labels = {'move': 'Mover en el cronograma', 'start': 'Cambiar inicio', 'end': 'Cambiar fin', 'link': 'Unir tareas'};
+final _labels = {'move': tr('Move in the timeline', 'Mover en el cronograma'), 'start': tr('Change start', 'Cambiar inicio'), 'end': tr('Change end', 'Cambiar fin'), 'link': tr('Link tasks', 'Unir tareas')};
 
 const _zooms = {'day': 40.0, 'week': 16.0, 'month': 5.0};
 
@@ -216,7 +217,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
     _made++;
     final (s, e) = (dateOnly(t.begin!), dateOnly(t.due!));
     final days = _days(s, e) + 1;
-    _say(t.milestone || days == 1 ? '«${t.title}»: ${_d(e)}' : '«${t.title}»: ${_d(s)} → ${_d(e)} · $days días');
+    _say(t.milestone || days == 1 ? '«${t.title}»: ${_d(e)}' : tr('"${t.title}": ${_d(s)} → ${_d(e)} · $days days', '«${t.title}»: ${_d(s)} → ${_d(e)} · $days días'));
   }
 
   void _endDrag(Task t) {
@@ -227,7 +228,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
   }
 
   Future<void> _create(DateTime start, DateTime end) async {
-    final title = await askText(context, 'Nueva tarea', hint: 'Nombre de la tarea', ok: 'Crear');
+    final title = await askText(context, tr('New task', 'Nueva tarea'), hint: tr('Task name', 'Nombre de la tarea'), ok: tr('Create', 'Crear'));
     if (title == null || !mounted) return;
     final now = DateTime.now();
     AppState.instance.addTask(Task(
@@ -240,7 +241,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
       createdAt: now,
       updatedAt: now,
     ));
-    _say(dateOnly(start) == dateOnly(end) ? '«$title» creada el ${_d(end)}' : '«$title» creada: ${_d(start)} → ${_d(end)}');
+    _say(dateOnly(start) == dateOnly(end) ? tr('"$title" created on ${_d(end)}', '«$title» creada el ${_d(end)}') : tr('"$title" created: ${_d(start)} → ${_d(end)}', '«$title» creada: ${_d(start)} → ${_d(end)}'));
   }
 
   void _say(String m, {bool bad = false}) => setState(() {
@@ -266,17 +267,17 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
       n++;
     }
     _made = 0;
-    if (n > 0) _say(n == 1 ? 'Cronograma como estaba (1 cambio deshecho)' : 'Cronograma como estaba ($n cambios deshechos)');
+    if (n > 0) _say(n == 1 ? tr('Timeline restored (1 change undone)', 'Cronograma como estaba (1 cambio deshecho)') : tr('Timeline restored ($n changes undone)', 'Cronograma como estaba ($n cambios deshechos)'));
   }
 
   void _link(Task from, Task to) {
     if (from.id == to.id || to.dependsOn.contains(from.id) || _reaches(from, to.id)) {
-      _say('No se pueden unir: se formaría un círculo', bad: true);
+      _say(tr('Can\'t link them: it would make a loop', 'No se pueden unir: se formaría un círculo'), bad: true);
       return;
     }
     AppState.instance.update(to, (t) => t.dependsOn.add(from.id), label: _labels['link']!);
     _made++;
-    _say('«${to.title}» depende ahora de «${from.title}»');
+    _say(tr('"${to.title}" now depends on "${from.title}"', '«${to.title}» depende ahora de «${from.title}»'));
   }
 
   bool _reaches(Task from, String id, [Set<String>? seen]) {
@@ -293,10 +294,10 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
   Future<void> _menu(BuildContext context, Task t, Offset at) async {
     final s = AppState.instance;
     final v = await menuAt<String>(context, at, [
-      const MenuOpt('open', 'Abrir', icon: Ic.squarePen),
-      MenuOpt('done', t.isDone ? 'Reabrir' : 'Completar', icon: Ic.circleCheck),
-      MenuOpt('milestone', t.milestone ? 'Quitar hito' : 'Convertir en hito', icon: Ic.flag, divider: true),
-      if (t.dependsOn.isNotEmpty) MenuOpt('unlink', t.dependsOn.length == 1 ? 'Quitar la dependencia' : 'Quitar ${t.dependsOn.length} dependencias', icon: Ic.link),
+      MenuOpt('open', tr('Open', 'Abrir'), icon: Ic.squarePen),
+      MenuOpt('done', t.isDone ? tr('Reopen', 'Reabrir') : tr('Complete', 'Completar'), icon: Ic.circleCheck),
+      MenuOpt('milestone', t.milestone ? tr('Remove milestone', 'Quitar hito') : tr('Turn into milestone', 'Convertir en hito'), icon: Ic.flag, divider: true),
+      if (t.dependsOn.isNotEmpty) MenuOpt('unlink', t.dependsOn.length == 1 ? tr('Remove the dependency', 'Quitar la dependencia') : tr('Remove ${t.dependsOn.length} dependencies', 'Quitar ${t.dependsOn.length} dependencias'), icon: Ic.link),
     ]);
     if (!context.mounted || v == null) return;
     switch (v) {
@@ -308,9 +309,9 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
         s.update(t, (t) {
           t.milestone = !t.milestone;
           if (t.milestone) t.start = null;
-        }, label: t.milestone ? 'Quitar hito' : 'Convertir en hito');
+        }, label: t.milestone ? tr('Remove milestone', 'Quitar hito') : tr('Turn into milestone', 'Convertir en hito'));
       case 'unlink':
-        s.update(t, (t) => t.dependsOn.clear(), label: 'Quitar dependencias');
+        s.update(t, (t) => t.dependsOn.clear(), label: tr('Remove dependencies', 'Quitar dependencias'));
     }
   }
 
@@ -340,13 +341,13 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
       String key;
       if (group == 'section') {
         key = secIds.contains(t.sectionId) ? t.sectionId! : '_none';
-        names[key] = key == '_none' ? 'Sin sección' : widget.sections.firstWhere((x) => x.id == key).name;
+        names[key] = key == '_none' ? tr('No section', 'Sin sección') : widget.sections.firstWhere((x) => x.id == key).name;
         final i = widget.sections.indexWhere((x) => x.id == key);
         colors[key] = i < 0 ? _soft(s.colorOf(t)) : _phase(i);
       } else if (group == 'list') {
         final l = s.listOf(t);
         key = l?.id ?? '_inbox';
-        names[key] = l?.name ?? 'Bandeja';
+        names[key] = l?.name ?? tr('Inbox', 'Bandeja');
         colors[key] = _soft(s.colorOf(t));
       } else {
         key = '_all';
@@ -377,7 +378,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
       }
     }
     if (undated.isNotEmpty) {
-      rows.add(_Row.group('_undated', 'Sin fecha', C.faint, undated.length));
+      rows.add(_Row.group('_undated', tr('No date', 'Sin fecha'), C.faint, undated.length));
       if (!_collapsed.contains('_undated')) {
         for (final t in undated..sort((a, b) => a.order.compareTo(b.order))) {
           rows.add(_Row.task(t, '_undated', s.colorOf(t)));
@@ -440,31 +441,31 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
     if (rows.isEmpty) {
       return Column(children: [
         _toolbar(context, 0, 0, group, canSection),
-        const Expanded(child: EmptyState(icon: Ic.timeline, title: 'Nada que mostrar', subtitle: 'Las tareas con fecha aparecen aquí como barras')),
+        Expanded(child: EmptyState(icon: Ic.timeline, title: tr('Nothing to show', 'Nada que mostrar'), subtitle: tr('Tasks with a date show up here as bars', 'Las tareas con fecha aparecen aquí como barras'))),
       ]);
     }
 
     String hint;
     var hintBad = false;
     if (live != null) {
-      hint = '«${live.$2.title}» empieza antes de que acabe «${live.$1.title}»';
+      hint = tr('"${live.$2.title}" starts before "${live.$1.title}" ends', '«${live.$2.title}» empieza antes de que acabe «${live.$1.title}»');
       hintBad = true;
     } else if (_dragId != null) {
       final t = byId[_dragId]!;
       final (a, b) = _span(t);
       final n = _days(a, b) + 1;
-      hint = t.milestone || n == 1 ? '«${t.title}»: ${_d(b)}' : '«${t.title}»: ${_d(a)} → ${_d(b)} · $n días';
+      hint = t.milestone || n == 1 ? '«${t.title}»: ${_d(b)}' : tr('"${t.title}": ${_d(a)} → ${_d(b)} · $n days', '«${t.title}»: ${_d(a)} → ${_d(b)} · $n días');
     } else if (_linkFrom != null) {
-      hint = 'Suelta sobre otra tarea para que dependa de «${byId[_linkFrom]?.title ?? ''}»';
+      hint = tr('Drop on another task to make it depend on "${byId[_linkFrom]?.title ?? ''}"', 'Suelta sobre otra tarea para que dependa de «${byId[_linkFrom]?.title ?? ''}»');
     } else if (_message != null) {
       hint = _message!;
       hintBad = _messageBad;
     } else if (conflicts.isNotEmpty) {
       final (p, t) = conflicts.first;
-      hint = conflicts.length == 1 ? '«${t.title}» empieza antes de que acabe «${p.title}»' : '${conflicts.length} tareas empiezan antes de que acabe la anterior';
+      hint = conflicts.length == 1 ? tr('"${t.title}" starts before "${p.title}" ends', '«${t.title}» empieza antes de que acabe «${p.title}»') : tr('${conflicts.length} tasks start before the previous one ends', '${conflicts.length} tareas empiezan antes de que acabe la anterior');
       hintBad = true;
     } else {
-      hint = 'Arrastra una barra para moverla, sus bordes para cambiar las fechas o su punto final para unirla a otra';
+      hint = tr('Drag a bar to move it, its edges to change the dates, or its end dot to link it to another', 'Arrastra una barra para moverla, sus bordes para cambiar las fechas o su punto final para unirla a otra');
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -515,11 +516,11 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                     ? _leftRow(context, rows[i], i, bad, today)
                     : i == rows.length
                         ? _newRow(context, today)
-                        : const Padding(
+                        : Padding(
                             padding: EdgeInsets.only(left: 28, right: Sp.md),
                             child: Align(
                               alignment: Alignment.centerLeft,
-                              child: Text('o arrastra en el hueco de la derecha', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.dim, fontSize: Fs.xs)),
+                              child: Text(tr('or drag in the space on the right', 'o arrastra en el hueco de la derecha'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.dim, fontSize: Fs.xs)),
                             ),
                           ),
               ),
@@ -613,7 +614,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SegTabs<String>(
             dense: true,
-            items: [if (canSection) ('section', 'Sección', null), ('list', 'Lista', null), ('none', 'Sin grupos', null)],
+            items: [if (canSection) ('section', tr('Section', 'Sección'), null), ('list', tr('List', 'Lista'), null), ('none', tr('No groups', 'Sin grupos'), null)],
             value: group,
             onChanged: (v) => AppState.instance.setSetting('timelineGroup', v),
           ),
@@ -622,13 +623,13 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
             Expanded(
               child: SegTabs<String>(
                 dense: true,
-                items: const [('day', 'Día', null), ('week', 'Semana', null), ('month', 'Mes', null)],
+                items: [('day', tr('Day', 'Día'), null), ('week', tr('Week', 'Semana'), null), ('month', tr('Month', 'Mes'), null)],
                 value: _zoomKey,
                 onChanged: _setZoom,
               ),
             ),
-            IconBtn(Ic.calendar, tip: 'Hoy', onTap: _goToday),
-            IconBtn(Ic.list, tip: 'Vista simple', onTap: () => AppState.instance.setSetting('timelineStyle', 'simple')),
+            IconBtn(Ic.calendar, tip: tr('Today', 'Hoy'), onTap: _goToday),
+            IconBtn(Ic.list, tip: tr('Simple view', 'Vista simple'), onTap: () => AppState.instance.setSetting('timelineStyle', 'simple')),
           ]),
         ]),
       );
@@ -638,7 +639,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
       child: Row(children: [
         SegTabs<String>(
           dense: true,
-          items: [if (canSection) ('section', 'Sección', null), ('list', 'Lista', null), ('none', 'Sin grupos', null)],
+          items: [if (canSection) ('section', tr('Section', 'Sección'), null), ('list', tr('List', 'Lista'), null), ('none', tr('No groups', 'Sin grupos'), null)],
           value: group,
           onChanged: (v) => AppState.instance.setSetting('timelineGroup', v),
         ),
@@ -646,19 +647,19 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
         Expanded(
           child: count == 0
               ? const SizedBox()
-              : Text('$pct % hecho',
+              : Text(tr('$pct% done', '$pct % hecho'),
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
         ),
         SegTabs<String>(
           dense: true,
-          items: const [('day', 'Día', null), ('week', 'Semana', null), ('month', 'Mes', null)],
+          items: [('day', tr('Day', 'Día'), null), ('week', tr('Week', 'Semana'), null), ('month', tr('Month', 'Mes'), null)],
           value: _zoomKey,
           onChanged: _setZoom,
         ),
         const SizedBox(width: Sp.sm),
-        Btn('Hoy', icon: Ic.calendar, dense: true, onTap: _goToday),
+        Btn(tr('Today', 'Hoy'), icon: Ic.calendar, dense: true, onTap: _goToday),
         const SizedBox(width: Sp.xs),
-        IconBtn(Ic.list, tip: 'Vista simple (la de siempre)', size: 30, iconSize: 16, onTap: () => AppState.instance.setSetting('timelineStyle', 'simple')),
+        IconBtn(Ic.list, tip: tr('Simple view (the classic one)', 'Vista simple (la de siempre)'), size: 30, iconSize: 16, onTap: () => AppState.instance.setSetting('timelineStyle', 'simple')),
       ]),
     );
   }
@@ -713,7 +714,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                 ),
                 if (bad.contains(t.id)) ...[
                   const SizedBox(width: 6),
-                  const Tooltip(message: 'Empieza antes de que acabe una tarea de la que depende', child: Icon(Ic.triangleAlert, size: 13, color: _clash)),
+                  Tooltip(message: tr('Starts before a task it depends on ends', 'Empieza antes de que acabe una tarea de la que depende'), child: Icon(Ic.triangleAlert, size: 13, color: _clash)),
                 ],
               ]),
             ),
@@ -747,7 +748,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
               padding: const EdgeInsets.symmetric(horizontal: 8),
               decoration: BoxDecoration(color: C.primary, borderRadius: BorderRadius.circular(R.xs), boxShadow: kDepth),
               alignment: Alignment.center,
-              child: Text(n == 1 ? _d(e) : '${_d(s)} → ${_d(e)} · $n días',
+              child: Text(n == 1 ? _d(e) : tr('${_d(s)} → ${_d(e)} · $n days', '${_d(s)} → ${_d(e)} · $n días'),
                   style: const TextStyle(fontSize: Fs.xxs, color: C.onPrimary, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
             ),
           ),
@@ -765,7 +766,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
           child: Row(children: [
             Icon(Ic.plus, size: 14, color: h ? C.text : C.faint),
             const SizedBox(width: Sp.sm + 2),
-            Text('Nueva tarea', style: TextStyle(color: h ? C.text : C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
+            Text(tr('New task', 'Nueva tarea'), style: TextStyle(color: h ? C.text : C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
           ]),
         ),
       );
@@ -818,8 +819,8 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
           behavior: HitTestBehavior.opaque,
           onTapUp: (d) {
             final at = _plus(first, (d.localPosition.dx / _dw).floor());
-            AppState.instance.update(t, (t) => t.due = at, label: 'Programar');
-            _say('«${t.title}» programada el ${_d(at)}');
+            AppState.instance.update(t, (t) => t.due = at, label: tr('Schedule', 'Programar'));
+            _say(tr('"${t.title}" scheduled on ${_d(at)}', '«${t.title}» programada el ${_d(at)}'));
           },
           child: Stack(children: [
             if (hot)
@@ -952,7 +953,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                   decoration: BoxDecoration(color: C.primary, borderRadius: BorderRadius.circular(R.xs), boxShadow: kDepth),
                   alignment: Alignment.center,
                   child: Text(
-                    t.milestone || days == 1 ? _d(e) : '${_d(s)} → ${_d(e)} · $days días',
+                    t.milestone || days == 1 ? _d(e) : tr('${_d(s)} → ${_d(e)} · $days days', '${_d(s)} → ${_d(e)} · $days días'),
                     style: const TextStyle(fontSize: Fs.xxs, color: C.onPrimary, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
                   ),
                 ),
@@ -1058,11 +1059,11 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
           ),
         ),
         if (MediaQuery.sizeOf(context).width < 600) ...[
-          IconBtn(Ic.undo2, tip: 'Deshacer', onTap: _canUndo ? _undo : null),
-          IconBtn(Ic.rotateCcw, tip: 'Restablecer', onTap: _canUndo ? _reset : null),
+          IconBtn(Ic.undo2, tip: tr('Undo', 'Deshacer'), onTap: _canUndo ? _undo : null),
+          IconBtn(Ic.rotateCcw, tip: tr('Reset', 'Restablecer'), onTap: _canUndo ? _reset : null),
         ] else ...[
-          Btn('Deshacer', icon: Ic.undo2, dense: true, ghost: true, onTap: _canUndo ? _undo : null),
-          Btn('Restablecer', icon: Ic.rotateCcw, dense: true, ghost: true, onTap: _canUndo ? _reset : null),
+          Btn(tr('Undo', 'Deshacer'), icon: Ic.undo2, dense: true, ghost: true, onTap: _canUndo ? _undo : null),
+          Btn(tr('Reset', 'Restablecer'), icon: Ic.rotateCcw, dense: true, ghost: true, onTap: _canUndo ? _reset : null),
         ],
       ]),
     );
@@ -1213,7 +1214,7 @@ class _HeadPainter extends CustomPainter {
     }
     final tx = _days(first, today) * dw + dw / 2;
     final tp = TextPainter(
-      text: const TextSpan(text: 'Hoy', style: TextStyle(color: C.onPrimary, fontSize: Fs.xxs, fontWeight: FontWeight.w700)),
+      text: TextSpan(text: tr('Today', 'Hoy'), style: TextStyle(color: C.onPrimary, fontSize: Fs.xxs, fontWeight: FontWeight.w700)),
       textDirection: TextDirection.ltr,
     )..layout();
     final pill = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(tx, 37), width: tp.width + 14, height: 18), const Radius.circular(6));

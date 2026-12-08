@@ -22,6 +22,7 @@ import 'focus_tasks.dart';
 import '../../app/icons.dart';
 import '../pickers.dart';
 import '../mascot.dart';
+import '../../app/lang.dart';
 
 enum FocusPhase { work, shortBreak, longBreak }
 
@@ -349,11 +350,11 @@ Color phaseColor(FocusController f, Tq tq) => switch (f.phase) {
     };
 
 String phaseLabel(FocusController f) => f.stopwatch
-    ? 'Cronómetro'
+    ? tr('Stopwatch', 'Cronómetro')
     : switch (f.phase) {
-        FocusPhase.work => 'Concentración · ${f.cycle % f.longEvery + 1} de ${f.longEvery}',
-        FocusPhase.shortBreak => 'Descanso',
-        FocusPhase.longBreak => 'Descanso largo',
+        FocusPhase.work => tr('Focus · ${f.cycle % f.longEvery + 1} of ${f.longEvery}', 'Concentración · ${f.cycle % f.longEvery + 1} de ${f.longEvery}'),
+        FocusPhase.shortBreak => tr('Break', 'Descanso'),
+        FocusPhase.longBreak => tr('Long break', 'Descanso largo'),
       };
 
 class FocusView extends StatelessWidget {
@@ -388,7 +389,7 @@ class FocusView extends StatelessWidget {
             child: Opacity(
             opacity: f.running ? .5 : 1,
             child: PillTabs<bool>(
-              items: const [PillTab(false, 'Pomodoro', Ic.timer, color: C.red), PillTab(true, 'Cronómetro', Ic.clock, color: C.teal)],
+              items: [PillTab(false, 'Pomodoro', Ic.timer, color: C.red), PillTab(true, tr('Stopwatch', 'Cronómetro'), Ic.clock, color: C.teal)],
               value: f.stopwatch,
               onChanged: (v) {
                 if (!f.running) f.setMode(v);
@@ -401,14 +402,14 @@ class FocusView extends StatelessWidget {
         if (c.maxWidth < 600)
           MRound(
             Ic.slidersHorizontal,
-            tip: 'Opciones',
+            tip: tr('Options', 'Opciones'),
             fill: focusBg(s).isEmpty ? null : const Color(0x73000000),
             color: focusBg(s).isEmpty ? null : Colors.white,
             onTap: () async {
-              final v = await showMActions<String>(context, const [
-                MAction('look', 'Estilo y fondo', icon: Ic.palette),
-                MAction('settings', 'Ajustes y registro', icon: Ic.slidersHorizontal),
-                MAction('zen', 'Modo Zen', icon: Ic.maximize2, group: 1),
+              final v = await showMActions<String>(context, [
+                MAction('look', tr('Style and background', 'Estilo y fondo'), icon: Ic.palette),
+                MAction('settings', tr('Settings and log', 'Ajustes y registro'), icon: Ic.slidersHorizontal),
+                MAction('zen', tr('Zen mode', 'Modo Zen'), icon: Ic.maximize2, group: 1),
               ]);
               if (!context.mounted) return;
               if (v == 'look') editFocusLook(context);
@@ -422,14 +423,14 @@ class FocusView extends StatelessWidget {
           padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(color: focusBg(s).isEmpty ? Colors.transparent : const Color(0x73000000), borderRadius: BorderRadius.circular(999)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconBtn(Ic.palette, tip: 'Estilo y fondo', color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => editFocusLook(context)),
+            IconBtn(Ic.palette, tip: tr('Style and background', 'Estilo y fondo'), color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => editFocusLook(context)),
             const SizedBox(width: Sp.xs),
-            IconBtn(Ic.slidersHorizontal, tip: 'Ajustes y registro', color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => _settingsSheet(context)),
+            IconBtn(Ic.slidersHorizontal, tip: tr('Settings and log', 'Ajustes y registro'), color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => _settingsSheet(context)),
             const SizedBox(width: Sp.xs),
-            IconBtn(Ic.maximize2, tip: 'Modo Zen', color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => openZen(context)),
+            IconBtn(Ic.maximize2, tip: tr('Zen mode', 'Modo Zen'), color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => openZen(context)),
             if (c.maxWidth >= 760) ...[
               const SizedBox(width: Sp.xs),
-              IconBtn(Ic.listChecks, tip: focusTasksOpen(s) ? 'Ocultar tareas' : 'Ver tus tareas', on: focusTasksOpen(s), color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => s.setSetting('focusTasksPanel', !focusTasksOpen(s))),
+              IconBtn(Ic.listChecks, tip: focusTasksOpen(s) ? tr('Hide tasks', 'Ocultar tareas') : tr('Show your tasks', 'Ver tus tareas'), on: focusTasksOpen(s), color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => s.setSetting('focusTasksPanel', !focusTasksOpen(s))),
             ],
           ]),
         ),
@@ -480,11 +481,11 @@ class FocusView extends StatelessWidget {
               ),
               const SizedBox(height: Sp.x2),
               Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
-                _RoundGlass(icon: Ic.rotateCcw, tip: 'Terminar', visible: started && !(f.strict && f.running), onTap: f.stop),
+                _RoundGlass(icon: Ic.rotateCcw, tip: tr('Finish', 'Terminar'), visible: started && !(f.strict && f.running), onTap: f.stop),
                 const SizedBox(width: Sp.xl),
                 _PlayButton(f: f, color: color),
                 const SizedBox(width: Sp.xl),
-                _RoundGlass(icon: Ic.skipForward, tip: 'Saltar', visible: !f.stopwatch && !(f.strict && f.running), onTap: f.skip),
+                _RoundGlass(icon: Ic.skipForward, tip: tr('Skip', 'Saltar'), visible: !f.stopwatch && !(f.strict && f.running), onTap: f.skip),
               ]),
               const SizedBox(height: Sp.x2),
               Pressable(
@@ -503,7 +504,7 @@ class FocusView extends StatelessWidget {
                     const SizedBox(width: 8),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 280),
-                      child: Text(task?.title ?? 'Vincular tarea',
+                      child: Text(task?.title ?? tr('Link task', 'Vincular tarea'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: task != null ? C.text : C.muted)),
@@ -521,7 +522,7 @@ class FocusView extends StatelessWidget {
                     const SizedBox(width: 6),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 260),
-                      child: Text(habit?.name ?? 'Contar para un hábito',
+                      child: Text(habit?.name ?? tr('Count toward a habit', 'Contar para un hábito'),
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: habit != null ? C.text2 : C.faint)),
                     ),
                   ]),
@@ -529,7 +530,7 @@ class FocusView extends StatelessWidget {
               ),
               if (askNote) ...[
                 const SizedBox(height: 10),
-                Btn('Sesión de ${last.minutes} min guardada · Añadir nota', icon: Ic.pencilLine, ghost: true, dense: true, onTap: () => _noteLast(context)),
+                Btn(tr('${last.minutes} min session saved · Add note', 'Sesión de ${last.minutes} min guardada · Añadir nota'), icon: Ic.pencilLine, ghost: true, dense: true, onTap: () => _noteLast(context)),
               ],
               const SizedBox(height: Sp.xl),
               Hover(
@@ -655,7 +656,7 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
                   const SizedBox(width: Sp.md),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(x.taskId != null ? (s.tasks[x.taskId]?.title ?? 'Tarea borrada') : (x.habitId != null ? (s.habits[x.habitId]?.name ?? 'Hábito') : 'Sin tarea'),
+                      Text(x.taskId != null ? (s.tasks[x.taskId]?.title ?? tr('Task deleted', 'Tarea borrada')) : (x.habitId != null ? (s.habits[x.habitId]?.name ?? tr('Habit', 'Hábito')) : tr('No task', 'Sin tarea')),
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text)),
                       const SizedBox(height: 2),
                       Text('${DateFormat('EEE d, HH:mm', 'es').format(x.start)}${x.note.isEmpty ? '' : ' · ${x.note}'}',
@@ -665,9 +666,9 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
                   Text('${x.minutes} min', style: const TextStyle(fontSize: Fs.sm, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
                   Opacity(
                     opacity: h || _touch(ctx) ? 1 : 0,
-                    child: IconBtn(Ic.x, size: _touch(ctx) ? 40 : 28, iconSize: 14, tip: 'Borrar sesión', onTap: () {
+                    child: IconBtn(Ic.x, size: _touch(ctx) ? 40 : 28, iconSize: 14, tip: tr('Delete session', 'Borrar sesión'), onTap: () {
                       s.deleteSession(x);
-                      toast(ctx, 'Sesión borrada', undo: true);
+                      toast(ctx, tr('Session deleted', 'Sesión borrada'), undo: true);
                     }),
                   ),
                 ]),
@@ -677,25 +678,25 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
             Container(
               padding: const EdgeInsets.symmetric(vertical: Sp.xl, horizontal: Sp.lg),
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
-              child: const Column(children: [
+              child: Column(children: [
                 Icon(Ic.hourglass, size: 20, color: C.faint),
                 SizedBox(height: Sp.sm),
-                Text('Aún sin sesiones', style: TextStyle(color: C.text2, fontSize: Fs.md, fontWeight: FontWeight.w400)),
+                Text(tr('No sessions yet', 'Aún sin sesiones'), style: TextStyle(color: C.text2, fontSize: Fs.md, fontWeight: FontWeight.w400)),
                 SizedBox(height: 2),
-                Text('Empieza un Pomodoro y aparecerá aquí.', textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
+                Text(tr('Start a Pomodoro and it\'ll show up here.', 'Empieza un Pomodoro y aparecerá aquí.'), textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
               ]),
             ),
         ]);
         final left = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          title('Ajustes', 'Duraciones y cómo se comporta el temporizador.'),
+          title(tr('Settings', 'Ajustes'), tr('Durations and how the timer behaves.', 'Duraciones y cómo se comporta el temporizador.')),
           _Settings(f: FocusController.instance),
         ]);
         final right = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          title('Últimos 7 días', '${weekTotal ~/ 60}h ${(weekTotal % 60).toString().padLeft(2, '0')}m en total'),
+          title(tr('Last 7 days', 'Últimos 7 días'), tr('${weekTotal ~/ 60}h ${(weekTotal % 60).toString().padLeft(2, '0')}m in total', '${weekTotal ~/ 60}h ${(weekTotal % 60).toString().padLeft(2, '0')}m en total')),
           chart,
           const SizedBox(height: Sp.xl),
-          title('Registro', '${list.length} ${list.length == 1 ? 'sesión' : 'sesiones'} esta semana',
-              trailing: Btn('Añadir sesión', icon: Ic.plus, ghost: true, dense: true, onTap: () => _editSession(ctx, null))),
+          title(tr('Log', 'Registro'), tr('${list.length} ${list.length == 1 ? 'session' : 'sessions'} this week', '${list.length} ${list.length == 1 ? 'sesión' : 'sesiones'} esta semana'),
+              trailing: Btn(tr('Add session', 'Añadir sesión'), icon: Ic.plus, ghost: true, dense: true, onTap: () => _editSession(ctx, null))),
           log,
         ]);
         return ConstrainedBox(
@@ -717,8 +718,8 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
 
   Future<void> _pickHabit(BuildContext context) async {
     final s = AppState.instance;
-    final r = await _pickFrom(context, 'Al acabar, suma a…', [
-      ('', 'Ningún hábito', null),
+    final r = await _pickFrom(context, tr('When done, count toward…', 'Al acabar, suma a…'), [
+      ('', tr('No habit', 'Ningún hábito'), null),
       for (final h in s.activeHabits) (h.id, h.name, h.colorValue),
     ]);
     if (r != null) FocusController.instance.setHabit(r.isEmpty ? null : r);
@@ -774,7 +775,7 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
   }
 
   Future<void> _noteLast(BuildContext context) async {
-    final r = await askText(context, '¿Qué has hecho?', hint: 'Una línea sobre esta sesión', ok: 'Guardar nota');
+    final r = await askText(context, tr('What did you do?', '¿Qué has hecho?'), hint: tr('One line about this session', 'Una línea sobre esta sesión'), ok: tr('Save note', 'Guardar nota'));
     if (r != null) FocusController.instance.noteLast(r);
   }
 
@@ -790,7 +791,7 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
         builder: (ctx, set) => Padding(
           padding: const EdgeInsets.all(Sp.xl),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(x == null ? 'Añadir sesión' : 'Editar sesión', style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+            Text(x == null ? tr('Add session', 'Añadir sesión') : tr('Edit session', 'Editar sesión'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
             const SizedBox(height: Sp.lg),
             Align(
               alignment: Alignment.centerLeft,
@@ -802,11 +803,11 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
               }),
             ),
             const SizedBox(height: Sp.sm),
-            Field(controller: minutes, hint: 'Minutos', icon: Ic.timer),
+            Field(controller: minutes, hint: tr('Minutes', 'Minutos'), icon: Ic.timer),
             const SizedBox(height: Sp.sm),
-            Field(controller: note, hint: 'Nota (opcional)', icon: Ic.pencilLine),
+            Field(controller: note, hint: tr('Note (optional)', 'Nota (opcional)'), icon: Ic.pencilLine),
             const SizedBox(height: Sp.xl),
-            dialogActions(ctx, ok: 'Guardar sesión', onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
+            dialogActions(ctx, ok: tr('Save session', 'Guardar sesión'), onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
           ]),
         ),
       ),
@@ -824,8 +825,8 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
   Future<void> _pickTask(BuildContext context) async {
     final s = AppState.instance;
     final tasks = s.tasksFor(const Sel.smart(SmartList.all)).where((t) => t.isOpen).toList();
-    final r = await _pickFrom(context, 'Vincular tarea', [
-      ('', 'Sin tarea', null),
+    final r = await _pickFrom(context, tr('Link task', 'Vincular tarea'), [
+      ('', tr('No task', 'Sin tarea'), null),
       for (final t in tasks) (t.id, t.title, s.colorOf(t)),
     ]);
     if (r != null) FocusController.instance.setTask(r.isEmpty ? null : r);
@@ -1014,7 +1015,7 @@ class _ZenState extends State<_Zen> {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 4),
-          child: Text(linked != null ? 'Ahora' : 'Para hoy', style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+          child: Text(linked != null ? tr('Now', 'Ahora') : tr('For today', 'Para hoy'), style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
         ),
         for (final t in list)
           Padding(
@@ -1102,7 +1103,7 @@ class _ZenState extends State<_Zen> {
                     child: IgnorePointer(
                       ignoring: !_ui,
                       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        _RoundGlass(icon: Ic.minimize2, tip: 'Salir', visible: true, onTap: () => Navigator.of(context).maybePop()),
+                        _RoundGlass(icon: Ic.minimize2, tip: tr('Exit', 'Salir'), visible: true, onTap: () => Navigator.of(context).maybePop()),
                         const SizedBox(width: Sp.xl),
                         Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
                           _PlayButton(f: f, color: color),
@@ -1113,7 +1114,7 @@ class _ZenState extends State<_Zen> {
                             ),
                         ]),
                         const SizedBox(width: Sp.xl),
-                        _RoundGlass(icon: Ic.skipForward, tip: 'Saltar', visible: !f.stopwatch && !(f.strict && f.running), onTap: f.skip),
+                        _RoundGlass(icon: Ic.skipForward, tip: tr('Skip', 'Saltar'), visible: !f.stopwatch && !(f.strict && f.running), onTap: f.skip),
                       ]),
                     ),
                   ),
@@ -1138,12 +1139,12 @@ class _Settings extends StatelessWidget {
           height: 40,
           child: Row(children: [
             Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.text))),
-            IconBtn(Ic.minus, size: _touch(context) ? 40 : 28, iconSize: 14, tip: 'Menos', onTap: value > minV && !f.running ? () => s.setSetting(key, value - step) : null),
+            IconBtn(Ic.minus, size: _touch(context) ? 40 : 28, iconSize: 14, tip: tr('Less', 'Menos'), onTap: value > minV && !f.running ? () => s.setSetting(key, value - step) : null),
             SizedBox(
               width: 62,
               child: Text(unit.isEmpty ? '$value' : '$value $unit', textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
             ),
-            IconBtn(Ic.plus, size: _touch(context) ? 40 : 28, iconSize: 14, tip: 'Más', onTap: value < maxV && !f.running ? () => s.setSetting(key, value + step) : null),
+            IconBtn(Ic.plus, size: _touch(context) ? 40 : 28, iconSize: 14, tip: tr('More', 'Más'), onTap: value < maxV && !f.running ? () => s.setSetting(key, value + step) : null),
           ]),
         );
     Widget toggle(String label, bool v, ValueChanged<bool> on) => SizedBox(
@@ -1158,22 +1159,22 @@ class _Settings extends StatelessWidget {
       decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
       child: Column(children: [
         if (f.running)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: Sp.sm, bottom: Sp.xs, right: Sp.sm),
             child: Row(children: [
               Icon(Ic.info, size: 15, color: C.faint),
               SizedBox(width: Sp.sm),
-              Expanded(child: Text('Para el temporizador para cambiar los tiempos.', style: TextStyle(fontSize: Fs.sm, color: C.faint))),
+              Expanded(child: Text(tr('Stop the timer to change the durations.', 'Para el temporizador para cambiar los tiempos.'), style: TextStyle(fontSize: Fs.sm, color: C.faint))),
             ]),
           ),
-        stepper('Concentración', 'pomoWork', f.workMin, 5, 180, 5),
-        stepper('Descanso corto', 'pomoShort', f.shortMin, 1, 30, 1),
-        stepper('Descanso largo', 'pomoLong', f.longMin, 5, 60, 5),
-        stepper('Pomodoros hasta el largo', 'pomoLongEvery', f.longEvery, 2, 8, 1, ''),
-        stepper('Objetivo diario', 'focusGoal', s.setting('focusGoal', 120), 15, 600, 15),
-        toggle('Sin pausas (modo estricto)', f.strict, (v) => s.setSetting('pomoStrict', v)),
-        toggle('Empezar lo siguiente solo', f.autoNext, (v) => s.setSetting('pomoAuto', v)),
-        toggle('Pantalla siempre encendida', f.keepAwake, (v) => s.setSetting('pomoAwake', v)),
+        stepper(tr('Focus', 'Concentración'), 'pomoWork', f.workMin, 5, 180, 5),
+        stepper(tr('Short break', 'Descanso corto'), 'pomoShort', f.shortMin, 1, 30, 1),
+        stepper(tr('Long break', 'Descanso largo'), 'pomoLong', f.longMin, 5, 60, 5),
+        stepper(tr('Pomodoros until the long break', 'Pomodoros hasta el largo'), 'pomoLongEvery', f.longEvery, 2, 8, 1, ''),
+        stepper(tr('Daily goal', 'Objetivo diario'), 'focusGoal', s.setting('focusGoal', 120), 15, 600, 15),
+        toggle(tr('No pausing (strict mode)', 'Sin pausas (modo estricto)'), f.strict, (v) => s.setSetting('pomoStrict', v)),
+        toggle(tr('Start the next one automatically', 'Empezar lo siguiente solo'), f.autoNext, (v) => s.setSetting('pomoAuto', v)),
+        toggle(tr('Keep screen on', 'Pantalla siempre encendida'), f.keepAwake, (v) => s.setSetting('pomoAwake', v)),
       ]),
     );
   }
@@ -1263,13 +1264,13 @@ class _FocusSettingsPage extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, pad.bottom + Sp.x2),
             children: [
               Row(children: [
-                MRound(Ic.chevronLeft, tip: 'Atrás', onTap: () => Navigator.of(context).maybePop()),
+                MRound(Ic.chevronLeft, tip: tr('Back', 'Atrás'), onTap: () => Navigator.of(context).maybePop()),
                 const SizedBox(width: Sp.md),
-                const Expanded(
+                Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                     Text('Pomodoro', maxLines: 1, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
                     SizedBox(height: 2),
-                    Text('Tiempos y registro', style: TextStyle(fontSize: Fs.sm, color: C.faint)),
+                    Text(tr('Durations and log', 'Tiempos y registro'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
                   ]),
                 ),
               ]),
@@ -1282,7 +1283,7 @@ class _FocusSettingsPage extends StatelessWidget {
                     Text('${weekTotal ~/ 60}h ${(weekTotal % 60).toString().padLeft(2, '0')}m',
                         style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -.8, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
                     const SizedBox(width: 8),
-                    const Padding(padding: EdgeInsets.only(bottom: 5), child: Text('en 7 días', style: TextStyle(fontSize: Fs.sm, color: C.faint))),
+                    Padding(padding: EdgeInsets.only(bottom: 5), child: Text(tr('in 7 days', 'en 7 días'), style: TextStyle(fontSize: Fs.sm, color: C.faint))),
                   ]),
                   const SizedBox(height: Sp.lg),
                   SizedBox(
@@ -1310,26 +1311,26 @@ class _FocusSettingsPage extends StatelessWidget {
                   ),
                 ]),
               ),
-              const MLabel('Tiempos'),
+              MLabel(tr('Durations', 'Tiempos')),
               if (f.running)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(4, 0, 4, Sp.sm),
-                  child: Text('Pausa el temporizador para cambiarlos.', style: TextStyle(fontSize: Fs.sm, color: C.faint)),
+                  child: Text(tr('Pause the timer to change them.', 'Pausa el temporizador para cambiarlos.'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
                 ),
               MGroup(children: [
-                step(Ic.timer, C.red, 'Concentración', 'pomoWork', f.workMin, 5, 180, 5),
-                step(Ic.coffee, C.green, 'Descanso corto', 'pomoShort', f.shortMin, 1, 30, 1),
-                step(Ic.moon, C.blue, 'Descanso largo', 'pomoLong', f.longMin, 5, 60, 5),
-                step(Ic.repeat, C.violet, 'Largo cada', 'pomoLongEvery', f.longEvery, 2, 8, 1, ''),
-                step(Ic.target, C.amber, 'Objetivo diario', 'focusGoal', goal, 15, 600, 15),
+                step(Ic.timer, C.red, tr('Focus', 'Concentración'), 'pomoWork', f.workMin, 5, 180, 5),
+                step(Ic.coffee, C.green, tr('Short break', 'Descanso corto'), 'pomoShort', f.shortMin, 1, 30, 1),
+                step(Ic.moon, C.blue, tr('Long break', 'Descanso largo'), 'pomoLong', f.longMin, 5, 60, 5),
+                step(Ic.repeat, C.violet, tr('Long every', 'Largo cada'), 'pomoLongEvery', f.longEvery, 2, 8, 1, ''),
+                step(Ic.target, C.amber, tr('Daily goal', 'Objetivo diario'), 'focusGoal', goal, 15, 600, 15),
               ]),
-              const MLabel('Comportamiento'),
+              MLabel(tr('Behavior', 'Comportamiento')),
               MGroup(children: [
-                sw(Ic.lock, C.red, 'Modo estricto', 'Sin pausar mientras te concentras', f.strict, (v) => s.setSetting('pomoStrict', v)),
-                sw(Ic.skipForward, C.teal, 'Seguir solo', 'Empieza lo siguiente sin tocar nada', f.autoNext, (v) => s.setSetting('pomoAuto', v)),
-                sw(Ic.sun, C.amber, 'Pantalla encendida', 'No se apaga mientras corre', f.keepAwake, (v) => s.setSetting('pomoAwake', v)),
+                sw(Ic.lock, C.red, tr('Strict mode', 'Modo estricto'), tr('No pausing while you focus', 'Sin pausar mientras te concentras'), f.strict, (v) => s.setSetting('pomoStrict', v)),
+                sw(Ic.skipForward, C.teal, tr('Auto-continue', 'Seguir solo'), tr('Starts the next one without touching anything', 'Empieza lo siguiente sin tocar nada'), f.autoNext, (v) => s.setSetting('pomoAuto', v)),
+                sw(Ic.sun, C.amber, tr('Screen on', 'Pantalla encendida'), tr('Doesn\'t turn off while running', 'No se apaga mientras corre'), f.keepAwake, (v) => s.setSetting('pomoAwake', v)),
               ]),
-              MLabel('Registro', count: list.length, trailing: MPress(
+              MLabel(tr('Log', 'Registro'), count: list.length, trailing: MPress(
                 onTap: () => onEdit(context, null),
                 haptic: true,
                 radius: 15,
@@ -1338,10 +1339,10 @@ class _FocusSettingsPage extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(15)),
-                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(Ic.plus, size: 14, color: C.text2),
                     SizedBox(width: 6),
-                    Text('Añadir', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2)),
+                    Text(tr('Add', 'Añadir'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2)),
                   ]),
                 ),
               )),
@@ -1349,12 +1350,12 @@ class _FocusSettingsPage extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: Sp.xl, horizontal: Sp.lg),
                   decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(M.radius)),
-                  child: const Column(children: [
+                  child: Column(children: [
                     Icon(Ic.hourglass, size: 22, color: C.faint),
                     SizedBox(height: Sp.sm),
-                    Text('Aún sin sesiones', style: TextStyle(color: C.text2, fontSize: Fs.base, fontWeight: FontWeight.w600)),
+                    Text(tr('No sessions yet', 'Aún sin sesiones'), style: TextStyle(color: C.text2, fontSize: Fs.base, fontWeight: FontWeight.w600)),
                     SizedBox(height: 2),
-                    Text('Empieza un Pomodoro y aparecerá aquí.', textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
+                    Text(tr('Start a Pomodoro and it\'ll show up here.', 'Empieza un Pomodoro y aparecerá aquí.'), textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
                   ]),
                 )
               else
@@ -1364,7 +1365,7 @@ class _FocusSettingsPage extends StatelessWidget {
                       onTap: () => onEdit(context, x),
                       onLongPress: () {
                         s.deleteSession(x);
-                        toast(context, 'Sesión borrada', undo: true);
+                        toast(context, tr('Session deleted', 'Sesión borrada'), undo: true);
                       },
                       scale: 1,
                       child: Padding(
@@ -1374,7 +1375,7 @@ class _FocusSettingsPage extends StatelessWidget {
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(x.taskId != null ? (s.tasks[x.taskId]?.title ?? 'Tarea borrada') : (x.habitId != null ? (s.habits[x.habitId]?.name ?? 'Hábito') : 'Sesión libre'),
+                              Text(x.taskId != null ? (s.tasks[x.taskId]?.title ?? tr('Task deleted', 'Tarea borrada')) : (x.habitId != null ? (s.habits[x.habitId]?.name ?? tr('Habit', 'Hábito')) : tr('Free session', 'Sesión libre')),
                                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
                               const SizedBox(height: 2),
                               Text('${DateFormat('EEE d, HH:mm', 'es').format(x.start)}${x.note.isEmpty ? '' : ' · ${x.note}'}',

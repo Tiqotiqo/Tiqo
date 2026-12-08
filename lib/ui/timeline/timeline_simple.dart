@@ -9,6 +9,7 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
 import '../tasks/task_detail.dart';
+import '../../app/lang.dart';
 
 class TimelineSimple extends StatefulWidget {
   const TimelineSimple({super.key, required this.tasks});
@@ -81,10 +82,10 @@ class _TimelineSimpleState extends State<TimelineSimple> {
           child: Row(children: [
             const SizedBox(width: 12),
             Expanded(child: Text('${rows.length} tareas', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: tq.muted, fontSize: Fs.xs))),
-            IconBtn(Ic.minus, tip: 'Alejar', size: 30, iconSize: 15, onTap: _dw > 16 ? () => setState(() => _dw = (_dw * .75).clamp(16, 120)) : null),
-            IconBtn(Ic.plus, tip: 'Acercar', size: 30, iconSize: 15, onTap: _dw < 120 ? () => setState(() => _dw = (_dw / .75).clamp(16, 120)) : null),
-            IconBtn(Ic.layers, tip: 'Vista detallada (fases, dependencias, conflictos)', size: 30, iconSize: 15, onTap: () => AppState.instance.setSetting('timelineStyle', 'full')),
-            IconBtn(Ic.calendar, tip: 'Hoy', size: 30, iconSize: 15, onTap: () {
+            IconBtn(Ic.minus, tip: tr('Zoom out', 'Alejar'), size: 30, iconSize: 15, onTap: _dw > 16 ? () => setState(() => _dw = (_dw * .75).clamp(16, 120)) : null),
+            IconBtn(Ic.plus, tip: tr('Zoom in', 'Acercar'), size: 30, iconSize: 15, onTap: _dw < 120 ? () => setState(() => _dw = (_dw / .75).clamp(16, 120)) : null),
+            IconBtn(Ic.layers, tip: tr('Detailed view (phases, dependencies, conflicts)', 'Vista detallada (fases, dependencias, conflictos)'), size: 30, iconSize: 15, onTap: () => AppState.instance.setSetting('timelineStyle', 'full')),
+            IconBtn(Ic.calendar, tip: tr('Today', 'Hoy'), size: 30, iconSize: 15, onTap: () {
               if (_h.hasClients) _h.animateTo((xOf(today) - 3 * _dw).clamp(0, _h.position.maxScrollExtent), duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
             }),
           ]),
@@ -104,7 +105,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
     );
 
     if (rows.isEmpty) {
-      return Column(children: [header, const Expanded(child: EmptyState(icon: Ic.timeline, title: 'Sin tareas', subtitle: 'Añade tareas con fecha para verlas aquí'))]);
+      return Column(children: [header, Expanded(child: EmptyState(icon: Ic.timeline, title: tr('No tasks', 'Sin tareas'), subtitle: tr('Add tasks with a date to see them here', 'Añade tareas con fecha para verlas aquí')))]);
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -174,9 +175,9 @@ class _TimelineSimpleState extends State<TimelineSimple> {
                             behavior: HitTestBehavior.opaque,
                             onTapUp: (d) {
                               final day = _plus(first, (d.localPosition.dx / _dw).floor());
-                              AppState.instance.update(rows[i], (t) => t.due = day, label: 'Programar');
+                              AppState.instance.update(rows[i], (t) => t.due = day, label: tr('Schedule', 'Programar'));
                             },
-                            child: Center(child: Text('Toca un día para programarla', style: const TextStyle(color: C.faint, fontSize: Fs.xs))),
+                            child: Center(child: Text(tr('Tap a day to schedule it', 'Toca un día para programarla'), style: const TextStyle(color: C.faint, fontSize: Fs.xs))),
                           ),
                         )
                       else
@@ -231,7 +232,7 @@ class _BarState extends State<_Bar> {
       if (startShift != 0 && dateOnly(start).isAfter(dateOnly(end))) start = end;
       t.due = end;
       t.start = dateOnly(start) == dateOnly(end) ? null : dateOnly(start);
-    }, label: 'Mover en la línea de tiempo');
+    }, label: tr('Move in the timeline', 'Mover en la línea de tiempo'));
   }
 
   @override

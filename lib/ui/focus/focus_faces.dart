@@ -16,16 +16,17 @@ import '../../data/vault.dart';
 import '../common.dart';
 import '../kit.dart';
 import 'dot_matrix.dart';
+import '../../app/lang.dart';
 
 String focusFace(AppState s) => s.setting<String>('focusFace', 'dots');
 
-const focusScenes = [
-  ('night_city', 'Ciudad'),
-  ('street_lamp', 'Farola'),
-  ('lantern_tree', 'Farolillos'),
-  ('frog_pond', 'Estanque'),
-  ('valley_river', 'Valle'),
-  ('forest_cabin', 'Cabaña'),
+final focusScenes = [
+  ('night_city', tr('City', 'Ciudad')),
+  ('street_lamp', tr('Streetlight', 'Farola')),
+  ('lantern_tree', tr('Lanterns', 'Farolillos')),
+  ('frog_pond', tr('Pond', 'Estanque')),
+  ('valley_river', tr('Valley', 'Valle')),
+  ('forest_cabin', tr('Cabin', 'Cabaña')),
 ];
 
 String focusBg(AppState s) => s.setting<String>('focusBgScene', '');
@@ -276,7 +277,7 @@ class PlainFace extends StatelessWidget {
       );
 }
 
-const focusFaces = [('dots', 'Puntos'), ('ring', 'Anillo'), ('cards', 'Tarjetas'), ('plain', 'Simple')];
+final focusFaces = [('dots', tr('Dots', 'Puntos')), ('ring', tr('Ring', 'Anillo')), ('cards', tr('Cards', 'Tarjetas')), ('plain', 'Simple')];
 
 Widget focusFacePreview(String face, Color color) => switch (face) {
       'ring' => RingFace(text: '24:59', progress: .35, color: color, running: false, limit: 200),
@@ -285,11 +286,11 @@ Widget focusFacePreview(String face, Color color) => switch (face) {
       _ => DotMatrixText(text: '24:59', on: C.text, off: C.text.withValues(alpha: .06)),
     };
 
-const focusDeskScenes = [
-  ('desk/cabin_rain', 'Cabaña'),
-  ('desk/fireplace_room', 'Chimenea'),
-  ('desk/girl_study', 'Estudio'),
-  ('desk/cat_fireplace', 'Gato'),
+final focusDeskScenes = [
+  ('desk/cabin_rain', tr('Cabin', 'Cabaña')),
+  ('desk/fireplace_room', tr('Fireplace', 'Chimenea')),
+  ('desk/girl_study', tr('Studio', 'Estudio')),
+  ('desk/cat_fireplace', tr('Cat', 'Gato')),
 ];
 
 List<(String, String)> focusScenesFor(bool wide) => wide ? focusDeskScenes : focusScenes;
@@ -308,13 +309,13 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
             final b = r?.files.single.bytes;
             if (b == null) return;
             if (b.length > 8 * 1024 * 1024) {
-              if (ctx.mounted) toast(ctx, 'La imagen pesa demasiado (máximo 8 MB)');
+              if (ctx.mounted) toast(ctx, tr('The image is too large (8 MB max)', 'La imagen pesa demasiado (máximo 8 MB)'));
               return;
             }
             Vault.instance.setBlob('focusBg', base64Encode(b));
             s.setSetting('focusBgScene', 'custom');
           } catch (_) {
-            if (ctx.mounted) toast(ctx, 'No se pudo abrir esa imagen');
+            if (ctx.mounted) toast(ctx, tr('Couldn\'t open that image', 'No se pudo abrir esa imagen'));
           }
         }
 
@@ -340,12 +341,12 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
               ]),
             );
         final tiles = <Widget>[
-          tile(on: bg.isEmpty, label: 'Liso', onTap: () => s.setSetting('focusBgScene', '')),
+          tile(on: bg.isEmpty, label: tr('Plain', 'Liso'), onTap: () => s.setSetting('focusBgScene', '')),
           for (final (k, label) in focusScenesFor(wide)) tile(on: bg == k, label: label, img: AssetImage('assets/focus/$k.jpg'), onTap: () => s.setSetting('focusBgScene', k)),
           if (hasCustom)
-            tile(on: bg == 'custom', label: 'Tuya', img: MemoryImage(base64Decode(v.blob('focusBg')!)), onTap: () => bg == 'custom' ? upload() : s.setSetting('focusBgScene', 'custom'))
+            tile(on: bg == 'custom', label: tr('Yours', 'Tuya'), img: MemoryImage(base64Decode(v.blob('focusBg')!)), onTap: () => bg == 'custom' ? upload() : s.setSetting('focusBgScene', 'custom'))
           else
-            tile(on: false, label: 'Subir imagen', icon: Ic.imagePlus, onTap: upload),
+            tile(on: false, label: tr('Upload image', 'Subir imagen'), icon: Ic.imagePlus, onTap: upload),
         ];
         final cols = tiles.length % 3 == 0 || tiles.length > 8 ? 3 : (tiles.length % 4 == 0 ? 4 : 3);
         final rows = <Widget>[];
@@ -364,9 +365,9 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
         return Padding(
           padding: const EdgeInsets.all(Sp.xl),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Estilo del reloj', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
+            Text(tr('Clock style', 'Estilo del reloj'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
             const SizedBox(height: 2),
-            const Text('Cómo se ve el tiempo mientras te concentras.', style: TextStyle(fontSize: Fs.sm, color: C.faint)),
+            Text(tr('How time looks while you focus.', 'Cómo se ve el tiempo mientras te concentras.'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
             const SizedBox(height: Sp.md),
             Row(children: [
               for (var i = 0; i < focusFaces.length; i++) ...[
@@ -398,17 +399,17 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
               ],
             ]),
             const SizedBox(height: Sp.xl),
-            const Text('Fondo', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+            Text(tr('Background', 'Fondo'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
             const SizedBox(height: Sp.md),
             ...rows,
             if (hasCustom) ...[
               const SizedBox(height: Sp.sm),
-              Align(alignment: Alignment.centerLeft, child: Btn('Cambiar tu imagen', icon: Ic.imagePlus, ghost: true, dense: true, onTap: upload)),
+              Align(alignment: Alignment.centerLeft, child: Btn(tr('Change your image', 'Cambiar tu imagen'), icon: Ic.imagePlus, ghost: true, dense: true, onTap: upload)),
             ],
             if (bg.isNotEmpty) ...[
               const SizedBox(height: Sp.lg),
               Row(children: [
-                const SizedBox(width: 70, child: Text('Velo', style: TextStyle(fontSize: Fs.sm, color: C.muted, fontWeight: FontWeight.w400))),
+                SizedBox(width: 70, child: Text(tr('Veil', 'Velo'), style: TextStyle(fontSize: Fs.sm, color: C.muted, fontWeight: FontWeight.w400))),
                 Expanded(
                   child: SliderTheme(
                     data: SliderTheme.of(ctx).copyWith(overlayShape: SliderComponentShape.noOverlay),
@@ -418,7 +419,7 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
               ]),
             ],
             const SizedBox(height: Sp.xl),
-            Align(alignment: Alignment.centerRight, child: Btn('Listo', primary: true, onTap: () => Navigator.pop(ctx))),
+            Align(alignment: Alignment.centerRight, child: Btn(tr('Done', 'Listo'), primary: true, onTap: () => Navigator.pop(ctx))),
           ]),
         );
       }),

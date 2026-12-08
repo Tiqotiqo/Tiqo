@@ -1,20 +1,20 @@
 part of 'habits_view.dart';
 
-const _templates = [
-  ('Beber agua', 'drop', 0xFF3D8BFF, 8, 'vasos', false, 0),
-  ('Leer', 'book', 0xFFFF9F0A, 20, 'min', false, 0),
-  ('Meditar', 'leaf', 0xFF30D158, 10, 'min', false, 0),
-  ('Ejercicio', 'barbell', 0xFFFF5A4E, 1, '', false, 3),
-  ('Dormir 8 h', 'moon', 0xFF5E5CE6, 1, '', false, 0),
-  ('Estudiar', 'student', 0xFFFFCF33, 60, 'min', false, 0),
-  ('Caminar', 'walk', 0xFF2ED3C6, 30, 'min', false, 0),
-  ('Diario', 'pen', 0xFFBF5AF2, 1, '', false, 0),
-  ('Sin azúcar', 'apple', 0xFFFF5E8E, 1, '', true, 0),
-  ('Menos móvil', 'phoneOff', 0xFFFF9F0A, 1, '', true, 0),
-  ('Dejar de fumar', 'fire', 0xFFFF5A4E, 1, 'cigarros', true, 0),
+final _templates = [
+  (tr('Drink water', 'Beber agua'), 'drop', 0xFF3D8BFF, 8, 'vasos', false, 0),
+  (tr('Read', 'Leer'), 'book', 0xFFFF9F0A, 20, 'min', false, 0),
+  (tr('Meditate', 'Meditar'), 'leaf', 0xFF30D158, 10, 'min', false, 0),
+  (tr('Exercise', 'Ejercicio'), 'barbell', 0xFFFF5A4E, 1, '', false, 3),
+  (tr('Sleep 8 h', 'Dormir 8 h'), 'moon', 0xFF5E5CE6, 1, '', false, 0),
+  (tr('Study', 'Estudiar'), 'student', 0xFFFFCF33, 60, 'min', false, 0),
+  (tr('Walk', 'Caminar'), 'walk', 0xFF2ED3C6, 30, 'min', false, 0),
+  (tr('Daily', 'Diario'), 'pen', 0xFFBF5AF2, 1, '', false, 0),
+  (tr('No sugar', 'Sin azúcar'), 'apple', 0xFFFF5E8E, 1, '', true, 0),
+  (tr('Less phone', 'Menos móvil'), 'phoneOff', 0xFFFF9F0A, 1, '', true, 0),
+  (tr('Quit smoking', 'Dejar de fumar'), 'fire', 0xFFFF5A4E, 1, 'cigarros', true, 0),
 ];
 
-const _units = ['veces', 'vasos', 'min', 'páginas', 'km', 'pasos'];
+final _units = ['veces', 'vasos', 'min', tr('pages', 'páginas'), 'km', 'pasos'];
 
 Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
   final s = AppState.instance;
@@ -50,7 +50,7 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
       times = t.$7;
     }
   }
-  final areas = {for (final x in s.habits.values) if (x.area.isNotEmpty) x.area, 'Salud', 'Mente', 'Estudio', 'Trabajo'}.toList();
+  final areas = {for (final x in s.habits.values) if (x.area.isNotEmpty) x.area, tr('Health', 'Salud'), tr('Mind', 'Mente'), tr('Study', 'Estudio'), tr('Work', 'Trabajo')}.toList();
 
   String hm(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 
@@ -88,7 +88,7 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xl, Sp.xl, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(h == null ? 'Nuevo hábito' : 'Editar hábito', style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+                Text(h == null ? tr('New habit', 'Nuevo hábito') : tr('Edit habit', 'Editar hábito'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
                 const SizedBox(height: Sp.lg),
                 Row(children: [
                   Hover(
@@ -98,7 +98,7 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
                     builder: (_) => SizedBox(width: 44, height: 44, child: Center(child: Glyph(emoji, size: 20, color: c))),
                   ),
                   const SizedBox(width: Sp.md),
-                  Expanded(child: Field(controller: name, hint: quit ? '¿Qué quieres dejar?' : '¿Qué quieres hacer cada día?', autofocus: h == null)),
+                  Expanded(child: Field(controller: name, hint: quit ? tr('What do you want to quit?', '¿Qué quieres dejar?') : tr('What do you want to do every day?', '¿Qué quieres hacer cada día?'), autofocus: h == null)),
                 ]),
                 AnimatedSize(
                   duration: Mo.base,
@@ -113,7 +113,7 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
                 const SizedBox(height: Sp.md),
                 ColorDots(value: color, onChanged: (v) => set(() => color = v), size: 22),
                 if (h == null) ...[
-                  label('Empieza con una plantilla'),
+                  label(tr('Start from a template', 'Empieza con una plantilla')),
                   Wrap(spacing: 6, runSpacing: 6, children: [
                     for (final t in _templates)
                       chip(t.$1, name.text == t.$1, () => set(() {
@@ -138,21 +138,21 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
                           }), icon: glyphs[t.$2]),
                   ]),
                 ],
-                label('Tipo'),
+                label(tr('Type', 'Tipo')),
                 SegTabs<bool>(
-                  items: const [(false, 'Crear un hábito', Ic.plus), (true, 'Dejar un hábito', Ic.ban)],
+                  items: [(false, tr('Build a habit', 'Crear un hábito'), Ic.plus), (true, tr('Break a habit', 'Dejar un hábito'), Ic.ban)],
                   value: quit,
                   onChanged: (v) => set(() => quit = v),
                 ),
                 if (quit)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: Sp.sm),
-                    child: Text('Cada día limpio suma a la racha. Si recaes, apúntalo con un toque: así ves la verdad y cuánto llevas.',
+                    child: Text(tr('Every clean day adds to your streak. If you slip, log it with one tap: that way you see the truth and how far you\'ve come.', 'Cada día limpio suma a la racha. Si recaes, apúntalo con un toque: así ves la verdad y cuánto llevas.'),
                         style: TextStyle(color: C.faint, fontSize: Fs.xs, height: 1.45)),
                   ),
-                label('Frecuencia'),
+                label(tr('Frequency', 'Frecuencia')),
                 SegTabs<String>(
-                  items: const [('days', 'Días', null), ('times', 'Veces por semana', null), ('every', 'Cada X días', null)],
+                  items: [('days', tr('Days', 'Días'), null), ('times', tr('Times per week', 'Veces por semana'), null), ('every', tr('Every X days', 'Cada X días'), null)],
                   value: freq,
                   onChanged: (v) => set(() => freq = v),
                 ),
@@ -180,33 +180,33 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
                 if (freq == 'days')
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text(days.isEmpty || days.length == 7 ? 'Todos los días' : '${days.length} días a la semana. Los demás descansas sin romper la racha.',
+                    child: Text(days.isEmpty || days.length == 7 ? tr('Every day', 'Todos los días') : tr('${days.length} days a week. On the others you rest without breaking the streak.', '${days.length} días a la semana. Los demás descansas sin romper la racha.'),
                         style: const TextStyle(color: C.faint, fontSize: Fs.xs)),
                   ),
-                if (freq == 'times') _Num(label: 'veces a la semana', value: times, min: 1, max: 7, onChanged: (v) => set(() => times = v)),
-                if (freq == 'every') _Num(label: every == 1 ? 'día' : 'días entre una vez y la siguiente', value: every, min: 2, max: 60, onChanged: (v) => set(() => every = v)),
-                label(quit ? 'Límite' : 'Objetivo diario', quit ? '0 = nada en todo el día' : null),
+                if (freq == 'times') _Num(label: tr('times a week', 'veces a la semana'), value: times, min: 1, max: 7, onChanged: (v) => set(() => times = v)),
+                if (freq == 'every') _Num(label: every == 1 ? tr('day', 'día') : tr('days between one time and the next', 'días entre una vez y la siguiente'), value: every, min: 2, max: 60, onChanged: (v) => set(() => every = v)),
+                label(quit ? tr('Limit', 'Límite') : tr('Daily goal', 'Objetivo diario'), quit ? tr('0 = none all day', '0 = nada en todo el día') : null),
                 Row(children: [
                   Expanded(
                     child: quit
-                        ? _Num(label: 'como mucho al día', value: limit, min: 0, max: 99, onChanged: (v) => set(() => limit = v))
+                        ? _Num(label: tr('at most per day', 'como mucho al día'), value: limit, min: 0, max: 99, onChanged: (v) => set(() => limit = v))
                         : _Num(label: '', value: goal, min: 1, max: 99999, step: goal >= 100 ? 50 : (goal >= 20 ? 5 : 1), onChanged: (v) => set(() => goal = v)),
                   ),
                   const SizedBox(width: Sp.md),
-                  Flexible(child: SizedBox(width: 150, child: Field(controller: unit, hint: 'Unidad', dense: true))),
+                  Flexible(child: SizedBox(width: 150, child: Field(controller: unit, hint: tr('Unit', 'Unidad'), dense: true))),
                 ]),
                 const SizedBox(height: Sp.sm),
                 Wrap(spacing: 6, runSpacing: 6, children: [
                   for (final u in _units) chip(u, unit.text == u, () => set(() => unit.text = unit.text == u ? '' : u)),
                 ]),
-                label('Momento del día', 'para ordenar la lista'),
+                label(tr('Time of day', 'Momento del día'), tr('to sort the list', 'para ordenar la lista')),
                 SegTabs<HabitPart>(
                   dense: true,
                   items: [for (final p in HabitPart.values) (p, _partNames[p]!, null)],
                   value: part,
                   onChanged: (v) => set(() => part = v),
                 ),
-                label('Avisos', reminders.isEmpty ? 'sin aviso' : null),
+                label(tr('Reminders', 'Avisos'), reminders.isEmpty ? tr('no reminder', 'sin aviso') : null),
                 Wrap(spacing: 6, runSpacing: 6, children: [
                   for (final m in reminders)
                     Container(
@@ -217,19 +217,19 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
                         const Icon(Ic.bell, size: 13, color: C.faint),
                         const SizedBox(width: 6),
                         Text(hm(m), style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
-                        IconBtn(Ic.x, size: 24, iconSize: 12, tip: 'Quitar', onTap: () => set(() => reminders.remove(m))),
+                        IconBtn(Ic.x, size: 24, iconSize: 12, tip: tr('Remove', 'Quitar'), onTap: () => set(() => reminders.remove(m))),
                       ]),
                     ),
-                  chip('Añadir aviso', false, () async {
+                  chip(tr('Add reminder', 'Añadir aviso'), false, () async {
                     final t = await pickTimeSq(context: ctx, initialTime: TimeOfDay(hour: reminders.isEmpty ? 9 : (reminders.last ~/ 60 + 3) % 24, minute: 0));
                     if (t != null) set(() => reminders..add(t.hour * 60 + t.minute)..sort());
                   }, icon: Ic.plus),
                 ]),
-                label('Por qué', 'lo verás cuando cueste'),
-                Field(controller: why, hint: quit ? 'Ej.: quiero dormir mejor y ahorrar' : 'Ej.: quiero tener más energía', maxLines: 2),
-                label('Área'),
+                label(tr('Why', 'Por qué'), tr('you\'ll see it when it gets hard', 'lo verás cuando cueste')),
+                Field(controller: why, hint: quit ? tr('E.g. I want to sleep better and save money', 'Ej.: quiero dormir mejor y ahorrar') : tr('E.g. I want more energy', 'Ej.: quiero tener más energía'), maxLines: 2),
+                label(tr('Area', 'Área')),
                 Row(children: [
-                  Flexible(child: SizedBox(width: 180, child: Field(controller: area, hint: 'Salud, Estudio…', dense: true))),
+                  Flexible(child: SizedBox(width: 180, child: Field(controller: area, hint: tr('Health, Study…', 'Salud, Estudio…'), dense: true))),
                   const SizedBox(width: Sp.sm),
                   Expanded(
                     child: Wrap(spacing: 6, runSpacing: 6, children: [
@@ -237,20 +237,20 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
                     ]),
                   ),
                 ]),
-                label('Fechas y meta'),
+                label(tr('Dates and goal', 'Fechas y meta')),
                 Wrap(spacing: 6, runSpacing: 6, children: [
-                  chip(start == null ? 'Empieza hoy' : 'Empieza el ${date.format(start!)}', start != null, () async {
+                  chip(start == null ? tr('Starts today', 'Empieza hoy') : tr('Starts on ${date.format(start!)}', 'Empieza el ${date.format(start!)}'), start != null, () async {
                     final d = await pickDateSq(context: ctx, firstDate: DateTime(2000), lastDate: DateTime(2100), initialDate: start ?? DateTime.now());
                     if (d != null) set(() => start = d);
                   }, icon: Ic.calendarPlus),
-                  chip(end == null ? 'Sin fin' : 'Termina el ${date.format(end!)}', end != null, () async {
+                  chip(end == null ? tr('No end', 'Sin fin') : tr('Ends on ${date.format(end!)}', 'Termina el ${date.format(end!)}'), end != null, () async {
                     final d = await pickDateSq(context: ctx, firstDate: DateTime(2000), lastDate: DateTime(2100), initialDate: end ?? addDays(DateTime.now(), 30));
                     if (d != null) set(() => end = d);
                   }, icon: Ic.calendarX),
                 ]),
                 const SizedBox(height: Sp.sm),
                 Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (final n in [0, 7, 21, 30, 66, 100, 365]) chip(n == 0 ? 'Sin meta' : '$n días', target == n, () => set(() => target = n), icon: n == 0 ? null : Ic.target),
+                  for (final n in [0, 7, 21, 30, 66, 100, 365]) chip(n == 0 ? tr('No goal', 'Sin meta') : tr('$n days', '$n días'), target == n, () => set(() => target = n), icon: n == 0 ? null : Ic.target),
                 ]),
                 const SizedBox(height: Sp.xl),
               ]),
@@ -263,22 +263,22 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
                 ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     if (h != null) ...[
                       Row(children: [
-                        Btn('Borrar', danger: true, ghost: true, dense: true, onTap: () => Navigator.pop(ctx, 'delete')),
-                        Btn(h.archived ? 'Recuperar' : 'Archivar', ghost: true, dense: true, onTap: () => Navigator.pop(ctx, 'archive')),
+                        Btn(tr('Delete', 'Borrar'), danger: true, ghost: true, dense: true, onTap: () => Navigator.pop(ctx, 'delete')),
+                        Btn(h.archived ? tr('Restore', 'Recuperar') : tr('Archive', 'Archivar'), ghost: true, dense: true, onTap: () => Navigator.pop(ctx, 'archive')),
                       ]),
                       const SizedBox(height: Sp.sm),
                     ],
-                    dialogActions(ctx, ok: h == null ? 'Crear hábito' : 'Guardar', onOk: () => Navigator.pop(ctx, 'ok')),
+                    dialogActions(ctx, ok: h == null ? tr('Create habit', 'Crear hábito') : tr('Save', 'Guardar'), onOk: () => Navigator.pop(ctx, 'ok')),
                   ])
                 : Row(children: [
               if (h != null) ...[
-                Btn('Borrar', danger: true, ghost: true, dense: true, onTap: () => Navigator.pop(ctx, 'delete')),
-                Btn(h.archived ? 'Recuperar' : 'Archivar', ghost: true, dense: true, onTap: () => Navigator.pop(ctx, 'archive')),
+                Btn(tr('Delete', 'Borrar'), danger: true, ghost: true, dense: true, onTap: () => Navigator.pop(ctx, 'delete')),
+                Btn(h.archived ? tr('Restore', 'Recuperar') : tr('Archive', 'Archivar'), ghost: true, dense: true, onTap: () => Navigator.pop(ctx, 'archive')),
               ],
               const Spacer(),
-              SizedBox(width: 130, child: Btn('Cancelar', pill: true, onTap: () => Navigator.pop(ctx))),
+              SizedBox(width: 130, child: Btn(tr('Cancel', 'Cancelar'), pill: true, onTap: () => Navigator.pop(ctx))),
               const SizedBox(width: Sp.sm),
-              SizedBox(width: 150, child: Btn(h == null ? 'Crear hábito' : 'Guardar', pill: true, primary: true, onTap: () => Navigator.pop(ctx, 'ok'))),
+              SizedBox(width: 150, child: Btn(h == null ? tr('Create habit', 'Crear hábito') : tr('Save', 'Guardar'), pill: true, primary: true, onTap: () => Navigator.pop(ctx, 'ok'))),
             ]),
           ),
         ]),
@@ -316,9 +316,9 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
   } else if (r == 'delete' && h != null) {
     s.deleteHabit(h);
     HabitNav.open.value = null;
-    toast(context, 'Hábito borrado', undo: true);
+    toast(context, tr('Habit deleted', 'Hábito borrado'), undo: true);
   } else if (r == 'archive' && h != null) {
-    s.saveHabit(h..archived = !h.archived, label: h.archived ? 'Archivar hábito' : 'Recuperar hábito');
+    s.saveHabit(h..archived = !h.archived, label: h.archived ? tr('Archive habit', 'Archivar hábito') : tr('Restore habit', 'Recuperar hábito'));
     HabitNav.open.value = null;
   }
   Future.delayed(const Duration(milliseconds: 600), () {
@@ -340,12 +340,12 @@ class _Num extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 36),
           decoration: sqBox(color: C.s4, r: R.sm, border: C.lineSoft),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconBtn(Ic.minus, size: 34, iconSize: 14, tip: 'Menos', onTap: value - step >= min ? () => onChanged(value - step) : (value > min ? () => onChanged(min) : null)),
+            IconBtn(Ic.minus, size: 34, iconSize: 14, tip: tr('Less', 'Menos'), onTap: value - step >= min ? () => onChanged(value - step) : (value > min ? () => onChanged(min) : null)),
             SizedBox(
               width: MediaQuery.sizeOf(context).width < 600 ? 44 : 56,
               child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(color: C.text, fontSize: Fs.md, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
             ),
-            IconBtn(Ic.plus, size: 34, iconSize: 14, tip: 'Más', onTap: value + step <= max ? () => onChanged(value + step) : null),
+            IconBtn(Ic.plus, size: 34, iconSize: 14, tip: tr('More', 'Más'), onTap: value + step <= max ? () => onChanged(value + step) : null),
           ]),
         ),
         if (label.isNotEmpty) ...[

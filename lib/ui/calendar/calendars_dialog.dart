@@ -16,6 +16,7 @@ import '../../logic/ics.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../pickers.dart';
+import '../../app/lang.dart';
 
 const calColors = C.palette;
 
@@ -46,7 +47,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
     final s = AppState.instance;
     final c = CalSource(
       id: newId(),
-      name: _name.text.trim().isEmpty ? (Uri.tryParse(url)?.host ?? 'Calendario') : _name.text.trim(),
+      name: _name.text.trim().isEmpty ? (Uri.tryParse(url)?.host ?? tr('Calendar', 'Calendario')) : _name.text.trim(),
       url: url,
       color: calColors[s.sources.length % calColors.length],
     );
@@ -74,7 +75,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
     final c = CalSource(id: newId(), name: f!.name.replaceAll('.ics', ''), color: calColors[s.sources.length % calColors.length]);
     s.saveSource(c);
     final n = loadIcsInto(c, utf8.decode(f.bytes!, allowMalformed: true));
-    if (mounted) toast(context, '$n eventos importados');
+    if (mounted) toast(context, tr('$n events imported', '$n eventos importados'));
   }
 
   Future<void> _export() async {
@@ -95,20 +96,20 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
         Row(children: [
           const Icon(Ic.calendar, size: 18, color: C.red),
           const SizedBox(width: Sp.sm),
-          const Expanded(child: Text('Calendarios', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text))),
-          IconBtn(Ic.x, tip: 'Cerrar', onTap: () => Navigator.pop(context)),
+          Expanded(child: Text(tr('Calendars', 'Calendarios'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text))),
+          IconBtn(Ic.x, tip: tr('Close', 'Cerrar'), onTap: () => Navigator.pop(context)),
         ]),
         const SizedBox(height: Sp.md),
         if (s.sources.isEmpty)
           Container(
             padding: const EdgeInsets.all(Sp.md),
             decoration: sqBox(color: C.s3, r: R.md, border: C.lineSoft),
-            child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Icon(Ic.info, size: 15, color: C.blue),
               SizedBox(width: Sp.sm),
               Expanded(
                 child: Text(
-                  'Pega la dirección .ics privada de Google Calendar, Outlook o iCloud para ver sus eventos aquí. En Google: Configuración del calendario › Dirección secreta en formato iCal.',
+                  tr('Paste the private .ics address from Google Calendar, Outlook or iCloud to see its events here. In Google: Calendar settings › Secret address in iCal format.', 'Pega la dirección .ics privada de Google Calendar, Outlook o iCloud para ver sus eventos aquí. En Google: Configuración del calendario › Dirección secreta en formato iCal.'),
                   style: TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.45),
                 ),
               ),
@@ -130,7 +131,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
                         onTap: () async {
                           final box = bc.findRenderObject() as RenderBox;
                           final v = await menuAt<int>(bc, box.localToGlobal(Offset(0, box.size.height + 4)), [
-                            for (final (k, v) in calColors.indexed) MenuOpt(v, ['Azul', 'Pizarra', 'Rosa', 'Rojo', 'Naranja', 'Amarillo', 'Verde', 'Verde agua', 'Gris'][k], icon: Ic.circleDashed),
+                            for (final (k, v) in calColors.indexed) MenuOpt(v, ['Azul', tr('Slate', 'Pizarra'), tr('Pink', 'Rosa'), tr('Red', 'Rojo'), tr('Orange', 'Naranja'), tr('Yellow', 'Amarillo'), tr('Green', 'Verde'), tr('Teal', 'Verde agua'), tr('Gray', 'Gris')][k], icon: Ic.circleDashed),
                           ]);
                           if (v != null) s.saveSource(c..color = v);
                         },
@@ -145,7 +146,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
                         const SizedBox(height: 1),
                         Text(
                           '${s.events.values.where((e) => e.calendar == c.id).length} eventos'
-                          '${c.synced == null ? '' : ' · ${fmt.format(c.synced!)}'}${c.url.isEmpty ? ' · archivo' : ''}',
+                          '${c.synced == null ? '' : ' · ${fmt.format(c.synced!)}'}${c.url.isEmpty ? tr(' · file', ' · archivo') : ''}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: Fs.xs, color: C.faint),
@@ -153,12 +154,12 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
                       ]),
                     ),
                     if (c.url.isNotEmpty)
-                      IconBtn(Ic.refreshCw, tip: 'Sincronizar', size: 28, iconSize: 14, onTap: () async {
+                      IconBtn(Ic.refreshCw, tip: tr('Sync', 'Sincronizar'), size: 28, iconSize: 14, onTap: () async {
                         final err = await syncSource(c);
-                        if (context.mounted) toast(context, err ?? 'Sincronizado');
+                        if (context.mounted) toast(context, err ?? tr('Synced', 'Sincronizado'));
                       }),
-                    IconBtn(Ic.trash2, tip: 'Quitar', size: 28, iconSize: 14, onTap: () async {
-                      if (await confirmSq(context, '¿Quitar «${c.name}»?', 'Sus eventos dejan de verse en Tiqotiqo.')) s.deleteSource(c);
+                    IconBtn(Ic.trash2, tip: tr('Remove', 'Quitar'), size: 28, iconSize: 14, onTap: () async {
+                      if (await confirmSq(context, tr('Remove "${c.name}"?', '¿Quitar «${c.name}»?'), tr('Its events will no longer show in Tiqotiqo.', 'Sus eventos dejan de verse en Tiqotiqo.'))) s.deleteSource(c);
                     }),
                     const SizedBox(width: Sp.sm),
                     Toggle(c.visible, (v) => s.saveSource(c..visible = v)),
@@ -171,7 +172,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
         const SizedBox(height: Sp.lg),
         SegTabs<int>(
           dense: true,
-          items: const [(0, 'Suscribirse por URL', Ic.link), (1, 'Archivo .ics', Ic.upload)],
+          items: [(0, tr('Subscribe by URL', 'Suscribirse por URL'), Ic.link), (1, tr('.ics file', 'Archivo .ics'), Ic.upload)],
           value: _tab,
           onChanged: (v) => setState(() => _tab = v),
         ),
@@ -183,7 +184,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
           child: _tab == 0
               ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Row(children: [
-                    SizedBox(width: 150, child: Field(controller: _name, hint: 'Nombre', dense: true)),
+                    SizedBox(width: 150, child: Field(controller: _name, hint: tr('Name', 'Nombre'), dense: true)),
                     const SizedBox(width: Sp.sm),
                     Expanded(child: Field(controller: _url, hint: 'https://… o webcal://… (.ics)', dense: true, onSubmit: (_) => _subscribe())),
                   ]),
@@ -191,21 +192,21 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
                   const SizedBox(height: Sp.sm),
                   Align(
                     alignment: Alignment.centerRight,
-                    child: Btn(_busy ? 'Conectando…' : 'Suscribirse', icon: Ic.link, primary: true, dense: true, onTap: _busy ? null : _subscribe),
+                    child: Btn(_busy ? tr('Connecting…', 'Conectando…') : tr('Subscribe', 'Suscribirse'), icon: Ic.link, primary: true, dense: true, onTap: _busy ? null : _subscribe),
                   ),
                 ])
               : Row(children: [
-                  const Expanded(child: Text('Importa una vez los eventos de un archivo .ics.', style: TextStyle(fontSize: Fs.xs, color: C.faint))),
-                  Btn('Elegir archivo', icon: Ic.upload, primary: true, dense: true, onTap: _import),
+                  Expanded(child: Text(tr('Import the events from an .ics file once.', 'Importa una vez los eventos de un archivo .ics.'), style: TextStyle(fontSize: Fs.xs, color: C.faint))),
+                  Btn(tr('Choose file', 'Elegir archivo'), icon: Ic.upload, primary: true, dense: true, onTap: _import),
                 ]),
         ),
         const SizedBox(height: Sp.lg),
         const Divider(height: 1, thickness: 1, color: C.lineSoft),
         const SizedBox(height: Sp.sm),
         Row(children: [
-          Btn('Exportar tareas .ics', icon: Ic.download, ghost: true, dense: true, onTap: _export),
+          Btn(tr('Export tasks as .ics', 'Exportar tareas .ics'), icon: Ic.download, ghost: true, dense: true, onTap: _export),
           const Spacer(),
-          Btn('Listo', dense: true, onTap: () => Navigator.pop(context)),
+          Btn(tr('Done', 'Listo'), dense: true, onTap: () => Navigator.pop(context)),
         ]),
       ]),
     );
@@ -228,7 +229,7 @@ Future<void> showEvent(BuildContext context, CalEvent e) async {
     scroll: true,
     builder: (ctx) => SqAlert(
       title: e.title,
-      actions: dialogActions(ctx, ok: 'Crear tarea', cancel: 'Cerrar', onOk: () {
+      actions: dialogActions(ctx, ok: tr('Create task', 'Crear tarea'), cancel: tr('Close', 'Cerrar'), onOk: () {
         final now = DateTime.now();
         s.addTask(Task(
           id: newId(),
@@ -241,7 +242,7 @@ Future<void> showEvent(BuildContext context, CalEvent e) async {
           updatedAt: now,
         ));
         Navigator.pop(ctx);
-        toast(context, 'Tarea creada');
+        toast(context, tr('Task created', 'Tarea creada'));
       }),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(toBeginningOfSentenceCase(e.allDay ? DateFormat("EEEE d 'de' MMMM", 'es').format(e.start) : '${f.format(e.start)} - ${fmtTime(e.end)}'),
@@ -319,14 +320,14 @@ class _EventEditorState extends State<_EventEditor> {
       color: _color,
     ));
     Navigator.pop(context);
-    toast(context, old == null ? 'Evento creado' : 'Guardado');
+    toast(context, old == null ? tr('Event created', 'Evento creado') : tr('Saved', 'Guardado'));
   }
 
   Future<void> _delete() async {
     final e = widget.event!;
     Navigator.pop(context);
     AppState.instance.deleteEvent(e);
-    toast(context, 'Evento borrado', undo: true);
+    toast(context, tr('Event deleted', 'Evento borrado'), undo: true);
   }
 
   Future<void> _pickDay() async {
@@ -370,16 +371,16 @@ class _EventEditorState extends State<_EventEditor> {
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Expanded(child: Text(editing ? 'Editar evento' : 'Nuevo evento', style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3))),
-            if (editing) IconBtn(Ic.trash2, tip: 'Borrar evento', onTap: _delete),
+            Expanded(child: Text(editing ? tr('Edit event', 'Editar evento') : tr('New event', 'Nuevo evento'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3))),
+            if (editing) IconBtn(Ic.trash2, tip: tr('Delete event', 'Borrar evento'), onTap: _delete),
           ]),
           const SizedBox(height: Sp.lg),
-          Field(controller: _title, hint: 'Título', autofocus: !editing, onSubmit: (_) => _save()),
+          Field(controller: _title, hint: tr('Title', 'Título'), autofocus: !editing, onSubmit: (_) => _save()),
           const SizedBox(height: Sp.md),
           _pick(dayLabel, Ic.calendar, _pickDay),
           const SizedBox(height: Sp.sm),
           Row(children: [
-            const Expanded(child: Text('Todo el día', style: TextStyle(fontSize: Fs.md, color: C.text2))),
+            Expanded(child: Text(tr('All day', 'Todo el día'), style: TextStyle(fontSize: Fs.md, color: C.text2))),
             Toggle(_allDay, (v) => setState(() => _allDay = v)),
           ]),
           if (!_allDay) ...[
@@ -409,7 +410,7 @@ class _EventEditorState extends State<_EventEditor> {
             ]);
           }),
           const SizedBox(height: Sp.xl),
-          dialogActions(context, ok: editing ? 'Guardar' : 'Crear', onOk: _save),
+          dialogActions(context, ok: editing ? tr('Save', 'Guardar') : tr('Create', 'Crear'), onOk: _save),
         ]),
       ),
     );

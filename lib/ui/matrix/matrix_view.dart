@@ -9,6 +9,7 @@ import '../common.dart' show EdgeFade;
 import '../../mobile/m_kit.dart' show M;
 import '../kit.dart';
 import '../tasks/task_tile.dart';
+import '../../app/lang.dart';
 
 class _Quad {
   const _Quad(this.n, this.title, this.hint, this.color, this.imp, this.urg, this.icon);
@@ -21,11 +22,11 @@ class _Quad {
   final IconData icon;
 }
 
-const _quads = [
-  _Quad(1, 'Hazlo ya', 'Urgente e importante', C.red, true, true, Ic.clockAlert),
-  _Quad(2, 'Planifícalo', 'Importante, no urgente', C.amber, true, false, Ic.calendar),
-  _Quad(3, 'Delégalo', 'Urgente, no importante', C.blue, false, true, Ic.send),
-  _Quad(4, 'Déjalo', 'Ni urgente ni importante', C.muted, false, false, Ic.archive),
+final _quads = [
+  _Quad(1, tr('Do it now', 'Hazlo ya'), tr('Urgent and important', 'Urgente e importante'), C.red, true, true, Ic.clockAlert),
+  _Quad(2, tr('Schedule it', 'Planifícalo'), tr('Important, not urgent', 'Importante, no urgente'), C.amber, true, false, Ic.calendar),
+  _Quad(3, tr('Delegate it', 'Delégalo'), tr('Urgent, not important', 'Urgente, no importante'), C.blue, false, true, Ic.send),
+  _Quad(4, tr('Drop it', 'Déjalo'), tr('Neither urgent nor important', 'Ni urgente ni importante'), C.muted, false, false, Ic.archive),
 ];
 
 class MatrixView extends StatelessWidget {
@@ -49,16 +50,16 @@ class MatrixView extends StatelessWidget {
       ..sort(s.compareFor(SortBy.smart));
     List<Task> items(_Quad q) => open.where((t) => important(t) == q.imp && urgent(t, today) == q.urg).toList();
     final total = open.length;
-    final rule = 'Urgente: vence ${_days == 0 ? 'hoy' : 'en $_days ${_days == 1 ? 'día' : 'días'}'} · '
-        'Importante: prioridad ${const ['cualquiera', 'baja o más', 'media o alta', 'alta'][_minPrio]}';
+    final rule = tr('Urgent: due ${_days == 0 ? 'today' : 'in $_days ${_days == 1 ? 'day' : 'days'}'} · ', 'Urgente: vence ${_days == 0 ? 'hoy' : 'en $_days ${_days == 1 ? 'día' : 'días'}'} · ') +
+        tr('Important: priority ${const ['any', 'low or higher', 'medium or high', 'high'][_minPrio]}', 'Importante: prioridad ${const ['cualquiera', 'baja o más', 'media o alta', 'alta'][_minPrio]}');
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHead(
-        title: 'Matriz',
+        title: tr('Matrix', 'Matriz'),
         sub: '$total ${total == 1 ? 'tarea' : 'tareas'} · $rule',
         phoneSub: '$total ${total == 1 ? 'tarea' : 'tareas'}',
         onMenu: onMenu,
-        actions: [Btn('Configurar', icon: Ic.slidersHorizontal, onTap: () => _configure(context))],
+        actions: [Btn(tr('Set up', 'Configurar'), icon: Ic.slidersHorizontal, onTap: () => _configure(context))],
       ),
       Expanded(
         child: LayoutBuilder(builder: (context, c) {
@@ -159,7 +160,7 @@ class _QuadCardState extends State<_QuadCard> {
         final t = s.tasks[d.data];
         if (t == null) return;
         final today = dateOnly(DateTime.now());
-        s.update(t, (t) => _apply(t, today), label: 'Mover en la matriz');
+        s.update(t, (t) => _apply(t, today), label: tr('Move in the matrix', 'Mover en la matriz'));
       },
       builder: (ctx, cand, _) {
         final hot = cand.isNotEmpty;
@@ -185,7 +186,7 @@ class _QuadCardState extends State<_QuadCard> {
                 ),
                 Text('${widget.items.length}', style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()])),
                 const SizedBox(width: 4),
-                IconBtn(Ic.plus, size: 28, iconSize: 15, tip: 'Añadir aquí', onTap: () {
+                IconBtn(Ic.plus, size: 28, iconSize: 15, tip: tr('Add here', 'Añadir aquí'), onTap: () {
                   setState(() => _adding = true);
                   _focus.requestFocus();
                 }),
@@ -198,14 +199,14 @@ class _QuadCardState extends State<_QuadCard> {
                   onFocusChange: (f) {
                     if (!f && _ctrl.text.trim().isEmpty) setState(() => _adding = false);
                   },
-                  child: Field(controller: _ctrl, focus: _focus, dense: true, hint: 'Nueva tarea en «${q.title}»', icon: Ic.plus, onSubmit: _add),
+                  child: Field(controller: _ctrl, focus: _focus, dense: true, hint: tr('New task in "${q.title}"', 'Nueva tarea en «${q.title}»'), icon: Ic.plus, onSubmit: _add),
                 ),
               ),
             if (widget.flow)
               widget.items.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
-                      child: Text(hot ? 'Suelta aquí' : 'Vacío. Pulsa + para añadir', style: const TextStyle(color: kFaint, fontSize: Fs.xs)),
+                      child: Text(hot ? tr('Drop here', 'Suelta aquí') : tr('Empty. Tap + to add', 'Vacío. Pulsa + para añadir'), style: const TextStyle(color: kFaint, fontSize: Fs.xs)),
                     )
                   : Padding(
                       padding: EdgeInsets.fromLTRB(phone ? 0 : 6, 0, phone ? 0 : 6, 8),
@@ -215,7 +216,7 @@ class _QuadCardState extends State<_QuadCard> {
             Expanded(
               child: widget.items.isEmpty
                   ? Center(
-                      child: Text(hot ? 'Suelta aquí' : 'Vacío. Arrastra aquí una tarea de otro cuadrante o pulsa +', textAlign: TextAlign.center, style: const TextStyle(color: kFaint, fontSize: Fs.xs)),
+                      child: Text(hot ? tr('Drop here', 'Suelta aquí') : tr('Empty. Drag a task here from another quadrant or press +', 'Vacío. Arrastra aquí una tarea de otro cuadrante o pulsa +'), textAlign: TextAlign.center, style: const TextStyle(color: kFaint, fontSize: Fs.xs)),
                     )
                   : EdgeFade(
                       top: 0,
@@ -248,22 +249,22 @@ Future<void> _configure(BuildContext context) => showSqDialog(
         return Padding(
           padding: const EdgeInsets.all(22),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Configurar la matriz', style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.3)),
-            label('Urgente si vence en'),
+            Text(tr('Set up the matrix', 'Configurar la matriz'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.3)),
+            label(tr('Urgent if due within', 'Urgente si vence en')),
             Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final d in [0, 1, 2, 3, 7]) Chip2(d == 0 ? 'Hoy' : '$d ${d == 1 ? 'día' : 'días'}', on: days == d, onTap: () => set(() => s.setSetting('mxUrgentDays', d))),
+              for (final d in [0, 1, 2, 3, 7]) Chip2(d == 0 ? tr('Today', 'Hoy') : '$d ${d == 1 ? tr('day', 'día') : tr('days', 'días')}', on: days == d, onTap: () => set(() => s.setSetting('mxUrgentDays', d))),
             ]),
-            label('Importante desde la prioridad'),
+            label(tr('Important from priority', 'Importante desde la prioridad')),
             Wrap(spacing: 6, children: [
-              for (final p in [1, 2, 3]) Chip2(const ['', 'Baja', 'Media', 'Alta'][p], on: prio == p, onTap: () => set(() => s.setSetting('mxImportant', p))),
+              for (final p in [1, 2, 3]) Chip2(['', tr('Low', 'Baja'), tr('Medium', 'Media'), tr('High', 'Alta')][p], on: prio == p, onTap: () => set(() => s.setSetting('mxImportant', p))),
             ]),
-            label('Listas (ninguna marcada = todas)'),
+            label(tr('Lists (none checked = all)', 'Listas (ninguna marcada = todas)')),
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final l in s.activeLists)
                 Chip2(l.name, on: lists.contains(l.id), onTap: () => set(() => s.setSetting('mxLists', lists.contains(l.id) ? [for (final x in lists) if (x != l.id) x] : [...lists, l.id]))),
             ]),
             const SizedBox(height: 22),
-            Align(alignment: Alignment.centerRight, child: Btn('Listo', primary: true, onTap: () => Navigator.pop(ctx))),
+            Align(alignment: Alignment.centerRight, child: Btn(tr('Done', 'Listo'), primary: true, onTap: () => Navigator.pop(ctx))),
           ]),
         );
       }),

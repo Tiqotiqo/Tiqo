@@ -19,6 +19,7 @@ import '../tasks/task_detail.dart';
 import '../tasks/task_tile.dart';
 import '../../app/icons.dart';
 import 'calendars_dialog.dart';
+import '../../app/lang.dart';
 
 enum CalMode { month, week, threeDays, day, agenda, year }
 
@@ -96,13 +97,13 @@ class _CalendarViewState extends State<CalendarView> {
       _ => toBeginningOfSentenceCase(DateFormat('MMMM y', 'es').format(_focus)),
     };
     final views = PillTabs<CalMode>(
-      items: const [
-        PillTab(CalMode.day, 'Día', Ic.sun, color: C.amber),
-        PillTab(CalMode.threeDays, '3 días', Ic.daysCols, color: C.teal),
-        PillTab(CalMode.week, 'Semana', Ic.calendarRange, color: C.blue),
-        PillTab(CalMode.month, 'Mes', Ic.calendarDays, color: C.green),
+      items: [
+        PillTab(CalMode.day, tr('Day', 'Día'), Ic.sun, color: C.amber),
+        PillTab(CalMode.threeDays, tr('3 days', '3 días'), Ic.daysCols, color: C.teal),
+        PillTab(CalMode.week, tr('Week', 'Semana'), Ic.calendarRange, color: C.blue),
+        PillTab(CalMode.month, tr('Month', 'Mes'), Ic.calendarDays, color: C.green),
         PillTab(CalMode.agenda, 'Agenda', Ic.listTodo, color: C.sand),
-        PillTab(CalMode.year, 'Año', Ic.calendarStar, color: C.rose),
+        PillTab(CalMode.year, tr('Year', 'Año'), Ic.calendarStar, color: C.rose),
       ],
       value: _mode,
       onChanged: (v) => setState(() {
@@ -111,16 +112,16 @@ class _CalendarViewState extends State<CalendarView> {
       }),
     );
     final nav = Row(mainAxisSize: MainAxisSize.min, children: [
-      IconBtn(Ic.chevronLeft, tip: 'Anterior', size: 30, iconSize: 16, onTap: () => _shift(-1)),
-      Btn('Hoy', dense: true, onTap: () => setState(() {
+      IconBtn(Ic.chevronLeft, tip: tr('Previous', 'Anterior'), size: 30, iconSize: 16, onTap: () => _shift(-1)),
+      Btn(tr('Today', 'Hoy'), dense: true, onTap: () => setState(() {
         _focus = dateOnly(DateTime.now());
         _selected = _focus;
       })),
-      IconBtn(Ic.chevronRight, tip: 'Siguiente', size: 30, iconSize: 16, onTap: () => _shift(1)),
+      IconBtn(Ic.chevronRight, tip: tr('Next', 'Siguiente'), size: 30, iconSize: 16, onTap: () => _shift(1)),
     ]);
     void plan() {
       final n = s.autoSchedule(_selected);
-      toast(context, n == 0 ? 'Nada que colocar ese día' : '$n ${n == 1 ? 'tarea colocada' : 'tareas colocadas'}', undo: n > 0);
+      toast(context, n == 0 ? tr('Nothing to fit that day', 'Nada que colocar ese día') : '$n ${n == 1 ? tr('task placed', 'tarea colocada') : tr('tasks placed', 'tareas colocadas')}', undo: n > 0);
     }
 
     void newEvent() {
@@ -131,12 +132,12 @@ class _CalendarViewState extends State<CalendarView> {
     }
 
     final phoneTools = Builder(
-      builder: (bc) => IconBtn(Ic.ellipsis, tip: 'Más', onTap: () async {
+      builder: (bc) => IconBtn(Ic.ellipsis, tip: tr('More', 'Más'), onTap: () async {
         final box = bc.findRenderObject() as RenderBox;
-        final v = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height)), const [
-          MenuOpt('event', 'Nuevo evento', icon: Ic.plus),
-          MenuOpt('plan', 'Planificar el día en los huecos', icon: Ic.magic),
-          MenuOpt('cals', 'Calendarios', icon: Ic.calendarStar),
+        final v = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height)), [
+          MenuOpt('event', tr('New event', 'Nuevo evento'), icon: Ic.plus),
+          MenuOpt('plan', tr('Plan the day in free slots', 'Planificar el día en los huecos'), icon: Ic.magic),
+          MenuOpt('cals', tr('Calendars', 'Calendarios'), icon: Ic.calendarStar),
         ]);
         if (!context.mounted) return;
         if (v == 'event') newEvent();
@@ -145,11 +146,11 @@ class _CalendarViewState extends State<CalendarView> {
       }),
     );
     final tools = Row(mainAxisSize: MainAxisSize.min, children: [
-      IconBtn(Ic.plus, tip: 'Nuevo evento', onTap: newEvent),
-      IconBtn(Ic.magic, tip: 'Planificar el día en los huecos libres', onTap: plan),
-      IconBtn(Ic.calendarStar, tip: 'Calendarios', onTap: () => showCalendars(context)),
+      IconBtn(Ic.plus, tip: tr('New event', 'Nuevo evento'), onTap: newEvent),
+      IconBtn(Ic.magic, tip: tr('Plan the day in free slots', 'Planificar el día en los huecos libres'), onTap: plan),
+      IconBtn(Ic.calendarStar, tip: tr('Calendars', 'Calendarios'), onTap: () => showCalendars(context)),
       if (wide && (_mode == CalMode.week || _mode == CalMode.day || _mode == CalMode.threeDays || _mode == CalMode.month))
-        IconBtn(_side ? Ic.panelRightClose : Ic.panelRight, tip: _mode == CalMode.month ? 'Panel del día' : 'Pendientes sin hora', on: _side, onTap: () => setState(() => _side = !_side)),
+        IconBtn(_side ? Ic.panelRightClose : Ic.panelRight, tip: _mode == CalMode.month ? tr('Day panel', 'Panel del día') : tr('Pending without a time', 'Pendientes sin hora'), on: _side, onTap: () => setState(() => _side = !_side)),
     ]);
     return Column(children: [
       Padding(
@@ -166,15 +167,15 @@ class _CalendarViewState extends State<CalendarView> {
             final sub = switch (_mode) {
               CalMode.day => toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(_focus)),
               CalMode.week || CalMode.threeDays => 'Semana ${isoWeek(_selected)}',
-              CalMode.year => 'Toca un mes para abrirlo',
+              CalMode.year => tr('Tap a month to open it', 'Toca un mes para abrirlo'),
               _ => '${_focus.year}',
             };
             final big = _mode == CalMode.day ? DateFormat("d 'de' MMMM", 'es').format(_focus) : shown;
             final views4 = PillTabs<CalMode>(
-              items: const [
-                PillTab(CalMode.day, 'Día', Ic.sun, color: C.amber),
-                PillTab(CalMode.week, 'Semana', Ic.calendarRange, color: C.blue),
-                PillTab(CalMode.month, 'Mes', Ic.calendarDays, color: C.green),
+              items: [
+                PillTab(CalMode.day, tr('Day', 'Día'), Ic.sun, color: C.amber),
+                PillTab(CalMode.week, tr('Week', 'Semana'), Ic.calendarRange, color: C.blue),
+                PillTab(CalMode.month, tr('Month', 'Mes'), Ic.calendarDays, color: C.green),
                 PillTab(CalMode.agenda, 'Agenda', Ic.listTodo, color: C.sand),
               ],
               value: switch (_mode) { CalMode.threeDays => CalMode.week, CalMode.year => CalMode.month, final m => m },
@@ -219,7 +220,7 @@ class _CalendarViewState extends State<CalendarView> {
                       ? Padding(
                           key: const ValueKey('hoy'),
                           padding: const EdgeInsets.only(right: 6),
-                          child: MLink('Hoy', onTap: () => setState(() {
+                          child: MLink(tr('Today', 'Hoy'), onTap: () => setState(() {
                                 _focus = today;
                                 _selected = today;
                                 if (_mode == CalMode.year) _setMode(CalMode.month);
@@ -228,14 +229,14 @@ class _CalendarViewState extends State<CalendarView> {
                       : const SizedBox(key: ValueKey('no')),
                 ),
                 FabClaim(onTap: () => showMQuickAdd(context, const Sel.smart(SmartList.inbox), day: _selected)),
-                Builder(builder: (bc) => MRound(Ic.ellipsis, tip: 'Más', onTap: () async {
+                Builder(builder: (bc) => MRound(Ic.ellipsis, tip: tr('More', 'Más'), onTap: () async {
                       final box = bc.findRenderObject() as RenderBox;
                       final v = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height + 6)), [
-                        const MenuOpt('event', 'Nuevo evento', icon: Ic.calendar),
-                        const MenuOpt('plan', 'Planificar el día en los huecos', icon: Ic.magic),
-                        MenuOpt('three', _mode == CalMode.threeDays ? 'Ver la semana' : 'Ver 3 días', icon: Ic.columns3, divider: true),
-                        MenuOpt('year', _mode == CalMode.year ? 'Ver el mes' : 'Ver el año', icon: Ic.calendarStar),
-                        const MenuOpt('cals', 'Calendarios', icon: Ic.calendarStar, divider: true),
+                        MenuOpt('event', tr('New event', 'Nuevo evento'), icon: Ic.calendar),
+                        MenuOpt('plan', tr('Plan the day in free slots', 'Planificar el día en los huecos'), icon: Ic.magic),
+                        MenuOpt('three', _mode == CalMode.threeDays ? tr('View week', 'Ver la semana') : tr('View 3 days', 'Ver 3 días'), icon: Ic.columns3, divider: true),
+                        MenuOpt('year', _mode == CalMode.year ? tr('View month', 'Ver el mes') : tr('View year', 'Ver el año'), icon: Ic.calendarStar),
+                        MenuOpt('cals', tr('Calendars', 'Calendarios'), icon: Ic.calendarStar, divider: true),
                       ]);
                       if (!context.mounted) return;
                       if (v == 'event') newEvent();
@@ -323,7 +324,7 @@ class _CalendarViewState extends State<CalendarView> {
     final shown = days.where((d) => d == today || _agendaOn(s, d, start).isNotEmpty || s.eventsOn(d).isNotEmpty).toList();
     final pad = MediaQuery.paddingOf(context);
     if (shown.length == 1 && _agendaOn(s, today, start).isEmpty && s.eventsOn(today).isEmpty) {
-      return const EmptyState(icon: Ic.calendar, title: 'Nada en las próximas semanas', subtitle: 'Las tareas con fecha y tus eventos aparecerán aquí.');
+      return EmptyState(icon: Ic.calendar, title: tr('Nothing in the coming weeks', 'Nada en las próximas semanas'), subtitle: tr('Tasks with a date and your events will show up here.', 'Las tareas con fecha y tus eventos aparecerán aquí.'));
     }
     String? lastMonth;
     final rows = <Widget>[];
@@ -348,7 +349,7 @@ class _CalendarViewState extends State<CalendarView> {
                   Text('${d.day}',
                       textScaler: TextScaler.noScaling,
                       style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.8, height: 1.05, color: isToday ? C.text : C.text2, fontFeatures: const [FontFeature.tabularFigures()])),
-                  Text(isToday ? 'Hoy' : toBeginningOfSentenceCase(DateFormat('EEE', 'es').format(d).replaceAll('.', '')),
+                  Text(isToday ? tr('Today', 'Hoy') : toBeginningOfSentenceCase(DateFormat('EEE', 'es').format(d).replaceAll('.', '')),
                       textScaler: TextScaler.noScaling,
                       style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w600, color: isToday ? C.text2 : C.faint)),
                 ]),
@@ -530,7 +531,7 @@ class _CalendarViewState extends State<CalendarView> {
                           s.update(t, (t) {
                             final o = t.due;
                             t.due = o != null && t.hasTime ? DateTime(d.year, d.month, d.day, o.hour, o.minute) : d;
-                          }, label: 'Cambiar fecha');
+                          }, label: tr('Change date', 'Cambiar fecha'));
                         },
                         builder: (ctx, cand, _) => GestureDetector(
                           onTap: () => setState(() => _selected = d),
@@ -603,7 +604,7 @@ class _CalendarViewState extends State<CalendarView> {
                                       if (items.length + evs.take(2).length > 4)
                                         Padding(
                                           padding: const EdgeInsets.only(left: 4, top: 1),
-                                          child: Text('+${items.length + evs.take(2).length - 4} más', style: const TextStyle(fontSize: Fs.xxs, color: C.faint)),
+                                          child: Text(tr('+${items.length + evs.take(2).length - 4} more', '+${items.length + evs.take(2).length - 4} más'), style: const TextStyle(fontSize: Fs.xxs, color: C.faint)),
                                         ),
                                     ]),
                                     ),
@@ -664,9 +665,9 @@ class _CalendarViewState extends State<CalendarView> {
             for (final e in selEvents) _EventRow(event: e),
             for (final t in selTasks) TaskTile(key: ValueKey(t.id), task: t, draggable: true, showDate: false),
             if (selEvents.isEmpty && selTasks.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(Sp.sm, Sp.md, Sp.sm, Sp.md),
-                child: Text('Día libre. Escribe abajo para añadir algo.', style: TextStyle(fontSize: Fs.sm, color: C.faint)),
+                child: Text(tr('Free day. Type below to add something.', 'Día libre. Escribe abajo para añadir algo.'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
               ),
             const SizedBox(height: 6),
             _DayQuickAdd(day: _selected),
@@ -691,7 +692,7 @@ class _CalendarViewState extends State<CalendarView> {
     final mDay = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       MLabel(toBeginningOfSentenceCase(fmtDay(_selected, DateTime.now())), count: n == 0 ? null : n),
       if (n == 0)
-        _MFree(label: 'Día libre. Toca para apuntar algo.', onTap: add)
+        _MFree(label: tr('Free day. Tap to add something.', 'Día libre. Toca para apuntar algo.'), onTap: add)
       else
         ClipRRect(
           borderRadius: BorderRadius.circular(M.radius),
@@ -722,7 +723,7 @@ class _CalendarViewState extends State<CalendarView> {
   Widget _agenda(BuildContext context, AppState s, Tq tq) {
     final days = [for (var i = 0; i < 30; i++) addDays(_focus, i)];
     final any = days.any((d) => _agendaOn(s, d, _focus).isNotEmpty || s.eventsOn(d).isNotEmpty);
-    if (!any) return const EmptyState(icon: Ic.calendar, title: 'Nada en los próximos 30 días', subtitle: 'Las tareas con fecha y tus eventos aparecerán aquí.');
+    if (!any) return EmptyState(icon: Ic.calendar, title: tr('Nothing in the next 30 days', 'Nada en los próximos 30 días'), subtitle: tr('Tasks with a date and your events will show up here.', 'Las tareas con fecha y tus eventos aparecerán aquí.'));
     return ListView(padding: const EdgeInsets.fromLTRB(Sp.xl - 4, 0, Sp.xl - 4, 100), children: [
       for (final d in days)
         if (_agendaOn(s, d, _focus).isNotEmpty || s.eventsOn(d).isNotEmpty) ...[
@@ -830,7 +831,7 @@ class _EventRow extends StatelessWidget {
           const SizedBox(width: Sp.md),
           Expanded(child: Text(event.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text))),
           const SizedBox(width: Sp.sm),
-          Text(event.allDay ? 'Todo el día' : '${fmtTime(event.start)} – ${fmtTime(event.end)}',
+          Text(event.allDay ? tr('All day', 'Todo el día') : '${fmtTime(event.start)} – ${fmtTime(event.end)}',
               style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
         ]),
       );
@@ -854,7 +855,7 @@ class _MEventRow extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(event.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
-                  Text(event.allDay ? 'Todo el día' : '${fmtTime(event.start)} – ${fmtTime(event.end)}',
+                  Text(event.allDay ? tr('All day', 'Todo el día') : '${fmtTime(event.start)} – ${fmtTime(event.end)}',
                       maxLines: 1, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
                 ]),
               ),
@@ -865,9 +866,9 @@ class _MEventRow extends StatelessWidget {
 }
 
 class _MFree extends StatelessWidget {
-  const _MFree({required this.onTap, this.label = 'Libre'});
+  const _MFree({required this.onTap, this.label});
   final VoidCallback onTap;
-  final String label;
+  final String? label;
 
   @override
   Widget build(BuildContext context) => MPress(
@@ -878,7 +879,7 @@ class _MFree extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: 12),
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: C.active, width: 1.2)),
           child: Row(children: [
-            Expanded(child: Text(label, style: const TextStyle(fontSize: Fs.md, color: C.dim, fontWeight: FontWeight.w400))),
+            Expanded(child: Text(label ?? tr('Free', 'Libre'), style: const TextStyle(fontSize: Fs.md, color: C.dim, fontWeight: FontWeight.w400))),
             const Icon(Ic.plus, size: 17, color: C.dim),
           ]),
         ),
@@ -929,19 +930,19 @@ class _Unscheduled extends StatelessWidget {
       padding: const EdgeInsets.all(Sp.md),
       decoration: sqBox(color: C.s3, r: R.lg, border: C.line),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Sin programar', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+        Text(tr('Unscheduled', 'Sin programar'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
         const SizedBox(height: 2),
-        const Text('Arrástralas a la rejilla para darles hora', style: TextStyle(fontSize: Fs.xs, color: C.faint)),
+        Text(tr('Drag them onto the grid to give them a time', 'Arrástralas a la rejilla para darles hora'), style: TextStyle(fontSize: Fs.xs, color: C.faint)),
         if (planned > free && free > 0)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text('Planificado ${planned ~/ 60} h ${planned % 60} min y quedan ${free ~/ 60} h ${free % 60} min libres',
+            child: Text(tr('Planned ${planned ~/ 60} h ${planned % 60} min, with ${free ~/ 60} h ${free % 60} min still free', 'Planificado ${planned ~/ 60} h ${planned % 60} min y quedan ${free ~/ 60} h ${free % 60} min libres'),
                 style: const TextStyle(fontSize: Fs.xs, color: C.amber)),
           ),
         const SizedBox(height: 8),
         Expanded(
           child: items.isEmpty
-              ? const Center(child: Text('Todo tiene hora', style: TextStyle(color: C.faint, fontSize: Fs.sm)))
+              ? Center(child: Text(tr('Everything has a time', 'Todo tiene hora'), style: TextStyle(color: C.faint, fontSize: Fs.sm)))
               : ListView(children: [
                   for (final t in items.take(80))
                     Draggable<String>(
@@ -971,7 +972,7 @@ class _DayQuickAdd extends StatelessWidget {
       sel: const Sel.smart(SmartList.inbox),
       compact: true,
       onAdded: (t) {
-        if (t.due == null) AppState.instance.update(t, (t) => t.due = day, label: 'Crear tarea');
+        if (t.due == null) AppState.instance.update(t, (t) => t.due = day, label: tr('Create task', 'Crear tarea'));
       },
     );
   }
@@ -1103,7 +1104,7 @@ class _TimeGridState extends State<_TimeGrid> {
                     if (allDay.length > 3)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text('+${allDay.length - 2} más', style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                        child: Text(tr('+${allDay.length - 2} more', '+${allDay.length - 2} más'), style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
                       ),
                   ]),
                 ),
@@ -1152,7 +1153,7 @@ class _TimeGridState extends State<_TimeGrid> {
                           t.due = DateTime(d.year, d.month, d.day, m ~/ 60, m % 60);
                           t.hasTime = true;
                           t.duration ??= 30;
-                        }, label: 'Mover bloque');
+                        }, label: tr('Move block', 'Mover bloque'));
                       },
                       builder: (_, cand, __) => GestureDetector(
                         onTapUp: (det) async {
@@ -1214,11 +1215,11 @@ class _TimeGridState extends State<_TimeGrid> {
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(Sp.xl),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Nuevo a las ${fmtTime(when)}', style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+          Text(tr('New at ${fmtTime(when)}', 'Nuevo a las ${fmtTime(when)}'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
           const SizedBox(height: Sp.lg),
-          Field(controller: c, hint: 'Título', autofocus: true, onSubmit: (_) => Navigator.pop(ctx, 'task')),
+          Field(controller: c, hint: tr('Title', 'Título'), autofocus: true, onSubmit: (_) => Navigator.pop(ctx, 'task')),
           const SizedBox(height: Sp.xl),
-          dialogActions(ctx, cancel: 'Evento', ok: 'Tarea', onCancel: () => Navigator.pop(ctx, 'event'), onOk: () => Navigator.pop(ctx, 'task')),
+          dialogActions(ctx, cancel: tr('Event', 'Evento'), ok: tr('Task', 'Tarea'), onCancel: () => Navigator.pop(ctx, 'event'), onOk: () => Navigator.pop(ctx, 'task')),
         ]),
       ),
     );
@@ -1302,7 +1303,7 @@ class _BlockState extends State<_Block> {
             onVerticalDragEnd: (_) {
               final add = ((_dragH ?? 0) / _TimeGridState.hourH * 60 / 15).round() * 15;
               _dragH = null;
-              s.update(t, (t) => t.duration = ((t.duration ?? 30) + add).clamp(15, 12 * 60), label: 'Cambiar duración');
+              s.update(t, (t) => t.duration = ((t.duration ?? 30) + add).clamp(15, 12 * 60), label: tr('Change duration', 'Cambiar duración'));
             },
           ),
         ),

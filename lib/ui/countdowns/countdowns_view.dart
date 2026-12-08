@@ -13,6 +13,7 @@ import '../empty.dart';
 import '../kit.dart';
 import '../pickers.dart';
 import '../../mobile/m_kit.dart' show M, MRow, MRound;
+import '../../app/lang.dart';
 
 const _glyphs = ['confetti', 'cake', 'plane', 'ring', 'student', 'beach', 'tree', 'heart', 'flag', 'calendar', 'rocket', 'baby', 'gift'];
 
@@ -34,20 +35,20 @@ class CountdownsView extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       FabClaim(onTap: () => _edit(context, null)),
       PageHead(
-        title: 'Cuentas atrás',
-        sub: items.isEmpty ? 'Las fechas que importan' : '${items.length} ${items.length == 1 ? 'fecha' : 'fechas'}',
+        title: tr('Countdowns', 'Cuentas atrás'),
+        sub: items.isEmpty ? tr('The dates that matter', 'Las fechas que importan') : '${items.length} ${items.length == 1 ? 'fecha' : 'fechas'}',
         onMenu: onMenu,
       ),
       Expanded(
         child: items.isEmpty
             ? EmptyHero(
                 icon: Ic.hourglass,
-                title: 'Cuenta los días',
-                body: 'Las fechas que importan, siempre a la vista.',
-                action: 'Nueva cuenta atrás',
+                title: tr('Count the days', 'Cuenta los días'),
+                body: tr('The dates that matter, always in sight.', 'Las fechas que importan, siempre a la vista.'),
+                action: tr('New countdown', 'Nueva cuenta atrás'),
                 onAction: () => _edit(context, null),
                 examples: [
-                  for (final (t, e, d) in const [('Cumpleaños', 'cake', 30), ('Viaje', 'plane', 45), ('Examen', 'student', 14), ('Vacaciones', 'beach', 90), ('Aniversario', 'heart', 60)])
+                  for (final (t, e, d) in [(tr('Birthday', 'Cumpleaños'), 'cake', 30), (tr('Trip', 'Viaje'), 'plane', 45), (tr('Exam', 'Examen'), 'student', 14), (tr('Holidays', 'Vacaciones'), 'beach', 90), (tr('Anniversary', 'Aniversario'), 'heart', 60)])
                     EmptyExample(t, () => _edit(context, null, title: t, emoji: e, days: d)),
                 ],
               )
@@ -59,7 +60,7 @@ class CountdownsView extends StatelessWidget {
                 itemCount: items.length + (wide || items.length.isOdd ? 1 : 0),
                 itemBuilder: (_, j) {
                   final k = wide ? j - 1 : j;
-                  if (k < 0 || k >= items.length) return NewTile(label: 'Nueva', onTap: () => _edit(context, null));
+                  if (k < 0 || k >= items.length) return NewTile(label: tr('New', 'Nueva'), onTap: () => _edit(context, null));
                   return Entrance(delay: Duration(milliseconds: (j > 12 ? 12 : j) * 40), child: _Card(c: items[k], onTap: () => _edit(context, items[k])));
                 },
               ),
@@ -83,7 +84,7 @@ class CountdownsView extends StatelessWidget {
         return Padding(
           padding: const EdgeInsets.all(Sp.xl),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(c == null ? 'Nueva cuenta atrás' : 'Editar cuenta atrás',
+            Text(c == null ? tr('New countdown', 'Nueva cuenta atrás') : tr('Edit countdown', 'Editar cuenta atrás'),
                 style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
             const SizedBox(height: Sp.lg),
             if (MediaQuery.sizeOf(ctx).width < 600)
@@ -98,7 +99,7 @@ class CountdownsView extends StatelessWidget {
                   onSubmitted: (_) => FocusScope.of(ctx).unfocus(),
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: C.text),
                   cursorColor: C.text,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isCollapsed: true,
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
@@ -106,13 +107,13 @@ class CountdownsView extends StatelessWidget {
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
-                    hintText: '¿Qué esperas? Viaje, cumple…',
+                    hintText: tr('What are you waiting for? Trip, birthday…', '¿Qué esperas? Viaje, cumple…'),
                     hintStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: C.dim),
                   ),
                 ),
               )
             else
-              Field(controller: titleC, autofocus: c == null, hint: 'Título: «Viaje a Roma», «Cumple de Ana»…', onSubmit: (_) => FocusScope.of(ctx).unfocus()),
+              Field(controller: titleC, autofocus: c == null, hint: tr('Title: "Trip to Rome", "Ana\'s birthday"…', 'Título: «Viaje a Roma», «Cumple de Ana»…'), onSubmit: (_) => FocusScope.of(ctx).unfocus()),
             const SizedBox(height: Sp.md),
             if (MediaQuery.sizeOf(ctx).width < 600) ...[
               const SizedBox(height: Sp.xs),
@@ -121,7 +122,7 @@ class CountdownsView extends StatelessWidget {
                 child: ColoredBox(
                   color: M.card2,
                   child: Column(children: [
-                    MRow(icon: Ic.calendar, color: C.text2, title: 'Fecha', value: DateFormat('d MMM y', 'es').format(date), onTap: () async {
+                    MRow(icon: Ic.calendar, color: C.text2, title: tr('Date', 'Fecha'), value: DateFormat('d MMM y', 'es').format(date), onTap: () async {
                       final d = await pickDateSq(context: ctx, firstDate: DateTime(1900), lastDate: DateTime(2200), initialDate: date);
                       if (d != null) set(() => date = DateTime(d.year, d.month, d.day, date.hour, date.minute));
                     }),
@@ -129,9 +130,9 @@ class CountdownsView extends StatelessWidget {
                     MRow(
                       icon: Ic.clock,
                       color: C.text2,
-                      title: 'Hora',
-                      value: c0HasTime(date) ? DateFormat('HH:mm').format(date) : 'Sin hora',
-                      trailing: c0HasTime(date) ? MRound(Ic.x, size: 30, fill: M.card, tip: 'Quitar hora', onTap: () => set(() => date = DateTime(date.year, date.month, date.day))) : null,
+                      title: tr('Time', 'Hora'),
+                      value: c0HasTime(date) ? DateFormat('HH:mm').format(date) : tr('No time', 'Sin hora'),
+                      trailing: c0HasTime(date) ? MRound(Ic.x, size: 30, fill: M.card, tip: tr('Remove time', 'Quitar hora'), onTap: () => set(() => date = DateTime(date.year, date.month, date.day))) : null,
                       chevron: !c0HasTime(date),
                       onTap: () async {
                         final t = await pickTimeSq(context: ctx, initialTime: c0HasTime(date) ? TimeOfDay.fromDateTime(date) : const TimeOfDay(hour: 9, minute: 0));
@@ -139,7 +140,7 @@ class CountdownsView extends StatelessWidget {
                       },
                     ),
                     const Padding(padding: EdgeInsets.only(left: 56), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))),
-                    MRow(icon: Ic.repeat, color: C.text2, title: 'Cada año', trailing: Toggle(yearly, (v) => set(() => yearly = v)), onTap: () => set(() => yearly = !yearly)),
+                    MRow(icon: Ic.repeat, color: C.text2, title: tr('Every year', 'Cada año'), trailing: Toggle(yearly, (v) => set(() => yearly = v)), onTap: () => set(() => yearly = !yearly)),
                   ]),
                 ),
               ),
@@ -150,13 +151,13 @@ class CountdownsView extends StatelessWidget {
                 if (d != null) set(() => date = DateTime(d.year, d.month, d.day, date.hour, date.minute));
               }),
               const SizedBox(width: Sp.sm),
-              Btn(c0HasTime(date) ? DateFormat('HH:mm').format(date) : 'Hora', icon: Ic.clock, ghost: !c0HasTime(date), onTap: () async {
+              Btn(c0HasTime(date) ? DateFormat('HH:mm').format(date) : tr('Time', 'Hora'), icon: Ic.clock, ghost: !c0HasTime(date), onTap: () async {
                 final t = await pickTimeSq(context: ctx, initialTime: c0HasTime(date) ? TimeOfDay.fromDateTime(date) : const TimeOfDay(hour: 9, minute: 0));
                 if (t != null) set(() => date = DateTime(date.year, date.month, date.day, t.hour, t.minute));
               }),
-              if (c0HasTime(date)) IconBtn(Ic.x, tip: 'Quitar hora', size: 28, iconSize: 14, onTap: () => set(() => date = DateTime(date.year, date.month, date.day))),
+              if (c0HasTime(date)) IconBtn(Ic.x, tip: tr('Remove time', 'Quitar hora'), size: 28, iconSize: 14, onTap: () => set(() => date = DateTime(date.year, date.month, date.day))),
               const Spacer(),
-              const Text('Cada año', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.text2)),
+              Text(tr('Every year', 'Cada año'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.text2)),
               const SizedBox(width: Sp.sm),
               Toggle(yearly, (v) => set(() => yearly = v)),
             ]),
@@ -166,9 +167,9 @@ class CountdownsView extends StatelessWidget {
             ColorDots(value: color, onChanged: (v) => set(() => color = v)),
             const SizedBox(height: Sp.xl),
             Row(children: [
-              if (c != null) Btn('Borrar', icon: Ic.trash2, ghost: true, danger: true, onTap: () => Navigator.pop(ctx, 'delete')),
+              if (c != null) Btn(tr('Delete', 'Borrar'), icon: Ic.trash2, ghost: true, danger: true, onTap: () => Navigator.pop(ctx, 'delete')),
               const Spacer(),
-              Btn(c == null ? 'Crear' : 'Guardar', primary: true, onTap: () => Navigator.pop(ctx, 'ok')),
+              Btn(c == null ? tr('Create', 'Crear') : tr('Save', 'Guardar'), primary: true, onTap: () => Navigator.pop(ctx, 'ok')),
             ]),
           ]),
         );
@@ -186,7 +187,7 @@ class CountdownsView extends StatelessWidget {
       s.saveCountdown(x);
     } else if (r == 'delete' && c != null) {
       s.deleteCountdown(c);
-      if (context.mounted) toast(context, 'Borrada', undo: true);
+      if (context.mounted) toast(context, tr('Deleted', 'Borrada'), undo: true);
     }
   }
 }
@@ -225,7 +226,7 @@ class _Card extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.bottomLeft,
-              child: Text(days == 0 ? '¡Hoy!' : '$n',
+              child: Text(days == 0 ? tr('Today!', '¡Hoy!') : '$n',
                   style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, color: days == 0 ? C.amber : (days < 0 ? color.withValues(alpha: .6) : color), letterSpacing: -1.5, height: 1, fontFeatures: const [FontFeature.tabularFigures()])),
             ),
           ),
@@ -235,17 +236,17 @@ class _Card extends StatelessWidget {
               flex: 2,
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 5),
-                child: Text(days > 0 ? (n == 1 ? 'día' : 'días') : (n == 1 ? 'día desde' : 'días desde'),
+                child: Text(days > 0 ? (n == 1 ? tr('day', 'día') : tr('days', 'días')) : (n == 1 ? tr('day since', 'día desde') : tr('days since', 'días desde')),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
               ),
             ),
           const Spacer(),
-          if (c.yearly) const Padding(padding: EdgeInsets.only(bottom: 6), child: Tooltip(message: 'Cada año', child: Icon(Ic.repeat, size: 13, color: C.faint))),
+          if (c.yearly) Padding(padding: EdgeInsets.only(bottom: 6), child: Tooltip(message: tr('Every year', 'Cada año'), child: Icon(Ic.repeat, size: 13, color: C.faint))),
         ]),
         const SizedBox(height: Sp.sm),
         Row(children: [
           Expanded(
-            child: Text(c.title.isEmpty ? 'Sin título' : c.title,
+            child: Text(c.title.isEmpty ? tr('Untitled', 'Sin título') : c.title,
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md, height: 1.25)),
           ),
           if (c.hasTime)
@@ -280,12 +281,12 @@ String _left(Countdown c, DateTime now) {
   final d = c.nextDate(now);
   final at = DateTime(d.year, d.month, d.day, c.date.hour, c.date.minute);
   final hm = DateFormat('HH:mm').format(at);
-  if (!c0HasTime(c.date)) return dateOnly(at) == dateOnly(now) ? 'Hoy' : DateFormat('EEEE', 'es').format(at);
+  if (!c0HasTime(c.date)) return dateOnly(at) == dateOnly(now) ? tr('Today', 'Hoy') : DateFormat('EEEE', 'es').format(at);
   if (dateOnly(at) != dateOnly(now)) return hm;
   final diff = at.difference(now);
-  if (diff.isNegative) return 'Era a las $hm';
-  if (diff.inMinutes < 60) return 'En ${diff.inMinutes} min';
-  return 'En ${diff.inHours} h ${diff.inMinutes % 60} min';
+  if (diff.isNegative) return tr('It was at $hm', 'Era a las $hm');
+  if (diff.inMinutes < 60) return tr('In ${diff.inMinutes} min', 'En ${diff.inMinutes} min');
+  return tr('In ${diff.inHours} h ${diff.inMinutes % 60} min', 'En ${diff.inHours} h ${diff.inMinutes % 60} min');
 }
 
 class _Page extends StatelessWidget {

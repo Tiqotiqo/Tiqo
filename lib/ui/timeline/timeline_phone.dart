@@ -14,6 +14,7 @@ import '../../mobile/m_sheet.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../tasks/task_detail.dart';
+import '../../app/lang.dart';
 
 const _headH = 58.0;
 const _rowH = 42.0;
@@ -128,7 +129,7 @@ class _TimelinePhoneState extends State<TimelinePhone> {
       final end = DateTime(e.year, e.month, e.day + n, e.hour, e.minute);
       t.due = end;
       t.start = t.milestone || dateOnly(start) == dateOnly(end) ? null : start;
-    }, label: 'Mover en el cronograma');
+    }, label: tr('Move in the timeline', 'Mover en el cronograma'));
     HapticFeedback.selectionClick();
   }
 
@@ -137,10 +138,10 @@ class _TimelinePhoneState extends State<TimelinePhone> {
     final canSection = widget.sections.isNotEmpty;
     final cur = s.setting<String>('timelineGroup', canSection ? 'section' : 'list');
     final v = await showMActions<String>(context, [
-      if (canSection) MAction('section', 'Por sección', icon: Ic.layers, selected: cur == 'section'),
-      MAction('list', 'Por lista', icon: Ic.list, selected: cur == 'list'),
-      MAction('none', 'Todo junto', icon: Ic.timeline, selected: cur == 'none'),
-    ], title: 'Agrupar');
+      if (canSection) MAction('section', tr('By section', 'Por sección'), icon: Ic.layers, selected: cur == 'section'),
+      MAction('list', tr('By list', 'Por lista'), icon: Ic.list, selected: cur == 'list'),
+      MAction('none', tr('All together', 'Todo junto'), icon: Ic.timeline, selected: cur == 'none'),
+    ], title: tr('Group', 'Agrupar'));
     if (v != null) s.setSetting('timelineGroup', v);
   }
 
@@ -161,12 +162,12 @@ class _TimelinePhoneState extends State<TimelinePhone> {
       String key;
       if (group == 'section') {
         key = secIds.contains(t.sectionId) ? t.sectionId! : '_none';
-        names[key] = key == '_none' ? 'Sin sección' : widget.sections.firstWhere((x) => x.id == key).name;
+        names[key] = key == '_none' ? tr('No section', 'Sin sección') : widget.sections.firstWhere((x) => x.id == key).name;
         colors[key] = _live(s.colorOf(t), key);
       } else if (group == 'list') {
         final l = s.listOf(t);
         key = l?.id ?? '_inbox';
-        names[key] = l?.name ?? 'Bandeja';
+        names[key] = l?.name ?? tr('Inbox', 'Bandeja');
         colors[key] = _live(s.colorOf(t), key);
       } else {
         key = '_all';
@@ -189,7 +190,7 @@ class _TimelinePhoneState extends State<TimelinePhone> {
       }
     }
     if (undated.isNotEmpty) {
-      out.add(_Line.group('_undated', 'Sin fecha', C.faint, undated.length, 0));
+      out.add(_Line.group('_undated', tr('No date', 'Sin fecha'), C.faint, undated.length, 0));
       if (!_collapsed.contains('_undated')) {
         for (final t in undated) {
           out.add(_Line.task(t, s.colorOf(t)));
@@ -229,7 +230,7 @@ class _TimelinePhoneState extends State<TimelinePhone> {
         Expanded(
           child: SegTabs<String>(
             dense: true,
-            items: const [('week', 'Semana', null), ('month', 'Mes', null), ('quarter', 'Trimestre', null)],
+            items: [('week', tr('Week', 'Semana'), null), ('month', tr('Month', 'Mes'), null), ('quarter', tr('Quarter', 'Trimestre'), null)],
             value: scaleKey,
             onChanged: (k) {
               _setScale(_scales[k]!);
@@ -238,16 +239,16 @@ class _TimelinePhoneState extends State<TimelinePhone> {
           ),
         ),
         const SizedBox(width: 8),
-        MRound(Ic.calendar, size: 36, tip: 'Ir a hoy', onTap: _goToday),
+        MRound(Ic.calendar, size: 36, tip: tr('Go to today', 'Ir a hoy'), onTap: _goToday),
         const SizedBox(width: 6),
-        MRound(Ic.layers, size: 36, tip: 'Agrupar', onTap: _groupMenu),
+        MRound(Ic.layers, size: 36, tip: tr('Group', 'Agrupar'), onTap: _groupMenu),
       ]),
     );
 
     if (lines.isEmpty) {
       return Column(children: [
         toolbar,
-        const Expanded(child: EmptyState(icon: Ic.timeline, title: 'Nada en el cronograma', subtitle: 'Pon fecha a una tarea y aparecerá aquí como una barra')),
+        Expanded(child: EmptyState(icon: Ic.timeline, title: tr('Nothing in the timeline', 'Nada en el cronograma'), subtitle: tr('Give a task a date and it\'ll show up here as a bar', 'Pon fecha a una tarea y aparecerá aquí como una barra'))),
       ]);
     }
 
@@ -431,7 +432,7 @@ class _TimelinePhoneState extends State<TimelinePhone> {
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: C.lineStrong)),
           child: Row(children: [
             Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.text2))),
-            const Text('Poner fecha', style: TextStyle(fontSize: Fs.xs, color: C.faint)),
+            Text(tr('Set date', 'Poner fecha'), style: TextStyle(fontSize: Fs.xs, color: C.faint)),
           ]),
         ),
       ),
