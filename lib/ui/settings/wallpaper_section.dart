@@ -10,6 +10,7 @@ import '../../app/wallpaper.dart';
 import '../../data/app_state.dart';
 import '../common.dart';
 import '../../app/icons.dart';
+import '../../app/lang.dart';
 
 final Map<int, Future<ui.Image?>> _thumbs = {};
 
@@ -36,9 +37,9 @@ class PersonalizeSection extends StatelessWidget {
       final bytes = r?.files.single.bytes;
       if (bytes == null) return;
       final ok = await Wallpaper.instance.setCustom(bytes);
-      if (!ok && context.mounted) toast(context, 'No se pudo abrir esa imagen');
+      if (!ok && context.mounted) toast(context, tr('Couldn\'t open that image', 'No se pudo abrir esa imagen'));
     } catch (e) {
-      if (context.mounted) toast(context, 'No se pudo abrir: $e');
+      if (context.mounted) toast(context, tr('Couldn\'t open: $e', 'No se pudo abrir: $e'));
     }
   }
 
@@ -120,14 +121,14 @@ class PersonalizeSection extends StatelessWidget {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (!Wallpaper.darkOnly) ...[
-      label('DISEÑO'),
-      chips<String>(const [('studio', 'Estudio'), ('glass', 'Invisible')], s.setting('layout', 'studio'),
+      label(tr('LAYOUT', 'DISEÑO')),
+      chips<String>([('studio', tr('Studio', 'Estudio')), ('glass', 'Invisible')], s.setting('layout', 'studio'),
           (v) => s.setSetting('layout', v)),
       label('FONDO'),
       SizedBox(
         height: 106,
         child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-          tile('solid', 'Oscuro', Container(
+          tile('solid', tr('Dark', 'Oscuro'), Container(
             color: const Color(0xFF1C1C1C),
             child: Row(children: [
               Container(width: 18, color: Colors.black),
@@ -145,7 +146,7 @@ class PersonalizeSection extends StatelessWidget {
           if (systemGlassSupported && w.desktopPath != null) ...[
             tile('desktop', 'Invisible', Stack(fit: StackFit.expand, children: [
               iconPreview(Ic.appWindow),
-              Positioned(left: 8, bottom: 6, child: Text('tu escritorio', style: TextStyle(fontSize: Fs.micro, color: tq.muted))),
+              Positioned(left: 8, bottom: 6, child: Text(tr('your desktop', 'tu escritorio'), style: TextStyle(fontSize: Fs.micro, color: tq.muted))),
             ]), () => w.setKind('desktop')),
             const SizedBox(width: 10),
           ],
@@ -153,10 +154,10 @@ class PersonalizeSection extends StatelessWidget {
             tile(k.id, k.name, _SkyThumb(k.sky), () => w.setKind(k.id)),
             const SizedBox(width: 10),
           ],
-          tile('custom', 'Tu imagen', iconPreview(Ic.imagePlus), () => _pick(context)),
+          tile('custom', tr('Your image', 'Tu imagen'), iconPreview(Ic.imagePlus), () => _pick(context)),
           const SizedBox(width: 10),
           if (systemGlassSupported) ...[
-            tile('acrylic', 'Cristal real', iconPreview(Ic.layers), () => w.setKind('acrylic')),
+            tile('acrylic', tr('Real glass', 'Cristal real'), iconPreview(Ic.layers), () => w.setKind('acrylic')),
             const SizedBox(width: 10),
           ],
         ]),
@@ -166,27 +167,27 @@ class PersonalizeSection extends StatelessWidget {
         chips<int>([for (var i = 0; i < textureNames.length; i++) (i, textureNames[i])], w.texture, (v) => w.set('bdTexture:${w.kind}', v)),
         const SizedBox(height: 6),
         if (w.texture != 4) ...[
-          slider('Tamaño', 'bdCell:${w.kind}', w.cell, 2, 14, divisions: 12, fmt: (v) => '${v.round()} px'),
-          slider('Grosor', 'bdDot', w.dot, .3, 1),
-          slider('Intensidad', 'bdMix', w.mix, 0, 1),
-          toggle('Textura en todo el fondo', 'También detrás de la barra lateral', w.rootTexture, (v) => w.set('bdRootTexture', v)),
+          slider(tr('Size', 'Tamaño'), 'bdCell:${w.kind}', w.cell, 2, 14, divisions: 12, fmt: (v) => '${v.round()} px'),
+          slider(tr('Thickness', 'Grosor'), 'bdDot', w.dot, .3, 1),
+          slider(tr('Intensity', 'Intensidad'), 'bdMix', w.mix, 0, 1),
+          toggle(tr('Texture on the whole background', 'Textura en todo el fondo'), tr('Also behind the sidebar', 'También detrás de la barra lateral'), w.rootTexture, (v) => w.set('bdRootTexture', v)),
         ],
         label('LUZ'),
-        slider('Oscurecer fondo', 'bdBackDim', w.rawBackDim, 0, .8),
-        slider('Oscurecer paneles', 'bdPanelDim', w.rawPanelDim, 0, .9),
-        slider('Desenfoque', 'bdBlur', w.blur, 0, 30, fmt: (v) => v.round().toString()),
+        slider(tr('Darken background', 'Oscurecer fondo'), 'bdBackDim', w.rawBackDim, 0, .8),
+        slider(tr('Darken panels', 'Oscurecer paneles'), 'bdPanelDim', w.rawPanelDim, 0, .9),
+        slider(tr('Blur', 'Desenfoque'), 'bdBlur', w.blur, 0, 30, fmt: (v) => v.round().toString()),
       ],
       if (w.kind == 'desktop')
         ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 18),
           leading: const Icon(Ic.refreshCw),
-          title: const Text('He cambiado el fondo de Windows'),
-          subtitle: Text('Volver a leerlo', style: TextStyle(color: tq.muted)),
+          title: Text(tr('I changed my Windows wallpaper', 'He cambiado el fondo de Windows')),
+          subtitle: Text(tr('Read it again', 'Volver a leerlo'), style: TextStyle(color: tq.muted)),
           onTap: () => w.refreshDesktop(),
         ),
       ],
       label('COLOR'),
-      if (w.active) toggle('Color del fondo (camaleón)', 'El acento sale de tu fondo', w.useAutoAccent, (v) => w.set('accentAuto', v)),
+      if (w.active) toggle(tr('Background color (chameleon)', 'Color del fondo (camaleón)'), tr('The accent comes from your wallpaper', 'El acento sale de tu fondo'), w.useAutoAccent, (v) => w.set('accentAuto', v)),
       Padding(
         padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
         child: Opacity(
@@ -202,13 +203,13 @@ class PersonalizeSection extends StatelessWidget {
         ),
       ),
       label('BARRA LATERAL'),
-      chips<String>(const [('left', 'Izquierda'), ('right', 'Derecha')], s.setting('sideSide', 'left'), (v) => s.setSetting('sideSide', v)),
+      chips<String>([('left', tr('Left', 'Izquierda')), ('right', tr('Right', 'Derecha'))], s.setting('sideSide', 'left'), (v) => s.setSetting('sideSide', v)),
       const SizedBox(height: 6),
-      slider('Ancho', 'sideWidth', s.setting('sideWidth', 264.0), 210, 340, divisions: 13, fmt: (v) => v.round().toString()),
+      slider(tr('Width', 'Ancho'), 'sideWidth', s.setting('sideWidth', 264.0), 210, 340, divisions: 13, fmt: (v) => v.round().toString()),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18),
         child: Row(children: [
-          const SizedBox(width: 130, child: Text('Columnas', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400))),
+          SizedBox(width: 130, child: Text(tr('Columns', 'Columnas'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400))),
           for (final n in [2, 3, 4])
             Padding(
               padding: const EdgeInsets.only(right: 8),
@@ -234,8 +235,8 @@ class PersonalizeSection extends StatelessWidget {
             ),
         ]),
       ),
-      toggle('Contadores', null, s.setting('sideCounts', true), (v) => s.setSetting('sideCounts', v)),
-      if (systemGlassSupported) toggle('Ocultar barra de título de Windows', 'Botones propios arriba a la izquierda', w.hideTitle, (v) => w.set('hideTitle', v)),
+      toggle(tr('Counters', 'Contadores'), null, s.setting('sideCounts', true), (v) => s.setSetting('sideCounts', v)),
+      if (systemGlassSupported) toggle(tr('Hide the Windows title bar', 'Ocultar barra de título de Windows'), tr('Tiqotiqo\'s own buttons at the top left', 'Botones propios arriba a la izquierda'), w.hideTitle, (v) => w.set('hideTitle', v)),
       label('TEXTO'),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -263,9 +264,9 @@ class PersonalizeSection extends StatelessWidget {
         ]),
       ),
       const SizedBox(height: 6),
-      slider('Tamaño de texto', 'textScale', textScale, .85, 1.3, divisions: 9, fmt: (v) => '${(v * 100).round()}%'),
+      slider(tr('Text size', 'Tamaño de texto'), 'textScale', textScale, .85, 1.3, divisions: 9, fmt: (v) => '${(v * 100).round()}%'),
       label('FORMA'),
-      slider('Esquinas', 'cornerRadius', s.setting('cornerRadius', 20.0), 6, 30, divisions: 12, fmt: (v) => v.round().toString()),
+      slider(tr('Corners', 'Esquinas'), 'cornerRadius', s.setting('cornerRadius', 20.0), 6, 30, divisions: 12, fmt: (v) => v.round().toString()),
       const SizedBox(height: 10),
     ]);
   }

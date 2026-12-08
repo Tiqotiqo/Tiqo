@@ -7,6 +7,7 @@ import '../../app/wallpaper.dart';
 import '../../data/app_state.dart';
 import '../kit.dart';
 import 'wallpaper_section.dart';
+import '../../app/lang.dart';
 
 class PersonalizeView extends StatelessWidget {
   const PersonalizeView({super.key, this.onMenu});
@@ -32,7 +33,7 @@ class PersonalizeView extends StatelessWidget {
         ),
       );
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        PageHead(title: 'Personalizar', sub: 'Tu Tiqotiqo, a tu manera', onMenu: onMenu),
+        PageHead(title: tr('Customize', 'Personalizar'), sub: tr('Your Tiqotiqo, your way', 'Tu Tiqotiqo, a tu manera'), onMenu: onMenu),
         Expanded(
           child: two
               ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -101,17 +102,17 @@ class _Preview extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Buenos días', style: TextStyle(fontFamily: appFont, fontSize: 30, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.8)),
+                Text(tr('Good morning', 'Buenos días'), style: TextStyle(fontFamily: appFont, fontSize: 30, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.8)),
                 const SizedBox(height: 4),
-                Text('3 tareas · 1 hábito · 25 min de Focus', style: TextStyle(fontFamily: appFont, color: kMuted, fontWeight: FontWeight.w400)),
+                Text(tr('3 tasks · 1 habit · 25 min of Focus', '3 tareas · 1 hábito · 25 min de Focus'), style: TextStyle(fontFamily: appFont, color: kMuted, fontWeight: FontWeight.w400)),
                 const SizedBox(height: 16),
                 Panel(
                   r: r,
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(children: [
-                    row('Repasar el tema 4', false, tagColor('estudio')),
-                    row('Llamar al dentista', false, tagColor('casa')),
-                    row('Enviar el informe', true, tagColor('trabajo')),
+                    row(tr('Review topic 4', 'Repasar el tema 4'), false, tagColor('estudio')),
+                    row(tr('Call the dentist', 'Llamar al dentista'), false, tagColor('casa')),
+                    row(tr('Send the report', 'Enviar el informe'), true, tagColor('trabajo')),
                   ]),
                 ),
                 const SizedBox(height: 12),
@@ -123,12 +124,12 @@ class _Preview extends StatelessWidget {
                       child: Row(children: [
                         Ring(value: .68, size: 46, stroke: 6, child: Text('68', style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: kText))),
                         const SizedBox(width: 12),
-                        const Expanded(child: Text('Semana', style: TextStyle(fontWeight: FontWeight.w400, color: kText))),
+                        Expanded(child: Text(tr('Week', 'Semana'), style: TextStyle(fontWeight: FontWeight.w400, color: kText))),
                       ]),
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Btn('Empezar', icon: IcF.play, primary: true),
+                  Btn(tr('Start', 'Empezar'), icon: IcF.play, primary: true),
                 ]),
                 const Spacer(),
                 Ticks(value: .6, n: 30, height: 10),

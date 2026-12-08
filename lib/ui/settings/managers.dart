@@ -8,6 +8,7 @@ import '../common.dart';
 import '../kit.dart';
 import '../lists/filter_dialog.dart';
 import '../tasks/task_detail.dart';
+import '../../app/lang.dart';
 
 class _ManagerPage extends StatelessWidget {
   const _ManagerPage({required this.title, required this.sub, required this.children});
@@ -28,7 +29,7 @@ class _ManagerPage extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 680),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Align(alignment: Alignment.centerLeft, child: Btn('Ajustes', icon: Ic.chevronLeft, ghost: true, dense: true, onTap: () => Navigator.pop(context))),
+                  Align(alignment: Alignment.centerLeft, child: Btn(tr('Settings', 'Ajustes'), icon: Ic.chevronLeft, ghost: true, dense: true, onTap: () => Navigator.pop(context))),
                   const SizedBox(height: Sp.lg),
                   Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Expanded(
@@ -108,13 +109,13 @@ class TagsManager extends StatelessWidget {
     final s = context.watch<AppState>();
     final tags = s.allTags;
     return _ManagerPage(
-      title: 'Etiquetas',
-      sub: tags.isEmpty ? 'Aún no tienes ninguna' : '${tags.length} etiquetas · renombrar, colores, unir y borrar',
+      title: tr('Tags', 'Etiquetas'),
+      sub: tags.isEmpty ? tr('You don\'t have any yet', 'Aún no tienes ninguna') : tr('${tags.length} tags · rename, colors, merge and delete', '${tags.length} etiquetas · renombrar, colores, unir y borrar'),
       children: [
         if (tags.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: Sp.x3),
-            child: EmptyState(icon: Ic.hash, title: 'Sin etiquetas', subtitle: 'Escribe #etiqueta al crear una tarea y aparecerá aquí.'),
+            child: EmptyState(icon: Ic.hash, title: tr('No tags', 'Sin etiquetas'), subtitle: tr('Type #tag when creating a task and it\'ll show up here.', 'Escribe #etiqueta al crear una tarea y aparecerá aquí.')),
           ),
         for (final (i, t) in tags.indexed)
           _MRow(
@@ -134,13 +135,13 @@ class TagsManager extends StatelessWidget {
             title: '#$t',
             sub: '${s.tasks.values.where((x) => x.deletedAt == null && x.tags.contains(t)).length} tareas',
             actions: [
-              IconBtn(Ic.pencil, tip: 'Renombrar o unir', size: 30, iconSize: 15, onTap: () async {
-                final v = await askText(context, 'Renombrar etiqueta', initial: t, hint: 'Si el nombre ya existe, se unen');
+              IconBtn(Ic.pencil, tip: tr('Rename or merge', 'Renombrar o unir'), size: 30, iconSize: 15, onTap: () async {
+                final v = await askText(context, tr('Rename tag', 'Renombrar etiqueta'), initial: t, hint: tr('If the name already exists, they merge', 'Si el nombre ya existe, se unen'));
                 if (v != null) s.renameTag(t, v);
               }),
-              IconBtn(Ic.trash2, tip: 'Quitar de todas las tareas', size: 30, iconSize: 15, onTap: () {
+              IconBtn(Ic.trash2, tip: tr('Remove from all tasks', 'Quitar de todas las tareas'), size: 30, iconSize: 15, onTap: () {
                 s.deleteTag(t);
-                toast(context, 'Etiqueta quitada', undo: true);
+                toast(context, tr('Tag removed', 'Etiqueta quitada'), undo: true);
               }),
             ],
           ),
@@ -155,7 +156,7 @@ class TagsManager extends StatelessWidget {
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(Sp.xl),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Color de #$t', style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+          Text(tr('Color of #$t', 'Color de #$t'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
           const SizedBox(height: Sp.lg),
           ColorDots(
             value: tagColor(t).toARGB32(),
@@ -178,38 +179,38 @@ class TemplatesManager extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     return _ManagerPage(
-      title: 'Plantillas y filtros',
-      sub: '${s.templates.length + s.listTemplates.length} plantillas · ${s.filters.length} filtros',
+      title: tr('Templates and filters', 'Plantillas y filtros'),
+      sub: tr('${s.templates.length + s.listTemplates.length} templates · ${s.filters.length} filters', '${s.templates.length + s.listTemplates.length} plantillas · ${s.filters.length} filtros'),
       children: [
-        _group('Plantillas de tarea'),
-        if (s.templates.isEmpty) _hint(touchUI(context) ? 'Guarda una desde el menú de los tres puntos de una tarea.' : 'Guarda una desde el menú de una tarea (clic derecho).'),
+        _group(tr('Task templates', 'Plantillas de tarea')),
+        if (s.templates.isEmpty) _hint(touchUI(context) ? tr('Save one from a task\'s three-dot menu.', 'Guarda una desde el menú de los tres puntos de una tarea.') : tr('Save one from a task\'s menu (right-click).', 'Guarda una desde el menú de una tarea (clic derecho).')),
         for (final (i, t) in s.templates.indexed)
           _MRow(
             first: i == 0,
             lead: const Icon(Ic.bookmark, size: 16, color: C.faint),
             title: t.title,
-            sub: '${s.subtasksOf(t.id).length} subtareas · ${t.checklist.length} elementos',
+            sub: tr('${s.subtasksOf(t.id).length} subtasks · ${t.checklist.length} items', '${s.subtasksOf(t.id).length} subtareas · ${t.checklist.length} elementos'),
             onTap: () => openTask(context, t),
-            actions: [IconBtn(Ic.trash2, tip: 'Borrar plantilla', size: 30, iconSize: 15, onTap: () => s.deleteTemplate(t))],
+            actions: [IconBtn(Ic.trash2, tip: tr('Delete template', 'Borrar plantilla'), size: 30, iconSize: 15, onTap: () => s.deleteTemplate(t))],
           ),
-        _group('Plantillas de lista'),
-        if (s.listTemplates.isEmpty) _hint('Guarda una desde el menú de una lista.'),
+        _group(tr('List templates', 'Plantillas de lista')),
+        if (s.listTemplates.isEmpty) _hint(tr('Save one from a list\'s menu.', 'Guarda una desde el menú de una lista.')),
         for (final (i, l) in s.listTemplates.indexed)
           _MRow(
             first: i == 0,
             lead: Icon(Ic.list, size: 16, color: l.colorValue),
             title: l.name,
-            sub: '${l.sections.length} secciones · ${s.tasks.values.where((t) => t.listId == l.id && t.parentId == null).length} tareas',
-            actions: [IconBtn(Ic.trash2, tip: 'Borrar plantilla', size: 30, iconSize: 15, onTap: () => s.deleteListTemplate(l))],
+            sub: tr('${l.sections.length} sections · ${s.tasks.values.where((t) => t.listId == l.id && t.parentId == null).length} tasks', '${l.sections.length} secciones · ${s.tasks.values.where((t) => t.listId == l.id && t.parentId == null).length} tareas'),
+            actions: [IconBtn(Ic.trash2, tip: tr('Delete template', 'Borrar plantilla'), size: 30, iconSize: 15, onTap: () => s.deleteListTemplate(l))],
           ),
-        _group('Filtros', trailing: Btn('Nuevo filtro', icon: Ic.plus, dense: true, ghost: true, onTap: () => filterDialog(context))),
-        if (s.filterList.isEmpty) _hint('Un filtro guarda unas condiciones como vista: "alta prioridad esta semana", "#casa sin fecha"…'),
+        _group(tr('Filters', 'Filtros'), trailing: Btn(tr('New filter', 'Nuevo filtro'), icon: Ic.plus, dense: true, ghost: true, onTap: () => filterDialog(context))),
+        if (s.filterList.isEmpty) _hint(tr('A filter saves some conditions as a view: "high priority this week", "#home without a date"…', 'Un filtro guarda unas condiciones como vista: "alta prioridad esta semana", "#casa sin fecha"…')),
         for (final (i, f) in s.filterList.indexed)
           _MRow(
             first: i == 0,
             lead: const Icon(Ic.funnel, size: 16, color: C.faint),
             title: f.name,
-            sub: '${s.countFor(Sel.filter(f.id))} tareas abiertas',
+            sub: tr('${s.countFor(Sel.filter(f.id))} open tasks', '${s.countFor(Sel.filter(f.id))} tareas abiertas'),
             onTap: () => filterDialog(context, f),
             actions: const [Icon(Ic.chevronRight, size: 16, color: C.faint)],
           ),
