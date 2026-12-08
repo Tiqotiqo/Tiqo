@@ -25,14 +25,15 @@ import '../lists/filter_dialog.dart';
 import '../timeline/timeline_phone.dart';
 import '../timeline/timeline_simple.dart';
 import '../timeline/timeline_view.dart';
+import '../../app/lang.dart';
 
-const groupNames = {
-  GroupBy.auto: 'automático',
+final groupNames = {
+  GroupBy.auto: tr('automatic', 'automático'),
   GroupBy.list: 'lista',
   GroupBy.date: 'fecha',
   GroupBy.priority: 'prioridad',
   GroupBy.tag: 'etiqueta',
-  GroupBy.none: 'sin grupos',
+  GroupBy.none: tr('no groups', 'sin grupos'),
 };
 
 class TasksView extends StatefulWidget {
@@ -108,15 +109,15 @@ class _TasksViewState extends State<TasksView> {
         extra: [
           if (sel.smart == SmartList.trash && all.isNotEmpty)
             SoftButton(
-              label: 'Vaciar',
+              label: tr('Empty', 'Vaciar'),
               onTap: () async {
-                if (!await confirmSq(context, '¿Vaciar la papelera?', '${all.length} ${all.length == 1 ? 'tarea se borra' : 'tareas se borran'} para siempre. Puedes deshacerlo justo después.', ok: 'Vaciar')) return;
+                if (!await confirmSq(context, tr('Empty the trash?', '¿Vaciar la papelera?'), tr('${all.length} ${all.length == 1 ? 'task will be' : 'tasks will be'} deleted forever. You can undo it right after.', '${all.length} ${all.length == 1 ? 'tarea se borra' : 'tareas se borran'} para siempre. Puedes deshacerlo justo después.'), ok: tr('Empty', 'Vaciar'))) return;
                 s.emptyTrash();
-                if (context.mounted) toast(context, 'Papelera vaciada', undo: true);
+                if (context.mounted) toast(context, tr('Trash emptied', 'Papelera vaciada'), undo: true);
               },
             ),
           KMenu<String>(
-            tip: 'Más',
+            tip: tr('More', 'Más'),
             onSelected: (v) async {
               if (v == 'completed') s.setSetting('showCompleted', !s.showCompleted);
               if (v == 'details') s.setSetting('showDetails', !s.showDetails);
@@ -127,11 +128,11 @@ class _TasksViewState extends State<TasksView> {
               if (v == 'template') insertTemplate(context, sel);
               if (v == 'listTemplate' && list != null) {
                 s.saveListTemplate(list);
-                toast(context, 'Plantilla de lista guardada');
+                toast(context, tr('List template saved', 'Plantilla de lista guardada'));
               }
               if (v == 'archive' && list != null) {
                 s.updateList(list, (l) => l.archived = !l.archived);
-                toast(context, list.archived ? 'Lista archivada' : 'Lista recuperada', undo: true);
+                toast(context, list.archived ? tr('List archived', 'Lista archivada') : tr('List restored', 'Lista recuperada'), undo: true);
               }
               if (v == 'select') {
                 for (final t in all) {
@@ -140,21 +141,21 @@ class _TasksViewState extends State<TasksView> {
               }
             },
             items: () => [
-              MenuOpt('completed', 'Mostrar completadas', icon: Ic.mCheckCircleOutline, selected: s.showCompleted),
-              MenuOpt('details', 'Mostrar detalles', icon: Ic.list, selected: s.showDetails),
+              MenuOpt('completed', tr('Show completed', 'Mostrar completadas'), icon: Ic.mCheckCircleOutline, selected: s.showCompleted),
+              MenuOpt('details', tr('Show details', 'Mostrar detalles'), icon: Ic.list, selected: s.showDetails),
               for (final (i, g) in GroupBy.values.indexed)
                 MenuOpt('group:${g.index}', 'Agrupar: ${groupNames[g]}', icon: i == 0 ? Ic.columns3 : null, selected: s.groupBy == g, divider: i == 0),
-              const MenuOpt('select', 'Seleccionar todo', icon: Ic.squareCheck, divider: true),
-              if (!readOnly) const MenuOpt('template', 'Añadir desde plantilla', icon: Ic.bookmark),
-              if (filter != null) const MenuOpt('filter', 'Editar filtro', icon: Ic.slidersHorizontal),
+              MenuOpt('select', tr('Select all', 'Seleccionar todo'), icon: Ic.squareCheck, divider: true),
+              if (!readOnly) MenuOpt('template', tr('Add from template', 'Añadir desde plantilla'), icon: Ic.bookmark),
+              if (filter != null) MenuOpt('filter', tr('Edit filter', 'Editar filtro'), icon: Ic.slidersHorizontal),
               if (list != null) ...[
-                const MenuOpt('section', 'Añadir sección', icon: Ic.plus, divider: true),
-                const MenuOpt('edit', 'Editar lista', icon: Ic.pencil),
-                const MenuOpt('listTemplate', 'Guardar como plantilla', icon: Ic.copy),
-                MenuOpt('archive', list.archived ? 'Desarchivar' : 'Archivar lista', icon: Ic.archive),
+                MenuOpt('section', tr('Add section', 'Añadir sección'), icon: Ic.plus, divider: true),
+                MenuOpt('edit', tr('Edit list', 'Editar lista'), icon: Ic.pencil),
+                MenuOpt('listTemplate', tr('Save as template', 'Guardar como plantilla'), icon: Ic.copy),
+                MenuOpt('archive', list.archived ? tr('Unarchive', 'Desarchivar') : tr('Archive list', 'Archivar lista'), icon: Ic.archive),
               ],
             ],
-            child: nav.wide ? SoftButton(icon: Ic.ellipsis, onTap: () {}) : const MRound(Ic.ellipsis, tip: 'Más'),
+            child: nav.wide ? SoftButton(icon: Ic.ellipsis, onTap: () {}) : MRound(Ic.ellipsis, tip: tr('More', 'Más')),
           ),
         ],
       ),
@@ -192,10 +193,10 @@ class _TasksViewState extends State<TasksView> {
   Widget _buildList(BuildContext context, AppState s, Sel sel, List<Task> all, Tq tq, Nav nav) {
     if (all.isEmpty) {
       return switch (sel.smart) {
-        SmartList.trash => const EmptyState(icon: Ic.trash2, title: 'Papelera vacía', subtitle: 'Lo borrado se guarda aquí 30 días'),
-        SmartList.today => const EmptyState(icon: Ic.sun, title: 'Nada para hoy', subtitle: 'Disfruta, o añade algo arriba'),
-        SmartList.completed => const EmptyState(icon: Ic.circleCheck, title: 'Aún nada completado'),
-        _ => EmptyState(icon: Ic.inbox, title: 'Sin tareas', subtitle: touchUI(context) ? 'Pulsa + para añadir una' : 'Escribe arriba y pulsa Intro'),
+        SmartList.trash => EmptyState(icon: Ic.trash2, title: tr('Trash is empty', 'Papelera vacía'), subtitle: tr('Deleted items stay here for 30 days', 'Lo borrado se guarda aquí 30 días')),
+        SmartList.today => EmptyState(icon: Ic.sun, title: tr('Nothing for today', 'Nada para hoy'), subtitle: tr('Enjoy, or add something above', 'Disfruta, o añade algo arriba')),
+        SmartList.completed => EmptyState(icon: Ic.circleCheck, title: tr('Nothing completed yet', 'Aún nada completado')),
+        _ => EmptyState(icon: Ic.inbox, title: tr('No tasks', 'Sin tareas'), subtitle: touchUI(context) ? tr('Tap + to add one', 'Pulsa + para añadir una') : tr('Type above and press Enter', 'Escribe arriba y pulsa Intro')),
       };
     }
     final groups = <(String key, String title, Color? color, List<Task> tasks)>[];
@@ -215,7 +216,7 @@ class _TasksViewState extends State<TasksView> {
       final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
       for (final d in days) {
         final n = calDays(d, today);
-        final title = n == 0 ? 'Hoy' : (n == 1 ? 'Ayer' : toBeginningOfSentenceCase(DateFormat(d.year == today.year ? 'EEE d MMM' : 'd MMM y', 'es').format(d).replaceAll('.', '')));
+        final title = n == 0 ? tr('Today', 'Hoy') : (n == 1 ? tr('Yesterday', 'Ayer') : toBeginningOfSentenceCase(DateFormat(d.year == today.year ? 'EEE d MMM' : 'd MMM y', 'es').format(d).replaceAll('.', '')));
         groups.add(('c-${d.toIso8601String()}', title, null, byDay[d]!..sort((a, b) => (b.completedAt ?? b.updatedAt).compareTo(a.completedAt ?? a.updatedAt))));
       }
     } else if (flat) {
@@ -227,7 +228,7 @@ class _TasksViewState extends State<TasksView> {
     } else if (list != null && list.sections.isNotEmpty && by == GroupBy.auto) {
       final known = list.sections.map((x) => x.id).toSet();
       final none = open.where((t) => t.sectionId == null || !known.contains(t.sectionId)).toList();
-      if (none.isNotEmpty) groups.add(('none', 'Sin sección', null, none));
+      if (none.isNotEmpty) groups.add(('none', tr('No section', 'Sin sección'), null, none));
       for (final sec in list.sections) {
         groups.add(('sec-${sec.id}', sec.name, null, open.where((t) => t.sectionId == sec.id).toList()));
       }
@@ -247,14 +248,14 @@ class _TasksViewState extends State<TasksView> {
       for (final t in open) {
         buckets.putIfAbsent(bucket(t), () => []).add(t);
       }
-      const titles = {
-        'overdue': 'Vencidas',
-        'today': 'Hoy',
-        'running': 'En curso',
-        'tomorrow': 'Mañana',
-        'week': 'Próximos 7 días',
-        'later': 'Más adelante',
-        'nodate': 'Sin fecha',
+      final titles = {
+        'overdue': tr('Overdue', 'Vencidas'),
+        'today': tr('Today', 'Hoy'),
+        'running': tr('In progress', 'En curso'),
+        'tomorrow': tr('Tomorrow', 'Mañana'),
+        'week': tr('Next 7 days', 'Próximos 7 días'),
+        'later': tr('Later', 'Más adelante'),
+        'nodate': tr('No date', 'Sin fecha'),
       };
       for (final k in titles.keys) {
         if (buckets[k]?.isNotEmpty ?? false) {
@@ -262,7 +263,7 @@ class _TasksViewState extends State<TasksView> {
         }
       }
     }
-    if (!flat && s.showCompleted && closed.isNotEmpty) groups.add(('done', 'Completadas', null, closed));
+    if (!flat && s.showCompleted && closed.isNotEmpty) groups.add(('done', tr('Completed', 'Completadas'), null, closed));
 
     final side = nav.wide ? 26.0 : M.side;
     final rows = <Widget Function()>[];
@@ -299,7 +300,7 @@ class _TasksViewState extends State<TasksView> {
       }
       Widget? trailing = sec != null
           ? KMenu<String>(
-              tip: 'Sección',
+              tip: tr('Section', 'Sección'),
               child: Padding(padding: const EdgeInsets.all(6), child: Icon(Ic.ellipsis, size: 16, color: tq.muted)),
               onSelected: (v) {
                 if (v == 'rename') renameSectionDialog(context, list!, sec);
@@ -308,19 +309,19 @@ class _TasksViewState extends State<TasksView> {
                 if (v == 'down') s.moveSection(list!, list.sections.indexOf(sec), list.sections.indexOf(sec) + 1);
               },
               items: () => [
-                const MenuOpt('rename', 'Renombrar', icon: Ic.pencil),
-                if (list!.sections.indexOf(sec) > 0) const MenuOpt('up', 'Subir', icon: Ic.arrowUp),
-                if (list.sections.indexOf(sec) < list.sections.length - 1) const MenuOpt('down', 'Bajar', icon: Ic.arrowDown),
-                const MenuOpt('delete', 'Borrar sección', icon: Ic.trash2, danger: true, divider: true),
+                MenuOpt('rename', tr('Rename', 'Renombrar'), icon: Ic.pencil),
+                if (list!.sections.indexOf(sec) > 0) MenuOpt('up', tr('Move up', 'Subir'), icon: Ic.arrowUp),
+                if (list.sections.indexOf(sec) < list.sections.length - 1) MenuOpt('down', tr('Move down', 'Bajar'), icon: Ic.arrowDown),
+                MenuOpt('delete', tr('Delete section', 'Borrar sección'), icon: Ic.trash2, danger: true, divider: true),
               ],
             )
           : key == 'overdue'
-              ? Btn('Pasar a hoy', icon: Ic.sun, dense: true, ghost: true, onTap: () {
-                  s.batch('Pasar a hoy', tasks, (t) {
+              ? Btn(tr('Move to today', 'Pasar a hoy'), icon: Ic.sun, dense: true, ghost: true, onTap: () {
+                  s.batch(tr('Move to today', 'Pasar a hoy'), tasks, (t) {
                     final d = t.due!;
                     t.due = DateTime(today.year, today.month, today.day, d.hour, d.minute);
                   });
-                  toast(context, '${tasks.length} pasadas a hoy', undo: true);
+                  toast(context, tr('${tasks.length} moved to today', '${tasks.length} pasadas a hoy'), undo: true);
                 })
               : null;
       final label = GestureDetector(
@@ -373,12 +374,12 @@ class _TasksViewState extends State<TasksView> {
               ]),
             ),
             if (key == 'overdue')
-              MLink('Pasar a hoy', onTap: () {
-                s.batch('Pasar a hoy', tasks, (t) {
+              MLink(tr('Move to today', 'Pasar a hoy'), onTap: () {
+                s.batch(tr('Move to today', 'Pasar a hoy'), tasks, (t) {
                   final d = t.due!;
                   t.due = DateTime(today.year, today.month, today.day, d.hour, d.minute);
                 });
-                toast(context, '${tasks.length} pasadas a hoy', undo: true);
+                toast(context, tr('${tasks.length} moved to today', '${tasks.length} pasadas a hoy'), undo: true);
               })
             else
               ?trailing,
@@ -396,7 +397,7 @@ class _TasksViewState extends State<TasksView> {
             onWillAcceptWithDetails: (_) => sec != null || key == 'none',
             onAcceptWithDetails: (d) {
               final t = s.tasks[d.data];
-              if (t != null) s.update(t, (t) => t.sectionId = sec?.id, label: 'Mover a sección');
+              if (t != null) s.update(t, (t) => t.sectionId = sec?.id, label: tr('Move to section', 'Mover a sección'));
             },
             builder: (ctx, cand, _) => AnimatedContainer(
               duration: Mo.fast,
@@ -490,7 +491,7 @@ class SelectionBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         decoration: BoxDecoration(color: nav.wide ? C.s4 : M.card, borderRadius: BorderRadius.circular(nav.wide ? R.md : M.radius), border: nav.wide ? Border.all(color: C.line) : null),
         child: Row(children: [
-          IconBtn(Ic.mClose, tip: 'Quitar selección', onTap: nav.clearSelection),
+          IconBtn(Ic.mClose, tip: tr('Clear selection', 'Quitar selección'), onTap: nav.clearSelection),
           if (nav.wide)
             Text('${tasks.length} ${tasks.length == 1 ? 'seleccionada' : 'seleccionadas'}', style: const TextStyle(fontWeight: FontWeight.w600, color: C.text2, fontSize: Fs.sm))
           else ...[
@@ -504,7 +505,7 @@ class SelectionBar extends StatelessWidget {
           ],
           const Spacer(),
           IconBtn(
-            Ic.mCheckCircleOutline, tip: 'Completar',
+            Ic.mCheckCircleOutline, tip: tr('Complete', 'Completar'),
             onTap: () {
               for (final t in tasks) {
                 if (t.isOpen) s.complete(t);
@@ -514,11 +515,11 @@ class SelectionBar extends StatelessWidget {
             },
           ),
           IconBtn(
-            Ic.calendar, tip: 'Fecha',
+            Ic.calendar, tip: tr('Date', 'Fecha'),
             onTap: () async {
               final d = await pickDue(context);
               if (d == null) return;
-              s.batch('Cambiar fecha', tasks, (t) {
+              s.batch(tr('Change date', 'Cambiar fecha'), tasks, (t) {
                 t.due = d.due;
                 t.hasTime = d.hasTime;
                 if (d.recurrence != null) t.recurrence = d.recurrence;
@@ -527,20 +528,20 @@ class SelectionBar extends StatelessWidget {
             },
           ),
           IconBtn(
-            Ic.flag, tip: 'Prioridad',
+            Ic.flag, tip: tr('Priority', 'Prioridad'),
             onTap: () async {
               final p = await pickPriority(context, null, Priority.none);
               if (p == null) return;
-              s.batch('Cambiar prioridad', tasks, (t) => t.priority = p);
+              s.batch(tr('Change priority', 'Cambiar prioridad'), tasks, (t) => t.priority = p);
               nav.clearSelection();
             },
           ),
           IconBtn(
-            Ic.folderInput, tip: 'Mover',
+            Ic.folderInput, tip: tr('Move', 'Mover'),
             onTap: () async {
               final l = await pickList(context);
               if (l == null) return;
-              s.batch('Mover', tasks, (t) {
+              s.batch(tr('Move', 'Mover'), tasks, (t) {
                 t.listId = l.isEmpty ? null : l;
                 t.sectionId = null;
               });
@@ -548,32 +549,32 @@ class SelectionBar extends StatelessWidget {
             },
           ),
           if (nav.wide) IconBtn(
-            Ic.hash, tip: 'Etiqueta',
+            Ic.hash, tip: tr('Tag', 'Etiqueta'),
             onTap: () async {
-              final tag = await askText(context, 'Añadir etiqueta', hint: 'nombre o padre/hija', ok: 'Añadir');
+              final tag = await askText(context, tr('Add tag', 'Añadir etiqueta'), hint: tr('name or parent/child', 'nombre o padre/hija'), ok: tr('Add', 'Añadir'));
               final v = tag?.trim().replaceAll('#', '').replaceAll(' ', '-');
               if (v == null || v.isEmpty) return;
-              s.batch('Añadir etiqueta', tasks, (t) {
+              s.batch(tr('Add tag', 'Añadir etiqueta'), tasks, (t) {
                 if (!t.tags.contains(v)) t.tags = [...t.tags, v];
               });
               nav.clearSelection();
             },
           ),
           if (nav.wide) IconBtn(
-            Ic.pin, tip: 'Fijar arriba',
+            Ic.pin, tip: tr('Pin to top', 'Fijar arriba'),
             onTap: () {
               final pin = tasks.any((t) => !t.pinned);
-              s.batch(pin ? 'Fijar' : 'Desfijar', tasks, (t) => t.pinned = pin);
+              s.batch(pin ? tr('Pin', 'Fijar') : tr('Unpin', 'Desfijar'), tasks, (t) => t.pinned = pin);
               nav.clearSelection();
             },
           ),
           IconBtn(
-            Ic.trash2, tip: 'Borrar', color: C.red,
+            Ic.trash2, tip: tr('Delete', 'Borrar'), color: C.red,
             onTap: () async {
               nav.clearSelection();
               await dissolve(context, tasks);
               if (!context.mounted) return;
-              toast(context, '${tasks.length} a la papelera', undo: true);
+              toast(context, tr('${tasks.length} moved to trash', '${tasks.length} a la papelera'), undo: true);
             },
           ),
         ]),
@@ -606,7 +607,7 @@ class KanbanBoard extends StatelessWidget {
               final t = s.tasks[d.data];
               if (t != null && t.sectionId != sec?.id) {
                 haptic(true);
-                s.update(t, (t) => t.sectionId = sec?.id, label: 'Mover columna');
+                s.update(t, (t) => t.sectionId = sec?.id, label: tr('Move column', 'Mover columna'));
               }
             },
             builder: (ctx, cand, _) => AnimatedContainer(
@@ -621,7 +622,7 @@ class KanbanBoard extends StatelessWidget {
                 border: Border.all(color: cand.isNotEmpty ? tq.accent.withValues(alpha: .5) : Colors.transparent),
               ),
               child: Column(children: [
-                SectionHeader(title: sec?.name ?? 'Sin sección', count: ts.length),
+                SectionHeader(title: sec?.name ?? tr('No section', 'Sin sección'), count: ts.length),
                 Expanded(
                   child: ListView(children: [
                     for (final t in ts) TaskTile(key: ValueKey(t.id), task: t, showList: false, draggable: true),
@@ -638,7 +639,7 @@ class KanbanBoard extends StatelessWidget {
           width: 200,
           child: Align(
             alignment: Alignment.topLeft,
-            child: Btn('Añadir columna', icon: Ic.plus, ghost: true, onTap: () => addSectionDialog(context, list)),
+            child: Btn(tr('Add column', 'Añadir columna'), icon: Ic.plus, ghost: true, onTap: () => addSectionDialog(context, list)),
           ),
         ),
       ],

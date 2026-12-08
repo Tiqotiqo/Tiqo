@@ -7,6 +7,7 @@ import '../common.dart';
 import '../glyph.dart';
 import '../kit.dart';
 import '../../app/icons.dart';
+import '../../app/lang.dart';
 
 const listGlyphs = ['dot', 'house', 'briefcase', 'book', 'student', 'code', 'cart', 'barbell', 'target', 'plane', 'heart', 'leaf', 'music', 'camera', 'money', 'game', 'rocket', 'paw'];
 
@@ -27,18 +28,18 @@ Future<void> _listDialog(BuildContext context, TaskList? l) async {
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) {
         return SqAlert(
-          title: l == null ? 'Nueva lista' : 'Editar lista',
+          title: l == null ? tr('New list', 'Nueva lista') : tr('Edit list', 'Editar lista'),
           extra: [
             if (l != null) ...[
-              Btn('Borrar', icon: Ic.trash2, ghost: true, dense: true, danger: true, onTap: () => Navigator.pop(ctx, 'delete')),
-              Btn(l.archived ? 'Desarchivar' : 'Archivar', icon: Ic.archive, ghost: true, dense: true, onTap: () => Navigator.pop(ctx, 'archive')),
+              Btn(tr('Delete', 'Borrar'), icon: Ic.trash2, ghost: true, dense: true, danger: true, onTap: () => Navigator.pop(ctx, 'delete')),
+              Btn(l.archived ? tr('Unarchive', 'Desarchivar') : tr('Archive', 'Archivar'), icon: Ic.archive, ghost: true, dense: true, onTap: () => Navigator.pop(ctx, 'archive')),
             ],
           ],
-          actions: dialogActions(ctx, ok: l == null ? 'Crear' : 'Guardar', onOk: () => Navigator.pop(ctx, 'ok')),
+          actions: dialogActions(ctx, ok: l == null ? tr('Create', 'Crear') : tr('Save', 'Guardar'), onOk: () => Navigator.pop(ctx, 'ok')),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Field(controller: name, autofocus: true, hint: 'Nombre', onSubmit: (_) => Navigator.pop(ctx, 'ok')),
+            Field(controller: name, autofocus: true, hint: tr('Name', 'Nombre'), onSubmit: (_) => Navigator.pop(ctx, 'ok')),
             const SizedBox(height: Sp.sm + 2),
-            Field(controller: folder, hint: 'Carpeta (opcional, usa / para anidar)', icon: Ic.folder),
+            Field(controller: folder, hint: tr('Folder (optional, use / to nest)', 'Carpeta (opcional, usa / para anidar)'), icon: Ic.folder),
             if (s.listFolders.isNotEmpty) ...[
               const SizedBox(height: Sp.sm),
               Wrap(spacing: 6, runSpacing: 6, children: [
@@ -46,14 +47,14 @@ Future<void> _listDialog(BuildContext context, TaskList? l) async {
               ]),
             ],
             if (l == null && s.listTemplates.isNotEmpty) ...[
-              dialogLabel('Desde una plantilla'),
+              dialogLabel(tr('From a template', 'Desde una plantilla')),
               Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final t in s.listTemplates) Chip2(t.name, icon: Ic.copy, raised: true, onTap: () => Navigator.pop(ctx, 'tpl:${t.id}')),
               ]),
             ],
             dialogLabel('Color'),
             ColorDots(value: color, onChanged: (c) => set(() => color = c)),
-            dialogLabel('Icono'),
+            dialogLabel(tr('Icon', 'Icono')),
             GlyphPicker(value: emoji, color: Color(color), onChanged: (k) => set(() => emoji = k), keys: listGlyphs),
           ]),
         );
@@ -90,17 +91,17 @@ Future<void> _listDialog(BuildContext context, TaskList? l) async {
   } else if (ok == 'delete' && l != null) {
     s.deleteList(l);
     Nav.instance.select(const Sel.smart(SmartList.today));
-    toast(context, 'Lista borrada, sus tareas están en la papelera', undo: true);
+    toast(context, tr('List deleted, its tasks are in the trash', 'Lista borrada, sus tareas están en la papelera'), undo: true);
   }
 }
 
 Future<void> addSectionDialog(BuildContext context, TaskList l) async {
-  final r = await askText(context, 'Nueva sección', hint: 'Nombre', ok: 'Añadir');
+  final r = await askText(context, tr('New section', 'Nueva sección'), hint: tr('Name', 'Nombre'), ok: tr('Add', 'Añadir'));
   if (r != null) AppState.instance.updateList(l, (x) => x.sections.add(Section(id: newId(), name: r)));
 }
 
 Future<void> renameSectionDialog(BuildContext context, TaskList l, Section sec) async {
-  final r = await askText(context, 'Renombrar sección', initial: sec.name);
+  final r = await askText(context, tr('Rename section', 'Renombrar sección'), initial: sec.name);
   if (r == null) return;
   AppState.instance.updateList(l, (x) {
     for (final y in x.sections) {

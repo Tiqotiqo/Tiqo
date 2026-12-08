@@ -13,6 +13,7 @@ import '../tasks/quick_add.dart';
 import '../tasks/task_tile.dart';
 import 'today_view.dart';
 import '../../app/icons.dart';
+import '../../app/lang.dart';
 
 class UpcomingView extends StatefulWidget {
   const UpcomingView({super.key, this.onMenu});
@@ -53,12 +54,12 @@ class _UpcomingViewState extends State<UpcomingView> {
     s.update(t, (t) {
       final o = t.due;
       t.due = o != null && t.hasTime ? DateTime(d.year, d.month, d.day, o.hour, o.minute) : d;
-    }, label: 'Cambiar fecha');
+    }, label: tr('Change date', 'Cambiar fecha'));
   }
 
   String _dayName(DateTime d, DateTime today) {
-    if (d == today) return 'Hoy';
-    if (d == addDays(today, 1)) return 'Mañana';
+    if (d == today) return tr('Today', 'Hoy');
+    if (d == addDays(today, 1)) return tr('Tomorrow', 'Mañana');
     return toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(d));
   }
 
@@ -79,19 +80,19 @@ class _UpcomingViewState extends State<UpcomingView> {
     List<Task> on(DateTime d) => by[d] ?? const [];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHeader(
-        title: 'Próximos',
+        title: tr('Upcoming', 'Próximos'),
         subtitle: columns
             ? '${DateFormat('d MMM', 'es').format(_start)} – ${DateFormat('d MMM', 'es').format(end)}'
-            : 'Los próximos 30 días',
+            : tr('The next 30 days', 'Los próximos 30 días'),
         onMenu: widget.onMenu,
         actions: [
           if (nav.wide) ...[
-            SoftButton(icon: Ic.columns3, tooltip: 'Columnas', on: columns, onTap: () => s.setSetting('upcomingColumns', true)),
-            SoftButton(icon: Ic.list, tooltip: 'Lista', on: !columns, onTap: () => s.setSetting('upcomingColumns', false)),
+            SoftButton(icon: Ic.columns3, tooltip: tr('Columns', 'Columnas'), on: columns, onTap: () => s.setSetting('upcomingColumns', true)),
+            SoftButton(icon: Ic.list, tooltip: tr('List', 'Lista'), on: !columns, onTap: () => s.setSetting('upcomingColumns', false)),
           ],
-          if (_start != today) SoftButton(label: 'Hoy', onTap: () => setState(() => _start = today)),
-          SoftButton(icon: Ic.chevronLeft, tooltip: 'Semana anterior', onTap: () => setState(() => _start = addDays(_start, -7))),
-          SoftButton(icon: Ic.chevronRight, tooltip: 'Semana siguiente', onTap: () => setState(() => _start = addDays(_start, 7))),
+          if (_start != today) SoftButton(label: tr('Today', 'Hoy'), onTap: () => setState(() => _start = today)),
+          SoftButton(icon: Ic.chevronLeft, tooltip: tr('Previous week', 'Semana anterior'), onTap: () => setState(() => _start = addDays(_start, -7))),
+          SoftButton(icon: Ic.chevronRight, tooltip: tr('Next week', 'Semana siguiente'), onTap: () => setState(() => _start = addDays(_start, 7))),
         ],
       ),
       Expanded(
@@ -150,7 +151,7 @@ class _UpcomingViewState extends State<UpcomingView> {
                           Expanded(
                             child: ListView(children: [
                               for (final t in items) TaskTile(key: ValueKey(t.id), task: t, card: true, showDate: false, draggable: true, reorder: false),
-                              QuickAdd(sel: const Sel.smart(SmartList.inbox), day: d, compact: true, hint: 'Añadir'),
+                              QuickAdd(sel: const Sel.smart(SmartList.inbox), day: d, compact: true, hint: tr('Add', 'Añadir')),
                             ]),
                           ),
                         ]),
@@ -188,7 +189,7 @@ class _UpcomingViewState extends State<UpcomingView> {
                                     clipBehavior: Clip.antiAlias,
                                     padding: EdgeInsets.symmetric(vertical: items.isEmpty ? 6 : 0),
                                     child: items.isEmpty
-                                        ? const Padding(padding: EdgeInsets.fromLTRB(Sp.lg, 10, Sp.lg, 10), child: Text('Nada por ahora. Toca + para apuntar algo.', style: TextStyle(fontSize: Fs.md, color: C.faint)))
+                                        ? Padding(padding: EdgeInsets.fromLTRB(Sp.lg, 10, Sp.lg, 10), child: Text(tr('Nothing for now. Tap + to add something.', 'Nada por ahora. Toca + para apuntar algo.'), style: TextStyle(fontSize: Fs.md, color: C.faint)))
                                         : Column(children: [for (final t in items) TaskTile(key: ValueKey(t.id), task: t, showDate: false)]),
                                   ),
                                 ]),
@@ -196,7 +197,7 @@ class _UpcomingViewState extends State<UpcomingView> {
                             }
                             final list = Column(children: [
                               for (final t in items) TaskTile(key: ValueKey(t.id), task: t, card: true, showDate: false, draggable: true, reorder: false),
-                              if (items.isEmpty) QuickAdd(sel: const Sel.smart(SmartList.inbox), day: d, compact: true, hint: 'Nada hoy. Añadir…'),
+                              if (items.isEmpty) QuickAdd(sel: const Sel.smart(SmartList.inbox), day: d, compact: true, hint: tr('Nothing today. Add…', 'Nada hoy. Añadir…')),
                             ]);
                             return AnimatedContainer(
                               duration: Mo.fast,

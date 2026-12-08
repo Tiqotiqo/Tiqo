@@ -12,16 +12,17 @@ import 'due_picker.dart';
 import '../../app/icons.dart';
 import '../focus/focus_view.dart' show FocusController;
 import 'task_extras.dart';
+import '../../app/lang.dart';
 
 Future<String?> pickList(BuildContext context, {String? current}) async {
   final s = AppState.instance;
-  return pickOneSq<String>(context, 'Mover a', [
-    PickOpt('', 'Bandeja de entrada', icon: Ic.inbox, selected: current == null),
+  return pickOneSq<String>(context, tr('Move to', 'Mover a'), [
+    PickOpt('', tr('Inbox', 'Bandeja de entrada'), icon: Ic.inbox, selected: current == null),
     for (final l in s.activeLists) PickOpt(l.id, l.name, glyph: l.emoji.isEmpty ? 'dot' : l.emoji, color: l.colorValue, selected: current == l.id),
   ]);
 }
 
-Future<Task?> pickTask(BuildContext context, {String title = 'Elegir tarea', Set<String> exclude = const {}}) async {
+Future<Task?> pickTask(BuildContext context, {String? title, Set<String> exclude = const {}}) async {
   final s = AppState.instance;
   final q = ValueNotifier('');
   final all = s.tasks.values.where((t) => t.isOpen && !t.isNote && !t.template && !exclude.contains(t.id)).toList()
@@ -30,11 +31,11 @@ Future<Task?> pickTask(BuildContext context, {String title = 'Elegir tarea', Set
     context,
     width: 460,
     builder: (ctx) => SqAlert(
-      title: title,
+      title: title ?? tr('Choose task', 'Elegir tarea'),
       child: SizedBox(
         height: 380,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Field(autofocus: true, hint: 'Buscar', icon: Ic.search, onChanged: (v) => q.value = v),
+          Field(autofocus: true, hint: tr('Search', 'Buscar'), icon: Ic.search, onChanged: (v) => q.value = v),
           const SizedBox(height: Sp.sm),
           Expanded(
             child: ValueListenableBuilder<String>(
@@ -49,7 +50,7 @@ Future<Task?> pickTask(BuildContext context, {String title = 'Elegir tarea', Set
                       padding: const EdgeInsets.symmetric(horizontal: Sp.sm + 2, vertical: Sp.sm),
                       builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: h ? C.text : C.text2)),
-                        Text(s.listOf(t)?.name ?? 'Bandeja', style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                        Text(s.listOf(t)?.name ?? tr('Inbox', 'Bandeja'), style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
                       ]),
                     ),
                 ]);
@@ -71,7 +72,7 @@ Future<Priority?> pickPriority(BuildContext context, Offset? at, Priority curren
     context,
     p,
     [for (final pr in Priority.values.reversed) MenuOpt(pr, priorityNames[pr]!, icon: Ic.flag, color: priorityColor(pr, C.muted), selected: pr == current)],
-    title: 'Prioridad',
+    title: tr('Priority', 'Prioridad'),
   );
 }
 
@@ -82,34 +83,34 @@ Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool from
     context,
     at,
     task.inTrash
-        ? const [
-            MenuOpt('restore', 'Restaurar', icon: Ic.rotateCcw),
-            MenuOpt('purge', 'Borrar para siempre', icon: Ic.trash2, danger: true),
+        ? [
+            MenuOpt('restore', tr('Restore', 'Restaurar'), icon: Ic.rotateCcw),
+            MenuOpt('purge', tr('Delete forever', 'Borrar para siempre'), icon: Ic.trash2, danger: true),
           ]
         : [
-            MenuOpt('toggle', task.isOpen ? 'Completar' : 'Reabrir', icon: Ic.mCheckCircleOutline),
-            if (task.isOpen) MenuOpt('stage', task.started ? 'Volver a Por hacer' : 'Empezar (en curso)', icon: task.started ? Ic.rotateCcw : Ic.play),
-            if (!task.isNote && task.isOpen) const MenuOpt('focus', 'Empezar Focus', icon: Ic.timer),
-            if (!lean) ...const [
-              MenuOpt('date', 'Fecha', icon: Ic.calendar, divider: true),
-              MenuOpt('priority', 'Prioridad', icon: Ic.flag),
-              MenuOpt('move', 'Mover a lista', icon: Ic.folderInput),
+            MenuOpt('toggle', task.isOpen ? tr('Complete', 'Completar') : tr('Reopen', 'Reabrir'), icon: Ic.mCheckCircleOutline),
+            if (task.isOpen) MenuOpt('stage', task.started ? tr('Back to To do', 'Volver a Por hacer') : tr('Start (in progress)', 'Empezar (en curso)'), icon: task.started ? Ic.rotateCcw : Ic.play),
+            if (!task.isNote && task.isOpen) MenuOpt('focus', tr('Start Focus', 'Empezar Focus'), icon: Ic.timer),
+            if (!lean) ...[
+              MenuOpt('date', tr('Date', 'Fecha'), icon: Ic.calendar, divider: true),
+              MenuOpt('priority', tr('Priority', 'Prioridad'), icon: Ic.flag),
+              MenuOpt('move', tr('Move to list', 'Mover a lista'), icon: Ic.folderInput),
             ],
-            MenuOpt('pin', task.pinned ? 'Desfijar' : 'Fijar arriba', icon: Ic.pin),
-            MenuOpt('parent', task.parentId == null ? 'Hacer subtarea de…' : 'Sacar de la tarea padre', icon: Ic.cornerLeftUp),
-            const MenuOpt('dup', 'Duplicar', icon: Ic.copy, divider: true),
-            if (!lean) ...const [
-              MenuOpt('copy', 'Copiar título', icon: Ic.clipboard),
-              MenuOpt('link', 'Copiar enlace', icon: Ic.link),
-              MenuOpt('template', 'Guardar como plantilla', icon: Ic.bookmark),
+            MenuOpt('pin', task.pinned ? tr('Unpin', 'Desfijar') : tr('Pin to top', 'Fijar arriba'), icon: Ic.pin),
+            MenuOpt('parent', task.parentId == null ? tr('Make subtask of…', 'Hacer subtarea de…') : tr('Remove from parent task', 'Sacar de la tarea padre'), icon: Ic.cornerLeftUp),
+            MenuOpt('dup', tr('Duplicate', 'Duplicar'), icon: Ic.copy, divider: true),
+            if (!lean) ...[
+              MenuOpt('copy', tr('Copy title', 'Copiar título'), icon: Ic.clipboard),
+              MenuOpt('link', tr('Copy link', 'Copiar enlace'), icon: Ic.link),
+              MenuOpt('template', tr('Save as template', 'Guardar como plantilla'), icon: Ic.bookmark),
             ],
-            MenuOpt('note', task.isNote ? 'Convertir en tarea' : 'Convertir en nota', icon: task.isNote ? Ic.squareCheck : Ic.stickyNote),
-            if (task.recurrence != null) const MenuOpt('skip', 'Saltar esta repetición', icon: Ic.skipForward, divider: true),
-            if (task.isOpen) MenuOpt('wont', 'No la haré', icon: Ic.ban, divider: task.recurrence == null),
-            MenuOpt('delete', 'Borrar', icon: Ic.trash2, danger: true, divider: task.recurrence == null && !task.isOpen),
+            MenuOpt('note', task.isNote ? tr('Convert to task', 'Convertir en tarea') : tr('Convert to note', 'Convertir en nota'), icon: task.isNote ? Ic.squareCheck : Ic.stickyNote),
+            if (task.recurrence != null) MenuOpt('skip', tr('Skip this repeat', 'Saltar esta repetición'), icon: Ic.skipForward, divider: true),
+            if (task.isOpen) MenuOpt('wont', tr('Won\'t do', 'No la haré'), icon: Ic.ban, divider: task.recurrence == null),
+            MenuOpt('delete', tr('Delete', 'Borrar'), icon: Ic.trash2, danger: true, divider: task.recurrence == null && !task.isOpen),
           ],
-    title: task.title.isEmpty ? 'Sin título' : task.title,
-    sub: s.listOf(task)?.name ?? 'Bandeja de entrada',
+    title: task.title.isEmpty ? tr('Untitled', 'Sin título') : task.title,
+    sub: s.listOf(task)?.name ?? tr('Inbox', 'Bandeja de entrada'),
   );
   if (r == null || !context.mounted) return;
   switch (r) {
@@ -117,7 +118,7 @@ Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool from
       s.restore(task);
     case 'purge':
       s.purge(task);
-      toast(context, 'Borrada', undo: true);
+      toast(context, tr('Deleted', 'Borrada'), undo: true);
     case 'toggle':
       s.toggle(task);
     case 'stage':
@@ -150,12 +151,12 @@ Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool from
       s.duplicate(task);
     case 'copy':
       await Clipboard.setData(ClipboardData(text: task.title));
-      if (context.mounted) toast(context, 'Copiado');
+      if (context.mounted) toast(context, tr('Copied', 'Copiado'));
     case 'skip':
       s.skipOccurrence(task);
     case 'wont':
       s.wontDo(task);
-      toast(context, 'Marcada como "no la haré"', undo: true);
+      toast(context, tr('Marked as "won\'t do"', 'Marcada como "no la haré"'), undo: true);
     case 'note':
       s.convertNote(task);
     case 'link':
@@ -168,16 +169,16 @@ Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool from
       if (task.parentId != null) {
         s.setParent(task, null);
       } else {
-        final p = await pickTask(context, title: 'Hacer subtarea de…', exclude: {task.id});
+        final p = await pickTask(context, title: tr('Make subtask of…', 'Hacer subtarea de…'), exclude: {task.id});
         if (p != null) s.setParent(task, p);
       }
     case 'template':
       s.saveAsTemplate(task);
-      toast(context, 'Plantilla guardada');
+      toast(context, tr('Template saved', 'Plantilla guardada'));
     case 'delete':
       await dissolve(context, [task]);
       if (!context.mounted) return;
       if (Nav.instance.openTask == task.id) Nav.instance.open(null);
-      toast(context, 'Movida a la papelera', undo: true);
+      toast(context, tr('Moved to trash', 'Movida a la papelera'), undo: true);
   }
 }

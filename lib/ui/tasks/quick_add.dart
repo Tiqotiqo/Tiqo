@@ -9,6 +9,7 @@ import '../common.dart';
 import '../kit.dart' show showSqDialog;
 import '../../mobile/m_kit.dart' show MRound;
 import '../../app/icons.dart';
+import '../../app/lang.dart';
 
 class QuickAddController extends TextEditingController {
   List<Token> tokens = [];
@@ -155,7 +156,7 @@ class _QuickAddState extends State<QuickAdd> {
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
-                hintText: widget.hint ?? (widget.compact ? 'Nueva tarea' : 'Nueva tarea: "Llamar a Ana mañana 17:00 #trabajo !alta"'),
+                hintText: widget.hint ?? (widget.compact ? tr('New task', 'Nueva tarea') : tr('New task: "Call Ana tomorrow 5pm #work !high"', 'Nueva tarea: "Llamar a Ana mañana 17:00 #trabajo !alta"')),
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
               ),
@@ -164,7 +165,7 @@ class _QuickAddState extends State<QuickAdd> {
           if (p != null)
             Padding(
               padding: const EdgeInsets.only(left: 6),
-              child: Padding(padding: EdgeInsets.only(right: widget.compact ? 6 : 0), child: MRound(Ic.mArrowUpwardRounded, tip: 'Añadir', size: widget.compact ? 24 : 34, color: C.onPrimary, fill: C.primary, onTap: _submit)),
+              child: Padding(padding: EdgeInsets.only(right: widget.compact ? 6 : 0), child: MRound(Ic.mArrowUpwardRounded, tip: tr('Add', 'Añadir'), size: widget.compact ? 24 : 34, color: C.onPrimary, fill: C.primary, onTap: _submit)),
             ),
         ]),
         AnimatedSize(

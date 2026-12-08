@@ -21,6 +21,7 @@ import '../tasks/task_tile.dart';
 import '../../app/icons.dart';
 import '../review/day_review.dart';
 import '../review/week_review.dart';
+import '../../app/lang.dart';
 
 class PageHeader extends StatelessWidget {
   const PageHeader({super.key, required this.title, this.subtitle, this.actions = const [], this.onMenu, this.titleColor});
@@ -194,9 +195,9 @@ class _TodayViewState extends State<TodayView> {
     };
 
     final title = isToday
-        ? 'Hoy'
+        ? tr('Today', 'Hoy')
         : _day == addDays(today, 1)
-            ? 'Mañana'
+            ? tr('Tomorrow', 'Mañana')
             : toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(_day));
 
     final studio = nav.wide && s.setting('layout', 'studio') == 'studio';
@@ -209,14 +210,14 @@ class _TodayViewState extends State<TodayView> {
           Builder(
             builder: (bc) => SoftButton(
               icon: Ic.slidersHorizontal,
-              tooltip: 'Opciones de Hoy',
+              tooltip: tr('Today options', 'Opciones de Hoy'),
               onTap: () => _options(bc, overdue, today),
             ),
           ),
-          SoftButton(icon: Ic.listChecks, tooltip: 'Repaso del día', onTap: () => showDayReview(context)),
-          if (!isToday) SoftButton(label: 'Hoy', onTap: () => _setDay(today)),
-          SoftButton(icon: Ic.chevronLeft, tooltip: 'Día anterior', onTap: () => _setDay(addDays(_day, -1))),
-          SoftButton(icon: Ic.chevronRight, tooltip: 'Día siguiente', onTap: () => _setDay(addDays(_day, 1))),
+          SoftButton(icon: Ic.listChecks, tooltip: tr('Daily review', 'Repaso del día'), onTap: () => showDayReview(context)),
+          if (!isToday) SoftButton(label: tr('Today', 'Hoy'), onTap: () => _setDay(today)),
+          SoftButton(icon: Ic.chevronLeft, tooltip: tr('Previous day', 'Día anterior'), onTap: () => _setDay(addDays(_day, -1))),
+          SoftButton(icon: Ic.chevronRight, tooltip: tr('Next day', 'Día siguiente'), onTap: () => _setDay(addDays(_day, 1))),
         ],
       ),
       const SizedBox(height: Sp.xs),
@@ -256,17 +257,17 @@ class _TodayViewState extends State<TodayView> {
         if (overdue.isNotEmpty) ...[
           const SizedBox(height: Sp.sm),
           SectionHeader(
-            title: 'Vencidas',
+            title: tr('Overdue', 'Vencidas'),
             count: overdue.length,
             color: C.red,
-            trailing: Btn('Pasar a hoy', ghost: true, dense: true, onTap: () => _moveOverdue(overdue, today)),
+            trailing: Btn(tr('Move to today', 'Pasar a hoy'), ghost: true, dense: true, onTap: () => _moveOverdue(overdue, today)),
           ),
           for (final t in overdue) TaskTile(key: ValueKey('o${t.id}'), task: t, draggable: nav.wide),
         ],
         if (open.isNotEmpty)
           for (final (label, color, items) in _groups(open, group, s)) ...[
             const SizedBox(height: Sp.sm),
-            SectionHeader(title: label ?? (isToday ? 'Para hoy' : 'Este día'), count: items.length, color: color),
+            SectionHeader(title: label ?? (isToday ? tr('For today', 'Para hoy') : tr('This day', 'Este día')), count: items.length, color: color),
             for (var i = 0; i < items.length; i++)
               Entrance(
                 key: ValueKey(items[i].id),
@@ -279,18 +280,18 @@ class _TodayViewState extends State<TodayView> {
             padding: const EdgeInsets.symmetric(vertical: Sp.xl),
             child: EmptyState(
               icon: Ic.sun,
-              title: isToday ? 'Día despejado' : 'Nada para este día',
-              subtitle: touchUI(context) ? 'Pulsa + para añadir una tarea a este día.' : 'Escribe arriba una tarea o arrastra una a esta fecha en la tira de días.',
+              title: isToday ? tr('Clear day', 'Día despejado') : tr('Nothing for this day', 'Nada para este día'),
+              subtitle: touchUI(context) ? tr('Tap + to add a task to this day.', 'Pulsa + para añadir una tarea a este día.') : tr('Type a task above or drag one onto this date in the day strip.', 'Escribe arriba una tarea o arrastra una a esta fecha en la tira de días.'),
             ),
           ),
         if (habits.isNotEmpty && showHabits && destOn(Dest.habits)) ...[
           const SizedBox(height: Sp.md),
-          SectionHeader(title: 'Hábitos', count: habits.length, trailing: Btn('Ver todos', ghost: true, dense: true, onTap: () => nav.go(Dest.habits))),
+          SectionHeader(title: tr('Habits', 'Hábitos'), count: habits.length, trailing: Btn(tr('See all', 'Ver todos'), ghost: true, dense: true, onTap: () => nav.go(Dest.habits))),
           for (final h in habits) HabitRow(key: ValueKey('h${h.id}'), habit: h, day: _day),
         ],
         if (done.isNotEmpty && s.showCompleted) ...[
           const SizedBox(height: Sp.md),
-          SectionHeader(title: 'Hechas', count: done.length),
+          SectionHeader(title: tr('Done', 'Hechas'), count: done.length),
           for (final t in done) TaskTile(key: ValueKey(t.id), task: t, showDate: false),
         ],
       ]),
@@ -312,11 +313,11 @@ class _TodayViewState extends State<TodayView> {
 
   void _moveOverdue(List<Task> overdue, DateTime today) {
     final s = AppState.instance;
-    s.batch('Pasar a hoy', overdue, (t) {
+    s.batch(tr('Move to today', 'Pasar a hoy'), overdue, (t) {
       final d = t.due!;
       t.due = DateTime(today.year, today.month, today.day, d.hour, d.minute);
     });
-    toast(context, '${overdue.length} pasadas a hoy', undo: true);
+    toast(context, tr('${overdue.length} moved to today', '${overdue.length} pasadas a hoy'), undo: true);
   }
 
   Future<void> _options(BuildContext bc, List<Task> overdue, DateTime today) async {
@@ -325,16 +326,16 @@ class _TodayViewState extends State<TodayView> {
     final g = s.setting<String>('todayGroup', 'none');
     String mark(bool on) => on ? '  ✓' : '';
     final v = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height + 4)), [
-      MenuOpt('g:none', 'Sin agrupar${mark(g == 'none')}', icon: Ic.listChecks),
-      MenuOpt('g:part', 'Por momento del día${mark(g == 'part')}', icon: Ic.sun),
-      MenuOpt('g:list', 'Por lista${mark(g == 'list')}', icon: Ic.list),
-      MenuOpt('g:priority', 'Por prioridad${mark(g == 'priority')}', icon: Ic.flag),
-      MenuOpt('habits', '${s.setting('todayHabits', true) ? 'Ocultar' : 'Mostrar'} hábitos', icon: Ic.flame, divider: true),
-      MenuOpt('done', '${s.showCompleted ? 'Ocultar' : 'Mostrar'} hechas', icon: Ic.circleCheck),
-      const MenuOpt('plan', 'Colocar tareas en huecos libres', icon: Ic.magic, divider: true),
-      if (overdue.isNotEmpty) const MenuOpt('overdue', 'Pasar vencidas a hoy', icon: Ic.rotateCcw),
-      const MenuOpt('review', 'Repaso del día', icon: Ic.listChecks),
-      const MenuOpt('week', 'Repaso de la semana', icon: Ic.calendarDays),
+      MenuOpt('g:none', tr('No grouping${mark(g == 'none')}', 'Sin agrupar${mark(g == 'none')}'), icon: Ic.listChecks),
+      MenuOpt('g:part', tr('By time of day${mark(g == 'part')}', 'Por momento del día${mark(g == 'part')}'), icon: Ic.sun),
+      MenuOpt('g:list', tr('By list${mark(g == 'list')}', 'Por lista${mark(g == 'list')}'), icon: Ic.list),
+      MenuOpt('g:priority', tr('By priority${mark(g == 'priority')}', 'Por prioridad${mark(g == 'priority')}'), icon: Ic.flag),
+      MenuOpt('habits', tr('${s.setting('todayHabits', true) ? 'Hide' : 'Show'} habits', '${s.setting('todayHabits', true) ? 'Ocultar' : 'Mostrar'} hábitos'), icon: Ic.flame, divider: true),
+      MenuOpt('done', '${s.showCompleted ? tr('Hide', 'Ocultar') : tr('Show', 'Mostrar')} hechas', icon: Ic.circleCheck),
+      MenuOpt('plan', tr('Fit tasks into free slots', 'Colocar tareas en huecos libres'), icon: Ic.magic, divider: true),
+      if (overdue.isNotEmpty) MenuOpt('overdue', tr('Move overdue to today', 'Pasar vencidas a hoy'), icon: Ic.rotateCcw),
+      MenuOpt('review', tr('Daily review', 'Repaso del día'), icon: Ic.listChecks),
+      MenuOpt('week', tr('Weekly review', 'Repaso de la semana'), icon: Ic.calendarDays),
     ]);
     if (v == null || !mounted) return;
     if (v.startsWith('g:')) s.setSetting('todayGroup', v.substring(2));
@@ -342,7 +343,7 @@ class _TodayViewState extends State<TodayView> {
     if (v == 'done') s.setSetting('showCompleted', !s.showCompleted);
     if (v == 'plan') {
       final n = s.autoSchedule(_day);
-      toast(context, n == 0 ? 'Nada que colocar ese día' : '$n ${n == 1 ? 'tarea colocada' : 'tareas colocadas'}', undo: n > 0);
+      toast(context, n == 0 ? tr('Nothing to fit that day', 'Nada que colocar ese día') : '$n ${n == 1 ? tr('task placed', 'tarea colocada') : tr('tasks placed', 'tareas colocadas')}', undo: n > 0);
     }
     if (v == 'overdue') _moveOverdue(overdue, today);
     if (v == 'review') showDayReview(context);
@@ -353,10 +354,10 @@ class _TodayViewState extends State<TodayView> {
     switch (mode) {
       case 'part':
         final parts = <(String, Color, bool Function(Task))>[
-          ('Mañana', C.amber, (t) => t.hasTime && t.due!.hour < 12),
-          ('Tarde', C.sand, (t) => t.hasTime && t.due!.hour >= 12 && t.due!.hour < 20),
-          ('Noche', C.violet, (t) => t.hasTime && t.due!.hour >= 20),
-          ('Cuando sea', C.slate, (t) => !t.hasTime),
+          (tr('Morning', 'Mañana'), C.amber, (t) => t.hasTime && t.due!.hour < 12),
+          (tr('Afternoon', 'Tarde'), C.sand, (t) => t.hasTime && t.due!.hour >= 12 && t.due!.hour < 20),
+          (tr('Evening', 'Noche'), C.violet, (t) => t.hasTime && t.due!.hour >= 20),
+          (tr('Anytime', 'Cuando sea'), C.slate, (t) => !t.hasTime),
         ];
         return [
           for (final (n, c, f) in parts)
@@ -368,7 +369,7 @@ class _TodayViewState extends State<TodayView> {
           by.putIfAbsent(t.listId ?? '', () => []).add(t);
         }
         return [
-          for (final e in by.entries) (s.lists[e.key]?.name ?? 'Bandeja de entrada', s.lists[e.key] == null ? null : Color(s.lists[e.key]!.color), e.value),
+          for (final e in by.entries) (s.lists[e.key]?.name ?? tr('Inbox', 'Bandeja de entrada'), s.lists[e.key] == null ? null : Color(s.lists[e.key]!.color), e.value),
         ];
       case 'priority':
         return [
@@ -376,10 +377,10 @@ class _TodayViewState extends State<TodayView> {
             if (open.any((t) => t.priority == p))
               (
                 switch (p) {
-                  Priority.high => 'Alta',
-                  Priority.medium => 'Media',
-                  Priority.low => 'Baja',
-                  Priority.none => 'Sin prioridad',
+                  Priority.high => tr('High', 'Alta'),
+                  Priority.medium => tr('Medium', 'Media'),
+                  Priority.low => tr('Low', 'Baja'),
+                  Priority.none => tr('No priority', 'Sin prioridad'),
                 },
                 p == Priority.none ? null : priorityColor(p, C.faint),
                 open.where((t) => t.priority == p).toList(),
@@ -406,16 +407,16 @@ class _Summary extends StatelessWidget {
     final hDone = habits.where((h) => h.doneOn(day)).length;
     final focus = s.sessions.values.where((x) => dateOnly(x.start) == day).fold<int>(0, (a, x) => a + x.minutes);
     final cards = [
-      _Stat(color: C.green, icon: Ic.circleCheck, label: 'Hechas', value: '${done.length}/$total', progress: total == 0 ? 0 : done.length / total),
+      _Stat(color: C.green, icon: Ic.circleCheck, label: tr('Done', 'Hechas'), value: '${done.length}/$total', progress: total == 0 ? 0 : done.length / total),
       _Stat(
         color: C.blue,
         icon: Ic.clock,
-        label: 'Siguiente',
-        value: next == null ? 'Libre' : DateFormat('HH:mm').format(next.due!),
-        sub: next?.title ?? 'Sin más citas hoy',
+        label: tr('Next', 'Siguiente'),
+        value: next == null ? tr('Free', 'Libre') : DateFormat('HH:mm').format(next.due!),
+        sub: next?.title ?? tr('No more events today', 'Sin más citas hoy'),
         onTap: next == null ? null : () => Nav.instance.open(next.id),
       ),
-      _Stat(color: C.sand, icon: Ic.flame, label: 'Hábitos', value: '$hDone/${habits.length}', progress: habits.isEmpty ? 0 : hDone / habits.length),
+      _Stat(color: C.sand, icon: Ic.flame, label: tr('Habits', 'Hábitos'), value: '$hDone/${habits.length}', progress: habits.isEmpty ? 0 : hDone / habits.length),
       _Stat(color: C.amber, icon: Ic.timer, label: 'Focus', value: focus < 60 ? '$focus min' : (focus % 60 == 0 ? '${focus ~/ 60} h' : '${focus ~/ 60} h ${focus % 60} min'), progress: focus / max(1, s.setting('focusGoal', 120)), onTap: () => Nav.instance.go(Dest.focus)),
     ];
     return LayoutBuilder(builder: (context, c) {
@@ -514,7 +515,7 @@ class _DayCellState extends State<_DayCell> {
         s.update(t, (t) {
           final o = t.due;
           t.due = o != null && t.hasTime ? DateTime(d.year, d.month, d.day, o.hour, o.minute) : d;
-        }, label: 'Cambiar fecha');
+        }, label: tr('Change date', 'Cambiar fecha'));
       },
       builder: (ctx, cand, _) => MouseRegion(
         cursor: SystemMouseCursors.click,
@@ -573,7 +574,7 @@ class HabitRow extends StatelessWidget {
     final done = h.doneOn(day);
     final streak = h.currentStreak(dateOnly(DateTime.now()));
     final meta = <String>[
-      h.weekdays.isEmpty ? 'Diario' : '${h.weekdays.length} días/sem',
+      h.weekdays.isEmpty ? tr('Daily', 'Diario') : tr('${h.weekdays.length} days/wk', '${h.weekdays.length} días/sem'),
       if (h.goal > 1) '$count/${h.goal}${h.unit.isEmpty ? '' : ' ${h.unit}'}',
       '${(h.rate(DateTime.now()) * 100).round()} %',
     ];

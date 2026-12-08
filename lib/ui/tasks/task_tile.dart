@@ -18,6 +18,7 @@ import '../glyph.dart';
 import '../kit.dart';
 import '../mascot.dart';
 import '../focus/focus_view.dart';
+import '../../app/lang.dart';
 
 class TagPill extends StatelessWidget {
   const TagPill(this.tag, {super.key, this.onTap});
@@ -95,11 +96,11 @@ String? leftLabel(Task t, DateTime now) {
   final target = t.hasTime ? t.due! : DateTime(t.due!.year, t.due!.month, t.due!.day, 23, 59);
   final d = target.difference(now);
   if (d.isNegative) return null;
-  if (d.inMinutes < 60) return 'en ${max(1, d.inMinutes)} min';
-  if (d.inHours < 24) return 'en ${d.inHours} h';
+  if (d.inMinutes < 60) return tr('in ${max(1, d.inMinutes)} min', 'en ${max(1, d.inMinutes)} min');
+  if (d.inHours < 24) return tr('in ${d.inHours} h', 'en ${d.inHours} h');
   final days = calDays(now, t.due!);
   if (days > 30) return null;
-  return 'en $days d';
+  return tr('in $days d', 'en $days d');
 }
 
 List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool showDate = true, bool todayLabel = true}) {
@@ -117,28 +118,28 @@ List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool 
     if (diff == 0) {
       day = '';
     } else if (diff == 1) {
-      day = 'Mañana';
+      day = tr('Tomorrow', 'Mañana');
     } else if (diff == -1) {
-      day = 'Ayer';
+      day = tr('Yesterday', 'Ayer');
     } else {
       day = fmtShortDay(t.due!, now);
     }
     if (!showDate) day = '';
     final span = t.start != null && dateOnly(t.start!) != d;
-    if (span && showDate) day = '${calDays(today, dateOnly(t.start!)) == 0 ? 'Hoy' : fmtShortDay(t.start!, now)} → ${diff == 0 ? 'hoy' : fmtShortDay(t.due!, now)}';
+    if (span && showDate) day = '${calDays(today, dateOnly(t.start!)) == 0 ? tr('Today', 'Hoy') : fmtShortDay(t.start!, now)} → ${diff == 0 ? 'hoy' : fmtShortDay(t.due!, now)}';
     out.add(Row(mainAxisSize: MainAxisSize.min, children: [
       if (day.isNotEmpty) Flexible(child: Text(day, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: t.isOverdue(now) && !t.hasTime ? C.red : tq.muted))),
       if (day.isNotEmpty && t.hasTime) const SizedBox(width: 5),
       if (t.hasTime)
         Text(fmtTime(t.due!),
             style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: !t.isOpen ? C.muted : (t.isOverdue(now) ? C.red : (hot ? C.amber : C.muted)), fontFeatures: const [FontFeature.tabularFigures()])),
-      if (showDate && todayLabel && day.isEmpty && !t.hasTime) const Text('Hoy', style: TextStyle(fontSize: Fs.xs, color: C.amber, fontWeight: FontWeight.w400)),
+      if (showDate && todayLabel && day.isEmpty && !t.hasTime) Text(tr('Today', 'Hoy'), style: TextStyle(fontSize: Fs.xs, color: C.amber, fontWeight: FontWeight.w400)),
     ]));
   }
   final left = leftLabel(t, now);
   if (left != null && !(t.due != null && dateOnly(t.due!) == dateOnly(now) && !t.hasTime)) out.add(MetaPill(text: left));
   if (t.duration != null) out.add(MetaPill(icon: Ic.clock, text: t.duration! >= 60 ? '${t.duration! ~/ 60} h${t.duration! % 60 > 0 ? ' ${t.duration! % 60}' : ''}' : '${t.duration} min'));
-  if (s.isBlocked(t)) out.add(MetaPill(icon: Ic.lock, text: 'Bloqueada'));
+  if (s.isBlocked(t)) out.add(MetaPill(icon: Ic.lock, text: tr('Blocked', 'Bloqueada')));
   final subs = subtasksFast(t.id);
   if (t.checklist.isNotEmpty) {
     out.add(MetaPill(icon: Ic.listChecks, text: '${t.checklist.where((c) => c.done).length}/${t.checklist.length}'));
@@ -244,7 +245,7 @@ class _TaskTileState extends State<TaskTile> {
         _leaving = false;
       });
       final next = task.isOpen && task.recurrence != null && task.due != null;
-      if (context.mounted) toast(context, next ? 'Hecha. Siguiente: ${fmtDue(task, DateTime.now())}' : 'Tarea completada', undo: true);
+      if (context.mounted) toast(context, next ? tr('Done. Next: ${fmtDue(task, DateTime.now())}', 'Hecha. Siguiente: ${fmtDue(task, DateTime.now())}') : tr('Task completed', 'Tarea completada'), undo: true);
     });
   }
 
@@ -384,7 +385,7 @@ class _TaskTileState extends State<TaskTile> {
       final messenger = ScaffoldMessenger.of(context);
       await dissolve(context, [t]);
       messenger.hideCurrentSnackBar();
-      if (context.mounted) toast(context, 'Movida a la papelera', undo: true);
+      if (context.mounted) toast(context, tr('Moved to trash', 'Movida a la papelera'), undo: true);
     }
 
     Widget tile = t.inTrash
@@ -393,11 +394,11 @@ class _TaskTileState extends State<TaskTile> {
             ? _HoverActions(
                 inset: widget.card ? 8 : 2,
                 actions: [
-                  (Ic.timer, 'Empezar Focus', () {
+                  (Ic.timer, tr('Start Focus', 'Empezar Focus'), () {
                     FocusController.instance.setTask(t.id);
                     FocusController.instance.start();
                   }),
-                  (Ic.trash2, 'A la papelera', trash),
+                  (Ic.trash2, tr('Moved to trash', 'A la papelera'), trash),
                 ],
                 child: body,
               )
@@ -438,12 +439,12 @@ class _TaskTileState extends State<TaskTile> {
             s.update(moved, (m) {
               m.listId = t.listId;
               m.sectionId = t.sectionId;
-            }, label: 'Mover tarea');
+            }, label: tr('Move task', 'Mover tarea'));
           }
           s.moveBefore(moved, t, siblings);
           if (s.sortBy != SortBy.manual) {
             s.setSetting('sortBy', SortBy.manual.index);
-            toast(context, 'Orden cambiado a manual');
+            toast(context, tr('Sort changed to manual', 'Orden cambiado a manual'));
           }
         },
         builder: (ctx, cand, _) => Column(mainAxisSize: MainAxisSize.min, children: [

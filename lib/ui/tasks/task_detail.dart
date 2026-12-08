@@ -16,6 +16,7 @@ import 'task_extras.dart';
 import 'task_tile.dart';
 import '../../app/icons.dart';
 import '../../mobile/m_kit.dart';
+import '../../app/lang.dart';
 
 void openTask(BuildContext context, Task t) {
   final nav = Nav.instance;
@@ -95,7 +96,7 @@ class _TaskDetailState extends State<TaskDetail> {
           if (mounted) widget.onClose();
         });
       }
-      return const EmptyState(icon: Ic.squareDashed, title: 'Esta tarea ya no existe');
+      return EmptyState(icon: Ic.squareDashed, title: tr('This task no longer exists', 'Esta tarea ya no existe'));
     }
     _sync(task);
     final now = DateTime.now();
@@ -138,14 +139,14 @@ class _TaskDetailState extends State<TaskDetail> {
             padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, 0),
             child: Row(
               children: [
-                MRound(Ic.chevronLeft, tip: 'Atrás', onTap: widget.onClose),
+                MRound(Ic.chevronLeft, tip: tr('Back', 'Atrás'), onTap: widget.onClose),
                 const Spacer(),
-                MRound(task.priority == Priority.none ? Ic.flag : IcF.flag, tip: 'Prioridad', color: task.priority == Priority.none ? null : priorityColor(task.priority, tq.muted), onTap: prio),
+                MRound(task.priority == Priority.none ? Ic.flag : IcF.flag, tip: tr('Priority', 'Prioridad'), color: task.priority == Priority.none ? null : priorityColor(task.priority, tq.muted), onTap: prio),
                 const SizedBox(width: 6),
                 Builder(
                   builder: (bctx) => MRound(
                     Ic.ellipsis,
-                    tip: 'Más',
+                    tip: tr('More', 'Más'),
                     onTap: () {
                       final box = bctx.findRenderObject() as RenderBox;
                       showTaskMenu(context, task, box.localToGlobal(Offset(0, box.size.height)), fromDetail: true);
@@ -160,7 +161,7 @@ class _TaskDetailState extends State<TaskDetail> {
             padding: const EdgeInsets.fromLTRB(Sp.md, Sp.sm, Sp.md, 0),
             child: Row(
               children: [
-                IconBtn(Ic.mCloseRounded, onTap: widget.onClose, tip: 'Cerrar'),
+                IconBtn(Ic.mCloseRounded, onTap: widget.onClose, tip: tr('Close', 'Cerrar')),
                 const SizedBox(width: Sp.xs),
                 if (!task.isNote)
                   CheckBurst(
@@ -170,11 +171,11 @@ class _TaskDetailState extends State<TaskDetail> {
                     onTap: () => s.toggle(task),
                   ),
                 const Spacer(),
-                IconBtn(task.priority == Priority.none ? Ic.flag : IcF.flag, tip: 'Prioridad', color: task.priority == Priority.none ? null : priorityColor(task.priority, tq.muted), onTap: prio),
+                IconBtn(task.priority == Priority.none ? Ic.flag : IcF.flag, tip: tr('Priority', 'Prioridad'), color: task.priority == Priority.none ? null : priorityColor(task.priority, tq.muted), onTap: prio),
                 Builder(
                   builder: (bctx) => IconBtn(
                     Ic.ellipsis,
-                    tip: 'Más',
+                    tip: tr('More', 'Más'),
                     onTap: () {
                       final box = bctx.findRenderObject() as RenderBox;
                       showTaskMenu(context, task, box.localToGlobal(Offset(0, box.size.height)), fromDetail: true);
@@ -239,12 +240,12 @@ class _TaskDetailState extends State<TaskDetail> {
                         focusNode: _titleFocus,
                         maxLines: null,
                         style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.2, color: C.text),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           filled: false,
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
-                          hintText: 'Título',
+                          hintText: tr('Title', 'Título'),
                           hintStyle: TextStyle(color: C.dim),
                           contentPadding: EdgeInsets.symmetric(vertical: Sp.sm),
                         ),
@@ -259,12 +260,12 @@ class _TaskDetailState extends State<TaskDetail> {
                   focusNode: _titleFocus,
                   maxLines: null,
                   style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, letterSpacing: -.5, height: 1.2, color: C.text),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     filled: false,
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
-                    hintText: 'Título',
+                    hintText: tr('Title', 'Título'),
                     hintStyle: TextStyle(color: C.dim),
                     contentPadding: EdgeInsets.symmetric(vertical: Sp.sm),
                   ),
@@ -276,10 +277,10 @@ class _TaskDetailState extends State<TaskDetail> {
                 children: [
                   _Prop(
                     icon: Ic.calendar,
-                    label: 'Fecha',
+                    label: tr('Date', 'Fecha'),
                     value: task.due == null ? null : fmtDue(task, now),
                     valueColor: task.isOverdue(now) ? C.red : null,
-                    empty: 'Sin fecha',
+                    empty: tr('No date', 'Sin fecha'),
                     onTap: () async {
                       final d = await pickDue(context, due: task.due, hasTime: task.hasTime, recurrence: task.recurrence, duration: task.duration);
                       if (d != null) {
@@ -295,7 +296,7 @@ class _TaskDetailState extends State<TaskDetail> {
                   if (task.recurrence != null)
                     _Prop(
                       icon: Ic.repeat,
-                      label: 'Repetir',
+                      label: tr('Repeat', 'Repetir'),
                       value: describeRecurrence(task.recurrence!),
                       onTap: () async {
                         final r = await pickRecurrence(context, task.recurrence, task.due ?? now);
@@ -304,8 +305,8 @@ class _TaskDetailState extends State<TaskDetail> {
                     ),
                   _Prop(
                     icon: Ic.list,
-                    label: 'Lista',
-                    value: list?.name ?? 'Bandeja de entrada',
+                    label: tr('List', 'Lista'),
+                    value: list?.name ?? tr('Inbox', 'Bandeja de entrada'),
                     dot: list?.colorValue.toARGB32(),
                     onTap: () async {
                       final l = await pickList(context, current: task.listId);
@@ -321,13 +322,13 @@ class _TaskDetailState extends State<TaskDetail> {
                     Builder(
                       builder: (bctx) => _Prop(
                         icon: Ic.columns3,
-                        label: 'Sección',
+                        label: tr('Section', 'Sección'),
                         value: list.sections.where((x) => x.id == task.sectionId).firstOrNull?.name,
-                        empty: 'Sin sección',
+                        empty: tr('No section', 'Sin sección'),
                         onTap: () async {
                           final box = bctx.findRenderObject() as RenderBox;
                           final r = await menuAt<String>(bctx, box.localToGlobal(Offset(112, box.size.height)), [
-                            MenuOpt('', 'Sin sección', selected: task.sectionId == null),
+                            MenuOpt('', tr('No section', 'Sin sección'), selected: task.sectionId == null),
                             for (final sec in list.sections) MenuOpt(sec.id, sec.name, selected: task.sectionId == sec.id),
                           ]);
                           if (r != null) s.update(task, (t) => t.sectionId = r.isEmpty ? null : r);
@@ -336,8 +337,8 @@ class _TaskDetailState extends State<TaskDetail> {
                     ),
                   _Prop(
                     icon: Ic.tag,
-                    label: 'Etiquetas',
-                    empty: 'Añadir etiqueta',
+                    label: tr('Tags', 'Etiquetas'),
+                    empty: tr('Add tag', 'Añadir etiqueta'),
                     onTap: () => _addTag(context, task),
                     child: task.tags.isEmpty
                         ? null
@@ -352,13 +353,13 @@ class _TaskDetailState extends State<TaskDetail> {
                   Builder(
                     builder: (bctx) => _Prop(
                       icon: Ic.hourglass,
-                      label: 'Estimación',
+                      label: tr('Estimate', 'Estimación'),
                       value: task.estimate > 0 ? '${task.focusMinutes} / ${task.estimate * 25} min' : null,
-                      empty: 'Sin estimar',
+                      empty: tr('Not estimated', 'Sin estimar'),
                       onTap: () async {
                         final box = bctx.findRenderObject() as RenderBox;
                         final r = await menuAt<int>(bctx, box.localToGlobal(Offset(112, box.size.height)), [
-                          for (var i = 0; i <= 8; i++) MenuOpt(i, i == 0 ? 'Sin estimación' : '$i ${i == 1 ? 'pomodoro' : 'pomodoros'} · ${i * 25} min', selected: task.estimate == i),
+                          for (var i = 0; i <= 8; i++) MenuOpt(i, i == 0 ? tr('No estimate', 'Sin estimación') : '$i ${i == 1 ? 'pomodoro' : 'pomodoros'} · ${i * 25} min', selected: task.estimate == i),
                         ]);
                         if (r != null) s.update(task, (t) => t.estimate = r);
                       },
@@ -385,7 +386,7 @@ class _TaskDetailState extends State<TaskDetail> {
                       const SizedBox(width: Sp.sm),
                       Expanded(
                         child: Text(
-                          'Espera a: ${task.dependsOn.map((d) => s.tasks[d]?.title).whereType<String>().join(', ')}',
+                          tr('Waiting on: ${task.dependsOn.map((d) => s.tasks[d]?.title).whereType<String>().join(', ')}', 'Espera a: ${task.dependsOn.map((d) => s.tasks[d]?.title).whereType<String>().join(', ')}'),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: C.muted, fontSize: Fs.sm),
@@ -409,7 +410,7 @@ class _TaskDetailState extends State<TaskDetail> {
                   Ic.listChecks,
                   'Checklist',
                   count: task.checklist.isEmpty ? null : task.checklist.length,
-                  trailing: task.checklist.isEmpty ? null : Btn('Pasar a subtareas', ghost: true, dense: true, onTap: () => s.checklistToSubtasks(task)),
+                  trailing: task.checklist.isEmpty ? null : Btn(tr('Turn into subtasks', 'Pasar a subtareas'), ghost: true, dense: true, onTap: () => s.checklistToSubtasks(task)),
                 ),
                 if (task.checklist.isNotEmpty)
                   ReorderableListView(
@@ -449,7 +450,7 @@ class _TaskDetailState extends State<TaskDetail> {
                 TextField(
                   controller: _newCheck,
                   style: const TextStyle(fontSize: Fs.md, color: C.text),
-                  decoration: _addField('Añadir elemento'), onEditingComplete: () {},
+                  decoration: _addField(tr('Add item', 'Añadir elemento')), onEditingComplete: () {},
                   onSubmitted: (v) {
                     if (v.trim().isEmpty) return;
                     s.update(task, (t) => t.checklist.add(ChecklistItem(id: newId(), title: v.trim())));
@@ -461,15 +462,15 @@ class _TaskDetailState extends State<TaskDetail> {
               card([
                 head(
                   Ic.listTodo,
-                  'Subtareas',
+                  tr('Subtasks', 'Subtareas'),
                   count: subs.isEmpty ? null : subs.length,
-                  trailing: subs.isEmpty ? null : Btn('Pasar a checklist', ghost: true, dense: true, onTap: () => s.subtasksToChecklist(task)),
+                  trailing: subs.isEmpty ? null : Btn(tr('Turn into checklist', 'Pasar a checklist'), ghost: true, dense: true, onTap: () => s.subtasksToChecklist(task)),
                 ),
                 for (final sub in subs) TaskTile(key: ValueKey(sub.id), task: sub, showList: false, dense: true),
                 TextField(
                   controller: _newSub,
                   style: const TextStyle(fontSize: Fs.md, color: C.text),
-                  decoration: _addField('Añadir subtarea'), onEditingComplete: () {},
+                  decoration: _addField(tr('Add subtask', 'Añadir subtarea')), onEditingComplete: () {},
                   onSubmitted: (v) {
                     if (v.trim().isEmpty) return;
                     s.addParsed(parseQuick(v.trim(), DateTime.now(), listNames: [for (final l in s.activeLists) l.name]), parentId: task.id);
@@ -481,8 +482,8 @@ class _TaskDetailState extends State<TaskDetail> {
               card([
                 head(
                   Ic.link,
-                  'Depende de',
-                  trailing: Btn('Añadir', icon: Ic.plus, ghost: true, dense: true, onTap: () => _addDependency(context, task)),
+                  tr('Depends on', 'Depende de'),
+                  trailing: Btn(tr('Add', 'Añadir'), icon: Ic.plus, ghost: true, dense: true, onTap: () => _addDependency(context, task)),
                 ),
                 for (final d in task.dependsOn)
                   if (s.tasks[d] != null)
@@ -505,7 +506,7 @@ class _TaskDetailState extends State<TaskDetail> {
                               ),
                             ),
                           ),
-                          IconBtn(Ic.mClose, size: 28, iconSize: 14, tip: 'Quitar', onTap: () => s.update(task, (t) => t.dependsOn = [...t.dependsOn]..remove(d))),
+                          IconBtn(Ic.mClose, size: 28, iconSize: 14, tip: tr('Remove', 'Quitar'), onTap: () => s.update(task, (t) => t.dependsOn = [...t.dependsOn]..remove(d))),
                         ],
                       ),
                     ),
@@ -518,8 +519,8 @@ class _TaskDetailState extends State<TaskDetail> {
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: phone ? 4 : 0),
                 child: Text(
-                'Creada ${DateFormat('d MMM y, HH:mm', 'es').format(task.createdAt)} · Editada ${DateFormat('d MMM, HH:mm', 'es').format(task.updatedAt)}'
-                '${task.completedAt != null ? ' · Hecha ${DateFormat('d MMM, HH:mm', 'es').format(task.completedAt!)}' : ''}',
+                tr('Created ${DateFormat('d MMM y, HH:mm', 'en').format(task.createdAt)} · Edited ${DateFormat('d MMM, HH:mm', 'en').format(task.updatedAt)}', 'Creada ${DateFormat('d MMM y, HH:mm', 'es').format(task.createdAt)} · Editada ${DateFormat('d MMM, HH:mm', 'es').format(task.updatedAt)}') +
+                (task.completedAt != null ? tr(' · Done ${DateFormat('d MMM, HH:mm', 'en').format(task.completedAt!)}', ' · Hecha ${DateFormat('d MMM, HH:mm', 'es').format(task.completedAt!)}') : ''),
                 textAlign: phone ? TextAlign.center : TextAlign.start,
                 style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()]),
               ),
@@ -541,13 +542,13 @@ class _TaskDetailState extends State<TaskDetail> {
       width: 420,
       scroll: true,
       builder: (ctx) => SqAlert(
-        title: 'Etiqueta',
-        actions: dialogActions(ctx, ok: 'Añadir', onOk: () => Navigator.pop(ctx, c.text)),
+        title: tr('Tag', 'Etiqueta'),
+        actions: dialogActions(ctx, ok: tr('Add', 'Añadir'), onOk: () => Navigator.pop(ctx, c.text)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Field(controller: c, autofocus: true, hint: 'nombre o padre/hija', icon: Ic.hash, onSubmit: (v) => Navigator.pop(ctx, v)),
+            Field(controller: c, autofocus: true, hint: tr('name or parent/child', 'nombre o padre/hija'), icon: Ic.hash, onSubmit: (v) => Navigator.pop(ctx, v)),
             if (tags.isNotEmpty) ...[
               const SizedBox(height: Sp.md),
               Wrap(
@@ -567,7 +568,7 @@ class _TaskDetailState extends State<TaskDetail> {
 
   Future<void> _addDependency(BuildContext context, Task task) async {
     final s = AppState.instance;
-    final r = await pickTask(context, title: 'Depende de', exclude: {task.id, ...task.dependsOn});
+    final r = await pickTask(context, title: tr('Depends on', 'Depende de'), exclude: {task.id, ...task.dependsOn});
     if (r != null) s.update(task, (t) => t.dependsOn = [...t.dependsOn, r.id]);
   }
 }
@@ -644,7 +645,7 @@ class _CheckRowState extends State<_CheckRow> {
           Ic.mClose,
           size: 30,
           iconSize: 15,
-          tip: 'Quitar',
+          tip: tr('Remove', 'Quitar'),
           onTap: () {
             final id = widget.item.id;
             s.update(widget.task, (t) => t.checklist.removeWhere((c) => c.id == id));
@@ -683,11 +684,11 @@ class _Props extends StatelessWidget {
 }
 
 class _Prop extends StatelessWidget {
-  const _Prop({required this.icon, required this.label, required this.onTap, this.value, this.empty = 'Vacío', this.valueColor, this.dot, this.child});
+  const _Prop({required this.icon, required this.label, required this.onTap, this.value, this.empty, this.valueColor, this.dot, this.child});
   final IconData icon;
   final String label;
   final String? value;
-  final String empty;
+  final String? empty;
   final Color? valueColor;
   final int? dot;
   final Widget? child;
@@ -730,7 +731,7 @@ class _Prop extends StatelessWidget {
                             ],
                             Flexible(
                               child: Text(
-                                value ?? empty,
+                                value ?? empty ?? tr('Empty', 'Vacío'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.right,
@@ -799,7 +800,7 @@ class _Prop extends StatelessWidget {
                             ],
                             Expanded(
                               child: Text(
-                                value ?? empty,
+                                value ?? empty ?? tr('Empty', 'Vacío'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(

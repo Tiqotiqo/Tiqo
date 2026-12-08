@@ -19,6 +19,7 @@ import '../../logic/reminders.dart';
 import '../kit.dart';
 import '../common.dart';
 import '../files/files_view.dart' show openBytes, fmtSize;
+import '../../app/lang.dart';
 
 String taskLink(Task t) => 'tiqo://task/${t.id}';
 
@@ -37,7 +38,7 @@ Future<int?> pickReminder(BuildContext context, {required bool allDay}) async {
     width: 400,
     scroll: true,
     builder: (ctx) => SqAlert(
-      title: 'Añadir recordatorio',
+      title: tr('Add reminder', 'Añadir recordatorio'),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -48,7 +49,7 @@ Future<int?> pickReminder(BuildContext context, {required bool allDay}) async {
             children: [for (final m in reminderChoices) Chip2(describeReminder(m, allDay: allDay), raised: true, onTap: () => Navigator.pop(ctx, m))],
           ),
           const SizedBox(height: Sp.md),
-          Field(controller: custom, hint: 'Otro: minutos antes', icon: Ic.bell, onSubmit: (v) => Navigator.pop(ctx, int.tryParse(v.trim()))),
+          Field(controller: custom, hint: tr('Other: minutes before', 'Otro: minutos antes'), icon: Ic.bell, onSubmit: (v) => Navigator.pop(ctx, int.tryParse(v.trim()))),
         ],
       ),
     ),
@@ -64,14 +65,14 @@ List<Widget> taskExtraPills(BuildContext context, Task task) {
   return [
     Pill(
       icon: Ic.calendarPlus,
-      label: task.start == null ? 'Inicio' : 'Desde ${DateFormat('d MMM', 'es').format(task.start!)}',
+      label: task.start == null ? tr('Home', 'Inicio') : 'Desde ${DateFormat('d MMM', 'es').format(task.start!)}',
       selected: task.start != null,
       color: tq.accent,
       onTap: () async {
         if (task.start != null) {
           final box = context.findRenderObject() as RenderBox?;
           final at = box == null ? const Offset(200, 260) : box.localToGlobal(Offset(box.size.width / 2, box.size.height / 2));
-          final clear = await menuAt<String>(context, at, const [MenuOpt('edit', 'Cambiar inicio', icon: Ic.calendar), MenuOpt('clear', 'Quitar inicio', icon: Ic.x, danger: true)]);
+          final clear = await menuAt<String>(context, at, [MenuOpt('edit', tr('Change start', 'Cambiar inicio'), icon: Ic.calendar), MenuOpt('clear', tr('Remove start', 'Quitar inicio'), icon: Ic.x, danger: true)]);
           if (clear == 'clear') {
             s.update(task, (t) => t.start = null);
             return;
@@ -85,7 +86,7 @@ List<Widget> taskExtraPills(BuildContext context, Task task) {
           t.start = d;
           if (t.due != null && t.due!.isBefore(d)) t.due = d;
           t.due ??= d;
-        }, label: 'Fecha de inicio');
+        }, label: tr('Start date', 'Fecha de inicio'));
       },
     ),
     if (task.due != null)
@@ -95,32 +96,32 @@ List<Widget> taskExtraPills(BuildContext context, Task task) {
           label: describeReminder(m, allDay: !task.hasTime),
           selected: true,
           color: tq.accent,
-          onTap: () => s.update(task, (t) => t.reminders = [...t.reminders]..remove(m), label: 'Quitar recordatorio'),
+          onTap: () => s.update(task, (t) => t.reminders = [...t.reminders]..remove(m), label: tr('Remove reminder', 'Quitar recordatorio')),
         ),
     if (task.due != null)
       Pill(
         icon: Ic.bell,
-        label: task.reminders.isEmpty ? 'Recordatorio' : '+',
+        label: task.reminders.isEmpty ? tr('Reminder', 'Recordatorio') : '+',
         onTap: () async {
           final m = await pickReminder(context, allDay: !task.hasTime);
           if (m != null && m >= 0 && !task.reminders.contains(m)) {
-            s.update(task, (t) => t.reminders = [...t.reminders, m]..sort(), label: 'Recordatorio');
+            s.update(task, (t) => t.reminders = [...t.reminders, m]..sort(), label: tr('Reminder', 'Recordatorio'));
           }
         },
       ),
     Pill(
       icon: Ic.flame,
       glyph: habit != null && habit.emoji.isNotEmpty ? habit.emoji : null,
-      label: habit?.name ?? 'Hábito',
+      label: habit?.name ?? tr('Habit', 'Hábito'),
       selected: habit != null,
       color: habit?.colorValue,
       onTap: () async {
         final hs = s.activeHabits;
-        final r = await pickOneSq<String>(context, 'Suma a un hábito al completarla', [
-          PickOpt('', 'Ninguno', icon: Ic.x, selected: habit == null),
+        final r = await pickOneSq<String>(context, tr('Counts toward a habit when completed', 'Suma a un hábito al completarla'), [
+          PickOpt('', tr('None', 'Ninguno'), icon: Ic.x, selected: habit == null),
           for (final h in hs) PickOpt(h.id, h.name, glyph: h.emoji.isNotEmpty ? h.emoji : null, icon: h.emoji.isEmpty ? Ic.flame : null, color: h.colorValue, selected: h.id == task.habitId),
         ]);
-        if (r != null) s.update(task, (t) => t.habitId = r.isEmpty ? null : r, label: 'Enlazar hábito');
+        if (r != null) s.update(task, (t) => t.habitId = r.isEmpty ? null : r, label: tr('Link habit', 'Enlazar hábito'));
       },
     ),
   ];
@@ -164,8 +165,8 @@ class _NotesEditorState extends State<NotesEditor> {
       children: [
         SectionHeader(
           icon: Ic.alignLeft,
-          title: 'Notas',
-          trailing: Btn(_preview ? 'Editar' : 'Ver', icon: _preview ? Ic.pencilLine : Ic.eye, ghost: true, dense: true, onTap: () => setState(() => _preview = !_preview)),
+          title: tr('Notes', 'Notas'),
+          trailing: Btn(_preview ? tr('Edit', 'Editar') : tr('View', 'Ver'), icon: _preview ? Ic.pencilLine : Ic.eye, ghost: true, dense: true, onTap: () => setState(() => _preview = !_preview)),
         ),
         if (_preview && widget.controller.text.trim().isNotEmpty)
           Padding(
@@ -186,7 +187,7 @@ class _NotesEditorState extends State<NotesEditor> {
                         final title = Uri.decodeComponent(href.substring(10));
                         final n = Vault.instance.notes.values.where((x) => x.title.toLowerCase() == title.toLowerCase()).firstOrNull;
                         if (n == null) {
-                          toast(context, 'No existe la nota «$title»');
+                          toast(context, tr('The note "$title" doesn\'t exist', 'No existe la nota «$title»'));
                           return;
                         }
                         NoteNav.instance.openNote(n.id);
@@ -223,7 +224,7 @@ class _NotesEditorState extends State<NotesEditor> {
               focusedBorder: InputBorder.none,
               isDense: true,
               contentPadding: touchUI(context) ? const EdgeInsets.fromLTRB(28, 4, 0, 4) : const EdgeInsets.symmetric(vertical: 4),
-              hintText: touchUI(context) ? 'Escribe una nota…' : 'Escribe una nota… (Markdown: **negrita**, - [ ] casilla, # título)',
+              hintText: touchUI(context) ? tr('Write a note…', 'Escribe una nota…') : tr('Write a note… (Markdown: **bold**, - [ ] checkbox, # heading)', 'Escribe una nota… (Markdown: **negrita**, - [ ] casilla, # título)'),
             ),
             onChanged: (v) => saveSoon('t:${widget.task.id}:notes', () => s.update(widget.task, (t) => t.notes = v)),
           ),
@@ -243,7 +244,7 @@ class AttachmentsSection extends StatelessWidget {
       final b = f.bytes;
       if (b == null) continue;
       if (b.length > 25 * 1024 * 1024) {
-        if (context.mounted) toast(context, '${f.name} pesa más de 25 MB');
+        if (context.mounted) toast(context, tr('${f.name} is larger than 25 MB', '${f.name} pesa más de 25 MB'));
         continue;
       }
       AppState.instance.attach(task, f.name, b);
@@ -259,9 +260,9 @@ class AttachmentsSection extends StatelessWidget {
       children: [
         SectionHeader(
           icon: Ic.paperclip,
-          title: 'Adjuntos',
+          title: tr('Attachments', 'Adjuntos'),
           count: task.attachments.isEmpty ? null : task.attachments.length,
-          trailing: Btn('Añadir', icon: Ic.plus, ghost: true, dense: true, onTap: () => _add(context)),
+          trailing: Btn(tr('Add', 'Añadir'), icon: Ic.plus, ghost: true, dense: true, onTap: () => _add(context)),
         ),
         if (task.attachments.any((a) => a.isImage))
           SizedBox(
@@ -291,7 +292,7 @@ class AttachmentsSection extends StatelessWidget {
             onTap: () {
               final b = s.fileBytes(a.id);
               if (b == null) {
-                toast(context, 'El archivo ya no está disponible');
+                toast(context, tr('The file is no longer available', 'El archivo ya no está disponible'));
               } else {
                 openBytes(context, a.name, b);
               }
@@ -319,7 +320,7 @@ class AttachmentsSection extends StatelessWidget {
                   ),
                 ),
                 KMenu<String>(
-                  tip: 'Opciones',
+                  tip: tr('Options', 'Opciones'),
                   onSelected: (v) async {
                     if (v == 'save') {
                       final b = s.fileBytes(a.id);
@@ -327,7 +328,7 @@ class AttachmentsSection extends StatelessWidget {
                     }
                     if (v == 'remove') s.detach(task, a);
                   },
-                  items: () => const [MenuOpt('save', 'Guardar como…', icon: Ic.download), MenuOpt('remove', 'Quitar', icon: Ic.x, danger: true)],
+                  items: () => [MenuOpt('save', tr('Save as…', 'Guardar como…'), icon: Ic.download), MenuOpt('remove', tr('Remove', 'Quitar'), icon: Ic.x, danger: true)],
                   child: const Padding(
                     padding: EdgeInsets.all(6),
                     child: Icon(Ic.ellipsis, size: 16, color: C.faint),
@@ -374,9 +375,9 @@ class _CommentsSectionState extends State<CommentsSection> {
       children: [
         SectionHeader(
           icon: _history ? Ic.clockCheck : Ic.chatText,
-          title: _history ? 'Historial' : 'Comentarios',
+          title: _history ? tr('History', 'Historial') : tr('Comments', 'Comentarios'),
           count: _history ? (t.history.isEmpty ? null : t.history.length) : (t.comments.isEmpty ? null : t.comments.length),
-          trailing: Btn(_history ? 'Comentarios' : 'Historial', ghost: true, dense: true, onTap: () => setState(() => _history = !_history)),
+          trailing: Btn(_history ? tr('Comments', 'Comentarios') : tr('History', 'Historial'), ghost: true, dense: true, onTap: () => setState(() => _history = !_history)),
         ),
         if (_history)
           for (final e in t.history.reversed)
@@ -411,7 +412,7 @@ class _CommentsSectionState extends State<CommentsSection> {
                       ],
                     ),
                   ),
-                  IconBtn(Ic.mClose, size: 28, iconSize: 14, tip: 'Borrar', onTap: () => AppState.instance.deleteComment(t, c.id)),
+                  IconBtn(Ic.mClose, size: 28, iconSize: 14, tip: tr('Delete', 'Borrar'), onTap: () => AppState.instance.deleteComment(t, c.id)),
                 ],
               ),
             ),
@@ -425,9 +426,9 @@ class _CommentsSectionState extends State<CommentsSection> {
                         controller: _c,
                         style: const TextStyle(fontSize: Fs.md, color: C.text),
                         onSubmitted: (_) => _send(),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           filled: false,
-                          hintText: 'Escribe un comentario',
+                          hintText: tr('Write a comment', 'Escribe un comentario'),
                           hintStyle: TextStyle(color: C.faint, fontSize: Fs.md),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
@@ -441,10 +442,10 @@ class _CommentsSectionState extends State<CommentsSection> {
                           prefixIconConstraints: BoxConstraints(minWidth: 24, maxWidth: 24, minHeight: 20),
                         ),
                       )
-                    : Field(controller: _c, hint: 'Escribe un comentario', onSubmit: (_) => _send()),
+                    : Field(controller: _c, hint: tr('Write a comment', 'Escribe un comentario'), onSubmit: (_) => _send()),
               ),
               const SizedBox(width: Sp.sm),
-              IconBtn(Ic.send, tip: 'Enviar', onTap: _send),
+              IconBtn(Ic.send, tip: tr('Send', 'Enviar'), onTap: _send),
             ],
           ),
         ],
@@ -455,5 +456,5 @@ class _CommentsSectionState extends State<CommentsSection> {
 
 void copyTaskLink(BuildContext context, Task t) {
   Clipboard.setData(ClipboardData(text: '[${t.title}](${taskLink(t)})'));
-  toast(context, 'Enlace copiado');
+  toast(context, tr('Link copied', 'Enlace copiado'));
 }

@@ -16,6 +16,7 @@ import '../color_picker.dart';
 import '../lists/list_dialogs.dart';
 import 'quick_add.dart';
 import 'task_detail.dart';
+import '../../app/lang.dart';
 
 const bText = C.text;
 const bMuted = C.muted;
@@ -56,7 +57,7 @@ class TasksHeader extends StatelessWidget {
     final list = sel.listId == null ? null : s.lists[sel.listId];
     final view = s.viewOf(sel);
     final color = list?.colorValue ?? bMuted;
-    final crumb = list?.folder?.isNotEmpty == true ? list!.folder! : (sel.tag != null ? 'Etiquetas' : (sel.filter != null ? 'Filtros' : 'Tareas'));
+    final crumb = list?.folder?.isNotEmpty == true ? list!.folder! : (sel.tag != null ? tr('Tags', 'Etiquetas') : (sel.filter != null ? tr('Filters', 'Filtros') : tr('Tasks', 'Tareas')));
 
     Widget tab(String label, IconData icon, bool on, VoidCallback onTap) => _Tab(label: label, icon: icon, on: on, onTap: onTap);
     final phone = MediaQuery.sizeOf(context).width < 600;
@@ -103,7 +104,7 @@ class TasksHeader extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Container(width: 6, height: 6, decoration: BoxDecoration(color: archive ? C.faint : (openCount == 0 ? C.green : C.blue), shape: BoxShape.circle)),
               const SizedBox(width: 7),
-              Text(archive ? '$total ${total == 1 ? 'tarea' : 'tareas'}' : (openCount == 0 ? 'Al día' : '$openCount abiertas'),
+              Text(archive ? '$total ${total == 1 ? 'tarea' : 'tareas'}' : (openCount == 0 ? tr('All caught up', 'Al día') : '$openCount abiertas'),
                   style: const TextStyle(color: C.text2, fontSize: Fs.xs, height: 1, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
             ]),
           ),
@@ -121,11 +122,11 @@ class TasksHeader extends StatelessWidget {
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
-          tab('Lista', Ic.list, view == 'list', () => s.setView(sel, 'list')),
-          tab('Tablero', Ic.columns3, view == 'kanban', () => s.setView(sel, 'kanban')),
-          tab('Cronograma', Ic.timeline, view == 'timeline', () => s.setView(sel, 'timeline')),
+          tab(tr('List', 'Lista'), Ic.list, view == 'list', () => s.setView(sel, 'list')),
+          tab(tr('Board', 'Tablero'), Ic.columns3, view == 'kanban', () => s.setView(sel, 'kanban')),
+          tab(tr('Timeline', 'Cronograma'), Ic.timeline, view == 'timeline', () => s.setView(sel, 'timeline')),
           if (list != null)
-            _Tab(label: 'Sección', icon: Ic.plus, on: false, faint: true, onTap: () => addSectionDialog(context, list)),
+            _Tab(label: tr('Section', 'Sección'), icon: Ic.plus, on: false, faint: true, onTap: () => addSectionDialog(context, list)),
         ]),
         ),
       ),
@@ -139,7 +140,7 @@ class TasksHeader extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 260),
             child: ShadInput(
               initialValue: query,
-              placeholder: Text(phone ? 'Buscar' : 'Buscar tareas', maxLines: 1, style: const TextStyle(fontSize: Fs.sm)),
+              placeholder: Text(phone ? tr('Search', 'Buscar') : tr('Search tasks', 'Buscar tareas'), maxLines: 1, style: const TextStyle(fontSize: Fs.sm)),
               leading: const Padding(padding: EdgeInsets.only(right: 6), child: Icon(Ic.search, size: 14, color: bMuted)),
               style: const TextStyle(fontSize: Fs.sm, color: bText),
               onChanged: onQuery,
@@ -206,22 +207,22 @@ class _FilterButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return KMenu<int>(
-      tip: 'Filtrar por prioridad',
-      title: 'Filtrar por prioridad',
+      tip: tr('Filter by priority', 'Filtrar por prioridad'),
+      title: tr('Filter by priority', 'Filtrar por prioridad'),
       onSelected: (i) => onPrio(i < 0 ? null : Priority.values[i]),
       items: () => [
-        MenuOpt(-1, 'Todas', icon: Ic.list, selected: prio == null),
+        MenuOpt(-1, tr('All', 'Todas'), icon: Ic.list, selected: prio == null),
         for (final (i, p) in [Priority.high, Priority.medium, Priority.low, Priority.none].indexed)
           MenuOpt(p.index, priorityNames[p]!, icon: Ic.flag, color: priorityColor(p, bMuted), selected: prio == p, divider: i == 0),
       ],
       child: IgnorePointer(
         child: round
-            ? MRound(Ic.slidersHorizontal, tip: 'Filtro', fill: prio == null ? null : M.card2, color: prio == null ? null : priorityColor(prio!, bMuted))
+            ? MRound(Ic.slidersHorizontal, tip: tr('Filter', 'Filtro'), fill: prio == null ? null : M.card2, color: prio == null ? null : priorityColor(prio!, bMuted))
             : ShadButton.ghost(
           size: ShadButtonSize.sm,
           leading: Icon(Ic.slidersHorizontal, size: 14, color: prio == null ? bMuted : bText),
           onPressed: () {},
-          child: Text(prio == null ? 'Filtro' : priorityNames[prio]!, style: TextStyle(fontSize: Fs.sm, color: prio == null ? bMuted : bText, fontWeight: FontWeight.w400)),
+          child: Text(prio == null ? tr('Filter', 'Filtro') : priorityNames[prio]!, style: TextStyle(fontSize: Fs.sm, color: prio == null ? bMuted : bText, fontWeight: FontWeight.w400)),
         ),
       ),
     );
@@ -235,16 +236,16 @@ class _SortButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    const opts = [(SortBy.smart, 'Inteligente', Ic.sparkle), (SortBy.date, 'Fecha', Ic.calendar), (SortBy.priority, 'Prioridad', Ic.flag), (SortBy.title, 'Título', Ic.alignLeft), (SortBy.created, 'Creación', Ic.clock)];
+    final opts = [(SortBy.smart, tr('Smart', 'Inteligente'), Ic.sparkle), (SortBy.date, tr('Date', 'Fecha'), Ic.calendar), (SortBy.priority, tr('Priority', 'Prioridad'), Ic.flag), (SortBy.title, tr('Title', 'Título'), Ic.alignLeft), (SortBy.created, tr('Created', 'Creación'), Ic.clock)];
     final cur = opts.firstWhere((o) => o.$1 == s.sortBy, orElse: () => opts.first).$2;
     return KMenu<SortBy>(
-      tip: 'Ordenar',
-      title: 'Ordenar',
+      tip: tr('Sort', 'Ordenar'),
+      title: tr('Sort', 'Ordenar'),
       onSelected: (v) => s.setSetting('sortBy', v.index),
       items: () => [for (final (by, label, icon) in opts) MenuOpt(by, label, icon: icon, selected: s.sortBy == by)],
       child: IgnorePointer(
         child: short
-            ? const MRound(Ic.arrowDownUp, tip: 'Ordenar')
+            ? MRound(Ic.arrowDownUp, tip: tr('Sort', 'Ordenar'))
             : ShadButton.ghost(
           size: ShadButtonSize.sm,
           leading: const Icon(Ic.arrowDownUp, size: 14, color: bMuted),
@@ -277,7 +278,7 @@ class Board extends StatelessWidget {
               width: 280,
               child: SegTabs<String>(
                 dense: true,
-                items: const [('status', 'Por estado', Ic.circleDashed), ('section', 'Por sección', Ic.columns3)],
+                items: [('status', tr('By status', 'Por estado'), Ic.circleDashed), ('section', tr('By section', 'Por sección'), Ic.columns3)],
                 value: bySection ? 'section' : 'status',
                 onChanged: (v) => s.setSetting('boardBy', v),
               ),
@@ -297,7 +298,7 @@ class Board extends StatelessWidget {
                   size: ShadButtonSize.sm,
                   leading: const Icon(Ic.plus, size: 14, color: bMuted),
                   onPressed: () => bySection ? addSectionDialog(context, list) : _newCol(context, s),
-                  child: const Text('Añadir columna', style: TextStyle(fontSize: Fs.sm, color: bMuted)),
+                  child: Text(tr('Add column', 'Añadir columna'), style: TextStyle(fontSize: Fs.sm, color: bMuted)),
                 ),
                 if (!bySection)
                   for (final k in _hidden(s))
@@ -305,7 +306,7 @@ class Board extends StatelessWidget {
                       size: ShadButtonSize.sm,
                       leading: const Icon(Ic.eye, size: 14, color: bFaint),
                       onPressed: () => s.setSetting('boardHidden', [for (final x in _hidden(s)) if (x != k) x]),
-                      child: Text('Mostrar «${_builtinName[k]}»', style: const TextStyle(fontSize: Fs.xs, color: bFaint)),
+                      child: Text(tr('Show "${_builtinName[k]}"', 'Mostrar «${_builtinName[k]}»'), style: const TextStyle(fontSize: Fs.xs, color: bFaint)),
                     ),
               ]),
             ),
@@ -315,14 +316,14 @@ class Board extends StatelessWidget {
     ]);
   }
 
-  static const _builtinName = {'todo': 'Por hacer', 'doing': 'En curso', 'done': 'Hecho'};
+  static final _builtinName = {'todo': tr('To do', 'Por hacer'), 'doing': tr('In progress', 'En curso'), 'done': tr('Done', 'Hecho')};
 
   static List<String> _hidden(AppState s) => [for (final x in s.setting<List>('boardHidden', const [])) x as String];
 
   static List<Map<String, dynamic>> _custom(AppState s) => [for (final x in s.setting<List>('boardCols', const [])) Map<String, dynamic>.from(x as Map)];
 
   Future<void> _newCol(BuildContext context, AppState s, {Map<String, dynamic>? edit}) async {
-    final name = await askText(context, edit == null ? 'Nueva columna' : 'Cambiar nombre', initial: edit?['name'] as String? ?? '', hint: 'Revisión, Esperando, SEO…', ok: edit == null ? 'Crear columna' : 'Guardar');
+    final name = await askText(context, edit == null ? tr('New column', 'Nueva columna') : tr('Rename', 'Cambiar nombre'), initial: edit?['name'] as String? ?? '', hint: tr('Review, Waiting, SEO…', 'Revisión, Esperando, SEO…'), ok: edit == null ? tr('Create column', 'Crear columna') : tr('Save', 'Guardar'));
     if (name == null || name.trim().isEmpty) return;
     final cols = _custom(s);
     if (edit == null) {
@@ -345,13 +346,13 @@ class Board extends StatelessWidget {
     final done = all.where((t) => t.isDone && (t.completedAt?.isAfter(since) ?? false)).toList()
       ..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
     void toStage(Task t, int st) {
-      if (t.column != null) s.update(t, (x) => x.column = null, label: 'Mover columna');
+      if (t.column != null) s.update(t, (x) => x.column = null, label: tr('Move column', 'Mover columna'));
       s.setStage(t, st);
     }
 
     void toCustom(Task t, String id) {
       if (!t.isOpen) s.setStage(t, 0);
-      s.update(t, (x) => x.column = id, label: 'Mover columna');
+      s.update(t, (x) => x.column = id, label: tr('Move column', 'Mover columna'));
     }
 
     VoidCallback hide(String k) => () => s.setSetting('boardHidden', [...hidden, k]);
@@ -359,8 +360,8 @@ class Board extends StatelessWidget {
       if (!hidden.contains('todo'))
       _Column(
         sel: sel,
-        title: 'Por hacer',
-        hint: 'Lo que toca empezar',
+        title: tr('To do', 'Por hacer'),
+        hint: tr('What\'s next to start', 'Lo que toca empezar'),
         icon: Ic.circleDashed,
         color: bMuted,
         tasks: open.where((t) => t.stage == 0).toList(),
@@ -370,8 +371,8 @@ class Board extends StatelessWidget {
       if (!hidden.contains('doing'))
       _Column(
         sel: sel,
-        title: 'En curso',
-        hint: 'Lo que tienes entre manos',
+        title: tr('In progress', 'En curso'),
+        hint: tr('What you\'re working on', 'Lo que tienes entre manos'),
         icon: Ic.timer,
         color: C.amber,
         tasks: open.where((t) => t.stage == 1).toList(),
@@ -382,17 +383,17 @@ class Board extends StatelessWidget {
       for (final c in custom)
         _Column(
           sel: sel,
-          title: c['name'] as String? ?? 'Columna',
+          title: c['name'] as String? ?? tr('Column', 'Columna'),
           icon: Ic.mRadioButtonUnchecked,
           color: Color((c['color'] as num?)?.toInt() ?? 0xFF8A8A90),
           tasks: all.where((t) => t.isOpen && t.column == c['id']).toList(),
           accept: (t) => toCustom(t, c['id'] as String),
-          onAdded: (t) => s.update(t, (x) => x.column = c['id'] as String, label: 'Mover columna'),
+          onAdded: (t) => s.update(t, (x) => x.column = c['id'] as String, label: tr('Move column', 'Mover columna')),
           onRename: () => _newCol(context, s, edit: c),
           onColor: (v) => s.setSetting('boardCols', [for (final x in custom) x['id'] == c['id'] ? {...x, 'color': v} : x]),
           onDelete: () {
             for (final t in all.where((t) => t.column == c['id'])) {
-              s.update(t, (x) => x.column = null, label: 'Borrar columna');
+              s.update(t, (x) => x.column = null, label: tr('Delete column', 'Borrar columna'));
             }
             s.setSetting('boardCols', [for (final x in custom) if (x['id'] != c['id']) x]);
           },
@@ -400,8 +401,8 @@ class Board extends StatelessWidget {
       if (!hidden.contains('done'))
       _Column(
         sel: sel,
-        title: 'Hecho',
-        hint: 'Terminado estas dos semanas',
+        title: tr('Done', 'Hecho'),
+        hint: tr('Finished in the last two weeks', 'Terminado estas dos semanas'),
         icon: Ic.circleCheck,
         color: C.green,
         tasks: done,
@@ -417,12 +418,12 @@ class Board extends StatelessWidget {
     final known = list.sections.map((x) => x.id).toSet();
     final loose = tasks.where((t) => t.sectionId == null || !known.contains(t.sectionId)).toList();
     void move(Task t, String? id) {
-      if (t.sectionId != id) s.update(t, (t) => t.sectionId = id, label: 'Mover columna');
+      if (t.sectionId != id) s.update(t, (t) => t.sectionId = id, label: tr('Move column', 'Mover columna'));
     }
 
     return [
       if (loose.isNotEmpty)
-        _Column(sel: Sel.list(list.id), title: 'Sin sección', icon: Ic.circleDashed, color: bMuted, tasks: loose, accept: (t) => move(t, null)),
+        _Column(sel: Sel.list(list.id), title: tr('No section', 'Sin sección'), icon: Ic.circleDashed, color: bMuted, tasks: loose, accept: (t) => move(t, null)),
       for (final sec in list.sections)
         _Column(
           sel: Sel.list(list.id),
@@ -523,7 +524,7 @@ class _ColumnState extends State<_Column> {
               if (widget.canAdd) _Mini(Ic.plus, () => setState(() => _adding = true)),
               if (widget.onDelete != null || widget.onHide != null)
                 KMenu<String>(
-                  tip: 'Columna',
+                  tip: tr('Column', 'Columna'),
                   onSelected: (v) async {
                     if (v == 'delete') widget.onDelete!();
                     if (v == 'hide') widget.onHide!();
@@ -534,10 +535,10 @@ class _ColumnState extends State<_Column> {
                     }
                   },
                   items: () => [
-                    if (widget.onRename != null) const MenuOpt('rename', 'Cambiar nombre', icon: Ic.pencil),
-                    if (widget.onColor != null) const MenuOpt('color', 'Cambiar color', icon: Ic.palette),
-                    if (widget.onHide != null) const MenuOpt('hide', 'Ocultar columna', icon: Ic.eyeOff),
-                    if (widget.onDelete != null) const MenuOpt('delete', 'Borrar columna', icon: Ic.trash2, danger: true, divider: true),
+                    if (widget.onRename != null) MenuOpt('rename', tr('Rename', 'Cambiar nombre'), icon: Ic.pencil),
+                    if (widget.onColor != null) MenuOpt('color', tr('Change color', 'Cambiar color'), icon: Ic.palette),
+                    if (widget.onHide != null) MenuOpt('hide', tr('Hide column', 'Ocultar columna'), icon: Ic.eyeOff),
+                    if (widget.onDelete != null) MenuOpt('delete', tr('Delete column', 'Borrar columna'), icon: Ic.trash2, danger: true, divider: true),
                   ],
                   child: const _Mini(Ic.ellipsis, null),
                 ),
@@ -567,7 +568,7 @@ class _ColumnState extends State<_Column> {
                   alignment: Alignment.center,
                   child: CustomPaint(
                     painter: _DashPainter(),
-                    child: const SizedBox.expand(child: Center(child: Text('Arrastra aquí', style: TextStyle(color: bFaint, fontSize: Fs.xs)))),
+                    child: SizedBox.expand(child: Center(child: Text(tr('Drag here', 'Arrastra aquí'), style: TextStyle(color: bFaint, fontSize: Fs.xs)))),
                   ),
                 ),
               if (_adding)
@@ -608,7 +609,7 @@ class _AddRowState extends State<_AddRow> {
             child: Row(children: [
               Icon(Ic.plus, size: 14, color: _h ? bText : bMuted),
               const SizedBox(width: 8),
-              Text('Añadir tarea', style: TextStyle(color: _h ? bText : bMuted, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
+              Text(tr('Add task', 'Añadir tarea'), style: TextStyle(color: _h ? bText : bMuted, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
             ]),
           ),
         ),
@@ -718,11 +719,11 @@ class _BoardCardState extends State<BoardCard> {
     if (t.due != null) {
       final diff = dateOnly(t.due!).difference(dateOnly(now)).inDays;
       due = diff == 0
-          ? 'Hoy'
+          ? tr('Today', 'Hoy')
           : diff == 1
-              ? 'Mañana'
+              ? tr('Tomorrow', 'Mañana')
               : diff == -1
-                  ? 'Ayer'
+                  ? tr('Yesterday', 'Ayer')
                   : DateFormat('d MMM', 'es').format(t.due!);
       dueColor = diff < 0 ? C.red : (diff == 0 ? C.amber : bMuted);
     }
@@ -936,7 +937,7 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
     final view = s.viewOf(sel);
     final sub = [
       if (w.crumb != 'Tareas') w.crumb,
-      w.openCount == 0 ? 'Al día' : (w.openCount == 1 ? '1 pendiente' : '${w.openCount} pendientes'),
+      w.openCount == 0 ? tr('All caught up', 'Al día') : (w.openCount == 1 ? tr('1 pending', '1 pendiente') : '${w.openCount} pendientes'),
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),
@@ -958,7 +959,7 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
               ]),
             ),
             const SizedBox(width: 6),
-            MRound(_search ? Ic.mClose : Ic.search, tip: _search ? 'Cerrar búsqueda' : 'Buscar', fill: _search ? M.card2 : null, onTap: () {
+            MRound(_search ? Ic.mClose : Ic.search, tip: _search ? tr('Close search', 'Cerrar búsqueda') : tr('Search', 'Buscar'), fill: _search ? M.card2 : null, onTap: () {
               setState(() => _search = !_search);
               if (!_search) w.onQuery('');
             }),
@@ -986,7 +987,7 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
                           autofocus: w.query.isEmpty,
                           onChanged: w.onQuery,
                           style: const TextStyle(fontSize: Fs.base, color: C.text),
-                          decoration: const InputDecoration(isCollapsed: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, hintText: 'Buscar en la lista', hintStyle: TextStyle(fontSize: Fs.base, color: C.faint)),
+                          decoration: InputDecoration(isCollapsed: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, hintText: tr('Search the list', 'Buscar en la lista'), hintStyle: TextStyle(fontSize: Fs.base, color: C.faint)),
                         ),
                       ),
                     ]),
@@ -1000,10 +1001,10 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
               alignment: Alignment.centerLeft,
               child: PillTabs<String>(
                 height: 44,
-                items: const [
-                  PillTab('list', 'Lista', Ic.list, color: C.blue),
-                  PillTab('kanban', 'Tablero', Ic.columns3, color: C.sand),
-                  PillTab('timeline', 'Cronograma', Ic.timeline, color: C.violet),
+                items: [
+                  PillTab('list', tr('List', 'Lista'), Ic.list, color: C.blue),
+                  PillTab('kanban', tr('Board', 'Tablero'), Ic.columns3, color: C.sand),
+                  PillTab('timeline', tr('Timeline', 'Cronograma'), Ic.timeline, color: C.violet),
                 ],
                 value: view == 'kanban' || view == 'timeline' ? view : 'list',
                 onChanged: (v) => s.setView(sel, v),

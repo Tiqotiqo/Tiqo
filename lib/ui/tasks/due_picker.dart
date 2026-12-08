@@ -7,6 +7,7 @@ import '../../logic/recurrence.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../../app/icons.dart';
+import '../../app/lang.dart';
 
 class DueResult {
   DueResult(this.due, this.hasTime, this.recurrence, {this.duration});
@@ -59,16 +60,16 @@ class _DueDialogState extends State<_DueDialog> {
           padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.lg, Sp.lg, Sp.lg),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-              _QuickBtn(icon: Ic.sun, label: 'Hoy', on: _day == _today, onTap: () => _quick(_today)),
+              _QuickBtn(icon: Ic.sun, label: tr('Today', 'Hoy'), on: _day == _today, onTap: () => _quick(_today)),
               _QuickBtn(
                   icon: Ic.sunrise,
-                  label: 'Mañana',
+                  label: tr('Tomorrow', 'Mañana'),
                   on: _day == addDays(_today, 1),
                   onTap: () => _quick(addDays(_today, 1))),
-              _QuickBtn(icon: Ic.calendarPlus, label: 'Lunes', on: _day == nextMonday, onTap: () => _quick(nextMonday)),
+              _QuickBtn(icon: Ic.calendarPlus, label: tr('Monday', 'Lunes'), on: _day == nextMonday, onTap: () => _quick(nextMonday)),
               _QuickBtn(
                   icon: Ic.calendarX,
-                  label: 'Sin fecha',
+                  label: tr('No date', 'Sin fecha'),
                   on: false,
                   onTap: () => Navigator.pop(context, DueResult(null, false, null))),
             ]),
@@ -90,8 +91,8 @@ class _DueDialogState extends State<_DueDialog> {
             ),
             _Row(
               icon: Ic.clock,
-              label: 'Hora',
-              value: _time == null ? 'Ninguna' : _time!.format(context),
+              label: tr('Time', 'Hora'),
+              value: _time == null ? tr('None', 'Ninguna') : _time!.format(context),
               onTap: () async {
                 final r = await pickTimeSq(context: context, initialTime: _time ?? const TimeOfDay(hour: 9, minute: 0));
                 if (r != null) setState(() => _time = r);
@@ -100,8 +101,8 @@ class _DueDialogState extends State<_DueDialog> {
             ),
             _Row(
               icon: Ic.timer,
-              label: 'Duración',
-              value: _duration == null ? 'Ninguna' : '$_duration min',
+              label: tr('Duration', 'Duración'),
+              value: _duration == null ? tr('None', 'Ninguna') : '$_duration min',
               onTap: () async {
                 final r = await menuAt<int>(context, TapOrigin.last ?? const Offset(200, 400), [
                   for (final m in [15, 30, 45, 60, 90, 120, 180]) MenuOpt(m, m < 60 ? '$m min' : (m % 60 == 0 ? '${m ~/ 60} h' : '${m ~/ 60} h ${m % 60} min')),
@@ -112,7 +113,7 @@ class _DueDialogState extends State<_DueDialog> {
             ),
             _Row(
               icon: Ic.repeat,
-              label: 'Repetir',
+              label: tr('Repeat', 'Repetir'),
               value: _rec == null ? 'No' : describeRecurrence(_rec!),
               onTap: () async {
                 final r = await pickRecurrence(context, _rec, _day);
@@ -121,7 +122,7 @@ class _DueDialogState extends State<_DueDialog> {
               onClear: _rec == null ? null : () => setState(() => _rec = null),
             ),
             const SizedBox(height: Sp.lg),
-            dialogActions(context, ok: 'Listo', onOk: () => Navigator.pop(context, _result())),
+            dialogActions(context, ok: tr('Done', 'Listo'), onOk: () => Navigator.pop(context, _result())),
           ]),
     );
   }
@@ -181,7 +182,7 @@ class _Row extends StatelessWidget {
           Expanded(
               child: Text(value,
                   maxLines: 1, textAlign: TextAlign.end, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: Fs.sm, fontFeatures: [FontFeature.tabularFigures()]))),
-          if (onClear != null) ...[const SizedBox(width: Sp.xs), IconBtn(Ic.mClose, size: 26, iconSize: 14, tip: 'Quitar', onTap: onClear)],
+          if (onClear != null) ...[const SizedBox(width: Sp.xs), IconBtn(Ic.mClose, size: 26, iconSize: 14, tip: tr('Remove', 'Quitar'), onTap: onClear)],
         ]),
       ),
     );
@@ -214,19 +215,19 @@ class _RecSheetState extends State<_RecSheet> {
   Widget build(BuildContext context) {
     final t = Tq.of(context);
     final freqNames = {
-      RepeatFreq.daily: 'Diaria',
-      RepeatFreq.weekdays: 'Laborables',
-      RepeatFreq.weekly: 'Semanal',
-      RepeatFreq.monthly: 'Mensual',
-      RepeatFreq.yearly: 'Anual',
+      RepeatFreq.daily: tr('Daily', 'Diaria'),
+      RepeatFreq.weekdays: tr('Weekdays', 'Laborables'),
+      RepeatFreq.weekly: tr('Weekly', 'Semanal'),
+      RepeatFreq.monthly: tr('Monthly', 'Mensual'),
+      RepeatFreq.yearly: tr('Yearly', 'Anual'),
     };
     return Padding(
         padding: const EdgeInsets.all(Sp.xl),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Repetir', style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+          Text(tr('Repeat', 'Repetir'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            Pill(label: 'No repetir', onTap: () => Navigator.pop(context, RecPick(null, null))),
+            Pill(label: tr('Don\'t repeat', 'No repetir'), onTap: () => Navigator.pop(context, RecPick(null, null))),
             for (final f in RepeatFreq.values)
               Pill(
                 label: freqNames[f]!,
@@ -238,15 +239,15 @@ class _RecSheetState extends State<_RecSheet> {
           if (_r.freq != RepeatFreq.weekdays) ...[
             const SizedBox(height: 16),
             Row(children: [
-              const Text('Cada', style: TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w400)),
+              Text(tr('Every', 'Cada'), style: TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w400)),
               const SizedBox(width: 12),
               _Stepper(value: _r.interval, min: 1, onChanged: (v) => setState(() => _r = _r.copyWith(interval: v))),
               const SizedBox(width: 12),
               Text(style: const TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w400), switch (_r.freq) {
-                RepeatFreq.daily => _r.interval == 1 ? 'día' : 'días',
+                RepeatFreq.daily => _r.interval == 1 ? tr('day', 'día') : tr('days', 'días'),
                 RepeatFreq.weekly => _r.interval == 1 ? 'semana' : 'semanas',
                 RepeatFreq.monthly => _r.interval == 1 ? 'mes' : 'meses',
-                _ => _r.interval == 1 ? 'año' : 'años',
+                _ => _r.interval == 1 ? tr('year', 'año') : tr('years', 'años'),
               }),
             ]),
           ],
@@ -282,11 +283,11 @@ class _RecSheetState extends State<_RecSheet> {
             Builder(builder: (context) {
               final d = widget.day;
               final pos = d.day > DateTime(d.year, d.month + 1, 0).day - 7 ? -1 : (d.day - 1) ~/ 7 + 1;
-              const posName = {1: 'primer', 2: 'segundo', 3: 'tercer', 4: 'cuarto', -1: 'último'};
+              final posName = {1: 'primer', 2: 'segundo', 3: 'tercer', 4: 'cuarto', -1: tr('last', 'último')};
               final mode = _r.setPos != null ? 'pos' : (_r.monthDay == -1 ? 'last' : (_r.monthDay != null ? 'day' : 'same'));
               return Wrap(spacing: 8, runSpacing: 8, children: [
-                Pill(label: 'El día ${d.day}', selected: mode == 'same' || mode == 'day', color: t.accent, onTap: () => setState(() => _r = _r.copyWith(clearMonthly: true).copyWith(monthDay: d.day))),
-                Pill(label: 'El último día', selected: mode == 'last', color: t.accent, onTap: () => setState(() => _r = _r.copyWith(clearMonthly: true).copyWith(monthDay: -1))),
+                Pill(label: tr('On day ${d.day}', 'El día ${d.day}'), selected: mode == 'same' || mode == 'day', color: t.accent, onTap: () => setState(() => _r = _r.copyWith(clearMonthly: true).copyWith(monthDay: d.day))),
+                Pill(label: tr('On the last day', 'El último día'), selected: mode == 'last', color: t.accent, onTap: () => setState(() => _r = _r.copyWith(clearMonthly: true).copyWith(monthDay: -1))),
                 Pill(
                   label: 'El ${posName[pos]} ${weekdayLong[d.weekday - 1]}',
                   selected: mode == 'pos',
@@ -300,11 +301,11 @@ class _RecSheetState extends State<_RecSheet> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: Sp.sm),
             child: Row(children: [
-              const Expanded(
+              Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Contar desde que se completa', style: TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w400)),
+                  Text(tr('Count from completion', 'Contar desde que se completa'), style: TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w400)),
                   SizedBox(height: 2),
-                  Text('La siguiente fecha sale del día en que la marcas', style: TextStyle(color: C.faint, fontSize: Fs.xs)),
+                  Text(tr('The next date comes from the day you check it off', 'La siguiente fecha sale del día en que la marcas'), style: TextStyle(color: C.faint, fontSize: Fs.xs)),
                 ]),
               ),
               const SizedBox(width: Sp.md),
@@ -315,13 +316,13 @@ class _RecSheetState extends State<_RecSheet> {
             r: R.sm,
             padding: const EdgeInsets.symmetric(vertical: Sp.sm + 2),
             builder: (h) => Row(children: [
-              const Expanded(child: Text('Termina', style: TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w400))),
+              Expanded(child: Text(tr('Ends', 'Termina'), style: TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w400))),
               Text(
                 _r.until != null
                     ? fmtDay(_r.until!, DateTime.now())
                     : _r.count != null
-                        ? 'Tras ${_r.count} veces'
-                        : 'Nunca',
+                        ? tr('After ${_r.count} times', 'Tras ${_r.count} veces')
+                        : tr('Never', 'Nunca'),
                 style: TextStyle(fontSize: Fs.sm, color: h ? C.text : C.muted, fontWeight: FontWeight.w400),
               ),
               const SizedBox(width: 4),
@@ -330,10 +331,10 @@ class _RecSheetState extends State<_RecSheet> {
             onTap: () async {
               final box = rowCtx.findRenderObject() as RenderBox?;
               final at = box == null ? Offset.zero : box.localToGlobal(box.size.bottomRight(Offset.zero));
-              final choice = await menuAt<String>(rowCtx, at, const [
-                MenuOpt('never', 'Nunca'),
-                MenuOpt('date', 'En una fecha', icon: Ic.calendar),
-                MenuOpt('count', 'Tras un número de veces'),
+              final choice = await menuAt<String>(rowCtx, at, [
+                MenuOpt('never', tr('Never', 'Nunca')),
+                MenuOpt('date', tr('On a date', 'En una fecha'), icon: Ic.calendar),
+                MenuOpt('count', tr('After a number of times', 'Tras un número de veces')),
               ]);
               if (!context.mounted) return;
               if (choice == 'never') setState(() => _r = _r.copyWith(clearUntil: true, clearCount: true));
@@ -351,7 +352,7 @@ class _RecSheetState extends State<_RecSheet> {
             Padding(
               padding: const EdgeInsets.only(bottom: Sp.sm),
               child: Row(children: [
-                const Expanded(child: Text('Veces', style: TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w400))),
+                Expanded(child: Text(tr('Times', 'Veces'), style: TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w400))),
                 _Stepper(value: _r.count!, min: 2, max: 365, onChanged: (v) => setState(() => _r = _r.copyWith(count: v))),
               ]),
             ),

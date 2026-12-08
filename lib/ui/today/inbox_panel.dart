@@ -10,6 +10,7 @@ import '../kit.dart';
 import '../tasks/task_tile.dart';
 import '../../app/icons.dart';
 import '../../app/nav.dart';
+import '../../app/lang.dart';
 
 const _inset = 22.0;
 
@@ -23,7 +24,7 @@ class InboxPanel extends StatefulWidget {
 class _InboxPanelState extends State<InboxPanel> {
   String _filter = 'all';
 
-  static const _filters = [('all', 'Todo'), ('tasks', 'Tareas'), ('notes', 'Notas')];
+  static final _filters = [('all', tr('All', 'Todo')), ('tasks', tr('Tasks', 'Tareas')), ('notes', tr('Notes', 'Notas'))];
 
   @override
   Widget build(BuildContext context) {
@@ -47,8 +48,8 @@ class _InboxPanelState extends State<InboxPanel> {
         child: SizedBox(
           height: 32,
           child: Row(children: [
-            const Expanded(
-              child: Text('Bandeja',
+            Expanded(
+              child: Text(tr('Inbox', 'Bandeja'),
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
             ),
             Builder(
@@ -85,31 +86,31 @@ class _InboxPanelState extends State<InboxPanel> {
           top: 12,
           child: ListView(padding: const EdgeInsets.fromLTRB(Sp.sm + 2, Sp.xs, Sp.sm + 2, Sp.x3 + 12), children: [
             if (overdue.isNotEmpty) ...[
-              _H('Vencidas', overdue.length, color: C.red),
+              _H(tr('Overdue', 'Vencidas'), overdue.length, color: C.red),
               for (final t in overdue) TaskTile(key: ValueKey('io${t.id}'), task: t, dense: true, showList: false, draggable: true),
             ],
-            if (overdue.isNotEmpty || notes.isNotEmpty || todayT.isNotEmpty) _H('Bandeja', inbox.length),
+            if (overdue.isNotEmpty || notes.isNotEmpty || todayT.isNotEmpty) _H(tr('Inbox', 'Bandeja'), inbox.length),
             if (inbox.isEmpty && (overdue.isNotEmpty || notes.isNotEmpty || todayT.isNotEmpty))
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(_inset - Sp.sm - 2, 0, Sp.md, Sp.sm),
-                child: Text('Nada sin ordenar. Lo que apuntes arriba cae aquí.', style: TextStyle(color: C.faint, fontSize: Fs.sm)),
+                child: Text(tr('Nothing to sort. What you jot down above lands here.', 'Nada sin ordenar. Lo que apuntes arriba cae aquí.'), style: TextStyle(color: C.faint, fontSize: Fs.sm)),
               )
             else if (inbox.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: Sp.sm),
                 child: Column(children: [
                   EmptyArt(icon: Ic.inbox, size: 120),
                   SizedBox(height: Sp.xs),
-                  Text('Bandeja vacía', style: TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
+                  Text(tr('Inbox is empty', 'Bandeja vacía'), style: TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
                 ]),
               ),
             for (final t in inbox) TaskTile(key: ValueKey('ii${t.id}'), task: t, dense: true, showList: false, draggable: true),
             if (notes.isNotEmpty) ...[
-              _H('Notas', notes.length),
+              _H(tr('Notes', 'Notas'), notes.length),
               for (final t in notes.take(8)) TaskTile(key: ValueKey('in${t.id}'), task: t, dense: true, draggable: true),
             ],
             if (todayT.isNotEmpty) ...[
-              _H('Hoy', todayT.length),
+              _H(tr('Today', 'Hoy'), todayT.length),
               for (final t in todayT) TaskTile(key: ValueKey('it${t.id}'), task: t, dense: true, showDate: false, draggable: true),
             ],
           ]),
@@ -199,8 +200,8 @@ class _InboxAddState extends State<_InboxAdd> {
                 cursorColor: C.text,
                 cursorWidth: 1.5,
                 cursorHeight: 16,
-                decoration: const InputDecoration(
-                  hintText: 'Apuntar en la bandeja',
+                decoration: InputDecoration(
+                  hintText: tr('Add to inbox', 'Apuntar en la bandeja'),
                   hintStyle: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.faint, height: 1.2, leadingDistribution: TextLeadingDistribution.even),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
@@ -217,7 +218,7 @@ class _InboxAddState extends State<_InboxAdd> {
               child: IgnorePointer(
                 ignoring: !has,
                 child: Tooltip(
-                  message: 'Añadir (Intro)',
+                  message: tr('Add (Enter)', 'Añadir (Intro)'),
                   child: Hover(
                     onTap: _submit,
                     r: R.xs,
