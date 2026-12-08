@@ -22,6 +22,7 @@ import '../kit.dart';
 import '../notes/notes_view.dart' show mdStyle;
 import 'package:solar_icons/solar_icons.dart';
 import 'pdf_marks.dart';
+import '../../app/lang.dart';
 
 const _img = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'};
 const _doc = {'md', 'markdown', 'txt', 'log', 'csv', 'rtf'};
@@ -93,7 +94,7 @@ class _FilesViewState extends State<FilesView> {
         _bytes = f.bytes;
       });
     } catch (e) {
-      if (mounted) toast(context, 'No se pudo abrir: $e');
+      if (mounted) toast(context, tr('Couldn\'t open: $e', 'No se pudo abrir: $e'));
     }
   }
 
@@ -105,7 +106,7 @@ class _FilesViewState extends State<FilesView> {
     } catch (_) {}
     if (!mounted) return;
     if (b == null) {
-      toast(context, 'No lo encuentro: vuelve a elegirlo');
+      toast(context, tr('Can\'t find it: choose it again', 'No lo encuentro: vuelve a elegirlo'));
       return _pick();
     }
     Vault.instance.openedFile(e['name'], path, b.length);
@@ -119,11 +120,11 @@ class _FilesViewState extends State<FilesView> {
   Future<void> _menu(Map<String, dynamic> e, Offset at) async {
     final path = e['path'] as String?;
     final r = await menuAt(context, at, [
-      const MenuOpt('open', 'Abrir', icon: Ic.maximize2),
-      if (path != null) const MenuOpt('system', 'Abrir con la app del sistema', icon: Ic.appWindow),
-      if (path != null) const MenuOpt('folder', 'Abrir su carpeta', icon: Ic.folderOpen),
-      if (path != null) const MenuOpt('copy', 'Copiar la ruta', icon: Ic.copy),
-      const MenuOpt('forget', 'Quitar de recientes', icon: Ic.x, divider: true),
+      MenuOpt('open', tr('Open', 'Abrir'), icon: Ic.maximize2),
+      if (path != null) MenuOpt('system', tr('Open with the system app', 'Abrir con la app del sistema'), icon: Ic.appWindow),
+      if (path != null) MenuOpt('folder', tr('Open its folder', 'Abrir su carpeta'), icon: Ic.folderOpen),
+      if (path != null) MenuOpt('copy', tr('Copy path', 'Copiar la ruta'), icon: Ic.copy),
+      MenuOpt('forget', tr('Remove from recent', 'Quitar de recientes'), icon: Ic.x, divider: true),
     ]);
     if (!mounted || r == null) return;
     switch (r) {
@@ -136,7 +137,7 @@ class _FilesViewState extends State<FilesView> {
         await openExternal(i > 0 ? path.substring(0, i) : path);
       case 'copy':
         await Clipboard.setData(ClipboardData(text: path!));
-        if (mounted) toast(context, 'Ruta copiada');
+        if (mounted) toast(context, tr('Path copied', 'Ruta copiada'));
       case 'forget':
         Vault.instance.forgetFile(e);
     }
@@ -162,15 +163,15 @@ class _FilesViewState extends State<FilesView> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       FabClaim(onTap: _pick),
       PageHead(
-        title: 'Archivos',
-        sub: 'PDF, imágenes, Markdown, texto y código · ${all.length} recientes',
-        phoneSub: all.isEmpty ? 'PDF, fotos, texto y código' : '${all.length} ${all.length == 1 ? 'reciente' : 'recientes'}',
+        title: tr('Files', 'Archivos'),
+        sub: tr('PDF, images, Markdown, text and code · ${all.length} recent', 'PDF, imágenes, Markdown, texto y código · ${all.length} recientes'),
+        phoneSub: all.isEmpty ? tr('PDF, photos, text and code', 'PDF, fotos, texto y código') : '${all.length} ${all.length == 1 ? 'reciente' : 'recientes'}',
         onMenu: widget.onMenu,
         actions: [
           if (all.isNotEmpty) ...[
-            SizedBox(width: 200, child: Field(hint: 'Buscar', icon: Ic.search, dense: true, onChanged: (t) => setState(() => _q = t))),
+            SizedBox(width: 200, child: Field(hint: tr('Search', 'Buscar'), icon: Ic.search, dense: true, onChanged: (t) => setState(() => _q = t))),
             const SizedBox(width: 8),
-            Btn('Abrir archivo', icon: Ic.folderOpen, onTap: _pick),
+            Btn(tr('Open file', 'Abrir archivo'), icon: Ic.folderOpen, onTap: _pick),
           ],
         ],
       ),
@@ -178,12 +179,12 @@ class _FilesViewState extends State<FilesView> {
         Expanded(
           child: EmptyHero(
             icon: Ic.folderOpen,
-            title: 'Tus archivos, a mano',
-            body: 'PDF, imágenes, Markdown y código, sin salir de Tiqotiqo.',
-            action: 'Abrir archivo',
+            title: tr('Your files, at hand', 'Tus archivos, a mano'),
+            body: tr('PDF, images, Markdown and code, without leaving Tiqotiqo.', 'PDF, imágenes, Markdown y código, sin salir de Tiqotiqo.'),
+            action: tr('Open file', 'Abrir archivo'),
             actionIcon: Ic.folderOpen,
             onAction: _pick,
-            hint: 'PDF · PNG · JPG · MD · TXT · código',
+            hint: tr('PDF · PNG · JPG · MD · TXT · code', 'PDF · PNG · JPG · MD · TXT · código'),
           ),
         )
       else ...[
@@ -194,24 +195,24 @@ class _FilesViewState extends State<FilesView> {
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(children: [
-                  for (final (k, l) in [('all', 'Todos'), ('pdf', 'PDF'), ('img', 'Imágenes'), ('doc', 'Documentos'), ('code', 'Código'), ('other', 'Otros')])
+                  for (final (k, l) in [('all', tr('All', 'Todos')), ('pdf', 'PDF'), ('img', tr('Images', 'Imágenes')), ('doc', tr('Documents', 'Documentos')), ('code', tr('Code', 'Código')), ('other', tr('Other', 'Otros'))])
                     if (k == 'all' || count(k) > 0) _Pill(l, count: k == 'all' ? all.length : count(k), on: _kind == k, onTap: () => setState(() => _kind = k)),
                 ]),
               ),
             ),
             if (!_narrow(context)) ...[
-              Btn('Vaciar', dense: true, ghost: true, onTap: () async {
-                if (await confirmSq(context, '¿Vaciar recientes?', 'Solo se quita la lista; los archivos no se tocan.', ok: 'Vaciar')) v.clearFiles();
+              Btn(tr('Empty', 'Vaciar'), dense: true, ghost: true, onTap: () async {
+                if (await confirmSq(context, tr('Clear recent?', '¿Vaciar recientes?'), tr('Only the list is cleared; the files aren\'t touched.', 'Solo se quita la lista; los archivos no se tocan.'), ok: tr('Empty', 'Vaciar'))) v.clearFiles();
               }),
               const SizedBox(width: 6),
-              IconBtn(Ic.layoutGrid, size: 30, iconSize: 15, tip: 'Cuadrícula', on: grid, onTap: () => st.setSetting('filesGrid', true)),
-              IconBtn(Ic.list, size: 30, iconSize: 15, tip: 'Lista', on: !grid, onTap: () => st.setSetting('filesGrid', false)),
+              IconBtn(Ic.layoutGrid, size: 30, iconSize: 15, tip: tr('Grid', 'Cuadrícula'), on: grid, onTap: () => st.setSetting('filesGrid', true)),
+              IconBtn(Ic.list, size: 30, iconSize: 15, tip: tr('List', 'Lista'), on: !grid, onTap: () => st.setSetting('filesGrid', false)),
             ],
           ]),
         ),
         Expanded(
           child: list.isEmpty
-              ? const Center(child: Text('Nada por aquí', style: TextStyle(color: kFaint)))
+              ? Center(child: Text(tr('Nothing here', 'Nada por aquí'), style: TextStyle(color: kFaint)))
               : _narrow(context)
                   ? ListView(padding: EdgeInsets.fromLTRB(M.side, 0, M.side, MediaQuery.paddingOf(context).bottom + Sp.xl), children: [
                       MGroup(children: [
@@ -250,12 +251,12 @@ class _FilesViewState extends State<FilesView> {
                           Padding(
                             padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
                             child: Row(children: [
-                              const Expanded(flex: 6, child: Text('Nombre', style: _h)),
+                              Expanded(flex: 6, child: Text(tr('Name', 'Nombre'), style: _h)),
                               if (!_narrow(context)) ...[
-                                const Expanded(flex: 2, child: Text('Tipo', style: _h)),
-                                const Expanded(flex: 2, child: Text('Tamaño', style: _h)),
+                                Expanded(flex: 2, child: Text(tr('Type', 'Tipo'), style: _h)),
+                                Expanded(flex: 2, child: Text(tr('Size', 'Tamaño'), style: _h)),
                               ],
-                              Expanded(flex: _narrow(context) ? 3 : 2, child: const Text('Abierto', style: _h, textAlign: TextAlign.end)),
+                              Expanded(flex: _narrow(context) ? 3 : 2, child: Text(tr('Opened', 'Abierto'), style: _h, textAlign: TextAlign.end)),
                               SizedBox(width: touchUI(context) ? 44 : 32),
                             ]),
                           ),
@@ -327,7 +328,7 @@ class _FileRow extends StatelessWidget {
                 child: AnimatedOpacity(
                   opacity: h || touch ? 1 : 0,
                   duration: Mo.fast,
-                  child: Builder(builder: (b) => IconBtn(Ic.ellipsis, size: 28, iconSize: 15, tip: 'Más', onTap: () {
+                  child: Builder(builder: (b) => IconBtn(Ic.ellipsis, size: 28, iconSize: 15, tip: tr('More', 'Más'), onTap: () {
                         final box = b.findRenderObject() as RenderBox;
                         onMenu(box.localToGlobal(Offset(0, box.size.height + 4)));
                       })),
@@ -395,7 +396,7 @@ class _FileCardState extends State<_FileCard> {
                       opacity: _h || touchUI(context) ? 1 : 0,
                       duration: Mo.fast,
                       child: Builder(
-                        builder: (ctx) => IconBtn(Ic.ellipsis, size: 28, iconSize: 15, fill: C.s5, color: C.text2, tip: 'Más', onTap: () {
+                        builder: (ctx) => IconBtn(Ic.ellipsis, size: 28, iconSize: 15, fill: C.s5, color: C.text2, tip: tr('More', 'Más'), onTap: () {
                           final b = ctx.findRenderObject() as RenderBox;
                           widget.onMenu(b.localToGlobal(Offset(0, b.size.height + 4)));
                         }),
@@ -524,7 +525,7 @@ class _FileViewerState extends State<FileViewer> {
   Future<void> _editSel() async {
     final m = _sel;
     if (m == null || !m.isNote) return;
-    final t = await askText(context, 'Cambiar texto', initial: m.text ?? '', ok: 'Guardar');
+    final t = await askText(context, tr('Change text', 'Cambiar texto'), initial: m.text ?? '', ok: tr('Save', 'Guardar'));
     if (t == null || t.trim().isEmpty || !mounted) return;
     m.text = t.trim();
     _repaint();
@@ -557,7 +558,7 @@ class _FileViewerState extends State<FileViewer> {
     final ha = _hit(a), hb = _hit(b);
     if (ha == null || hb == null || ha.page.pageNumber != hb.page.pageNumber) {
       setState(() {});
-      toast(context, 'Marca dentro de una sola página');
+      toast(context, tr('Mark within a single page', 'Marca dentro de una sola página'));
       return;
     }
     final x0 = min(ha.offset.x, hb.offset.x), x1 = max(ha.offset.x, hb.offset.x);
@@ -569,7 +570,7 @@ class _FileViewerState extends State<FileViewer> {
   Future<void> _addNote(Offset at) async {
     final h = _hit(at);
     if (h == null) return;
-    final t = await askText(context, 'Escribir en el PDF', hint: 'Lo que quieras apuntar aquí', ok: 'Poner texto');
+    final t = await askText(context, tr('Write on the PDF', 'Escribir en el PDF'), hint: tr('Whatever you want to note here', 'Lo que quieras apuntar aquí'), ok: tr('Add text', 'Poner texto'));
     if (t == null || t.trim().isEmpty || !mounted) return;
     _marks.add(PdfMark.note(h.page.pageNumber, h.offset, t.trim(), _ink));
     _repaint();
@@ -582,9 +583,9 @@ class _FileViewerState extends State<FileViewer> {
       final out = await exportMarked(widget.bytes, widget.name, List.of(_marks));
       final base = widget.name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '');
       final r = await FilePicker.platform.saveFile(fileName: '$base (marcado).pdf', bytes: out);
-      if (r != null && mounted) toast(context, 'Copia con marcas guardada');
+      if (r != null && mounted) toast(context, tr('Copy with marks saved', 'Copia con marcas guardada'));
     } catch (_) {
-      if (mounted) toast(context, 'No se pudo guardar la copia');
+      if (mounted) toast(context, tr('Couldn\'t save the copy', 'No se pudo guardar la copia'));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -677,7 +678,7 @@ class _FileViewerState extends State<FileViewer> {
             child: SizedBox(
               height: 36,
               child: Row(children: [
-                IconBtn(Ic.chevronLeft, size: 32, iconSize: 17, tip: 'Volver a Archivos (Esc)', onTap: widget.onBack),
+                IconBtn(Ic.chevronLeft, size: 32, iconSize: 17, tip: tr('Back to Files (Esc)', 'Volver a Archivos (Esc)'), onTap: widget.onBack),
                 const SizedBox(width: Sp.sm),
                 Container(width: 32, height: 32, alignment: Alignment.center, decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.sm)), child: Icon(icon, size: 16, color: color)),
                 const SizedBox(width: Sp.md),
@@ -688,42 +689,42 @@ class _FileViewerState extends State<FileViewer> {
                       waitDuration: const Duration(milliseconds: 600),
                       child: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: kText, fontSize: Fs.md, height: 1.25)),
                     ),
-                    Text([e.toUpperCase(), fmtSize(widget.bytes.length), if (pages > 0) '$pages ${pages == 1 ? 'página' : 'páginas'}'].join(' · '),
+                    Text([e.toUpperCase(), fmtSize(widget.bytes.length), if (pages > 0) '$pages ${pages == 1 ? tr('page', 'página') : tr('pages', 'páginas')}'].join(' · '),
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: kFaint, height: 1.3, fontFeatures: [FontFeature.tabularFigures()])),
                   ]),
                 ),
                 const SizedBox(width: Sp.md),
-                if (_isPdf && pages > 0) IconBtn(Ic.panelLeft, iconSize: 16, tip: _showThumbs ? 'Ocultar miniaturas' : 'Ver miniaturas', on: _showThumbs, onTap: () => setState(() => _thumbs = !_showThumbs)),
-                if (_text.contains(e) && e != 'md') IconBtn(Ic.alignLeft, iconSize: 16, tip: 'Ajustar líneas', on: _wrap, onTap: () => setState(() => _wrap = !_wrap)),
+                if (_isPdf && pages > 0) IconBtn(Ic.panelLeft, iconSize: 16, tip: _showThumbs ? tr('Hide thumbnails', 'Ocultar miniaturas') : tr('Show thumbnails', 'Ver miniaturas'), on: _showThumbs, onTap: () => setState(() => _thumbs = !_showThumbs)),
+                if (_text.contains(e) && e != 'md') IconBtn(Ic.alignLeft, iconSize: 16, tip: tr('Wrap lines', 'Ajustar líneas'), on: _wrap, onTap: () => setState(() => _wrap = !_wrap)),
                 if (_isPdf && pages > 0) ...[
-                  if (_marks.isNotEmpty) IconBtn(SolarIconsOutline.cursor, iconSize: 16, tip: 'Seleccionar: mover, recolorear o borrar marcas', on: _tool == 'select', onTap: () => setState(() {
+                  if (_marks.isNotEmpty) IconBtn(SolarIconsOutline.cursor, iconSize: 16, tip: tr('Select: move, recolor or delete marks', 'Seleccionar: mover, recolorear o borrar marcas'), on: _tool == 'select', onTap: () => setState(() {
                     _tool = _tool == 'select' ? null : 'select';
                     _sel = null;
                   })),
-                  IconBtn(SolarIconsOutline.pen2, iconSize: 16, tip: 'Subrayar: arrastra sobre la página', on: _tool == 'box', onTap: () => setState(() => _tool = _tool == 'box' ? null : 'box')),
-                  IconBtn(SolarIconsOutline.text, iconSize: 16, tip: 'Escribir: pulsa donde quieras el texto', on: _tool == 'text', onTap: () => setState(() => _tool = _tool == 'text' ? null : 'text')),
-                  if (_marks.isNotEmpty) IconBtn(Ic.rotateCcw, iconSize: 16, tip: 'Deshacer la última marca', onTap: () {
+                  IconBtn(SolarIconsOutline.pen2, iconSize: 16, tip: tr('Highlight: drag over the page', 'Subrayar: arrastra sobre la página'), on: _tool == 'box', onTap: () => setState(() => _tool = _tool == 'box' ? null : 'box')),
+                  IconBtn(SolarIconsOutline.text, iconSize: 16, tip: tr('Write: click where you want the text', 'Escribir: pulsa donde quieras el texto'), on: _tool == 'text', onTap: () => setState(() => _tool = _tool == 'text' ? null : 'text')),
+                  if (_marks.isNotEmpty) IconBtn(Ic.rotateCcw, iconSize: 16, tip: tr('Undo the last mark', 'Deshacer la última marca'), onTap: () {
                     _marks.removeLast();
                     _repaint();
                   }),
                   if (_marks.isNotEmpty) ...[
                     const SizedBox(width: Sp.xs),
-                    Btn(_saving ? 'Guardando…' : 'Guardar copia', icon: Ic.download, dense: true, primary: true, onTap: _saving ? null : _saveMarked),
+                    Btn(_saving ? tr('Saving…', 'Guardando…') : tr('Save copy', 'Guardar copia'), icon: Ic.download, dense: true, primary: true, onTap: _saving ? null : _saveMarked),
                   ],
                   const SizedBox(width: Sp.xs),
                 ],
-                if (_isPdf) IconBtn(Ic.search, iconSize: 16, tip: 'Buscar (Ctrl+F)', on: _searching, onTap: () => setState(() => _searching = !_searching)),
+                if (_isPdf) IconBtn(Ic.search, iconSize: 16, tip: tr('Search (Ctrl+F)', 'Buscar (Ctrl+F)'), on: _searching, onTap: () => setState(() => _searching = !_searching)),
                 Builder(
-                  builder: (b) => IconBtn(Ic.ellipsis, iconSize: 16, tip: 'Más', onTap: () async {
+                  builder: (b) => IconBtn(Ic.ellipsis, iconSize: 16, tip: tr('More', 'Más'), onTap: () async {
                     final box = b.findRenderObject() as RenderBox;
                     final r = await menuAt(b, box.localToGlobal(Offset(0, box.size.height + 4)), [
-                      if (widget.path != null) const MenuOpt('system', 'Abrir con la app del sistema', icon: Ic.appWindow),
-                      if (_marks.isNotEmpty) const MenuOpt('marked', 'Guardar copia con marcas…', icon: Ic.download),
-                      const MenuOpt('save', 'Guardar una copia sin cambios…', icon: Ic.download),
-                      const MenuOpt('info', 'Ver información del archivo', icon: Ic.info),
-                      if (_marks.isNotEmpty) const MenuOpt('clear', 'Quitar todas las marcas', icon: Ic.x),
-                      if (e == 'md' || e == 'markdown') const MenuOpt('vault', 'Pasar a la bóveda', icon: Ic.notebook),
-                      if (widget.onOpenOther != null) const MenuOpt('other', 'Abrir otro archivo', icon: Ic.folderOpen, divider: true),
+                      if (widget.path != null) MenuOpt('system', tr('Open with the system app', 'Abrir con la app del sistema'), icon: Ic.appWindow),
+                      if (_marks.isNotEmpty) MenuOpt('marked', tr('Save copy with marks…', 'Guardar copia con marcas…'), icon: Ic.download),
+                      MenuOpt('save', tr('Save an unchanged copy…', 'Guardar una copia sin cambios…'), icon: Ic.download),
+                      MenuOpt('info', tr('File info', 'Ver información del archivo'), icon: Ic.info),
+                      if (_marks.isNotEmpty) MenuOpt('clear', tr('Remove all marks', 'Quitar todas las marcas'), icon: Ic.x),
+                      if (e == 'md' || e == 'markdown') MenuOpt('vault', tr('Send to the vault', 'Pasar a la bóveda'), icon: Ic.notebook),
+                      if (widget.onOpenOther != null) MenuOpt('other', tr('Open another file', 'Abrir otro archivo'), icon: Ic.folderOpen, divider: true),
                     ]);
                     if (!mounted) return;
                     switch (r) {
@@ -740,7 +741,7 @@ class _FileViewerState extends State<FileViewer> {
                         _repaint();
                       case 'vault':
                         Vault.instance.newNote(title: widget.name.replaceAll(RegExp(r'\.(md|markdown)$'), ''), body: utf8.decode(widget.bytes, allowMalformed: true));
-                        if (context.mounted) toast(context, 'Nota creada en la bóveda');
+                        if (context.mounted) toast(context, tr('Note created in the vault', 'Nota creada en la bóveda'));
                       case 'other':
                         widget.onOpenOther!();
                     }
@@ -766,22 +767,22 @@ class _FileViewerState extends State<FileViewer> {
                         child: Center(
                           child: _FloatBar(children: [
                             if (_isPdf && pages > 0) ...[
-                              IconBtn(Ic.chevronLeft, size: 30, iconSize: 15, tip: 'Página anterior', onTap: _page > 1 ? () => _goPage(_page - 1) : null),
+                              IconBtn(Ic.chevronLeft, size: 30, iconSize: 15, tip: tr('Previous page', 'Página anterior'), onTap: _page > 1 ? () => _goPage(_page - 1) : null),
                               _PageBox(page: _page, count: pages, onSubmit: _goPage),
-                              IconBtn(Ic.chevronRight, size: 30, iconSize: 15, tip: 'Página siguiente', onTap: _page < pages ? () => _goPage(_page + 1) : null),
+                              IconBtn(Ic.chevronRight, size: 30, iconSize: 15, tip: tr('Next page', 'Página siguiente'), onTap: _page < pages ? () => _goPage(_page + 1) : null),
                               const _BarGap(),
                             ],
                             if (!(_isPdf && pages > 0 && MediaQuery.sizeOf(context).width < 480)) ...[
-                              IconBtn(Ic.minus, size: 30, iconSize: 15, tip: 'Alejar', onTap: () => _zoomBy(false)),
+                              IconBtn(Ic.minus, size: 30, iconSize: 15, tip: tr('Zoom out', 'Alejar'), onTap: () => _zoomBy(false)),
                               SizedBox(
                                 width: 50,
                                 child: Text('${(_zoom * 100).round()} %',
                                     textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xs, color: kText2, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
                               ),
-                              IconBtn(Ic.plus, size: 30, iconSize: 15, tip: 'Acercar', onTap: () => _zoomBy(true)),
+                              IconBtn(Ic.plus, size: 30, iconSize: 15, tip: tr('Zoom in', 'Acercar'), onTap: () => _zoomBy(true)),
                               const _BarGap(),
                             ],
-                            IconBtn(Ic.maximize2, size: 30, iconSize: 15, tip: _isPdf ? 'Ajustar al ancho' : 'Tamaño original', onTap: _fit),
+                            IconBtn(Ic.maximize2, size: 30, iconSize: 15, tip: _isPdf ? tr('Fit width', 'Ajustar al ancho') : tr('Original size', 'Tamaño original'), onTap: _fit),
                           ]),
                         ),
                       ),
@@ -839,7 +840,7 @@ class _FileViewerState extends State<FileViewer> {
               ),
       );
     }
-    return const Center(child: EmptyState(icon: Ic.file, title: 'Formato sin vista previa', subtitle: 'Ábrelo con la app del sistema desde el menú de arriba'));
+    return Center(child: EmptyState(icon: Ic.file, title: tr('No preview for this format', 'Formato sin vista previa'), subtitle: tr('Open it with the system app from the menu above', 'Ábrelo con la app del sistema desde el menú de arriba')));
   }
 
   Widget _pdfBody() {
@@ -938,9 +939,9 @@ class _FileViewerState extends State<FileViewer> {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Text(
                       switch (_tool) {
-                        'box' => 'Arrastra para subrayar',
-                        'text' => 'Pulsa para escribir',
-                        _ => _sel == null ? 'Pulsa una marca para elegirla' : (_sel!.isNote ? (touchUI(context) ? 'Arrastra · toca dos veces para editar' : 'Arrastra · doble clic edita') : 'Arrastra para moverla'),
+                        'box' => tr('Drag to highlight', 'Arrastra para subrayar'),
+                        'text' => tr('Click to write', 'Pulsa para escribir'),
+                        _ => _sel == null ? tr('Click a mark to select it', 'Pulsa una marca para elegirla') : (_sel!.isNote ? (touchUI(context) ? tr('Drag · double-tap to edit', 'Arrastra · toca dos veces para editar') : tr('Drag · double-click to edit', 'Arrastra · doble clic edita')) : tr('Drag to move it', 'Arrastra para moverla')),
                       },
                       style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w400)),
                   const SizedBox(width: 10),
@@ -966,11 +967,11 @@ class _FileViewerState extends State<FileViewer> {
                     ),
                   if (_tool == 'select' && _sel != null) ...[
                     const SizedBox(width: 6),
-                    if (_sel!.isNote) IconBtn(Ic.pencil, size: 22, iconSize: 12, tip: 'Cambiar texto', onTap: _editSel),
-                    IconBtn(Ic.trash2, size: 22, iconSize: 12, tip: 'Borrar marca (Supr)', onTap: _deleteSel),
+                    if (_sel!.isNote) IconBtn(Ic.pencil, size: 22, iconSize: 12, tip: tr('Change text', 'Cambiar texto'), onTap: _editSel),
+                    IconBtn(Ic.trash2, size: 22, iconSize: 12, tip: tr('Delete mark (Del)', 'Borrar marca (Supr)'), onTap: _deleteSel),
                   ],
                   const SizedBox(width: 6),
-                  IconBtn(Ic.x, size: 22, iconSize: 12, tip: 'Terminar', onTap: () => setState(() {
+                  IconBtn(Ic.x, size: 22, iconSize: 12, tip: tr('Finish', 'Terminar'), onTap: () => setState(() {
                     _tool = null;
                     _sel = null;
                   })),
@@ -1000,8 +1001,8 @@ class _FileViewerState extends State<FileViewer> {
                       onSubmitted: (_) => _search?.goToNextMatch(),
                       style: const TextStyle(fontSize: Fs.sm, color: kText),
                       cursorColor: C.text,
-                      decoration: const InputDecoration(
-                        hintText: 'Buscar en el PDF',
+                      decoration: InputDecoration(
+                        hintText: tr('Search the PDF', 'Buscar en el PDF'),
                         hintStyle: TextStyle(color: kFaint, fontSize: Fs.sm),
                         prefixIcon: Icon(Ic.search, size: 15, color: kFaint),
                         prefixIconConstraints: BoxConstraints(minWidth: 32),
@@ -1023,9 +1024,9 @@ class _FileViewerState extends State<FileViewer> {
                     style: const TextStyle(fontSize: Fs.xs, color: kMuted, fontFeatures: [FontFeature.tabularFigures()]),
                   ),
                   const SizedBox(width: Sp.xs),
-                  IconBtn(Ic.chevronLeft, size: 26, iconSize: 13, tip: 'Anterior', onTap: _search?.hasMatches == true ? () => _search!.goToPrevMatch() : null),
-                  IconBtn(Ic.chevronRight, size: 26, iconSize: 13, tip: 'Siguiente', onTap: _search?.hasMatches == true ? () => _search!.goToNextMatch() : null),
-                  IconBtn(Ic.x, size: 26, iconSize: 13, tip: 'Cerrar', onTap: () {
+                  IconBtn(Ic.chevronLeft, size: 26, iconSize: 13, tip: tr('Previous', 'Anterior'), onTap: _search?.hasMatches == true ? () => _search!.goToPrevMatch() : null),
+                  IconBtn(Ic.chevronRight, size: 26, iconSize: 13, tip: tr('Next', 'Siguiente'), onTap: _search?.hasMatches == true ? () => _search!.goToNextMatch() : null),
+                  IconBtn(Ic.x, size: 26, iconSize: 13, tip: tr('Close', 'Cerrar'), onTap: () {
                     _search?.resetTextSearch();
                     _query.clear();
                     setState(() => _searching = false);

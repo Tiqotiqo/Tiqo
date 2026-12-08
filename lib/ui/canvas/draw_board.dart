@@ -14,6 +14,7 @@ import '../common.dart';
 import '../kit.dart';
 import '../../mobile/m_kit.dart' show M, MRound, MenuDots, MPress;
 import '../../mobile/m_sheet.dart' show showMActions, MAction;
+import '../../app/lang.dart';
 
 class DrawBoard extends StatefulWidget {
   static String? debugScene;
@@ -129,9 +130,9 @@ class _DrawBoardState extends State<DrawBoard> {
     try {
       _c.loadFromContent(utf8.decode(f!.bytes!), f.name);
       await _save();
-      if (mounted) toast(context, 'Dibujo importado');
+      if (mounted) toast(context, tr('Drawing imported', 'Dibujo importado'));
     } catch (e) {
-      if (mounted) toast(context, 'No se pudo abrir: $e');
+      if (mounted) toast(context, tr('Couldn\'t open: $e', 'No se pudo abrir: $e'));
     }
   }
 
@@ -142,7 +143,7 @@ class _DrawBoardState extends State<DrawBoard> {
   }
 
   Future<void> _rename() async {
-    final r = await askText(context, 'Nombre del dibujo', hint: 'Título', initial: widget.sketch.title, ok: 'Guardar');
+    final r = await askText(context, tr('Drawing name', 'Nombre del dibujo'), hint: tr('Title', 'Título'), initial: widget.sketch.title, ok: tr('Save', 'Guardar'));
     if (r == null) return;
     setState(() {
       widget.sketch.title = r.trim();
@@ -155,15 +156,15 @@ class _DrawBoardState extends State<DrawBoard> {
     final grid = _c.gridSize != null;
     final dark = _darkFor(_mode);
     final v = await showMActions<String>(context, [
-      const MAction('rename', 'Cambiar nombre', icon: Ic.pencilLine),
-      MAction('grid', grid ? 'Quitar cuadrícula' : 'Mostrar cuadrícula', icon: Ic.layoutGrid),
-      MAction('theme', dark ? 'Lienzo claro' : 'Lienzo oscuro', icon: dark ? Ic.sun : Ic.moon),
-      const MAction('library', 'Biblioteca de formas', icon: SolarIconsOutline.library),
-      const MAction('image', 'Insertar imagen', icon: Ic.imagePlus, group: 1),
-      const MAction('open', 'Abrir un .excalidraw', icon: Ic.folderOpen, group: 1),
-      const MAction('saveas', 'Guardar una copia', icon: Ic.download, group: 2),
-      const MAction('png', 'Exportar como imagen', icon: SolarIconsOutline.gallery, group: 2),
-      const MAction('svg', 'Exportar como SVG', icon: Ic.code, group: 2),
+      MAction('rename', tr('Rename', 'Cambiar nombre'), icon: Ic.pencilLine),
+      MAction('grid', grid ? tr('Hide grid', 'Quitar cuadrícula') : tr('Show grid', 'Mostrar cuadrícula'), icon: Ic.layoutGrid),
+      MAction('theme', dark ? tr('Light canvas', 'Lienzo claro') : tr('Dark canvas', 'Lienzo oscuro'), icon: dark ? Ic.sun : Ic.moon),
+      MAction('library', tr('Shape library', 'Biblioteca de formas'), icon: SolarIconsOutline.library),
+      MAction('image', tr('Insert image', 'Insertar imagen'), icon: Ic.imagePlus, group: 1),
+      MAction('open', tr('Open an .excalidraw', 'Abrir un .excalidraw'), icon: Ic.folderOpen, group: 1),
+      MAction('saveas', tr('Save a copy', 'Guardar una copia'), icon: Ic.download, group: 2),
+      MAction('png', tr('Export as image', 'Exportar como imagen'), icon: SolarIconsOutline.gallery, group: 2),
+      MAction('svg', tr('Export as SVG', 'Exportar como SVG'), icon: Ic.code, group: 2),
     ]);
     if (!mounted || v == null) return;
     switch (v) {
@@ -191,7 +192,7 @@ class _DrawBoardState extends State<DrawBoard> {
   Widget _phoneHead() => Padding(
         padding: const EdgeInsets.fromLTRB(M.side, 8, M.side, 10),
         child: Row(children: [
-          MRound(Ic.chevronLeft, tip: 'Volver', onTap: () async {
+          MRound(Ic.chevronLeft, tip: tr('Back', 'Volver'), onTap: () async {
             if (_dirty) await _save();
             if (mounted) widget.onBack();
           }),
@@ -202,10 +203,10 @@ class _DrawBoardState extends State<DrawBoard> {
               scale: .98,
               wash: false,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(widget.sketch.title.trim().isEmpty ? 'Sin título' : widget.sketch.title.trim(),
+                Text(widget.sketch.title.trim().isEmpty ? tr('Untitled', 'Sin título') : widget.sketch.title.trim(),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.5, height: 1.15, color: C.text)),
                 const SizedBox(height: 2),
-                const Text('Lienzo', style: TextStyle(fontSize: Fs.sm, color: C.faint)),
+                Text(tr('Sketch', 'Lienzo'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
               ]),
             ),
           ),
@@ -221,7 +222,7 @@ class _DrawBoardState extends State<DrawBoard> {
       if (phone) _phoneHead() else Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
         child: Row(children: [
-          IconBtn(Ic.chevronLeft, tip: 'Volver', onTap: () async {
+          IconBtn(Ic.chevronLeft, tip: tr('Back', 'Volver'), onTap: () async {
             if (_dirty) await _save();
             if (mounted) widget.onBack();
           }),
@@ -234,7 +235,7 @@ class _DrawBoardState extends State<DrawBoard> {
                 Vault.instance.saveSketch(widget.sketch, notify: false);
               },
               style: const TextStyle(fontWeight: FontWeight.w400, color: kText, fontSize: Fs.lg),
-              decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false, isDense: true, hintText: 'Título', hintStyle: TextStyle(color: C.dim)),
+              decoration: InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false, isDense: true, hintText: tr('Title', 'Título'), hintStyle: TextStyle(color: C.dim)),
             ),
           ),
         ]),

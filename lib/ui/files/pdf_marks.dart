@@ -10,6 +10,7 @@ import 'package:pdfrx/pdfrx.dart';
 import '../../app/icons.dart';
 import '../kit.dart';
 import 'file_stat.dart';
+import '../../app/lang.dart';
 
 class PdfMark {
   PdfMark.box(this.page, this.rect, this.color) : text = null, at = null;
@@ -207,25 +208,25 @@ Future<void> showFileInfo(BuildContext context, {required String name, required 
   final f = DateFormat("d MMM y, HH:mm", 'es');
   String? d(DateTime? x) => x == null ? null : f.format(x);
   final rows = <(String, String?)>[
-    ('Nombre', name),
-    ('Tamaño', size),
-    if (pages > 0) ('Páginas', '$pages'),
-    if (info['version'] != null) ('Versión PDF', info['version']),
-    ('Título', info['Title']),
-    ('Autor', info['Author']),
-    ('Asunto', info['Subject']),
-    ('Palabras clave', info['Keywords']),
-    ('Creado con', info['Creator']),
-    ('Generado por', info['Producer']),
-    ('Creado (PDF)', d(_pdfDate(info['CreationDate']))),
-    ('Modificado (PDF)', d(_pdfDate(info['ModDate']))),
+    (tr('Name', 'Nombre'), name),
+    (tr('Size', 'Tamaño'), size),
+    if (pages > 0) (tr('Pages', 'Páginas'), '$pages'),
+    if (info['version'] != null) (tr('PDF version', 'Versión PDF'), info['version']),
+    (tr('Title', 'Título'), info['Title']),
+    (tr('Author', 'Autor'), info['Author']),
+    (tr('Subject', 'Asunto'), info['Subject']),
+    (tr('Keywords', 'Palabras clave'), info['Keywords']),
+    (tr('Created with', 'Creado con'), info['Creator']),
+    (tr('Produced by', 'Generado por'), info['Producer']),
+    (tr('Created (PDF)', 'Creado (PDF)'), d(_pdfDate(info['CreationDate']))),
+    (tr('Modified (PDF)', 'Modificado (PDF)'), d(_pdfDate(info['ModDate']))),
     if (st != null) ...[
-      ('Creado en el disco', d(st.created)),
-      ('Modificado en el disco', d(st.modified)),
-      ('Último acceso', d(st.accessed)),
+      (tr('Created on disk', 'Creado en el disco'), d(st.created)),
+      (tr('Modified on disk', 'Modificado en el disco'), d(st.modified)),
+      (tr('Last opened', 'Último acceso'), d(st.accessed)),
     ],
-    if (path != null) ('Ubicación', path),
-    if (info['encrypted'] != null) ('Protección', 'Con cifrado o permisos'),
+    if (path != null) (tr('Location', 'Ubicación'), path),
+    if (info['encrypted'] != null) (tr('Protection', 'Protección'), tr('Encrypted or restricted', 'Con cifrado o permisos')),
   ].where((r) => r.$2 != null && r.$2!.isNotEmpty).toList();
   await showSqDialog<void>(
     context,
@@ -236,8 +237,8 @@ Future<void> showFileInfo(BuildContext context, {required String name, required 
         Row(children: [
           const Icon(Ic.info, size: 18, color: C.muted),
           const SizedBox(width: Sp.sm),
-          const Expanded(child: Text('Información del archivo', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text))),
-          IconBtn(Ic.x, tip: 'Cerrar', size: 28, iconSize: 14, onTap: () => Navigator.pop(ctx)),
+          Expanded(child: Text(tr('File info', 'Información del archivo'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text))),
+          IconBtn(Ic.x, tip: tr('Close', 'Cerrar'), size: 28, iconSize: 14, onTap: () => Navigator.pop(ctx)),
         ]),
         const SizedBox(height: Sp.md),
         Container(
@@ -256,9 +257,9 @@ Future<void> showFileInfo(BuildContext context, {required String name, required 
           ]),
         ),
         if (isPdf && info.keys.where((k) => k != 'version' && k != 'encrypted').isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: Sp.sm),
-            child: Text('Este PDF no guarda título, autor ni fechas propias.', style: TextStyle(fontSize: Fs.xs, color: C.faint)),
+            child: Text(tr('This PDF doesn\'t store its own title, author or dates.', 'Este PDF no guarda título, autor ni fechas propias.'), style: TextStyle(fontSize: Fs.xs, color: C.faint)),
           ),
       ]),
     ),

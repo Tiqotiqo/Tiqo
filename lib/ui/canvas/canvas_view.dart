@@ -18,6 +18,7 @@ import '../common.dart';
 import '../empty.dart';
 import '../kit.dart';
 import 'draw_board.dart';
+import '../../app/lang.dart';
 
 abstract final class CanvasNav {
   static String? open;
@@ -65,7 +66,7 @@ class _CanvasViewState extends State<CanvasView> {
         n++;
       } catch (_) {}
     }
-    if (mounted) toast(context, n == 0 ? 'No se pudo leer ningún dibujo' : '$n ${n == 1 ? 'dibujo importado' : 'dibujos importados'}');
+    if (mounted) toast(context, n == 0 ? tr('Couldn\'t read any drawing', 'No se pudo leer ningún dibujo') : '$n ${n == 1 ? tr('drawing imported', 'dibujo importado') : tr('drawings imported', 'dibujos importados')}');
   }
 
   Future<void> _export(Sketch s) async {
@@ -74,7 +75,7 @@ class _CanvasViewState extends State<CanvasView> {
   }
 
   Future<void> _newFolder() async {
-    final name = await askText(context, 'Nueva carpeta', hint: 'Apuntes, Proyectos…', ok: 'Crear');
+    final name = await askText(context, tr('New folder', 'Nueva carpeta'), hint: tr('Class notes, Projects…', 'Apuntes, Proyectos…'), ok: tr('Create', 'Crear'));
     if (name == null) return;
     final v = Vault.instance;
     v.setSketchFolders({...v.sketchFolders, name}.toList());
@@ -82,11 +83,11 @@ class _CanvasViewState extends State<CanvasView> {
   }
 
   Future<void> _folderMenu(String f, Offset at) async {
-    final r = await menuAt(context, at, const [MenuOpt('rename', 'Renombrar carpeta', icon: Ic.pencil), MenuOpt('delete', 'Quitar carpeta', icon: Ic.trash2, danger: true, divider: true)]);
+    final r = await menuAt(context, at, [MenuOpt('rename', tr('Rename folder', 'Renombrar carpeta'), icon: Ic.pencil), MenuOpt('delete', tr('Remove folder', 'Quitar carpeta'), icon: Ic.trash2, danger: true, divider: true)]);
     if (!mounted || r == null) return;
     final v = Vault.instance;
     if (r == 'rename') {
-      final name = await askText(context, 'Renombrar carpeta', initial: f);
+      final name = await askText(context, tr('Rename folder', 'Renombrar carpeta'), initial: f);
       if (name == null || name == f) return;
       for (final s in v.sketches.values.where((s) => s.folder == f)) {
         s.folder = name;
@@ -95,7 +96,7 @@ class _CanvasViewState extends State<CanvasView> {
       v.setSketchFolders([for (final x in v.sketchFolders) x == f ? name : x]);
       setState(() => _folder = name);
     } else {
-      if (!await confirmSq(context, 'Quitar «$f»', 'Los dibujos no se borran: pasan a «Sin carpeta».', ok: 'Quitar')) return;
+      if (!await confirmSq(context, tr('Remove "$f"', 'Quitar «$f»'), tr('The drawings aren\'t deleted: they move to "No folder".', 'Los dibujos no se borran: pasan a «Sin carpeta».'), ok: tr('Remove', 'Quitar'))) return;
       for (final s in v.sketches.values.where((s) => s.folder == f)) {
         s.folder = '';
         v.saveSketch(s, notify: false);
@@ -112,13 +113,13 @@ class _CanvasViewState extends State<CanvasView> {
     final v = Vault.instance;
     final folders = v.sketchFolders;
     final r = await menuAt(context, at, [
-      const MenuOpt('open', 'Abrir', icon: Ic.maximize2),
-      MenuOpt('pin', s.pinned ? 'Quitar de fijados' : 'Fijar', icon: Ic.pin),
-      const MenuOpt('rename', 'Renombrar', icon: Ic.pencil),
-      const MenuOpt('dup', 'Duplicar', icon: Ic.copy),
-      const MenuOpt('move', 'Mover a carpeta…', icon: Ic.folderInput),
-      const MenuOpt('export', 'Exportar .excalidraw', icon: Ic.download, divider: true),
-      const MenuOpt('delete', 'Borrar', icon: Ic.trash2, danger: true, divider: true),
+      MenuOpt('open', tr('Open', 'Abrir'), icon: Ic.maximize2),
+      MenuOpt('pin', s.pinned ? tr('Unpin', 'Quitar de fijados') : tr('Pin', 'Fijar'), icon: Ic.pin),
+      MenuOpt('rename', tr('Rename', 'Renombrar'), icon: Ic.pencil),
+      MenuOpt('dup', tr('Duplicate', 'Duplicar'), icon: Ic.copy),
+      MenuOpt('move', tr('Move to folder…', 'Mover a carpeta…'), icon: Ic.folderInput),
+      MenuOpt('export', tr('Export .excalidraw', 'Exportar .excalidraw'), icon: Ic.download, divider: true),
+      MenuOpt('delete', tr('Delete', 'Borrar'), icon: Ic.trash2, danger: true, divider: true),
     ]);
     if (!mounted || r == null) return;
     switch (r) {
@@ -128,7 +129,7 @@ class _CanvasViewState extends State<CanvasView> {
         s.pinned = !s.pinned;
         v.saveSketch(s);
       case 'rename':
-        final t = await askText(context, 'Renombrar dibujo', initial: s.title);
+        final t = await askText(context, tr('Rename drawing', 'Renombrar dibujo'), initial: s.title);
         if (t != null) {
           s.title = t;
           v.saveSketch(s);
@@ -138,14 +139,14 @@ class _CanvasViewState extends State<CanvasView> {
       case 'move':
         if (!mounted) return;
         final f = await menuAt(context, at, [
-          const MenuOpt('', 'Sin carpeta', icon: Ic.file),
+          MenuOpt('', tr('No folder', 'Sin carpeta'), icon: Ic.file),
           for (final f in folders) MenuOpt(f, f, icon: Ic.folder),
-          const MenuOpt('\u0000new', 'Nueva carpeta…', icon: Ic.plus, divider: true),
+          MenuOpt('\u0000new', tr('New folder…', 'Nueva carpeta…'), icon: Ic.plus, divider: true),
         ]);
         if (f == null || !mounted) return;
         var dest = f;
         if (f == '\u0000new') {
-          final n = await askText(context, 'Nueva carpeta', ok: 'Crear');
+          final n = await askText(context, tr('New folder', 'Nueva carpeta'), ok: tr('Create', 'Crear'));
           if (n == null) return;
           v.setSketchFolders({...folders, n}.toList());
           dest = n;
@@ -155,7 +156,7 @@ class _CanvasViewState extends State<CanvasView> {
       case 'export':
         await _export(s);
       case 'delete':
-        if (await confirmSq(context, '¿Borrar «${s.title}»?', 'El dibujo se borrará para siempre.')) v.deleteSketch(s);
+        if (await confirmSq(context, tr('Delete "${s.title}"?', '¿Borrar «${s.title}»?'), tr('The drawing will be deleted forever.', 'El dibujo se borrará para siempre.'))) v.deleteSketch(s);
     }
   }
 
@@ -193,18 +194,18 @@ class _CanvasViewState extends State<CanvasView> {
       children: [
         FabClaim(onTap: _new),
         PageHead(
-          title: 'Lienzo',
-          phoneSub: all.isEmpty ? 'Dibujos y esquemas a mano' : '${all.length} ${all.length == 1 ? 'dibujo' : 'dibujos'}',
-          sub: '${all.length} ${all.length == 1 ? 'dibujo' : 'dibujos'} · formato .excalidraw',
+          title: tr('Sketch', 'Lienzo'),
+          phoneSub: all.isEmpty ? tr('Hand-drawn sketches and diagrams', 'Dibujos y esquemas a mano') : '${all.length} ${all.length == 1 ? 'dibujo' : 'dibujos'}',
+          sub: tr('${all.length} ${all.length == 1 ? 'drawing' : 'drawings'} · .excalidraw format', '${all.length} ${all.length == 1 ? 'dibujo' : 'dibujos'} · formato .excalidraw'),
           onMenu: widget.onMenu,
           actions: [
             SizedBox(
               width: 200,
-              child: Field(hint: 'Buscar dibujo', icon: Ic.search, dense: true, onChanged: (t) => setState(() => _q = t)),
+              child: Field(hint: tr('Search drawings', 'Buscar dibujo'), icon: Ic.search, dense: true, onChanged: (t) => setState(() => _q = t)),
             ),
             const SizedBox(width: 8),
-            Btn('Importar', icon: Ic.upload, onTap: _import),
-            if (!_grid) ...[const SizedBox(width: 8), Btn('Nuevo lienzo', icon: Ic.plus, onTap: _new)],
+            Btn(tr('Import', 'Importar'), icon: Ic.upload, onTap: _import),
+            if (!_grid) ...[const SizedBox(width: 8), Btn(tr('New sketch', 'Nuevo lienzo'), icon: Ic.plus, onTap: _new)],
           ],
         ),
         if (all.isNotEmpty)
@@ -217,11 +218,11 @@ class _CanvasViewState extends State<CanvasView> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        _Tab('Todos', count: all.length, on: _folder == null, onTap: () => setState(() => _folder = null)),
-                        if (all.any((s) => s.pinned)) _Tab('Fijados', icon: Ic.pin, count: all.where((s) => s.pinned).length, on: _folder == '★', onTap: () => setState(() => _folder = '★')),
+                        _Tab(tr('All', 'Todos'), count: all.length, on: _folder == null, onTap: () => setState(() => _folder = null)),
+                        if (all.any((s) => s.pinned)) _Tab(tr('Pinned', 'Fijados'), icon: Ic.pin, count: all.where((s) => s.pinned).length, on: _folder == '★', onTap: () => setState(() => _folder = '★')),
                         for (final f in folders)
                           _Tab(f, icon: Ic.folder, count: all.where((s) => s.folder == f).length, on: _folder == f, onTap: () => setState(() => _folder = f), onMenu: (at) => _folderMenu(f, at)),
-                        Btn('Carpeta', icon: Ic.plus, ghost: true, dense: true, onTap: _newFolder),
+                        Btn(tr('Folder', 'Carpeta'), icon: Ic.plus, ghost: true, dense: true, onTap: _newFolder),
                       ],
                     ),
                   ),
@@ -230,8 +231,8 @@ class _CanvasViewState extends State<CanvasView> {
                 _SortBtn(value: _sort, onChanged: (v) => _st.setSetting('canvasSort', v)),
                 if (MediaQuery.sizeOf(context).width >= 600) ...[
                   const SizedBox(width: 4),
-                  IconBtn(Ic.layoutGrid, size: 32, iconSize: 16, tip: 'Cuadrícula', on: _grid, onTap: () => _st.setSetting('canvasGrid', true)),
-                  IconBtn(Ic.list, size: 32, iconSize: 16, tip: 'Lista', on: !_grid, onTap: () => _st.setSetting('canvasGrid', false)),
+                  IconBtn(Ic.layoutGrid, size: 32, iconSize: 16, tip: tr('Grid', 'Cuadrícula'), on: _grid, onTap: () => _st.setSetting('canvasGrid', true)),
+                  IconBtn(Ic.list, size: 32, iconSize: 16, tip: tr('List', 'Lista'), on: !_grid, onTap: () => _st.setSetting('canvasGrid', false)),
                 ],
               ],
             ),
@@ -240,18 +241,18 @@ class _CanvasViewState extends State<CanvasView> {
           child: all.isEmpty
               ? EmptyHero(
                   icon: Ic.pencilLine,
-                  title: 'Dibuja para entender',
-                  body: 'Esquemas y bocetos a mano alzada.',
-                  action: 'Nuevo lienzo',
+                  title: tr('Draw to understand', 'Dibuja para entender'),
+                  body: tr('Freehand diagrams and sketches.', 'Esquemas y bocetos a mano alzada.'),
+                  action: tr('New sketch', 'Nuevo lienzo'),
                   onAction: _new,
-                  secondary: 'Importar .excalidraw',
+                  secondary: tr('Import .excalidraw', 'Importar .excalidraw'),
                   onSecondary: _import,
                 )
               : list.isEmpty
               ? EmptyState(
                   icon: _q.isEmpty ? Ic.folderOpen : Ic.search,
-                  title: _q.isEmpty ? 'Esta carpeta está vacía' : 'Nada con «$_q»',
-                  subtitle: _q.isEmpty ? 'Mueve un dibujo aquí desde su menú o crea uno nuevo' : 'Prueba con otra palabra',
+                  title: _q.isEmpty ? tr('This folder is empty', 'Esta carpeta está vacía') : tr('Nothing for "$_q"', 'Nada con «$_q»'),
+                  subtitle: _q.isEmpty ? tr('Move a drawing here from its menu or create a new one', 'Mueve un dibujo aquí desde su menú o crea uno nuevo') : tr('Try another word', 'Prueba con otra palabra'),
                 )
               : (_grid || MediaQuery.sizeOf(context).width < 600)
               ? LayoutBuilder(
@@ -271,7 +272,7 @@ class _CanvasViewState extends State<CanvasView> {
                       itemBuilder: (_, j) {
                         final i = phone ? (j == list.length ? 0 : j + 1) : j;
                         return i == 0
-                            ? NewTile(label: 'Nuevo lienzo', onTap: _new)
+                            ? NewTile(label: tr('New sketch', 'Nuevo lienzo'), onTap: _new)
                             : _SketchCard(s: list[i - 1], showFolder: _folder == null, onTap: () => setState(() => _id = list[i - 1].id), onMenu: (at) => _menu(list[i - 1], at));
                       },
                     );
@@ -362,12 +363,12 @@ class _SortBtn extends StatelessWidget {
   const _SortBtn({required this.value, required this.onChanged});
   final String value;
   final ValueChanged<String> onChanged;
-  static const _labels = {'recent': 'Editados', 'created': 'Creados', 'name': 'Nombre'};
+  static final _labels = {'recent': tr('Edited', 'Editados'), 'created': tr('Created', 'Creados'), 'name': tr('Name', 'Nombre')};
 
   @override
   Widget build(BuildContext context) => Builder(
     builder: (ctx) => Btn(
-      _labels[value] ?? 'Editados',
+      _labels[value] ?? tr('Edited', 'Editados'),
       icon: Ic.arrowDownUp,
       dense: true,
       ghost: true,
@@ -436,7 +437,7 @@ String _when(DateTime d) {
   final now = DateTime.now();
   final diff = now.difference(d);
   if (diff.inMinutes < 1) return 'ahora';
-  if (diff.inHours < 1) return 'hace ${diff.inMinutes} min';
+  if (diff.inHours < 1) return tr('${diff.inMinutes} min ago', 'hace ${diff.inMinutes} min');
   if (dateOnly(d) == dateOnly(now)) return 'hoy, ${DateFormat('HH:mm').format(d)}';
   if (dateOnly(d) == DateTime(now.year, now.month, now.day - 1)) return 'ayer';
   return DateFormat(d.year == now.year ? 'd MMM' : 'd MMM y', 'es').format(d);
@@ -500,7 +501,7 @@ class _SketchCardState extends State<_SketchCard> {
                               iconSize: 16,
                               fill: C.s5,
                               color: C.text2,
-                              tip: 'Opciones',
+                              tip: tr('Options', 'Opciones'),
                               onTap: () {
                                 final b = ctx.findRenderObject() as RenderBox;
                                 widget.onMenu(b.localToGlobal(Offset(0, b.size.height + 4)));
@@ -522,7 +523,7 @@ class _SketchCardState extends State<_SketchCard> {
                         if (s.pinned) ...[const Icon(IcF.pin, size: 13, color: C.amber), const SizedBox(width: 6)],
                         Expanded(
                           child: Text(
-                            s.title.isEmpty ? 'Sin título' : s.title,
+                            s.title.isEmpty ? tr('Untitled', 'Sin título') : s.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md),
@@ -607,7 +608,7 @@ class _NewCardState extends State<_NewCard> {
             ),
             const SizedBox(height: Sp.md),
             Text(
-              'Nuevo lienzo',
+              tr('New sketch', 'Nuevo lienzo'),
               style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: _h ? kText : kMuted),
             ),
           ],
@@ -648,7 +649,7 @@ class _SketchRow extends StatelessWidget {
             if (s.pinned) ...[const Icon(IcF.pin, size: 13, color: C.amber), const SizedBox(width: 6)],
             Expanded(
               child: Text(
-                s.title.isEmpty ? 'Sin título' : s.title,
+                s.title.isEmpty ? tr('Untitled', 'Sin título') : s.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w400, color: kText, fontSize: Fs.md),

@@ -30,6 +30,7 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:image/image.dart' as img;
 import 'package:pdfrx/pdfrx.dart' show PdfDocument;
 import '../color_picker.dart';
+import '../../app/lang.dart';
 
 abstract final class BoardNav {
   static String? open;
@@ -108,20 +109,20 @@ class _Gallery extends StatelessWidget {
         FabClaim(onTap: create),
         PageHead(
           title: 'Canvas',
-          phoneSub: items.isEmpty ? 'Tablero libre de ideas' : null,
-          sub: items.isEmpty ? 'Tarjetas, notas e imágenes unidas en un tablero libre' : '${items.length} ${items.length == 1 ? 'tablero' : 'tableros'}',
+          phoneSub: items.isEmpty ? tr('Free-form idea board', 'Tablero libre de ideas') : null,
+          sub: items.isEmpty ? tr('Cards, notes and images connected on a free-form board', 'Tarjetas, notas e imágenes unidas en un tablero libre') : '${items.length} ${items.length == 1 ? 'tablero' : 'tableros'}',
           onMenu: onMenu,
         ),
         Expanded(
           child: items.isEmpty
               ? EmptyHero(
                   icon: Ic.board,
-                  title: 'Piensa en grande',
-                  body: 'Notas, tareas, imágenes y enlaces en un tablero infinito.',
-                  action: 'Nuevo canvas',
+                  title: tr('Think big', 'Piensa en grande'),
+                  body: tr('Notes, tasks, images and links on an infinite board.', 'Notas, tareas, imágenes y enlaces en un tablero infinito.'),
+                  action: tr('New canvas', 'Nuevo canvas'),
                   onAction: create,
                   examples: [
-                    for (final t in const ['Mapa mental', 'Lluvia de ideas', 'Plan de proyecto', 'Resumen de un tema'])
+                    for (final t in ['Mapa mental', tr('Brainstorm', 'Lluvia de ideas'), tr('Project plan', 'Plan de proyecto'), tr('Topic summary', 'Resumen de un tema')])
                       EmptyExample(t, () {
                         final b = v.newBoard()..title = t;
                         v.saveBoard(b);
@@ -138,7 +139,7 @@ class _Gallery extends StatelessWidget {
                   itemBuilder: (context, j) {
                     final i = touchUI(context) ? (j == items.length ? 0 : j + 1) : j;
                     return i == 0
-                        ? NewTile(label: 'Nuevo canvas', sub: touchUI(context) ? 'Toca dos veces dentro para escribir' : 'Doble clic dentro para escribir', onTap: create)
+                        ? NewTile(label: tr('New canvas', 'Nuevo canvas'), sub: touchUI(context) ? tr('Double-tap inside to write', 'Toca dos veces dentro para escribir') : tr('Double-click inside to write', 'Doble clic dentro para escribir'), onTap: create)
                         : Entrance(
                             delay: Duration(milliseconds: min(i, 8) * 30),
                             child: _BoardCard(board: items[i - 1], onTap: () => onOpen(items[i - 1].id)),
@@ -162,16 +163,16 @@ class _BoardCard extends StatelessWidget {
     Future<void> menu() async {
       final box = context.findRenderObject() as RenderBox;
       final r = await menuAt<String>(context, box.localToGlobal(box.size.center(Offset.zero)), [
-        MenuOpt('pin', board.pinned ? 'Desfijar' : 'Fijar', icon: board.pinned ? IcF.pin : Ic.pin),
-        const MenuOpt('del', 'Borrar', icon: Ic.trash2, danger: true, divider: true),
+        MenuOpt('pin', board.pinned ? tr('Unpin', 'Desfijar') : tr('Pin', 'Fijar'), icon: board.pinned ? IcF.pin : Ic.pin),
+        MenuOpt('del', tr('Delete', 'Borrar'), icon: Ic.trash2, danger: true, divider: true),
       ]);
       if (r == 'pin') {
         board.pinned = !board.pinned;
         Vault.instance.saveBoard(board);
       } else if (r == 'del' && context.mounted) {
-        if (!await confirmSq(context, 'Borrar «${board.title}»', 'Se borra el lienzo con todas sus tarjetas y uniones. No se puede deshacer.')) return;
+        if (!await confirmSq(context, tr('Delete "${board.title}"', 'Borrar «${board.title}»'), tr('The canvas is deleted with all its cards and connections. This can\'t be undone.', 'Se borra el lienzo con todas sus tarjetas y uniones. No se puede deshacer.'))) return;
         Vault.instance.deleteBoard(board);
-        if (context.mounted) toast(context, 'Canvas borrado');
+        if (context.mounted) toast(context, tr('Canvas deleted', 'Canvas borrado'));
       }
     }
 
@@ -411,7 +412,7 @@ class _BoardEditorState extends State<BoardEditor> {
     if (kind == 'canvas') {
       final data = utf8.encode(const JsonEncoder.withIndent('  ').convert({'nodes': _nodes, 'edges': _edges}));
       final r = await FilePicker.platform.saveFile(fileName: '$name.canvas', bytes: Uint8List.fromList(data));
-      if (r != null && mounted) toast(context, 'Canvas exportado');
+      if (r != null && mounted) toast(context, tr('Canvas exported', 'Canvas exportado'));
       return;
     }
     setState(() => _exporting = true);
@@ -428,7 +429,7 @@ class _BoardEditorState extends State<BoardEditor> {
       await Future.delayed(const Duration(milliseconds: 60));
       await WidgetsBinding.instance.endOfFrame;
       final rb = _shot.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-      if (rb == null) throw StateError('sin vista');
+      if (rb == null) throw StateError(tr('no preview', 'sin vista'));
       const ratio = 2.5;
       final im = await rb.toImage(pixelRatio: ratio);
       Uint8List out;
@@ -451,9 +452,9 @@ class _BoardEditorState extends State<BoardEditor> {
       }
       im.dispose();
       final r = await FilePicker.platform.saveFile(fileName: '$name.$ext', bytes: out);
-      if (r != null && mounted) toast(context, 'Canvas exportado');
+      if (r != null && mounted) toast(context, tr('Canvas exported', 'Canvas exportado'));
     } catch (_) {
-      if (mounted) toast(context, 'No se pudo exportar');
+      if (mounted) toast(context, tr('Couldn\'t export', 'No se pudo exportar'));
     } finally {
       if (mounted) {
         setState(() {
@@ -549,20 +550,20 @@ class _BoardEditorState extends State<BoardEditor> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Añadir una nota',
+                Text(
+                  tr('Add a note', 'Añadir una nota'),
                   style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
                 ),
                 const SizedBox(height: Sp.md),
-                Field(controller: q, hint: 'Buscar en la bóveda…', icon: Ic.search, autofocus: true, onChanged: (_) => set(() {})),
+                Field(controller: q, hint: tr('Search the vault…', 'Buscar en la bóveda…'), icon: Ic.search, autofocus: true, onChanged: (_) => set(() {})),
                 const SizedBox(height: Sp.sm),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 320),
                   child: list.isEmpty
-                      ? const Padding(
+                      ? Padding(
                           padding: EdgeInsets.all(Sp.lg),
                           child: Text(
-                            'Ninguna nota con ese nombre',
+                            tr('No note with that name', 'Ninguna nota con ese nombre'),
                             textAlign: TextAlign.center,
                             style: TextStyle(color: C.faint, fontSize: Fs.sm),
                           ),
@@ -581,7 +582,7 @@ class _BoardEditorState extends State<BoardEditor> {
                                     const SizedBox(width: Sp.sm + 2),
                                     Expanded(
                                       child: Text(
-                                        n.title.isEmpty ? 'Sin título' : n.title,
+                                        n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400),
@@ -634,8 +635,8 @@ class _BoardEditorState extends State<BoardEditor> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Añadir un enlace',
+            Text(
+              tr('Add a link', 'Añadir un enlace'),
               style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
             ),
             const SizedBox(height: Sp.md),
@@ -644,9 +645,9 @@ class _BoardEditorState extends State<BoardEditor> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Btn('Cancelar', ghost: true, onTap: () => Navigator.pop(ctx)),
+                Btn(tr('Cancel', 'Cancelar'), ghost: true, onTap: () => Navigator.pop(ctx)),
                 const SizedBox(width: Sp.sm),
-                Btn('Añadir', primary: true, onTap: () => Navigator.pop(ctx, c.text.trim())),
+                Btn(tr('Add', 'Añadir'), primary: true, onTap: () => Navigator.pop(ctx, c.text.trim())),
               ],
             ),
           ],
@@ -666,11 +667,11 @@ class _BoardEditorState extends State<BoardEditor> {
         b = b.expandToInclude(_rectOf(n));
       }
       b = b.inflate(36);
-      final g = {'type': 'group', 'label': 'Grupo', 'width': b.width.round(), 'height': (b.height + 8).round()};
+      final g = {'type': 'group', 'label': tr('Group', 'Grupo'), 'width': b.width.round(), 'height': (b.height + 8).round()};
       _add(g, at: b.center.translate(0, -4));
       return;
     }
-    _add({'type': 'group', 'label': 'Grupo', 'width': 520, 'height': 360});
+    _add({'type': 'group', 'label': tr('Group', 'Grupo'), 'width': 520, 'height': 360});
   }
 
   void _delete() {
@@ -686,7 +687,7 @@ class _BoardEditorState extends State<BoardEditor> {
       _edges.removeWhere((e) => e['id'] == _selEdge);
       _selEdge = null;
       _changed();
-      toast(context, 'Unión borrada', onUndo: undo);
+      toast(context, tr('Connection deleted', 'Unión borrada'), onUndo: undo);
       return;
     }
     final k = _sel.length;
@@ -695,7 +696,7 @@ class _BoardEditorState extends State<BoardEditor> {
     _sel.clear();
     _editing = null;
     _changed();
-    toast(context, k == 1 ? 'Tarjeta borrada' : '$k tarjetas borradas', onUndo: undo);
+    toast(context, k == 1 ? tr('Card deleted', 'Tarjeta borrada') : tr('$k cards deleted', '$k tarjetas borradas'), onUndo: undo);
   }
 
   void _setColor(String? c) {
@@ -812,7 +813,7 @@ class _BoardEditorState extends State<BoardEditor> {
               padding: const EdgeInsets.fromLTRB(M.side, 8, M.side, 10),
               child: Row(
                 children: [
-                  MRound(Ic.chevronLeft, tip: 'Volver', onTap: widget.onBack),
+                  MRound(Ic.chevronLeft, tip: tr('Back', 'Volver'), onTap: widget.onBack),
                   const SizedBox(width: Sp.md),
                   Expanded(
                     child: Column(
@@ -844,11 +845,11 @@ class _BoardEditorState extends State<BoardEditor> {
                     onTap: _exporting
                         ? () {}
                         : () async {
-                            final r = await showMActions<String>(context, const [
-                              MAction('png', 'Exportar como PNG', icon: Ic.imagePlus, group: 0),
-                              MAction('jpg', 'Exportar como JPG', icon: Ic.imagePlus, group: 0),
-                              MAction('pdf', 'Exportar como PDF', icon: Ic.pdf, group: 0),
-                              MAction('canvas', 'Archivo .canvas', icon: Ic.code, group: 1),
+                            final r = await showMActions<String>(context, [
+                              MAction('png', tr('Export as PNG', 'Exportar como PNG'), icon: Ic.imagePlus, group: 0),
+                              MAction('jpg', tr('Export as JPG', 'Exportar como JPG'), icon: Ic.imagePlus, group: 0),
+                              MAction('pdf', tr('Export as PDF', 'Exportar como PDF'), icon: Ic.pdf, group: 0),
+                              MAction('canvas', tr('.canvas file', 'Archivo .canvas'), icon: Ic.code, group: 1),
                             ]);
                             if (r != null) await _export(r);
                           },
@@ -863,7 +864,7 @@ class _BoardEditorState extends State<BoardEditor> {
                 height: 36,
                 child: Row(
                   children: [
-                    IconBtn(Ic.chevronLeft, size: 32, iconSize: 17, tip: 'Volver a Canvas (Esc)', onTap: widget.onBack),
+                    IconBtn(Ic.chevronLeft, size: 32, iconSize: 17, tip: tr('Back to Canvas (Esc)', 'Volver a Canvas (Esc)'), onTap: widget.onBack),
                     const SizedBox(width: Sp.xs),
                     Expanded(
                       child: TextField(
@@ -888,7 +889,7 @@ class _BoardEditorState extends State<BoardEditor> {
                     const SizedBox(width: Sp.sm),
                     Builder(
                       builder: (b) => Btn(
-                        _exporting ? 'Exportando…' : 'Exportar',
+                        _exporting ? tr('Exporting…', 'Exportando…') : tr('Export', 'Exportar'),
                         icon: Ic.download,
                         dense: true,
                         ghost: true,
@@ -896,11 +897,11 @@ class _BoardEditorState extends State<BoardEditor> {
                             ? null
                             : () async {
                                 final box = b.findRenderObject() as RenderBox;
-                                final r = await menuAt<String>(b, box.localToGlobal(Offset(0, box.size.height + 4)), const [
-                                  MenuOpt('png', 'Imagen PNG', icon: Ic.imagePlus),
-                                  MenuOpt('jpg', 'Imagen JPG', icon: Ic.imagePlus),
-                                  MenuOpt('pdf', 'Documento PDF', icon: Ic.pdf),
-                                  MenuOpt('canvas', 'Archivo .canvas (JSON Canvas)', icon: Ic.code, divider: true),
+                                final r = await menuAt<String>(b, box.localToGlobal(Offset(0, box.size.height + 4)), [
+                                  MenuOpt('png', tr('PNG image', 'Imagen PNG'), icon: Ic.imagePlus),
+                                  MenuOpt('jpg', tr('JPG image', 'Imagen JPG'), icon: Ic.imagePlus),
+                                  MenuOpt('pdf', tr('PDF document', 'Documento PDF'), icon: Ic.pdf),
+                                  MenuOpt('canvas', tr('.canvas file (JSON Canvas)', 'Archivo .canvas (JSON Canvas)'), icon: Ic.code, divider: true),
                                 ]);
                                 if (r != null) await _export(r);
                               },
@@ -951,7 +952,7 @@ class _BoardEditorState extends State<BoardEditor> {
                                 child: Padding(
                                   padding: EdgeInsets.symmetric(horizontal: Sp.xl),
                                   child: Text(
-                                    touchUI(context) ? 'Toca dos veces para escribir una tarjeta, o usa la barra de abajo' : 'Doble clic para escribir una tarjeta, o usa la barra de abajo',
+                                    touchUI(context) ? tr('Double-tap to write a card, or use the bar below', 'Toca dos veces para escribir una tarjeta, o usa la barra de abajo') : tr('Double-click to write a card, or use the bar below', 'Doble clic para escribir una tarjeta, o usa la barra de abajo'),
                                     textAlign: TextAlign.center,
                                     style: TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w400),
                                   ),
@@ -1119,19 +1120,19 @@ class _BoardEditorState extends State<BoardEditor> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Etiqueta de la flecha',
+            Text(
+              tr('Arrow label', 'Etiqueta de la flecha'),
               style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
             ),
             const SizedBox(height: Sp.md),
-            Field(controller: c, hint: 'Por ejemplo: depende de', autofocus: true, onSubmit: (t) => Navigator.pop(ctx, t)),
+            Field(controller: c, hint: tr('For example: depends on', 'Por ejemplo: depende de'), autofocus: true, onSubmit: (t) => Navigator.pop(ctx, t)),
             const SizedBox(height: Sp.lg),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Btn('Cancelar', ghost: true, onTap: () => Navigator.pop(ctx)),
+                Btn(tr('Cancel', 'Cancelar'), ghost: true, onTap: () => Navigator.pop(ctx)),
                 const SizedBox(width: Sp.sm),
-                Btn('Guardar', primary: true, onTap: () => Navigator.pop(ctx, c.text)),
+                Btn(tr('Save', 'Guardar'), primary: true, onTap: () => Navigator.pop(ctx, c.text)),
               ],
             ),
           ],
@@ -1380,8 +1381,8 @@ class _BoardEditorState extends State<BoardEditor> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Nombre del grupo',
+            Text(
+              tr('Group name', 'Nombre del grupo'),
               style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
             ),
             const SizedBox(height: Sp.md),
@@ -1390,9 +1391,9 @@ class _BoardEditorState extends State<BoardEditor> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Btn('Cancelar', ghost: true, onTap: () => Navigator.pop(ctx)),
+                Btn(tr('Cancel', 'Cancelar'), ghost: true, onTap: () => Navigator.pop(ctx)),
                 const SizedBox(width: Sp.sm),
-                Btn('Guardar', primary: true, onTap: () => Navigator.pop(ctx, c.text)),
+                Btn(tr('Save', 'Guardar'), primary: true, onTap: () => Navigator.pop(ctx, c.text)),
               ],
             ),
           ],
@@ -1448,7 +1449,7 @@ class _BoardEditorState extends State<BoardEditor> {
               children: [
                 for (final e in _presets.entries) _Swatch(color: e.value, onTap: () => _setColor(e.key)),
                 Tooltip(
-                  message: 'Otro color',
+                  message: tr('Other color', 'Otro color'),
                   child: Hover(
                     onTap: () async {
                       final cur = sel.isNotEmpty ? _color(sel.first['color']) : null;
@@ -1470,17 +1471,17 @@ class _BoardEditorState extends State<BoardEditor> {
                   ),
                 ),
                 Tooltip(
-                  message: 'Sin color',
+                  message: tr('No color', 'Sin color'),
                   child: _Swatch(color: null, onTap: () => _setColor(null)),
                 ),
                 if (sel.isNotEmpty) ...[
                   Container(width: 1, height: 16, margin: const EdgeInsets.symmetric(horizontal: 4), color: C.line),
-                  if (text) tool(Ic.pencilLine, 'Escribir (doble clic)', () => setState(() => _editing = sel.first['id'] as String)),
-                  tool(Ic.copy, 'Duplicar (Ctrl D)', _duplicate),
-                  tool(Ic.layers, 'Traer al frente', _toFront),
+                  if (text) tool(Ic.pencilLine, tr('Write (double-click)', 'Escribir (doble clic)'), () => setState(() => _editing = sel.first['id'] as String)),
+                  tool(Ic.copy, tr('Duplicate (Ctrl D)', 'Duplicar (Ctrl D)'), _duplicate),
+                  tool(Ic.layers, tr('Bring to front', 'Traer al frente'), _toFront),
                 ],
-                if (_selEdge != null) tool(Ic.pencilLine, 'Etiqueta', () => _editLabel(_edges.firstWhere((e) => e['id'] == _selEdge))),
-                tool(Ic.trash2, 'Borrar (Supr)', _delete),
+                if (_selEdge != null) tool(Ic.pencilLine, tr('Tag', 'Etiqueta'), () => _editLabel(_edges.firstWhere((e) => e['id'] == _selEdge))),
+                tool(Ic.trash2, tr('Delete (Del)', 'Borrar (Supr)'), _delete),
               ],
             ),
           ),
@@ -1538,14 +1539,14 @@ class _BoardEditorState extends State<BoardEditor> {
       child: Row(
         children: [
           for (final w in [
-            tool(Ic.alignLeft, 'Tarjeta de texto', () => _addText()),
-            tool(Ic.notebook, 'Nota de la bóveda', _addNote),
-            tool(Ic.imagePlus, 'Imagen', _addImage),
-            tool(Ic.file, 'Archivo', _addFile),
-            tool(Ic.link, 'Enlace', _addLink),
-            tool(Ic.layers, 'Grupo', _addGroup),
-            tool(Ic.undo2, 'Deshacer', _undo.length > 1 ? _undoStep : null),
-            tool(Ic.maximize2, 'Ver todo', _fit),
+            tool(Ic.alignLeft, tr('Text card', 'Tarjeta de texto'), () => _addText()),
+            tool(Ic.notebook, tr('Vault note', 'Nota de la bóveda'), _addNote),
+            tool(Ic.imagePlus, tr('Image', 'Imagen'), _addImage),
+            tool(Ic.file, tr('File', 'Archivo'), _addFile),
+            tool(Ic.link, tr('Link', 'Enlace'), _addLink),
+            tool(Ic.layers, tr('Group', 'Grupo'), _addGroup),
+            tool(Ic.undo2, tr('Undo', 'Deshacer'), _undo.length > 1 ? _undoStep : null),
+            tool(Ic.maximize2, tr('Fit all', 'Ver todo'), _fit),
           ])
             Expanded(child: w),
         ],
@@ -1572,18 +1573,18 @@ class _BoardEditorState extends State<BoardEditor> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          tool(Ic.alignLeft, 'Tarjeta de texto (doble clic en el tablero)', () => _addText()),
-          tool(Ic.notebook, 'Nota de la bóveda', _addNote),
-          tool(Ic.imagePlus, 'Imagen', _addImage),
-          tool(Ic.file, 'Archivo (PDF, audio, documento…)', _addFile),
-          tool(Ic.link, 'Enlace', _addLink),
-          tool(Ic.layers, 'Grupo (rodea lo elegido)', _addGroup),
+          tool(Ic.alignLeft, tr('Text card (double-click the board)', 'Tarjeta de texto (doble clic en el tablero)'), () => _addText()),
+          tool(Ic.notebook, tr('Vault note', 'Nota de la bóveda'), _addNote),
+          tool(Ic.imagePlus, tr('Image', 'Imagen'), _addImage),
+          tool(Ic.file, tr('File (PDF, audio, document…)', 'Archivo (PDF, audio, documento…)'), _addFile),
+          tool(Ic.link, tr('Link', 'Enlace'), _addLink),
+          tool(Ic.layers, tr('Group (wraps the selection)', 'Grupo (rodea lo elegido)'), _addGroup),
           gap(),
-          IconBtn(Ic.undo2, size: 34, iconSize: 17, tip: 'Deshacer (Ctrl Z)', onTap: _undo.length > 1 ? _undoStep : null),
-          IconBtn(Ic.redo2, size: 34, iconSize: 17, tip: 'Rehacer (Ctrl Mayús Z)', onTap: _redo.isNotEmpty ? _redoStep : null),
+          IconBtn(Ic.undo2, size: 34, iconSize: 17, tip: tr('Undo (Ctrl Z)', 'Deshacer (Ctrl Z)'), onTap: _undo.length > 1 ? _undoStep : null),
+          IconBtn(Ic.redo2, size: 34, iconSize: 17, tip: tr('Redo (Ctrl Shift Z)', 'Rehacer (Ctrl Mayús Z)'), onTap: _redo.isNotEmpty ? _redoStep : null),
           gap(),
           if (!touchUI(context)) ...[
-            tool(Ic.minus, 'Alejar', () => _zoomAt(_zoom * .85, Offset(_view.width / 2, _view.height / 2))),
+            tool(Ic.minus, tr('Zoom out', 'Alejar'), () => _zoomAt(_zoom * .85, Offset(_view.width / 2, _view.height / 2))),
             SizedBox(
               width: 48,
               child: Text(
@@ -1592,9 +1593,9 @@ class _BoardEditorState extends State<BoardEditor> {
                 style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()]),
               ),
             ),
-            tool(Ic.plus, 'Acercar', () => _zoomAt(_zoom * 1.15, Offset(_view.width / 2, _view.height / 2))),
+            tool(Ic.plus, tr('Zoom in', 'Acercar'), () => _zoomAt(_zoom * 1.15, Offset(_view.width / 2, _view.height / 2))),
           ],
-          tool(Ic.maximize2, 'Ver todo (Ctrl 0)', _fit),
+          tool(Ic.maximize2, tr('Fit all (Ctrl 0)', 'Ver todo (Ctrl 0)'), _fit),
         ],
       ),
     );
@@ -1725,8 +1726,8 @@ class _CardState extends State<_Card> {
           style: const TextStyle(fontSize: Fs.md, height: 1.5, color: C.text, fontWeight: FontWeight.w400),
           cursorColor: C.text,
           cursorWidth: 1.6,
-          decoration: const InputDecoration(
-            hintText: 'Escribe… (Markdown)',
+          decoration: InputDecoration(
+            hintText: tr('Write… (Markdown)', 'Escribe… (Markdown)'),
             hintStyle: TextStyle(color: C.faint),
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
@@ -1741,7 +1742,7 @@ class _CardState extends State<_Card> {
     if (t.trim().isEmpty) {
       return Center(
         child: Text(
-          touchUI(context) ? 'Toca dos veces para escribir' : 'Doble clic para escribir',
+          touchUI(context) ? tr('Double-tap to write', 'Toca dos veces para escribir') : tr('Double-click to write', 'Doble clic para escribir'),
           style: TextStyle(color: C.faint, fontSize: Fs.sm),
         ),
       );
@@ -1792,9 +1793,9 @@ class _CardState extends State<_Card> {
         Container(height: 1, color: C.lineSoft),
         Expanded(
           child: note == null
-              ? const Center(
+              ? Center(
                   child: Text(
-                    'Esta nota ya no está en la bóveda',
+                    tr('This note is no longer in the vault', 'Esta nota ya no está en la bóveda'),
                     style: TextStyle(color: C.faint, fontSize: Fs.sm),
                   ),
                 )
@@ -1871,8 +1872,8 @@ class _CardState extends State<_Card> {
                 const SizedBox(height: 2),
                 Text(
                   size == null
-                      ? 'No se encuentra el archivo'
-                      : '${path.split('.').last.toUpperCase()} · ${size < 1024 * 1024 ? '${(size / 1024).ceil()} KB' : '${(size / 1048576).toStringAsFixed(1)} MB'} · ${touchUI(context) ? 'toca dos veces' : 'doble clic'} para abrir',
+                      ? tr('File not found', 'No se encuentra el archivo')
+                      : tr('${path.split('.').last.toUpperCase()} · ${size < 1024 * 1024 ? '${(size / 1024).ceil()} KB' : '${(size / 1048576).toStringAsFixed(1)} MB'} · ${touchUI(context) ? 'double-tap' : 'double-click'} to open', '${path.split('.').last.toUpperCase()} · ${size < 1024 * 1024 ? '${(size / 1024).ceil()} KB' : '${(size / 1048576).toStringAsFixed(1)} MB'} · ${touchUI(context) ? 'toca dos veces' : 'doble clic'} para abrir'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: Fs.xs, color: C.faint),

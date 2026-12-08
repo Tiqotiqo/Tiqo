@@ -15,6 +15,7 @@ import '../icon_catalog.dart';
 import '../kit.dart';
 import 'md_blocks.dart';
 import 'notes_view.dart' show NoteNav;
+import '../../app/lang.dart';
 
 final _embedLine = RegExp(r'^\s*!\[\[([^\]\|]+)(\|[^\]]*)?\]\]\s*$');
 final _fileExt = RegExp(r'\.(pdf|png|jpe?g|gif|webp|docx?|xlsx?|pptx?|txt|md|csv|zip|mp3|m4a|wav|mp4)$', caseSensitive: false);
@@ -90,7 +91,7 @@ void openNoteFile(BuildContext context, String target) {
   final name = target.split('#').first.trim();
   final f = findVaultFile(name);
   if (f == null) {
-    toast(context, 'No encuentro «$name» en tus archivos');
+    toast(context, tr('Can\'t find "$name" in your files', 'No encuentro «$name» en tus archivos'));
     return;
   }
   openBytes(context, f.$1, f.$2, page: _pageOf(target));
@@ -102,7 +103,7 @@ bool openBlobLink(BuildContext context, String href) {
   final key = u == null ? '' : Uri.decodeComponent(u.path.substring(1));
   final b = key.isEmpty ? null : Vault.instance.blob(key);
   if (b == null) {
-    toast(context, 'Ese archivo ya no está guardado');
+    toast(context, tr('That file is no longer saved', 'Ese archivo ya no está guardado'));
     return true;
   }
   openBytes(context, u!.queryParameters['n'] ?? 'archivo', base64Decode(b), page: int.tryParse(u.queryParameters['p'] ?? ''));
@@ -122,13 +123,13 @@ Widget noteImage(BuildContext context, Uri uri, String? title, String? alt) {
   Uint8List? bytes;
   if (uri.scheme == 'tiqo-img') {
     final b = Vault.instance.blob(Uri.decodeComponent(uri.path));
-    if (b == null) return _missing('Imagen no encontrada');
+    if (b == null) return _missing(tr('Image not found', 'Imagen no encontrada'));
     bytes = base64Decode(b);
     img = Image.memory(bytes, width: w, height: h, fit: BoxFit.contain, gaplessPlayback: true);
   } else if (uri.scheme == 'http' || uri.scheme == 'https') {
-    img = Image.network(uri.toString(), width: w, height: h, fit: BoxFit.contain, errorBuilder: (_, _, _) => _missing('No se pudo cargar la imagen'));
+    img = Image.network(uri.toString(), width: w, height: h, fit: BoxFit.contain, errorBuilder: (_, _, _) => _missing(tr('Couldn\'t load the image', 'No se pudo cargar la imagen')));
   } else {
-    return _missing(alt ?? 'Imagen');
+    return _missing(alt ?? tr('Image', 'Imagen'));
   }
   final caption = alt?.split('|').first.trim() ?? '';
   return Padding(
@@ -220,7 +221,7 @@ class EmbedBlock extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: f == null ? C.faint : C.text)),
-              Text(f == null ? 'No está entre tus archivos' : (page == null ? 'Toca para abrir' : 'Abrir en la página $page'), style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+              Text(f == null ? tr('Not among your files', 'No está entre tus archivos') : (page == null ? tr('Tap to open', 'Toca para abrir') : tr('Open at page $page', 'Abrir en la página $page')), style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
             ]),
           ),
           Icon(Ic.chevronRight, size: 15, color: h ? C.text2 : C.dim),
@@ -228,7 +229,7 @@ class EmbedBlock extends StatelessWidget {
       );
     }
     final n = Vault.instance.byTitle(target.split('#').first.trim());
-    if (n == null) return _missing('No existe la nota «$target»');
+    if (n == null) return _missing(tr('The note "$target" doesn\'t exist', 'No existe la nota «$target»'));
     final body = depth >= 1 ? n.body.replaceAll(_embedLineAll, '') : n.body;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: Sp.sm),
@@ -242,7 +243,7 @@ class EmbedBlock extends StatelessWidget {
           builder: (h) => Row(children: [
             Icon(Ic.notebook, size: 14, color: h ? C.text : C.faint),
             const SizedBox(width: 6),
-            Expanded(child: Text(n.title.isEmpty ? 'Sin título' : n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: h ? C.text : C.muted))),
+            Expanded(child: Text(n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: h ? C.text : C.muted))),
             Icon(Ic.chevronRight, size: 13, color: h ? C.text2 : C.dim),
           ]),
         ),
@@ -268,14 +269,14 @@ Future<String?> insertImage(BuildContext context) async {
     final b = f?.bytes;
     if (f == null || b == null) return null;
     if (b.length > 8 * 1024 * 1024) {
-      if (context.mounted) toast(context, 'La imagen pesa más de 8 MB');
+      if (context.mounted) toast(context, tr('The image is larger than 8 MB', 'La imagen pesa más de 8 MB'));
       return null;
     }
     final key = _addNoteFile(f.name, b, prefix: 'img');
     final name = f.name.replaceAll(RegExp(r'\.[^.]+$'), '').replaceAll(RegExp(r'[\[\]|]'), '');
     return '![$name|480](tiqo-img:${Uri.encodeComponent(key)})';
   } catch (e) {
-    if (context.mounted) toast(context, 'No se pudo añadir la imagen: $e');
+    if (context.mounted) toast(context, tr('Couldn\'t add the image: $e', 'No se pudo añadir la imagen: $e'));
     return null;
   }
 }
@@ -283,12 +284,12 @@ Future<String?> insertImage(BuildContext context) async {
 Future<String?> insertFileLink(BuildContext context) async {
   final v = Vault.instance;
   final opts = <PickOpt<String>>[
-    const PickOpt('__new', 'Elegir del equipo…', icon: Ic.upload),
+    PickOpt('__new', tr('Choose from this device…', 'Elegir del equipo…'), icon: Ic.upload),
     for (final s in v.subjects.values)
       for (final i in s.items.where((i) => i.kind == 'file')) PickOpt('item|${i.ref}|${i.title}', i.title, sub: s.name, icon: i.title.toLowerCase().endsWith('.pdf') ? Ic.pdf : Ic.file),
-    for (final f in noteFiles()) PickOpt('file|${f['k']}|${f['n']}', '${f['n']}', sub: 'En tus notas', icon: Ic.file),
+    for (final f in noteFiles()) PickOpt('file|${f['k']}|${f['n']}', '${f['n']}', sub: tr('In your notes', 'En tus notas'), icon: Ic.file),
   ];
-  final pick = await pickOneSq<String>(context, 'Enlazar un archivo', opts);
+  final pick = await pickOneSq<String>(context, tr('Link a file', 'Enlazar un archivo'), opts);
   if (pick == null || !context.mounted) return null;
   String key, name;
   if (pick == '__new') {
@@ -296,7 +297,7 @@ Future<String?> insertFileLink(BuildContext context) async {
     final f = r?.files.single;
     if (f == null || f.bytes == null) return null;
     if (f.bytes!.length > 25 * 1024 * 1024) {
-      if (context.mounted) toast(context, 'Pesa más de 25 MB');
+      if (context.mounted) toast(context, tr('It\'s larger than 25 MB', 'Pesa más de 25 MB'));
       return null;
     }
     key = _addNoteFile(f.name, f.bytes!);
@@ -308,19 +309,19 @@ Future<String?> insertFileLink(BuildContext context) async {
   }
   int? page;
   if (name.toLowerCase().endsWith('.pdf') && context.mounted) {
-    final p = await askText(context, '¿En qué página? (vacío: la primera)', hint: '1', ok: 'Enlazar');
+    final p = await askText(context, tr('Which page? (empty: the first)', '¿En qué página? (vacío: la primera)'), hint: '1', ok: tr('Link', 'Enlazar'));
     if (p == null) return null;
     page = int.tryParse(p.trim());
   }
-  final label = page == null ? name : '$name, pág. $page';
+  final label = page == null ? name : tr('$name, p. $page', '$name, pág. $page');
   return '[$label](tiqo-blob:${Uri.encodeComponent(key)}?n=${Uri.encodeComponent(name)}${page == null ? '' : '&p=$page'})';
 }
 
 Future<String?> insertNoteEmbed(BuildContext context) async {
   final v = Vault.instance;
   final notes = v.notes.values.toList()..sort((a, b) => b.updated.compareTo(a.updated));
-  final id = await pickOneSq<String>(context, 'Incrustar una nota', [
-    for (final n in notes.take(200)) PickOpt(n.id, n.title.isEmpty ? 'Sin título' : n.title, sub: n.folder.isEmpty ? null : n.folder, icon: Ic.notebook),
+  final id = await pickOneSq<String>(context, tr('Embed a note', 'Incrustar una nota'), [
+    for (final n in notes.take(200)) PickOpt(n.id, n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title, sub: n.folder.isEmpty ? null : n.folder, icon: Ic.notebook),
   ]);
   final n = id == null ? null : v.notes[id];
   return n == null ? null : '![[${n.title}]]';

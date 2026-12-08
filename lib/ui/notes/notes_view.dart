@@ -29,6 +29,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../app/native/win_native.dart' show openExternal;
 import '../kit.dart';
 import 'graph_view.dart';
+import '../../app/lang.dart';
 
 class NoteNav extends ChangeNotifier {
   NoteNav._() {
@@ -145,9 +146,9 @@ Future<void> pickCover(BuildContext context, Note n) => showSqDialog(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Portada', style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.3)),
+          Text(tr('Cover', 'Portada'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.3)),
           const SizedBox(height: 4),
-          const Text('Elige un degradado, tu propio color o sube una imagen tuya.', style: TextStyle(color: kMuted, fontSize: Fs.sm)),
+          Text(tr('Choose a gradient, your own color or upload an image.', 'Elige un degradado, tu propio color o sube una imagen tuya.'), style: TextStyle(color: kMuted, fontSize: Fs.sm)),
           const SizedBox(height: 16),
           LayoutBuilder(
             builder: (context, c) {
@@ -219,7 +220,7 @@ Future<void> pickCover(BuildContext context, Note n) => showSqDialog(
                   ),
                 ),
                 const SizedBox(width: Sp.md),
-                Btn('Usar', dense: true, onTap: () => set(customCoverBase + hue.round())),
+                Btn(tr('Use', 'Usar'), dense: true, onTap: () => set(customCoverBase + hue.round())),
               ]);
             });
           }),
@@ -227,14 +228,14 @@ Future<void> pickCover(BuildContext context, Note n) => showSqDialog(
           Row(
             children: [
               Btn(
-                'Subir imagen',
+                tr('Upload image', 'Subir imagen'),
                 icon: Ic.imagePlus,
                 onTap: () async {
                   final r = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
                   final b = r?.files.single.bytes;
                   if (b == null) return;
                   if (b.length > 6 * 1024 * 1024) {
-                    if (ctx.mounted) toast(ctx, 'La imagen pesa demasiado (máximo 6 MB)');
+                    if (ctx.mounted) toast(ctx, tr('The image is too large (6 MB max)', 'La imagen pesa demasiado (máximo 6 MB)'));
                     return;
                   }
                   v.setBlob('cover:${n.id}', base64Encode(b));
@@ -243,7 +244,7 @@ Future<void> pickCover(BuildContext context, Note n) => showSqDialog(
                 },
               ),
               const SizedBox(width: 8),
-              Btn('Sin portada', icon: Ic.x, ghost: true, onTap: () => set(-1)),
+              Btn(tr('No cover', 'Sin portada'), icon: Ic.x, ghost: true, onTap: () => set(-1)),
             ],
           ),
         ],
@@ -362,28 +363,28 @@ class _NotesViewState extends State<NotesView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PageHead(
-            title: nn.folder ?? (nn.tag != null ? '#${nn.tag}' : (MediaQuery.sizeOf(context).width < 600 ? 'Notas' : 'Bóveda')),
-            sub: '${v.notes.length} notas · ${v.folders.length} carpetas',
+            title: nn.folder ?? (nn.tag != null ? '#${nn.tag}' : (MediaQuery.sizeOf(context).width < 600 ? tr('Notes', 'Notas') : tr('Vault', 'Bóveda'))),
+            sub: tr('${v.notes.length} notes · ${v.folders.length} folders', '${v.notes.length} notas · ${v.folders.length} carpetas'),
             onMenu: widget.onMenu,
             actions: [
               SizedBox(
                 width: 220,
-                child: Field(hint: 'Buscar en notas', icon: Ic.search, dense: true, onChanged: (t) => setState(() => _q = t)),
+                child: Field(hint: tr('Search notes', 'Buscar en notas'), icon: Ic.search, dense: true, onChanged: (t) => setState(() => _q = t)),
               ),
               const SizedBox(width: 8),
-              Btn('Grafo', icon: Ic.graph, onTap: () => nn.setMode('graph')),
+              Btn(tr('Graph', 'Grafo'), icon: Ic.graph, onTap: () => nn.setMode('graph')),
               const SizedBox(width: 8),
-              IconBtn(Ic.upload, tip: 'Importar .md', onTap: () => importNotesMd(context, folder: nn.folder ?? '')),
+              IconBtn(Ic.upload, tip: tr('Import .md', 'Importar .md'), onTap: () => importNotesMd(context, folder: nn.folder ?? '')),
               const SizedBox(width: 8),
-              Btn('Nueva nota', icon: Ic.plus, onTap: () => nn.openNote(v.newNote(folder: nn.folder ?? '').id)),
+              Btn(tr('New note', 'Nueva nota'), icon: Ic.plus, onTap: () => nn.openNote(v.newNote(folder: nn.folder ?? '').id)),
             ],
           ),
           Expanded(
             child: list.isEmpty
                 ? EmptyState(
                     icon: Ic.notebook,
-                    title: _q.isNotEmpty ? 'Nada con «$_q»' : 'Sin notas aquí',
-                    subtitle: _q.isNotEmpty ? 'Prueba con otra palabra' : 'Crea una con el botón de arriba',
+                    title: _q.isNotEmpty ? tr('Nothing for "$_q"', 'Nada con «$_q»') : tr('No notes here', 'Sin notas aquí'),
+                    subtitle: _q.isNotEmpty ? tr('Try another word', 'Prueba con otra palabra') : tr('Create one with the button above', 'Crea una con el botón de arriba'),
                   )
                 : LayoutBuilder(
                     builder: (context, c) {
@@ -454,10 +455,10 @@ class _MNotesState extends State<_MNotes> {
     final today = DateTime(now.year, now.month, now.day);
     String bucket(DateTime d) {
       final day = DateTime(d.year, d.month, d.day);
-      if (day == today) return 'Hoy';
-      if (day == today.subtract(const Duration(days: 1))) return 'Ayer';
-      if (today.difference(day).inDays < 7) return 'Esta semana';
-      if (d.year == now.year && d.month == now.month) return 'Este mes';
+      if (day == today) return tr('Today', 'Hoy');
+      if (day == today.subtract(const Duration(days: 1))) return tr('Yesterday', 'Ayer');
+      if (today.difference(day).inDays < 7) return tr('This week', 'Esta semana');
+      if (d.year == now.year && d.month == now.month) return tr('This month', 'Este mes');
       return d.year == now.year ? toBeginningOfSentenceCase(DateFormat('MMMM', 'es').format(d)) : '${d.year}';
     }
 
@@ -466,7 +467,7 @@ class _MNotesState extends State<_MNotes> {
       groups.putIfAbsent(bucket(n.updated), () => []).add(n);
     }
     final folders = v.folders;
-    final title = nn.folder ?? (nn.tag != null ? '#${nn.tag}' : 'Notas');
+    final title = nn.folder ?? (nn.tag != null ? '#${nn.tag}' : tr('Notes', 'Notas'));
     final pad = MediaQuery.paddingOf(context);
     void create() {
       final id = v.newNote(folder: nn.folder ?? '').id;
@@ -487,20 +488,20 @@ class _MNotesState extends State<_MNotes> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
                 const SizedBox(height: 2),
-                MCount(list.length == 1 ? '1 nota' : '${list.length} notas', style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
+                MCount(list.length == 1 ? tr('1 note', '1 nota') : '${list.length} notas', style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
               ]),
             ),
-            MRound(_search ? Ic.x : Ic.search, tip: 'Buscar', onTap: () => setState(() {
+            MRound(_search ? Ic.x : Ic.search, tip: tr('Search', 'Buscar'), onTap: () => setState(() {
                   _search = !_search;
                   if (!_search) _q = '';
                 })),
             FabClaim(onTap: create),
             const SizedBox(width: 6),
-            Builder(builder: (bc) => MRound(Ic.ellipsis, tip: 'Más', onTap: () async {
+            Builder(builder: (bc) => MRound(Ic.ellipsis, tip: tr('More', 'Más'), onTap: () async {
                   final box = bc.findRenderObject() as RenderBox;
                   final r = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height + 6)), [
-                    MenuOpt('graph', 'Ver el grafo', icon: Ic.graph),
-                    MenuOpt('import', 'Importar .md', icon: Ic.upload),
+                    MenuOpt('graph', tr('See the graph', 'Ver el grafo'), icon: Ic.graph),
+                    MenuOpt('import', tr('Import .md', 'Importar .md'), icon: Ic.upload),
                   ]);
                   if (!context.mounted) return;
                   if (r == 'graph') nn.setMode('graph');
@@ -514,7 +515,7 @@ class _MNotesState extends State<_MNotes> {
             child: _search
                 ? Padding(
                     padding: const EdgeInsets.only(top: Sp.md),
-                    child: Field(autofocus: true, hint: 'Buscar en notas', icon: Ic.search, onChanged: (t) => setState(() => _q = t)),
+                    child: Field(autofocus: true, hint: tr('Search notes', 'Buscar en notas'), icon: Ic.search, onChanged: (t) => setState(() => _q = t)),
                   )
                 : const SizedBox(width: double.infinity),
           ),
@@ -523,7 +524,7 @@ class _MNotesState extends State<_MNotes> {
             SizedBox(
               height: 36,
               child: ListView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, children: [
-                _FolderChip(label: 'Todas', on: nn.folder == null && nn.tag == null, onTap: () => nn.filter()),
+                _FolderChip(label: tr('All', 'Todas'), on: nn.folder == null && nn.tag == null, onTap: () => nn.filter()),
                 for (final f in folders) _FolderChip(label: f, icon: Ic.folder, on: nn.folder == f, onTap: () => nn.filter(folder: nn.folder == f ? null : f)),
               ]),
             ),
@@ -532,12 +533,12 @@ class _MNotesState extends State<_MNotes> {
             const SizedBox(height: 60),
             EmptyState(
               icon: Ic.notebook,
-              title: _q.isNotEmpty ? 'Nada con «$_q»' : 'Sin notas aquí',
-              subtitle: _q.isNotEmpty ? 'Prueba con otra palabra' : 'Toca + para escribir la primera',
+              title: _q.isNotEmpty ? tr('Nothing for "$_q"', 'Nada con «$_q»') : tr('No notes here', 'Sin notas aquí'),
+              subtitle: _q.isNotEmpty ? tr('Try another word', 'Prueba con otra palabra') : tr('Tap + to write the first one', 'Toca + para escribir la primera'),
             ),
           ],
           if (pinned.isNotEmpty) ...[
-            const MLabel('Fijadas'),
+            MLabel(tr('Pinned', 'Fijadas')),
             LayoutBuilder(builder: (context, c) {
               final w = (c.maxWidth - 10) / 2;
               return Wrap(spacing: 10, runSpacing: 10, children: [
@@ -608,7 +609,7 @@ class _MNoteRow extends StatelessWidget {
     final sameDay = u.year == now.year && u.month == now.month && u.day == now.day;
     final when = sameDay ? DateFormat('HH:mm').format(u) : DateFormat('d MMM', 'es').format(u);
     final snip = _snippet(note);
-    final meta = [if (note.folder.isNotEmpty && NoteNav.instance.folder == null) note.folder, snip.isEmpty ? 'Vacía' : snip].join(' · ');
+    final meta = [if (note.folder.isNotEmpty && NoteNav.instance.folder == null) note.folder, snip.isEmpty ? tr('Empty', 'Vacía') : snip].join(' · ');
     return GestureDetector(
       onLongPressStart: (d) => _NoteCard(note: note)._menu(context, d.globalPosition),
       child: MPress(
@@ -619,7 +620,7 @@ class _MNoteRow extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Expanded(
-                child: Text(note.title.isEmpty ? 'Sin título' : note.title,
+                child: Text(note.title.isEmpty ? tr('Untitled', 'Sin título') : note.title,
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
               ),
               const SizedBox(width: Sp.sm),
@@ -651,10 +652,10 @@ class _MPinned extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 10, 6, 4),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(note.title.isEmpty ? 'Sin título' : note.title,
+              Text(note.title.isEmpty ? tr('Untitled', 'Sin título') : note.title,
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
               const SizedBox(height: 2),
-              Text(snip.isEmpty ? 'Vacía' : snip, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.3)),
+              Text(snip.isEmpty ? tr('Empty', 'Vacía') : snip, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.3)),
             ]),
           ),
         ]),
@@ -697,7 +698,7 @@ class _NoteCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  note.title.isEmpty ? 'Sin título' : note.title,
+                  note.title.isEmpty ? tr('Untitled', 'Sin título') : note.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: kText),
@@ -709,7 +710,7 @@ class _NoteCard extends StatelessWidget {
                       const st = TextStyle(fontSize: Fs.sm, color: kMuted, height: 1.4);
                       final lineH = MediaQuery.textScalerOf(context).scale(Fs.sm) * 1.4;
                       final fit = (c.maxHeight / lineH).floor().clamp(1, coverImage(note) == null && note.cover < 0 ? 6 : 2);
-                      return Align(alignment: Alignment.topLeft, child: SizedBox(width: c.maxWidth, child: Text(snippet.isEmpty ? 'Vacía' : snippet, maxLines: fit, overflow: TextOverflow.ellipsis, style: st)));
+                      return Align(alignment: Alignment.topLeft, child: SizedBox(width: c.maxWidth, child: Text(snippet.isEmpty ? tr('Empty', 'Vacía') : snippet, maxLines: fit, overflow: TextOverflow.ellipsis, style: st)));
                     },
                   ),
                 ),
@@ -756,11 +757,11 @@ class _NoteCard extends StatelessWidget {
   Future<void> _menu(BuildContext context, Offset at) async {
     final v = Vault.instance;
     final r = await menuAt(context, at, [
-      const MenuOpt('open', 'Abrir', icon: Ic.maximize2),
-      MenuOpt('pin', note.pinned ? 'Desfijar' : 'Fijar', icon: Ic.pin),
-      const MenuOpt('cover', 'Cambiar portada…', icon: Ic.imagePlus),
-      const MenuOpt('export', 'Exportar .md', icon: Ic.download),
-      const MenuOpt('delete', 'Borrar nota', icon: Ic.trash2, danger: true, divider: true),
+      MenuOpt('open', tr('Open', 'Abrir'), icon: Ic.maximize2),
+      MenuOpt('pin', note.pinned ? tr('Unpin', 'Desfijar') : tr('Pin', 'Fijar'), icon: Ic.pin),
+      MenuOpt('cover', tr('Change cover…', 'Cambiar portada…'), icon: Ic.imagePlus),
+      MenuOpt('export', tr('Export .md', 'Exportar .md'), icon: Ic.download),
+      MenuOpt('delete', tr('Delete note', 'Borrar nota'), icon: Ic.trash2, danger: true, divider: true),
     ]);
     if (!context.mounted || r == null) return;
     switch (r) {
@@ -793,7 +794,7 @@ class _TopBar extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),
         child: Row(children: [
-          MRound(Ic.chevronLeft, tip: 'Atrás', onTap: nn.close),
+          MRound(Ic.chevronLeft, tip: tr('Back', 'Atrás'), onTap: nn.close),
           const Spacer(),
           SizedBox(
             width: 112,
@@ -804,7 +805,7 @@ class _TopBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          Builder(builder: (bc) => MRound(Ic.ellipsis, tip: 'Más', onTap: () => _more(bc, note!))),
+          Builder(builder: (bc) => MRound(Ic.ellipsis, tip: tr('More', 'Más'), onTap: () => _more(bc, note!))),
         ]),
       );
     }
@@ -815,7 +816,7 @@ class _TopBar extends StatelessWidget {
           if (onMenu != null) MenuDots(onTap: onMenu),
           IconBtn(
             Ic.chevronLeft,
-            tip: 'Atrás',
+            tip: tr('Back', 'Atrás'),
             onTap: nn.close,
           ),
           const SizedBox(width: 6),
@@ -824,9 +825,9 @@ class _TopBar extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (note == null || nn.mode == 'graph')
-                  const Flexible(
+                  Flexible(
                     child: Text(
-                      'Bóveda',
+                      tr('Vault', 'Bóveda'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: kFaint, fontWeight: FontWeight.w400),
@@ -851,7 +852,7 @@ class _TopBar extends StatelessWidget {
                   Flexible(
                     flex: 2,
                     child: Text(
-                      note!.title.isEmpty ? 'Sin título' : note!.title,
+                      note!.title.isEmpty ? tr('Untitled', 'Sin título') : note!.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: kText, fontWeight: FontWeight.w400),
@@ -863,9 +864,9 @@ class _TopBar extends StatelessWidget {
                     padding: EdgeInsets.symmetric(horizontal: 6),
                     child: Icon(Ic.chevronRight, size: 12, color: kFaint),
                   ),
-                  const Flexible(
+                  Flexible(
                     child: Text(
-                      'Grafo',
+                      tr('Graph', 'Grafo'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: kText, fontWeight: FontWeight.w400),
@@ -878,12 +879,12 @@ class _TopBar extends StatelessWidget {
           SizedBox(width: narrow ? 6 : 12),
           PillTabs<String>(
             items: narrow
-                ? [const PillTab('edit', 'Editar', Ic.pencil, color: C.blue), const PillTab('read', 'Leer', Ic.book, color: C.amber), PillTab('graph', 'Grafo', Ic.graph, color: C.violet)]
+                ? [PillTab('edit', tr('Edit', 'Editar'), Ic.pencil, color: C.blue), PillTab('read', tr('Read', 'Leer'), Ic.book, color: C.amber), PillTab('graph', tr('Graph', 'Grafo'), Ic.graph, color: C.violet)]
                 : [
-                    const PillTab('edit', 'Editar', Ic.pencil, color: C.blue),
-                    const PillTab('split', 'Dividir', Ic.daysCols, color: C.teal),
-                    const PillTab('read', 'Leer', Ic.book, color: C.amber),
-                    PillTab('graph', 'Grafo', Ic.graph, color: C.violet),
+                    PillTab('edit', tr('Edit', 'Editar'), Ic.pencil, color: C.blue),
+                    PillTab('split', tr('Split', 'Dividir'), Ic.daysCols, color: C.teal),
+                    PillTab('read', tr('Read', 'Leer'), Ic.book, color: C.amber),
+                    PillTab('graph', tr('Graph', 'Grafo'), Ic.graph, color: C.violet),
                   ],
             value: narrow && nn.mode == 'split' ? 'edit' : nn.mode,
             onChanged: (m) {
@@ -898,7 +899,7 @@ class _TopBar extends StatelessWidget {
             SizedBox(width: narrow ? 4 : 8),
             if (!narrow)
               Builder(
-                builder: (bc) => IconBtn(SolarIconsOutline.microphone, tip: 'Grabar una nota de voz', onTap: () async {
+                builder: (bc) => IconBtn(SolarIconsOutline.microphone, tip: tr('Record a voice note', 'Grabar una nota de voz'), onTap: () async {
                   final t = await recordVoiceBlock(bc);
                   if (t == null) return;
                   final nn = NoteNav.instance;
@@ -906,17 +907,17 @@ class _TopBar extends StatelessWidget {
                   WidgetsBinding.instance.addPostFrameCallback((_) => nn.insert.value = '$t‸');
                 }),
               ),
-            if (!narrow) Builder(builder: (bc) => IconBtn(SolarIconsOutline.addSquare, tip: 'Insertar: código, diagrama, fórmula, aviso…', onTap: () => insertBlockMenu(bc))),
+            if (!narrow) Builder(builder: (bc) => IconBtn(SolarIconsOutline.addSquare, tip: tr('Insert: code, diagram, formula, callout…', 'Insertar: código, diagrama, fórmula, aviso…'), onTap: () => insertBlockMenu(bc))),
             if (note!.remindAt != null)
               Builder(
                 builder: (bc) => IconBtn(IcF.bell,
                     tip: 'Aviso: ${DateFormat("EEE d MMM, HH:mm", 'es').format(note!.remindAt!)}', color: C.amber, onTap: () => _noteReminder(bc, note!)),
               ),
-            Builder(builder: (bc) => IconBtn(Ic.ellipsis, tip: 'Fijar, aviso, tarea, portada, exportar…', onTap: () => _more(bc, note!))),
+            Builder(builder: (bc) => IconBtn(Ic.ellipsis, tip: tr('Pin, reminder, task, cover, export…', 'Fijar, aviso, tarea, portada, exportar…'), onTap: () => _more(bc, note!))),
           ],
           IconBtn(
             Ic.plus,
-            tip: 'Nueva nota',
+            tip: tr('New note', 'Nueva nota'),
             onTap: () => nn.openNote(v.newNote(folder: note?.folder ?? nn.folder ?? '').id),
           ),
         ],
@@ -929,14 +930,14 @@ class _TopBar extends StatelessWidget {
     final box = context.findRenderObject() as RenderBox?;
     if (box == null) return;
     final r = await menuAt<String>(context, box.localToGlobal(Offset(0, box.size.height + 4)), [
-      const MenuOpt('insert', 'Insertar bloque', icon: SolarIconsOutline.addSquare),
-      MenuOpt('pin', n.pinned ? 'Desfijar' : 'Fijar', icon: Ic.pin),
-      MenuOpt('remind', n.remindAt == null ? 'Recordármelo' : 'Cambiar aviso', icon: Ic.bell),
-      const MenuOpt('task', 'Crear tarea', icon: Ic.squareCheck),
-      const MenuOpt('cover', 'Portada', icon: Ic.imagePlus),
-      const MenuOpt('share', 'Compartir', icon: Ic.upload),
-      const MenuOpt('export', 'Exportar .md', icon: Ic.download),
-      const MenuOpt('delete', 'Borrar nota', icon: Ic.trash2, danger: true, divider: true),
+      MenuOpt('insert', tr('Insert block', 'Insertar bloque'), icon: SolarIconsOutline.addSquare),
+      MenuOpt('pin', n.pinned ? tr('Unpin', 'Desfijar') : tr('Pin', 'Fijar'), icon: Ic.pin),
+      MenuOpt('remind', n.remindAt == null ? tr('Remind me', 'Recordármelo') : tr('Change reminder', 'Cambiar aviso'), icon: Ic.bell),
+      MenuOpt('task', tr('Create task', 'Crear tarea'), icon: Ic.squareCheck),
+      MenuOpt('cover', tr('Cover', 'Portada'), icon: Ic.imagePlus),
+      MenuOpt('share', tr('Share', 'Compartir'), icon: Ic.upload),
+      MenuOpt('export', tr('Export .md', 'Exportar .md'), icon: Ic.download),
+      MenuOpt('delete', tr('Delete note', 'Borrar nota'), icon: Ic.trash2, danger: true, divider: true),
     ]);
     if (r == null || !context.mounted) return;
     switch (r) {
@@ -966,11 +967,11 @@ Future<void> _noteReminder(BuildContext context, Note n) async {
   final now = DateTime.now();
   final tomorrow9 = DateTime(now.year, now.month, now.day + 1, 9);
   final v = await menuAt<String>(context, box.localToGlobal(Offset(0, box.size.height + 4)), [
-    const MenuOpt('1h', 'Dentro de 1 hora', icon: Ic.clock),
-    const MenuOpt('eve', 'Esta tarde (18:00)', icon: Ic.sun),
-    const MenuOpt('tom', 'Mañana a las 9:00', icon: Ic.calendar),
-    const MenuOpt('pick', 'Elegir día y hora…', icon: Ic.calendarDays),
-    if (n.remindAt != null) const MenuOpt('off', 'Quitar aviso', icon: Ic.x, danger: true, divider: true),
+    MenuOpt('1h', tr('In 1 hour', 'Dentro de 1 hora'), icon: Ic.clock),
+    MenuOpt('eve', tr('This evening (6 pm)', 'Esta tarde (18:00)'), icon: Ic.sun),
+    MenuOpt('tom', tr('Tomorrow at 9 am', 'Mañana a las 9:00'), icon: Ic.calendar),
+    MenuOpt('pick', tr('Pick date and time…', 'Elegir día y hora…'), icon: Ic.calendarDays),
+    if (n.remindAt != null) MenuOpt('off', tr('Remove reminder', 'Quitar aviso'), icon: Ic.x, danger: true, divider: true),
   ]);
   if (v == null || !context.mounted) return;
   DateTime? at;
@@ -988,11 +989,11 @@ Future<void> _noteReminder(BuildContext context, Note n) async {
       at = DateTime(d.year, d.month, d.day, t?.hour ?? 9, t?.minute ?? 0);
     case 'off':
       Vault.instance.setNoteReminder(n, null);
-      toast(context, 'Aviso quitado');
+      toast(context, tr('Reminder removed', 'Aviso quitado'));
       return;
   }
   Vault.instance.setNoteReminder(n, at);
-  if (context.mounted) toast(context, 'Te aviso ${DateFormat("EEEE d 'a las' HH:mm", 'es').format(at!)}');
+  if (context.mounted) toast(context, tr('I\'ll remind you ${DateFormat("EEEE d 'at' HH:mm", 'en').format(at!)}', 'Te aviso ${DateFormat("EEEE d 'a las' HH:mm", 'es').format(at)}'));
 }
 
 class _NoteBody extends StatefulWidget {
@@ -1196,7 +1197,7 @@ class _NoteBodyState extends State<_NoteBody> {
               _titleBefore = widget.note.title;
             } else if (_titleBefore != null && _titleBefore != widget.note.title) {
               final n = Vault.instance.renameLinks(_titleBefore!, widget.note.title);
-              if (n > 0) toast(context, 'Enlaces actualizados en $n ${n == 1 ? 'nota' : 'notas'}');
+              if (n > 0) toast(context, tr('Links updated in $n ${n == 1 ? 'note' : 'notes'}', 'Enlaces actualizados en $n ${n == 1 ? 'nota' : 'notas'}'));
               _titleBefore = null;
             }
           },
@@ -1208,8 +1209,8 @@ class _NoteBodyState extends State<_NoteBody> {
             onChanged: (_) => _save(),
             style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.8),
             cursorColor: Tq.of(context).accent,
-            decoration: const InputDecoration(
-              hintText: 'Título',
+            decoration: InputDecoration(
+              hintText: tr('Title', 'Título'),
               hintStyle: TextStyle(color: C.dim),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
@@ -1225,7 +1226,7 @@ class _NoteBodyState extends State<_NoteBody> {
           spacing: 12,
           runSpacing: 4,
           children: [
-            _Meta(Ic.folder, n.folder.isEmpty ? 'Sin carpeta' : n.folder, onTap: () => _pickFolder(context)),
+            _Meta(Ic.folder, n.folder.isEmpty ? tr('No folder', 'Sin carpeta') : n.folder, onTap: () => _pickFolder(context)),
             _Meta(Ic.clock, DateFormat("d MMM, HH:mm", 'es').format(n.updated)),
             _Meta(Ic.alignLeft, '${n.words} palabras'),
           ],
@@ -1242,10 +1243,10 @@ class _NoteBodyState extends State<_NoteBody> {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      for (final s in suggestions) Chip2(s.title.isEmpty ? 'Sin título' : s.title, icon: Ic.notebook, onTap: () => _insertLink(s.title)),
+                      for (final s in suggestions) Chip2(s.title.isEmpty ? tr('Untitled', 'Sin título') : s.title, icon: Ic.notebook, onTap: () => _insertLink(s.title)),
                       if (_linkQuery != null && _linkQuery!.trim().isNotEmpty && v.byTitle(_linkQuery!) == null)
                         Chip2(
-                          'Crear «${_linkQuery!.trim()}»',
+                          tr('Create "${_linkQuery!.trim()}"', 'Crear «${_linkQuery!.trim()}»'),
                           icon: Ic.plus,
                           color: Tq.of(context).accent,
                           on: true,
@@ -1299,7 +1300,7 @@ class _NoteBodyState extends State<_NoteBody> {
                 cursorHeight: 19,
                 cursorRadius: const Radius.circular(1),
                 decoration: InputDecoration(
-                  hintText: touchUI(context) ? 'Escribe aquí…' : 'Escribe en Markdown. [[ para enlazar, # para etiquetar…',
+                  hintText: touchUI(context) ? tr('Write here…', 'Escribe aquí…') : tr('Write in Markdown. [[ to link, # to tag…', 'Escribe en Markdown. [[ para enlazar, # para etiquetar…'),
                   hintStyle: const TextStyle(color: C.dim),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
@@ -1338,22 +1339,22 @@ class _NoteBodyState extends State<_NoteBody> {
                                 scrollDirection: Axis.horizontal,
                                 padding: const EdgeInsets.symmetric(horizontal: 6),
                                 children: [
-                                  _FmtBtn(SolarIconsOutline.checkSquare, 'Casilla', () => _linePrefix('- [ ] ')),
-                                  _FmtBtn(Icons.format_list_bulleted_rounded, 'Lista', () => _linePrefix('- ')),
-                                  _FmtBtn(Icons.format_list_numbered_rounded, 'Lista numerada', () => _linePrefix('1. ')),
-                                  _FmtBtn(SolarIconsOutline.text, 'Título', () => _linePrefix('## ')),
-                                  _FmtBtn(SolarIconsOutline.textBold, 'Negrita', () => _wrapSel('**')),
-                                  _FmtBtn(SolarIconsOutline.textItalic, 'Cursiva', () => _wrapSel('*')),
-                                  _FmtBtn(SolarIconsOutline.textCross, 'Tachado', () => _wrapSel('~~')),
-                                  _FmtBtn(Icons.format_quote_rounded, 'Cita', () => _linePrefix('> ')),
-                                  _FmtBtn(Icons.code_rounded, 'Código', () => _wrapSel('`')),
-                                  _FmtBtn(Icons.functions_rounded, 'Fórmula (LaTeX)', () => _wrapSel('\$')),
-                                  _FmtBtn(SolarIconsOutline.microphone, 'Nota de voz', () async {
+                                  _FmtBtn(SolarIconsOutline.checkSquare, tr('Checkbox', 'Casilla'), () => _linePrefix('- [ ] ')),
+                                  _FmtBtn(Icons.format_list_bulleted_rounded, tr('List', 'Lista'), () => _linePrefix('- ')),
+                                  _FmtBtn(Icons.format_list_numbered_rounded, tr('Numbered list', 'Lista numerada'), () => _linePrefix('1. ')),
+                                  _FmtBtn(SolarIconsOutline.text, tr('Title', 'Título'), () => _linePrefix('## ')),
+                                  _FmtBtn(SolarIconsOutline.textBold, tr('Bold', 'Negrita'), () => _wrapSel('**')),
+                                  _FmtBtn(SolarIconsOutline.textItalic, tr('Italic', 'Cursiva'), () => _wrapSel('*')),
+                                  _FmtBtn(SolarIconsOutline.textCross, tr('Strikethrough', 'Tachado'), () => _wrapSel('~~')),
+                                  _FmtBtn(Icons.format_quote_rounded, tr('Quote', 'Cita'), () => _linePrefix('> ')),
+                                  _FmtBtn(Icons.code_rounded, tr('Code', 'Código'), () => _wrapSel('`')),
+                                  _FmtBtn(Icons.functions_rounded, tr('Formula (LaTeX)', 'Fórmula (LaTeX)'), () => _wrapSel('\$')),
+                                  _FmtBtn(SolarIconsOutline.microphone, tr('Voice note', 'Nota de voz'), () async {
                                     final t = await recordVoiceBlock(context);
                                     if (t != null && mounted) _insertAt(t);
                                   }),
-                                  _FmtBtn(SolarIconsOutline.hashtag, 'Etiqueta', () => _insertAt('#')),
-                                  _FmtBtn(SolarIconsOutline.linkMinimalistic, 'Enlazar nota', () => _insertAt('[[')),
+                                  _FmtBtn(SolarIconsOutline.hashtag, tr('Tag', 'Etiqueta'), () => _insertAt('#')),
+                                  _FmtBtn(SolarIconsOutline.linkMinimalistic, tr('Link note', 'Enlazar nota'), () => _insertAt('[[')),
                                 ],
                               ),
                             ),
@@ -1362,7 +1363,7 @@ class _NoteBodyState extends State<_NoteBody> {
                         const SizedBox(width: 1, height: 26, child: ColoredBox(color: C.active)),
                         Padding(
                           padding: const EdgeInsets.only(left: 2, right: 4),
-                          child: _FmtBtn(Icons.keyboard_hide_rounded, 'Ocultar teclado', () => _focus.unfocus()),
+                          child: _FmtBtn(Icons.keyboard_hide_rounded, tr('Hide keyboard', 'Ocultar teclado'), () => _focus.unfocus()),
                         ),
                       ]),
                     ),
@@ -1381,7 +1382,7 @@ class _NoteBodyState extends State<_NoteBody> {
             const SizedBox(height: 18),
           ],
           Text(
-            n.title.isEmpty ? 'Sin título' : n.title,
+            n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title,
             style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.8),
           ),
           const SizedBox(height: 14),
@@ -1506,12 +1507,12 @@ class _NoteBodyState extends State<_NoteBody> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Carpeta',
+            Text(
+              tr('Folder', 'Carpeta'),
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: kText),
             ),
             const SizedBox(height: 12),
-            Field(controller: ctrl, hint: 'Nombre (usa / para subcarpetas)', autofocus: true, icon: Ic.folder, onSubmit: (_) => Navigator.pop(ctx)),
+            Field(controller: ctrl, hint: tr('Name (use / for subfolders)', 'Nombre (usa / para subcarpetas)'), autofocus: true, icon: Ic.folder, onSubmit: (_) => Navigator.pop(ctx)),
             const SizedBox(height: 10),
             Wrap(
               spacing: 6,
@@ -1521,7 +1522,7 @@ class _NoteBodyState extends State<_NoteBody> {
             const SizedBox(height: 14),
             Align(
               alignment: Alignment.centerRight,
-              child: Btn('Guardar', primary: true, onTap: () => Navigator.pop(ctx)),
+              child: Btn(tr('Save', 'Guardar'), primary: true, onTap: () => Navigator.pop(ctx)),
             ),
           ],
         ),
@@ -1603,8 +1604,8 @@ class _Links extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        head('Enlaces entrantes', back.length),
-        if (back.isEmpty) const Text('Ninguna nota enlaza aquí todavía. Escribe [[título]] en otra nota.', style: TextStyle(color: kFaint, fontSize: Fs.sm, height: 1.4)),
+        head(tr('Backlinks', 'Enlaces entrantes'), back.length),
+        if (back.isEmpty) Text(tr('No note links here yet. Write [[title]] in another note.', 'Ninguna nota enlaza aquí todavía. Escribe [[título]] en otra nota.'), style: TextStyle(color: kFaint, fontSize: Fs.sm, height: 1.4)),
         for (final b in back)
           Hover(
             onTap: () => NoteNav.instance.openNote(b.id),
@@ -1616,7 +1617,7 @@ class _Links extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    b.title.isEmpty ? 'Sin título' : b.title,
+                    b.title.isEmpty ? tr('Untitled', 'Sin título') : b.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w400, color: kText),
@@ -1626,7 +1627,7 @@ class _Links extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 14),
-        head('Enlaces salientes', out.length),
+        head(tr('Outgoing links', 'Enlaces salientes'), out.length),
         Wrap(
           spacing: 6,
           runSpacing: 6,
@@ -1644,7 +1645,7 @@ class _Links extends StatelessWidget {
         ),
         if (tags.isNotEmpty) ...[
           const SizedBox(height: 14),
-          head('Etiquetas', tags.length),
+          head(tr('Tags', 'Etiquetas'), tags.length),
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -1826,7 +1827,7 @@ class _VaultPanelState extends State<VaultPanel> {
           guide: g,
           depth: depth,
           icon: on ? Ic.notebook : Ic.stickyNote,
-          label: n.title.isEmpty ? 'Sin título' : n.title,
+          label: n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title,
           on: on,
           onSecondary: (at) => _noteMenu(context, n, at),
           onTap: () {
@@ -1893,9 +1894,9 @@ class _VaultPanelState extends State<VaultPanel> {
       }
       if (ts.isEmpty) {
         rows.add(
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(16),
-            child: Text('Escribe #etiqueta en una nota', style: TextStyle(color: kFaint)),
+            child: Text(tr('Write #tag in a note', 'Escribe #etiqueta en una nota'), style: TextStyle(color: kFaint)),
           ),
         );
       }
@@ -1910,14 +1911,14 @@ class _VaultPanelState extends State<VaultPanel> {
             padding: const EdgeInsets.fromLTRB(18, 20, 10, 10),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Bóveda',
+                    tr('Vault', 'Bóveda'),
                     style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2),
                   ),
                 ),
-                IconBtn(Ic.graph, tip: 'Grafo', onTap: () => nn.setMode('graph')),
-                IconBtn(Ic.panelLeftClose, tip: 'Ocultar panel', onTap: Nav.instance.toggleSidebar),
+                IconBtn(Ic.graph, tip: tr('Graph', 'Grafo'), onTap: () => nn.setMode('graph')),
+                IconBtn(Ic.panelLeftClose, tip: tr('Hide panel', 'Ocultar panel'), onTap: Nav.instance.toggleSidebar),
               ],
             ),
           ),
@@ -1929,7 +1930,7 @@ class _VaultPanelState extends State<VaultPanel> {
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
             child: SegTabs<String>(
               dense: true,
-              items: const [('folders', 'Carpetas', Ic.folder), ('tags', 'Etiquetas', Ic.hash)],
+              items: [('folders', tr('Folders', 'Carpetas'), Ic.folder), ('tags', tr('Tags', 'Etiquetas'), Ic.hash)],
               value: _tab,
               onChanged: (t) => setState(() => _tab = t),
             ),
@@ -1953,7 +1954,7 @@ class _VaultPanelState extends State<VaultPanel> {
                 const SizedBox(width: Sp.sm),
                 Flexible(
                   child: Text(
-                    '${v.notes.length} notas · ${v.notes.values.fold<int>(0, (a, n) => a + n.links.length)} enlaces',
+                    tr('${v.notes.length} notes · ${v.notes.values.fold<int>(0, (a, n) => a + n.links.length)} links', '${v.notes.length} notas · ${v.notes.values.fold<int>(0, (a, n) => a + n.links.length)} enlaces'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]),
@@ -1977,7 +1978,7 @@ extension on _VaultPanelState {
   }
 
   Future<void> _newFolder(String parent) async {
-    final name = await askText(context, parent.isEmpty ? 'Nueva carpeta' : 'Nueva carpeta en ${parent.split('/').last}', hint: 'Nombre', ok: 'Crear');
+    final name = await askText(context, parent.isEmpty ? tr('New folder', 'Nueva carpeta') : tr('New folder in ${parent.split('/').last}', 'Nueva carpeta en ${parent.split('/').last}'), hint: tr('Name', 'Nombre'), ok: tr('Create', 'Crear'));
     if (name == null || name.trim().isEmpty || !mounted) return;
     final path = parent.isEmpty ? name.trim() : '$parent/${name.trim()}';
     Vault.instance.addNoteFolder(path);
@@ -1986,10 +1987,10 @@ extension on _VaultPanelState {
   }
 
   Future<void> _rootMenu(BuildContext context, Offset at) async {
-    final r = await menuAt(context, at, const [
-      MenuOpt('note', 'Nueva nota', icon: Ic.squarePen),
-      MenuOpt('folder', 'Nueva carpeta', icon: Ic.folder),
-      MenuOpt('import', 'Importar .md', icon: Ic.upload, divider: true),
+    final r = await menuAt(context, at, [
+      MenuOpt('note', tr('New note', 'Nueva nota'), icon: Ic.squarePen),
+      MenuOpt('folder', tr('New folder', 'Nueva carpeta'), icon: Ic.folder),
+      MenuOpt('import', tr('Import .md', 'Importar .md'), icon: Ic.upload, divider: true),
     ]);
     if (!context.mounted) return;
     if (r == 'note') _openNew('');
@@ -1999,11 +2000,11 @@ extension on _VaultPanelState {
 
   Future<void> _folderMenu(BuildContext context, String f, Offset at) async {
     final v = Vault.instance;
-    final r = await menuAt(context, at, const [
-      MenuOpt('note', 'Nueva nota aquí', icon: Ic.squarePen),
-      MenuOpt('folder', 'Nueva subcarpeta', icon: Ic.folder),
-      MenuOpt('rename', 'Renombrar', icon: Ic.pencil, divider: true),
-      MenuOpt('delete', 'Borrar carpeta', icon: Ic.trash2, danger: true),
+    final r = await menuAt(context, at, [
+      MenuOpt('note', tr('New note here', 'Nueva nota aquí'), icon: Ic.squarePen),
+      MenuOpt('folder', tr('New subfolder', 'Nueva subcarpeta'), icon: Ic.folder),
+      MenuOpt('rename', tr('Rename', 'Renombrar'), icon: Ic.pencil, divider: true),
+      MenuOpt('delete', tr('Delete folder', 'Borrar carpeta'), icon: Ic.trash2, danger: true),
     ]);
     if (!context.mounted) return;
     switch (r) {
@@ -2012,24 +2013,24 @@ extension on _VaultPanelState {
       case 'folder':
         await _newFolder(f);
       case 'rename':
-        final name = await askText(context, 'Renombrar carpeta', initial: f.split('/').last, ok: 'Renombrar');
+        final name = await askText(context, tr('Rename folder', 'Renombrar carpeta'), initial: f.split('/').last, ok: tr('Rename', 'Renombrar'));
         if (name == null || name.trim().isEmpty) return;
         final parent = f.contains('/') ? f.substring(0, f.lastIndexOf('/')) : '';
         v.renameNoteFolder(f, parent.isEmpty ? name.trim() : '$parent/${name.trim()}');
       case 'delete':
         final n = v.notes.values.where((x) => x.folder == f || x.folder.startsWith('$f/')).length;
-        if (n == 0 || await confirmSq(context, '¿Borrar la carpeta ${f.split('/').last}?', 'Sus $n notas no se borran: pasan a la carpeta de arriba.')) {
+        if (n == 0 || await confirmSq(context, tr('Delete the folder ${f.split('/').last}?', '¿Borrar la carpeta ${f.split('/').last}?'), tr('Its $n notes aren\'t deleted: they move to the parent folder.', 'Sus $n notas no se borran: pasan a la carpeta de arriba.'))) {
           v.deleteNoteFolder(f);
         }
     }
   }
 
   Future<void> _noteMenu(BuildContext context, Note n, Offset at) async {
-    final r = await menuAt(context, at, const [
-      MenuOpt('open', 'Abrir', icon: Ic.maximize2),
-      MenuOpt('sibling', 'Nueva nota en esta carpeta', icon: Ic.squarePen),
-      MenuOpt('export', 'Exportar .md', icon: Ic.download),
-      MenuOpt('delete', 'Borrar nota', icon: Ic.trash2, danger: true, divider: true),
+    final r = await menuAt(context, at, [
+      MenuOpt('open', tr('Open', 'Abrir'), icon: Ic.maximize2),
+      MenuOpt('sibling', tr('New note in this folder', 'Nueva nota en esta carpeta'), icon: Ic.squarePen),
+      MenuOpt('export', tr('Export .md', 'Exportar .md'), icon: Ic.download),
+      MenuOpt('delete', tr('Delete note', 'Borrar nota'), icon: Ic.trash2, danger: true, divider: true),
     ]);
     if (!context.mounted) return;
     switch (r) {
@@ -2252,8 +2253,8 @@ class _NewNoteBtnState extends State<_NewNoteBtn> {
           children: [
             Icon(Ic.squarePen, size: 16, color: _h ? C.text : C.faint),
             const SizedBox(width: Sp.sm + 2),
-            const Expanded(
-              child: Text('Nueva nota', style: TextStyle(fontWeight: FontWeight.w400, color: C.text, fontSize: Fs.sm)),
+            Expanded(
+              child: Text(tr('New note', 'Nueva nota'), style: TextStyle(fontWeight: FontWeight.w400, color: C.text, fontSize: Fs.sm)),
             ),
           ],
         ),
@@ -2286,7 +2287,7 @@ class _CoverEditState extends State<_CoverEdit> {
             duration: Mo.fast,
             child: Container(
               decoration: BoxDecoration(color: C.s5.withValues(alpha: .9), borderRadius: BorderRadius.circular(R.sm), border: Border.all(color: C.line)),
-              child: Btn('Cambiar portada', icon: Ic.imagePlus, dense: true, ghost: true, onTap: () => pickCover(context, widget.note)),
+              child: Btn(tr('Change cover', 'Cambiar portada'), icon: Ic.imagePlus, dense: true, ghost: true, onTap: () => pickCover(context, widget.note)),
             ),
           ),
         ),
@@ -2296,7 +2297,7 @@ class _CoverEditState extends State<_CoverEdit> {
 }
 
 Future<void> noteToTask(BuildContext context, Note n) async {
-  final title = n.title.isEmpty ? 'Sin título' : n.title;
+  final title = n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title;
   final c = TextEditingController(text: 'Repasar $title ');
   final text = await showSqDialog<String>(
     context,
@@ -2304,16 +2305,16 @@ Future<void> noteToTask(BuildContext context, Note n) async {
     builder: (ctx) => Padding(
       padding: const EdgeInsets.all(Sp.lg),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Crear tarea', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
+        Text(tr('Create task', 'Crear tarea'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
         const SizedBox(height: 4),
-        Text('Queda enlazada a «$title». Puedes poner fecha: «mañana 18:00», «el viernes»…', style: const TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.4)),
+        Text(tr('It stays linked to "$title". You can add a date: "tomorrow 6pm", "friday"…', 'Queda enlazada a «$title». Puedes poner fecha: «mañana 18:00», «el viernes»…'), style: const TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.4)),
         const SizedBox(height: Sp.md),
         Field(controller: c, icon: Ic.squareCheck, autofocus: true, onSubmit: (t) => Navigator.pop(ctx, t)),
         const SizedBox(height: Sp.lg),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          Btn('Cancelar', ghost: true, onTap: () => Navigator.pop(ctx)),
+          Btn(tr('Cancel', 'Cancelar'), ghost: true, onTap: () => Navigator.pop(ctx)),
           const SizedBox(width: Sp.sm),
-          Btn('Crear tarea', primary: true, onTap: () => Navigator.pop(ctx, c.text)),
+          Btn(tr('Create task', 'Crear tarea'), primary: true, onTap: () => Navigator.pop(ctx, c.text)),
         ]),
       ]),
     ),
@@ -2323,8 +2324,8 @@ Future<void> noteToTask(BuildContext context, Note n) async {
   final s = AppState.instance;
   final p = parseQuick(text.trim(), DateTime.now(), listNames: [for (final l in s.activeLists) l.name]);
   final t = s.addParsed(p, context: const Sel.smart(SmartList.inbox));
-  s.update(t, (x) => x.notes = [if (x.notes.isNotEmpty) x.notes, 'Nota: [[$title]]'].join('\n\n'), label: 'Enlazar nota');
-  if (context.mounted) toast(context, p.due == null ? 'Tarea creada en la bandeja' : 'Tarea creada para ${DateFormat("EEEE d", 'es').format(p.due!)}');
+  s.update(t, (x) => x.notes = [if (x.notes.isNotEmpty) x.notes, tr('Note: [[$title]]', 'Nota: [[$title]]')].join('\n\n'), label: tr('Link note', 'Enlazar nota'));
+  if (context.mounted) toast(context, p.due == null ? tr('Task created in the inbox', 'Tarea creada en la bandeja') : tr('Task created for ${DateFormat("EEEE d", 'en').format(p.due!)}', 'Tarea creada para ${DateFormat("EEEE d", 'es').format(p.due!)}'));
 }
 
 void deleteNoteUndo(BuildContext context, Note n) {
@@ -2333,7 +2334,7 @@ void deleteNoteUndo(BuildContext context, Note n) {
   final nav = NoteNav.instance;
   if (nav.open == n.id) nav.openNote(null);
   v.deleteNote(n);
-  _undoToast(context, 'Nota borrada', () {
+  _undoToast(context, tr('Note deleted', 'Nota borrada'), () {
     if (v.notes.containsKey(n.id)) return;
     v.notes[n.id] = n;
     v.setNoteReminder(n, n.remindAt);
@@ -2385,7 +2386,7 @@ void _undoToast(BuildContext context, String text, VoidCallback onUndo) {
                   color: C.amber.withValues(alpha: .14),
                   hoverColor: C.amber.withValues(alpha: .24),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  builder: (_) => const Text('Deshacer', style: TextStyle(color: C.amber, fontSize: Fs.sm, fontWeight: FontWeight.w600)),
+                  builder: (_) => Text(tr('Undo', 'Deshacer'), style: TextStyle(color: C.amber, fontSize: Fs.sm, fontWeight: FontWeight.w600)),
                 ),
               ]),
             ),
@@ -2426,7 +2427,7 @@ Future<void> shareNote(BuildContext context, Note n) async {
     ));
   } catch (_) {
     await Clipboard.setData(ClipboardData(text: text));
-    if (context.mounted) toast(context, 'Copiada al portapapeles');
+    if (context.mounted) toast(context, tr('Copied to clipboard', 'Copiada al portapapeles'));
   }
 }
 
@@ -2435,9 +2436,9 @@ Future<void> exportNoteMd(BuildContext context, Note n) async {
   final text = portableMd(n);
   try {
     final path = await FilePicker.platform.saveFile(fileName: _fileName(n), bytes: utf8.encode(text));
-    if (path != null && context.mounted) toast(context, 'Nota exportada');
+    if (path != null && context.mounted) toast(context, tr('Note exported', 'Nota exportada'));
   } catch (_) {
-    if (context.mounted) toast(context, 'No se pudo exportar');
+    if (context.mounted) toast(context, tr('Couldn\'t export', 'No se pudo exportar'));
   }
 }
 
@@ -2465,22 +2466,22 @@ Future<void> importNotesMd(BuildContext context, {String folder = ''}) async {
   }
   if (last == null) return;
   NoteNav.instance.openNote(last.id);
-  if (context.mounted) toast(context, count == 1 ? 'Nota importada' : '$count notas importadas');
+  if (context.mounted) toast(context, count == 1 ? tr('Note imported', 'Nota importada') : tr('$count notes imported', '$count notas importadas'));
 }
 
-const noteBlocks = <(String, String, String)>[
-  ('code', 'Bloque de código', '```python\n‸\n```'),
-  ('diagram', 'Diagrama de flujo', '```mermaid\ngraph TD\n  A[Empezar] --> B{¿Funciona?}\n  B -->|Sí| C[Seguir]\n  B -->|No| D[Revisar]\n  D --> B\n```‸'),
-  ('math', 'Fórmula en bloque (LaTeX)', '\$\$\n‸\n\$\$'),
-  ('imath', 'Fórmula en línea (LaTeX)', '\$‸\$'),
-  ('callout', 'Aviso', '> [!TIP] ‸\n> '),
-  ('table', 'Tabla', '| Columna | Columna |\n| --- | --- |\n| ‸ |  |\n|  |  |'),
-  ('todo', 'Lista de tareas', '- [ ] ‸\n- [ ] '),
-  ('rule', 'Separador', '---\n‸'),
-  ('class', 'Plantilla: apuntes de clase', '## Tema: ‸\n\n**Fecha:** \n\n### Ideas clave\n- \n\n### Dudas para preguntar\n- [ ] \n\n> [!SUMMARY] Resumen en 3 líneas\n> '),
-  ('meeting', 'Plantilla: reunión', '## Reunión: ‸\n\n**Con:** \n\n### Temas\n- \n\n### Acuerdos\n- \n\n### Tareas\n- [ ] '),
-  ('lesson', 'Plantilla: preparar una clase', '## Clase: ‸\n\n**Grupo:** \n**Objetivo:** \n\n### Plan\n1. \n\n### Material\n- \n\n### Después de clase\n- [ ] Corregir \n- [ ] Apuntar quién faltó'),
-  ('journal', 'Plantilla: diario', '## Hoy ‸\n\n**Cómo estoy:** \n\n### Lo mejor del día\n- \n\n### Mañana quiero\n- [ ] '),
+final noteBlocks = <(String, String, String)>[
+  ('code', tr('Code block', 'Bloque de código'), '```python\n‸\n```'),
+  ('diagram', tr('Flowchart', 'Diagrama de flujo'), tr('```mermaid\ngraph TD\n  A[Start] --> B{Does it work?}\n  B -->|Yes| C[Continue]\n  B -->|No| D[Review]\n  D --> B\n```‸', '```mermaid\ngraph TD\n  A[Empezar] --> B{¿Funciona?}\n  B -->|Sí| C[Seguir]\n  B -->|No| D[Revisar]\n  D --> B\n```‸')),
+  ('math', tr('Block formula (LaTeX)', 'Fórmula en bloque (LaTeX)'), '\$\$\n‸\n\$\$'),
+  ('imath', tr('Inline formula (LaTeX)', 'Fórmula en línea (LaTeX)'), '\$‸\$'),
+  ('callout', tr('Callout', 'Aviso'), '> [!TIP] ‸\n> '),
+  ('table', tr('Table', 'Tabla'), tr('| Column | Column |\n| --- | --- |\n| ‸ |  |\n|  |  |', '| Columna | Columna |\n| --- | --- |\n| ‸ |  |\n|  |  |')),
+  ('todo', tr('Task list', 'Lista de tareas'), '- [ ] ‸\n- [ ] '),
+  ('rule', tr('Divider', 'Separador'), '---\n‸'),
+  ('class', tr('Template: class notes', 'Plantilla: apuntes de clase'), tr('## Topic: ‸\n\n**Date:** \n\n### Key ideas\n- \n\n### Questions to ask\n- [ ] \n\n> [!SUMMARY] Summary in 3 lines\n> ', '## Tema: ‸\n\n**Fecha:** \n\n### Ideas clave\n- \n\n### Dudas para preguntar\n- [ ] \n\n> [!SUMMARY] Resumen en 3 líneas\n> ')),
+  ('meeting', tr('Template: meeting', 'Plantilla: reunión'), tr('## Meeting: ‸\n\n**With:** \n\n### Topics\n- \n\n### Decisions\n- \n\n### Tasks\n- [ ] ', '## Reunión: ‸\n\n**Con:** \n\n### Temas\n- \n\n### Acuerdos\n- \n\n### Tareas\n- [ ] ')),
+  ('lesson', tr('Template: plan a class', 'Plantilla: preparar una clase'), tr('## Class: ‸\n\n**Group:** \n**Goal:** \n\n### Plan\n1. \n\n### Materials\n- \n\n### After class\n- [ ] Grade \n- [ ] Note who was absent', '## Clase: ‸\n\n**Grupo:** \n**Objetivo:** \n\n### Plan\n1. \n\n### Material\n- \n\n### Después de clase\n- [ ] Corregir \n- [ ] Apuntar quién faltó')),
+  ('journal', tr('Template: journal', 'Plantilla: diario'), tr('## Today ‸\n\n**How I feel:** \n\n### Best part of the day\n- \n\n### Tomorrow I want to\n- [ ] ', '## Hoy ‸\n\n**Cómo estoy:** \n\n### Lo mejor del día\n- \n\n### Mañana quiero\n- [ ] ')),
 ];
 
 Future<String?> recordVoiceBlock(BuildContext context) async {
@@ -2493,13 +2494,13 @@ Future<void> insertBlockMenu(BuildContext context) async {
   final box = context.findRenderObject() as RenderBox?;
   final at = box == null ? (TapOrigin.last ?? Offset.zero) : box.localToGlobal(Offset(0, box.size.height + 4));
   final media = await menuAt<String>(context, at, [
-    const MenuOpt('voice', 'Nota de voz', icon: SolarIconsOutline.microphone),
-    const MenuOpt('image', 'Imagen', icon: Ic.imagePlus),
-    const MenuOpt('file', 'Enlazar un archivo o PDF', icon: Ic.pdf),
-    const MenuOpt('embed', 'Incrustar otra nota', icon: Ic.notebook),
-    const MenuOpt('icon', 'Icono', icon: Ic.sparkle),
-    const MenuOpt('blocks', 'Bloques y plantillas…', icon: Ic.squaresFour, divider: true),
-  ], title: 'Insertar');
+    MenuOpt('voice', tr('Voice note', 'Nota de voz'), icon: SolarIconsOutline.microphone),
+    MenuOpt('image', tr('Image', 'Imagen'), icon: Ic.imagePlus),
+    MenuOpt('file', tr('Link a file or PDF', 'Enlazar un archivo o PDF'), icon: Ic.pdf),
+    MenuOpt('embed', tr('Embed another note', 'Incrustar otra nota'), icon: Ic.notebook),
+    MenuOpt('icon', tr('Icon', 'Icono'), icon: Ic.sparkle),
+    MenuOpt('blocks', tr('Blocks and templates…', 'Bloques y plantillas…'), icon: Ic.squaresFour, divider: true),
+  ], title: tr('Insert', 'Insertar'));
   if (media == null || !context.mounted) return;
   final nn0 = NoteNav.instance;
   void put(String? t) {

@@ -15,6 +15,7 @@ import '../../app/icons.dart';
 import '../common.dart' show toast;
 import '../kit.dart';
 import 'md_extras.dart';
+import '../../app/lang.dart';
 
 final _callout = RegExp(r'^> ?\[!(\w+)\][+-]? ?(.*)$');
 final _mathFence = RegExp(r'^\s*\$\$\s*$');
@@ -129,17 +130,17 @@ class RichBlockBuilder extends MarkdownElementBuilder {
 
 final _hl = Highlight()..registerLanguages(builtinAllLanguages);
 
-const _langNames = {
+final _langNames = {
   'py': 'Python', 'python': 'Python', 'js': 'JavaScript', 'javascript': 'JavaScript', 'ts': 'TypeScript', 'typescript': 'TypeScript',
   'dart': 'Dart', 'java': 'Java', 'kotlin': 'Kotlin', 'kt': 'Kotlin', 'swift': 'Swift', 'c': 'C', 'cpp': 'C++', 'c++': 'C++', 'cs': 'C#',
   'csharp': 'C#', 'go': 'Go', 'rust': 'Rust', 'rs': 'Rust', 'php': 'PHP', 'ruby': 'Ruby', 'rb': 'Ruby', 'sql': 'SQL', 'html': 'HTML',
   'xml': 'XML', 'css': 'CSS', 'scss': 'SCSS', 'json': 'JSON', 'yaml': 'YAML', 'yml': 'YAML', 'bash': 'Bash', 'sh': 'Shell', 'shell': 'Shell',
   'powershell': 'PowerShell', 'ps1': 'PowerShell', 'r': 'R', 'matlab': 'MATLAB', 'lua': 'Lua', 'md': 'Markdown', 'markdown': 'Markdown',
   'dockerfile': 'Dockerfile', 'haskell': 'Haskell', 'scala': 'Scala', 'perl': 'Perl', 'jsx': 'JSX', 'tsx': 'TSX', 'vb': 'Visual Basic',
-  'pseudo': 'Pseudocódigo', 'text': 'Texto', 'txt': 'Texto',
+  'pseudo': tr('Pseudocode', 'Pseudocódigo'), 'text': tr('Text', 'Texto'), 'txt': tr('Text', 'Texto'),
 };
 
-String langName(String l) => _langNames[l] ?? (l.isEmpty ? 'Código' : l[0].toUpperCase() + l.substring(1));
+String langName(String l) => _langNames[l] ?? (l.isEmpty ? tr('Code', 'Código') : l[0].toUpperCase() + l.substring(1));
 
 const _mono = TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, height: 1.55, color: Color(0xFFE6EDF3));
 
@@ -179,14 +180,14 @@ class CodeBlock extends StatelessWidget {
             Hover(
               onTap: () {
                 Clipboard.setData(ClipboardData(text: code));
-                toast(context, 'Código copiado');
+                toast(context, tr('Code copied', 'Código copiado'));
               },
               r: R.sm,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Ic.copy, size: 13, color: h ? C.text : C.faint),
                 const SizedBox(width: 5),
-                Text('Copiar', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: h ? C.text : C.faint)),
+                Text(tr('Copy', 'Copiar'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: h ? C.text : C.faint)),
               ]),
             ),
           ]),
@@ -229,17 +230,17 @@ class Callout extends StatelessWidget {
   final MarkdownStyleSheet? styleSheet;
 
   static (IconData, Color, String) look(String k) => switch (k) {
-        'tip' || 'hint' || 'consejo' || 'truco' => (Ic.sparkle, C.green, 'Consejo'),
-        'important' || 'importante' => (Ic.star, C.violet, 'Importante'),
-        'warning' || 'caution' || 'attention' || 'cuidado' || 'aviso' => (SolarIconsOutline.dangerTriangle, C.amber, 'Cuidado'),
-        'danger' || 'error' || 'bug' || 'peligro' => (SolarIconsOutline.dangerTriangle, C.red, 'Peligro'),
-        'example' || 'ejemplo' => (Ic.listChecks, C.violet, 'Ejemplo'),
-        'question' || 'faq' || 'help' || 'pregunta' => (SolarIconsOutline.questionCircle, C.amber, 'Pregunta'),
-        'success' || 'done' || 'check' || 'hecho' => (Ic.check, C.green, 'Hecho'),
-        'quote' || 'cite' || 'cita' => (SolarIconsOutline.chatSquare, C.muted, 'Cita'),
-        'abstract' || 'summary' || 'tldr' || 'resumen' => (Ic.alignLeft, C.teal, 'Resumen'),
-        'todo' || 'tarea' => (Ic.listChecks, C.blue, 'Por hacer'),
-        _ => (Ic.info, C.blue, 'Nota'),
+        'tip' || 'hint' || 'consejo' || 'truco' => (Ic.sparkle, C.green, tr('Tip', 'Consejo')),
+        'important' || 'importante' => (Ic.star, C.violet, tr('Important', 'Importante')),
+        'warning' || 'caution' || 'attention' || 'cuidado' || 'aviso' => (SolarIconsOutline.dangerTriangle, C.amber, tr('Warning', 'Cuidado')),
+        'danger' || 'error' || 'bug' || 'peligro' => (SolarIconsOutline.dangerTriangle, C.red, tr('Danger', 'Peligro')),
+        'example' || 'ejemplo' => (Ic.listChecks, C.violet, tr('Example', 'Ejemplo')),
+        'question' || 'faq' || 'help' || 'pregunta' => (SolarIconsOutline.questionCircle, C.amber, tr('Question', 'Pregunta')),
+        'success' || 'done' || 'check' || 'hecho' => (Ic.check, C.green, tr('Done', 'Hecho')),
+        'quote' || 'cite' || 'cita' => (SolarIconsOutline.chatSquare, C.muted, tr('Quote', 'Cita')),
+        'abstract' || 'summary' || 'tldr' || 'resumen' => (Ic.alignLeft, C.teal, tr('Overview', 'Resumen')),
+        'todo' || 'tarea' => (Ic.listChecks, C.blue, tr('To do', 'Por hacer')),
+        _ => (Ic.info, C.blue, tr('Note', 'Nota')),
       };
 
   @override
@@ -382,9 +383,9 @@ class FlowDiagram extends StatelessWidget {
     if (p == null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         CodeBlock(code: source, lang: 'mermaid'),
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(left: 4, bottom: Sp.sm),
-          child: Text('De Mermaid, Tiqotiqo dibuja los diagramas de flujo (graph / flowchart). Los demás tipos se ven como código.',
+          child: Text(tr('From Mermaid, Tiqotiqo draws flowcharts (graph / flowchart). Other types show as code.', 'De Mermaid, Tiqotiqo dibuja los diagramas de flujo (graph / flowchart). Los demás tipos se ven como código.'),
               style: TextStyle(fontSize: Fs.xs, color: C.faint)),
         ),
       ]);
