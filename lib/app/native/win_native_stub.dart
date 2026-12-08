@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'dart:ui';
+import '../lang.dart';
 
 bool get isWindowsDesktop => false;
 
@@ -31,4 +32,4 @@ void flashWindow() {}
 
 Future<bool> openExternal(String target) async => false;
 
-Future<String?> connectClaudeDesktop(int port) async => 'Solo en la app de escritorio.';
+Future<String?> connectClaudeDesktop(int port) async => tr('Only in the desktop app.', 'Solo en la app de escritorio.');

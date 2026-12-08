@@ -13,7 +13,6 @@ import 'ui/settings/settings_view.dart';
 import 'ui/habits/habits_view.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -49,6 +48,7 @@ import 'ui/home/home_view.dart' show HomeView;
 import 'ui/stats/stats_view.dart' show StatsView;
 import 'ui/focus/focus_view.dart';
 import 'ui/mascot.dart';
+import 'app/lang.dart';
 
 Future<void> main([List<String> args = const []]) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -65,10 +65,9 @@ Future<void> main([List<String> args = const []]) async {
       systemNavigationBarDividerColor: Colors.transparent,
     ));
   }
-  await initializeDateFormatting('es');
-  Intl.defaultLocale = 'es';
   final dataArg = kDebugMode ? args.where((a) => a.startsWith('--data=')).firstOrNull : null;
   final state = await AppState.load(path: dataArg?.substring(7));
+  await Lang.apply(state.setting<String>('lang', ''));
   if (dataArg != null) logErrorsTo('${dataArg.substring(7)}/errors.log');
   const demoBuild = bool.fromEnvironment('TIQO_DEMO');
   if ((kDebugMode && args.contains('--demo')) || demoBuild) {
@@ -359,7 +358,7 @@ class TiqoApp extends StatelessWidget {
       },
       themeAnimationCurve: Curves.easeOutCubic,
       themeAnimationDuration: const Duration(milliseconds: 350),
-      locale: const Locale('es'),
+      locale: Locale(Lang.code),
       supportedLocales: const [Locale('es'), Locale('en')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,

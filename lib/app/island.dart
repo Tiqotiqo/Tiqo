@@ -11,6 +11,7 @@ import '../ui/focus/focus_view.dart';
 import 'icons.dart';
 import 'nav.dart';
 import 'theme.dart';
+import 'lang.dart';
 
 class IslandBus extends ChangeNotifier {
   IslandBus._();
@@ -126,7 +127,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
               margin: const EdgeInsets.only(right: 6),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(color: Colors.white.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)),
-              child: const Text('Deshacer', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w400, fontSize: Fs.xs)),
+              child: Text(tr('Undo', 'Deshacer'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w400, fontSize: Fs.xs)),
             ),
           )
         else
@@ -143,7 +144,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
             Text(fmtTime(now), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 22, fontWeight: FontWeight.w600)),
             const SizedBox(width: 10),
             Expanded(child: Text(fmtShortDay(now, now), style: TextStyle(color: Colors.white.withValues(alpha: .5), fontWeight: FontWeight.w400))),
-            _IBtn(Ic.plus, () => Nav.instance.quickAddFocus.requestFocus(), 'Nueva tarea'),
+            _IBtn(Ic.plus, () => Nav.instance.quickAddFocus.requestFocus(), tr('New task', 'Nueva tarea')),
           ]),
           const SizedBox(height: 10),
           if (focusOn)
@@ -159,15 +160,15 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
                 ),
               ),
               const SizedBox(width: 8),
-              _IBtn(f.running ? IcF.pause : IcF.play, () => f.running ? f.pause() : f.start(), f.running ? 'Pausa' : 'Seguir'),
-              _IBtn(Ic.skipForward, f.skip, 'Saltar'),
+              _IBtn(f.running ? IcF.pause : IcF.play, () => f.running ? f.pause() : f.start(), f.running ? tr('Pause', 'Pausa') : tr('Resume', 'Seguir')),
+              _IBtn(Ic.skipForward, f.skip, tr('Skip', 'Saltar')),
             ]),
           if (focusOn) const SizedBox(height: 10),
           Row(children: [
             Icon(next == null ? IcF.circleCheck : Ic.circleDashed, size: 16, color: next == null ? C.green : Colors.white54),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(next == null ? 'Nada pendiente hoy' : next.title,
+              child: Text(next == null ? tr('Nothing pending today', 'Nada pendiente hoy') : next.title,
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w400, fontSize: Fs.md)),
             ),
             if (next != null && next.hasTime)
@@ -176,12 +177,12 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
               _IBtn(Ic.check, () {
                 haptic(true);
                 AppState.instance.complete(next);
-              }, 'Completar'),
+              }, tr('Complete', 'Completar')),
             if (!focusOn)
               _IBtn(IcF.play, () {
                 if (next != null) f.setTask(next.id);
                 f.start();
-              }, 'Empezar Focus'),
+              }, tr('Start Focus', 'Empezar Focus')),
           ]),
         ]),
       );
@@ -216,7 +217,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
         const SizedBox(width: 8),
         if (soon)
           Expanded(
-            child: Text(due <= 0 ? 'Ahora · ${next!.title}' : 'En $due min · ${next!.title}',
+            child: Text(due <= 0 ? tr('Now · ${next!.title}', 'Ahora · ${next.title}') : tr('In $due min · ${next!.title}', 'En $due min · ${next.title}'),
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w400, fontSize: Fs.xs)),
           )
         else ...[

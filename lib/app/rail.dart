@@ -20,6 +20,7 @@ import '../ui/kit.dart';
 import '../ui/notes/notes_view.dart';
 import '../ui/glyph.dart';
 import '../ui/mascot.dart';
+import 'lang.dart';
 
 const panelColor = kPanel;
 const panelItem = C.s6;
@@ -34,31 +35,31 @@ class _RailItem {
   final Sel? sel;
 }
 
-const _groups = [
+final _groups = [
   [
-    _RailItem(Dest.home, Ic.house, IcF.house, 'Inicio', motion: IconMotion.lift),
-    _RailItem(Dest.today, Ic.sun, IcF.sun, 'Hoy', motion: IconMotion.spin),
-    _RailItem(Dest.upcoming, Ic.calendarRange, IcF.calendarRange, 'Próximos', motion: IconMotion.lift),
-    _RailItem(Dest.calendar, Ic.calendar, IcF.calendar, 'Calendario', motion: IconMotion.swing),
-    _RailItem(Dest.tasks, Ic.squareCheckBig, IcF.squareCheckBig, 'Tareas', sel: Sel.smart(SmartList.all)),
+    _RailItem(Dest.home, Ic.house, IcF.house, tr('Home', 'Inicio'), motion: IconMotion.lift),
+    _RailItem(Dest.today, Ic.sun, IcF.sun, tr('Today', 'Hoy'), motion: IconMotion.spin),
+    _RailItem(Dest.upcoming, Ic.calendarRange, IcF.calendarRange, tr('Upcoming', 'Próximos'), motion: IconMotion.lift),
+    _RailItem(Dest.calendar, Ic.calendar, IcF.calendar, tr('Calendar', 'Calendario'), motion: IconMotion.swing),
+    _RailItem(Dest.tasks, Ic.squareCheckBig, IcF.squareCheckBig, tr('Tasks', 'Tareas'), sel: Sel.smart(SmartList.all)),
   ],
   [
-    _RailItem(Dest.notes, Ic.notebook, IcF.notebook, 'Bóveda', motion: IconMotion.tilt),
-    _RailItem(Dest.canvas, Ic.pencilLine, IcF.pencilLine, 'Lienzo', motion: IconMotion.tilt),
+    _RailItem(Dest.notes, Ic.notebook, IcF.notebook, tr('Vault', 'Bóveda'), motion: IconMotion.tilt),
+    _RailItem(Dest.canvas, Ic.pencilLine, IcF.pencilLine, tr('Sketch', 'Lienzo'), motion: IconMotion.tilt),
     _RailItem(Dest.board, Ic.board, IcF.board, 'Canvas', motion: IconMotion.pop),
-    _RailItem(Dest.study, Ic.student, IcF.student, 'Estudios', motion: IconMotion.lift),
-    _RailItem(Dest.files, Ic.file, IcF.file, 'Archivos', motion: IconMotion.lift),
+    _RailItem(Dest.study, Ic.student, IcF.student, tr('Studies', 'Estudios'), motion: IconMotion.lift),
+    _RailItem(Dest.files, Ic.file, IcF.file, tr('Files', 'Archivos'), motion: IconMotion.lift),
   ],
   [
-    _RailItem(Dest.habits, Ic.flame, IcF.flame, 'Hábitos', motion: IconMotion.rise),
+    _RailItem(Dest.habits, Ic.flame, IcF.flame, tr('Habits', 'Hábitos'), motion: IconMotion.rise),
     _RailItem(Dest.focus, Ic.timer, IcF.timer, 'Focus', motion: IconMotion.swing),
-    _RailItem(Dest.matrix, Ic.squaresFour, IcF.squaresFour, 'Matriz'),
-    _RailItem(Dest.countdowns, Ic.hourglass, IcF.hourglass, 'Cuentas atrás', motion: IconMotion.spin),
+    _RailItem(Dest.matrix, Ic.squaresFour, IcF.squaresFour, tr('Matrix', 'Matriz')),
+    _RailItem(Dest.countdowns, Ic.hourglass, IcF.hourglass, tr('Countdowns', 'Cuentas atrás'), motion: IconMotion.spin),
   ],
 ];
 
-const _bottom = [
-  _RailItem(Dest.stats, Ic.chartColumn, IcF.chartColumn, 'Estadísticas', motion: IconMotion.rise),
+final _bottom = [
+  _RailItem(Dest.stats, Ic.chartColumn, IcF.chartColumn, tr('Stats', 'Estadísticas'), motion: IconMotion.rise),
 ];
 
 class Rail extends StatelessWidget {
@@ -112,7 +113,7 @@ class Rail extends StatelessWidget {
     final bottom = [
       for (final it in _bottom) if (destOn(it.dest)) btn(it),
       sep(),
-      _RailButton(icon: Ic.settings, iconOn: IcF.settings, label: 'Ajustes', motion: IconMotion.spin, on: nav.dest == Dest.settings || nav.dest == Dest.personalize, onTap: () => nav.go(Dest.settings)),
+      _RailButton(icon: Ic.settings, iconOn: IcF.settings, label: tr('Settings', 'Ajustes'), motion: IconMotion.spin, on: nav.dest == Dest.settings || nav.dest == Dest.personalize, onTap: () => nav.go(Dest.settings)),
       const SizedBox(height: Sp.md),
     ];
     const noBars = ScrollBehavior();
@@ -124,7 +125,7 @@ class Rail extends StatelessWidget {
           const DragZone(child: SizedBox(height: 10, width: double.infinity)),
           const SizedBox(height: 48, child: Center(child: MascotBadge(size: 46))),
           const SizedBox(height: 4),
-          _RailButton(icon: Ic.search, label: 'Buscar  Ctrl K', on: false, motion: IconMotion.tilt, onTap: () => showCommandPalette(context)),
+          _RailButton(icon: Ic.search, label: tr('Search  Ctrl K', 'Buscar  Ctrl K'), on: false, motion: IconMotion.tilt, onTap: () => showCommandPalette(context)),
           sep(),
         ];
         final fixedH = 62.0 + 42 + Sp.md * 2 + 42.0 * (bottom.length - 2) + Sp.md;
@@ -259,10 +260,10 @@ class _ListsPanelState extends State<ListsPanel> {
       width: 400,
       scroll: true,
       builder: (ctx) => SqAlert(
-        title: 'Renombrar carpeta',
-        extra: [Btn('Quitar carpeta', icon: Ic.folder, ghost: true, dense: true, onTap: () => Navigator.pop(ctx, ''))],
-        actions: dialogActions(ctx, ok: 'Guardar', onOk: () => Navigator.pop(ctx, c.text)),
-        child: Field(controller: c, autofocus: true, hint: 'Usa / para anidar', onSubmit: (v) => Navigator.pop(ctx, v)),
+        title: tr('Rename folder', 'Renombrar carpeta'),
+        extra: [Btn(tr('Remove folder', 'Quitar carpeta'), icon: Ic.folder, ghost: true, dense: true, onTap: () => Navigator.pop(ctx, ''))],
+        actions: dialogActions(ctx, ok: tr('Save', 'Guardar'), onOk: () => Navigator.pop(ctx, c.text)),
+        child: Field(controller: c, autofocus: true, hint: tr('Use / to nest', 'Usa / para anidar'), onSubmit: (v) => Navigator.pop(ctx, v)),
       ),
     );
     Future.delayed(Mo.slow + const Duration(milliseconds: 200), c.dispose);
@@ -294,7 +295,7 @@ class _ListsPanelState extends State<ListsPanel> {
       s.update(t, (t) {
         t.listId = listId;
         t.sectionId = null;
-      }, label: 'Mover a lista');
+      }, label: tr('Move to list', 'Mover a lista'));
     }
 
     Widget row({
@@ -356,10 +357,10 @@ class _ListsPanelState extends State<ListsPanel> {
       );
     }
 
-    const hints = {
-      'lists': 'Carpetas para guardar tareas por tema (Trabajo, Casa…). Arrastra una tarea encima para moverla.',
-      'filters': 'Búsquedas guardadas: por ejemplo «prioridad alta de Trabajo que vence esta semana».',
-      'views': 'Filtros ya hechos: mañana, los próximos 7 días, todo, notas, papelera…',
+    final hints = {
+      'lists': tr('Folders to keep tasks by topic (Work, Home…). Drag a task onto one to move it.', 'Carpetas para guardar tareas por tema (Trabajo, Casa…). Arrastra una tarea encima para moverla.'),
+      'filters': tr('Saved searches, for example "high priority in Work due this week".', 'Búsquedas guardadas: por ejemplo «prioridad alta de Trabajo que vence esta semana».'),
+      'views': tr('Ready-made filters: tomorrow, next 7 days, all, notes, trash…', 'Filtros ya hechos: mañana, los próximos 7 días, todo, notas, papelera…'),
     };
     Widget sectionHead(String title, String key, {VoidCallback? onAdd}) => Padding(
           padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.lg + 2, Sp.xs + 2, Sp.xs),
@@ -384,7 +385,7 @@ class _ListsPanelState extends State<ListsPanel> {
               ),
             ),
             const Spacer(),
-            if (onAdd != null) IconBtn(Ic.plus, size: touch ? 40 : 24, iconSize: 13, tip: 'Nueva', onTap: onAdd),
+            if (onAdd != null) IconBtn(Ic.plus, size: touch ? 40 : 24, iconSize: 13, tip: tr('New', 'Nueva'), onTap: onAdd),
           ]),
         );
 
@@ -408,13 +409,13 @@ class _ListsPanelState extends State<ListsPanel> {
     if (_tab == 'lists') {
       rows.add(row(
         lead: const Icon(Ic.inbox, size: 15, color: kMuted),
-        label: 'Bandeja de entrada',
+        label: tr('Inbox', 'Bandeja de entrada'),
         count: cn.inbox,
         on: nav.dest == Dest.tasks && nav.sel == const Sel.smart(SmartList.inbox),
         onTap: () => nav.select(const Sel.smart(SmartList.inbox)),
         onDrop: (id) => dropTo(null, id),
       ));
-      rows.add(section('Listas', 'lists', onAdd: () => newListDialog(context)));
+      rows.add(section(tr('Lists', 'Listas'), 'lists', onAdd: () => newListDialog(context)));
       final tree = <(int, Widget Function(Set<int>, bool))>[];
       Widget listRow(TaskList l, int depth, [Set<int> pass = const {}, bool last = true]) => row(
             depth: depth,
@@ -483,7 +484,7 @@ class _ListsPanelState extends State<ListsPanel> {
           rows.add(tree[i].$2({for (var l = 1; l < d; l++) if (continues(l)) l}, !continues(d)));
         }
       }
-      rows.add(section('Filtros', 'filters', onAdd: () => filterDialog(context)));
+      rows.add(section(tr('Filters', 'Filtros'), 'filters', onAdd: () => filterDialog(context)));
       if (!_closed.contains('filters')) {
         for (final f in s.filterList) {
           rows.add(row(
@@ -500,12 +501,12 @@ class _ListsPanelState extends State<ListsPanel> {
             padding: const EdgeInsets.fromLTRB(14, 2, 8, 4),
             child: GestureDetector(
               onTap: () => filterDialog(context),
-              child: const Text('Crea vistas con tus condiciones', style: TextStyle(color: kFaint, fontSize: Fs.xs)),
+              child: Text(tr('Create views with your own rules', 'Crea vistas con tus condiciones'), style: TextStyle(color: kFaint, fontSize: Fs.xs)),
             ),
           ));
         }
       }
-      rows.add(section('Vistas', 'views'));
+      rows.add(section(tr('Views', 'Vistas'), 'views'));
       if (!_closed.contains('views')) {
         for (final sm in [SmartList.tomorrow, SmartList.week, SmartList.all, SmartList.notes, SmartList.wontDo, SmartList.trash].where((x) => !s.hiddenSmart.contains(x.name))) {
           rows.add(row(
@@ -518,7 +519,7 @@ class _ListsPanelState extends State<ListsPanel> {
       }
       final archived = s.archivedLists;
       if (archived.isNotEmpty) {
-        rows.add(section('Archivadas', 'archived'));
+        rows.add(section(tr('Archived', 'Archivadas'), 'archived'));
         if (!_closed.contains('archived')) {
           for (final l in archived) {
             rows.add(listRow(l, 0));
@@ -527,9 +528,9 @@ class _ListsPanelState extends State<ListsPanel> {
       }
     } else {
       if (tags.isEmpty) {
-        rows.add(const Padding(
+        rows.add(Padding(
           padding: EdgeInsets.fromLTRB(16, 14, 16, 0),
-          child: Text('Escribe #etiqueta al crear una tarea', style: TextStyle(color: kFaint, fontSize: Fs.sm)),
+          child: Text(tr('Type #tag when creating a task', 'Escribe #etiqueta al crear una tarea'), style: TextStyle(color: kFaint, fontSize: Fs.sm)),
         ));
       }
       for (final tag in tags) {
@@ -550,17 +551,17 @@ class _ListsPanelState extends State<ListsPanel> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.sm, Sp.sm),
             child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              const Expanded(
+              Expanded(
                 child: SizedBox(
                   height: 28,
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Text('Tareas',
+                    child: Text(tr('Tasks', 'Tareas'),
                         style: TextStyle(fontSize: Fs.lg + 1, fontWeight: FontWeight.w700, color: C.text, height: 1.3, letterSpacing: -.4, leadingDistribution: TextLeadingDistribution.even)),
                   ),
                 ),
               ),
-              IconBtn(Ic.plus, size: 28, iconSize: 15, tip: 'Nueva lista', onTap: () => newListDialog(context)),
+              IconBtn(Ic.plus, size: 28, iconSize: 15, tip: tr('New list', 'Nueva lista'), onTap: () => newListDialog(context)),
             ]),
           ),
         ),
@@ -573,7 +574,7 @@ class _ListsPanelState extends State<ListsPanel> {
           padding: const EdgeInsets.symmetric(horizontal: Sp.md - 2),
           child: _PanelRow(
             lead: const Icon(Ic.plus, size: 15, color: kText),
-            label: 'Nueva tarea',
+            label: tr('New task', 'Nueva tarea'),
             on: false,
             onTap: () {
               widget.onPicked?.call();
@@ -598,7 +599,7 @@ class _ListsPanelState extends State<ListsPanel> {
           padding: const EdgeInsets.symmetric(horizontal: Sp.md - 2),
           child: _PanelRow(
             lead: const Icon(Ic.circleCheck, size: 15, color: kMuted),
-            label: 'Hechas',
+            label: tr('Done', 'Hechas'),
             on: nav.dest == Dest.tasks && nav.sel == const Sel.smart(SmartList.completed),
             onTap: () => pick(() => nav.select(const Sel.smart(SmartList.completed))),
             hint: doneToday > 0 ? '$doneToday hoy' : null,
@@ -634,10 +635,10 @@ class _PanelSearchState extends State<_PanelSearch> {
               color: _h ? C.hover : Colors.transparent,
               borderRadius: BorderRadius.circular(9),
             ),
-            child: const Row(children: [
+            child: Row(children: [
               Icon(Ic.search, size: 15, color: kMuted),
               SizedBox(width: 10),
-              Expanded(child: Text('Buscar', style: TextStyle(color: kMuted, fontSize: Fs.sm, fontWeight: FontWeight.w400))),
+              Expanded(child: Text(tr('Search', 'Buscar'), style: TextStyle(color: kMuted, fontSize: Fs.sm, fontWeight: FontWeight.w400))),
               Text('Ctrl K', style: TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()])),
             ]),
           ),
@@ -652,7 +653,7 @@ class _PanelSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const items = [('lists', 'Listas'), ('tags', 'Etiquetas')];
+    final items = [('lists', tr('Lists', 'Listas')), ('tags', tr('Tags', 'Etiquetas'))];
     return Container(
       height: 34,
       padding: const EdgeInsets.all(3),
@@ -900,7 +901,7 @@ class _StatusLine extends StatelessWidget {
             ),
           )
         else
-          Flexible(child: Text('Listo para concentrarte', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint))),
+          Flexible(child: Text(tr('Ready to focus', 'Listo para concentrarte'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint))),
       ]),
     );
   }

@@ -6,6 +6,7 @@ import '../../app/native/win_native.dart' show openExternal;
 import '../../logic/updates.dart';
 import '../../mobile/m_kit.dart';
 import '../kit.dart';
+import '../../app/lang.dart';
 
 class AboutHero extends StatefulWidget {
   const AboutHero({super.key});
@@ -53,7 +54,7 @@ class _AboutHeroState extends State<AboutHero> {
         ),
       ]),
       const SizedBox(height: Sp.md),
-      const Text('Tareas, calendario, hábitos, Focus, notas y estudios en un solo sitio. Sin cuentas, sin anuncios y sin rastreo.',
+      Text(tr('Tasks, calendar, habits, Focus, notes and studies in one place. No accounts, no ads and no tracking.', 'Tareas, calendario, hábitos, Focus, notas y estudios en un solo sitio. Sin cuentas, sin anuncios y sin rastreo.'),
           style: TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.45)),
       const SizedBox(height: Sp.lg),
       _UpdateButton(busy: _busy, onTap: _check),
@@ -93,15 +94,15 @@ class _UpdateButton extends StatelessWidget {
               key: ValueKey(busy),
               mainAxisAlignment: MainAxisAlignment.center,
               children: busy
-                  ? const [
+                  ? [
                       SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: C.text2)),
                       SizedBox(width: 10),
-                      Text('Buscando…', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2)),
+                      Text(tr('Checking…', 'Buscando…'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2)),
                     ]
-                  : const [
+                  : [
                       Icon(Ic.refreshCw, size: 16, color: C.onPrimary),
                       SizedBox(width: 8),
-                      Text('Buscar actualizaciones', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.onPrimary)),
+                      Text(tr('Check for updates', 'Buscar actualizaciones'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.onPrimary)),
                     ],
             ),
           ),
@@ -112,10 +113,10 @@ class _UpdateButton extends StatelessWidget {
 Future<void> showUpdateResult(BuildContext context, UpdateInfo? info, {bool failed = false}) {
   final fresh = info != null && isNewer(info.version, appVersion);
   final (icon, color, title, body) = failed
-      ? (SolarIconsOutline.cloudCross, C.amber, 'No he podido comprobarlo', 'Revisa la conexión y vuelve a intentarlo en un rato.')
+      ? (SolarIconsOutline.cloudCross, C.amber, tr('Couldn\'t check', 'No he podido comprobarlo'), tr('Check your connection and try again in a while.', 'Revisa la conexión y vuelve a intentarlo en un rato.'))
       : fresh
-          ? (Ic.sparkle, C.violet, 'Hay una versión nueva', 'Tiqotiqo ${info.version} ya está disponible. Tú tienes la $appVersion.')
-          : (Ic.circleCheck, C.green, 'Estás al día', 'Tienes la última versión ($appVersion $appChannel). Te avisaremos aquí cuando salga otra.');
+          ? (Ic.sparkle, C.violet, tr('A new version is out', 'Hay una versión nueva'), tr('Tiqotiqo ${info.version} is available. You have $appVersion.', 'Tiqotiqo ${info.version} ya está disponible. Tú tienes la $appVersion.'))
+          : (Ic.circleCheck, C.green, tr('You\'re up to date', 'Estás al día'), tr('You have the latest version ($appVersion $appChannel). We\'ll let you know here when there\'s a new one.', 'Tienes la última versión ($appVersion $appChannel). Te avisaremos aquí cuando salga otra.'));
   return showSqDialog<void>(
     context,
     width: 380,
@@ -145,12 +146,12 @@ Future<void> showUpdateResult(BuildContext context, UpdateInfo? info, {bool fail
         ],
         const SizedBox(height: Sp.xl),
         if (fresh && info.url.isNotEmpty)
-          Btn('Descargar', icon: Ic.download, primary: true, pill: true, onTap: () {
+          Btn(tr('Download', 'Descargar'), icon: Ic.download, primary: true, pill: true, onTap: () {
             Navigator.pop(ctx);
             openExternal(info.url);
           })
         else
-          Btn('Vale', primary: true, pill: true, onTap: () => Navigator.pop(ctx)),
+          Btn(tr('OK', 'Vale'), primary: true, pill: true, onTap: () => Navigator.pop(ctx)),
       ]),
     ),
   );
@@ -172,9 +173,9 @@ Future<void> showThirdParty(BuildContext context) => showSqDialog<void>(
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(Sp.xl),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Licencias de terceros', style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.3)),
+          Text(tr('Third-party licenses', 'Licencias de terceros'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.3)),
           const SizedBox(height: Sp.sm),
-          const Text('Tiqotiqo se apoya en este trabajo libre. Gracias.', style: TextStyle(color: C.muted, fontSize: Fs.sm)),
+          Text(tr('Tiqotiqo is built on this free work. Thank you.', 'Tiqotiqo se apoya en este trabajo libre. Gracias.'), style: TextStyle(color: C.muted, fontSize: Fs.sm)),
           const SizedBox(height: Sp.md),
           for (final (name, lic, url) in thirdParty)
             MPress(
@@ -191,7 +192,7 @@ Future<void> showThirdParty(BuildContext context) => showSqDialog<void>(
               ),
             ),
           const SizedBox(height: Sp.md),
-          Btn('Cerrar', pill: true, onTap: () => Navigator.pop(ctx)),
+          Btn(tr('Close', 'Cerrar'), pill: true, onTap: () => Navigator.pop(ctx)),
         ]),
       ),
     );

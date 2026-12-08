@@ -8,6 +8,7 @@ import 'dart:ui';
 
 import 'package:ffi/ffi.dart';
 import 'package:win32/win32.dart';
+import '../lang.dart';
 
 bool get isWindowsDesktop => Platform.isWindows;
 
@@ -147,10 +148,10 @@ Future<Uint8List?> readNativeFile(String path) async {
 }
 
 Future<String?> connectClaudeDesktop(int port) async {
-  if (!Platform.isWindows && !Platform.isMacOS && !Platform.isLinux) return 'Solo en el ordenador.';
+  if (!Platform.isWindows && !Platform.isMacOS && !Platform.isLinux) return tr('Desktop only.', 'Solo en el ordenador.');
   try {
     final npx = await Process.run(Platform.isWindows ? 'where' : 'which', ['npx']);
-    if (npx.exitCode != 0) return 'Falta Node.js (lo usa Claude Desktop para hablar con Tiqotiqo). Instálalo desde nodejs.org y vuelve a pulsar.';
+    if (npx.exitCode != 0) return tr('Node.js is missing (Claude Desktop uses it to talk to Tiqotiqo). Install it from nodejs.org and press again.', 'Falta Node.js (lo usa Claude Desktop para hablar con Tiqotiqo). Instálalo desde nodejs.org y vuelve a pulsar.');
   } catch (_) {}
   final home = Platform.environment['HOME'] ?? '';
   final xdg = Platform.environment['XDG_CONFIG_HOME'];
@@ -179,7 +180,7 @@ Future<String?> connectClaudeDesktop(int port) async {
     await file.writeAsString(const JsonEncoder.withIndent('  ').convert(cfg));
     return null;
   } catch (e) {
-    return 'No se pudo escribir la configuración de Claude Desktop: $e';
+    return tr('Couldn\'t write the Claude Desktop config: $e', 'No se pudo escribir la configuración de Claude Desktop: $e');
   }
 }
 

@@ -13,6 +13,7 @@ import 'theme.dart';
 import '../ui/kit.dart';
 import '../ui/mascot.dart';
 import 'native/drag_zone.dart';
+import 'lang.dart';
 
 const kTopH = 42.0;
 
@@ -44,11 +45,11 @@ class TopBar2 extends StatelessWidget {
         children: [
           const SizedBox(width: 4),
           if (!context.select<AppState, bool>((s) => s.setting('layout', 'studio') == 'studio')) ...[const SizedBox(width: 6), const MascotBadge(size: 34), const SizedBox(width: 2)],
-          if (nav.hasSidebar) _Bare(Ic.panelLeft, 'Panel lateral', nav.toggleSidebar),
-          _Bare(Ic.chevronLeft, 'Atrás', nav.canBack ? nav.back : null),
+          if (nav.hasSidebar) _Bare(Ic.panelLeft, tr('Side panel', 'Panel lateral'), nav.toggleSidebar),
+          _Bare(Ic.chevronLeft, tr('Back', 'Atrás'), nav.canBack ? nav.back : null),
           _Bare(
             Ic.chevronRight,
-            'Adelante',
+            tr('Forward', 'Adelante'),
             nav.canForward ? nav.forward : null,
           ),
           const SizedBox(width: 6),
@@ -80,7 +81,7 @@ class TopBar2 extends StatelessWidget {
                             ),
                           _Bare(
                             Ic.plus,
-                            'Nueva pestaña (Ctrl T)',
+                            tr('New tab (Ctrl T)', 'Nueva pestaña (Ctrl T)'),
                             () => nav.newTab(),
                           ),
                         ],
@@ -95,19 +96,19 @@ class TopBar2 extends StatelessWidget {
           ),
           _Bare(
             s.setting('topPinned', true) ? IcF.pin : Ic.pin,
-            s.setting('topPinned', true) ? 'Ocultar barra (sale al acercar el ratón)' : 'Fijar barra',
+            s.setting('topPinned', true) ? tr('Hide bar (shows when the mouse gets close)', 'Ocultar barra (sale al acercar el ratón)') : tr('Pin bar', 'Fijar barra'),
             () => s.setSetting('topPinned', !s.setting('topPinned', true)),
             on: s.setting('topPinned', true),
           ),
           if (nav.dest != Dest.ai && destOn(Dest.ai)) _Bare(
             nav.right == 'ai' ? IcF.sparkle : Ic.sparkle,
-            'Asistente',
+            tr('Assistant', 'Asistente'),
             () => nav.setRight('ai'),
             on: nav.right == 'ai',
           ),
           _Bare(
             Ic.panelRight,
-            'Panel derecho',
+            tr('Right panel', 'Panel derecho'),
             () {
               if (nav.openTask != null) {
                 nav.open(null);
@@ -269,7 +270,7 @@ class _TabState extends State<_Tab> {
                 AnimatedOpacity(
                   opacity: on || _h ? 1 : 0,
                   duration: const Duration(milliseconds: 120),
-                  child: _Bare(Ic.x, 'Cerrar', widget.onClose),
+                  child: _Bare(Ic.x, tr('Close', 'Cerrar'), widget.onClose),
                 ),
             ],
           ),

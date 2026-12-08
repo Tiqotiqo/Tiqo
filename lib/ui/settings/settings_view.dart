@@ -36,6 +36,7 @@ import '../kit.dart';
 import '../lock.dart';
 import '../tasks/task_extras.dart' show pickReminder;
 import '../../logic/updates.dart';
+import '../../app/lang.dart';
 import 'about.dart';
 import 'managers.dart';
 import 'sync_panel.dart';
@@ -481,6 +482,15 @@ class _SettingsViewState extends State<SettingsView> {
     final shownEss = s.setting<List>('essentials', const ['today', 'upcoming', 'calendar', 'inbox', 'habits', 'focus']).cast<String>();
 
     return [
+      _It('apariencia', tr('Language', 'Idioma'), sub: tr('Applies the next time you open Tiqotiqo.', 'Se aplica la próxima vez que abras Tiqotiqo.'), control: _Select<String>(
+        value: s.setting<String>('lang', ''),
+        items: [for (final (code, name) in Lang.options) (code, code.isEmpty ? tr('System', 'Sistema') : name)],
+        onChanged: (v) {
+          s.setSetting('lang', v);
+          final es = v.isEmpty ? Lang.system == 'es' : v == 'es';
+          toast(context, es ? 'Reinicia Tiqotiqo para cambiar el idioma' : 'Restart Tiqotiqo to change the language');
+        },
+      )),
       _It('apariencia', 'Letra', sub: 'Geist recta por defecto. Nunito gruesa si la quieres con más cuerpo.', block: true, control: _Thumbs(children: [
         for (final (f, name) in const [('Geist', 'Geist'), ('NunitoHeavy', 'Nunito gruesa'), ('Inter', 'Inter')])
           _Thumb(

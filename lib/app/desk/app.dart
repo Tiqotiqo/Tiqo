@@ -21,6 +21,7 @@ import '../nav.dart';
 import '../theme.dart';
 import 'host.dart';
 import 'shape.dart';
+import '../lang.dart';
 
 abstract final class _K {
   static const tile = Color(0xFF151515);
@@ -107,8 +108,8 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
           _mode = _Mode.open;
           _tab = _Tab.focus;
         case 'card':
-          _card = 'Terminar la navegación';
-          _cardSub = 'En 5 min · Rediseño web';
+          _card = tr('Finish the navigation', 'Terminar la navegación');
+          _cardSub = tr('In 5 min · Web redesign', 'En 5 min · Rediseño web');
           _mode = _Mode.card;
       }
       _doneSeen = FocusController.instance.doneCount;
@@ -144,7 +145,7 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
     _doneSeen = f.doneCount;
     final work = f.phase == FocusPhase.work;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _show(work ? 'Descanso terminado' : 'Sesión de Focus completada', work ? '¿Otra ronda?' : 'Tómate un respiro', IcF.timer);
+      if (mounted) _show(work ? tr('Break\'s over', 'Descanso terminado') : tr('Focus session complete', 'Sesión de Focus completada'), work ? tr('Another round?', '¿Otra ronda?') : tr('Take a breather', 'Tómate un respiro'), IcF.timer);
     });
   }
 
@@ -155,7 +156,7 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
       final m = t.due!.difference(now).inMinutes;
       if (m >= 0 && m <= 5) {
         _warned.add(t.id);
-        _show(t.title, m == 0 ? 'Ahora' : 'En $m min', IcF.bell);
+        _show(t.title, m == 0 ? tr('Now', 'Ahora') : tr('In $m min', 'En $m min'), IcF.bell);
       }
     }
   }
@@ -418,7 +419,7 @@ class _Pill extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: Text(
-            f.stopwatch ? 'Cronómetro' : (f.phase == FocusPhase.work ? (s.tasks[f.taskId]?.title ?? 'Concentración') : 'Descanso'),
+            f.stopwatch ? tr('Stopwatch', 'Cronómetro') : (f.phase == FocusPhase.work ? (s.tasks[f.taskId]?.title ?? tr('Focus', 'Concentración')) : tr('Break', 'Descanso')),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: Colors.white60, fontSize: Fs.xs, fontWeight: FontWeight.w400),
@@ -433,7 +434,7 @@ class _Pill extends StatelessWidget {
           Expanded(
             child: Text.rich(
               TextSpan(children: [
-                TextSpan(text: n.due!.difference(now).inMinutes < 1 ? 'Ahora  ' : 'En ${n.due!.difference(now).inMinutes} min  ', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                TextSpan(text: n.due!.difference(now).inMinutes < 1 ? 'Ahora  ' : tr('In ${n.due!.difference(now).inMinutes} min  ', 'En ${n.due!.difference(now).inMinutes} min  '), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                 TextSpan(text: n.title),
               ]),
               maxLines: 1,
@@ -523,14 +524,14 @@ class _Panel extends StatelessWidget {
           child: Row(children: [
             _Tabs(tab: tab, onTab: onTab),
             const SizedBox(width: 12),
-            Text(switch (tab) { _Tab.today => 'Hoy', _Tab.tasks => 'Tareas', _Tab.agenda => 'Agenda', _Tab.focus => 'Focus' },
+            Text(switch (tab) { _Tab.today => tr('Today', 'Hoy'), _Tab.tasks => tr('Tasks', 'Tareas'), _Tab.agenda => 'Agenda', _Tab.focus => 'Focus' },
                 style: const TextStyle(color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w700)),
             const Spacer(),
             Text(toBeginningOfSentenceCase(DateFormat('EEE d MMM', 'es').format(now)), style: const TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
             const SizedBox(width: 10),
             Text(fmtTime(now), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w700)),
             const SizedBox(width: 8),
-            _IconBtn(Ic.maximize2, tip: 'Abrir Tiqotiqo', onTap: () => onOpen()),
+            _IconBtn(Ic.maximize2, tip: tr('Open Tiqotiqo', 'Abrir Tiqotiqo'), onTap: () => onOpen()),
           ]),
         ),
         const SizedBox(height: 14),
@@ -564,9 +565,9 @@ class _Tabs extends StatelessWidget {
   final _Tab tab;
   final ValueChanged<_Tab> onTab;
 
-  static const _items = [
-    (_Tab.today, IcF.sun, 'Hoy'),
-    (_Tab.tasks, IcF.squareCheck, 'Tareas'),
+  static final _items = [
+    (_Tab.today, IcF.sun, tr('Today', 'Hoy')),
+    (_Tab.tasks, IcF.squareCheck, tr('Tasks', 'Tareas')),
     (_Tab.agenda, IcF.calendarDays, 'Agenda'),
     (_Tab.focus, IcF.timer, 'Focus'),
   ];
@@ -645,15 +646,15 @@ class _TodayTab extends StatelessWidget {
                   ]),
           ),
           const SizedBox(height: 10),
-          Text(all ? 'Todo hecho' : (total == 0 ? 'Día libre' : 'Hechas hoy'), style: const TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
+          Text(all ? tr('All done', 'Todo hecho') : (total == 0 ? tr('Free day', 'Día libre') : tr('Done today', 'Hechas hoy')), style: const TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
         ]),
       ),
       const _Divider(),
       Expanded(
         child: habits.isEmpty
-            ? const Center(child: Text('Sin hábitos para hoy', style: TextStyle(color: _K.muted, fontSize: Fs.sm)))
+            ? Center(child: Text(tr('No habits for today', 'Sin hábitos para hoy'), style: TextStyle(color: _K.muted, fontSize: Fs.sm)))
             : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Hábitos', style: TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
+                Text(tr('Habits', 'Hábitos'), style: TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 12),
                 Expanded(
                   child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -674,17 +675,17 @@ class _TodayTab extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: h ? _K.tileHover : _K.tile, borderRadius: BorderRadius.circular(18)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Siguiente', style: TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
+              Text(tr('Next', 'Siguiente'), style: TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               Expanded(
-                child: Text(next?.title ?? 'Nada pendiente. Apunta algo nuevo.',
+                child: Text(next?.title ?? tr('Nothing pending. Jot down something new.', 'Nada pendiente. Apunta algo nuevo.'),
                     maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: next == null ? _K.muted : Colors.white, fontSize: Fs.md, fontWeight: FontWeight.w600, height: 1.3)),
               ),
               if (next != null)
                 Row(children: [
                   Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: s.colorOf(next))),
                   const SizedBox(width: 6),
-                  Text(next.hasTime ? fmtTime(next.due!) : 'Hoy', style: const TextStyle(fontFamily: 'GeistMono', color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
+                  Text(next.hasTime ? fmtTime(next.due!) : tr('Today', 'Hoy'), style: const TextStyle(fontFamily: 'GeistMono', color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
                   const Spacer(),
                   _MiniPlay(onTap: () {
                     FocusController.instance.setTask(next.id);
@@ -769,7 +770,7 @@ class _MoreDot extends StatelessWidget {
               child: Text('+$n', style: const TextStyle(color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w700)),
             ),
             const SizedBox(height: 7),
-            const Text('Más', style: TextStyle(color: _K.muted, fontSize: Fs.xxs, fontWeight: FontWeight.w700)),
+            Text(tr('More', 'Más'), style: TextStyle(color: _K.muted, fontSize: Fs.xxs, fontWeight: FontWeight.w700)),
           ]),
         ),
       );
@@ -781,7 +782,7 @@ class _MiniPlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-        message: 'Empezar Focus',
+        message: tr('Start Focus', 'Empezar Focus'),
         child: _Hover(
           onTap: onTap,
           builder: (h) => Container(
@@ -854,8 +855,8 @@ class _TasksTabState extends State<_TasksTab> {
                   onSubmitted: _submit,
                   cursorColor: Colors.white,
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w400, fontSize: Fs.sm),
-                  decoration: const InputDecoration(
-                    hintText: 'Apuntar para hoy',
+                  decoration: InputDecoration(
+                    hintText: tr('Add for today', 'Apuntar para hoy'),
                     hintStyle: TextStyle(color: Colors.white38),
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
@@ -868,13 +869,13 @@ class _TasksTabState extends State<_TasksTab> {
             ]),
           ),
           const SizedBox(height: 8),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(left: 4),
-            child: Text('«llamar a Ana 17:00 #trabajo»', style: TextStyle(color: _K.faint, fontSize: Fs.xxs)),
+            child: Text(tr('"call Ana 5pm #work"', '«llamar a Ana 17:00 #trabajo»'), style: TextStyle(color: _K.faint, fontSize: Fs.xxs)),
           ),
           const Spacer(),
           Row(children: [
-            _Stat(n: tasks.length - late, label: 'para hoy'),
+            _Stat(n: tasks.length - late, label: tr('for today', 'para hoy')),
             const SizedBox(width: 18),
             _Stat(n: late, label: 'vencidas', color: late > 0 ? _K.red : null),
           ]),
@@ -883,7 +884,7 @@ class _TasksTabState extends State<_TasksTab> {
       const _Divider(),
       Expanded(
         child: tasks.isEmpty
-            ? const Center(child: Text('Nada pendiente para hoy', style: TextStyle(color: _K.muted, fontSize: Fs.sm)))
+            ? Center(child: Text(tr('Nothing pending today', 'Nada pendiente para hoy'), style: TextStyle(color: _K.muted, fontSize: Fs.sm)))
             : ListView(padding: EdgeInsets.zero, children: [
                 for (final t in tasks.take(8)) _TaskRow(key: ValueKey(t.id), task: t, late: dateOnly(t.due!).isBefore(today), onOpen: widget.onOpen),
                 if (tasks.length > 8)
@@ -893,7 +894,7 @@ class _TasksTabState extends State<_TasksTab> {
                       height: 34,
                       child: Row(children: [
                         const SizedBox(width: 32),
-                        Text('Ver las ${tasks.length} en Tiqotiqo', style: TextStyle(color: h ? Colors.white : _K.muted, fontWeight: FontWeight.w600, fontSize: Fs.xs)),
+                        Text(tr('See all ${tasks.length} in Tiqotiqo', 'Ver las ${tasks.length} en Tiqotiqo'), style: TextStyle(color: h ? Colors.white : _K.muted, fontWeight: FontWeight.w600, fontSize: Fs.xs)),
                       ]),
                     ),
                   ),
@@ -943,7 +944,7 @@ class _TaskRow extends StatelessWidget {
             })
           else
             Text(
-              late ? 'Vencida' : (t.hasTime ? fmtTime(t.due!) : ''),
+              late ? tr('Overdue', 'Vencida') : (t.hasTime ? fmtTime(t.due!) : ''),
               style: TextStyle(fontFamily: t.hasTime && !late ? 'GeistMono' : null, color: late ? _K.red : _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600),
             ),
         ]),
@@ -1035,17 +1036,17 @@ class _AgendaTab extends StatelessWidget {
           const Spacer(),
           _Hover(
             onTap: () => onOpen(null, Dest.calendar),
-            builder: (h) => Text('Abrir el calendario', style: TextStyle(color: h ? Colors.white : _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
+            builder: (h) => Text(tr('Open the calendar', 'Abrir el calendario'), style: TextStyle(color: h ? Colors.white : _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
           ),
         ]),
       ),
       const _Divider(),
       Expanded(
         child: items.isEmpty
-            ? const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text('Nada con hora hoy', style: TextStyle(color: Colors.white, fontSize: Fs.md, fontWeight: FontWeight.w700)),
+            ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(tr('Nothing scheduled today', 'Nada con hora hoy'), style: TextStyle(color: Colors.white, fontSize: Fs.md, fontWeight: FontWeight.w700)),
                 SizedBox(height: 3),
-                Text('Un día para avanzar a tu ritmo', style: TextStyle(color: _K.muted, fontSize: Fs.xs)),
+                Text(tr('A day to move at your own pace', 'Un día para avanzar a tu ritmo'), style: TextStyle(color: _K.muted, fontSize: Fs.xs)),
               ])
             : ListView(padding: EdgeInsets.zero, children: [
                 for (final (at, title, color, obj) in items)
@@ -1080,7 +1081,7 @@ class _FocusTab extends StatelessWidget {
     final f = context.watch<FocusController>();
     final task = AppState.instance.tasks[f.taskId];
     final work = f.phase == FocusPhase.work;
-    final label = f.stopwatch ? 'Cronómetro' : (work ? 'Concentración' : 'Descanso');
+    final label = f.stopwatch ? tr('Stopwatch', 'Cronómetro') : (work ? tr('Focus', 'Concentración') : tr('Break', 'Descanso'));
     final value = (f.stopwatch ? (f.elapsed % 3600) / 3600 : f.progress).clamp(0.0, 1.0);
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SizedBox(
@@ -1089,7 +1090,7 @@ class _FocusTab extends StatelessWidget {
           Row(children: [
             Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: f.running ? (work ? Colors.white : _K.green) : _K.faint)),
             const SizedBox(width: 8),
-            Text(f.stopwatch ? label : '$label · ronda ${f.cycle % f.longEvery + 1} de ${f.longEvery}', style: const TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
+            Text(f.stopwatch ? label : tr('$label · round ${f.cycle % f.longEvery + 1} of ${f.longEvery}', '$label · ronda ${f.cycle % f.longEvery + 1} de ${f.longEvery}'), style: const TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
           ]),
           const SizedBox(height: 6),
           Text(_mmss(f.stopwatch ? f.elapsed : f.remaining), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 54, fontWeight: FontWeight.w400, height: 1.05, letterSpacing: -1)),
@@ -1117,7 +1118,7 @@ class _FocusTab extends StatelessWidget {
               child: Row(children: [
                 Icon(task == null ? Ic.plus : Ic.squareCheck, size: 14, color: _K.muted),
                 const SizedBox(width: 8),
-                Expanded(child: Text(task?.title ?? 'Sin tarea vinculada', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: task == null ? _K.muted : Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w600))),
+                Expanded(child: Text(task?.title ?? tr('No linked task', 'Sin tarea vinculada'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: task == null ? _K.muted : Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w600))),
               ]),
             ),
           ),
@@ -1145,11 +1146,11 @@ class _FocusTab extends StatelessWidget {
           ]),
           const Spacer(),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            _RoundBtn(Ic.rotateCcw, tip: 'Reiniciar', onTap: f.reset),
+            _RoundBtn(Ic.rotateCcw, tip: tr('Reset', 'Reiniciar'), onTap: f.reset),
             const SizedBox(width: 14),
-            _RoundBtn(f.running ? IcF.pause : IcF.play, tip: f.running ? 'Pausar' : 'Empezar', big: true, onTap: () => f.running ? f.pause() : f.start()),
+            _RoundBtn(f.running ? IcF.pause : IcF.play, tip: f.running ? tr('Pause', 'Pausar') : tr('Start', 'Empezar'), big: true, onTap: () => f.running ? f.pause() : f.start()),
             const SizedBox(width: 14),
-            _RoundBtn(Ic.skipForward, tip: 'Saltar fase', onTap: f.skip),
+            _RoundBtn(Ic.skipForward, tip: tr('Skip phase', 'Saltar fase'), onTap: f.skip),
           ]),
         ]),
       ),

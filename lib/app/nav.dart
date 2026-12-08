@@ -1,3 +1,4 @@
+import 'lang.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -5,21 +6,21 @@ import '../data/app_state.dart';
 
 enum Dest { home, today, upcoming, tasks, calendar, matrix, habits, focus, countdowns, stats, settings, personalize, notes, canvas, study, files, ai, board }
 
-const optionalDests = <Dest, String>{
-  Dest.home: 'Panel con tu día, hábitos y accesos',
-  Dest.upcoming: 'Los próximos días en columnas',
-  Dest.calendar: 'Mes, semana, día y calendarios externos',
-  Dest.habits: 'Rachas, avisos y seguimiento diario',
-  Dest.focus: 'Temporizador Pomodoro',
-  Dest.matrix: 'Urgente e importante',
-  Dest.countdowns: 'Días que faltan o que llevas',
-  Dest.stats: 'Gráficos de tu actividad',
-  Dest.notes: 'Notas en Markdown con enlaces y grafo',
-  Dest.canvas: 'Dibujos y esquemas a mano alzada',
-  Dest.board: 'Tablero infinito con tarjetas',
-  Dest.study: 'Asignaturas, temas y exámenes',
-  Dest.files: 'Visor de PDF, imágenes y texto',
-  Dest.ai: 'Chat con IA que actúa sobre tus datos',
+final optionalDests = <Dest, String>{
+  Dest.home: tr('Your day, habits and shortcuts', 'Panel con tu día, hábitos y accesos'),
+  Dest.upcoming: tr('The next days in columns', 'Los próximos días en columnas'),
+  Dest.calendar: tr('Month, week, day and external calendars', 'Mes, semana, día y calendarios externos'),
+  Dest.habits: tr('Streaks, reminders and daily tracking', 'Rachas, avisos y seguimiento diario'),
+  Dest.focus: tr('Pomodoro timer', 'Temporizador Pomodoro'),
+  Dest.matrix: tr('Urgent and important', 'Urgente e importante'),
+  Dest.countdowns: tr('Days to go or days since', 'Días que faltan o que llevas'),
+  Dest.stats: tr('Charts of your activity', 'Gráficos de tu actividad'),
+  Dest.notes: tr('Markdown notes with links and a graph', 'Notas en Markdown con enlaces y grafo'),
+  Dest.canvas: tr('Freehand drawings and diagrams', 'Dibujos y esquemas a mano alzada'),
+  Dest.board: tr('Infinite board with cards', 'Tablero infinito con tarjetas'),
+  Dest.study: tr('Subjects, topics and exams', 'Asignaturas, temas y exámenes'),
+  Dest.files: tr('PDF, image and text viewer', 'Visor de PDF, imágenes y texto'),
+  Dest.ai: tr('AI chat that acts on your data', 'Chat con IA que actúa sobre tus datos'),
 };
 
 bool destOn(Dest d) {

@@ -6,6 +6,7 @@ import 'package:flutter/physics.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
 import 'tokens.dart';
+import 'lang.dart';
 
 export 'tokens.dart';
 
@@ -129,11 +130,11 @@ Color onAccent(Color c) => c.computeLuminance() > .45 ? C.onPrimary : Colors.whi
 
 Color tagInk(Color c, bool dark) => dark ? Color.lerp(c, Colors.white, .2)! : Color.lerp(c, Colors.black, .38)!;
 
-const priorityNames = {
-  Priority.none: 'Sin prioridad',
-  Priority.low: 'Baja',
-  Priority.medium: 'Media',
-  Priority.high: 'Alta',
+final priorityNames = {
+  Priority.none: tr('No priority', 'Sin prioridad'),
+  Priority.low: tr('Low', 'Baja'),
+  Priority.medium: tr('Medium', 'Media'),
+  Priority.high: tr('High', 'Alta'),
 };
 
 ThemeData buildTheme(Brightness b, Color accent, AppStyle style, {bool glass = false, bool sysGlass = false}) {

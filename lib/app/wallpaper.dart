@@ -10,6 +10,7 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 
 import '../data/app_state.dart';
 import 'native/win_native.dart';
+import 'lang.dart';
 
 bool get systemGlassSupported => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
@@ -20,11 +21,11 @@ class BackdropKind {
   final int sky;
 }
 
-const skies = [
-  BackdropKind('launch', 'Despegue', 0),
+final skies = [
+  BackdropKind('launch', tr('Liftoff', 'Despegue'), 0),
 ];
 
-const textureNames = ['ASCII', 'Puntos', 'Bloques', 'Malla', 'Ninguna'];
+final textureNames = ['ASCII', tr('Dots', 'Puntos'), tr('Blocks', 'Bloques'), tr('Mesh', 'Malla'), tr('None', 'Ninguna')];
 
 class Wallpaper extends ChangeNotifier {
   Wallpaper._();

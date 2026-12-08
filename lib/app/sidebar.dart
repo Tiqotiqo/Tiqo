@@ -13,6 +13,7 @@ import 'nav.dart';
 import 'shell.dart';
 import 'theme.dart';
 import 'icons.dart';
+import 'lang.dart';
 
 const smartIcons = {
   SmartList.inbox: Ic.inbox,
@@ -26,25 +27,25 @@ const smartIcons = {
   SmartList.trash: Ic.trash2,
 };
 
-const destIcons = {
-  Dest.home: (Ic.house, 'Inicio'),
-  Dest.today: (Ic.sun, 'Hoy'),
-  Dest.upcoming: (Ic.calendarRange, 'Próximos'),
-  Dest.calendar: (Ic.calendarDays, 'Calendario'),
-  Dest.tasks: (Ic.squareCheck, 'Tareas'),
-  Dest.habits: (Ic.flame, 'Hábitos'),
+final destIcons = {
+  Dest.home: (Ic.house, tr('Home', 'Inicio')),
+  Dest.today: (Ic.sun, tr('Today', 'Hoy')),
+  Dest.upcoming: (Ic.calendarRange, tr('Upcoming', 'Próximos')),
+  Dest.calendar: (Ic.calendarDays, tr('Calendar', 'Calendario')),
+  Dest.tasks: (Ic.squareCheck, tr('Tasks', 'Tareas')),
+  Dest.habits: (Ic.flame, tr('Habits', 'Hábitos')),
   Dest.board: (Ic.board, 'Canvas'),
   Dest.focus: (Ic.timer, 'Focus'),
-  Dest.matrix: (Ic.layoutGrid, 'Matriz'),
-  Dest.countdowns: (Ic.hourglass, 'Cuentas atrás'),
-  Dest.stats: (Ic.chartColumn, 'Resumen'),
-  Dest.settings: (Ic.settings, 'Ajustes'),
-  Dest.personalize: (Ic.palette, 'Personalizar'),
-  Dest.notes: (Ic.notebook, 'Bóveda'),
-  Dest.canvas: (Ic.pencilLine, 'Lienzo'),
-  Dest.study: (Ic.student, 'Estudios'),
-  Dest.files: (Ic.file, 'Archivos'),
-  Dest.ai: (Ic.sparkle, 'Asistente'),
+  Dest.matrix: (Ic.layoutGrid, tr('Matrix', 'Matriz')),
+  Dest.countdowns: (Ic.hourglass, tr('Countdowns', 'Cuentas atrás')),
+  Dest.stats: (Ic.chartColumn, tr('Overview', 'Resumen')),
+  Dest.settings: (Ic.settings, tr('Settings', 'Ajustes')),
+  Dest.personalize: (Ic.palette, tr('Customize', 'Personalizar')),
+  Dest.notes: (Ic.notebook, tr('Vault', 'Bóveda')),
+  Dest.canvas: (Ic.pencilLine, tr('Sketch', 'Lienzo')),
+  Dest.study: (Ic.student, tr('Studies', 'Estudios')),
+  Dest.files: (Ic.file, tr('Files', 'Archivos')),
+  Dest.ai: (Ic.sparkle, tr('Assistant', 'Asistente')),
 };
 
 class Essential {
@@ -56,17 +57,17 @@ class Essential {
   final Sel? sel;
 }
 
-const allEssentials = [
-  Essential('today', Ic.sun, 'Hoy', Dest.today),
-  Essential('upcoming', Ic.calendarRange, 'Próximos', Dest.upcoming),
-  Essential('calendar', Ic.calendarDays, 'Calendario', Dest.calendar),
-  Essential('inbox', Ic.inbox, 'Bandeja', Dest.tasks, sel: Sel.smart(SmartList.inbox)),
-  Essential('habits', Ic.flame, 'Hábitos', Dest.habits),
+final allEssentials = [
+  Essential('today', Ic.sun, tr('Today', 'Hoy'), Dest.today),
+  Essential('upcoming', Ic.calendarRange, tr('Upcoming', 'Próximos'), Dest.upcoming),
+  Essential('calendar', Ic.calendarDays, tr('Calendar', 'Calendario'), Dest.calendar),
+  Essential('inbox', Ic.inbox, tr('Inbox', 'Bandeja'), Dest.tasks, sel: Sel.smart(SmartList.inbox)),
+  Essential('habits', Ic.flame, tr('Habits', 'Hábitos'), Dest.habits),
   Essential('focus', Ic.timer, 'Focus', Dest.focus),
-  Essential('all', Ic.squareCheck, 'Todas', Dest.tasks, sel: Sel.smart(SmartList.all)),
-  Essential('matrix', Ic.layoutGrid, 'Matriz', Dest.matrix),
-  Essential('countdowns', Ic.hourglass, 'Cuentas', Dest.countdowns),
-  Essential('stats', Ic.chartColumn, 'Resumen', Dest.stats),
+  Essential('all', Ic.squareCheck, tr('All', 'Todas'), Dest.tasks, sel: Sel.smart(SmartList.all)),
+  Essential('matrix', Ic.layoutGrid, tr('Matrix', 'Matriz'), Dest.matrix),
+  Essential('countdowns', Ic.hourglass, tr('Countdowns', 'Cuentas'), Dest.countdowns),
+  Essential('stats', Ic.chartColumn, tr('Overview', 'Resumen'), Dest.stats),
 ];
 
 List<Essential> get _essentials {
@@ -318,10 +319,10 @@ class _SidebarState extends State<Sidebar> {
       );
     }
 
-    const hints = {
-      'lists': 'Carpetas para guardar tareas por tema (Trabajo, Casa…). Arrastra una tarea encima para moverla.',
-      'views': 'Filtros ya hechos: mañana, esta semana, todas, completadas… y la Matriz o las Cuentas atrás.',
-      'tags': 'Palabras con # que cruzan listas. Escribe #algo al crear una tarea y aparece aquí.',
+    final hints = {
+      'lists': tr('Folders to keep tasks by topic (Work, Home…). Drag a task onto one to move it.', 'Carpetas para guardar tareas por tema (Trabajo, Casa…). Arrastra una tarea encima para moverla.'),
+      'views': tr('Ready-made filters: tomorrow, this week, all, completed… plus the Matrix and Countdowns.', 'Filtros ya hechos: mañana, esta semana, todas, completadas… y la Matriz o las Cuentas atrás.'),
+      'tags': tr('Words with # that cut across lists. Type #something when creating a task and it shows up here.', 'Palabras con # que cruzan listas. Escribe #algo al crear una tarea y aparece aquí.'),
     };
     Widget header(String title, String key, {VoidCallback? onAdd}) => Padding(
           padding: const EdgeInsets.fromLTRB(10, 14, 2, 2),
@@ -368,7 +369,7 @@ class _SidebarState extends State<Sidebar> {
       s.update(t, (t) {
         t.listId = listId;
         t.sectionId = null;
-      }, label: 'Mover a lista');
+      }, label: tr('Move to list', 'Mover a lista'));
     }
 
     void dropToDay(int days, String id) {
@@ -379,7 +380,7 @@ class _SidebarState extends State<Sidebar> {
       s.update(t, (t) {
         final old = t.due;
         t.due = old != null && t.hasTime ? DateTime(d.year, d.month, d.day, old.hour, old.minute) : d;
-      }, label: 'Cambiar fecha');
+      }, label: tr('Change date', 'Cambiar fecha'));
     }
 
     final views = [SmartList.all, SmartList.tomorrow, SmartList.week, SmartList.notes, SmartList.completed, SmartList.wontDo, SmartList.trash]
@@ -428,7 +429,7 @@ class _SidebarState extends State<Sidebar> {
               _PillGroup(children: [
                 _PillIcon(
                   icon: Ic.squarePen,
-                  tip: 'Nueva tarea (N)',
+                  tip: tr('New task (N)', 'Nueva tarea (N)'),
                   onTap: () {
                     widget.onPicked?.call();
                     if (nav.dest != Dest.today && nav.dest != Dest.tasks) nav.go(Dest.today);
@@ -458,7 +459,7 @@ class _SidebarState extends State<Sidebar> {
                 child: Row(children: [
                   Icon(Ic.search, size: 15, color: tq.chromeMuted),
                   const SizedBox(width: 8),
-                  Expanded(child: Text('Buscar o crear…', style: TextStyle(color: tq.chromeMuted, fontSize: Fs.sm))),
+                  Expanded(child: Text(tr('Search or create…', 'Buscar o crear…'), style: TextStyle(color: tq.chromeMuted, fontSize: Fs.sm))),
                   Text('Ctrl K', style: TextStyle(color: tq.chromeMuted, fontSize: Fs.xs)),
                 ]),
               ),
@@ -494,7 +495,7 @@ class _SidebarState extends State<Sidebar> {
               top: 10,
               bottom: 36,
               child: ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 24), children: [
-                header('Listas', 'lists', onAdd: () => newListDialog(context)),
+                header(tr('Lists', 'Listas'), 'lists', onAdd: () => newListDialog(context)),
                 collapsible('lists', [
                   for (final entry in folders.entries) ...[
                     if (entry.key != null)
@@ -525,9 +526,9 @@ class _SidebarState extends State<Sidebar> {
                         ),
                     ]),
                   ],
-                  row(icon: Ic.plus, label: 'Nueva lista', on: false, dim: true, onTap: () => newListDialog(context)),
+                  row(icon: Ic.plus, label: tr('New list', 'Nueva lista'), on: false, dim: true, onTap: () => newListDialog(context)),
                 ]),
-                header('Vistas', 'views'),
+                header(tr('Views', 'Vistas'), 'views'),
                 collapsible('views', [
                   for (final sm in views)
                     row(
@@ -548,14 +549,14 @@ class _SidebarState extends State<Sidebar> {
                   for (final d in [Dest.matrix, Dest.countdowns, Dest.stats].where(destOn))
                     row(icon: destIcons[d]!.$1, label: destIcons[d]!.$2, on: nav.dest == d, onTap: () => nav.go(d)),
                   if (archived.isNotEmpty)
-                    row(icon: Ic.archive, label: 'Archivadas (${archived.length})', on: false, onTap: () => _toggle('archived')),
+                    row(icon: Ic.archive, label: tr('Archived (${archived.length})', 'Archivadas (${archived.length})'), on: false, onTap: () => _toggle('archived')),
                   collapsible('archived', [
                     for (final l in archived)
                       row(emoji: l.emoji, icon: Ic.list, label: l.name, on: nav.sel == Sel.list(l.id), onTap: () => nav.select(Sel.list(l.id))),
                   ]),
                 ]),
                 if (tags.isNotEmpty) ...[
-                  header('Etiquetas', 'tags'),
+                  header(tr('Tags', 'Etiquetas'), 'tags'),
                   collapsible('tags', [
                     for (final tag in tags)
                       row(
@@ -579,7 +580,7 @@ class _SidebarState extends State<Sidebar> {
                     scrollDirection: Axis.horizontal,
                     reverse: true,
                     child: Row(children: [
-                      _Space(label: 'Todo', on: space.isEmpty, onTap: () => s.setSetting('space', '')),
+                      _Space(label: tr('All', 'Todo'), on: space.isEmpty, onTap: () => s.setSetting('space', '')),
                       for (final sp in spaces) _Space(label: sp, on: space == sp, onTap: () => s.setSetting('space', sp)),
                     ]),
                   ),
@@ -595,7 +596,7 @@ class _SidebarState extends State<Sidebar> {
       context,
       width: 400,
       builder: (ctx) => SqAlert(
-        title: 'Color de #$tag',
+        title: tr('Color of #$tag', 'Color de #$tag'),
         child: ColorDots(value: tagColor(tag).toARGB32(), colors: tagPalette, onChanged: (c) => Navigator.pop(ctx, c)),
       ),
     );
@@ -725,8 +726,8 @@ class _Footer extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       child: Row(children: [
-        btn(Ic.settings, 'Ajustes', () => nav.go(Dest.settings), on: nav.dest == Dest.settings),
-        btn(Ic.chartColumn, 'Resumen', () => nav.go(Dest.stats), on: nav.dest == Dest.stats),
+        btn(Ic.settings, tr('Settings', 'Ajustes'), () => nav.go(Dest.settings), on: nav.dest == Dest.settings),
+        btn(Ic.chartColumn, tr('Overview', 'Resumen'), () => nav.go(Dest.stats), on: nav.dest == Dest.stats),
         const SizedBox(width: 8),
         if (extra != null) Expanded(child: Align(alignment: Alignment.centerRight, child: extra)) else const Spacer(),
         AnimatedSwitcher(
@@ -792,8 +793,8 @@ class SideRail extends StatelessWidget {
         right: false,
         child: Column(children: [
           const SizedBox(height: 10),
-          icon(Ic.panelLeftOpen, 'Expandir', false, nav.toggleSidebar),
-          icon(Ic.search, 'Buscar', false, () => showCommandPalette(context)),
+          icon(Ic.panelLeftOpen, tr('Expand', 'Expandir'), false, nav.toggleSidebar),
+          icon(Ic.search, tr('Search', 'Buscar'), false, () => showCommandPalette(context)),
           const SizedBox(height: 6),
           for (final e in _essentials) icon(e.icon, e.label, _isOn(nav, e), () => _go(nav, e)),
           Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: SizedBox(width: 22, child: Divider(color: tq.chromeText.withValues(alpha: .12)))),
@@ -824,7 +825,7 @@ class SideRail extends StatelessWidget {
                 ),
             ]),
           ),
-          icon(Ic.settings, 'Ajustes', nav.dest == Dest.settings, () => nav.go(Dest.settings)),
+          icon(Ic.settings, tr('Settings', 'Ajustes'), nav.dest == Dest.settings, () => nav.go(Dest.settings)),
           const SizedBox(height: 10),
         ]),
       ),

@@ -59,6 +59,7 @@ import '../mobile/m_menu.dart';
 import '../mobile/m_today.dart';
 import '../mobile/m_upcoming.dart';
 import '../mobile/m_quick.dart';
+import 'lang.dart';
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -190,7 +191,7 @@ class _ShellState extends State<Shell> {
       flushSaves();
       AppState.instance.flushDisk();
       Vault.instance.flushDisk();
-      toast(context, 'Guardado');
+      toast(context, tr('Saved', 'Guardado'));
       return KeyEventResult.handled;
     }
     if ((ctrl && k == LogicalKeyboardKey.slash) || k == LogicalKeyboardKey.f1) {
@@ -244,7 +245,7 @@ class _ShellState extends State<Shell> {
           ? 1.0
           : (cur + (k == LogicalKeyboardKey.minus || k == LogicalKeyboardKey.numpadSubtract ? -.05 : .05)).clamp(.8, 1.4);
       s.setSetting('textScale', double.parse(next.toStringAsFixed(2)));
-      toast(context, 'Texto al ${(next * 100).round()} %');
+      toast(context, tr('Text at ${(next * 100).round()}%', 'Texto al ${(next * 100).round()} %'));
       return KeyEventResult.handled;
     }
     if (_editing) {
@@ -278,7 +279,7 @@ class _ShellState extends State<Shell> {
       nav.clearSelection();
       if (list.isNotEmpty) {
         dissolve(context, list);
-        toast(context, list.length == 1 ? 'A la papelera' : '${list.length} a la papelera');
+        toast(context, list.length == 1 ? tr('Moved to trash', 'A la papelera') : tr('${list.length} moved to trash', '${list.length} a la papelera'));
       }
       return KeyEventResult.handled;
     }
@@ -1080,8 +1081,8 @@ class TopBar extends StatelessWidget {
       child: Row(
         children: [
           const SizedBox(width: 14),
-          round(Ic.panelLeft, 'Barra lateral', nav.toggleSidebar),
-          round(Ic.squarePen, 'Nueva tarea (N)', () {
+          round(Ic.panelLeft, tr('Sidebar', 'Barra lateral'), nav.toggleSidebar),
+          round(Ic.squarePen, tr('New task (N)', 'Nueva tarea (N)'), () {
             if (nav.dest != Dest.today && nav.dest != Dest.tasks) {
               nav.go(Dest.today);
             }
@@ -1089,10 +1090,10 @@ class TopBar extends StatelessWidget {
               (_) => nav.quickAddFocus.requestFocus(),
             );
           }),
-          round(Ic.chevronLeft, 'Atrás', nav.canBack ? nav.back : null),
+          round(Ic.chevronLeft, tr('Back', 'Atrás'), nav.canBack ? nav.back : null),
           round(
             Ic.chevronRight,
-            'Adelante',
+            tr('Forward', 'Adelante'),
             nav.canForward ? nav.forward : null,
           ),
           Expanded(
@@ -1122,7 +1123,7 @@ class TopBar extends StatelessWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Buscar o crear lo que sea…',
+                            tr('Search or create anything…', 'Buscar o crear lo que sea…'),
                             style: TextStyle(
                               color: tq.chromeMuted,
                               fontSize: Fs.md,
@@ -1162,13 +1163,13 @@ class TopBar extends StatelessWidget {
           ),
           round(
             Ic.calendarDays,
-            'Calendario',
+            tr('Calendar', 'Calendario'),
             () => nav.go(Dest.calendar),
             on: nav.dest == Dest.calendar,
           ),
           round(
             Ic.panelRight,
-            'Panel derecho',
+            tr('Right panel', 'Panel derecho'),
             nav.togglePanel,
             on: nav.sidePanel,
           ),
@@ -1193,7 +1194,7 @@ class _DockAddState extends State<_DockAdd> {
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
-        label: 'Nueva tarea',
+        label: tr('New task', 'Nueva tarea'),
         child: GestureDetector(
           onTapDown: (_) => setState(() => _down = true),
           onTapCancel: () => setState(() => _down = false),
