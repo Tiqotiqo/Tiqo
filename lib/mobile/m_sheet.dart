@@ -4,6 +4,7 @@ import 'package:solar_icons/solar_icons.dart';
 
 import '../app/theme.dart';
 import 'm_kit.dart';
+import '../app/lang.dart';
 
 bool mSheets(BuildContext context) => MediaQuery.sizeOf(context).width < 600;
 
@@ -183,7 +184,7 @@ class MSheetHead extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
         child: Row(children: [
           Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4))),
-          trailing ?? MRound(SolarIconsOutline.closeCircle, size: 34, fill: M.card2, tip: 'Cerrar', onTap: () => Navigator.maybePop(context)),
+          trailing ?? MRound(SolarIconsOutline.closeCircle, size: 34, fill: M.card2, tip: tr('Close', 'Cerrar'), onTap: () => Navigator.maybePop(context)),
         ]),
       );
 }

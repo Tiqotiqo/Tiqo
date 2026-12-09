@@ -15,6 +15,7 @@ import '../ui/lists/list_dialogs.dart';
 import '../ui/search/command_palette.dart';
 import 'm_kit.dart';
 import 'm_sheet.dart';
+import '../app/lang.dart';
 
 class _Spot {
   const _Spot(this.label, this.icon, this.color, this.dest, {this.sel});
@@ -25,15 +26,15 @@ class _Spot {
   final Sel? sel;
 }
 
-const _spots = [
-  _Spot('Hoy', Ic.sun, mIcon, Dest.today),
-  _Spot('Bandeja', Ic.inbox, mIcon, Dest.tasks, sel: Sel.smart(SmartList.inbox)),
-  _Spot('Próximos', Ic.calendarRange, mIcon, Dest.upcoming),
-  _Spot('Calendario', Ic.calendarDays, mIcon, Dest.calendar),
-  _Spot('Hábitos', Ic.flame, mIcon, Dest.habits),
-  _Spot('Notas', Ic.notebook, mIcon, Dest.notes),
+final _spots = [
+  _Spot(tr('Today', 'Hoy'), Ic.sun, mIcon, Dest.today),
+  _Spot(tr('Inbox', 'Bandeja'), Ic.inbox, mIcon, Dest.tasks, sel: Sel.smart(SmartList.inbox)),
+  _Spot(tr('Upcoming', 'Próximos'), Ic.calendarRange, mIcon, Dest.upcoming),
+  _Spot(tr('Calendar', 'Calendario'), Ic.calendarDays, mIcon, Dest.calendar),
+  _Spot(tr('Habits', 'Hábitos'), Ic.flame, mIcon, Dest.habits),
+  _Spot(tr('Notes', 'Notas'), Ic.notebook, mIcon, Dest.notes),
   _Spot('Focus', Ic.timer, mIcon, Dest.focus),
-  _Spot('Todas', Ic.squareCheck, mIcon, Dest.tasks, sel: Sel.smart(SmartList.all)),
+  _Spot(tr('All', 'Todas'), Ic.squareCheck, mIcon, Dest.tasks, sel: Sel.smart(SmartList.all)),
   _Spot('Cuentas', Ic.hourglass, mIcon, Dest.countdowns),
 ];
 
@@ -86,16 +87,16 @@ class MobileMenu extends StatelessWidget {
                     height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(22)),
-                    child: const Row(children: [
+                    child: Row(children: [
                       Icon(Ic.search, size: 19, color: C.faint),
                       SizedBox(width: 10),
-                      Expanded(child: Text('Buscar', maxLines: 1, style: TextStyle(fontSize: Fs.base, color: C.faint, fontWeight: FontWeight.w400))),
+                      Expanded(child: Text(tr('Search', 'Buscar'), maxLines: 1, style: TextStyle(fontSize: Fs.base, color: C.faint, fontWeight: FontWeight.w400))),
                     ]),
                   ),
                 ),
               ),
               const SizedBox(width: Sp.sm),
-              MRound(SolarIconsOutline.settings, tip: 'Ajustes', size: 44, onTap: () => go(() => nav.go(Dest.settings))),
+              MRound(SolarIconsOutline.settings, tip: tr('Settings', 'Ajustes'), size: 44, onTap: () => go(() => nav.go(Dest.settings))),
             ]),
           ),
           Expanded(
@@ -118,7 +119,7 @@ class MobileMenu extends StatelessWidget {
                     ),
                 ],
               ),
-              _Head('Listas', onAdd: () => newListDialog(context)),
+              _Head(tr('Lists', 'Listas'), onAdd: () => newListDialog(context)),
               for (final l in lists)
                 _Line(
                   lead: l.emoji.isEmpty
@@ -130,9 +131,9 @@ class MobileMenu extends StatelessWidget {
                   onTap: () => go(() => nav.select(Sel.list(l.id))),
                   onLongPress: () => editListDialog(context, l),
                 ),
-              if (lists.isEmpty) _Line(lead: const Icon(Ic.plus, size: 20, color: C.faint), label: 'Nueva lista', dim: true, onTap: () => newListDialog(context)),
+              if (lists.isEmpty) _Line(lead: const Icon(Ic.plus, size: 20, color: C.faint), label: tr('New list', 'Nueva lista'), dim: true, onTap: () => newListDialog(context)),
               if (rest.isNotEmpty) ...[
-                const _Head('Más'),
+                _Head(tr('More', 'Más')),
                 for (final d in rest)
                   _Line(
                     lead: Icon(destLine(d), size: 20, color: destColor(d)),
@@ -147,14 +148,14 @@ class MobileMenu extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                   decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white.withValues(alpha: .06))),
-                  child: const Row(children: [
+                  child: Row(children: [
                     Icon(SolarIconsOutline.pinList, size: 20, color: C.faint),
                     SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Tu barra de abajo', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
+                        Text(tr('Your bottom bar', 'Tu barra de abajo'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
                         SizedBox(height: 2),
-                        Text('Deja el dedo sobre una sección y elige qué hueco ocupa.', style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.35)),
+                        Text(tr('Hold your finger on a section and choose which slot it takes.', 'Deja el dedo sobre una sección y elige qué hueco ocupa.'), style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.35)),
                       ]),
                     ),
                   ]),
@@ -178,11 +179,11 @@ Future<void> _pinSheet(BuildContext context, Dest d) async {
         Row(children: [
           Icon(destLine(d), size: 22, color: destColor(d)),
           const SizedBox(width: 10),
-          Expanded(child: Text('Poner ${destShort(d)} en la barra', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.3))),
+          Expanded(child: Text(tr('Put ${destShort(d)} in the bar', 'Poner ${destShort(d)} en la barra'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.3))),
         ]),
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 4, bottom: 16),
-          child: Text('Toca la sección que quieres cambiar.', style: TextStyle(fontSize: Fs.md, color: C.faint)),
+          child: Text(tr('Tap the section you want to change.', 'Toca la sección que quieres cambiar.'), style: TextStyle(fontSize: Fs.md, color: C.faint)),
         ),
         Row(children: [
           for (var i = 0; i < tabs.length; i++) ...[
@@ -211,7 +212,7 @@ Future<void> _pinSheet(BuildContext context, Dest d) async {
   );
   if (at == null) return;
   pinToDock(d, at: at);
-  if (context.mounted) toast(context, '${destShort(d)} está en la barra');
+  if (context.mounted) toast(context, tr('${destShort(d)} is in the bar', '${destShort(d)} está en la barra'));
 }
 
 class _Tile extends StatelessWidget {
@@ -261,7 +262,7 @@ class _Head extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.xl, 0, Sp.xs),
         child: Row(children: [
           Expanded(child: Text(text, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.faint))),
-          if (onAdd != null) MRound(Ic.plus, tip: 'Nueva lista', size: 32, fill: Colors.transparent, color: C.faint, onTap: onAdd),
+          if (onAdd != null) MRound(Ic.plus, tip: tr('New list', 'Nueva lista'), size: 32, fill: Colors.transparent, color: C.faint, onTap: onAdd),
         ]),
       );
 }

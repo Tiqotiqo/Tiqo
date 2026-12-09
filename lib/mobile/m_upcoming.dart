@@ -13,6 +13,7 @@ import '../ui/common.dart';
 import '../ui/tasks/task_tile.dart';
 import 'm_kit.dart';
 import 'm_quick.dart';
+import '../app/lang.dart';
 
 class MUpcoming extends StatelessWidget {
   const MUpcoming({super.key, this.onMenu});
@@ -48,7 +49,7 @@ class MUpcoming extends StatelessWidget {
       final String key;
       if (d.isBefore(monthStart)) {
         final mon = addDays(d, -(d.weekday - 1));
-        key = 'Semana del ${DateFormat('d MMM', 'es').format(mon)}';
+        key = tr('Week of ${DateFormat('d MMM', 'en').format(mon)}', 'Semana del ${DateFormat('d MMM', 'es').format(mon)}');
       } else {
         key = toBeginningOfSentenceCase(DateFormat('MMMM', 'es').format(d));
       }
@@ -71,20 +72,20 @@ class MUpcoming extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
-                      'Próximos',
+                    Text(
+                      tr('Upcoming', 'Próximos'),
                       maxLines: 1,
                       style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text),
                     ),
                     const SizedBox(height: 2),
                     MCount(
-                      weekCount == 0 ? 'Semana libre' : (weekCount == 1 ? '1 tarea esta semana' : '$weekCount tareas esta semana'),
+                      weekCount == 0 ? tr('Free week', 'Semana libre') : (weekCount == 1 ? tr('1 task this week', '1 tarea esta semana') : tr('$weekCount tasks this week', '$weekCount tareas esta semana')),
                       style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400),
                     ),
                   ],
                 ),
               ),
-              MRound(Ic.calendar, tip: 'Calendario', onTap: () => Nav.instance.go(Dest.calendar)),
+              MRound(Ic.calendar, tip: tr('Calendar', 'Calendario'), onTap: () => Nav.instance.go(Dest.calendar)),
               FabClaim(onTap: () => showMQuickAdd(context, const Sel.smart(SmartList.tomorrow))),
             ],
           ),
@@ -98,9 +99,9 @@ class MUpcoming extends StatelessWidget {
           for (final k in laterKeys) ...[MLabel(k, count: later[k]!.length), _Group(tasks: later[k]!)],
           if (laterKeys.isEmpty && weekCount == 0) ...[
             const SizedBox(height: Sp.xl),
-            const Center(
+            Center(
               child: Text(
-                'Nada en los próximos tres meses.\nToca un día para apuntar algo.',
+                tr('Nothing in the next three months.\nTap a day to add something.', 'Nada en los próximos tres meses.\nToca un día para apuntar algo.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: Fs.md, color: C.faint, height: 1.4),
               ),
@@ -129,7 +130,7 @@ class _Day extends StatelessWidget {
     final accent = Tq.of(context).accent;
     final tomorrow = day == addDays(today, 1);
     final free = tasks.isEmpty;
-    final name = tomorrow ? 'Mañana' : toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(day));
+    final name = tomorrow ? tr('Tomorrow', 'Mañana') : toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(day));
     final date = tomorrow ? DateFormat('EEE d MMM', 'es').format(day).replaceAll('.', '') : DateFormat('d MMM', 'es').format(day).replaceAll('.', '');
     void add() => showMQuickAdd(context, const Sel.smart(SmartList.inbox), day: day);
 
@@ -175,12 +176,12 @@ class _Day extends StatelessWidget {
             MPress(
               onTap: add,
               radius: 10,
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Libre', style: TextStyle(fontSize: Fs.sm, color: C.dim)),
+                    Text(tr('Free', 'Libre'), style: TextStyle(fontSize: Fs.sm, color: C.dim)),
                     SizedBox(width: 6),
                     Icon(Ic.plus, size: 15, color: C.dim),
                   ],
@@ -260,12 +261,12 @@ class _Group extends StatelessWidget {
                   height: 40,
                   padding: const EdgeInsets.symmetric(horizontal: Sp.lg),
                   alignment: Alignment.centerLeft,
-                  child: const Row(
+                  child: Row(
                     children: [
                       Icon(Ic.plus, size: 15, color: C.dim),
                       SizedBox(width: 8),
                       Text(
-                        'Añadir',
+                        tr('Add', 'Añadir'),
                         style: TextStyle(fontSize: Fs.sm, color: C.dim, fontWeight: FontWeight.w600),
                       ),
                     ],

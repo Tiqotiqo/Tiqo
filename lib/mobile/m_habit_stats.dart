@@ -57,21 +57,21 @@ class _MHabitStatsState extends State<MHabitStats> {
               padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, 0),
               child: Row(
                 children: [
-                  MRound(Ic.chevronLeft, tip: 'Atrás', onTap: () => Navigator.of(context).maybePop()),
+                  MRound(Ic.chevronLeft, tip: tr('Back', 'Atrás'), onTap: () => Navigator.of(context).maybePop()),
                   const SizedBox(width: Sp.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text(
-                          'Estadísticas',
+                        Text(
+                          tr('Stats', 'Estadísticas'),
                           maxLines: 1,
                           style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          one?.name ?? 'Todos tus hábitos',
+                          one?.name ?? tr('All your habits', 'Todos tus hábitos'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: Fs.sm, color: C.faint),
@@ -89,7 +89,7 @@ class _MHabitStatsState extends State<MHabitStats> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: M.side),
                 children: [
-                  _Chip(label: 'Todos', on: _scope == null, onTap: () => setState(() => _scope = null)),
+                  _Chip(label: tr('All', 'Todos'), on: _scope == null, onTap: () => setState(() => _scope = null)),
                   for (final h in habits) _Chip(label: h.name, emoji: h.emoji, color: h.colorValue, on: _scope == h.id, onTap: () => setState(() => _scope = h.id)),
                 ],
               ),
@@ -108,11 +108,11 @@ class _MHabitStatsState extends State<MHabitStats> {
                       Row(
                         children: [
                           Expanded(
-                            child: _Mini(icon: Ic.circleCheck, color: accent, value: '$total', label: 'Veces este año'),
+                            child: _Mini(icon: Ic.circleCheck, color: accent, value: '$total', label: tr('Times this year', 'Veces este año')),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: _Mini(icon: SolarIconsOutline.cupStar, color: C.amber, value: '$best', label: 'Mejor racha'),
+                            child: _Mini(icon: SolarIconsOutline.cupStar, color: C.amber, value: '$best', label: tr('Best streak', 'Mejor racha')),
                           ),
                         ],
                       ),
@@ -122,11 +122,11 @@ class _MHabitStatsState extends State<MHabitStats> {
                       Row(
                         children: [
                           Expanded(
-                            child: _Mini(icon: Ic.target, color: C.blue, value: '$rate %', label: 'Cumplido en 30 días'),
+                            child: _Mini(icon: Ic.target, color: C.blue, value: '$rate %', label: tr('Done in 30 days', 'Cumplido en 30 días')),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: _Mini(icon: Ic.sparkle, color: C.violet, value: '$perfect', label: 'Días perfectos (30 d)'),
+                            child: _Mini(icon: Ic.sparkle, color: C.violet, value: '$perfect', label: tr('Perfect days (30 d)', 'Días perfectos (30 d)')),
                           ),
                         ],
                       ),
@@ -134,27 +134,27 @@ class _MHabitStatsState extends State<MHabitStats> {
                     const SizedBox(height: 10),
                     reveal(
                       _Card(
-                        title: 'Último año',
+                        title: tr('Last year', 'Último año'),
                         child: _Heat(today: today, frac: dayFrac, color: accent),
                       ),
                     ),
                     const SizedBox(height: 10),
                     reveal(
                       _Card(
-                        title: 'Cuándo lo cumples',
-                        sub: 'Últimas 12 semanas',
+                        title: tr('When you do it', 'Cuándo lo cumples'),
+                        sub: tr('Last 12 weeks', 'Últimas 12 semanas'),
                         child: _Weekdays(values: weekday, color: accent),
                       ),
                     ),
                     const SizedBox(height: 10),
                     reveal(
                       _Card(
-                        title: 'Por meses',
+                        title: tr('By month', 'Por meses'),
                         child: _Months(values: monthly, today: today, color: accent),
                       ),
                     ),
                     if (_scope == null && ranked.isNotEmpty) ...[
-                      const MLabel('Por hábito · 30 días'),
+                      MLabel(tr('By habit · 30 days', 'Por hábito · 30 días')),
                       reveal(
                         MGroup(
                           inset: 58,
@@ -198,7 +198,7 @@ class _MHabitStatsState extends State<MHabitStats> {
                                             const SizedBox(height: 8),
                                             _Bar(value: h.rate(today), color: h.colorValue),
                                             const SizedBox(height: 6),
-                                            Text('Racha ${h.currentStreak(today)} · mejor ${h.bestStreak()}', style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                                            Text(tr('Streak ${h.currentStreak(today)} · best ${h.bestStreak()}', 'Racha ${h.currentStreak(today)} · mejor ${h.bestStreak()}'), style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
                                           ],
                                         ),
                                       ),
@@ -223,8 +223,8 @@ class _MHabitStatsState extends State<MHabitStats> {
                             height: 48,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(999)),
-                            child: const Text(
-                              'Abrir el hábito',
+                            child: Text(
+                              tr('Open the habit', 'Abrir el hábito'),
                               style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text),
                             ),
                           ),
@@ -314,22 +314,22 @@ class HabitStatsBody extends StatelessWidget {
       reveal(_Hero(current: st.current, best: st.best, perfectRun: 0, color: accent)),
       const SizedBox(height: 10),
       reveal(Row(children: [
-        Expanded(child: _Mini(icon: Ic.circleCheck, color: accent, value: '${st.total}', label: 'Veces este año')),
+        Expanded(child: _Mini(icon: Ic.circleCheck, color: accent, value: '${st.total}', label: tr('Times this year', 'Veces este año'))),
         const SizedBox(width: 10),
-        Expanded(child: _Mini(icon: SolarIconsOutline.cupStar, color: C.amber, value: '${st.best}', label: 'Mejor racha')),
+        Expanded(child: _Mini(icon: SolarIconsOutline.cupStar, color: C.amber, value: '${st.best}', label: tr('Best streak', 'Mejor racha'))),
       ])),
       const SizedBox(height: 10),
       reveal(Row(children: [
-        Expanded(child: _Mini(icon: Ic.target, color: C.blue, value: '${st.rate} %', label: 'Cumplido en 30 días')),
+        Expanded(child: _Mini(icon: Ic.target, color: C.blue, value: '${st.rate} %', label: tr('Done in 30 days', 'Cumplido en 30 días'))),
         const SizedBox(width: 10),
-        Expanded(child: _Mini(icon: Ic.sparkle, color: C.violet, value: '${st.perfect}', label: 'Días cumplidos (30 d)')),
+        Expanded(child: _Mini(icon: Ic.sparkle, color: C.violet, value: '${st.perfect}', label: tr('Days done (30 d)', 'Días cumplidos (30 d)'))),
       ])),
       const SizedBox(height: 10),
-      reveal(_Card(title: 'Último año', child: _Heat(today: today, frac: st.dayFrac, color: accent))),
+      reveal(_Card(title: tr('Last year', 'Último año'), child: _Heat(today: today, frac: st.dayFrac, color: accent))),
       const SizedBox(height: 10),
-      reveal(_Card(title: 'Cuándo lo cumples', sub: 'Últimas 12 semanas', child: _Weekdays(values: st.weekday, color: accent))),
+      reveal(_Card(title: tr('When you do it', 'Cuándo lo cumples'), sub: tr('Last 12 weeks', 'Últimas 12 semanas'), child: _Weekdays(values: st.weekday, color: accent))),
       const SizedBox(height: 10),
-      reveal(_Card(title: 'Por meses', child: _Months(values: st.monthly, today: today, color: accent))),
+      reveal(_Card(title: tr('By month', 'Por meses'), child: _Months(values: st.monthly, today: today, color: accent))),
     ]);
   }
 }
@@ -420,20 +420,20 @@ class _Hero extends StatelessWidget {
               Flexible(
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(current == 1 ? 'día de racha' : 'días de racha', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text2)),
+                  child: Text(current == 1 ? tr('day streak', 'día de racha') : tr('day streak', 'días de racha'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text2)),
                 ),
               ),
             ]),
             const SizedBox(height: 8),
             Text(
               record
-                  ? '¡Es tu mejor racha! Sigue así.'
+                  ? tr('It\'s your best streak! Keep it up.', '¡Es tu mejor racha! Sigue así.')
                   : best == 0
-                  ? 'Cumple todos tus hábitos un día y empieza tu primera racha.'
-                  : 'Tu récord son $best días. Te faltan ${math.max(0, best - current)}.',
+                  ? tr('Do all your habits in one day and start your first streak.', 'Cumple todos tus hábitos un día y empieza tu primera racha.')
+                  : tr('Your record is $best days. ${math.max(0, best - current)} to go.', 'Tu récord son $best días. Te faltan ${math.max(0, best - current)}.'),
               style: const TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.35),
             ),
-            if (perfectRun > 1) ...[const SizedBox(height: 4), Text('$perfectRun días seguidos cumpliéndolo todo', style: const TextStyle(fontSize: Fs.sm, color: C.muted))],
+            if (perfectRun > 1) ...[const SizedBox(height: 4), Text(tr('$perfectRun days in a row doing it all', '$perfectRun días seguidos cumpliéndolo todo'), style: const TextStyle(fontSize: Fs.sm, color: C.muted))],
           ]),
         ),
       ]),
@@ -618,7 +618,7 @@ class _Heat extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            const Text('Menos', style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
+            Text(tr('Less', 'Menos'), style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
             const SizedBox(width: 6),
             for (final a in const [0.0, .35, .6, 1.0])
               Container(
@@ -631,7 +631,7 @@ class _Heat extends StatelessWidget {
                 ),
               ),
             const SizedBox(width: 3),
-            const Text('Más', style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
+            Text(tr('More', 'Más'), style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
           ],
         ),
       ],
@@ -703,7 +703,7 @@ class _Weekdays extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        Text(top > 0 ? 'Tu mejor día es el ${_names[bestI]}.' : 'Cuando cumplas hábitos verás aquí qué días te van mejor.', style: const TextStyle(fontSize: Fs.sm, color: C.muted)),
+        Text(top > 0 ? tr('Your best day is ${_names[bestI]}.', 'Tu mejor día es el ${_names[bestI]}.') : tr('Once you do your habits you\'ll see here which days work best for you.', 'Cuando cumplas hábitos verás aquí qué días te van mejor.'), style: const TextStyle(fontSize: Fs.sm, color: C.muted)),
       ],
     );
   }

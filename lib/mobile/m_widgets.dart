@@ -16,6 +16,7 @@ import '../ui/common.dart' show isoWeek, toast;
 import '../ui/glyph.dart';
 import '../ui/mascot.dart' show Mascot, TiqoMood;
 import 'm_kit.dart';
+import '../app/lang.dart';
 
 class HomeWidgets {
   HomeWidgets._();
@@ -126,12 +127,12 @@ class HomeWidgets {
     }
   }
 
-  static const gallery = [
-    ('today', 'Hoy', 'Tus tareas de hoy y un botón para apuntar.'),
-    ('week', 'Semana', 'Los próximos 7 días de un vistazo.'),
-    ('habits', 'Hábitos', 'Cómo vas con tus hábitos hoy.'),
-    ('focus', 'Focus', 'Tu tiempo de concentración del día.'),
-    ('countdown', 'Cuenta atrás', 'Los días que faltan para tu fecha.'),
+  static final gallery = [
+    ('today', tr('Today', 'Hoy'), tr('Today\'s tasks and a button to add more.', 'Tus tareas de hoy y un botón para apuntar.')),
+    ('week', tr('Week', 'Semana'), tr('The next 7 days at a glance.', 'Los próximos 7 días de un vistazo.')),
+    ('habits', tr('Habits', 'Hábitos'), tr('How your habits are going today.', 'Cómo vas con tus hábitos hoy.')),
+    ('focus', 'Focus', tr('Your focus time for the day.', 'Tu tiempo de concentración del día.')),
+    ('countdown', tr('Countdown', 'Cuenta atrás'), tr('The days left until your date.', 'Los días que faltan para tu fecha.')),
   ];
 
   static Size sizeOf(String kind) => _kinds[kind]!.$2;
@@ -282,19 +283,19 @@ class _Pal {
   final bool dark;
 }
 
-const _pals = <String, _Pal>{
-  'uva': _Pal('Uva', Color(0xFF7B61FF), Color(0xFF5E45E0)),
-  'lavanda': _Pal('Lavanda', Color(0xFFDCD5FB), Color(0xFFC3B8F3), dark: false),
-  'medianoche': _Pal('Medianoche', Color(0xFF221D45), Color(0xFF15112E)),
-  'grafito': _Pal('Grafito', Color(0xFF1C1C21), Color(0xFF111114)),
-  'pizarra': _Pal('Pizarra', Color(0xFF2E3A48), Color(0xFF1F2833)),
-  'oceano': _Pal('Océano', Color(0xFF1F5FA8), Color(0xFF174A84)),
-  'bosque': _Pal('Bosque', Color(0xFF22634B), Color(0xFF194B39)),
-  'ciruela': _Pal('Ciruela', Color(0xFF5E2E66), Color(0xFF47224D)),
-  'salvia': _Pal('Salvia', Color(0xFFD4E2CF), Color(0xFFBCCFB5), dark: false),
-  'arena': _Pal('Arena', Color(0xFFEFE8DC), Color(0xFFDDD3C3), dark: false),
-  'rosa': _Pal('Rosa', Color(0xFFF6DCE6), Color(0xFFE8C4D2), dark: false),
-  'nube': _Pal('Nube', C.text, Color(0xFFDEDDE5), dark: false),
+final _pals = <String, _Pal>{
+  'uva': _Pal(tr('Grape', 'Uva'), Color(0xFF7B61FF), Color(0xFF5E45E0)),
+  'lavanda': _Pal(tr('Lavender', 'Lavanda'), Color(0xFFDCD5FB), Color(0xFFC3B8F3), dark: false),
+  'medianoche': _Pal(tr('Midnight', 'Medianoche'), Color(0xFF221D45), Color(0xFF15112E)),
+  'grafito': _Pal(tr('Graphite', 'Grafito'), Color(0xFF1C1C21), Color(0xFF111114)),
+  'pizarra': _Pal(tr('Slate', 'Pizarra'), Color(0xFF2E3A48), Color(0xFF1F2833)),
+  'oceano': _Pal(tr('Ocean', 'Océano'), Color(0xFF1F5FA8), Color(0xFF174A84)),
+  'bosque': _Pal(tr('Forest', 'Bosque'), Color(0xFF22634B), Color(0xFF194B39)),
+  'ciruela': _Pal(tr('Plum', 'Ciruela'), Color(0xFF5E2E66), Color(0xFF47224D)),
+  'salvia': _Pal(tr('Sage', 'Salvia'), Color(0xFFD4E2CF), Color(0xFFBCCFB5), dark: false),
+  'arena': _Pal(tr('Sand', 'Arena'), Color(0xFFEFE8DC), Color(0xFFDDD3C3), dark: false),
+  'rosa': _Pal(tr('Pink', 'Rosa'), Color(0xFFF6DCE6), Color(0xFFE8C4D2), dark: false),
+  'nube': _Pal(tr('Cloud', 'Nube'), C.text, Color(0xFFDEDDE5), dark: false),
 };
 
 class WStyle {
@@ -485,28 +486,28 @@ class _TodayW extends StatelessWidget {
     final String sub;
     if (allDone) {
       mood = TiqoMood.dance;
-      head = _pick(['¡Todo hecho!', '¡Día redondo!', '¡Lo has bordado!'], day);
-      sub = 'Tiqo está bailando por ti';
+      head = _pick([tr('All done!', '¡Todo hecho!'), tr('Perfect day!', '¡Día redondo!'), tr('You nailed it!', '¡Lo has bordado!')], day);
+      sub = tr('Tiqo is dancing for you', 'Tiqo está bailando por ti');
     } else if (late.isNotEmpty) {
       mood = TiqoMood.think;
-      head = late.length == 1 ? 'Se te pasó una' : 'Se te pasaron ${late.length}';
-      sub = open.isEmpty ? 'Hoy no tienes más' : 'Y hoy ${open.length == 1 ? 'queda 1' : 'quedan ${open.length}'}';
+      head = late.length == 1 ? tr('You missed one', 'Se te pasó una') : tr('You missed ${late.length}', 'Se te pasaron ${late.length}');
+      sub = open.isEmpty ? tr('Nothing else today', 'Hoy no tienes más') : tr('And ${open.length == 1 ? '1 left' : '${open.length} left'} today', 'Y hoy ${open.length == 1 ? 'queda 1' : 'quedan ${open.length}'}');
     } else if (all.isEmpty) {
       mood = TiqoMood.sleep;
-      head = 'Día despejado';
-      sub = 'Toca + para apuntar algo';
+      head = tr('Clear day', 'Día despejado');
+      sub = tr('Tap + to add something', 'Toca + para apuntar algo');
     } else if (hour >= 21) {
       mood = TiqoMood.look;
-      head = open.length == 1 ? 'Queda 1 antes de dormir' : 'Quedan ${open.length} y es tarde';
-      sub = '$done de ${all.length} hechas';
+      head = open.length == 1 ? tr('1 left before bed', 'Queda 1 antes de dormir') : tr('${open.length} left and it\'s late', 'Quedan ${open.length} y es tarde');
+      sub = tr('$done of ${all.length} done', '$done de ${all.length} hechas');
     } else if (done == 0) {
       mood = hour < 12 ? TiqoMood.stretch : TiqoMood.wave;
-      head = hour < 12 ? '¡Buenos días!' : _pick(['¡Vamos a por ello!', '¡Empieza por una!'], day);
-      sub = open.length == 1 ? 'Tienes 1 tarea hoy' : 'Tienes ${open.length} tareas hoy';
+      head = hour < 12 ? tr('Good morning!', '¡Buenos días!') : _pick([tr('Let\'s go!', '¡Vamos a por ello!'), tr('Start with one!', '¡Empieza por una!')], day);
+      sub = open.length == 1 ? tr('You have 1 task today', 'Tienes 1 tarea hoy') : tr('You have ${open.length} tasks today', 'Tienes ${open.length} tareas hoy');
     } else {
       mood = TiqoMood.happy;
-      head = open.length == 1 ? '¡Solo te queda 1!' : '¡Te quedan ${open.length}!';
-      sub = '$done de ${all.length} hechas';
+      head = open.length == 1 ? tr('Only 1 left!', '¡Solo te queda 1!') : tr('${open.length} left!', '¡Te quedan ${open.length}!');
+      sub = tr('$done of ${all.length} done', '$done de ${all.length} hechas');
     }
     final w = _theme(context);
     final queue = [...late, ...open];
@@ -569,7 +570,7 @@ class _TodayW extends StatelessWidget {
                   if (more > 0)
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: Padding(padding: const EdgeInsets.only(left: 23, top: 1), child: Text('+$more más', style: w.t(10.5, c: w.cardSoft))),
+                      child: Padding(padding: const EdgeInsets.only(left: 23, top: 1), child: Text(tr('+$more more', '+$more más'), style: w.t(10.5, c: w.cardSoft))),
                     ),
                 ]),
               ),
@@ -596,14 +597,14 @@ class _HabitsW extends StatelessWidget {
     final w = _theme(context);
     final mood = hs.isEmpty ? TiqoMood.sleep : (all ? TiqoMood.love : (late ? TiqoMood.think : (doneN == 0 ? TiqoMood.look : TiqoMood.happy)));
     final head = hs.isEmpty
-        ? 'Hoy libre'
+        ? tr('Free today', 'Hoy libre')
         : all
-        ? '¡Racha a salvo!'
+        ? tr('Streak safe!', '¡Racha a salvo!')
         : late
-        ? '¡Que no se apague!'
+        ? tr('Keep it alive!', '¡Que no se apague!')
         : streak > 0
-        ? '$doneN de ${hs.length} hoy'
-        : '¡Empieza tu racha!';
+        ? tr('$doneN of ${hs.length} today', '$doneN de ${hs.length} hoy')
+        : tr('Start your streak!', '¡Empieza tu racha!');
     final shown = hs.take(3).toList();
     final ink = w.dark ? Colors.white : _ink;
     return _Scene(
@@ -621,7 +622,7 @@ class _HabitsW extends StatelessWidget {
                   const SizedBox(width: 2),
                   Text('$streak', style: w.big(32, h: 1)),
                   const SizedBox(width: 4),
-                  Padding(padding: const EdgeInsets.only(bottom: 3), child: Text(streak == 1 ? 'día' : 'días', style: w.t(12.5, w: FontWeight.w900, c: w.soft))),
+                  Padding(padding: const EdgeInsets.only(bottom: 3), child: Text(streak == 1 ? tr('day', 'día') : tr('days', 'días'), style: w.t(12.5, w: FontWeight.w900, c: w.soft))),
                 ])),
                 const SizedBox(height: 3),
                 Text(head, maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(12, w: FontWeight.w900)),
@@ -728,7 +729,7 @@ class _WeekW extends StatelessWidget {
               w,
               r: 14,
               child: next.isEmpty
-                  ? Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text('Nada con hora esta semana', style: w.t(12, c: w.cardSoft)))
+                  ? Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(tr('Nothing scheduled this week', 'Nada con hora esta semana'), style: w.t(12, c: w.cardSoft)))
                   : Column(children: [
                       for (final (at, title, c) in next.take(2))
                         Padding(
@@ -774,7 +775,7 @@ class _FocusW extends StatelessWidget {
             const SizedBox(height: 6),
             SizedBox(width: 96, child: _bar(w, v, h: 7)),
             const SizedBox(height: 4),
-            Text(met ? '¡Meta cumplida!' : 'Meta: ${goal >= 60 ? '${goal ~/ 60} h' : '$goal min'}', style: w.t(10.5, c: w.soft)),
+            Text(met ? tr('Goal reached!', '¡Meta cumplida!') : tr('Goal: ${goal >= 60 ? '${goal ~/ 60} h' : '$goal min'}', 'Meta: ${goal >= 60 ? '${goal ~/ 60} h' : '$goal min'}'), style: w.t(10.5, c: w.soft)),
             const Spacer(),
             Align(alignment: Alignment.bottomRight, child: _round(w, Ic.play, 42)),
           ]),
@@ -801,9 +802,9 @@ class _CountdownW extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Sin fechas', style: w.big(20)),
+              Text(tr('No dates', 'Sin fechas'), style: w.big(20)),
               const SizedBox(height: 3),
-              SizedBox(width: 96, child: Text('Apunta un viaje o un cumple', style: w.t(11.5, c: w.soft))),
+              SizedBox(width: 96, child: Text(tr('Add a trip or a birthday', 'Apunta un viaje o un cumple'), style: w.t(11.5, c: w.soft))),
             ]),
           ),
         ]),
@@ -826,8 +827,8 @@ class _CountdownW extends StatelessWidget {
               if (list.length > 1) Text('+${list.length - 1}', style: w.t(11, w: FontWeight.w900, c: w.soft)),
             ]),
             const SizedBox(height: 4),
-            Text(n == 0 ? '¡Hoy!' : '$n', style: w.big(n == 0 ? 34 : (n > 99 ? 40 : 50), h: 1)),
-            Text(n == 0 ? 'Es el día' : (n == 1 ? 'día' : 'días'), style: w.t(13, w: FontWeight.w900, c: w.soft)),
+            Text(n == 0 ? tr('Today!', '¡Hoy!') : '$n', style: w.big(n == 0 ? 34 : (n > 99 ? 40 : 50), h: 1)),
+            Text(n == 0 ? tr('It\'s the day', 'Es el día') : (n == 1 ? tr('day', 'día') : tr('days', 'días')), style: w.t(13, w: FontWeight.w900, c: w.soft)),
             const Spacer(),
             SizedBox(width: 84, child: Text(c.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: w.t(13, w: FontWeight.w900, h: 1.15))),
           ]),
@@ -847,7 +848,7 @@ class WidgetGallery extends StatelessWidget {
         _GalleryItem(kind: kind, name: name, about: about),
         const SizedBox(height: 24),
       ],
-      const Text('Al añadirlo eliges el color y la opacidad. Para cambiarlo luego, mantén pulsado el widget.', style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.35)),
+      Text(tr('When you add it you pick the color and opacity. To change it later, long-press the widget.', 'Al añadirlo eliges el color y la opacidad. Para cambiarlo luego, mantén pulsado el widget.'), style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.35)),
     ]);
   }
 }
@@ -884,14 +885,14 @@ class _GalleryItem extends StatelessWidget {
           radius: 999,
           onTap: () async {
             final ok = await HomeWidgets.pin(kind);
-            if (context.mounted) toast(context, ok ? 'Elige dónde ponerlo' : 'Mantén pulsado el inicio › Widgets › Tiqotiqo');
+            if (context.mounted) toast(context, ok ? tr('Choose where to put it', 'Elige dónde ponerlo') : tr('Long-press your home screen › Widgets › Tiqotiqo', 'Mantén pulsado el inicio › Widgets › Tiqotiqo'));
           },
           child: Container(
             height: 38,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             alignment: Alignment.center,
             decoration: BoxDecoration(color: C.text, borderRadius: BorderRadius.circular(999)),
-            child: Text('Añadir', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: M.bg)),
+            child: Text(tr('Add', 'Añadir'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: M.bg)),
           ),
         ),
       ]),
@@ -965,7 +966,7 @@ class _SetupPageState extends State<_SetupPage> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(22, 18, 22, 0),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Tu widget', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.6)),
+                    Text(tr('Your widget', 'Tu widget'), style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.6)),
                     const SizedBox(height: 2),
                     Text(name, style: const TextStyle(fontSize: Fs.base, color: C.faint)),
                   ]),
@@ -987,7 +988,7 @@ class _SetupPageState extends State<_SetupPage> {
                 Expanded(
                   child: ListView(padding: const EdgeInsets.fromLTRB(22, 22, 22, 16), children: [
                     Row(children: [
-                      const Text('Fondo', style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
+                      Text(tr('Background', 'Fondo'), style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
                       const Spacer(),
                       Text(_pals[_style.bg]!.name, style: const TextStyle(fontSize: Fs.md, color: C.faint)),
                     ]),
@@ -1010,7 +1011,7 @@ class _SetupPageState extends State<_SetupPage> {
                     ]),
                     const SizedBox(height: 26),
                     Row(children: [
-                      const Text('Opacidad', style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
+                      Text(tr('Opacity', 'Opacidad'), style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
                       const Spacer(),
                       Text(_style.op <= 35 ? 'Invisible' : '${_style.op} %', style: const TextStyle(fontSize: Fs.md, color: C.faint)),
                     ]),
@@ -1025,7 +1026,7 @@ class _SetupPageState extends State<_SetupPage> {
                       ),
                       child: Slider(value: _style.op.toDouble(), min: 0, max: 100, onChanged: (v) => setState(() => _style = WStyle(_style.bg, (v / 5).round() * 5))),
                     ),
-                    const Text('Por debajo del 35 % el fondo desaparece y el texto lleva sombra para leerse sobre tu fondo de pantalla.', style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.35)),
+                    Text(tr('Below 35% the background disappears and the text gets a shadow so it\'s readable over your wallpaper.', 'Por debajo del 35 % el fondo desaparece y el texto lleva sombra para leerse sobre tu fondo de pantalla.'), style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.35)),
                   ]),
                 ),
                 Padding(
@@ -1037,7 +1038,7 @@ class _SetupPageState extends State<_SetupPage> {
                       height: 56,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: C.text, borderRadius: BorderRadius.circular(999)),
-                      child: Text(_saving ? 'Guardando…' : 'Listo', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, color: M.bg)),
+                      child: Text(_saving ? tr('Saving…', 'Guardando…') : tr('Done', 'Listo'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, color: M.bg)),
                     ),
                   ),
                 ),

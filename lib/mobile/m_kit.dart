@@ -8,6 +8,7 @@ import 'package:solar_icons/solar_icons.dart';
 
 import '../app/nav.dart';
 import '../app/theme.dart';
+import '../app/lang.dart';
 
 bool debugPhone = false;
 
@@ -40,28 +41,28 @@ const mIcon = Color(0xFFE4E4E4);
 Color destColor(Dest d) => mIcon;
 
 String destShort(Dest d) => switch (d) {
-      Dest.notes => 'Notas',
+      Dest.notes => tr('Notes', 'Notas'),
       Dest.focus => 'Focus',
-      Dest.stats => 'Resumen',
-      Dest.study => 'Estudios',
+      Dest.stats => tr('Overview', 'Resumen'),
+      Dest.study => tr('Studies', 'Estudios'),
       Dest.board => 'Canvas',
-      Dest.canvas => 'Lienzo',
-      Dest.tasks => 'Listas',
+      Dest.canvas => tr('Sketch', 'Lienzo'),
+      Dest.tasks => tr('Lists', 'Listas'),
       _ => _names[d] ?? d.name,
     };
 
-const _names = {
-  Dest.home: 'Inicio',
-  Dest.today: 'Hoy',
-  Dest.upcoming: 'Próximos',
-  Dest.calendar: 'Calendario',
-  Dest.matrix: 'Matriz',
-  Dest.habits: 'Hábitos',
-  Dest.countdowns: 'Cuentas atrás',
-  Dest.settings: 'Ajustes',
-  Dest.personalize: 'Apariencia',
-  Dest.files: 'Archivos',
-  Dest.ai: 'Asistente',
+final _names = {
+  Dest.home: tr('Home', 'Inicio'),
+  Dest.today: tr('Today', 'Hoy'),
+  Dest.upcoming: tr('Upcoming', 'Próximos'),
+  Dest.calendar: tr('Calendar', 'Calendario'),
+  Dest.matrix: tr('Matrix', 'Matriz'),
+  Dest.habits: tr('Habits', 'Hábitos'),
+  Dest.countdowns: tr('Countdowns', 'Cuentas atrás'),
+  Dest.settings: tr('Settings', 'Ajustes'),
+  Dest.personalize: tr('Appearance', 'Apariencia'),
+  Dest.files: tr('Files', 'Archivos'),
+  Dest.ai: tr('Assistant', 'Asistente'),
 };
 
 class MPress extends StatefulWidget {
@@ -331,7 +332,7 @@ class MenuDots extends StatelessWidget {
   final Color? fill;
 
   @override
-  Widget build(BuildContext context) => MRound(SolarIconsOutline.menuDots, onTap: onTap, tip: 'Menú', size: size, fill: fill, menu: true);
+  Widget build(BuildContext context) => MRound(SolarIconsOutline.menuDots, onTap: onTap, tip: tr('Menu', 'Menú'), size: size, fill: fill, menu: true);
 }
 
 class MTitle extends StatelessWidget {

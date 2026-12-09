@@ -11,6 +11,7 @@ import '../ui/kit.dart';
 import '../ui/tasks/due_picker.dart';
 import '../ui/tasks/quick_add.dart' show QuickAddController;
 import 'm_kit.dart';
+import '../app/lang.dart';
 
 Future<void> showMQuickAdd(BuildContext context, Sel sel, {DateTime? day}) => showModalBottomSheet(
       context: context,
@@ -112,7 +113,7 @@ class _SheetState extends State<_Sheet> {
   Future<void> _pickList(BuildContext bc) async {
     final box = bc.findRenderObject() as RenderBox;
     final v = await menuAt<String>(bc, box.localToGlobal(Offset(0, -8)), [
-      const MenuOpt('', 'Bandeja de entrada', icon: Ic.inbox),
+      MenuOpt('', tr('Inbox', 'Bandeja de entrada'), icon: Ic.inbox),
       for (final n in _names) MenuOpt(n, n, icon: Ic.list),
     ]);
     if (v != null && mounted) setState(() => _list = v.isEmpty ? null : v);
@@ -129,13 +130,13 @@ class _SheetState extends State<_Sheet> {
     final prio = p?.priority ?? _prio;
     final list = p?.listName ?? _list;
     String dueLabel() {
-      if (due == null) return 'Fecha';
+      if (due == null) return tr('Date', 'Fecha');
       final fake = Task(id: '', title: '', due: due, hasTime: hasTime, createdAt: now, updatedAt: now);
       return fmtDue(fake, now);
     }
 
     final extra = <Widget>[
-      if (p?.recurrence != null) _chip(Ic.repeat, 'Se repite', accent),
+      if (p?.recurrence != null) _chip(Ic.repeat, tr('Repeats', 'Se repite'), accent),
       if (p?.duration != null) _chip(Ic.timer, '${p!.duration} min', accent),
       for (final t in p?.tags ?? const <String>[]) _chip(Ic.hash, t, C.green),
     ];
@@ -174,7 +175,7 @@ class _SheetState extends State<_Sheet> {
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
-                hintText: _added > 0 ? 'Otra más…' : 'Nueva tarea',
+                hintText: _added > 0 ? tr('One more…', 'Otra más…') : tr('New task', 'Nueva tarea'),
                 hintStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: C.dim),
               ),
             ),
@@ -186,7 +187,7 @@ class _SheetState extends State<_Sheet> {
             child: empty
                 ? Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text(_added > 0 ? (_added == 1 ? '1 añadida' : '$_added añadidas') : 'Prueba «mañana 17:00 #trabajo !alta»',
+                    child: Text(_added > 0 ? (_added == 1 ? tr('1 added', '1 añadida') : tr('$_added added', '$_added añadidas')) : tr('Try "tomorrow 5pm #work !high"', 'Prueba «mañana 17:00 #trabajo !alta»'),
                         style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
                   )
                 : extra.isEmpty
@@ -205,9 +206,9 @@ class _SheetState extends State<_Sheet> {
                   child: ListView(scrollDirection: Axis.horizontal, children: [
                   _Opt(icon: Ic.calendar, label: dueLabel(), on: due != null, color: C.text, onTap: _pickDate),
                   const SizedBox(width: 6),
-                  Builder(builder: (bc) => _Opt(icon: Ic.flag, label: prio == null ? 'Prioridad' : priorityNames[prio]!, on: prio != null, color: prio == null ? M.slate : priorityColor(prio, C.muted), onTap: () => _pickPrio(bc))),
+                  Builder(builder: (bc) => _Opt(icon: Ic.flag, label: prio == null ? tr('Priority', 'Prioridad') : priorityNames[prio]!, on: prio != null, color: prio == null ? M.slate : priorityColor(prio, C.muted), onTap: () => _pickPrio(bc))),
                   const SizedBox(width: 6),
-                  Builder(builder: (bc) => _Opt(icon: Ic.list, label: list ?? 'Lista', on: list != null, color: C.text, onTap: () => _pickList(bc))),
+                  Builder(builder: (bc) => _Opt(icon: Ic.list, label: list ?? tr('List', 'Lista'), on: list != null, color: C.text, onTap: () => _pickList(bc))),
                   const SizedBox(width: 12),
                 ]),
                 ),

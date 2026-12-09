@@ -15,6 +15,7 @@ import '../ui/glyph.dart';
 import '../ui/habits/habits_view.dart' show HabitNav, editHabit;
 import 'm_habit_stats.dart';
 import 'm_kit.dart';
+import '../app/lang.dart';
 
 class MHabits extends StatelessWidget {
   const MHabits({super.key, required this.habits, this.onMenu});
@@ -39,12 +40,12 @@ class MHabits extends StatelessWidget {
             const SizedBox(width: Sp.md),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                const Text('Hábitos', maxLines: 1, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
+                Text(tr('Habits', 'Hábitos'), maxLines: 1, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
                 const SizedBox(height: 2),
-                MCount(todays.isEmpty ? 'Hoy todos descansan' : '$done de ${todays.length} hoy', style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
+                MCount(todays.isEmpty ? tr('All resting today', 'Hoy todos descansan') : tr('$done of ${todays.length} today', '$done de ${todays.length} hoy'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
               ]),
             ),
-            if (habits.isNotEmpty) MRound(Ic.chartColumn, tip: 'Estadísticas', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MHabitStats()))),
+            if (habits.isNotEmpty) MRound(Ic.chartColumn, tip: tr('Stats', 'Estadísticas'), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MHabitStats()))),
             FabClaim(onTap: () => editHabit(context, null)),
           ]),
           const SizedBox(height: Sp.lg),
@@ -53,7 +54,7 @@ class MHabits extends StatelessWidget {
             _HabitCard(key: ValueKey(h.id), habit: h, today: today),
           ],
           if (resting.isNotEmpty) ...[
-            const MLabel('Hoy descansan'),
+            MLabel(tr('Resting today', 'Hoy descansan')),
             for (final (i, h) in resting.indexed) ...[
               if (i > 0) const SizedBox(height: 10),
               _HabitCard(key: ValueKey(h.id), habit: h, today: today, resting: true),
@@ -80,7 +81,7 @@ class _HabitCard extends StatelessWidget {
     final count = h.countOn(today);
     final meta = <String>[
       if (h.goal > 1) '$count/${h.goal}${h.unit.isEmpty ? '' : ' ${h.unit}'}',
-      h.weekdays.isEmpty ? (h.timesPerWeek > 0 ? '${h.timesPerWeek} por semana' : 'Diario') : '${h.weekdays.length} días/sem',
+      h.weekdays.isEmpty ? (h.timesPerWeek > 0 ? tr('${h.timesPerWeek} per week', '${h.timesPerWeek} por semana') : tr('Daily', 'Diario')) : tr('${h.weekdays.length} days/wk', '${h.weekdays.length} días/sem'),
       if (h.area.isNotEmpty) h.area,
     ];
     void open() {

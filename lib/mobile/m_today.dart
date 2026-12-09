@@ -24,6 +24,7 @@ import '../ui/review/week_review.dart';
 import '../ui/search/command_palette.dart';
 import '../ui/tasks/task_tile.dart';
 import 'm_kit.dart';
+import '../app/lang.dart';
 
 class MToday extends StatefulWidget {
   const MToday({super.key, this.onMenu});
@@ -90,11 +91,11 @@ class _MTodayState extends State<MToday> {
     };
 
     final title = isToday
-        ? 'Hoy'
+        ? tr('Today', 'Hoy')
         : _day == addDays(today, 1)
-            ? 'Mañana'
+            ? tr('Tomorrow', 'Mañana')
             : _day == addDays(today, -1)
-                ? 'Ayer'
+                ? tr('Yesterday', 'Ayer')
                 : toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(_day));
     final weekday = title != 'Hoy' && title != 'Mañana' && title != 'Ayer';
     final sub = weekday ? DateFormat("d 'de' MMMM", 'es').format(_day) : toBeginningOfSentenceCase(DateFormat("EEEE, d 'de' MMMM", 'es').format(_day));
@@ -117,11 +118,11 @@ class _MTodayState extends State<MToday> {
           children: [
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(child: MTitle(title, sub: isToday ? sub : (title == sub ? null : sub))),
-              if (!isToday) ...[const SizedBox(width: Sp.sm), Padding(padding: const EdgeInsets.only(bottom: 2), child: MLink('Hoy', onTap: () => _setDay(today)))],
+              if (!isToday) ...[const SizedBox(width: Sp.sm), Padding(padding: const EdgeInsets.only(bottom: 2), child: MLink(tr('Today', 'Hoy'), onTap: () => _setDay(today)))],
               const SizedBox(width: Sp.sm),
               Semantics(
                 button: true,
-                label: 'Pídeselo a Tiqo',
+                label: tr('Ask Tiqo', 'Pídeselo a Tiqo'),
                 child: MPress(
                   radius: 999,
                   haptic: true,
@@ -133,21 +134,21 @@ class _MTodayState extends State<MToday> {
                 ),
               ),
               const SizedBox(width: 4),
-              MRound(Ic.search, tip: 'Buscar', size: 38, onTap: () => showCommandPalette(context)),
+              MRound(Ic.search, tip: tr('Search', 'Buscar'), size: 38, onTap: () => showCommandPalette(context)),
               const SizedBox(width: 6),
-              Builder(builder: (bc) => MRound(Ic.ellipsis, tip: 'Opciones de Hoy', size: 38, onTap: () => _options(bc, overdue, today))),
+              Builder(builder: (bc) => MRound(Ic.ellipsis, tip: tr('Today options', 'Opciones de Hoy'), size: 38, onTap: () => _options(bc, overdue, today))),
             ]),
             if (overdue.isNotEmpty) ...[
-              MLabel('Vencidas', color: M.red, count: overdue.length, trailing: MLink('Pasar a hoy', onTap: () => _moveOverdue(overdue, today))),
+              MLabel(tr('Overdue', 'Vencidas'), color: M.red, count: overdue.length, trailing: MLink(tr('Move to today', 'Pasar a hoy'), onTap: () => _moveOverdue(overdue, today))),
               _TaskCard(tasks: overdue, showDate: true, limit: 3, onMore: () => Nav.instance.select(const Sel.smart(SmartList.all))),
             ],
             if (timed.isNotEmpty) ...[
               MLabel('Agenda', count: timed.length),
               _Agenda(tasks: timed.take(6).toList(), now: isToday ? now : null),
-              if (timed.length > 6) Padding(padding: const EdgeInsets.only(left: 78), child: MLink('Ver las ${timed.length} en el calendario', onTap: () => Nav.instance.go(Dest.calendar))),
+              if (timed.length > 6) Padding(padding: const EdgeInsets.only(left: 78), child: MLink(tr('See all ${timed.length} in the calendar', 'Ver las ${timed.length} en el calendario'), onTap: () => Nav.instance.go(Dest.calendar))),
             ],
             if (loose.isNotEmpty) ...[
-              MLabel(timed.isEmpty ? (isToday ? 'Para hoy' : 'Este día') : 'Cuando quieras', count: loose.length),
+              MLabel(timed.isEmpty ? (isToday ? tr('For today', 'Para hoy') : tr('This day', 'Este día')) : tr('Whenever you want', 'Cuando quieras'), count: loose.length),
               _TaskCard(tasks: loose, onMore: () => Nav.instance.select(const Sel.smart(SmartList.all))),
             ],
             if (open.isEmpty && overdue.isEmpty) ...[
@@ -155,7 +156,7 @@ class _MTodayState extends State<MToday> {
               _Clear(isToday: isToday, anyDone: done.isNotEmpty),
             ],
             if (habits.isNotEmpty) ...[
-              MLabel('Hábitos', count: habits.length, trailing: MLink('Ver todos', onTap: () => Nav.instance.go(Dest.habits))),
+              MLabel(tr('Habits', 'Hábitos'), count: habits.length, trailing: MLink(tr('See all', 'Ver todos'), onTap: () => Nav.instance.go(Dest.habits))),
               _HabitRing(habits: habits, day: _day),
             ],
             if (done.isNotEmpty) ...[
@@ -167,7 +168,7 @@ class _MTodayState extends State<MToday> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.lg, Sp.xs, Sp.sm),
                   child: Row(children: [
-                    const Text('Hechas', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.muted)),
+                    Text(tr('Done', 'Hechas'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.muted)),
                     const SizedBox(width: 6),
                     Text('${done.length}', style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.dim)),
                     const SizedBox(width: 4),
@@ -227,21 +228,21 @@ class _MTodayState extends State<MToday> {
 
   void _moveOverdue(List<Task> overdue, DateTime today) {
     final s = AppState.instance;
-    s.batch('Pasar a hoy', overdue, (t) {
+    s.batch(tr('Move to today', 'Pasar a hoy'), overdue, (t) {
       final d = t.due!;
       t.due = DateTime(today.year, today.month, today.day, d.hour, d.minute);
     });
-    toast(context, '${overdue.length} pasadas a hoy', undo: true);
+    toast(context, tr('${overdue.length} moved to today', '${overdue.length} pasadas a hoy'), undo: true);
   }
 
   Future<void> _options(BuildContext bc, List<Task> overdue, DateTime today) async {
     final s = AppState.instance;
     final box = bc.findRenderObject() as RenderBox;
     final v = await menuAt<String>(bc, box.localToGlobal(Offset(box.size.width, box.size.height + 6)), [
-      MenuOpt('habits', '${s.setting('todayHabits', true) ? 'Ocultar' : 'Mostrar'} hábitos', icon: Ic.flame),
-      if (overdue.isNotEmpty) const MenuOpt('overdue', 'Pasar vencidas a hoy', icon: Ic.rotateCcw),
-      const MenuOpt('review', 'Repaso del día', icon: Ic.listChecks, divider: true),
-      const MenuOpt('week', 'Repaso de la semana', icon: Ic.calendarDays),
+      MenuOpt('habits', tr('${s.setting('todayHabits', true) ? 'Hide' : 'Show'} habits', '${s.setting('todayHabits', true) ? 'Ocultar' : 'Mostrar'} hábitos'), icon: Ic.flame),
+      if (overdue.isNotEmpty) MenuOpt('overdue', tr('Move overdue to today', 'Pasar vencidas a hoy'), icon: Ic.rotateCcw),
+      MenuOpt('review', tr('Daily review', 'Repaso del día'), icon: Ic.listChecks, divider: true),
+      MenuOpt('week', tr('Weekly review', 'Repaso de la semana'), icon: Ic.calendarDays),
     ]);
     if (v == null || !mounted) return;
     switch (v) {
@@ -419,7 +420,7 @@ class _TaskCard extends StatelessWidget {
                       )
                     : TaskTile(task: shown[i], showDate: showDate),
               ),
-            if (cut) _MoreRow(label: 'Ver todas', count: tasks.length, onTap: onMore!),
+            if (cut) _MoreRow(label: tr('See all', 'Ver todas'), count: tasks.length, onTap: onMore!),
           ]),
         ),
       ),
@@ -463,10 +464,10 @@ class _Clear extends StatelessWidget {
         child: Column(children: [
           Icon(anyDone ? Ic.mCheckRounded : Ic.sun, size: 40, color: anyDone ? M.green : C.muted),
           const SizedBox(height: 14),
-          Text(anyDone ? 'Nada más por hoy' : (isToday ? 'Día despejado' : 'Nada para este día'),
+          Text(anyDone ? tr('Nothing else today', 'Nada más por hoy') : (isToday ? tr('Clear day', 'Día despejado') : tr('Nothing for this day', 'Nada para este día')),
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: C.text)),
           const SizedBox(height: 4),
-          const Text('Toca + para apuntar algo.', textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.md, color: C.faint)),
+          Text(tr('Tap + to add something.', 'Toca + para apuntar algo.'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.md, color: C.faint)),
         ]),
       );
 }
@@ -573,7 +574,7 @@ class _DayRing extends StatelessWidget {
       scale: .9,
       wash: false,
       child: Semantics(
-        label: total == 0 ? 'Nada para este día' : '$got de $total hechas',
+        label: total == 0 ? tr('Nothing for this day', 'Nada para este día') : tr('$got of $total done', '$got de $total hechas'),
         child: SizedBox(
           width: 44,
           height: 44,
@@ -700,7 +701,7 @@ class _MoreDot extends StatelessWidget {
               child: Text('+$n', style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, color: C.text2)),
             ),
             const SizedBox(height: 6),
-            const Text('Más', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
+            Text(tr('More', 'Más'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
           ]),
         ),
       );
