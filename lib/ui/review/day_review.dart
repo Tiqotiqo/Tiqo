@@ -8,6 +8,7 @@ import '../../data/models.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../tasks/due_picker.dart';
+import '../../app/lang.dart';
 
 Future<void> showDayReview(BuildContext context) => showSqDialog(context, width: 520, scroll: true, builder: (_) => const _DayReview());
 
@@ -80,12 +81,12 @@ class _DayReviewState extends State<_DayReview> {
         ),
         const SizedBox(height: Sp.lg),
         row([
-          Btn('Hoy', pill: true, primary: true, onTap: () => _next(() => _move(t, today))),
-          Btn('Mañana', pill: true, onTap: () => _next(() => _move(t, addDays(today, 1)))),
-          Btn('Lunes', pill: true, onTap: () => _next(() => _move(t, addDays(today, 8 - today.weekday)))),
+          Btn(tr('Today', 'Hoy'), pill: true, primary: true, onTap: () => _next(() => _move(t, today))),
+          Btn(tr('Tomorrow', 'Mañana'), pill: true, onTap: () => _next(() => _move(t, addDays(today, 1)))),
+          Btn(tr('Monday', 'Lunes'), pill: true, onTap: () => _next(() => _move(t, addDays(today, 8 - today.weekday)))),
         ]),
         row([
-          Btn('Otra fecha', icon: Ic.calendar, pill: true, onTap: () async {
+          Btn(tr('Another date', 'Otra fecha'), icon: Ic.calendar, pill: true, onTap: () async {
             final d = await pickDue(context, due: t.due, hasTime: t.hasTime, recurrence: t.recurrence, duration: t.duration);
             if (d != null) {
               _next(() => s.update(t, (x) {
@@ -93,27 +94,27 @@ class _DayReviewState extends State<_DayReview> {
                     x.hasTime = d.hasTime;
                     x.recurrence = d.recurrence;
                     x.duration = d.duration;
-                  }, label: 'Repaso'));
+                  }, label: tr('Review', 'Repaso')));
             }
           }),
-          Btn('Sin fecha', pill: true, onTap: () => _next(() => s.update(t, (x) => x.due = null, label: 'Repaso'))),
+          Btn(tr('No date', 'Sin fecha'), pill: true, onTap: () => _next(() => s.update(t, (x) => x.due = null, label: tr('Review', 'Repaso')))),
         ]),
         row([
-          Btn('Ya está hecha', icon: Ic.check, pill: true, onTap: () => _next(() => s.complete(t))),
-          Btn('No la haré', icon: Ic.ban, pill: true, onTap: () => _next(() => s.wontDo(t))),
+          Btn(tr('Already done', 'Ya está hecha'), icon: Ic.check, pill: true, onTap: () => _next(() => s.complete(t))),
+          Btn(tr('Won\'t do', 'No la haré'), icon: Ic.ban, pill: true, onTap: () => _next(() => s.wontDo(t))),
         ]),
-        Align(alignment: Alignment.centerRight, child: Btn('Saltar el resto', ghost: true, dense: true, onTap: () => setState(() => _step = 1))),
+        Align(alignment: Alignment.centerRight, child: Btn(tr('Skip the rest', 'Saltar el resto'), ghost: true, dense: true, onTap: () => setState(() => _step = 1))),
       ]);
     } else if (_step <= 1) {
       body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Hoy: ${todays.length} ${todays.length == 1 ? 'tarea' : 'tareas'}${doneToday > 0 ? ' · $doneToday hechas' : ''}',
+        Text('Hoy: ${todays.length} ${todays.length == 1 ? 'tarea' : 'tareas'}${doneToday > 0 ? tr(' · $doneToday done', ' · $doneToday hechas') : ''}',
             style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
         const SizedBox(height: 4),
         Text(
-          planned == 0 ? 'Sin duraciones estimadas.' : 'Piden ${hm(planned)} y te quedan ${hm(free)} libres.',
+          planned == 0 ? tr('No estimated durations.', 'Sin duraciones estimadas.') : tr('They need ${hm(planned)} and you have ${hm(free)} free.', 'Piden ${hm(planned)} y te quedan ${hm(free)} libres.'),
           style: TextStyle(fontSize: Fs.sm, color: planned > free && planned > 0 ? C.red : tq.muted),
         ),
-        if (planned > free && planned > 0) const Text('Es más de lo que cabe: mueve algo a mañana.', style: TextStyle(color: C.faint, fontSize: Fs.xs)),
+        if (planned > free && planned > 0) Text(tr('That\'s more than fits: move something to tomorrow.', 'Es más de lo que cabe: mueve algo a mañana.'), style: TextStyle(color: C.faint, fontSize: Fs.xs)),
         const SizedBox(height: Sp.md),
         ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 280),
@@ -130,26 +131,26 @@ class _DayReviewState extends State<_DayReview> {
                       if (t.hasTime) Text(fmtDue(t, now), style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
                     ]),
                   ),
-                  Btn('Mañana', dense: true, ghost: true, onTap: () => _move(t, addDays(today, 1))),
+                  Btn(tr('Tomorrow', 'Mañana'), dense: true, ghost: true, onTap: () => _move(t, addDays(today, 1))),
                 ]),
               ),
           ]),
         ),
         const SizedBox(height: Sp.md),
         row([
-          Btn('Colocar en huecos libres', icon: Ic.magic, pill: true, primary: true, onTap: () {
+          Btn(tr('Fit into free slots', 'Colocar en huecos libres'), icon: Ic.magic, pill: true, primary: true, onTap: () {
             final n = s.autoSchedule(today);
-            toast(context, n == 0 ? 'Nada que colocar' : '$n colocadas en tus huecos libres', undo: n > 0);
+            toast(context, n == 0 ? tr('Nothing to fit', 'Nada que colocar') : tr('$n fitted into your free slots', '$n colocadas en tus huecos libres'), undo: n > 0);
           }),
         ]),
         if (now.hour >= 17 && todays.isNotEmpty)
           row([
-            Btn('Pasar lo pendiente a mañana', pill: true, onTap: () {
-              s.batch('Pasar a mañana', todays.where((t) => t.recurrence == null), (t) {
+            Btn(tr('Move what\'s pending to tomorrow', 'Pasar lo pendiente a mañana'), pill: true, onTap: () {
+              s.batch(tr('Move to tomorrow', 'Pasar a mañana'), todays.where((t) => t.recurrence == null), (t) {
                 final d = t.due ?? today;
                 t.due = DateTime(today.year, today.month, today.day + 1, d.hour, d.minute);
               });
-              toast(context, 'Lo pendiente pasa a mañana', undo: true);
+              toast(context, tr('What\'s pending moves to tomorrow', 'Lo pendiente pasa a mañana'), undo: true);
             }),
           ]),
       ]);
@@ -157,8 +158,8 @@ class _DayReviewState extends State<_DayReview> {
       body = const SizedBox();
     }
     return SqAlert(
-      title: _step == 0 && overdue.isNotEmpty ? 'Repaso: lo vencido' : 'Repaso: tu día',
-      actions: Btn('Cerrar', pill: true, onTap: () => Navigator.pop(context)),
+      title: _step == 0 && overdue.isNotEmpty ? tr('Review: overdue', 'Repaso: lo vencido') : tr('Review: your day', 'Repaso: tu día'),
+      actions: Btn(tr('Close', 'Cerrar'), pill: true, onTap: () => Navigator.pop(context)),
       child: body,
     );
   }
@@ -167,6 +168,6 @@ class _DayReviewState extends State<_DayReview> {
     AppState.instance.update(t, (x) {
       final d = x.due;
       x.due = d != null && x.hasTime ? DateTime(day.year, day.month, day.day, d.hour, d.minute) : day;
-    }, label: 'Repaso');
+    }, label: tr('Review', 'Repaso'));
   }
 }

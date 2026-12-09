@@ -26,6 +26,7 @@ import '../lock.dart';
 import '../review/day_review.dart';
 import '../review/week_review.dart';
 import '../tasks/task_extras.dart' show resolveTaskLink;
+import '../../app/lang.dart';
 
 class _Cmd {
   _Cmd(this.group, this.icon, this.label, this.run, {this.hint, this.color});
@@ -53,7 +54,7 @@ Future<void> _openPalette(BuildContext context) {
   return showGeneralDialog(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'Cerrar',
+    barrierLabel: tr('Close', 'Cerrar'),
     barrierColor: Colors.black.withValues(alpha: .4),
     transitionDuration: Mo.slow,
     transitionBuilder: (ctx, a, _, child) {
@@ -95,15 +96,15 @@ class _PaletteState extends State<_Palette> {
     final out = <_Cmd>[];
     final linked = q.isEmpty ? null : resolveTaskLink(q);
     if (linked != null) {
-      out.add(_Cmd('Abrir', Ic.link, linked.title, (c) => openTask(Nav.instance.navigatorKey.currentContext ?? c, linked)));
+      out.add(_Cmd(tr('Open', 'Abrir'), Ic.link, linked.title, (c) => openTask(Nav.instance.navigatorKey.currentContext ?? c, linked)));
     }
     if (q.isNotEmpty) {
       final p = parseQuick(q, DateTime.now(), listNames: [for (final l in s.activeLists) l.name]);
-      out.add(_Cmd('Crear', Ic.plus, 'Tarea: ${p.title}', (c) {
+      out.add(_Cmd(tr('Create', 'Crear'), Ic.plus, 'Tarea: ${p.title}', (c) {
         s.addParsed(p, context: nav.sel);
-        toast(c, 'Tarea creada', undo: true);
-      }, hint: nav.wide ? 'Intro' : null));
-      out.add(_Cmd('Crear', Ic.notebook, 'Nota: $q', (_) {
+        toast(c, tr('Task created', 'Tarea creada'), undo: true);
+      }, hint: nav.wide ? tr('Enter', 'Intro') : null));
+      out.add(_Cmd(tr('Create', 'Crear'), Ic.notebook, 'Nota: $q', (_) {
         final n = v.byTitle(q) ?? v.newNote(title: q);
         NoteNav.instance.openNote(n.id);
         nav.go(Dest.notes);
@@ -120,39 +121,39 @@ class _PaletteState extends State<_Palette> {
       for (final l in s.activeLists) _Cmd('Ir a', Ic.list, 'Lista: ${l.name}', (_) => nav.select(Sel.list(l.id)), color: l.colorValue),
       for (final f in s.filterList) _Cmd('Ir a', Ic.funnel, 'Filtro: ${f.name}', (_) => nav.select(Sel.filter(f.id))),
       for (final t in s.allTags) _Cmd('Ir a', Ic.hash, 'Etiqueta: $t', (_) => nav.select(Sel.tag(t)), color: tagColor(t)),
-      _Cmd('Acciones', Ic.listPlus, 'Nueva lista', (c) => newListDialog(c)),
-      _Cmd('Acciones', Ic.funnel, 'Nuevo filtro', (c) => filterDialog(c)),
-      _Cmd('Acciones', Ic.bookmark, 'Añadir desde plantilla', (c) => insertTemplate(c, nav.sel)),
-      _Cmd('Acciones', Ic.timer, 'Empezar Focus', (_) {
+      _Cmd(tr('Actions', 'Acciones'), Ic.listPlus, tr('New list', 'Nueva lista'), (c) => newListDialog(c)),
+      _Cmd(tr('Actions', 'Acciones'), Ic.funnel, tr('New filter', 'Nuevo filtro'), (c) => filterDialog(c)),
+      _Cmd(tr('Actions', 'Acciones'), Ic.bookmark, tr('Add from template', 'Añadir desde plantilla'), (c) => insertTemplate(c, nav.sel)),
+      _Cmd(tr('Actions', 'Acciones'), Ic.timer, tr('Start Focus', 'Empezar Focus'), (_) {
         nav.go(Dest.focus);
         FocusController.instance.start();
       }),
-      _Cmd('Acciones', Ic.magic, 'Planificar hoy en los huecos libres', (c) {
+      _Cmd(tr('Actions', 'Acciones'), Ic.magic, tr('Plan today in free slots', 'Planificar hoy en los huecos libres'), (c) {
         final n = s.autoSchedule(DateTime.now());
-        toast(c, n == 0 ? 'Nada que colocar hoy' : '$n tareas colocadas', undo: n > 0);
+        toast(c, n == 0 ? tr('Nothing to fit today', 'Nada que colocar hoy') : tr('$n tasks placed', '$n tareas colocadas'), undo: n > 0);
       }),
-      _Cmd('Acciones', Ic.sun, 'Repaso del día', (c) => showDayReview(c)),
-      _Cmd('Acciones', Ic.calendarDays, 'Repaso de la semana', (c) => showWeekReview(c)),
-      if (nav.wide) _Cmd('Acciones', SolarIconsOutline.keyboard, 'Atajos de teclado', (c) => showShortcuts(c), hint: 'Ctrl /'),
-      _Cmd('Acciones', Ic.calendarStar, 'Calendarios externos', (c) => showCalendars(c)),
-      if (AppLock.instance.enabled) _Cmd('Acciones', Ic.lockKey, 'Bloquear', (_) => AppLock.instance.lock(), hint: nav.wide ? 'Ctrl L' : null),
-      _Cmd('Acciones', Ic.undo2, 'Deshacer${s.undoLabel != null ? ': ${s.undoLabel}' : ''}', (_) => s.undo(), hint: nav.wide ? 'Ctrl Z' : null),
-      _Cmd('Acciones', Ic.graph, 'Ver el grafo de notas', (_) {
+      _Cmd(tr('Actions', 'Acciones'), Ic.sun, tr('Daily review', 'Repaso del día'), (c) => showDayReview(c)),
+      _Cmd(tr('Actions', 'Acciones'), Ic.calendarDays, tr('Weekly review', 'Repaso de la semana'), (c) => showWeekReview(c)),
+      if (nav.wide) _Cmd(tr('Actions', 'Acciones'), SolarIconsOutline.keyboard, tr('Keyboard shortcuts', 'Atajos de teclado'), (c) => showShortcuts(c), hint: 'Ctrl /'),
+      _Cmd(tr('Actions', 'Acciones'), Ic.calendarStar, tr('External calendars', 'Calendarios externos'), (c) => showCalendars(c)),
+      if (AppLock.instance.enabled) _Cmd(tr('Actions', 'Acciones'), Ic.lockKey, tr('Lock', 'Bloquear'), (_) => AppLock.instance.lock(), hint: nav.wide ? 'Ctrl L' : null),
+      _Cmd(tr('Actions', 'Acciones'), Ic.undo2, tr('Undo${s.undoLabel != null ? ': ${s.undoLabel}' : ''}', 'Deshacer${s.undoLabel != null ? ': ${s.undoLabel}' : ''}'), (_) => s.undo(), hint: nav.wide ? 'Ctrl Z' : null),
+      _Cmd(tr('Actions', 'Acciones'), Ic.graph, tr('See the notes graph', 'Ver el grafo de notas'), (_) {
         NoteNav.instance.setMode('graph');
         nav.go(Dest.notes);
       }),
-      if (nav.wide) _Cmd('Acciones', Ic.panelLeft, 'Mostrar u ocultar el panel lateral', (_) => nav.toggleSidebar()),
+      if (nav.wide) _Cmd(tr('Actions', 'Acciones'), Ic.panelLeft, tr('Show or hide the side panel', 'Mostrar u ocultar el panel lateral'), (_) => nav.toggleSidebar()),
     ];
     out.addAll(base.where(hit).take(q.isEmpty ? 10 : 7));
     if (q.isNotEmpty) {
       for (final t in s.search(q).take(10)) {
-        out.add(_Cmd('Tareas', t.isOpen ? Ic.mRadioButtonUnchecked : IcF.circleCheck, t.title, (c) {
+        out.add(_Cmd(tr('Tasks', 'Tareas'), t.isOpen ? Ic.mRadioButtonUnchecked : IcF.circleCheck, t.title, (c) {
           nav.select(t.listId != null ? Sel.list(t.listId!) : const Sel.smart(SmartList.all));
           openTask(Nav.instance.navigatorKey.currentContext ?? c, t);
-        }, hint: s.listOf(t)?.name ?? 'Bandeja', color: s.colorOf(t)));
+        }, hint: s.listOf(t)?.name ?? tr('Inbox', 'Bandeja'), color: s.colorOf(t)));
       }
       for (final k in v.sketches.values.where((k) => k.title.toLowerCase().contains(ql)).take(5)) {
-        out.add(_Cmd('Lienzos', Ic.pencilLine, k.title, (_) {
+        out.add(_Cmd(tr('Sketches', 'Lienzos'), Ic.pencilLine, k.title, (_) {
           CanvasNav.open = k.id;
           nav.go(Dest.home);
           nav.go(Dest.canvas);
@@ -160,7 +161,7 @@ class _PaletteState extends State<_Palette> {
       }
       if (destOn(Dest.habits)) {
         for (final h in s.activeHabits.where((h) => h.name.toLowerCase().contains(ql)).take(5)) {
-          out.add(_Cmd('Hábitos', Ic.flame, '${h.emoji} ${h.name}'.trim(), (_) {
+          out.add(_Cmd(tr('Habits', 'Hábitos'), Ic.flame, '${h.emoji} ${h.name}'.trim(), (_) {
             nav.go(Dest.habits);
             HabitNav.open.value = h.id;
           }, color: Color(h.color)));
@@ -168,7 +169,7 @@ class _PaletteState extends State<_Palette> {
       }
       if (destOn(Dest.board)) {
         for (final b in v.boards.values.where((b) => b.title.toLowerCase().contains(ql)).take(5)) {
-          out.add(_Cmd('Tableros', Ic.board, b.title, (_) {
+          out.add(_Cmd(tr('Canvases', 'Tableros'), Ic.board, b.title, (_) {
             BoardNav.open = b.id;
             nav.go(Dest.home);
             nav.go(Dest.board);
@@ -177,7 +178,7 @@ class _PaletteState extends State<_Palette> {
       }
       if (destOn(Dest.study)) {
         for (final sj in v.subjects.values.where((x) => x.name.toLowerCase().contains(ql)).take(5)) {
-          out.add(_Cmd('Asignaturas', Ic.student, '${sj.emoji} ${sj.name}'.trim(), (_) {
+          out.add(_Cmd(tr('Subjects', 'Asignaturas'), Ic.student, '${sj.emoji} ${sj.name}'.trim(), (_) {
             StudyNav.open = sj.id;
             nav.go(Dest.home);
             nav.go(Dest.study);
@@ -186,11 +187,11 @@ class _PaletteState extends State<_Palette> {
       }
       if (destOn(Dest.countdowns)) {
         for (final cd in s.countdowns.values.where((x) => x.title.toLowerCase().contains(ql)).take(5)) {
-          out.add(_Cmd('Cuentas atrás', Ic.hourglass, '${cd.emoji} ${cd.title}'.trim(), (_) => nav.go(Dest.countdowns), color: Color(cd.color)));
+          out.add(_Cmd(tr('Countdowns', 'Cuentas atrás'), Ic.hourglass, '${cd.emoji} ${cd.title}'.trim(), (_) => nav.go(Dest.countdowns), color: Color(cd.color)));
         }
       }
       for (final n in v.notes.values.where((n) => '${n.title} ${n.body}'.toLowerCase().contains(ql)).take(8)) {
-        out.add(_Cmd('Notas', Ic.stickyNote, n.title.isEmpty ? 'Sin título' : n.title, (_) {
+        out.add(_Cmd(tr('Notes', 'Notas'), Ic.stickyNote, n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title, (_) {
           NoteNav.instance.openNote(n.id);
           nav.go(Dest.notes);
         }, hint: n.folder.isEmpty ? null : n.folder));
@@ -273,7 +274,7 @@ class _PaletteState extends State<_Palette> {
               if (Nav.instance.wide) AnimatedOpacity(
                 opacity: on ? 1 : 0,
                 duration: Mo.fast,
-                child: const Padding(padding: EdgeInsets.only(left: Sp.sm), child: Text('Abrir  ↵', style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400))),
+                child: Padding(padding: EdgeInsets.only(left: Sp.sm), child: Text(tr('Open  ↵', 'Abrir  ↵'), style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400))),
               ),
             ]),
           ),
@@ -323,7 +324,7 @@ class _PaletteState extends State<_Palette> {
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
-                            hintText: Nav.instance.wide ? 'Busca, crea una tarea o salta a cualquier sitio…' : 'Buscar o crear…',
+                            hintText: Nav.instance.wide ? tr('Search, create a task or jump anywhere…', 'Busca, crea una tarea o salta a cualquier sitio…') : tr('Search or create…', 'Buscar o crear…'),
                             hintStyle: const TextStyle(color: C.faint, fontWeight: FontWeight.w400),
                             contentPadding: const EdgeInsets.symmetric(vertical: Sp.lg),
                           ),
@@ -335,28 +336,28 @@ class _PaletteState extends State<_Palette> {
                 if (Nav.instance.wide) const Divider(height: 1, thickness: 1, color: C.lineSoft),
                 Flexible(
                   child: cmds.isEmpty
-                      ? const Padding(
+                      ? Padding(
                           padding: EdgeInsets.all(Sp.x2),
-                          child: Text('Nada con ese nombre.', textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
+                          child: Text(tr('Nothing with that name.', 'Nada con ese nombre.'), textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
                         )
                       : ListView(controller: _scroll, shrinkWrap: true, padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), children: rows),
                 ),
                 if (Nav.instance.wide) const Divider(height: 1, thickness: 1, color: C.lineSoft),
-                if (Nav.instance.wide) const Padding(
+                if (Nav.instance.wide) Padding(
                   padding: EdgeInsets.fromLTRB(Sp.lg, Sp.md - 2, Sp.lg, Sp.md),
                   child: Row(children: [
                     Kbd('esc'),
-                    Text('  para salir', style: TextStyle(color: C.faint, fontSize: Fs.xs)),
+                    Text(tr('  to exit', '  para salir'), style: TextStyle(color: C.faint, fontSize: Fs.xs)),
                     SizedBox(width: Sp.lg),
                     Expanded(
-                      child: Text('Prueba "mañana 18:00 #casa"',
+                      child: Text(tr('Try "tomorrow 6pm #home"', 'Prueba "mañana 18:00 #casa"'),
                           maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(color: C.dim, fontSize: Fs.xs)),
                     ),
                     SizedBox(width: Sp.lg),
                     Kbd('↑'),
                     SizedBox(width: 4),
                     Kbd('↓'),
-                    Text('  para moverte', style: TextStyle(color: C.faint, fontSize: Fs.xs)),
+                    Text(tr('  to move', '  para moverte'), style: TextStyle(color: C.faint, fontSize: Fs.xs)),
                   ]),
                 ),
                 if (!Nav.instance.wide) const Divider(height: 1, thickness: 1, color: C.lineSoft),
@@ -386,7 +387,7 @@ class _PaletteState extends State<_Palette> {
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
-                            hintText: Nav.instance.wide ? 'Busca, crea una tarea o salta a cualquier sitio…' : 'Buscar o crear…',
+                            hintText: Nav.instance.wide ? tr('Search, create a task or jump anywhere…', 'Busca, crea una tarea o salta a cualquier sitio…') : tr('Search or create…', 'Buscar o crear…'),
                             hintStyle: const TextStyle(color: C.faint, fontWeight: FontWeight.w400),
                             contentPadding: const EdgeInsets.symmetric(vertical: Sp.lg),
                           ),

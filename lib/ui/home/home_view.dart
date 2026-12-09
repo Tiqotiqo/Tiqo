@@ -30,6 +30,7 @@ import '../tasks/task_detail.dart';
 import '../study/study_view.dart' show StudyNav;
 import '../notes/notes_view.dart' show NoteNav;
 import '../../app/sidebar.dart' show destIcons;
+import '../../app/lang.dart';
 
 part 'home_widgets.dart';
 part 'home_dash.dart';
@@ -93,7 +94,7 @@ Future<Uint8List?> _pickImage(BuildContext context, int maxW) async {
     if (b == null) return null;
     return shrinkImage(b, maxW);
   } catch (e) {
-    if (context.mounted) toast(context, 'No se pudo abrir esa imagen');
+    if (context.mounted) toast(context, tr('Couldn\'t open that image', 'No se pudo abrir esa imagen'));
     return null;
   }
 }
@@ -111,28 +112,28 @@ Future<void> editBanner(BuildContext context) => showSqDialog<void>(
         return Padding(
           padding: const EdgeInsets.all(Sp.xl),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Portada', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
+            Text(tr('Cover', 'Portada'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
             const SizedBox(height: Sp.lg),
             ClipRRect(borderRadius: BorderRadius.circular(R.md), child: const SizedBox(height: 96, child: _Banner(height: 96))),
             const SizedBox(height: Sp.lg),
             SegTabs<String>(
-              items: const [('image', 'Imagen', Ic.imagePlus), ('ascii', 'ASCII', Ic.hash), ('both', 'Las dos', Ic.layers)],
+              items: [('image', tr('Image', 'Imagen'), Ic.imagePlus), ('ascii', 'ASCII', Ic.hash), ('both', tr('Both', 'Las dos'), Ic.layers)],
               value: mode,
               onChanged: (m) => s.setSetting('bannerMode', m),
             ),
             const SizedBox(height: Sp.sm),
             Text(
               switch (mode) {
-                'image' => 'La imagen tal cual.',
-                'ascii' => 'Solo caracteres que respiran y se mueven con el ratón.',
-                _ => 'Tu imagen dibujada con caracteres vivos.',
+                'image' => tr('The image as is.', 'La imagen tal cual.'),
+                'ascii' => tr('Just characters that breathe and move with the mouse.', 'Solo caracteres que respiran y se mueven con el ratón.'),
+                _ => tr('Your image drawn with living characters.', 'Tu imagen dibujada con caracteres vivos.'),
               },
               style: const TextStyle(fontSize: Fs.xs, color: C.faint),
             ),
             const SizedBox(height: Sp.lg),
             Row(children: [
               Expanded(
-                child: Btn(has ? 'Cambiar imagen' : 'Elegir imagen', icon: Ic.imagePlus, onTap: () async {
+                child: Btn(has ? tr('Change image', 'Cambiar imagen') : tr('Choose image', 'Elegir imagen'), icon: Ic.imagePlus, onTap: () async {
                   final b = await _pickImage(ctx, 2000);
                   if (b != null) Vault.instance.setBlob('banner', base64Encode(b));
                 }),
@@ -144,7 +145,7 @@ Future<void> editBanner(BuildContext context) => showSqDialog<void>(
             ]),
             const SizedBox(height: Sp.lg),
             _Slide(
-              label: 'Alto',
+              label: tr('Height', 'Alto'),
               value: bannerHeight(s),
               min: 72,
               max: 280,
@@ -153,11 +154,11 @@ Future<void> editBanner(BuildContext context) => showSqDialog<void>(
             ),
             const SizedBox(height: Sp.sm),
             Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
-              _Choice('Saludo y fecha', s.setting('heroGreeting', true), () => s.setSetting('heroGreeting', !s.setting('heroGreeting', true))),
-              _Choice('Hora', s.setting('heroClock', true), () => s.setSetting('heroClock', !s.setting('heroClock', true))),
+              _Choice(tr('Greeting and date', 'Saludo y fecha'), s.setting('heroGreeting', true), () => s.setSetting('heroGreeting', !s.setting('heroGreeting', true))),
+              _Choice(tr('Time', 'Hora'), s.setting('heroClock', true), () => s.setSetting('heroClock', !s.setting('heroClock', true))),
             ]),
             const SizedBox(height: Sp.xl),
-            Align(alignment: Alignment.centerRight, child: Btn('Listo', primary: true, onTap: () => Navigator.pop(ctx))),
+            Align(alignment: Alignment.centerRight, child: Btn(tr('Done', 'Listo'), primary: true, onTap: () => Navigator.pop(ctx))),
           ]),
         );
       }),
@@ -203,7 +204,7 @@ class _HomeViewState extends State<HomeView> {
                   const _Hero(),
                   const SizedBox(height: 14),
                   if (quickAdd) ...[
-                    QuickAdd(sel: const Sel.smart(SmartList.inbox), hint: 'Apunta algo: «Llamar a Ana mañana 17:00 #trabajo»'),
+                    QuickAdd(sel: const Sel.smart(SmartList.inbox), hint: tr('Jot something down: "Call Ana tomorrow 5pm #work"', 'Apunta algo: «Llamar a Ana mañana 17:00 #trabajo»')),
                     const SizedBox(height: 18),
                   ],
                   _Bento(day: _day, onDay: (d) => setState(() => _day = d)),
@@ -227,8 +228,8 @@ class _Header extends StatelessWidget {
     return Row(
       children: [
         if (onMenu != null) MenuDots(onTap: onMenu),
-        const Text(
-          'Inicio',
+        Text(
+          tr('Home', 'Inicio'),
           style: TextStyle(
             color: _muted,
             fontSize: Fs.md,
@@ -286,13 +287,13 @@ class _SearchPillState extends State<_SearchPill> {
           child: LayoutBuilder(
             builder: (context, c) => c.maxWidth < 130
                 ? const Center(child: Icon(Ic.search, size: 14, color: _muted))
-                : const Row(
+                : Row(
                     children: [
                       Icon(Ic.search, size: 14, color: _muted),
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Buscar',
+                          tr('Search', 'Buscar'),
                           maxLines: 1,
                           overflow: TextOverflow.clip,
                           style: TextStyle(
@@ -325,7 +326,7 @@ class _Options extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     return KMenu<String>(
-      tip: 'Opciones del inicio',
+      tip: tr('Home options', 'Opciones del inicio'),
       onSelected: (k) async {
         if (k == 'cover') {
           editBanner(context);
@@ -348,10 +349,10 @@ class _Options extends StatelessWidget {
       items: () => [
         for (final e in homeTiles.entries)
           if (e.key != 'cards' || Vault.instance.homeCards.isNotEmpty) MenuOpt(e.key, e.value.$1, icon: e.value.$2, selected: !homeHidden(s).contains(e.key)),
-        if (!Wallpaper.darkOnly) MenuOpt('dark', 'Fondo oscuro', icon: Ic.moon, selected: Wallpaper.instance.kind == 'solid', divider: true),
-        MenuOpt('newCard', 'Nueva tarjeta', icon: Ic.plus, divider: Wallpaper.darkOnly),
-        if (Vault.instance.homeCards.isNotEmpty) const MenuOpt('rename', 'Renombrar tarjetas', icon: Ic.pencil),
-        const MenuOpt('cover', 'Portada…', icon: Ic.imagePlus, divider: true),
+        if (!Wallpaper.darkOnly) MenuOpt('dark', tr('Dark background', 'Fondo oscuro'), icon: Ic.moon, selected: Wallpaper.instance.kind == 'solid', divider: true),
+        MenuOpt('newCard', tr('New card', 'Nueva tarjeta'), icon: Ic.plus, divider: Wallpaper.darkOnly),
+        if (Vault.instance.homeCards.isNotEmpty) MenuOpt('rename', tr('Rename cards', 'Renombrar tarjetas'), icon: Ic.pencil),
+        MenuOpt('cover', tr('Cover…', 'Portada…'), icon: Ic.imagePlus, divider: true),
       ],
       child: Container(
         width: 32,
@@ -562,13 +563,13 @@ class _EmptyCardsState extends State<_EmptyCards> {
               borderRadius: BorderRadius.circular(R.md),
               border: Border.all(color: _boxLine),
             ),
-            child: const Center(
+            child: Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Ic.plus, size: 18, color: _muted),
                 SizedBox(height: 8),
-                Text('Crea tu primera tarjeta', style: TextStyle(color: kText, fontWeight: FontWeight.w400, fontSize: Fs.md)),
+                Text(tr('Create your first card', 'Crea tu primera tarjeta'), style: TextStyle(color: kText, fontWeight: FontWeight.w400, fontSize: Fs.md)),
                 SizedBox(height: 2),
-                Text('Notas rápidas, accesos a una asignatura, nota o lista…', style: TextStyle(color: _faint, fontSize: Fs.sm)),
+                Text(tr('Quick notes, shortcuts to a subject, note or list…', 'Notas rápidas, accesos a una asignatura, nota o lista…'), style: TextStyle(color: _faint, fontSize: Fs.sm)),
               ]),
             ),
           ),
@@ -586,7 +587,7 @@ class _EmptyCardsState extends State<_EmptyCards> {
       return i == null ? null : (i.$1, i.$2);
     case 'note':
       final n = Vault.instance.notes[id];
-      return n == null ? null : (Ic.stickyNote, n.title.isEmpty ? 'Sin título' : n.title);
+      return n == null ? null : (Ic.stickyNote, n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title);
     case 'subject':
       final s = Vault.instance.subjects[id];
       return s == null ? null : (Ic.student, s.name);
@@ -683,7 +684,7 @@ class _CardState extends State<_Card> {
                   Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(title.isEmpty ? 'Sin título' : title,
+                    child: Text(title.isEmpty ? tr('Untitled', 'Sin título') : title,
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kText, fontSize: Fs.md, fontWeight: FontWeight.w400)),
                   ),
                   AnimatedOpacity(
@@ -739,11 +740,11 @@ Future<Map<String, dynamic>?> _pickLink(BuildContext context) async {
   final s = AppState.instance;
   final q = ValueNotifier('');
   final groups = <(String, IconData, List<(String, String, IconData)>)>[
-    ('Apartados', Ic.squaresFour, [for (final e in destIcons.entries) if (e.key != Dest.home) ('dest', e.key.name, e.value.$1)]),
-    ('Notas', Ic.stickyNote, [for (final n in v.notes.values) ('note', n.id, Ic.stickyNote)]),
-    ('Asignaturas', Ic.student, [for (final x in v.subjects.values) ('subject', x.id, Ic.student)]),
-    ('Listas', Ic.list, [for (final l in s.activeLists) ('list', l.id, Ic.list)]),
-    ('Tareas', Ic.squareCheckBig, [for (final t in s.tasks.values) if (t.isOpen && !t.isNote) ('task', t.id, Ic.squareCheckBig)]),
+    (tr('Sections', 'Apartados'), Ic.squaresFour, [for (final e in destIcons.entries) if (e.key != Dest.home) ('dest', e.key.name, e.value.$1)]),
+    (tr('Notes', 'Notas'), Ic.stickyNote, [for (final n in v.notes.values) ('note', n.id, Ic.stickyNote)]),
+    (tr('Subjects', 'Asignaturas'), Ic.student, [for (final x in v.subjects.values) ('subject', x.id, Ic.student)]),
+    (tr('Lists', 'Listas'), Ic.list, [for (final l in s.activeLists) ('list', l.id, Ic.list)]),
+    (tr('Tasks', 'Tareas'), Ic.squareCheckBig, [for (final t in s.tasks.values) if (t.isOpen && !t.isNote) ('task', t.id, Ic.squareCheckBig)]),
   ];
   final r = await showSqDialog<Map<String, dynamic>>(
     context,
@@ -751,9 +752,9 @@ Future<Map<String, dynamic>?> _pickLink(BuildContext context) async {
     builder: (ctx) => Padding(
       padding: const EdgeInsets.all(18),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Enlazar con…', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText)),
+        Text(tr('Link to…', 'Enlazar con…'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText)),
         const SizedBox(height: 12),
-        Field(hint: 'Buscar', icon: Ic.search, autofocus: true, onChanged: (t) => q.value = t.toLowerCase()),
+        Field(hint: tr('Search', 'Buscar'), icon: Ic.search, autofocus: true, onChanged: (t) => q.value = t.toLowerCase()),
         const SizedBox(height: 10),
         ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 380),
@@ -835,7 +836,7 @@ Future<void> _editCard(BuildContext context, int? index) async {
           padding: const EdgeInsets.all(20),
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(index == null ? 'Nueva tarjeta' : 'Editar tarjeta', style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: kText)),
+              Text(index == null ? tr('New card', 'Nueva tarjeta') : tr('Edit card', 'Editar tarjeta'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: kText)),
               const SizedBox(height: 14),
               if (card['img'] != null) ...[
                 ClipRRect(
@@ -853,7 +854,7 @@ Future<void> _editCard(BuildContext context, int? index) async {
                 ),
                 const SizedBox(height: 10),
                 _Slide(
-                  label: 'Altura',
+                  label: tr('Height', 'Altura'),
                   value: (card['imgH'] as num? ?? 108).toDouble(),
                   min: 60,
                   max: 300,
@@ -862,24 +863,24 @@ Future<void> _editCard(BuildContext context, int? index) async {
                 ),
                 if (card['imgFit'] != 'contain')
                   _Slide(
-                    label: 'Posición',
+                    label: tr('Position', 'Posición'),
                     value: (card['imgY'] as num? ?? 0).toDouble(),
                     min: -1,
                     max: 1,
-                    text: (card['imgY'] as num? ?? 0) < -.33 ? 'Arriba' : ((card['imgY'] as num? ?? 0) > .33 ? 'Abajo' : 'Centro'),
+                    text: (card['imgY'] as num? ?? 0) < -.33 ? tr('Top', 'Arriba') : ((card['imgY'] as num? ?? 0) > .33 ? tr('Bottom', 'Abajo') : tr('Center', 'Centro')),
                     onChanged: (x) => set(() => card['imgY'] = x),
                   ),
                 Row(children: [
-                  const SizedBox(width: 70, child: Text('Ajuste', style: TextStyle(color: _muted, fontSize: Fs.sm, fontWeight: FontWeight.w400))),
-                  _Choice('Rellenar', card['imgFit'] != 'contain', () => set(() => card['imgFit'] = 'cover')),
+                  SizedBox(width: 70, child: Text(tr('Fit', 'Ajuste'), style: TextStyle(color: _muted, fontSize: Fs.sm, fontWeight: FontWeight.w400))),
+                  _Choice(tr('Fill', 'Rellenar'), card['imgFit'] != 'contain', () => set(() => card['imgFit'] = 'cover')),
                   const SizedBox(width: 6),
-                  _Choice('Completa', card['imgFit'] == 'contain', () => set(() => card['imgFit'] = 'contain')),
+                  _Choice(tr('Full', 'Completa'), card['imgFit'] == 'contain', () => set(() => card['imgFit'] = 'contain')),
                 ]),
                 const SizedBox(height: 12),
               ],
-              Field(controller: title, hint: 'Título', autofocus: index == null),
+              Field(controller: title, hint: tr('Title', 'Título'), autofocus: index == null),
               const SizedBox(height: 8),
-              Field(controller: body, hint: 'Texto (opcional)', maxLines: 5),
+              Field(controller: body, hint: tr('Text (optional)', 'Texto (opcional)'), maxLines: 5),
               const SizedBox(height: 12),
               Container(
                 height: 40,
@@ -889,12 +890,12 @@ Future<void> _editCard(BuildContext context, int? index) async {
                   Icon(info?.$1 ?? Ic.link, size: 14, color: info == null ? _faint : kText),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(info == null ? 'Sin enlace' : info.$2,
+                    child: Text(info == null ? tr('No link', 'Sin enlace') : info.$2,
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: info == null ? _faint : kText, fontSize: Fs.md, fontWeight: FontWeight.w400)),
                   ),
-                  if (info != null) _TextBtn(label: 'Quitar', onTap: () => set(() => card.remove('link'))),
+                  if (info != null) _TextBtn(label: tr('Remove', 'Quitar'), onTap: () => set(() => card.remove('link'))),
                   _TextBtn(
-                    label: info == null ? 'Enlazar' : 'Cambiar',
+                    label: info == null ? tr('Link', 'Enlazar') : tr('Change', 'Cambiar'),
                     onTap: () async {
                       final l = await _pickLink(ctx);
                       if (l != null) set(() => card['link'] = l);
@@ -924,7 +925,7 @@ Future<void> _editCard(BuildContext context, int? index) async {
                 const Spacer(),
                 _TextBtn(
                   icon: Ic.imagePlus,
-                  label: card['img'] == null ? 'Imagen' : 'Quitar imagen',
+                  label: card['img'] == null ? tr('Image', 'Imagen') : tr('Remove image', 'Quitar imagen'),
                   onTap: () async {
                     if (card['img'] != null) {
                       set(() => card.remove('img'));
@@ -937,11 +938,11 @@ Future<void> _editCard(BuildContext context, int? index) async {
               ]),
               const SizedBox(height: 18),
               Row(children: [
-                if (index != null) _TextBtn(icon: Ic.trash2, label: 'Borrar', onTap: () => Navigator.pop(ctx, 'delete')),
+                if (index != null) _TextBtn(icon: Ic.trash2, label: tr('Delete', 'Borrar'), onTap: () => Navigator.pop(ctx, 'delete')),
                 const Spacer(),
-                _TextBtn(label: 'Cancelar', onTap: () => Navigator.pop(ctx)),
+                _TextBtn(label: tr('Cancel', 'Cancelar'), onTap: () => Navigator.pop(ctx)),
                 const SizedBox(width: 8),
-                Btn('Guardar', primary: true, dense: true, onTap: () => Navigator.pop(ctx, 'save')),
+                Btn(tr('Save', 'Guardar'), primary: true, dense: true, onTap: () => Navigator.pop(ctx, 'save')),
               ]),
             ]),
           ),
@@ -1085,7 +1086,7 @@ class _CalendarState extends State<_Calendar> {
               _Mini(Ic.chevronRight, () => shift(1)),
               const SizedBox(width: 4),
               _TextBtn(
-                label: 'Hoy',
+                label: tr('Today', 'Hoy'),
                 onTap: () {
                   setState(() => _anchor = today);
                   widget.onDay(today);
@@ -1095,10 +1096,10 @@ class _CalendarState extends State<_Calendar> {
           )
         else
         _SectionHead(
-          tabs: const ['Agenda', 'Mes'],
+          tabs: ['Agenda', tr('Month', 'Mes')],
           selected: month ? 1 : 0,
           onTab: (i) => s.setSetting('homeCalMode', i == 1 ? 'month' : 'agenda'),
-          trailing: !month ? _TextBtn(label: 'Abrir calendario', icon: Ic.calendar, onTap: () => Nav.instance.go(Dest.calendar)) : Row(
+          trailing: !month ? _TextBtn(label: tr('Open calendar', 'Abrir calendario'), icon: Ic.calendar, onTap: () => Nav.instance.go(Dest.calendar)) : Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
@@ -1114,7 +1115,7 @@ class _CalendarState extends State<_Calendar> {
               _Mini(Ic.chevronRight, () => shift(1)),
               const SizedBox(width: 4),
               _TextBtn(
-                label: 'Hoy',
+                label: tr('Today', 'Hoy'),
                 onTap: () {
                   setState(() => _anchor = today);
                   widget.onDay(today);
@@ -1146,10 +1147,10 @@ class _CalendarState extends State<_Calendar> {
         ),
         const SizedBox(height: 6),
         if (dayTasks.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 10),
             child: Text(
-              'Nada para este día',
+              tr('Nothing for this day', 'Nada para este día'),
               style: TextStyle(color: _faint, fontSize: Fs.sm),
             ),
           )
@@ -1242,7 +1243,7 @@ class _SectionHead extends StatelessWidget {
         height: 28,
         child: Row(children: [
           Tooltip(
-            message: onTab == null ? '' : 'Doble clic para cambiar el nombre',
+            message: onTab == null ? '' : tr('Double-click to rename', 'Doble clic para cambiar el nombre'),
             child: GestureDetector(
               onDoubleTap: onTab == null ? null : () => onTab!(0),
               child: Text(tabs.first, style: const TextStyle(color: kText, fontSize: Fs.md, fontWeight: FontWeight.w600)),
@@ -1361,27 +1362,27 @@ class _Mini extends StatelessWidget {
 
 Future<void> renameCards(BuildContext context) async {
   final s = AppState.instance;
-  final ctrl = TextEditingController(text: s.setting('homeCardsTitle', 'Tarjetas'));
+  final ctrl = TextEditingController(text: s.setting('homeCardsTitle', tr('Cards', 'Tarjetas')));
   final ok = await showSqDialog<bool>(
     context,
     width: 380,
     builder: (ctx) => Padding(
       padding: const EdgeInsets.all(20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Nombre de la sección', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText)),
+        Text(tr('Section name', 'Nombre de la sección'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText)),
         const SizedBox(height: 12),
-        Field(controller: ctrl, autofocus: true, hint: 'Tarjetas', onSubmit: (_) => Navigator.pop(ctx, true)),
+        Field(controller: ctrl, autofocus: true, hint: tr('Cards', 'Tarjetas'), onSubmit: (_) => Navigator.pop(ctx, true)),
         const SizedBox(height: 16),
         Row(children: [
           const Spacer(),
-          _TextBtn(label: 'Cancelar', onTap: () => Navigator.pop(ctx)),
+          _TextBtn(label: tr('Cancel', 'Cancelar'), onTap: () => Navigator.pop(ctx)),
           const SizedBox(width: 8),
-          Btn('Guardar', primary: true, dense: true, onTap: () => Navigator.pop(ctx, true)),
+          Btn(tr('Save', 'Guardar'), primary: true, dense: true, onTap: () => Navigator.pop(ctx, true)),
         ]),
       ]),
     ),
   );
-  if (ok == true) s.setSetting('homeCardsTitle', ctrl.text.trim().isEmpty ? 'Tarjetas' : ctrl.text.trim());
+  if (ok == true) s.setSetting('homeCardsTitle', ctrl.text.trim().isEmpty ? tr('Cards', 'Tarjetas') : ctrl.text.trim());
 }
 
 class _Slide extends StatelessWidget {

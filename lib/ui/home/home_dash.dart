@@ -1,17 +1,17 @@
 part of 'home_view.dart';
 
-const homeTiles = <String, (String, IconData)>{
-  'links': ('Accesos', Ic.squaresFour),
-  'today': ('Hoy', Ic.sun),
-  'habits': ('Hábitos', Ic.flame),
+final homeTiles = <String, (String, IconData)>{
+  'links': (tr('Shortcuts', 'Accesos'), Ic.squaresFour),
+  'today': (tr('Today', 'Hoy'), Ic.sun),
+  'habits': (tr('Habits', 'Hábitos'), Ic.flame),
   'focus': ('Focus', Ic.timer),
-  'week': ('Esta semana', Ic.chartColumn),
-  'agenda': ('Próximos días', Ic.calendarDays),
-  'progress': ('Progreso', Ic.hourglass),
-  'dates': ('Fechas', Ic.calendarStar),
-  'notes': ('Notas recientes', Ic.notebook),
-  'month': ('Mes', Ic.calendar),
-  'cards': ('Tus tarjetas', Ic.stickyNote),
+  'week': (tr('This week', 'Esta semana'), Ic.chartColumn),
+  'agenda': (tr('Coming days', 'Próximos días'), Ic.calendarDays),
+  'progress': (tr('Progress', 'Progreso'), Ic.hourglass),
+  'dates': (tr('Dates', 'Fechas'), Ic.calendarStar),
+  'notes': (tr('Recent notes', 'Notas recientes'), Ic.notebook),
+  'month': (tr('Month', 'Mes'), Ic.calendar),
+  'cards': (tr('Your cards', 'Tus tarjetas'), Ic.stickyNote),
 };
 
 const _wideTiles = {'links', 'cards'};
@@ -174,19 +174,19 @@ class _Bento extends StatelessWidget {
       id: 'links',
       extra: [
         if ((Vault.instance.homeLinks ?? _defaultLinks()).where((l) => _linkTile(l) != null).length < _maxLinks)
-          (const MenuOpt('add', 'Añadir acceso', icon: Ic.plus), () => _addLink(context))
+          (MenuOpt('add', tr('Add shortcut', 'Añadir acceso'), icon: Ic.plus), () => _addLink(context))
         else
-          (const MenuOpt('full', 'Máximo 8: quita uno para añadir', icon: Ic.info), () {}),
+          (MenuOpt('full', tr('8 max: remove one to add another', 'Máximo 8: quita uno para añadir'), icon: Ic.info), () {}),
         if ((Vault.instance.homeLinks ?? _defaultLinks()).any((l) => _linkTile(l) != null))
-          (const MenuOpt('remove', 'Quitar acceso…', icon: Ic.x), () => _removeLink(context)),
-        if (Vault.instance.homeLinks != null) (const MenuOpt('reset', 'Restablecer', icon: Ic.rotateCcw), () => Vault.instance.saveHomeLinks(_defaultLinks())),
+          (MenuOpt('remove', tr('Remove shortcut…', 'Quitar acceso…'), icon: Ic.x), () => _removeLink(context)),
+        if (Vault.instance.homeLinks != null) (MenuOpt('reset', tr('Reset', 'Restablecer'), icon: Ic.rotateCcw), () => Vault.instance.saveHomeLinks(_defaultLinks())),
       ],
       child: const _Links(),
     ),
     'cards' => _Tile(
       id: 'cards',
-      action: _TileLink('Nueva', () => _editCard(context, null)),
-      extra: [(const MenuOpt('rename', 'Renombrar', icon: Ic.pencil), () => renameCards(context))],
+      action: _TileLink(tr('New', 'Nueva'), () => _editCard(context, null)),
+      extra: [(MenuOpt('rename', tr('Rename', 'Renombrar'), icon: Ic.pencil), () => renameCards(context))],
       child: const _Cards(),
     ),
     'today' => const _TodayTile(),
@@ -195,7 +195,7 @@ class _Bento extends StatelessWidget {
     'week' => const _WeekTile(),
     'agenda' => _Tile(
       id: 'agenda',
-      action: _TileLink('Calendario', () => Nav.instance.go(Dest.calendar)),
+      action: _TileLink(tr('Calendar', 'Calendario'), () => Nav.instance.go(Dest.calendar)),
       child: _Agenda(byDay: _byDay(s), onDay: onDay),
     ),
     'progress' => const _ProgressTile(),
@@ -218,7 +218,7 @@ class _Bento extends StatelessWidget {
         if (!hidden.contains(id) && !(id == 'cards' && Vault.instance.homeCards.isEmpty) && _tileOn(id)) id,
     ];
     if (ids.isEmpty) {
-      return CreateEmpty(label: 'Mostrar todas las tarjetas', sub: 'Las ocultaste todas; vuelven con un clic', onTap: () => s.setSetting('homeHidden', ''));
+      return CreateEmpty(label: tr('Show all cards', 'Mostrar todas las tarjetas'), sub: tr('You hid them all; one click brings them back', 'Las ocultaste todas; vuelven con un clic'), onTap: () => s.setSetting('homeHidden', ''));
     }
     return LayoutBuilder(
       builder: (context, c) {
@@ -386,15 +386,15 @@ class _TileState extends State<_Tile> {
                         Ic.ellipsis,
                         size: touch ? 40 : 26,
                         iconSize: 15,
-                        tip: 'Opciones de la tarjeta',
+                        tip: tr('Card options', 'Opciones de la tarjeta'),
                         onTap: () async {
                           final box = bc.findRenderObject() as RenderBox?;
                           if (box == null || !box.hasSize) return;
                           final v = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height)), [
                             for (final e in widget.extra) e.$1,
-                            MenuOpt('up', 'Subir', icon: Ic.arrowUp, divider: widget.extra.isNotEmpty),
-                            const MenuOpt('down', 'Bajar', icon: Ic.arrowDown),
-                            const MenuOpt('hide', 'Ocultar', icon: Ic.eyeOff, divider: true),
+                            MenuOpt('up', tr('Move up', 'Subir'), icon: Ic.arrowUp, divider: widget.extra.isNotEmpty),
+                            MenuOpt('down', tr('Move down', 'Bajar'), icon: Ic.arrowDown),
+                            MenuOpt('hide', tr('Hide', 'Ocultar'), icon: Ic.eyeOff, divider: true),
                           ]);
                           if (v == null) return;
                           for (final e in widget.extra) {
@@ -527,7 +527,7 @@ class _TodayTile extends StatelessWidget {
     return _Tile(
       id: 'today',
       meta: total == 0 ? null : '$doneToday de $total',
-      action: _TileLink('Ver', () => Nav.instance.go(Dest.today)),
+      action: _TileLink(tr('View', 'Ver'), () => Nav.instance.go(Dest.today)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -535,8 +535,8 @@ class _TodayTile extends StatelessWidget {
           if (open.isEmpty)
             _TileEmpty(
               icon: Ic.circleCheck,
-              text: doneToday > 0 ? 'Todo hecho por hoy. Buen trabajo.' : 'Nada pendiente para hoy.\nApunta lo primero que quieras quitarte.',
-              action: 'Nueva tarea',
+              text: doneToday > 0 ? tr('All done for today. Good job.', 'Todo hecho por hoy. Buen trabajo.') : tr('Nothing pending today.\nWrite down the first thing you want off your plate.', 'Nada pendiente para hoy.\nApunta lo primero que quieras quitarte.'),
+              action: tr('New task', 'Nueva tarea'),
               onTap: () {
                 Nav.instance.go(Dest.today);
                 WidgetsBinding.instance.addPostFrameCallback((_) => Nav.instance.quickAddFocus.requestFocus());
@@ -547,7 +547,7 @@ class _TodayTile extends StatelessWidget {
             if (open.length > 6)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: _TextBtn(label: '${open.length - 6} más', onTap: () => Nav.instance.go(Dest.today)),
+                child: _TextBtn(label: tr('${open.length - 6} more', '${open.length - 6} más'), onTap: () => Nav.instance.go(Dest.today)),
               ),
           ],
         ],
@@ -657,10 +657,10 @@ class _HabitsTile extends StatelessWidget {
     final days = [for (var i = 6; i >= 0; i--) DateTime(today.year, today.month, today.day - i)];
     return _Tile(
       id: 'habits',
-      meta: due.isEmpty ? null : '$done de ${due.length} hoy',
-      action: _TileLink('Ver', () => Nav.instance.go(Dest.habits)),
+      meta: due.isEmpty ? null : tr('$done of ${due.length} today', '$done de ${due.length} hoy'),
+      action: _TileLink(tr('View', 'Ver'), () => Nav.instance.go(Dest.habits)),
       child: hs.isEmpty
-          ? _TileEmpty(icon: Ic.flame, text: 'Los hábitos pequeños, hechos a diario,\nson los que más cambian.', action: 'Crear hábito', onTap: () => Nav.instance.go(Dest.habits))
+          ? _TileEmpty(icon: Ic.flame, text: tr('Small habits, done daily,\nare the ones that change the most.', 'Los hábitos pequeños, hechos a diario,\nson los que más cambian.'), action: tr('Create habit', 'Crear hábito'), onTap: () => Nav.instance.go(Dest.habits))
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -718,7 +718,7 @@ class _HabitRow extends StatelessWidget {
                 ),
                 if (streak > 1 || h.goal > 1)
                   FitText(
-                    [if (h.goal > 1) '$count/${h.goal}${h.unit.isEmpty ? '' : ' ${h.unit}'}', if (streak > 1) '$streak días seguidos'].join(' · '),
+                    [if (h.goal > 1) '$count/${h.goal}${h.unit.isEmpty ? '' : ' ${h.unit}'}', if (streak > 1) tr('$streak days in a row', '$streak días seguidos')].join(' · '),
                     style: const TextStyle(color: C.faint, fontSize: Fs.xxs),
                   ),
               ],
@@ -745,7 +745,7 @@ class _HabitRow extends StatelessWidget {
             ),
           const SizedBox(width: 8),
           Tooltip(
-            message: doneToday ? 'Hecho hoy (desmarcar)' : (h.goal > 1 ? 'Sumar uno' : 'Marcar hecho'),
+            message: doneToday ? tr('Done today (uncheck)', 'Hecho hoy (desmarcar)') : (h.goal > 1 ? tr('Add one', 'Sumar uno') : tr('Mark done', 'Marcar hecho')),
             child: Hover(
               onTap: () {
                 haptic();
@@ -787,8 +787,8 @@ class _FocusTile extends StatelessWidget {
     final top = max(goal.toDouble(), per.fold<int>(0, max).toDouble());
     return _Tile(
       id: 'focus',
-      meta: f.running ? 'en marcha' : null,
-      action: _TileLink('Abrir', () => Nav.instance.go(Dest.focus)),
+      meta: f.running ? tr('running', 'en marcha') : null,
+      action: _TileLink(tr('Open', 'Abrir'), () => Nav.instance.go(Dest.focus)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -813,9 +813,9 @@ class _FocusTile extends StatelessWidget {
           _Bar(goal == 0 ? 0 : mins / goal, color: C.amber),
           const SizedBox(height: Sp.lg),
           if (per.every((m) => m == 0))
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: Sp.xs),
-              child: Text('Sin sesiones esta semana.', style: TextStyle(color: C.faint, fontSize: Fs.sm)),
+              child: Text(tr('No sessions this week.', 'Sin sesiones esta semana.'), style: TextStyle(color: C.faint, fontSize: Fs.sm)),
             )
           else
           SizedBox(
@@ -855,7 +855,7 @@ class _FocusTile extends StatelessWidget {
           ),
           const SizedBox(height: Sp.md),
           Btn(
-            f.running ? 'Pausar' : (mins == 0 ? 'Empezar a concentrarte' : 'Otra sesión'),
+            f.running ? tr('Pause', 'Pausar') : (mins == 0 ? tr('Start focusing', 'Empezar a concentrarte') : tr('Another session', 'Otra sesión')),
             icon: f.running ? IcF.pause : IcF.play,
             onTap: () {
               if (f.running) {
@@ -896,7 +896,7 @@ class _WeekTile extends StatelessWidget {
     final diff = total - last;
     return _Tile(
       id: 'week',
-      action: _TileLink('Estadísticas', () => Nav.instance.go(Dest.stats)),
+      action: _TileLink(tr('Stats', 'Estadísticas'), () => Nav.instance.go(Dest.stats)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -911,7 +911,7 @@ class _WeekTile extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 3),
                 child: Text(
-                  total == 1 ? 'tarea hecha' : 'tareas hechas',
+                  total == 1 ? tr('task done', 'tarea hecha') : tr('tasks done', 'tareas hechas'),
                   style: const TextStyle(color: C.faint, fontSize: Fs.sm),
                 ),
               ),
@@ -921,7 +921,7 @@ class _WeekTile extends StatelessWidget {
                     ? Padding(
                         padding: const EdgeInsets.only(bottom: 3),
                         child: Text(
-                          diff == 0 ? 'igual que la pasada' : '${diff > 0 ? '+' : '−'}${diff.abs()} que la pasada',
+                          diff == 0 ? tr('same as last week', 'igual que la pasada') : tr('${diff > 0 ? '+' : '−'}${diff.abs()} vs last week', '${diff > 0 ? '+' : '−'}${diff.abs()} que la pasada'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.end,
@@ -1031,10 +1031,10 @@ class _ProgressTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          row('${now.year}', p(y0, y1), 'quedan $leftYear días'),
-          row(toBeginningOfSentenceCase(DateFormat('MMMM', 'es').format(now)), p(m0, m1), leftMonth == 1 ? 'último día' : 'quedan $leftMonth días'),
-          row('Semana', p(w0, w1), now.weekday == 7 ? 'último día' : 'quedan ${7 - now.weekday} días'),
-          row('Hoy', p(d0, d1), hoursLeft <= 1 ? 'casi acabado' : 'quedan $hoursLeft h'),
+          row('${now.year}', p(y0, y1), tr('$leftYear days left', 'quedan $leftYear días')),
+          row(toBeginningOfSentenceCase(DateFormat('MMMM', 'es').format(now)), p(m0, m1), leftMonth == 1 ? tr('last day', 'último día') : tr('$leftMonth days left', 'quedan $leftMonth días')),
+          row(tr('Week', 'Semana'), p(w0, w1), now.weekday == 7 ? tr('last day', 'último día') : tr('${7 - now.weekday} days left', 'quedan ${7 - now.weekday} días')),
+          row(tr('Today', 'Hoy'), p(d0, d1), hoursLeft <= 1 ? tr('almost over', 'casi acabado') : tr('$hoursLeft h left', 'quedan $hoursLeft h')),
         ],
       ),
     );
@@ -1052,9 +1052,9 @@ class _DatesTile extends StatelessWidget {
     final future = items.where((x) => !x.$2.isBefore(today)).toList();
     return _Tile(
       id: 'dates',
-      action: _TileLink('Ver', () => Nav.instance.go(Dest.countdowns)),
+      action: _TileLink(tr('View', 'Ver'), () => Nav.instance.go(Dest.countdowns)),
       child: future.isEmpty
-          ? _TileEmpty(icon: Ic.calendarStar, text: 'Viajes, exámenes, cumpleaños…\nCuenta los días que faltan.', action: 'Nueva fecha', onTap: () => Nav.instance.go(Dest.countdowns))
+          ? _TileEmpty(icon: Ic.calendarStar, text: tr('Trips, exams, birthdays…\nCount the days left.', 'Viajes, exámenes, cumpleaños…\nCuenta los días que faltan.'), action: tr('New date', 'Nueva fecha'), onTap: () => Nav.instance.go(Dest.countdowns))
           : Column(
               children: [
                 for (final (c, d) in future.take(4))
@@ -1092,7 +1092,7 @@ class _DatesTile extends StatelessWidget {
                         ),
                         Text(() {
                           final n = calDays(today, d);
-                          return n == 0 ? 'hoy' : (n == 1 ? 'mañana' : 'en $n días');
+                          return n == 0 ? 'hoy' : (n == 1 ? tr('tomorrow', 'mañana') : tr('in $n days', 'en $n días'));
                         }(), style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: [ui.FontFeature.tabularFigures()])),
                       ],
                     ),
@@ -1113,19 +1113,19 @@ class _NotesTile extends StatelessWidget {
     String ago(DateTime d) {
       final m = DateTime.now().difference(d).inMinutes;
       if (m < 2) return 'ahora';
-      if (m < 60) return 'hace $m min';
-      if (m < 60 * 24) return 'hace ${m ~/ 60} h';
+      if (m < 60) return tr('$m min ago', 'hace $m min');
+      if (m < 60 * 24) return tr('${m ~/ 60} h ago', 'hace ${m ~/ 60} h');
       return DateFormat('d MMM', 'es').format(d).replaceAll('.', '');
     }
 
     return _Tile(
       id: 'notes',
-      action: _TileLink('Bóveda', () => Nav.instance.go(Dest.notes)),
+      action: _TileLink(tr('Vault', 'Bóveda'), () => Nav.instance.go(Dest.notes)),
       child: notes.isEmpty
           ? _TileEmpty(
               icon: Ic.notebook,
-              text: 'Ideas, apuntes y diarios en Markdown,\nenlazados entre sí.',
-              action: 'Nueva nota',
+              text: tr('Ideas, notes and journals in Markdown,\nlinked to each other.', 'Ideas, apuntes y diarios en Markdown,\nenlazados entre sí.'),
+              action: tr('New note', 'Nueva nota'),
               onTap: () {
                 Nav.instance.go(Dest.notes);
                 NoteNav.instance.openNote(null);
@@ -1153,7 +1153,7 @@ class _NotesTile extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  n.title.isEmpty ? 'Sin título' : n.title,
+                                  n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400),

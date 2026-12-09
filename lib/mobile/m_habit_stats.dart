@@ -14,6 +14,7 @@ import '../ui/glyph.dart';
 import '../ui/kit.dart' show Ring;
 import '../ui/habits/habits_view.dart' show HabitNav;
 import 'm_kit.dart';
+import '../app/lang.dart';
 
 const _fire = C.sand;
 
@@ -643,7 +644,7 @@ class _Weekdays extends StatelessWidget {
   final List<double> values;
   final Color color;
 
-  static const _names = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+  static final _names = Lang.es ? ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'] : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
   @override
   Widget build(BuildContext context) {

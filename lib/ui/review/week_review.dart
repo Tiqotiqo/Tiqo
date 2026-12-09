@@ -6,6 +6,7 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
 import '../kit.dart';
+import '../../app/lang.dart';
 
 Future<void> showWeekReview(BuildContext context) => showSqDialog(context, width: 540, scroll: true, builder: (_) => const _WeekReview());
 
@@ -57,25 +58,25 @@ class _WeekReviewState extends State<_WeekReview> {
           ),
         );
 
-    void moveTo(Task t, DateTime d) => s.update(t, (x) => x.due = x.hasTime ? DateTime(d.year, d.month, d.day, x.due!.hour, x.due!.minute) : d, label: 'Repaso');
+    void moveTo(Task t, DateTime d) => s.update(t, (x) => x.due = x.hasTime ? DateTime(d.year, d.month, d.day, x.due!.hour, x.due!.minute) : d, label: tr('Review', 'Repaso'));
 
     final Widget body;
     switch (_step) {
       case 0:
         body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            stat('$done', done == 1 ? 'tarea hecha' : 'tareas hechas'),
+            stat('$done', done == 1 ? tr('task done', 'tarea hecha') : tr('tasks done', 'tareas hechas')),
             const SizedBox(width: Sp.sm),
-            stat(focus >= 60 ? '${focus ~/ 60} h ${focus % 60}' : '$focus min', 'de enfoque'),
+            stat(focus >= 60 ? '${focus ~/ 60} h ${focus % 60}' : '$focus min', tr('of focus', 'de enfoque')),
             const SizedBox(width: Sp.sm),
-            stat(hDue == 0 ? '–' : '${(hDone * 100 / hDue).round()} %', 'de hábitos'),
+            stat(hDue == 0 ? '–' : '${(hDone * 100 / hDue).round()} %', tr('of habits', 'de hábitos')),
           ]),
           const SizedBox(height: Sp.lg),
-          Btn('Seguir: lo que se arrastra', pill: true, primary: true, onTap: () => setState(() => _step = 1)),
+          Btn(tr('Next: what\'s dragging on', 'Seguir: lo que se arrastra'), pill: true, primary: true, onTap: () => setState(() => _step = 1)),
         ]);
       case 1:
         body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(behind.isEmpty ? 'Nada atrasado. Bien hecho.' : '${behind.length} ${behind.length == 1 ? 'tarea atrasada' : 'tareas atrasadas'}',
+          Text(behind.isEmpty ? tr('Nothing behind. Well done.', 'Nada atrasado. Bien hecho.') : '${behind.length} ${behind.length == 1 ? tr('overdue task', 'tarea atrasada') : tr('overdue tasks', 'tareas atrasadas')}',
               style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
           const SizedBox(height: Sp.sm),
           ConstrainedBox(
@@ -91,19 +92,19 @@ class _WeekReviewState extends State<_WeekReview> {
                         Text(fmtDue(t, now), style: const TextStyle(fontSize: Fs.xs, color: C.red)),
                       ]),
                     ),
-                    Btn('Lunes', dense: true, ghost: true, onTap: () => moveTo(t, nextStart)),
-                    Btn('Sin fecha', dense: true, ghost: true, onTap: () => s.update(t, (x) => x.due = null, label: 'Repaso')),
-                    IconBtn(Ic.check, tip: 'Hecha', size: 28, iconSize: 14, onTap: () => s.complete(t)),
+                    Btn(tr('Monday', 'Lunes'), dense: true, ghost: true, onTap: () => moveTo(t, nextStart)),
+                    Btn(tr('No date', 'Sin fecha'), dense: true, ghost: true, onTap: () => s.update(t, (x) => x.due = null, label: tr('Review', 'Repaso'))),
+                    IconBtn(Ic.check, tip: tr('Done', 'Hecha'), size: 28, iconSize: 14, onTap: () => s.complete(t)),
                   ]),
                 ),
             ]),
           ),
           const SizedBox(height: Sp.lg),
-          Btn('Seguir: la semana que viene', pill: true, primary: true, onTap: () => setState(() => _step = 2)),
+          Btn(tr('Next: the coming week', 'Seguir: la semana que viene'), pill: true, primary: true, onTap: () => setState(() => _step = 2)),
         ]);
       default:
         body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Cómo viene la semana', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
+          Text(tr('How the week looks', 'Cómo viene la semana'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
           const SizedBox(height: Sp.md),
           SizedBox(
             height: 110,
@@ -125,13 +126,13 @@ class _WeekReviewState extends State<_WeekReview> {
             ]),
           ),
           const SizedBox(height: Sp.sm),
-          Text(perDay.values.any((n) => n > 6) ? 'Hay días cargados (en rojo): mueve algo a otro día.' : 'La semana está equilibrada.',
+          Text(perDay.values.any((n) => n > 6) ? tr('Some days are packed (in red): move something to another day.', 'Hay días cargados (en rojo): mueve algo a otro día.') : tr('The week is balanced.', 'La semana está equilibrada.'),
               style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
         ]);
     }
     return SqAlert(
-      title: const ['Repaso de la semana', 'Lo que se arrastra', 'La semana que viene'][_step.clamp(0, 2)],
-      actions: Btn(_step == 2 ? 'Listo' : 'Cerrar', pill: true, onTap: () => Navigator.pop(context)),
+      title: [tr('Weekly review', 'Repaso de la semana'), tr('What\'s dragging on', 'Lo que se arrastra'), tr('The coming week', 'La semana que viene')][_step.clamp(0, 2)],
+      actions: Btn(_step == 2 ? tr('Done', 'Listo') : tr('Close', 'Cerrar'), pill: true, onTap: () => Navigator.pop(context)),
       child: body,
     );
   }

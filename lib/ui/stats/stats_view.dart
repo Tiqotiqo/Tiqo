@@ -14,8 +14,9 @@ import '../../logic/stats.dart';
 import '../common.dart';
 import '../glyph.dart';
 import '../kit.dart';
+import '../../app/lang.dart';
 
-const _weekdays = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+final _weekdays = Lang.es ? ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'] : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const _tab = [FontFeature.tabularFigures()];
 
 String _hm(int m) => m < 60 ? '$m min' : '${m ~/ 60} h ${(m % 60).toString().padLeft(2, '0')} min';
@@ -35,7 +36,7 @@ class _StatsViewState extends State<StatsView> {
   _Memo? _memo;
   bool _stale = true;
 
-  String get _period => switch (_days) { 7 => 'esta semana', 30 => 'estos 30 días', 90 => 'estos 90 días', _ => 'este año' };
+  String get _period => switch (_days) { 7 => tr('this week', 'esta semana'), 30 => tr('these 30 days', 'estos 30 días'), 90 => tr('these 90 days', 'estos 90 días'), _ => tr('this year', 'este año') };
 
   void _invalidate() => _stale = true;
 
@@ -66,13 +67,13 @@ class _StatsViewState extends State<StatsView> {
     final memo = _data(s);
     final st = memo.st;
     final labels = _days <= 7 ? [for (var i = 0; i < _days; i++) weekdayShort[addDays(st.from, i).weekday - 1]] : null;
-    final prioNames = ['Sin prioridad', 'Baja', 'Media', 'Alta'];
+    final prioNames = [tr('No priority', 'Sin prioridad'), tr('Low', 'Baja'), tr('Medium', 'Media'), tr('High', 'Alta')];
     final onTime = memo.onTimePct;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHead(
-        title: 'Resumen',
-        sub: 'Lo que has hecho $_period y cuándo rindes más',
+        title: tr('Overview', 'Resumen'),
+        sub: tr('What you\'ve done $_period and when you\'re most productive', 'Lo que has hecho $_period y cuándo rindes más'),
         phoneSub: '',
         onMenu: widget.onMenu,
         maxWidth: 1080,
@@ -81,7 +82,7 @@ class _StatsViewState extends State<StatsView> {
             width: 300,
             child: SegTabs<int>(
               dense: true,
-              items: const [(7, '7 días', null), (30, '30 días', null), (90, '90 días', null), (365, 'Año', null)],
+              items: [(7, tr('7 days', '7 días'), null), (30, tr('30 days', '30 días'), null), (90, tr('90 days', '90 días'), null), (365, tr('Year', 'Año'), null)],
               value: _days,
               onChanged: (v) => setState(() => _days = v),
             ),
@@ -118,13 +119,13 @@ class _StatsViewState extends State<StatsView> {
                       two(
                         _Card(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            const _Label('Tareas completadas'),
+                            _Label(tr('Tasks completed', 'Tareas completadas')),
                             const SizedBox(height: Sp.sm),
                             Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                               Text('${st.done.length}', style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -1, height: 1, fontFeatures: _tab)),
                               const SizedBox(width: Sp.sm),
                               Flexible(
-                                child: Text('${st.avgPerDay.toStringAsFixed(1)} al día · ${st.created} creadas',
+                                child: Text(tr('${st.avgPerDay.toStringAsFixed(1)} per day · ${st.created} created', '${st.avgPerDay.toStringAsFixed(1)} al día · ${st.created} creadas'),
                                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontFeatures: _tab)),
                               ),
                             ]),
@@ -134,12 +135,12 @@ class _StatsViewState extends State<StatsView> {
                         ),
                         _Card(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                            const _Label('De un vistazo'),
+                            _Label(tr('At a glance', 'De un vistazo')),
                             const SizedBox(height: Sp.xs),
-                            _KeyRow(icon: Ic.clockCheck, label: 'A tiempo', value: onTime == null ? 'Sin datos' : '$onTime %'),
+                            _KeyRow(icon: Ic.clockCheck, label: tr('On time', 'A tiempo'), value: onTime == null ? tr('No data', 'Sin datos') : '$onTime %'),
                             _KeyRow(icon: Ic.timer, label: 'Focus', value: _hm(st.focusTotal)),
-                            _KeyRow(icon: Ic.lightning, label: 'Racha', value: '${st.streak} ${st.streak == 1 ? 'día' : 'días'}', hint: 'Mejor: ${st.bestStreak}'),
-                            _KeyRow(icon: Ic.flame, label: 'Hábitos cumplidos', value: '${(st.habitRate * 100).round()} %'),
+                            _KeyRow(icon: Ic.lightning, label: tr('Streak', 'Racha'), value: '${st.streak} ${st.streak == 1 ? tr('day', 'día') : tr('days', 'días')}', hint: 'Mejor: ${st.bestStreak}'),
+                            _KeyRow(icon: Ic.flame, label: tr('Habits done', 'Hábitos cumplidos'), value: '${(st.habitRate * 100).round()} %'),
                             _KeyRow(icon: Ic.trophy, label: 'Nivel ${st.level}', value: '${st.score} pts', last: true),
                           ]),
                         ),
@@ -151,16 +152,16 @@ class _StatsViewState extends State<StatsView> {
                       two(
                         _Card(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            _Head('Focus por día', trailing: _hm(st.focusTotal)),
+                            _Head(tr('Focus per day', 'Focus por día'), trailing: _hm(st.focusTotal)),
                             const SizedBox(height: Sp.lg),
                             if (st.focusTotal == 0)
                               SizedBox(
                                 height: 132,
                                 child: Center(
                                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                                    const Text('Sin sesiones en este periodo', style: TextStyle(color: C.faint, fontSize: Fs.sm)),
+                                    Text(tr('No sessions in this period', 'Sin sesiones en este periodo'), style: TextStyle(color: C.faint, fontSize: Fs.sm)),
                                     const SizedBox(height: Sp.md),
-                                    Btn('Empezar una sesión', icon: IcF.play, dense: true, onTap: () => Nav.instance.go(Dest.focus)),
+                                    Btn(tr('Start a session', 'Empezar una sesión'), icon: IcF.play, dense: true, onTap: () => Nav.instance.go(Dest.focus)),
                                   ]),
                                 ),
                               )
@@ -170,8 +171,8 @@ class _StatsViewState extends State<StatsView> {
                         ),
                         _Card(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            _Head('Cuándo rindes más',
-                                sub: st.done.isEmpty ? 'Completa tareas para ver tu ritmo.' : 'Tu mejor día es el ${_weekdays[st.bestWeekday]}; tu mejor hora, las ${st.bestHour}:00.'),
+                            _Head(tr('When you\'re most productive', 'Cuándo rindes más'),
+                                sub: st.done.isEmpty ? tr('Complete tasks to see your rhythm.', 'Completa tareas para ver tu ritmo.') : tr('Your best day is ${_weekdays[st.bestWeekday]}; your best hour, ${st.bestHour}:00.', 'Tu mejor día es el ${_weekdays[st.bestWeekday]}; tu mejor hora, las ${st.bestHour}:00.')),
                             const SizedBox(height: Sp.lg),
                             _Bars(values: st.byWeekday, color: C.teal, labels: weekdayShort, highlight: st.done.isEmpty ? -1 : st.bestWeekday, height: 132),
                           ]),
@@ -182,7 +183,7 @@ class _StatsViewState extends State<StatsView> {
                       if (st.done.isNotEmpty) ...[
                         _Card(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            const _Head('Por hora del día'),
+                            _Head(tr('By hour of the day', 'Por hora del día')),
                             const SizedBox(height: Sp.lg),
                             _Bars(values: st.byHour, color: C.violet, labels: [for (var h = 0; h < 24; h++) h % 3 == 0 ? '$h' : ''], highlight: st.bestHour, height: 96),
                           ]),
@@ -196,10 +197,10 @@ class _StatsViewState extends State<StatsView> {
                             final made = memo.made, done = memo.done12;
                             final totalDone = memo.totalDone, totalMade = memo.totalMade;
                             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              _Head('Últimas 12 semanas',
+                              _Head(tr('Last 12 weeks', 'Últimas 12 semanas'),
                                   sub: totalMade == 0 && totalDone == 0
-                                      ? 'Aún no hay movimiento.'
-                                      : (totalDone >= totalMade ? 'Completas más de lo que apuntas: tu lista se vacía.' : 'Apuntas más de lo que completas: tu lista crece.')),
+                                      ? tr('No activity yet.', 'Aún no hay movimiento.')
+                                      : (totalDone >= totalMade ? tr('You complete more than you add: your list is shrinking.', 'Completas más de lo que apuntas: tu lista se vacía.') : tr('You add more than you complete: your list is growing.', 'Apuntas más de lo que completas: tu lista crece.'))),
                               const SizedBox(height: Sp.lg),
                               _WeekPairs(done: done, made: made, today: st.today),
                               const SizedBox(height: Sp.md),
@@ -215,15 +216,15 @@ class _StatsViewState extends State<StatsView> {
                           child: Builder(builder: (context) {
                             final hs = memo.habits;
                             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                              _Head('Hábitos', trailing: hs.isEmpty ? null : '${(st.habitRate * 100).round()} %'),
+                              _Head(tr('Habits', 'Hábitos'), trailing: hs.isEmpty ? null : '${(st.habitRate * 100).round()} %'),
                               const SizedBox(height: Sp.md),
                               if (hs.isEmpty)
                                 Padding(
                                   padding: const EdgeInsets.symmetric(vertical: Sp.xl),
                                   child: Column(children: [
-                                    const Text('Sin hábitos todavía', style: TextStyle(color: C.faint, fontSize: Fs.sm)),
+                                    Text(tr('No habits yet', 'Sin hábitos todavía'), style: TextStyle(color: C.faint, fontSize: Fs.sm)),
                                     const SizedBox(height: Sp.md),
-                                    Btn('Crear hábito', icon: Ic.plus, dense: true, onTap: () => Nav.instance.go(Dest.habits)),
+                                    Btn(tr('Create habit', 'Crear hábito'), icon: Ic.plus, dense: true, onTap: () => Nav.instance.go(Dest.habits)),
                                   ]),
                                 )
                               else
@@ -266,7 +267,7 @@ class _StatsViewState extends State<StatsView> {
 
                       _Card(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          _Head('Último año', trailing: '${memo.yearTotal} completadas'),
+                          _Head(tr('Last year', 'Último año'), trailing: '${memo.yearTotal} completadas'),
                           const SizedBox(height: Sp.lg),
                           _YearHeat(data: st.year, today: st.today, color: C.green, empty: C.s4),
                         ]),
@@ -276,10 +277,10 @@ class _StatsViewState extends State<StatsView> {
                       if (st.done.isNotEmpty) ...[
                         LayoutBuilder(builder: (context, cc) {
                           final cards = [
-                            _Card(child: _Ranking(title: 'Por lista', m: st.byList, total: st.done.length, color: (n) => s.lists.values.where((l) => l.name == n).firstOrNull?.colorValue ?? tq.accent)),
+                            _Card(child: _Ranking(title: tr('By list', 'Por lista'), m: st.byList, total: st.done.length, color: (n) => s.lists.values.where((l) => l.name == n).firstOrNull?.colorValue ?? tq.accent)),
                             _Card(
                               child: _Ranking(
-                                title: 'Por prioridad',
+                                title: tr('By priority', 'Por prioridad'),
                                 m: {for (var i = 3; i >= 0; i--) if (st.byPriority[i] > 0) prioNames[i]: st.byPriority[i]},
                                 total: st.done.length,
                                 sorted: false,
@@ -287,7 +288,7 @@ class _StatsViewState extends State<StatsView> {
                               ),
                             ),
                             if (st.byTag.isNotEmpty)
-                              _Card(child: _Ranking(title: 'Por etiqueta', m: {for (final e in st.byTag.entries) '#${e.key}': e.value}, total: st.done.length, color: (n) => tagColor(n.substring(1)))),
+                              _Card(child: _Ranking(title: tr('By tag', 'Por etiqueta'), m: {for (final e in st.byTag.entries) '#${e.key}': e.value}, total: st.done.length, color: (n) => tagColor(n.substring(1)))),
                           ];
                           final cols = cc.maxWidth >= 820 ? cards.length : (cc.maxWidth >= 540 ? 2 : 1);
                           final w = (cc.maxWidth - Sp.md * (cols - 1)) / cols;
@@ -303,8 +304,8 @@ class _StatsViewState extends State<StatsView> {
                             const SizedBox(width: Sp.md),
                             Expanded(
                               child: Text(
-                                'Estimaste ${_hm(st.estimateMin)} y registraste ${_hm(st.realMin)} de Focus. '
-                                '${st.realMin > st.estimateMin * 1.2 ? 'Sueles tardar más de lo que calculas.' : (st.realMin < st.estimateMin * .8 ? 'Vas más rápido de lo que calculas.' : 'Tus estimaciones van bien.')}',
+                                tr('You estimated ${_hm(st.estimateMin)} and logged ${_hm(st.realMin)} of Focus. ', 'Estimaste ${_hm(st.estimateMin)} y registraste ${_hm(st.realMin)} de Focus. ') +
+                                (st.realMin > st.estimateMin * 1.2 ? tr('You usually take longer than you think.', 'Sueles tardar más de lo que calculas.') : (st.realMin < st.estimateMin * .8 ? tr('You\'re faster than you think.', 'Vas más rápido de lo que calculas.') : tr('Your estimates are on track.', 'Tus estimaciones van bien.'))),
                                 style: const TextStyle(fontSize: Fs.sm, color: C.text2, height: 1.45),
                               ),
                             ),
@@ -317,17 +318,17 @@ class _StatsViewState extends State<StatsView> {
                         padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.sm, Sp.sm),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           Row(children: [
-                            const Expanded(child: _Label('Lo hecho')),
-                            Btn('Copiar resumen', icon: Ic.copy, dense: true, ghost: true, onTap: () {
+                            Expanded(child: _Label(tr('Done', 'Lo hecho'))),
+                            Btn(tr('Copy summary', 'Copiar resumen'), icon: Ic.copy, dense: true, ghost: true, onTap: () {
                               Clipboard.setData(ClipboardData(text: s.summary(st.from, addDays(st.today, 1))));
-                              toast(context, 'Resumen copiado');
+                              toast(context, tr('Summary copied', 'Resumen copiado'));
                             }),
                           ]),
                           const SizedBox(height: Sp.xs),
                           if (st.done.isEmpty)
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.symmetric(vertical: Sp.xl),
-                              child: Text('Aún no has completado nada en este periodo.', textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
+                              child: Text(tr('You haven\'t completed anything in this period yet.', 'Aún no has completado nada en este periodo.'), textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
                             ),
                           for (final t in st.done.take(80))
                             SizedBox(
@@ -475,8 +476,8 @@ class _Overdue extends StatelessWidget {
         child: Row(children: [
           const Icon(Ic.triangleAlert, size: 16, color: C.red),
           const SizedBox(width: Sp.sm + 2),
-          Expanded(child: Text(n == 1 ? 'Tienes 1 tarea vencida' : 'Tienes $n tareas vencidas', style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
-          Btn('Ver', dense: true, ghost: true, onTap: () => Nav.instance.select(const Sel.smart(SmartList.today))),
+          Expanded(child: Text(n == 1 ? tr('You have 1 overdue task', 'Tienes 1 tarea vencida') : tr('You have $n overdue tasks', 'Tienes $n tareas vencidas'), style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
+          Btn(tr('View', 'Ver'), dense: true, ghost: true, onTap: () => Nav.instance.select(const Sel.smart(SmartList.today))),
         ]),
       );
 }
@@ -507,7 +508,7 @@ class _Bars extends StatelessWidget {
     if (peak == 0) {
       return SizedBox(
         height: height,
-        child: const Center(child: Text('Aún no hay nada en este periodo', style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400))),
+        child: Center(child: Text(tr('Nothing in this period yet', 'Aún no hay nada en este periodo'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400))),
       );
     }
     final gap = shown.length > 20 ? 2.0 : (shown.length > 10 ? 4.0 : 8.0);
@@ -602,7 +603,7 @@ class _WeekPairs extends StatelessWidget {
           for (var i = 0; i < 12; i++)
             Expanded(
               child: Tooltip(
-                message: 'Semana del ${fmt.format(addDays(monday, -7 * (11 - i))).replaceAll('.', '')} · ${done[i].round()} hechas · ${made[i].round()} creadas',
+                message: tr('Week of ${fmt.format(addDays(monday, -7 * (11 - i))).replaceAll('.', '')} · ${done[i].round()} done · ${made[i].round()} created', 'Semana del ${fmt.format(addDays(monday, -7 * (11 - i))).replaceAll('.', '')} · ${done[i].round()} hechas · ${made[i].round()} creadas'),
                 child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                   SizedBox(
                     height: plot,
@@ -629,7 +630,7 @@ class _WeekPairs extends StatelessWidget {
                         : OverflowBox(
                             maxWidth: 80,
                             alignment: Alignment.bottomCenter,
-                            child: Text(i == 11 ? 'Esta' : fmt.format(addDays(monday, -7 * (11 - i))).replaceAll('.', ''),
+                            child: Text(i == 11 ? tr('This', 'Esta') : fmt.format(addDays(monday, -7 * (11 - i))).replaceAll('.', ''),
                                 maxLines: 1, softWrap: false, style: TextStyle(fontSize: Fs.xxs, color: i == 11 ? C.text2 : C.faint, fontWeight: i == 11 ? FontWeight.w600 : FontWeight.w400)),
                           ),
                   ),
@@ -674,7 +675,7 @@ class _Ranking extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Head(title),
       const SizedBox(height: Sp.md),
-      if (entries.isEmpty) const Text('Nada todavía.', style: TextStyle(fontSize: Fs.sm, color: C.faint)),
+      if (entries.isEmpty) Text(tr('Nothing yet.', 'Nada todavía.'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
       for (final e in entries.take(6))
         Padding(
           padding: const EdgeInsets.symmetric(vertical: Sp.xs + 2),
@@ -768,7 +769,7 @@ class _YearHeat extends StatelessWidget {
         ),
         const SizedBox(height: Sp.md),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          const Text('Menos', style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
+          Text(tr('Less', 'Menos'), style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
           const SizedBox(width: 6),
           for (final f in [0, 1, 2, 3, 4])
             Container(
@@ -778,7 +779,7 @@ class _YearHeat extends StatelessWidget {
               decoration: BoxDecoration(color: f == 0 ? empty : color.withValues(alpha: .25 + .75 * f / 4), borderRadius: BorderRadius.circular(2)),
             ),
           const SizedBox(width: 6),
-          const Text('Más', style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
+          Text(tr('More', 'Más'), style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
         ]),
       ]);
     });

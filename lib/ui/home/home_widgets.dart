@@ -16,7 +16,7 @@ Future<void> _addLink(BuildContext context) async {
   final cur = [for (final x in Vault.instance.homeLinks ?? _defaultLinks()) if (_linkTile(x) != null) x];
   if (cur.any((x) => x['t'] == l['t'] && x['id'] == l['id'])) return;
   if (cur.length >= _maxLinks) {
-    if (context.mounted) toast(context, 'Máximo 8 accesos: quita uno primero');
+    if (context.mounted) toast(context, tr('8 shortcuts max: remove one first', 'Máximo 8 accesos: quita uno primero'));
     return;
   }
   Vault.instance.saveHomeLinks([...cur, l]);
@@ -32,7 +32,7 @@ Future<void> _removeLink(BuildContext context) async {
     builder: (ctx) => Padding(
       padding: const EdgeInsets.all(18),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Quitar acceso', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText)),
+        Text(tr('Remove shortcut', 'Quitar acceso'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText)),
         const SizedBox(height: Sp.md),
         for (final x in shown)
           _PickRow(icon: _linkTile(x)!.$1, label: _linkTile(x)!.$2, onTap: () => Navigator.pop(ctx, x)),
@@ -77,12 +77,12 @@ Color _linkColor(Map link) {
       final sub = switch (id) {
         'today' => () {
             final n = s.tasks.values.where((t) => t.isOpen && !t.isNote && t.parentId == null && t.due != null && !dateOnly(t.due!).isAfter(today)).length;
-            return n == 0 ? 'Al día' : '$n para hoy';
+            return n == 0 ? tr('All caught up', 'Al día') : tr('$n for today', '$n para hoy');
           }(),
         'calendar' => () {
             final end = addDays(today, 8 - today.weekday);
             final n = s.tasks.values.where((t) => t.isOpen && !t.isNote && t.parentId == null && t.due != null && !dateOnly(t.due!).isBefore(today) && dateOnly(t.due!).isBefore(end)).length;
-            return n == 0 ? 'Semana libre' : '$n esta semana';
+            return n == 0 ? tr('Free week', 'Semana libre') : tr('$n this week', '$n esta semana');
           }(),
         'notes' => '${v.notes.length} notas',
         'study' => '${v.subjects.length} asignaturas',
@@ -90,20 +90,20 @@ Color _linkColor(Map link) {
         'habits' => () {
             final now = DateTime.now();
             final hs = s.habits.values.where((h) => !h.archived && h.scheduledOn(now)).toList();
-            return hs.isEmpty ? 'Nada hoy' : '${hs.where((h) => h.doneOn(now)).length} / ${hs.length} hoy';
+            return hs.isEmpty ? tr('Nothing today', 'Nada hoy') : tr('${hs.where((h) => h.doneOn(now)).length} / ${hs.length} today', '${hs.where((h) => h.doneOn(now)).length} / ${hs.length} hoy');
           }(),
-        _ => 'Apartado',
+        _ => tr('Section', 'Apartado'),
       };
       return (info.$1, info.$2, sub);
     case 'subject':
-      return (info.$1, info.$2, 'Asignatura');
+      return (info.$1, info.$2, tr('Subject', 'Asignatura'));
     case 'list':
       final n = s.tasks.values.where((t) => t.isOpen && t.listId == id).length;
-      return (info.$1, info.$2, n == 0 ? 'Al día' : '$n abiertas');
+      return (info.$1, info.$2, n == 0 ? tr('All caught up', 'Al día') : '$n abiertas');
     case 'note':
-      return (info.$1, info.$2, 'Nota');
+      return (info.$1, info.$2, tr('Note', 'Nota'));
     case 'task':
-      return (info.$1, info.$2, 'Tarea');
+      return (info.$1, info.$2, tr('Task', 'Tarea'));
   }
   return null;
 }
@@ -195,7 +195,7 @@ class _LinksState extends State<_Links> {
                   ),
                 ),
               if (n == 0)
-                Positioned(left: 0, top: 0, width: w, height: _h, child: NewTile(label: 'Añadir acceso', onTap: () => _addLink(context), compact: true)),
+                Positioned(left: 0, top: 0, width: w, height: _h, child: NewTile(label: tr('Add shortcut', 'Añadir acceso'), onTap: () => _addLink(context), compact: true)),
             ]),
           ),
         );
@@ -261,7 +261,7 @@ class _LinkTileState extends State<_LinkTile> {
         onSecondaryTapUp: widget.onRemove == null
             ? null
             : (d) async {
-                final r = await menuAt<String>(context, d.globalPosition, const [MenuOpt('remove', 'Quitar de Accesos', icon: Ic.x, danger: true)]);
+                final r = await menuAt<String>(context, d.globalPosition, [MenuOpt('remove', tr('Remove from Shortcuts', 'Quitar de Accesos'), icon: Ic.x, danger: true)]);
                 if (r == 'remove') widget.onRemove!();
               },
         child: AnimatedContainer(
@@ -323,8 +323,8 @@ class _Agenda extends StatelessWidget {
         padding: EdgeInsets.only(top: rows.isEmpty ? 0 : 18),
         child: Text(
           free.length == 1
-              ? '${toBeginningOfSentenceCase(f.format(free.first).replaceAll('.', ''))} · libre'
-              : '${toBeginningOfSentenceCase(f.format(free.first).replaceAll('.', ''))} a ${f.format(free.last).replaceAll('.', '')} · libres',
+              ? tr('${toBeginningOfSentenceCase(f.format(free.first).replaceAll('.', ''))} · free', '${toBeginningOfSentenceCase(f.format(free.first).replaceAll('.', ''))} · libre')
+              : tr('${toBeginningOfSentenceCase(f.format(free.first).replaceAll('.', ''))} to ${f.format(free.last).replaceAll('.', '')} · free', '${toBeginningOfSentenceCase(f.format(free.first).replaceAll('.', ''))} a ${f.format(free.last).replaceAll('.', '')} · libres'),
           style: const TextStyle(color: _faint, fontSize: Fs.sm, fontWeight: FontWeight.w400),
         ),
       ));
@@ -345,21 +345,21 @@ class _Agenda extends StatelessWidget {
       flushFree();
       final cap = i == 0 ? 6 : 3;
       rows.add(head(
-        i == 0 ? 'Hoy' : (i == 1 ? 'Mañana' : toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(d))),
+        i == 0 ? tr('Today', 'Hoy') : (i == 1 ? tr('Tomorrow', 'Mañana') : toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(d))),
         i < 2 ? f.format(d).replaceAll('.', '') : DateFormat('d MMM', 'es').format(d).replaceAll('.', ''),
         onTap: () => onDay(d),
       ));
       if (ts.isEmpty) {
-        rows.add(const Padding(
+        rows.add(Padding(
           padding: EdgeInsets.symmetric(vertical: 6),
-          child: Text('Nada para hoy.', style: TextStyle(color: _faint, fontSize: Fs.sm)),
+          child: Text(tr('Nothing for today.', 'Nada para hoy.'), style: TextStyle(color: _faint, fontSize: Fs.sm)),
         ));
       }
       for (final t in ts.take(cap)) {
         rows.add(_AgendaRow(t: t, today: today));
       }
       if (ts.length > cap) {
-        rows.add(Align(alignment: Alignment.centerLeft, child: _TextBtn(label: '${ts.length - cap} más', onTap: () => onDay(d))));
+        rows.add(Align(alignment: Alignment.centerLeft, child: _TextBtn(label: tr('${ts.length - cap} more', '${ts.length - cap} más'), onTap: () => onDay(d))));
       }
     }
     flushFree();
@@ -385,7 +385,7 @@ class _AgendaRowState extends State<_AgendaRow> {
     final late = t.isOpen && (dateOnly(t.due!).isBefore(widget.today) || t.isOverdue(DateTime.now()));
     final ago = calDays(dateOnly(t.due!), widget.today);
     final when = dateOnly(t.due!).isBefore(widget.today)
-        ? (ago <= 1 ? 'Ayer' : DateFormat('d MMM', 'es').format(t.due!).replaceAll('.', ''))
+        ? (ago <= 1 ? tr('Yesterday', 'Ayer') : DateFormat('d MMM', 'es').format(t.due!).replaceAll('.', ''))
         : (t.hasTime ? fmtTime(t.due!) : '');
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -424,7 +424,7 @@ class _AgendaRowState extends State<_AgendaRow> {
             AnimatedOpacity(
               opacity: _h || touch ? 1 : 0,
               duration: Mo.fast,
-              child: IconBtn(t.isOpen ? Ic.check : Ic.rotateCcw, tip: t.isOpen ? 'Completar' : 'Reabrir', size: touch ? 40 : 26, iconSize: 14, onTap: () => AppState.instance.toggle(t)),
+              child: IconBtn(t.isOpen ? Ic.check : Ic.rotateCcw, tip: t.isOpen ? tr('Complete', 'Completar') : tr('Reopen', 'Reabrir'), size: touch ? 40 : 26, iconSize: 14, onTap: () => AppState.instance.toggle(t)),
             ),
           ]),
         ),
