@@ -349,7 +349,7 @@ Future<void> habitMenu(BuildContext context, Habit h, Offset at) async {
       final r = await showDateRangePicker(context: context, firstDate: today, lastDate: DateTime(today.year + 2), initialDateRange: DateTimeRange(start: today, end: addDays(today, 6)));
       if (r == null || !context.mounted) return;
       s.habitPause(h, r.start, r.end);
-      toast(context, tr('Paused from ${DateFormat('d MMM', 'en').format(r.start)} to ${DateFormat('d MMM', 'en').format(r.end)}', 'En pausa del ${DateFormat('d MMM', 'es').format(r.start)} al ${DateFormat('d MMM', 'es').format(r.end)}'), undo: true);
+      toast(context, tr('Paused from ${DateFormat('d MMM', 'en').format(r.start)} to ${DateFormat('d MMM', 'en').format(r.end)}', tr('Paused from ${DateFormat('d MMM', 'en').format(r.start)} to ${DateFormat('d MMM', 'en').format(r.end)}', 'En pausa del ${DateFormat('d MMM', 'es').format(r.start)} al ${DateFormat('d MMM', 'es').format(r.end)}')), undo: true);
     case 'archive':
       s.saveHabit(h..archived = !h.archived, label: h.archived ? tr('Archive habit', 'Archivar hábito') : tr('Restore habit', 'Recuperar hábito'));
   }
@@ -381,7 +381,7 @@ class _HabitRowState extends State<_HabitRow> {
         : !scheduled
             ? tr('Rests today', 'Descansa hoy')
             : h.quit
-                ? (done ? (streak <= 1 ? tr('Clean day', 'Día limpio') : tr('$streak clean days', '$streak días limpios')) : tr('Slip logged today${count > 1 ? ' ($count)' : ''}', 'Recaída apuntada hoy${count > 1 ? ' ($count)' : ''}'))
+                ? (done ? (streak <= 1 ? tr('Clean day', 'Día limpio') : tr('$streak clean days', '$streak días limpios')) : tr('Slip logged today${count > 1 ? ' ($count)' : ''}', tr('Slip logged today${count > 1 ? ' ($count)' : ''}', 'Recaída apuntada hoy${count > 1 ? ' ($count)' : ''}')))
                 : g > 1
                     ? tr('$count of $g${h.unit.isEmpty ? '' : ' ${h.unit}'}', '$count de $g${h.unit.isEmpty ? '' : ' ${h.unit}'}')
                     : (done ? tr('Done', 'Hecho') : tr('Pending', 'Pendiente'));
@@ -738,7 +738,7 @@ class HabitDetailPage extends StatefulWidget {
 }
 
 const _moodIcons = [Ic.cloudRain, Ic.cloud, Ic.cloudSun, Ic.sun, Ic.sparkle];
-final _moodNames = ['Muy mal', tr('Bad', 'Mal'), tr('Okay', 'Normal'), tr('Good', 'Bien'), tr('Great', 'Genial')];
+final _moodNames = [tr('Very bad', 'Muy mal'), tr('Bad', 'Mal'), tr('Okay', 'Normal'), tr('Good', 'Bien'), tr('Great', 'Genial')];
 
 class _HabitDetailPageState extends State<HabitDetailPage> {
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
@@ -888,11 +888,11 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         title(tr('Today', 'Hoy')),
         if (h.quit)
-          Btn(doneToday ? tr('Log a slip', 'Apuntar una recaída') : tr('Remove the slip (clean day)', 'Quitar la recaída (día limpio)'), icon: doneToday ? Ic.plus : Ic.rotateCcw, onTap: () => s.habitTap(h, today))
+          Btn(doneToday ? tr('Log a slip', 'Apuntar una recaída') : tr('Remove the slip (clean day)', tr('Remove the slip (clean day)', 'Quitar la recaída (día limpio)')), icon: doneToday ? Ic.plus : Ic.rotateCcw, onTap: () => s.habitTap(h, today))
         else if (h.goalOn(today) > 1)
           Row(children: [
             Expanded(
-              child: Btn(doneToday ? tr('Done today · ${h.countOn(today)}/${h.goalOn(today)}', 'Hecho hoy · ${h.countOn(today)}/${h.goalOn(today)}') : '+${habitStep(h.goalOn(today))}${h.unit.isEmpty ? '' : ' ${h.unit.length > 3 && h.unit.endsWith('s') && habitStep(h.goalOn(today)) == 1 ? h.unit.substring(0, h.unit.length - 1) : h.unit}'} · ${h.countOn(today)}/${h.goalOn(today)}',
+              child: Btn(doneToday ? tr('Done today · ${h.countOn(today)}/${h.goalOn(today)}', tr('Done today · ${h.countOn(today)}/${h.goalOn(today)}', 'Hecho hoy · ${h.countOn(today)}/${h.goalOn(today)}')) : '+${habitStep(h.goalOn(today))}${h.unit.isEmpty ? '' : ' ${h.unit.length > 3 && h.unit.endsWith('s') && habitStep(h.goalOn(today)) == 1 ? h.unit.substring(0, h.unit.length - 1) : h.unit}'} · ${h.countOn(today)}/${h.goalOn(today)}',
                   icon: doneToday ? IcF.circleCheck : Ic.plus, primary: !doneToday, onTap: () => s.habitTap(h, today, set: doneToday ? 0 : (h.countOn(today) + habitStep(h.goalOn(today))).clamp(0, h.goalOn(today)))),
             ),
             if (h.countOn(today) > 0 && !doneToday) ...[
@@ -1008,9 +1008,9 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         title(tr('By day of the week', 'Por día de la semana'), trailing: bestWd < 0 ? null : Text('mejor: ${weekdayLong[bestWd].toLowerCase()}', style: const TextStyle(fontSize: Fs.xs, color: C.faint))),
         bars([for (var i = 0; i < 7; i++) schedWd[i] == 0 ? 0 : byWd[i] / schedWd[i]], [for (final w in weekdayShort) w.substring(0, 1)],
-            tip: (i) => schedWd[i] == 0 ? tr('No data', 'Sin datos') : tr('${(byWd[i] / schedWd[i] * 100).round()}% (${byWd[i]} of ${schedWd[i]})', '${(byWd[i] / schedWd[i] * 100).round()} % (${byWd[i]} de ${schedWd[i]})'), hi: bestWd),
+            tip: (i) => schedWd[i] == 0 ? tr('No data', 'Sin datos') : tr('${(byWd[i] / schedWd[i] * 100).round()}% (${byWd[i]} of ${schedWd[i]})', tr('${(byWd[i] / schedWd[i] * 100).round()}% (${byWd[i]} of ${schedWd[i]})', '${(byWd[i] / schedWd[i] * 100).round()} % (${byWd[i]} de ${schedWd[i]})')), hi: bestWd),
         const SizedBox(height: Sp.xl),
-        title(tr('Last 12 weeks', 'Últimas 12 semanas'), trailing: Text(tr('${weeks.fold<int>(0, (a, b) => a + b)} days', '${weeks.fold<int>(0, (a, b) => a + b)} días'), style: const TextStyle(fontSize: Fs.xs, color: C.faint))),
+        title(tr('Last 12 weeks', 'Últimas 12 semanas'), trailing: Text(tr('${weeks.fold<int>(0, (a, b) => a + b)} days', tr('${weeks.fold<int>(0, (a, b) => a + b)} days', '${weeks.fold<int>(0, (a, b) => a + b)} días')), style: const TextStyle(fontSize: Fs.xs, color: C.faint))),
         bars([for (final w in weeks) w / topWeek], [for (var i = 0; i < 12; i++) i == 11 ? tr('This', 'Esta') : (i % 3 == 2 ? '−${11 - i}' : '')],
             tip: (i) => '${weeks[i]} ${weeks[i] == 1 ? tr('day', 'día') : tr('days', 'días')}', hi: 11),
       ]),
@@ -1152,7 +1152,7 @@ Future<void> _editDay(BuildContext context, Habit h, DateTime d) async {
           Text(h.name, style: const TextStyle(color: C.muted, fontSize: Fs.sm)),
           const SizedBox(height: Sp.xl),
           _Num(
-            label: h.quit ? tr('slips${h.unit.isEmpty ? '' : ' (${h.unit})'}', 'recaídas${h.unit.isEmpty ? '' : ' (${h.unit})'}') : tr('of $g${h.unit.isEmpty ? '' : ' ${h.unit}'}', 'de $g${h.unit.isEmpty ? '' : ' ${h.unit}'}'),
+            label: h.quit ? tr('slips${h.unit.isEmpty ? '' : ' (${h.unit})'}', tr('slips${h.unit.isEmpty ? '' : ' (${h.unit})'}', 'recaídas${h.unit.isEmpty ? '' : ' (${h.unit})'}')) : tr('of $g${h.unit.isEmpty ? '' : ' ${h.unit}'}', 'de $g${h.unit.isEmpty ? '' : ' ${h.unit}'}'),
             value: count,
             min: 0,
             max: 99999,
@@ -1161,7 +1161,7 @@ Future<void> _editDay(BuildContext context, Habit h, DateTime d) async {
           ),
           if (!h.quit && g > 1) ...[
             const SizedBox(height: Sp.sm),
-            Align(alignment: Alignment.centerLeft, child: Btn(tr('Complete ($g)', 'Completo ($g)'), dense: true, ghost: true, onTap: () => set(() => count = g))),
+            Align(alignment: Alignment.centerLeft, child: Btn(tr('Complete ($g)', tr('Complete ($g)', 'Completo ($g)')), dense: true, ghost: true, onTap: () => set(() => count = g))),
           ],
           const SizedBox(height: Sp.lg),
           Text(tr('Mood', 'Ánimo'), style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400)),
@@ -1171,7 +1171,7 @@ Future<void> _editDay(BuildContext context, Habit h, DateTime d) async {
               IconBtn(_moodIcons[m - 1], tip: _moodNames[m - 1], on: mood == m, color: mood == m ? C.text : null, onTap: () => set(() => mood = mood == m ? null : m)),
           ]),
           const SizedBox(height: Sp.md),
-          Field(controller: note, hint: h.quit ? tr('What happened? (helps you spot patterns)', '¿Qué pasó? (te ayuda a ver patrones)') : tr('Note of the day', 'Nota del día'), maxLines: 3),
+          Field(controller: note, hint: h.quit ? tr('What happened? (helps you spot patterns)', tr('What happened? (helps you spot patterns)', '¿Qué pasó? (te ayuda a ver patrones)')) : tr('Note of the day', 'Nota del día'), maxLines: 3),
           const SizedBox(height: Sp.xl),
           dialogActions(ctx, ok: tr('Save', 'Guardar'), onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
         ]),

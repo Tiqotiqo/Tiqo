@@ -30,8 +30,9 @@ import '../kit.dart';
 import 'week_schedule.dart';
 import '../notes/notes_view.dart' show NoteNav;
 import '../tasks/task_tile.dart';
+import '../../app/lang.dart';
 
-const topicStates = ['Sin ver', 'Visto', 'Repasado', 'Dominado'];
+final topicStates = [tr('Not seen', 'Sin ver'), tr('Seen', 'Visto'), tr('Reviewed', 'Repasado'), tr('Mastered', 'Dominado')];
 const topicColors = [Color(0x33FFFFFF), C.amber, C.blue, C.green];
 const subjectColors = [0xFFFF5A4E, 0xFFFF9F0A, 0xFFFFCF33, 0xFFA3E635, 0xFF30D158, 0xFF2ED3C6, 0xFF38BDF8, 0xFF3D8BFF, 0xFFA48BFF, 0xFFFF5E8E, 0xFFF472D0, 0xFFC08552, 0xFFA3A3A3];
 
@@ -155,10 +156,10 @@ IconData subjectIcon(Subject s) => subjectIcons[s.icon] ?? glyphIcon(s.icon) ?? 
 
 String _slug(Subject s) => s.name.toLowerCase().trim().replaceAll(RegExp(r'\s+'), '-');
 String _hm(int m) => '${m ~/ 60}:${(m % 60).toString().padLeft(2, '0')}';
-const _days = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+final _days = [tr('Mon', 'Lun'), tr('Tue', 'Mar'), tr('Wed', 'Mié'), tr('Thu', 'Jue'), tr('Fri', 'Vie'), tr('Sat', 'Sáb'), tr('Sun', 'Dom')];
 int _dayDiff(DateTime a, DateTime b) => DateTime.utc(a.year, a.month, a.day).difference(DateTime.utc(b.year, b.month, b.day)).inDays;
 int _daysTo(DateTime d) => _dayDiff(d, DateTime.now());
-String _inDays(int d) => d == 0 ? 'hoy' : (d == 1 ? 'mañana' : (d < 0 ? 'hace ${-d} d' : 'en $d días'));
+String _inDays(int d) => d == 0 ? 'hoy' : (d == 1 ? tr('tomorrow', 'mañana') : (d < 0 ? tr('${-d} d ago', 'hace ${-d} d') : tr('in $d days', 'en $d días')));
 const _warn = C.red;
 
 abstract final class StudyNav {
@@ -372,8 +373,8 @@ class _StudyViewState extends State<StudyView> {
       children: [
         FabClaim(onTap: () => editSubject(context, null)),
         PageHead(
-          title: 'Estudios',
-          sub: '${subs.length} ${subs.length == 1 ? 'asignatura' : 'asignaturas'} · ${exams.length} ${exams.length == 1 ? 'examen' : 'exámenes'} por venir',
+          title: tr('Studies', 'Estudios'),
+          sub: tr('${subs.length} ${subs.length == 1 ? 'subject' : 'subjects'} · ${exams.length} upcoming ${exams.length == 1 ? 'exam' : 'exams'}', '${subs.length} ${subs.length == 1 ? 'asignatura' : 'asignaturas'} · ${exams.length} ${exams.length == 1 ? 'examen' : 'exámenes'} por venir'),
           phoneSub: '${subs.length} ${subs.length == 1 ? 'asignatura' : 'asignaturas'}',
           onMenu: widget.onMenu,
           actions: [
@@ -382,7 +383,7 @@ class _StudyViewState extends State<StudyView> {
                 width: 92,
                 child: SegTabs<bool>(dense: true, items: const [(true, '', Ic.layoutGrid), (false, '', Ic.list)], value: grid, onChanged: (v) => st.setSetting('studyGrid', v)),
               ),
-            if (subs.isNotEmpty && (!grid || subs.length >= 4)) ...[const SizedBox(width: Sp.sm), Btn('Nueva asignatura', icon: Ic.plus, onTap: () => editSubject(context, null))],
+            if (subs.isNotEmpty && (!grid || subs.length >= 4)) ...[const SizedBox(width: Sp.sm), Btn(tr('New subject', 'Nueva asignatura'), icon: Ic.plus, onTap: () => editSubject(context, null))],
             const SizedBox(width: Sp.xs),
             Builder(
               builder: (b) {
@@ -390,13 +391,13 @@ class _StudyViewState extends State<StudyView> {
                   final box = b.findRenderObject() as RenderBox;
                   final demo = [for (final x in st.setting<List>('studyDemoIds', const [])) x as String].where(v.subjects.containsKey).toList();
                   final r = await menuAt<String>(b, box.localToGlobal(Offset(0, box.size.height + 4)), [
-                    if (phone) ...[MenuOpt('grid', 'Ver en tarjetas', icon: Ic.layoutGrid, selected: grid), MenuOpt('list', 'Ver en lista', icon: Ic.list, selected: !grid, divider: true)],
-                    if (demo.isEmpty) const MenuOpt('demo', 'Añadir asignaturas de ejemplo', icon: Ic.sparkle) else const MenuOpt('undemo', 'Quitar las asignaturas de ejemplo', icon: Ic.x),
+                    if (phone) ...[MenuOpt('grid', tr('View as cards', 'Ver en tarjetas'), icon: Ic.layoutGrid, selected: grid), MenuOpt('list', tr('View as list', 'Ver en lista'), icon: Ic.list, selected: !grid, divider: true)],
+                    if (demo.isEmpty) MenuOpt('demo', tr('Add example subjects', 'Añadir asignaturas de ejemplo'), icon: Ic.sparkle) else MenuOpt('undemo', tr('Remove the example subjects', 'Quitar las asignaturas de ejemplo'), icon: Ic.x),
                   ]);
                   if (r == 'grid' || r == 'list') st.setSetting('studyGrid', r == 'grid');
                   if (r == 'demo') {
                     st.setSetting('studyDemoIds', seedDemoStudy(Vault.instance, force: true));
-                    if (context.mounted) toast(context, 'Añadidas 4 asignaturas de ejemplo');
+                    if (context.mounted) toast(context, tr('Added 4 example subjects', 'Añadidas 4 asignaturas de ejemplo'));
                   } else if (r == 'undemo') {
                     for (final id in demo) {
                       final x = v.subjects[id];
@@ -406,7 +407,7 @@ class _StudyViewState extends State<StudyView> {
                   }
                 }
 
-                return phone ? MRound(Ic.ellipsis, tip: 'Más', onTap: more) : IconBtn(Ic.ellipsis, tip: 'Más', onTap: more);
+                return phone ? MRound(Ic.ellipsis, tip: tr('More', 'Más'), onTap: more) : IconBtn(Ic.ellipsis, tip: tr('More', 'Más'), onTap: more);
               },
             ),
           ],
@@ -415,13 +416,13 @@ class _StudyViewState extends State<StudyView> {
           child: subs.isEmpty
               ? EmptyHero(
                   icon: Ic.student,
-                  title: 'Tu curso, ordenado',
-                  body: 'Temas, exámenes y repasos de cada asignatura.',
-                  action: 'Nueva asignatura',
+                  title: tr('Your course, in order', 'Tu curso, ordenado'),
+                  body: tr('Topics, exams and reviews for each subject.', 'Temas, exámenes y repasos de cada asignatura.'),
+                  action: tr('New subject', 'Nueva asignatura'),
                   onAction: () => editSubject(context, null),
-                  examplesLabel: 'O empieza con una',
+                  examplesLabel: tr('Or start with one', 'O empieza con una'),
                   examples: [
-                    for (final (n, i) in const [('Matemáticas', 'math'), ('Lengua', 'write'), ('Inglés', 'lang'), ('Historia', 'history'), ('Física', 'physics'), ('Programación', 'code')])
+                    for (final (n, i) in [(tr('Math', 'Matemáticas'), 'math'), (tr('Language', 'Lengua'), 'write'), (tr('English', 'Inglés'), 'lang'), (tr('History', 'Historia'), 'history'), (tr('Physics', 'Física'), 'physics'), (tr('Programming', 'Programación'), 'code')])
                       EmptyExample(n, () => editSubject(context, null, presetName: n, icon: i)),
                   ],
                 )
@@ -436,13 +437,13 @@ class _StudyViewState extends State<StudyView> {
                         builder: (context) {
                           final next = exams.isEmpty ? null : exams.first;
                           final tiles = [
-                            _Stat(Ic.circleCheck, '$mastered / $topics', 'temas dominados', progress: topics == 0 ? null : mastered / topics),
-                            _Stat(Ic.rotateCcw, '${review.length}', 'para repasar hoy', color: review.isEmpty ? null : C.amber),
-                            _Stat(Ic.clock, studyTime(week), 'esta semana'),
+                            _Stat(Ic.circleCheck, '$mastered / $topics', tr('topics mastered', 'temas dominados'), progress: topics == 0 ? null : mastered / topics),
+                            _Stat(Ic.rotateCcw, '${review.length}', tr('to review today', 'para repasar hoy'), color: review.isEmpty ? null : C.amber),
+                            _Stat(Ic.clock, studyTime(week), tr('this week', 'esta semana')),
                             _Stat(
                               Ic.exam,
                               next == null ? '—' : _inDays(_daysTo(next.$2.date)),
-                              next == null ? 'sin exámenes' : 'examen de ${next.$1.name}',
+                              next == null ? tr('no exams', 'sin exámenes') : tr('${next.$1.name} exam', 'examen de ${next.$1.name}'),
                               color: next != null && _daysTo(next.$2.date) <= 7 ? _warn : null,
                             ),
                           ];
@@ -476,7 +477,7 @@ class _StudyViewState extends State<StudyView> {
                             final items = <Widget>[
                               for (var i = 0; i < subs.length; i++) _SubjectCard(s: subs[i], onTap: () => setState(() => _open = subs[i].id)),
                               if (subs.length < 4 && !touchUI(context))
-                                NewTile(label: 'Nueva asignatura', sub: 'Portada, horario, temas y exámenes', row: cols == 1, onTap: () => editSubject(context, null)),
+                                NewTile(label: tr('New subject', 'Nueva asignatura'), sub: tr('Cover, schedule, topics and exams', 'Portada, horario, temas y exámenes'), row: cols == 1, onTap: () => editSubject(context, null)),
                             ];
                             final rows = <Widget>[];
                             for (var i = 0; i < items.length; i += cols) {
@@ -513,7 +514,7 @@ class _StudyViewState extends State<StudyView> {
                           ),
                         ),
                       SizedBox(height: touchUI(context) ? 0 : 26),
-                      const _Label('Horario de la semana'),
+                      _Label(tr('Weekly schedule', 'Horario de la semana')),
                       if (subs.any((x) => x.slots.isNotEmpty))
                         WeekSchedule(subjects: subs, onOpen: (x) => setState(() => _open = x.id))
                       else
@@ -522,22 +523,22 @@ class _StudyViewState extends State<StudyView> {
                               ? Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('Pon las horas de clase de cada asignatura y aquí verás tu horario de lunes a viernes.', style: TextStyle(fontSize: Fs.md, color: C.muted, height: 1.4)),
+                                    Text(tr('Add the class times for each subject and you\'ll see your Monday to Friday schedule here.', 'Pon las horas de clase de cada asignatura y aquí verás tu horario de lunes a viernes.'), style: TextStyle(fontSize: Fs.md, color: C.muted, height: 1.4)),
                                     const SizedBox(height: Sp.md),
-                                    MLink('Poner horas', onTap: () => editSubject(context, subs.first)),
+                                    MLink(tr('Add times', 'Poner horas'), onTap: () => editSubject(context, subs.first)),
                                   ],
                                 )
                               : Row(
                                   children: [
                                     const Icon(Ic.calendar, size: 16, color: C.faint),
                                     const SizedBox(width: Sp.md),
-                                    const Expanded(
+                                    Expanded(
                                       child: Text(
-                                        'Pon las horas de clase de cada asignatura y aquí verás tu horario de lunes a viernes.',
+                                        tr('Add the class times for each subject and you\'ll see your Monday to Friday schedule here.', 'Pon las horas de clase de cada asignatura y aquí verás tu horario de lunes a viernes.'),
                                         style: TextStyle(fontSize: Fs.sm, color: C.muted),
                                       ),
                                     ),
-                                    Btn('Poner horas', dense: true, ghost: true, onTap: () => editSubject(context, subs.first)),
+                                    Btn(tr('Add times', 'Poner horas'), dense: true, ghost: true, onTap: () => editSubject(context, subs.first)),
                                   ],
                                 ),
                         ),
@@ -547,11 +548,11 @@ class _StudyViewState extends State<StudyView> {
                           final examsBox = Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const _Label('Próximos exámenes'),
+                              _Label(tr('Upcoming exams', 'Próximos exámenes')),
                               _Box(
                                 padding: const EdgeInsets.symmetric(vertical: 6),
                                 child: exams.isEmpty
-                                    ? const _Empty('Sin exámenes a la vista')
+                                    ? _Empty(tr('No exams in sight', 'Sin exámenes a la vista'))
                                     : Column(
                                         children: [for (final (s, e) in exams.take(8)) _ExamRow(s: s, e: e, onTap: () => setState(() => _open = s.id))],
                                       ),
@@ -561,11 +562,11 @@ class _StudyViewState extends State<StudyView> {
                           final reviewBox = Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const _Label('Para repasar hoy'),
+                              _Label(tr('To review today', 'Para repasar hoy')),
                               _Box(
                                 padding: const EdgeInsets.symmetric(vertical: 6),
                                 child: review.isEmpty
-                                    ? const _Empty('Nada que repasar hoy')
+                                    ? _Empty(tr('Nothing to review today', 'Nada que repasar hoy'))
                                     : Column(
                                         children: [for (final (s, t) in review.take(10)) _ReviewRow(s: s, t: t)],
                                       ),
@@ -749,7 +750,7 @@ class _AddCardState extends State<_AddCard> {
               ),
               const SizedBox(height: Sp.md),
               Text(
-                'Nueva asignatura',
+                tr('New subject', 'Nueva asignatura'),
                 style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: _h ? C.text : C.muted),
               ),
             ],
@@ -962,7 +963,7 @@ class _SubjectCardState extends State<_SubjectCard> {
                           padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 3),
                           decoration: BoxDecoration(color: const Color(0xE6161616), borderRadius: BorderRadius.circular(R.xs)),
                           child: Text(
-                            days == 0 ? 'Examen hoy' : 'Examen ${_inDays(days)}',
+                            days == 0 ? tr('Exam today', 'Examen hoy') : 'Examen ${_inDays(days)}',
                             style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: days <= 7 ? _warn : C.text2),
                           ),
                         ),
@@ -981,17 +982,17 @@ class _SubjectCardState extends State<_SubjectCard> {
                     _Info(
                       Ic.exam,
                       ex == null
-                          ? 'Sin exámenes a la vista'
+                          ? tr('No exams in sight', 'Sin exámenes a la vista')
                           : '${ex.title.toLowerCase().contains(ex.kind.toLowerCase()) ? ex.title : '${ex.kind} · ${ex.title}'} · ${DateFormat('d MMM', 'es').format(ex.date)}',
                       trailing: days == null ? null : _inDays(days),
                       color: days != null && days <= 7 ? _warn : null,
                     ),
                     if (cls != null)
-                      _Info(Ic.clock, 'Clase el ${_days[cls.$2.day - 1].toLowerCase()} a las ${_hm(cls.$2.start)}', trailing: '${_hm(cls.$2.end - cls.$2.start)} h')
+                      _Info(Ic.clock, tr('Class on ${_days[cls.$2.day - 1]} at ${_hm(cls.$2.start)}', 'Clase el ${_days[cls.$2.day - 1].toLowerCase()} a las ${_hm(cls.$2.start)}'), trailing: '${_hm(cls.$2.end - cls.$2.start)} h')
                     else
                       _Info(
                         Ic.rotateCcw,
-                        review == 0 ? 'Nada que repasar hoy' : '$review ${review == 1 ? 'tema' : 'temas'} para repasar',
+                        review == 0 ? tr('Nothing to review today', 'Nada que repasar hoy') : tr('$review ${review == 1 ? 'topic' : 'topics'} to review', '$review ${review == 1 ? 'tema' : 'temas'} para repasar'),
                         trailing: avg == null ? studyTime(s.minutes) : 'media ${avg.toStringAsFixed(1)}',
                       ),
                   ],
@@ -1104,7 +1105,7 @@ class _SubjectRow extends StatelessWidget {
             SizedBox(
               width: 170,
               child: Text(
-                ex == null ? 'Sin exámenes' : '${ex.title} · ${_inDays(days!)}',
+                ex == null ? tr('No exams', 'Sin exámenes') : '${ex.title} · ${_inDays(days!)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.end,
@@ -1223,12 +1224,12 @@ class _ReviewRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: kText, fontWeight: FontWeight.w400, fontSize: Fs.sm),
               ),
-              Text('${s.name} · ${topicStates[t.status].toLowerCase()} el ${DateFormat('d MMM', 'es').format(t.last!)}', style: const TextStyle(color: kMuted, fontSize: Fs.xs)),
+              Text(tr('${s.name} · ${topicStates[t.status].toLowerCase()} on ${DateFormat('d MMM', 'en').format(t.last!)}', '${s.name} · ${topicStates[t.status].toLowerCase()} el ${DateFormat('d MMM', 'es').format(t.last!)}'), style: const TextStyle(color: kMuted, fontSize: Fs.xs)),
             ],
           ),
         ),
         Btn(
-          'Repasado',
+          tr('Reviewed', 'Repasado'),
           dense: true,
           onTap: () {
             t.last = DateTime.now();
@@ -1241,11 +1242,11 @@ class _ReviewRow extends StatelessWidget {
 }
 
 Future<void> _subjectMenu(BuildContext context, Subject s, Offset at) async {
-  final r = await menuAt(context, at, const [MenuOpt('edit', 'Editar asignatura', icon: Ic.pencil), MenuOpt('delete', 'Borrar asignatura', icon: Ic.trash2, danger: true, divider: true)]);
+  final r = await menuAt(context, at, [MenuOpt('edit', tr('Edit subject', 'Editar asignatura'), icon: Ic.pencil), MenuOpt('delete', tr('Delete subject', 'Borrar asignatura'), icon: Ic.trash2, danger: true, divider: true)]);
   if (!context.mounted || r == null) return;
   if (r == 'edit') {
     await editSubject(context, s);
-  } else if (await confirmSq(context, '¿Borrar ${s.name}?', 'Se borran sus temas, exámenes, materiales y registro de tiempo.')) {
+  } else if (await confirmSq(context, tr('Delete ${s.name}?', '¿Borrar ${s.name}?'), tr('Its topics, exams, materials and time log will be deleted.', 'Se borran sus temas, exámenes, materiales y registro de tiempo.'))) {
     if (context.mounted) _deleteSubject(context, s);
   }
 }
@@ -1294,7 +1295,7 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
             style: const TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
           ),
         );
-        final preview = Subject(id: draft.id, name: name.text.isEmpty ? 'Asignatura' : name.text, color: draft.color, icon: draft.icon, cover: draft.cover, layout: draft.layout);
+        final preview = Subject(id: draft.id, name: name.text.isEmpty ? tr('Subject', 'Asignatura') : name.text, color: draft.color, icon: draft.icon, cover: draft.cover, layout: draft.layout);
         return ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .88),
           child: Column(
@@ -1304,7 +1305,7 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
               Padding(
                 padding: const EdgeInsets.fromLTRB(22, 20, 22, 0),
                 child: Text(
-                  s == null ? 'Nueva asignatura' : 'Editar asignatura',
+                  s == null ? tr('New subject', 'Nueva asignatura') : tr('Edit subject', 'Editar asignatura'),
                   style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText),
                 ),
               ),
@@ -1366,7 +1367,7 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                                               [
                                                 if (teacher.text.trim().isNotEmpty) teacher.text.trim(),
                                                 if (room.text.trim().isNotEmpty) room.text.trim(),
-                                              ].join(' · ').ifEmpty('Así se verá en Estudios'),
+                                              ].join(' · ').ifEmpty(tr('This is how it\'ll look in Studies', 'Así se verá en Estudios')),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(fontSize: Fs.sm, color: C.muted),
@@ -1383,20 +1384,20 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                         ),
                       ),
                       const SizedBox(height: Sp.xl),
-                      Field(controller: name, hint: 'Nombre: Matemáticas, Historia…', autofocus: s == null, onChanged: (_) => set(() {})),
+                      Field(controller: name, hint: tr('Name: Math, History…', 'Nombre: Matemáticas, Historia…'), autofocus: s == null, onChanged: (_) => set(() {})),
                       const SizedBox(height: 10),
                       Row(
                         children: [
                           Expanded(
-                            child: Field(controller: teacher, hint: 'Profesor', icon: Ic.student, onChanged: (_) => set(() {})),
+                            child: Field(controller: teacher, hint: tr('Teacher', 'Profesor'), icon: Ic.student, onChanged: (_) => set(() {})),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: Field(controller: room, hint: 'Aula o enlace', icon: Ic.house, onChanged: (_) => set(() {})),
+                            child: Field(controller: room, hint: tr('Room or link', 'Aula o enlace'), icon: Ic.house, onChanged: (_) => set(() {})),
                           ),
                         ],
                       ),
-                      label('Icono'),
+                      label(tr('Icon', 'Icono')),
                       IconGrid(
                         value: draft.icon,
                         items: [for (final e in subjectIcons.entries) (e.key, e.value)],
@@ -1406,12 +1407,12 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                       ),
                       label('Color'),
                       ColorDots(value: draft.color, colors: subjectColors, onChanged: (c) => set(() => draft.color = c)),
-                      label('Portada'),
+                      label(tr('Cover', 'Portada')),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          for (final (i, n) in [(0, 'Degradado'), (1, 'Trama'), (2, 'Rayas'), (-1, 'Liso')])
+                          for (final (i, n) in [(0, tr('Gradient', 'Degradado')), (1, tr('Pattern', 'Trama')), (2, tr('Stripes', 'Rayas')), (-1, tr('Plain', 'Liso'))])
                             Chip2(
                               n,
                               on: image == null && draft.cover == i,
@@ -1422,7 +1423,7 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                               }),
                             ),
                           Chip2(
-                            'Subir imagen',
+                            tr('Upload image', 'Subir imagen'),
                             icon: Ic.imagePlus,
                             on: image != null,
                             color: kText,
@@ -1431,7 +1432,7 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                               final b = r?.files.single.bytes;
                               if (b == null) return;
                               if (b.length > 6 * 1024 * 1024) {
-                                if (ctx.mounted) toast(ctx, 'La imagen pesa demasiado (máximo 6 MB)');
+                                if (ctx.mounted) toast(ctx, tr('The image is too large (6 MB max)', 'La imagen pesa demasiado (máximo 6 MB)'));
                                 return;
                               }
                               set(() => image = base64Encode(b));
@@ -1439,14 +1440,14 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                           ),
                         ],
                       ),
-                      label('Disposición de la tarjeta'),
+                      label(tr('Card layout', 'Disposición de la tarjeta')),
                       SegTabs<String>(
                         dense: true,
-                        items: const [('banner', 'Con portada', Ic.imagePlus), ('compact', 'Compacta', Ic.list)],
+                        items: [('banner', tr('With cover', 'Con portada'), Ic.imagePlus), ('compact', tr('Compact', 'Compacta'), Ic.list)],
                         value: draft.layout,
                         onChanged: (l) => set(() => draft.layout = l),
                       ),
-                      label('Horario de clases'),
+                      label(tr('Class schedule', 'Horario de clases')),
                       for (var i = 0; i < draft.slots.length; i++)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 6),
@@ -1487,21 +1488,21 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                                     child: Text('–', style: TextStyle(color: kFaint)),
                                   ),
                               ],
-                              IconBtn(Ic.x, size: 28, iconSize: 13, tip: 'Quitar', onTap: () => set(() => draft.slots.removeAt(i))),
+                              IconBtn(Ic.x, size: 28, iconSize: 13, tip: tr('Remove', 'Quitar'), onTap: () => set(() => draft.slots.removeAt(i))),
                             ],
                           ),
                         ),
                       Align(
                         alignment: Alignment.centerLeft,
                         child: Btn(
-                          'Añadir clase',
+                          tr('Add class', 'Añadir clase'),
                           icon: Ic.plus,
                           dense: true,
                           ghost: true,
                           onTap: () => set(() => draft.slots.add(StudySlot(draft.slots.isEmpty ? 1 : min(7, draft.slots.last.day + 1), 540, 600))),
                         ),
                       ),
-                      label('Nota que quieres sacar'),
+                      label(tr('Grade you want to get', 'Nota que quieres sacar')),
                       Row(
                         children: [
                           SizedBox(
@@ -1509,23 +1510,23 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                             child: Field(controller: goal, hint: 'Ej. 8,5', icon: Ic.target, mono: true),
                           ),
                           const SizedBox(width: 12),
-                          const Expanded(
+                          Expanded(
                             child: Text(
-                              'Con los pesos de los exámenes, Tiqotiqo te dice qué nota te hace falta.',
+                              tr('With the exam weights, Tiqotiqo tells you what grade you need.', 'Con los pesos de los exámenes, Tiqotiqo te dice qué nota te hace falta.'),
                               style: TextStyle(fontSize: Fs.xs, color: kFaint, height: 1.4),
                             ),
                           ),
                         ],
                       ),
-                      label('Descripción'),
-                      Field(controller: about, hint: 'Qué es, cómo se evalúa, enlaces del curso…', maxLines: 4),
+                      label(tr('Description', 'Descripción')),
+                      Field(controller: about, hint: tr('What it is, how it\'s graded, course links…', 'Qué es, cómo se evalúa, enlaces del curso…'), maxLines: 4),
                     ],
                   ),
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(22, 10, 22, 20),
-                child: dialogActions(ctx, ok: s == null ? 'Crear asignatura' : 'Guardar', onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
+                child: dialogActions(ctx, ok: s == null ? tr('Create subject', 'Crear asignatura') : tr('Save', 'Guardar'), onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
               ),
             ],
           ),
@@ -1618,7 +1619,7 @@ class _SubjectPageState extends State<_SubjectPage> {
     final k = dayKey(DateTime.now());
     s.log[k] = (s.log[k] ?? 0) + min;
     _save();
-    toast(context, '+$min min de ${s.name}');
+    toast(context, tr('+$min min of ${s.name}', '+$min min de ${s.name}'));
   }
 
   void _focus() {
@@ -1637,7 +1638,7 @@ class _SubjectPageState extends State<_SubjectPage> {
       final b = f.bytes;
       if (b == null) continue;
       if (b.length > 25 * 1024 * 1024) {
-        if (mounted) toast(context, '${f.name} pesa más de 25 MB');
+        if (mounted) toast(context, tr('${f.name} is larger than 25 MB', '${f.name} pesa más de 25 MB'));
         continue;
       }
       final id = Vault.instance.newId();
@@ -1646,11 +1647,11 @@ class _SubjectPageState extends State<_SubjectPage> {
       n++;
     }
     _save();
-    if (mounted && n > 0) toast(context, '$n ${n == 1 ? 'archivo añadido' : 'archivos añadidos'}');
+    if (mounted && n > 0) toast(context, '$n ${n == 1 ? tr('file added', 'archivo añadido') : tr('files added', 'archivos añadidos')}');
   }
 
   Future<void> _addLink({String? topicId}) async {
-    final url = await askText(context, 'Añadir enlace', hint: 'https://…', ok: 'Añadir');
+    final url = await askText(context, tr('Add link', 'Añadir enlace'), hint: 'https://…', ok: tr('Add', 'Añadir'));
     if (url == null) return;
     final u = url.contains('://') ? url : 'https://$url';
     final host = Uri.tryParse(u)?.host ?? u;
@@ -1660,7 +1661,7 @@ class _SubjectPageState extends State<_SubjectPage> {
 
   void _newNote({String? topicId}) {
     final t = topicId == null ? null : s.topics.where((x) => x.id == topicId).firstOrNull;
-    final n = Vault.instance.newNote(title: t == null ? 'Apuntes de ${s.name}' : t.name, folder: 'Estudios/${s.name}', body: '#${_slug(s)}\n\n');
+    final n = Vault.instance.newNote(title: t == null ? tr('${s.name} notes', 'Apuntes de ${s.name}') : t.name, folder: 'Estudios/${s.name}', body: '#${_slug(s)}\n\n');
     s.items.add(StudyItem(id: Vault.instance.newId(), kind: 'note', title: n.title, ref: n.id, topicId: topicId));
     _save();
     _openItem(s.items.last);
@@ -1681,17 +1682,17 @@ class _SubjectPageState extends State<_SubjectPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Enlazar una nota',
+                Text(
+                  tr('Link a note', 'Enlazar una nota'),
                   style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText),
                 ),
                 const SizedBox(height: 12),
-                Field(hint: 'Buscar nota', icon: Ic.search, autofocus: true, onChanged: (t) => set(() => q = t)),
+                Field(hint: tr('Search notes', 'Buscar nota'), icon: Ic.search, autofocus: true, onChanged: (t) => set(() => q = t)),
                 const SizedBox(height: 8),
                 SizedBox(
                   height: 300,
                   child: list.isEmpty
-                      ? const _Empty('Ninguna nota')
+                      ? _Empty(tr('No notes', 'Ninguna nota'))
                       : ListView(
                           children: [
                             for (final n in list.take(60))
@@ -1705,7 +1706,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Text(
-                                        n.title.isEmpty ? 'Sin título' : n.title,
+                                        n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(color: kText, fontSize: Fs.md),
@@ -1730,11 +1731,11 @@ class _SubjectPageState extends State<_SubjectPage> {
   }
 
   Future<void> _addMenu(Offset at, {String? topicId}) async {
-    final r = await menuAt(context, at, const [
-      MenuOpt('file', 'Subir archivos', icon: Ic.upload),
-      MenuOpt('link', 'Enlace', icon: Ic.link),
-      MenuOpt('newnote', 'Nueva nota de apuntes', icon: Ic.squarePen),
-      MenuOpt('note', 'Enlazar nota de la bóveda', icon: Ic.notebook),
+    final r = await menuAt(context, at, [
+      MenuOpt('file', tr('Upload files', 'Subir archivos'), icon: Ic.upload),
+      MenuOpt('link', tr('Link', 'Enlace'), icon: Ic.link),
+      MenuOpt('newnote', tr('New class note', 'Nueva nota de apuntes'), icon: Ic.squarePen),
+      MenuOpt('note', tr('Link a vault note', 'Enlazar nota de la bóveda'), icon: Ic.notebook),
     ]);
     switch (r) {
       case 'file':
@@ -1753,15 +1754,15 @@ class _SubjectPageState extends State<_SubjectPage> {
       case 'file':
         final b = Vault.instance.blob(i.ref);
         if (b == null) {
-          toast(context, 'El archivo ya no está guardado');
+          toast(context, tr('The file is no longer saved', 'El archivo ya no está guardado'));
           return;
         }
         openBytes(context, i.title, base64Decode(b));
       case 'link':
-        if (!await openExternal(i.ref) && mounted) toast(context, 'No se pudo abrir el enlace');
+        if (!await openExternal(i.ref) && mounted) toast(context, tr('Couldn\'t open the link', 'No se pudo abrir el enlace'));
       case 'note':
         if (!Vault.instance.notes.containsKey(i.ref)) {
-          toast(context, 'La nota ya no existe');
+          toast(context, tr('The note no longer exists', 'La nota ya no existe'));
           return;
         }
         Nav.instance.go(Dest.notes);
@@ -1771,24 +1772,24 @@ class _SubjectPageState extends State<_SubjectPage> {
 
   Future<void> _itemMenu(StudyItem i, Offset at) async {
     final r = await menuAt(context, at, [
-      const MenuOpt('open', 'Abrir', icon: Ic.maximize2),
-      const MenuOpt('rename', 'Renombrar', icon: Ic.pencil),
-      const MenuOpt('move', 'Mover a un tema…', icon: Ic.folderInput),
-      if (i.kind == 'file') const MenuOpt('save', 'Guardar una copia…', icon: Ic.download),
-      const MenuOpt('delete', 'Quitar', icon: Ic.trash2, danger: true, divider: true),
+      MenuOpt('open', tr('Open', 'Abrir'), icon: Ic.maximize2),
+      MenuOpt('rename', tr('Rename', 'Renombrar'), icon: Ic.pencil),
+      MenuOpt('move', tr('Move to a topic…', 'Mover a un tema…'), icon: Ic.folderInput),
+      if (i.kind == 'file') MenuOpt('save', tr('Save a copy…', 'Guardar una copia…'), icon: Ic.download),
+      MenuOpt('delete', tr('Remove', 'Quitar'), icon: Ic.trash2, danger: true, divider: true),
     ]);
     if (!mounted || r == null) return;
     switch (r) {
       case 'open':
         await _openItem(i);
       case 'rename':
-        final t = await askText(context, 'Renombrar', initial: i.title);
+        final t = await askText(context, tr('Rename', 'Renombrar'), initial: i.title);
         if (t != null) {
           i.title = t;
           _save();
         }
       case 'move':
-        final t = await menuAt(context, at, [const MenuOpt('', 'General (sin tema)', icon: Ic.layers), for (final t in s.topics) MenuOpt(t.id, t.name, icon: Ic.listChecks)]);
+        final t = await menuAt(context, at, [MenuOpt('', tr('General (no topic)', 'General (sin tema)'), icon: Ic.layers), for (final t in s.topics) MenuOpt(t.id, t.name, icon: Ic.listChecks)]);
         if (t == null) return;
         i.topicId = t.isEmpty ? null : t;
         _save();
@@ -1796,7 +1797,7 @@ class _SubjectPageState extends State<_SubjectPage> {
         final b = Vault.instance.blob(i.ref);
         if (b != null) await FilePicker.platform.saveFile(fileName: i.title, bytes: base64Decode(b));
       case 'delete':
-        if (!await confirmSq(context, 'Quitar «${i.title}»', i.kind == 'file' ? 'El archivo se borra de Tiqotiqo.' : 'Se quita de la asignatura (la nota o el enlace no se borran).', ok: 'Quitar')) {
+        if (!await confirmSq(context, tr('Remove "${i.title}"', 'Quitar «${i.title}»'), i.kind == 'file' ? tr('The file is deleted from Tiqotiqo.', 'El archivo se borra de Tiqotiqo.') : tr('It\'s removed from the subject (the note or link isn\'t deleted).', 'Se quita de la asignatura (la nota o el enlace no se borran).'), ok: tr('Remove', 'Quitar'))) {
           return;
         }
         if (i.kind == 'file') Vault.instance.setBlob(i.ref, null);
@@ -1807,12 +1808,12 @@ class _SubjectPageState extends State<_SubjectPage> {
 
   String _context() {
     final ex = s.nextExam;
-    final b = StringBuffer('Asignatura: ${s.name}.');
-    if (s.teacher.isNotEmpty) b.write(' Profesor: ${s.teacher}.');
-    if (s.about.isNotEmpty) b.write(' Descripción: ${s.about}.');
-    if (s.topics.isNotEmpty) b.write(' Temas (estado): ${s.topics.map((t) => '${t.name} (${topicStates[t.status].toLowerCase()})').join('; ')}.');
-    if (ex != null) b.write(' Próximo examen: ${ex.title} (${ex.kind}) el ${DateFormat('d MMM y', 'es').format(ex.date)}.');
-    if (s.goal != null) b.write(' Quiero sacar un ${s.goal}.');
+    final b = StringBuffer(tr('Subject: ${s.name}.', 'Asignatura: ${s.name}.'));
+    if (s.teacher.isNotEmpty) b.write(tr(' Teacher: ${s.teacher}.', ' Profesor: ${s.teacher}.'));
+    if (s.about.isNotEmpty) b.write(tr(' Description: ${s.about}.', ' Descripción: ${s.about}.'));
+    if (s.topics.isNotEmpty) b.write(tr(' Topics (status): ${s.topics.map((t) => '${t.name} (${topicStates[t.status].toLowerCase()})').join('; ')}.', ' Temas (estado): ${s.topics.map((t) => '${t.name} (${topicStates[t.status].toLowerCase()})').join('; ')}.'));
+    if (ex != null) b.write(tr(' Next exam: ${ex.title} (${ex.kind}) on ${DateFormat('d MMM y', 'en').format(ex.date)}.', ' Próximo examen: ${ex.title} (${ex.kind}) el ${DateFormat('d MMM y', 'es').format(ex.date)}.'));
+    if (s.goal != null) b.write(tr(' I want to get a ${s.goal}.', ' Quiero sacar un ${s.goal}.'));
     return b.toString();
   }
 
@@ -1834,7 +1835,7 @@ class _SubjectPageState extends State<_SubjectPage> {
 
   Future<Topic?> _pickTopic(Offset at, {bool pendingFirst = true}) async {
     if (s.topics.isEmpty) {
-      toast(context, 'Añade primero algún tema');
+      toast(context, tr('Add a topic first', 'Añade primero algún tema'));
       return null;
     }
     final list = [...s.topics]..sort((a, b) => pendingFirst ? a.status.compareTo(b.status) : 0);
@@ -1844,7 +1845,7 @@ class _SubjectPageState extends State<_SubjectPage> {
 
   void _ai(String prompt) {
     AiView.ask('${_context()}\n\n$prompt');
-    toast(context, 'Enviado al asistente del panel derecho');
+    toast(context, tr('Sent to the assistant in the right panel', 'Enviado al asistente del panel derecho'));
   }
 
   @override
@@ -1853,8 +1854,8 @@ class _SubjectPageState extends State<_SubjectPage> {
     context.watch<AppState>();
     final c = Color(s.color);
     final cls = s.nextClass(DateTime.now());
-    final meta = [if (s.teacher.isNotEmpty) s.teacher, if (s.room.isNotEmpty) s.room, if (cls != null) 'próxima clase ${_days[cls.$2.day - 1].toLowerCase()} ${_hm(cls.$2.start)}'].join(' · ');
-    const tabs = [('home', 'Resumen'), ('topics', 'Temas'), ('items', 'Materiales'), ('exams', 'Evaluación'), ('tasks', 'Tareas'), ('ai', 'Estudiar con IA'), ('time', 'Tiempo')];
+    final meta = [if (s.teacher.isNotEmpty) s.teacher, if (s.room.isNotEmpty) s.room, if (cls != null) tr('next class ${_days[cls.$2.day - 1]} ${_hm(cls.$2.start)}', 'próxima clase ${_days[cls.$2.day - 1].toLowerCase()} ${_hm(cls.$2.start)}')].join(' · ');
+    final tabs = [('home', tr('Overview', 'Resumen')), ('topics', tr('Topics', 'Temas')), ('items', tr('Materials', 'Materiales')), ('exams', tr('Grades', 'Evaluación')), ('tasks', tr('Tasks', 'Tareas')), ('ai', tr('Study with AI', 'Estudiar con IA')), ('time', tr('Time', 'Tiempo'))];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1899,7 +1900,7 @@ class _SubjectPageState extends State<_SubjectPage> {
               Positioned(
                 left: 10,
                 top: 10,
-                child: _GlassPill(icon: Ic.chevronLeft, label: 'Estudios', onTap: widget.onBack),
+                child: _GlassPill(icon: Ic.chevronLeft, label: tr('Studies', 'Estudios'), onTap: widget.onBack),
               ),
               Positioned(
                 right: 8,
@@ -1909,20 +1910,20 @@ class _SubjectPageState extends State<_SubjectPage> {
                     icon: Ic.ellipsis,
                     onTap: () async {
                       final b = bctx.findRenderObject() as RenderBox;
-                      final r = await menuAt(bctx, b.localToGlobal(Offset(0, b.size.height + 4)), const [
-                        MenuOpt('focus', 'Estudiar ahora (Focus)', icon: Ic.timer),
-                        MenuOpt(15, 'Registrar 15 min', icon: Ic.clock),
-                        MenuOpt(25, 'Registrar 25 min', icon: Ic.clock),
-                        MenuOpt(50, 'Registrar 50 min', icon: Ic.clock),
-                        MenuOpt(90, 'Registrar 1 h 30 min', icon: Ic.clock),
-                        MenuOpt('edit', 'Editar asignatura', icon: Ic.pencil),
-                        MenuOpt('delete', 'Borrar asignatura', icon: Ic.trash2, danger: true, divider: true),
+                      final r = await menuAt(bctx, b.localToGlobal(Offset(0, b.size.height + 4)), [
+                        MenuOpt('focus', tr('Study now (Focus)', 'Estudiar ahora (Focus)'), icon: Ic.timer),
+                        MenuOpt(15, tr('Log 15 min', 'Registrar 15 min'), icon: Ic.clock),
+                        MenuOpt(25, tr('Log 25 min', 'Registrar 25 min'), icon: Ic.clock),
+                        MenuOpt(50, tr('Log 50 min', 'Registrar 50 min'), icon: Ic.clock),
+                        MenuOpt(90, tr('Log 1 h 30 min', 'Registrar 1 h 30 min'), icon: Ic.clock),
+                        MenuOpt('edit', tr('Edit subject', 'Editar asignatura'), icon: Ic.pencil),
+                        MenuOpt('delete', tr('Delete subject', 'Borrar asignatura'), icon: Ic.trash2, danger: true, divider: true),
                       ]);
                       if (!mounted || r == null) return;
                       if (r is int) _log(r);
                       if (r == 'focus') _focus();
                       if (r == 'edit') editSubject(this.context, s);
-                      if (r == 'delete' && await confirmSq(this.context, '¿Borrar ${s.name}?', 'Se borran sus temas, exámenes, materiales y registro de tiempo.')) {
+                      if (r == 'delete' && await confirmSq(this.context, tr('Delete ${s.name}?', '¿Borrar ${s.name}?'), tr('Its topics, exams, materials and time log will be deleted.', 'Se borran sus temas, exámenes, materiales y registro de tiempo.'))) {
                         if (!mounted) return;
                         widget.onBack();
                         _deleteSubject(this.context, s);
@@ -2061,13 +2062,13 @@ class _SubjectPageState extends State<_SubjectPage> {
     final ready = ex == null ? 0.0 : _ready(s, ex);
     final children = <Widget>[
       Row(children: [
-        action(Ic.timer, 'Estudiar', _focus),
+        action(Ic.timer, tr('Study', 'Estudiar'), _focus),
         const SizedBox(width: 8),
         action(Ic.plus, '+15 min', () => _log(15)),
         const SizedBox(width: 8),
         Builder(builder: (b) => action(Ic.paperclip, 'Material', () => _addMenu(_below(b)))),
         const SizedBox(width: 8),
-        action(Ic.calendarPlus, 'Examen', _newExam),
+        action(Ic.calendarPlus, tr('Exam', 'Examen'), _newExam),
       ]),
       const SizedBox(height: 10),
       Container(
@@ -2090,16 +2091,16 @@ class _SubjectPageState extends State<_SubjectPage> {
             const SizedBox(width: 18),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(n == 0 ? 'Aún sin temas' : '${counts[3]} de $n temas dominados', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kText, height: 1.2)),
+                Text(n == 0 ? tr('No topics yet', 'Aún sin temas') : tr('${counts[3]} of $n topics mastered', '${counts[3]} de $n temas dominados'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kText, height: 1.2)),
                 const SizedBox(height: 6),
                 Text(
                   n == 0
-                      ? 'Añade los temas del curso y ve marcando cómo los llevas.'
+                      ? tr('Add the course topics and mark how you\'re doing with them.', 'Añade los temas del curso y ve marcando cómo los llevas.')
                       : counts[3] == n
-                          ? '¡Lo tienes todo dominado!'
+                          ? tr('You\'ve mastered everything!', '¡Lo tienes todo dominado!')
                           : counts[0] > 0
-                              ? 'Te quedan ${counts[0]} por empezar.'
-                              : 'Todo visto: ahora toca repasar.',
+                              ? tr('${counts[0]} left to start.', 'Te quedan ${counts[0]} por empezar.')
+                              : tr('Everything seen: time to review.', 'Todo visto: ahora toca repasar.'),
                   style: const TextStyle(fontSize: Fs.sm, color: kMuted, height: 1.35),
                 ),
               ]),
@@ -2137,15 +2138,15 @@ class _SubjectPageState extends State<_SubjectPage> {
             ? Row(children: [
                 const Icon(Ic.calendarDays, size: 26, color: kFaint),
                 const SizedBox(width: 14),
-                const Expanded(
+                Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Sin exámenes a la vista', style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: kText)),
+                    Text(tr('No exams in sight', 'Sin exámenes a la vista'), style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: kText)),
                     SizedBox(height: 3),
-                    Text('Ponlo y verás la cuenta atrás y lo preparado que vas.', style: TextStyle(fontSize: Fs.sm, color: kMuted, height: 1.35)),
+                    Text(tr('Add it and you\'ll see the countdown and how prepared you are.', 'Ponlo y verás la cuenta atrás y lo preparado que vas.'), style: TextStyle(fontSize: Fs.sm, color: kMuted, height: 1.35)),
                   ]),
                 ),
                 const SizedBox(width: 8),
-                MRound(Ic.plus, size: 38, tip: 'Añadir examen', onTap: _newExam),
+                MRound(Ic.plus, size: 38, tip: tr('Add exam', 'Añadir examen'), onTap: _newExam),
               ])
             : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -2153,7 +2154,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                   const SizedBox(width: 8),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 5),
-                    child: Text(days == 0 ? '¡es hoy!' : (days == 1 ? 'día para el examen' : 'días para el examen'), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: kText2)),
+                    child: Text(days == 0 ? tr('it\'s today!', '¡es hoy!') : (days == 1 ? tr('day to the exam', 'día para el examen') : tr('days to the exam', 'días para el examen')), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: kText2)),
                   ),
                 ]),
                 const SizedBox(height: 10),
@@ -2164,14 +2165,14 @@ class _SubjectPageState extends State<_SubjectPage> {
                 Row(children: [
                   Expanded(child: Ticks(value: ready, n: 14, height: 8, color: c)),
                   const SizedBox(width: 10),
-                  Text('${(ready * 100).round()} % listo', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: kMuted)),
+                  Text(tr('${(ready * 100).round()}% ready', '${(ready * 100).round()} % listo'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: kMuted)),
                 ]),
                 const SizedBox(height: 14),
                 Row(children: [
-                  Expanded(child: Btn('Plan de estudio', icon: Ic.calendarPlus, onTap: () => _plan(ex))),
+                  Expanded(child: Btn(tr('Study plan', 'Plan de estudio'), icon: Ic.calendarPlus, onTap: () => _plan(ex))),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Btn('Test con IA', icon: Ic.sparkle, onTap: () => _ai('Hazme un test de 10 preguntas tipo test (con la solución al final) para preparar «${ex.title}», centrado en los temas menos dominados.')),
+                    child: Btn(tr('AI quiz', 'Test con IA'), icon: Ic.sparkle, onTap: () => _ai(tr('Make me a 10-question multiple-choice quiz (with the answers at the end) to prepare for "${ex.title}", focused on the least mastered topics.', 'Hazme un test de 10 preguntas tipo test (con la solución al final) para preparar «${ex.title}», centrado en los temas menos dominados.'))),
                   ),
                 ]),
               ]),
@@ -2181,7 +2182,7 @@ class _SubjectPageState extends State<_SubjectPage> {
         padding: const EdgeInsets.all(18),
         decoration: card,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          title('Esta semana', trailing: Text(weekMin == 0 ? 'nada aún' : studyTime(weekMin), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: kMuted))),
+          title(tr('This week', 'Esta semana'), trailing: Text(weekMin == 0 ? tr('nothing yet', 'nada aún') : studyTime(weekMin), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: kMuted))),
           SizedBox(
             height: 96,
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -2208,7 +2209,7 @@ class _SubjectPageState extends State<_SubjectPage> {
           ),
           const SizedBox(height: 10),
           Text(
-            streak > 1 ? '$streak días seguidos estudiando. ¡Bien!' : (weekMin == 0 ? 'Pulsa «Estudiar» o «+15 min» para apuntar lo que estudias.' : '${studyTime(s.minutes)} en total con esta asignatura.'),
+            streak > 1 ? tr('$streak days in a row studying. Nice!', '$streak días seguidos estudiando. ¡Bien!') : (weekMin == 0 ? tr('Press "Study" or "+15 min" to log what you study.', 'Pulsa «Estudiar» o «+15 min» para apuntar lo que estudias.') : tr('${studyTime(s.minutes)} in total on this subject.', '${studyTime(s.minutes)} en total con esta asignatura.')),
             style: const TextStyle(fontSize: Fs.sm, color: kMuted, height: 1.35),
           ),
         ]),
@@ -2219,7 +2220,7 @@ class _SubjectPageState extends State<_SubjectPage> {
           padding: const EdgeInsets.all(18),
           decoration: card,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            title('Temas', trailing: MLink('Ver todos', onTap: () => setState(() => _tab = 'topics'))),
+            title(tr('Topics', 'Temas'), trailing: MLink(tr('See all', 'Ver todos'), onTap: () => setState(() => _tab = 'topics'))),
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final t in s.topics.take(14))
                 MPress(
@@ -2249,7 +2250,7 @@ class _SubjectPageState extends State<_SubjectPage> {
               if (s.topics.length > 14) Padding(padding: const EdgeInsets.all(7), child: Text('+${s.topics.length - 14}', style: const TextStyle(fontSize: Fs.sm, color: kFaint))),
             ]),
             const SizedBox(height: 10),
-            const Text('Toca un tema para avanzar su estado.', style: TextStyle(fontSize: Fs.xs, color: kFaint)),
+            Text(tr('Tap a topic to move its status forward.', 'Toca un tema para avanzar su estado.'), style: TextStyle(fontSize: Fs.xs, color: kFaint)),
           ]),
         ),
       ],
@@ -2259,7 +2260,7 @@ class _SubjectPageState extends State<_SubjectPage> {
           padding: const EdgeInsets.fromLTRB(0, 18, 0, 8),
           decoration: card,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: title('Para repasar hoy · ${review.length}')),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: title(tr('To review today · ${review.length}', 'Para repasar hoy · ${review.length}'))),
             for (final t in review.take(5)) _ReviewRow(s: s, t: t),
           ]),
         ),
@@ -2270,7 +2271,7 @@ class _SubjectPageState extends State<_SubjectPage> {
           padding: const EdgeInsets.all(18),
           decoration: card,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            title('Clases', trailing: MLink('Editar', onTap: () => editSubject(context, s))),
+            title(tr('Classes', 'Clases'), trailing: MLink(tr('Edit', 'Editar'), onTap: () => editSubject(context, s))),
             for (final sl in [...s.slots]..sort((a, b) => a.day * 2000 + a.start - b.day * 2000 - b.start))
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 5),
@@ -2290,7 +2291,7 @@ class _SubjectPageState extends State<_SubjectPage> {
           padding: const EdgeInsets.fromLTRB(0, 18, 0, 8),
           decoration: card,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: title('Materiales recientes', trailing: MLink('Ver todos', onTap: () => setState(() => _tab = 'items')))),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: title(tr('Recent materials', 'Materiales recientes'), trailing: MLink(tr('See all', 'Ver todos'), onTap: () => setState(() => _tab = 'items')))),
             for (final i in recent.take(4)) _itemRow(i),
           ]),
         ),
@@ -2301,7 +2302,7 @@ class _SubjectPageState extends State<_SubjectPage> {
           padding: const EdgeInsets.fromLTRB(0, 18, 0, 8),
           decoration: card,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: title('Tareas · ${tasks.length}', trailing: MLink('Ver todas', onTap: () => setState(() => _tab = 'tasks')))),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: title(tr('Tasks · ${tasks.length}', 'Tareas · ${tasks.length}'), trailing: MLink(tr('See all', 'Ver todas'), onTap: () => setState(() => _tab = 'tasks')))),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Column(children: [for (final t in tasks.take(4)) TaskTile(key: ValueKey(t.id), task: t, dense: true)]),
@@ -2327,18 +2328,18 @@ class _SubjectPageState extends State<_SubjectPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Próximo examen',
+          Text(
+            tr('Next exam', 'Próximo examen'),
             style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
           ),
           const SizedBox(height: 12),
           if (ex == null) ...[
-            const Text(
-              'Ninguno a la vista',
+            Text(
+              tr('None in sight', 'Ninguno a la vista'),
               style: TextStyle(fontSize: Fs.xl, color: kText, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
-            Btn('Añadir examen', icon: Ic.calendarPlus, dense: true, onTap: () => _newExam()),
+            Btn(tr('Add exam', 'Añadir examen'), icon: Ic.calendarPlus, dense: true, onTap: () => _newExam()),
           ] else ...[
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -2350,7 +2351,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                 const SizedBox(width: 8),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 5),
-                  child: Text(_daysTo(ex.date) == 1 ? 'día' : 'días', style: const TextStyle(color: kMuted)),
+                  child: Text(_daysTo(ex.date) == 1 ? tr('day', 'día') : tr('days', 'días'), style: const TextStyle(color: kMuted)),
                 ),
               ],
             ),
@@ -2371,7 +2372,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  '${(_ready(s, ex) * 100).round()} % listo',
+                  tr('${(_ready(s, ex) * 100).round()}% ready', '${(_ready(s, ex) * 100).round()} % listo'),
                   style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: kMuted),
                 ),
               ],
@@ -2381,12 +2382,12 @@ class _SubjectPageState extends State<_SubjectPage> {
               spacing: 6,
               runSpacing: 6,
               children: [
-                Btn('Plan de estudio', icon: Ic.calendarPlus, dense: true, onTap: () => _plan(ex)),
+                Btn(tr('Study plan', 'Plan de estudio'), icon: Ic.calendarPlus, dense: true, onTap: () => _plan(ex)),
                 Btn(
-                  'Test con IA',
+                  tr('AI quiz', 'Test con IA'),
                   icon: Ic.sparkle,
                   dense: true,
-                  onTap: () => _ai('Hazme un test de 10 preguntas tipo test (con la solución al final) para preparar «${ex.title}», centrado en los temas menos dominados.'),
+                  onTap: () => _ai(tr('Make me a 10-question multiple-choice quiz (with the answers at the end) to prepare for "${ex.title}", focused on the least mastered topics.', 'Hazme un test de 10 preguntas tipo test (con la solución al final) para preparar «${ex.title}», centrado en los temas menos dominados.')),
                 ),
               ],
             ),
@@ -2398,8 +2399,8 @@ class _SubjectPageState extends State<_SubjectPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Progreso',
+          Text(
+            tr('Progress', 'Progreso'),
             style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
           ),
           const SizedBox(height: 12),
@@ -2468,12 +2469,12 @@ class _SubjectPageState extends State<_SubjectPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              'Para repasar hoy · ${review.length}',
+              tr('To review today · ${review.length}', 'Para repasar hoy · ${review.length}'),
               style: const TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
             ),
           ),
           const SizedBox(height: 4),
-          if (review.isEmpty) const _Empty('Al día con los repasos') else for (final t in review.take(5)) _ReviewRow(s: s, t: t),
+          if (review.isEmpty) _Empty(tr('Up to date with reviews', 'Al día con los repasos')) else for (final t in review.take(5)) _ReviewRow(s: s, t: t),
         ],
       ),
     );
@@ -2483,18 +2484,18 @@ class _SubjectPageState extends State<_SubjectPage> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Horario',
+                  tr('Schedule', 'Horario'),
                   style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
                 ),
               ),
-              Btn('Editar', dense: true, ghost: true, onTap: () => editSubject(context, s)),
+              Btn(tr('Edit', 'Editar'), dense: true, ghost: true, onTap: () => editSubject(context, s)),
             ],
           ),
           const SizedBox(height: 6),
           if (s.slots.isEmpty)
-            const Text('Sin clases puestas', style: TextStyle(color: kFaint, fontSize: Fs.sm))
+            Text(tr('No classes added', 'Sin clases puestas'), style: TextStyle(color: kFaint, fontSize: Fs.sm))
           else
             for (final sl in [...s.slots]..sort((a, b) => a.day * 2000 + a.start - b.day * 2000 - b.start))
               Padding(
@@ -2536,19 +2537,19 @@ class _SubjectPageState extends State<_SubjectPage> {
             padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Materiales recientes',
+                    tr('Recent materials', 'Materiales recientes'),
                     style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
                   ),
                 ),
                 Builder(
-                  builder: (b) => Btn('Añadir', icon: Ic.plus, dense: true, ghost: true, onTap: () => _addMenu(_below(b))),
+                  builder: (b) => Btn(tr('Add', 'Añadir'), icon: Ic.plus, dense: true, ghost: true, onTap: () => _addMenu(_below(b))),
                 ),
               ],
             ),
           ),
-          if (recent.isEmpty) const _Empty('Sube apuntes, PDFs o enlaces') else for (final i in recent.take(5)) _itemRow(i),
+          if (recent.isEmpty) _Empty(tr('Upload notes, PDFs or links', 'Sube apuntes, PDFs o enlaces')) else for (final i in recent.take(5)) _itemRow(i),
         ],
       ),
     );
@@ -2563,16 +2564,16 @@ class _SubjectPageState extends State<_SubjectPage> {
               children: [
                 Expanded(
                   child: Text(
-                    'Tareas · ${tasks.length}',
+                    tr('Tasks · ${tasks.length}', 'Tareas · ${tasks.length}'),
                     style: const TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
                   ),
                 ),
-                Btn('Ver todas', dense: true, ghost: true, onTap: () => setState(() => _tab = 'tasks')),
+                Btn(tr('See all', 'Ver todas'), dense: true, ghost: true, onTap: () => setState(() => _tab = 'tasks')),
               ],
             ),
           ),
           if (tasks.isEmpty)
-            const _Empty('Sin tareas pendientes')
+            _Empty(tr('No pending tasks', 'Sin tareas pendientes'))
           else
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -2628,7 +2629,7 @@ class _SubjectPageState extends State<_SubjectPage> {
     final sub = [
       switch (i.kind) {
         'link' => Uri.tryParse(i.ref)?.host ?? i.ref,
-        'note' => 'Nota de la bóveda',
+        'note' => tr('Vault note', 'Nota de la bóveda'),
         _ => fmtSize(i.size),
       },
       if (showTopic && topic != null) topic.name,
@@ -2670,7 +2671,7 @@ class _SubjectPageState extends State<_SubjectPage> {
             Opacity(
               opacity: h || touchUI(context) ? 1 : 0,
               child: Builder(
-                builder: (b) => IconBtn(Ic.ellipsis, size: touchUI(b) ? 40 : 26, iconSize: 14, tip: 'Opciones', onTap: () => _itemMenu(i, _below(b))),
+                builder: (b) => IconBtn(Ic.ellipsis, size: touchUI(b) ? 40 : 26, iconSize: 14, tip: tr('Options', 'Opciones'), onTap: () => _itemMenu(i, _below(b))),
               ),
             ),
           ],
@@ -2683,18 +2684,18 @@ class _SubjectPageState extends State<_SubjectPage> {
     padding: EdgeInsets.fromLTRB(_px, 0, _px, _pb),
     children: [
       if (touchUI(context)) ...[
-        Field(controller: _topic, focus: _topicFocus, hint: 'Añadir tema', icon: Ic.plus, onSubmit: _addTopic),
+        Field(controller: _topic, focus: _topicFocus, hint: tr('Add topic', 'Añadir tema'), icon: Ic.plus, onSubmit: _addTopic),
         const SizedBox(height: 4),
         if (s.topics.isNotEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
-            child: Text('Toca el anillo para avanzar: cada tramo es un paso (visto, repasado) y lleno es dominado.', style: TextStyle(fontSize: Fs.xs, color: kFaint)),
+            child: Text(tr('Tap the ring to move forward: each segment is a step (seen, reviewed) and full means mastered.', 'Toca el anillo para avanzar: cada tramo es un paso (visto, repasado) y lleno es dominado.'), style: TextStyle(fontSize: Fs.xs, color: kFaint)),
           ),
       ] else
         Row(
           children: [
             Expanded(
-              child: Field(controller: _topic, focus: _topicFocus, dense: true, hint: 'Añadir temas (pega varios, uno por línea)', icon: Ic.plus, onSubmit: _addTopic),
+              child: Field(controller: _topic, focus: _topicFocus, dense: true, hint: tr('Add topics (paste several, one per line)', 'Añadir temas (pega varios, uno por línea)'), icon: Ic.plus, onSubmit: _addTopic),
             ),
             const SizedBox(width: 14),
             for (var i = 0; i < 4; i++) ...[
@@ -2711,7 +2712,7 @@ class _SubjectPageState extends State<_SubjectPage> {
         ),
       const SizedBox(height: 12),
       if (s.topics.isEmpty)
-        _Blank(icon: Ic.listChecks, title: 'Sin temas todavía', text: 'Añade los temas del curso y marca cómo los llevas: visto, repasado o dominado.', action: 'Añadir tema', onAction: () => _topicFocus.requestFocus())
+        _Blank(icon: Ic.listChecks, title: tr('No topics yet', 'Sin temas todavía'), text: tr('Add the course topics and mark how you\'re doing: seen, reviewed or mastered.', 'Añade los temas del curso y marca cómo los llevas: visto, repasado o dominado.'), action: tr('Add topic', 'Añadir tema'), onAction: () => _topicFocus.requestFocus())
       else
         _Box(
           padding: const EdgeInsets.symmetric(vertical: 6),
@@ -2763,7 +2764,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                       onChanged: _save,
                       onDelete: () async {
                         final t = s.topics[i];
-                        if (!await confirmSq(context, 'Quitar «${t.name}»', 'Sus materiales pasan a «General».', ok: 'Quitar') || !mounted) return;
+                        if (!await confirmSq(context, tr('Remove "${t.name}"', 'Quitar «${t.name}»'), tr('Its materials move to "General".', 'Sus materiales pasan a «General».'), ok: tr('Remove', 'Quitar')) || !mounted) return;
                         for (final x in s.items.where((x) => x.topicId == t.id)) {
                           x.topicId = null;
                         }
@@ -2795,8 +2796,8 @@ class _SubjectPageState extends State<_SubjectPage> {
               _save();
             },
             style: const TextStyle(fontSize: Fs.sm, color: kText2, height: 1.4),
-            decoration: const InputDecoration(
-              hintText: 'Apunte del tema: qué entra, dudas, páginas del libro…',
+            decoration: InputDecoration(
+              hintText: tr('Topic note: what\'s covered, questions, book pages…', 'Apunte del tema: qué entra, dudas, páginas del libro…'),
               hintStyle: TextStyle(color: kFaint, fontSize: Fs.sm),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
@@ -2813,28 +2814,28 @@ class _SubjectPageState extends State<_SubjectPage> {
             runSpacing: 6,
             children: [
               Btn(
-                'Archivo',
+                tr('File', 'Archivo'),
                 icon: Ic.upload,
                 dense: true,
                 onTap: () => _addFile(topicId: t.id),
               ),
               Btn(
-                'Enlace',
+                tr('Link', 'Enlace'),
                 icon: Ic.link,
                 dense: true,
                 onTap: () => _addLink(topicId: t.id),
               ),
               Btn(
-                'Nota',
+                tr('Note', 'Nota'),
                 icon: Ic.squarePen,
                 dense: true,
                 onTap: () => _newNote(topicId: t.id),
               ),
               Btn(
-                'Explícamelo',
+                tr('Explain it', 'Explícamelo'),
                 icon: Ic.sparkle,
                 dense: true,
-                onTap: () => _ai('Explícame el tema «${t.name}» de forma clara, con un ejemplo y un resumen final de 5 puntos.${t.note.isEmpty ? '' : ' Mis notas del tema: ${t.note}'}'),
+                onTap: () => _ai(tr('Explain the topic "${t.name}" clearly, with an example and a 5-point summary at the end.${t.note.isEmpty ? '' : ' My notes on the topic: ${t.note}'}', 'Explícame el tema «${t.name}» de forma clara, con un ejemplo y un resumen final de 5 puntos.${t.note.isEmpty ? '' : ' Mis notas del tema: ${t.note}'}')),
               ),
             ],
           ),
@@ -2853,13 +2854,13 @@ class _SubjectPageState extends State<_SubjectPage> {
       (groups[i.topicId] ?? groups[null]!).add(i);
     }
     Future<void> noteMenu(BuildContext b) async {
-      final r = await menuAt(b, _below(b), const [MenuOpt('new', 'Nueva nota de apuntes', icon: Ic.squarePen), MenuOpt('link', 'Enlazar nota de la bóveda', icon: Ic.notebook)]);
+      final r = await menuAt(b, _below(b), [MenuOpt('new', tr('New class note', 'Nueva nota de apuntes'), icon: Ic.squarePen), MenuOpt('link', tr('Link a vault note', 'Enlazar nota de la bóveda'), icon: Ic.notebook)]);
       if (r == 'new') _newNote();
       if (r == 'link') await _linkNote();
     }
 
     final pills = [
-      for (final (k, l) in [('all', 'Todo'), ('file', 'Archivos'), ('link', 'Enlaces'), ('note', 'Notas')])
+      for (final (k, l) in [('all', tr('All', 'Todo')), ('file', tr('Files', 'Archivos')), ('link', tr('Links', 'Enlaces')), ('note', tr('Notes', 'Notas'))])
         _PillTab(l, on: _itemFilter == k, count: k == 'all' ? s.items.length : s.items.where((i) => i.kind == k).length, onTap: () => setState(() => _itemFilter = k)),
     ];
     if (touchUI(context)) {
@@ -2885,15 +2886,15 @@ class _SubjectPageState extends State<_SubjectPage> {
         padding: EdgeInsets.fromLTRB(_px, 4, _px, _pb),
         children: [
           Row(children: [
-            tile(Ic.upload, 'Archivo', (_) => _addFile()),
+            tile(Ic.upload, tr('File', 'Archivo'), (_) => _addFile()),
             const SizedBox(width: 8),
-            tile(Ic.link, 'Enlace', (_) => _addLink()),
+            tile(Ic.link, tr('Link', 'Enlace'), (_) => _addLink()),
             const SizedBox(width: 8),
-            tile(Ic.notebook, 'Nota', noteMenu),
+            tile(Ic.notebook, tr('Note', 'Nota'), noteMenu),
           ]),
           const SizedBox(height: 14),
           if (s.items.isEmpty)
-            const _Blank(icon: Ic.paperclip, title: 'Aún no hay materiales', text: 'Sube apuntes, PDFs, diapositivas o enlaces del curso y tenlos siempre a mano.')
+            _Blank(icon: Ic.paperclip, title: tr('No materials yet', 'Aún no hay materiales'), text: tr('Upload notes, PDFs, slides or course links and keep them always at hand.', 'Sube apuntes, PDFs, diapositivas o enlaces del curso y tenlos siempre a mano.'))
           else ...[
             SizedBox(height: 40, child: ListView(scrollDirection: Axis.horizontal, children: pills)),
             const SizedBox(height: 12),
@@ -2919,17 +2920,17 @@ class _SubjectPageState extends State<_SubjectPage> {
               ),
             ),
             const SizedBox(width: 8),
-            Btn('Archivos', icon: Ic.upload, dense: true, onTap: () => _addFile()),
+            Btn(tr('Files', 'Archivos'), icon: Ic.upload, dense: true, onTap: () => _addFile()),
             const SizedBox(width: 6),
-            Btn('Enlace', icon: Ic.link, dense: true, onTap: () => _addLink()),
+            Btn(tr('Link', 'Enlace'), icon: Ic.link, dense: true, onTap: () => _addLink()),
             const SizedBox(width: 6),
             Builder(
               builder: (b) => Btn(
-                'Nota',
+                tr('Note', 'Nota'),
                 icon: Ic.notebook,
                 dense: true,
                 onTap: () async {
-                  final r = await menuAt(b, _below(b), const [MenuOpt('new', 'Nueva nota de apuntes', icon: Ic.squarePen), MenuOpt('link', 'Enlazar nota de la bóveda', icon: Ic.notebook)]);
+                  final r = await menuAt(b, _below(b), [MenuOpt('new', tr('New class note', 'Nueva nota de apuntes'), icon: Ic.squarePen), MenuOpt('link', tr('Link a vault note', 'Enlazar nota de la bóveda'), icon: Ic.notebook)]);
                   if (r == 'new') _newNote();
                   if (r == 'link') await _linkNote();
                 },
@@ -2939,7 +2940,7 @@ class _SubjectPageState extends State<_SubjectPage> {
         ),
         const SizedBox(height: 14),
         if (s.items.isEmpty)
-          const _Blank(icon: Ic.paperclip, title: 'Aún no hay materiales', text: 'Sube apuntes, PDFs, diapositivas o enlaces del curso y tenlos siempre a mano.')
+          _Blank(icon: Ic.paperclip, title: tr('No materials yet', 'Aún no hay materiales'), text: tr('Upload notes, PDFs, slides or course links and keep them always at hand.', 'Sube apuntes, PDFs, diapositivas o enlaces del curso y tenlos siempre a mano.'))
         else
           for (final e in groups.entries)
             if (e.value.isNotEmpty) ...[
@@ -2955,9 +2956,9 @@ class _SubjectPageState extends State<_SubjectPage> {
   }
 
   Future<void> _newExam() async {
-    final title = TextEditingController(text: 'Examen');
+    final title = TextEditingController(text: tr('Exam', 'Examen'));
     final weight = TextEditingController();
-    var kind = 'Examen';
+    var kind = tr('Exam', 'Examen');
     var date = addDays(DateTime.now(), 14);
     final ok = await showSqDialog<bool>(
       context,
@@ -2969,12 +2970,12 @@ class _SubjectPageState extends State<_SubjectPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Nueva prueba',
+              Text(
+                tr('New assessment', 'Nueva prueba'),
                 style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText),
               ),
               const SizedBox(height: 14),
-              Field(controller: title, hint: 'Título', autofocus: true),
+              Field(controller: title, hint: tr('Title', 'Título'), autofocus: true),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 6,
@@ -2995,7 +2996,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                   const SizedBox(width: 10),
                   SizedBox(
                     width: 130,
-                    child: Field(controller: weight, hint: 'Peso %', mono: true, dense: true),
+                    child: Field(controller: weight, hint: tr('Weight %', 'Peso %'), mono: true, dense: true),
                   ),
                 ],
               ),
@@ -3003,9 +3004,9 @@ class _SubjectPageState extends State<_SubjectPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Btn('Cancelar', ghost: true, onTap: () => Navigator.pop(ctx, false)),
+                  Btn(tr('Cancel', 'Cancelar'), ghost: true, onTap: () => Navigator.pop(ctx, false)),
                   const SizedBox(width: 8),
-                  Btn('Añadir', primary: true, onTap: () => Navigator.pop(ctx, true)),
+                  Btn(tr('Add', 'Añadir'), primary: true, onTap: () => Navigator.pop(ctx, true)),
                 ],
               ),
             ],
@@ -3035,9 +3036,9 @@ class _SubjectPageState extends State<_SubjectPage> {
     final total = s.exams.fold<double>(0, (a, e) => a + e.weight!);
     final got = done.fold<double>(0, (a, e) => a + e.grade! * e.weight!);
     final need = (s.goal! * total - got) / wl;
-    if (need <= 0) return 'Ya tienes el objetivo asegurado';
-    if (need > 10) return 'Con lo que queda ya no llegas al ${s.goal!.toStringAsFixed(1)}: harían falta ${need.toStringAsFixed(1)} sobre 10';
-    return 'Necesitas un ${need.toStringAsFixed(1)} de media en lo que queda para el ${s.goal!.toStringAsFixed(1)}';
+    if (need <= 0) return tr('Your goal is already secured', 'Ya tienes el objetivo asegurado');
+    if (need > 10) return tr('With what\'s left you can\'t reach ${s.goal!.toStringAsFixed(1)}: you\'d need ${need.toStringAsFixed(1)} out of 10', 'Con lo que queda ya no llegas al ${s.goal!.toStringAsFixed(1)}: harían falta ${need.toStringAsFixed(1)} sobre 10');
+    return tr('You need an average of ${need.toStringAsFixed(1)} in what\'s left to reach ${s.goal!.toStringAsFixed(1)}', 'Necesitas un ${need.toStringAsFixed(1)} de media en lo que queda para el ${s.goal!.toStringAsFixed(1)}');
   }
 
   Widget _exams(Color c) {
@@ -3054,17 +3055,17 @@ class _SubjectPageState extends State<_SubjectPage> {
                 [
                   if (s.average != null) 'Media ${s.average!.toStringAsFixed(2)}',
                   if (s.goal != null) 'objetivo ${s.goal!.toStringAsFixed(1)}',
-                  if (totalW > 0) 'pesos ${totalW.round()} %',
+                  if (totalW > 0) tr('weights ${totalW.round()}%', 'pesos ${totalW.round()} %'),
                   ?need,
                 ].join(' · '),
                 style: const TextStyle(color: kMuted, fontSize: Fs.sm),
               ),
             ),
-            if (list.isNotEmpty) Btn('Nueva prueba', icon: Ic.calendarPlus, dense: true, onTap: _newExam),
+            if (list.isNotEmpty) Btn(tr('New assessment', 'Nueva prueba'), icon: Ic.calendarPlus, dense: true, onTap: _newExam),
           ],
         ),
         if (list.isNotEmpty) const SizedBox(height: 14),
-        if (list.isEmpty) _Blank(icon: Ic.calendarDays, title: 'Sin pruebas apuntadas', text: 'Apunta exámenes, prácticas y trabajos con su peso y verás tu media y lo que necesitas sacar.', action: 'Nueva prueba', onAction: _newExam),
+        if (list.isEmpty) _Blank(icon: Ic.calendarDays, title: tr('No assessments yet', 'Sin pruebas apuntadas'), text: tr('Add exams, labs and assignments with their weight and you\'ll see your average and what you need to get.', 'Apunta exámenes, prácticas y trabajos con su peso y verás tu media y lo que necesitas sacar.'), action: tr('New assessment', 'Nueva prueba'), onAction: _newExam),
         for (final e in list)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -3128,7 +3129,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                       const SizedBox(width: 6),
                       _NumBox(
                         value: e.weight,
-                        hint: 'peso %',
+                        hint: tr('weight %', 'peso %'),
                         onChanged: (v) {
                           e.weight = v;
                           _save();
@@ -3151,11 +3152,11 @@ class _SubjectPageState extends State<_SubjectPage> {
                           size: 30,
                           iconSize: 15,
                           onTap: () async {
-                            final r = await menuAt(b, _below(b), const [
-                              MenuOpt('date', 'Cambiar fecha', icon: Ic.calendar),
-                              MenuOpt('plan', 'Plan de estudio hasta el día', icon: Ic.calendarPlus),
-                              MenuOpt('test', 'Test de práctica con IA', icon: Ic.sparkle),
-                              MenuOpt('delete', 'Borrar', icon: Ic.trash2, danger: true, divider: true),
+                            final r = await menuAt(b, _below(b), [
+                              MenuOpt('date', tr('Change date', 'Cambiar fecha'), icon: Ic.calendar),
+                              MenuOpt('plan', tr('Study plan until the day', 'Plan de estudio hasta el día'), icon: Ic.calendarPlus),
+                              MenuOpt('test', tr('AI practice quiz', 'Test de práctica con IA'), icon: Ic.sparkle),
+                              MenuOpt('delete', tr('Delete', 'Borrar'), icon: Ic.trash2, danger: true, divider: true),
                             ]);
                             if (!mounted) return;
                             switch (r) {
@@ -3168,9 +3169,9 @@ class _SubjectPageState extends State<_SubjectPage> {
                               case 'plan':
                                 _plan(e);
                               case 'test':
-                                _ai('Hazme un test de 10 preguntas (con soluciones al final) para «${e.title}» (${e.kind}).');
+                                _ai(tr('Make me a 10-question quiz (with answers at the end) for "${e.title}" (${e.kind}).', 'Hazme un test de 10 preguntas (con soluciones al final) para «${e.title}» (${e.kind}).'));
                               case 'delete':
-                                if (await confirmSq(context, '¿Borrar «${e.title}»?', 'Se borra la prueba y su nota.')) {
+                                if (await confirmSq(context, tr('Delete "${e.title}"?', '¿Borrar «${e.title}»?'), tr('The assessment and its grade will be deleted.', 'Se borra la prueba y su nota.'))) {
                                   s.exams.remove(e);
                                   _save();
                                 }
@@ -3184,14 +3185,14 @@ class _SubjectPageState extends State<_SubjectPage> {
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        const Text('Entra', style: TextStyle(fontSize: Fs.xs, color: kFaint)),
+                        Text(tr('Covers', 'Entra'), style: TextStyle(fontSize: Fs.xs, color: kFaint)),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Ticks(value: _ready(s, e), n: 20, height: 6, color: c),
                         ),
                         const SizedBox(width: 10),
                         Text(
-                          '${(_ready(s, e) * 100).round()} % listo',
+                          tr('${(_ready(s, e) * 100).round()}% ready', '${(_ready(s, e) * 100).round()} % listo'),
                           style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: kMuted),
                         ),
                       ],
@@ -3228,7 +3229,7 @@ class _SubjectPageState extends State<_SubjectPage> {
     final last = addDays(dateOnly(e.date), -1);
     final pending = s.topics.where((t) => (e.topicIds.isEmpty || e.topicIds.contains(t.id)) && t.status < 3).toList()..sort((a, b) => a.status.compareTo(b.status));
     if (pending.isEmpty || last.isBefore(today)) {
-      toast(context, pending.isEmpty ? 'Todo dominado para este examen' : 'El examen es demasiado pronto para repartir');
+      toast(context, pending.isEmpty ? tr('Everything mastered for this exam', 'Todo dominado para este examen') : tr('The exam is too soon to spread out', 'El examen es demasiado pronto para repartir'));
       return;
     }
     final days = _dayDiff(last, today) + 1;
@@ -3237,7 +3238,7 @@ class _SubjectPageState extends State<_SubjectPage> {
       for (var i = 0; i < pending.length; i++)
         Task(
           id: newId(),
-          title: '${pending[i].status == 0 ? 'Estudiar' : 'Repasar'} ${pending[i].name}',
+          title: '${pending[i].status == 0 ? tr('Study', 'Estudiar') : tr('Review', 'Repasar')} ${pending[i].name}',
           notes: '${s.name} · ${e.title}',
           due: addDays(today, (i * days / pending.length).floor()),
           tags: [_slug(s)],
@@ -3247,8 +3248,8 @@ class _SubjectPageState extends State<_SubjectPage> {
         ),
       Task(id: newId(), title: '${e.title} de ${s.name}', due: dateOnly(e.date), priority: Priority.high, tags: [_slug(s)], createdAt: now, updatedAt: now),
     ];
-    st.batch('Planificar examen', plan, (_) {});
-    toast(context, '${pending.length} sesiones planificadas hasta el examen', undo: true);
+    st.batch(tr('Plan exam', 'Planificar examen'), plan, (_) {});
+    toast(context, tr('${pending.length} sessions planned until the exam', '${pending.length} sesiones planificadas hasta el examen'), undo: true);
   }
 
   Widget _tasks() {
@@ -3262,7 +3263,7 @@ class _SubjectPageState extends State<_SubjectPage> {
         Field(
           controller: _task,
           dense: true,
-          hint: touchUI(context) ? 'Nueva tarea de ${s.name}' : 'Nueva tarea de ${s.name} (entregas, ejercicios, lecturas…)',
+          hint: touchUI(context) ? tr('New ${s.name} task', 'Nueva tarea de ${s.name}') : tr('New ${s.name} task (assignments, exercises, readings…)', 'Nueva tarea de ${s.name} (entregas, ejercicios, lecturas…)'),
           icon: Ic.plus,
           onSubmit: (t) {
             if (t.trim().isEmpty) return;
@@ -3274,10 +3275,10 @@ class _SubjectPageState extends State<_SubjectPage> {
         const SizedBox(height: 6),
         Padding(
           padding: const EdgeInsets.only(left: 2, bottom: 10, top: 4),
-          child: Text('Llevan la etiqueta #$slug · ${open.length} pendientes · $done hechas', style: const TextStyle(color: kFaint, fontSize: Fs.xs)),
+          child: Text(tr('Tagged #$slug · ${open.length} pending · $done done', 'Llevan la etiqueta #$slug · ${open.length} pendientes · $done hechas'), style: const TextStyle(color: kFaint, fontSize: Fs.xs)),
         ),
         if (open.isEmpty)
-          const _Blank(icon: Ic.circleCheck, title: 'Sin tareas pendientes', text: 'Escribe arriba entregas, ejercicios o lo que tengas que hacer para esta asignatura.')
+          _Blank(icon: Ic.circleCheck, title: tr('No pending tasks', 'Sin tareas pendientes'), text: tr('Write above any assignments, exercises or anything you need to do for this subject.', 'Escribe arriba entregas, ejercicios o lo que tengas que hacer para esta asignatura.'))
         else
           _Box(
             padding: const EdgeInsets.all(6),
@@ -3294,57 +3295,57 @@ class _SubjectPageState extends State<_SubjectPage> {
     final actions = <(IconData, String, String, Future<void> Function(Offset))>[
       (
         Ic.sparkle,
-        'Explícame un tema',
-        'Con un ejemplo y un resumen',
+        tr('Explain a topic', 'Explícame un tema'),
+        tr('With an example and a summary', 'Con un ejemplo y un resumen'),
         (at) async {
           final t = await _pickTopic(at);
-          if (t != null) _ai('Explícame el tema «${t.name}» de forma clara, con un ejemplo y un resumen final de 5 puntos.');
+          if (t != null) _ai(tr('Explain the topic "${t.name}" clearly, with an example and a 5-point summary at the end.', 'Explícame el tema «${t.name}» de forma clara, con un ejemplo y un resumen final de 5 puntos.'));
         },
       ),
       (
         Ic.listChecks,
-        'Hazme un test',
-        '10 preguntas con soluciones',
+        tr('Quiz me', 'Hazme un test'),
+        tr('10 questions with answers', '10 preguntas con soluciones'),
         (at) async {
-          _ai('Hazme un test de 10 preguntas tipo test, con las soluciones explicadas al final, sobre: ${pending.isEmpty ? 'toda la asignatura' : pending}.');
+          _ai(tr('Make me a 10-question multiple-choice quiz, with the answers explained at the end, about: ${pending.isEmpty ? 'the whole subject' : pending}.', 'Hazme un test de 10 preguntas tipo test, con las soluciones explicadas al final, sobre: ${pending.isEmpty ? 'toda la asignatura' : pending}.'));
         },
       ),
       (
         Ic.cards,
-        'Tarjetas de repaso',
-        'Pregunta y respuesta para memorizar',
+        tr('Flashcards', 'Tarjetas de repaso'),
+        tr('Question and answer to memorize', 'Pregunta y respuesta para memorizar'),
         (at) async {
-          _ai('Crea 15 tarjetas de repaso (pregunta / respuesta cortas) sobre: ${pending.isEmpty ? 'toda la asignatura' : pending}.');
+          _ai(tr('Create 15 flashcards (short question / answer) about: ${pending.isEmpty ? 'the whole subject' : pending}.', 'Crea 15 tarjetas de repaso (pregunta / respuesta cortas) sobre: ${pending.isEmpty ? 'toda la asignatura' : pending}.'));
         },
       ),
       (
         Ic.notebook,
-        'Resume mis apuntes',
-        'Usa las notas enlazadas',
+        tr('Summarize my notes', 'Resume mis apuntes'),
+        tr('Uses the linked notes', 'Usa las notas enlazadas'),
         (at) async {
           final notes = _notesText();
           if (notes.trim().isEmpty) {
-            toast(context, 'Enlaza o crea notas en Materiales primero');
+            toast(context, tr('Link or create notes in Materials first', 'Enlaza o crea notas en Materiales primero'));
             return;
           }
-          _ai('Resume estos apuntes en un esquema claro, con lo más importante para el examen:$notes');
+          _ai(tr('Summarize these notes in a clear outline, with the most important points for the exam:$notes', 'Resume estos apuntes en un esquema claro, con lo más importante para el examen:$notes'));
         },
       ),
       (
         Ic.calendarPlus,
-        'Plan hasta el examen',
-        'Sesiones repartidas por días',
+        tr('Plan until the exam', 'Plan hasta el examen'),
+        tr('Sessions spread across days', 'Sesiones repartidas por días'),
         (at) async {
-          _ai('Hazme un plan de estudio día a día hasta el próximo examen, priorizando los temas menos dominados, con sesiones de 25 a 50 minutos.');
+          _ai(tr('Make me a day-by-day study plan until the next exam, prioritizing the least mastered topics, with 25 to 50 minute sessions.', 'Hazme un plan de estudio día a día hasta el próximo examen, priorizando los temas menos dominados, con sesiones de 25 a 50 minutos.'));
         },
       ),
       (
         Ic.pencilLine,
-        'Corrige un ejercicio',
-        'Pega el enunciado y tu solución',
+        tr('Check an exercise', 'Corrige un ejercicio'),
+        tr('Paste the problem and your solution', 'Pega el enunciado y tu solución'),
         (at) async {
-          final t = await askText(context, 'Ejercicio a corregir', hint: 'Enunciado y tu solución', ok: 'Enviar');
-          if (t != null) _ai('Corrige este ejercicio, explica los errores paso a paso y da la solución correcta:\n$t');
+          final t = await askText(context, tr('Exercise to check', 'Ejercicio a corregir'), hint: tr('Problem and your solution', 'Enunciado y tu solución'), ok: tr('Send', 'Enviar'));
+          if (t != null) _ai(tr('Check this exercise, explain the mistakes step by step and give the correct solution:\n$t', 'Corrige este ejercicio, explica los errores paso a paso y da la solución correcta:\n$t'));
         },
       ),
     ];
@@ -3374,7 +3375,7 @@ class _SubjectPageState extends State<_SubjectPage> {
         Field(
           controller: _ask,
           dense: true,
-          hint: 'Pregunta lo que quieras sobre ${s.name}',
+          hint: tr('Ask anything about ${s.name}', 'Pregunta lo que quieras sobre ${s.name}'),
           icon: Ic.chatAi,
           onSubmit: (t) {
             if (t.trim().isEmpty) return;
@@ -3385,7 +3386,7 @@ class _SubjectPageState extends State<_SubjectPage> {
         Padding(
           padding: const EdgeInsets.only(top: 10, left: 2),
           child: Text(
-            touchUI(context) ? 'La IA ya sabe tus temas, cómo los llevas y cuándo es el examen.' : 'La respuesta aparece en el panel de IA de la derecha, con el contexto de la asignatura (temas, estado y examen).',
+            touchUI(context) ? tr('The AI already knows your topics, how you\'re doing and when the exam is.', 'La IA ya sabe tus temas, cómo los llevas y cuándo es el examen.') : tr('The answer shows up in the AI panel on the right, with the subject\'s context (topics, status and exam).', 'La respuesta aparece en el panel de IA de la derecha, con el contexto de la asignatura (temas, estado y examen).'),
             style: const TextStyle(color: kFaint, fontSize: Fs.xs),
           ),
         ),
@@ -3425,16 +3426,16 @@ class _SubjectPageState extends State<_SubjectPage> {
     );
     final hours = s.minutes >= 60;
     final tiles = [
-      StatTile(label: 'Total', value: hours ? s.minutes / 60 : s.minutes, suffix: hours ? ' h' : ' min', detail: '${studyTime(week)} esta semana', color: c, icon: Ic.clock),
-      StatTile(label: 'Ejercicios', value: ex, detail: '$ok bien', color: c, icon: Ic.target),
-      StatTile(label: 'Acierto', value: ex == 0 ? 0 : (ok * 100 / ex).round(), suffix: ' %', detail: ex == 0 ? 'sin ejercicios aún' : '${ex - ok} por mejorar', color: c, icon: Ic.trophy),
-      StatTile(label: 'Días seguidos', value: run, detail: run == 0 ? 'estudia hoy para empezar' : 'estudiando', color: c, icon: IcF.flame),
-      StatTile(label: 'Media por día', value: avg, suffix: ' min', detail: '$studied de 14 días con estudio', color: c, icon: Ic.chartPie),
+      StatTile(label: 'Total', value: hours ? s.minutes / 60 : s.minutes, suffix: hours ? ' h' : ' min', detail: tr('${studyTime(week)} this week', '${studyTime(week)} esta semana'), color: c, icon: Ic.clock),
+      StatTile(label: tr('Exercises', 'Ejercicios'), value: ex, detail: '$ok bien', color: c, icon: Ic.target),
+      StatTile(label: tr('Accuracy', 'Acierto'), value: ex == 0 ? 0 : (ok * 100 / ex).round(), suffix: ' %', detail: ex == 0 ? tr('no exercises yet', 'sin ejercicios aún') : tr('${ex - ok} to improve', '${ex - ok} por mejorar'), color: c, icon: Ic.trophy),
+      StatTile(label: tr('Days in a row', 'Días seguidos'), value: run, detail: run == 0 ? tr('study today to start', 'estudia hoy para empezar') : 'estudiando', color: c, icon: IcF.flame),
+      StatTile(label: tr('Daily average', 'Media por día'), value: avg, suffix: ' min', detail: tr('$studied of 14 days with study', '$studied de 14 días con estudio'), color: c, icon: Ic.chartPie),
       StatTile(
-        label: 'Mejor día',
+        label: tr('Best day', 'Mejor día'),
         value: mins.isEmpty ? 0 : mins[bestI],
         suffix: ' min',
-        detail: mins.isEmpty || mins[bestI] == 0 ? 'aún nada' : DateFormat('EEEE d', 'es').format(days[bestI]),
+        detail: mins.isEmpty || mins[bestI] == 0 ? tr('nothing yet', 'aún nada') : DateFormat('EEEE d', 'es').format(days[bestI]),
         color: c,
         icon: Ic.calendar,
       ),
@@ -3454,9 +3455,9 @@ class _SubjectPageState extends State<_SubjectPage> {
               children: [
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Cómo van los temas',
+                        tr('How topics are going', 'Cómo van los temas'),
                         style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
                       ),
                     ),
@@ -3511,8 +3512,8 @@ class _SubjectPageState extends State<_SubjectPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Últimos 14 días',
+              Text(
+                tr('Last 14 days', 'Últimos 14 días'),
                 style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
               ),
               const SizedBox(height: 16),
@@ -3780,7 +3781,7 @@ class _TopicRow extends StatelessWidget {
             const SizedBox(width: 10),
           ],
           Tooltip(
-            message: 'Ejercicios: bien / hechos',
+            message: tr('Exercises: correct / done', 'Ejercicios: bien / hechos'),
             child: Row(
               children: [
                 if (!narrow)
@@ -3809,7 +3810,7 @@ class _TopicRow extends StatelessWidget {
                     Ic.plus,
                     size: bs,
                     iconSize: 12,
-                    tip: 'Ejercicio fallado',
+                    tip: tr('Exercise wrong', 'Ejercicio fallado'),
                     onTap: () {
                       t.exercises++;
                       onChanged();
@@ -3819,7 +3820,7 @@ class _TopicRow extends StatelessWidget {
                   Ic.check,
                   size: bs,
                   iconSize: 12,
-                  tip: 'Ejercicio bien',
+                  tip: tr('Exercise right', 'Ejercicio bien'),
                   onTap: () {
                     t.exercises++;
                     t.exercisesOk++;
@@ -3845,16 +3846,16 @@ class _TopicRow extends StatelessWidget {
                 Ic.ellipsis,
                 size: bs,
                 iconSize: 13,
-                tip: 'Opciones del tema',
+                tip: tr('Topic options', 'Opciones del tema'),
                 onTap: () async {
                   final box = b.findRenderObject() as RenderBox;
-                  final r = await menuAt(b, box.localToGlobal(Offset(0, box.size.height + 4)), const [
-                    MenuOpt('rename', 'Renombrar', icon: Ic.pencil),
-                    MenuOpt('delete', 'Quitar tema', icon: Ic.trash2, danger: true, divider: true),
+                  final r = await menuAt(b, box.localToGlobal(Offset(0, box.size.height + 4)), [
+                    MenuOpt('rename', tr('Rename', 'Renombrar'), icon: Ic.pencil),
+                    MenuOpt('delete', tr('Remove topic', 'Quitar tema'), icon: Ic.trash2, danger: true, divider: true),
                   ]);
                   if (!b.mounted) return;
                   if (r == 'rename') {
-                    final v = await askText(b, 'Renombrar tema', initial: t.name);
+                    final v = await askText(b, tr('Rename topic', 'Renombrar tema'), initial: t.name);
                     if (v != null) {
                       t.name = v;
                       onChanged();
@@ -3875,15 +3876,15 @@ class _TopicRow extends StatelessWidget {
 extension on _TopicRow {
   Widget _phone(BuildContext context) {
     final col = t.status == 0 ? C.dim : topicColors[t.status];
-    final sub = [topicStates[t.status], if (t.exercises > 0) '${t.exercisesOk}/${t.exercises} ejercicios', if (items > 0) '$items ${items == 1 ? 'material' : 'materiales'}'].join(' · ');
+    final sub = [topicStates[t.status], if (t.exercises > 0) tr('${t.exercisesOk}/${t.exercises} exercises', '${t.exercisesOk}/${t.exercises} ejercicios'), if (items > 0) '$items ${items == 1 ? 'material' : 'materiales'}'].join(' · ');
     Future<void> menu(BuildContext b) async {
       final box = b.findRenderObject() as RenderBox;
       final r = await menuAt(b, box.localToGlobal(Offset(0, box.size.height + 4)), [
         for (var i = 0; i < 4; i++) MenuOpt('s$i', topicStates[i], icon: i == 3 ? Ic.circleCheck : Ic.circleDashed, color: i == 0 ? null : topicColors[i], selected: t.status == i),
-        const MenuOpt('ok', 'Ejercicio bien', icon: Ic.check, divider: true),
-        const MenuOpt('ko', 'Ejercicio fallado', icon: Ic.close),
-        const MenuOpt('rename', 'Renombrar', icon: Ic.pencil, divider: true),
-        const MenuOpt('delete', 'Quitar tema', icon: Ic.trash2, danger: true),
+        MenuOpt('ok', tr('Exercise right', 'Ejercicio bien'), icon: Ic.check, divider: true),
+        MenuOpt('ko', tr('Exercise wrong', 'Ejercicio fallado'), icon: Ic.close),
+        MenuOpt('rename', tr('Rename', 'Renombrar'), icon: Ic.pencil, divider: true),
+        MenuOpt('delete', tr('Remove topic', 'Quitar tema'), icon: Ic.trash2, danger: true),
       ]);
       if (!b.mounted || r == null) return;
       if (r.startsWith('s')) {
@@ -3895,7 +3896,7 @@ extension on _TopicRow {
         if (r == 'ok') t.exercisesOk++;
         onChanged();
       } else if (r == 'rename') {
-        final v = await askText(b, 'Renombrar tema', initial: t.name);
+        final v = await askText(b, tr('Rename topic', 'Renombrar tema'), initial: t.name);
         if (v != null) {
           t.name = v;
           onChanged();
@@ -3950,7 +3951,7 @@ extension on _TopicRow {
               ),
               Builder(
                 builder: (b) => Semantics(
-                  label: 'Opciones del tema',
+                  label: tr('Topic options', 'Opciones del tema'),
                   button: true,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,

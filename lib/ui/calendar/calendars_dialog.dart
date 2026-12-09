@@ -131,7 +131,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
                         onTap: () async {
                           final box = bc.findRenderObject() as RenderBox;
                           final v = await menuAt<int>(bc, box.localToGlobal(Offset(0, box.size.height + 4)), [
-                            for (final (k, v) in calColors.indexed) MenuOpt(v, ['Azul', tr('Slate', 'Pizarra'), tr('Pink', 'Rosa'), tr('Red', 'Rojo'), tr('Orange', 'Naranja'), tr('Yellow', 'Amarillo'), tr('Green', 'Verde'), tr('Teal', 'Verde agua'), tr('Gray', 'Gris')][k], icon: Ic.circleDashed),
+                            for (final (k, v) in calColors.indexed) MenuOpt(v, [tr('Blue', 'Azul'), tr('Slate', 'Pizarra'), tr('Pink', 'Rosa'), tr('Red', 'Rojo'), tr('Orange', 'Naranja'), tr('Yellow', 'Amarillo'), tr('Green', 'Verde'), tr('Teal', 'Verde agua'), tr('Gray', 'Gris')][k], icon: Ic.circleDashed),
                           ]);
                           if (v != null) s.saveSource(c..color = v);
                         },
