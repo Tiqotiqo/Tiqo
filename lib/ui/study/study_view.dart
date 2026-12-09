@@ -983,7 +983,7 @@ class _SubjectCardState extends State<_SubjectCard> {
                       Ic.exam,
                       ex == null
                           ? tr('No exams in sight', 'Sin exámenes a la vista')
-                          : '${ex.title.toLowerCase().contains(ex.kind.toLowerCase()) ? ex.title : '${ex.kind} · ${ex.title}'} · ${DateFormat('d MMM', 'es').format(ex.date)}',
+                          : '${ex.title.toLowerCase().contains(ex.kind.toLowerCase()) ? ex.title : '${Exam.label(ex.kind)} · ${ex.title}'} · ${DateFormat('d MMM', 'es').format(ex.date)}',
                       trailing: days == null ? null : _inDays(days),
                       color: days != null && days <= 7 ? _warn : null,
                     ),
@@ -1168,7 +1168,7 @@ class _ExamRow extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w400, color: kText, fontSize: Fs.md),
                 ),
                 Text(
-                  '${s.name} · ${e.kind}${e.weight == null ? '' : ' · ${e.weight!.round()} %'}',
+                  '${s.name} · ${Exam.label(e.kind)}${e.weight == null ? '' : ' · ${e.weight!.round()} %'}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: kMuted, fontSize: Fs.xs),
@@ -1812,7 +1812,7 @@ class _SubjectPageState extends State<_SubjectPage> {
     if (s.teacher.isNotEmpty) b.write(tr(' Teacher: ${s.teacher}.', ' Profesor: ${s.teacher}.'));
     if (s.about.isNotEmpty) b.write(tr(' Description: ${s.about}.', ' Descripción: ${s.about}.'));
     if (s.topics.isNotEmpty) b.write(tr(' Topics (status): ${s.topics.map((t) => '${t.name} (${topicStates[t.status].toLowerCase()})').join('; ')}.', ' Temas (estado): ${s.topics.map((t) => '${t.name} (${topicStates[t.status].toLowerCase()})').join('; ')}.'));
-    if (ex != null) b.write(tr(' Next exam: ${ex.title} (${ex.kind}) on ${DateFormat('d MMM y', 'en').format(ex.date)}.', ' Próximo examen: ${ex.title} (${ex.kind}) el ${DateFormat('d MMM y', 'es').format(ex.date)}.'));
+    if (ex != null) b.write(tr(' Next exam: ${ex.title} (${Exam.label(ex.kind)}) on ${DateFormat('d MMM y', 'en').format(ex.date)}.', ' Próximo examen: ${ex.title} (${Exam.label(ex.kind)}) el ${DateFormat('d MMM y', 'es').format(ex.date)}.'));
     if (s.goal != null) b.write(tr(' I want to get a ${s.goal}.', ' Quiero sacar un ${s.goal}.'));
     return b.toString();
   }
@@ -2160,7 +2160,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                 const SizedBox(height: 10),
                 Text(ex.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: kText)),
                 const SizedBox(height: 2),
-                Text('${ex.kind} · ${DateFormat("EEEE d 'de' MMMM", 'es').format(ex.date)}', style: const TextStyle(fontSize: Fs.sm, color: kMuted)),
+                Text('${Exam.label(ex.kind)} · ${DateFormat("EEEE d 'de' MMMM", 'es').format(ex.date)}', style: const TextStyle(fontSize: Fs.sm, color: kMuted)),
                 const SizedBox(height: 14),
                 Row(children: [
                   Expanded(child: Ticks(value: ready, n: 14, height: 8, color: c)),
@@ -2357,7 +2357,7 @@ class _SubjectPageState extends State<_SubjectPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              '${ex.title} · ${ex.kind}',
+              '${ex.title} · ${Exam.label(ex.kind)}',
               style: const TextStyle(color: kText, fontWeight: FontWeight.w400),
             ),
             Text(
@@ -2980,7 +2980,7 @@ class _SubjectPageState extends State<_SubjectPage> {
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
-                children: [for (final k in Exam.kinds) Chip2(k, on: kind == k, color: kText, onTap: () => set(() => kind = k))],
+                children: [for (final k in Exam.kinds) Chip2(Exam.label(k), on: kind == k, color: kText, onTap: () => set(() => kind = k))],
               ),
               const SizedBox(height: 12),
               Row(
@@ -3114,11 +3114,11 @@ class _SubjectPageState extends State<_SubjectPage> {
                       ),
                       Builder(
                         builder: (b) => Btn(
-                          e.kind,
+                          Exam.label(e.kind),
                           dense: true,
                           ghost: true,
                           onTap: () async {
-                            final k = await menuAt(b, _below(b), [for (final k in Exam.kinds) MenuOpt(k, k, selected: k == e.kind)]);
+                            final k = await menuAt(b, _below(b), [for (final k in Exam.kinds) MenuOpt(k, Exam.label(k), selected: k == e.kind)]);
                             if (k != null) {
                               e.kind = k;
                               _save();
@@ -3169,7 +3169,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                               case 'plan':
                                 _plan(e);
                               case 'test':
-                                _ai(tr('Make me a 10-question quiz (with answers at the end) for "${e.title}" (${e.kind}).', 'Hazme un test de 10 preguntas (con soluciones al final) para «${e.title}» (${e.kind}).'));
+                                _ai(tr('Make me a 10-question quiz (with answers at the end) for "${e.title}" (${Exam.label(e.kind)}).', 'Hazme un test de 10 preguntas (con soluciones al final) para «${e.title}» (${Exam.label(e.kind)}).'));
                               case 'delete':
                                 if (await confirmSq(context, tr('Delete "${e.title}"?', '¿Borrar «${e.title}»?'), tr('The assessment and its grade will be deleted.', 'Se borra la prueba y su nota.'))) {
                                   s.exams.remove(e);

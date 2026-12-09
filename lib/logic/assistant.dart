@@ -8,6 +8,7 @@ import '../data/vault.dart';
 import 'net/net.dart';
 import 'chatgpt_auth.dart';
 import 'nlp.dart';
+import '../app/lang.dart';
 
 class AiProvider {
   const AiProvider(this.id, this.name, this.base, this.model, {this.kind = 'openai', this.needsKey = true, this.keyUrl, this.local = false});
@@ -23,8 +24,8 @@ class AiProvider {
   final bool local;
 }
 
-const providers = [
-  AiProvider('chatgpt', 'ChatGPT (tu plan)', 'https://api.openai.com/v1', '', kind: 'chatgpt', needsKey: false, keyUrl: ChatgptAuth.usageUrl),
+final providers = [
+  AiProvider('chatgpt', tr('ChatGPT (your plan)', 'ChatGPT (tu plan)'), 'https://api.openai.com/v1', '', kind: 'chatgpt', needsKey: false, keyUrl: ChatgptAuth.usageUrl),
   AiProvider('anthropic', 'Claude', 'https://api.anthropic.com/v1', 'claude-opus-5-5', kind: 'anthropic', keyUrl: 'https://console.anthropic.com/settings/keys'),
   AiProvider('openai', 'OpenAI (GPT)', 'https://api.openai.com/v1', 'gpt-4o-mini', keyUrl: 'https://platform.openai.com/api-keys'),
   AiProvider('gemini', 'Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-2.0-flash', keyUrl: 'https://aistudio.google.com/apikey'),
@@ -34,7 +35,7 @@ const providers = [
   AiProvider('deepseek', 'DeepSeek', 'https://api.deepseek.com/v1', 'deepseek-chat', keyUrl: 'https://platform.deepseek.com/api_keys'),
   AiProvider('ollama', 'Ollama', 'http://localhost:11434/v1', 'llama3.2', needsKey: false, local: true, keyUrl: 'https://ollama.com/download'),
   AiProvider('lmstudio', 'LM Studio', 'http://localhost:1234/v1', 'local-model', needsKey: false, local: true, keyUrl: 'https://lmstudio.ai'),
-  AiProvider('custom', 'Otro (compatible con OpenAI)', 'http://localhost:8080/v1', 'model', needsKey: false, local: true),
+  AiProvider('custom', tr('Other (OpenAI compatible)', 'Otro (compatible con OpenAI)'), 'http://localhost:8080/v1', 'model', needsKey: false, local: true),
 ];
 
 const knownModels = <String, List<String>>{
@@ -42,7 +43,7 @@ const knownModels = <String, List<String>>{
 };
 
 String modelName(String id) {
-  if (id.isEmpty) return 'Sin elegir';
+  if (id.isEmpty) return tr('Not chosen', 'Sin elegir');
   final m = RegExp(r'^claude-(opus|sonnet|haiku|fable)-(\d+)-(\d+)').firstMatch(id);
   if (m != null) return 'Claude ${m[1]![0].toUpperCase()}${m[1]!.substring(1)} ${m[2]}.${m[3]}';
   return id;
@@ -61,11 +62,11 @@ Iterable<AiProvider> get availableProviders => providers.where((p) => p.kind != 
 
 Future<(List<String>, String?)> _chatgptModels() async {
   final token = await ChatgptAuth.token();
-  if (token == null) return (<String>[], 'Pulsa «Continuar con ChatGPT» para entrar con tu cuenta.');
+  if (token == null) return (<String>[], tr('Press "Continue with ChatGPT" to sign in with your account.', 'Pulsa «Continuar con ChatGPT» para entrar con tu cuenta.'));
   final (code, body) = await getText('https://api.openai.com/v1/models', headers: {'Authorization': 'Bearer $token'});
-  if (code == 0) return (<String>[], 'Sin conexión: $body');
-  if (code == 401 || code == 403) return (<String>[], 'Tu sesión de ChatGPT ha caducado. Vuelve a entrar.');
-  if (code < 200 || code >= 300) return (<String>[], 'Error $code de ChatGPT.');
+  if (code == 0) return (<String>[], tr('No connection: $body', 'Sin conexión: $body'));
+  if (code == 401 || code == 403) return (<String>[], tr('Your ChatGPT session expired. Sign in again.', 'Tu sesión de ChatGPT ha caducado. Vuelve a entrar.'));
+  if (code < 200 || code >= 300) return (<String>[], tr('ChatGPT error $code.', 'Error $code de ChatGPT.'));
   try {
     final j = jsonDecode(body) as Map;
     final list = (j['models'] ?? j['data']) as List? ?? const [];
@@ -84,16 +85,16 @@ Future<(List<String>, String?)> listModels() async {
   if (p.kind == 'chatgpt') return _chatgptModels();
   final key = s.setting<String>('aiKey:${p.id}', '');
   final base = s.setting<String>('aiBase:${p.id}', p.base);
-  if (p.needsKey && key.isEmpty) return (<String>[], 'Pega primero tu clave.');
+  if (p.needsKey && key.isEmpty) return (<String>[], tr('Paste your key first.', 'Pega primero tu clave.'));
   final headers = p.kind == 'anthropic'
       ? {'x-api-key': key, 'anthropic-version': '2026-10-21'}
       : {if (key.isNotEmpty) 'Authorization': 'Bearer $key'};
   final (code, body) = await getText('$base/models${p.kind == 'anthropic' ? '?limit=100' : ''}', headers: headers);
   if (code == 0) {
-    return (<String>[], p.local ? 'No responde ${p.name} en $base. ¿Está abierto?' : 'Sin conexión: $body');
+    return (<String>[], p.local ? tr('${p.name} isn\'t responding at $base. Is it running?', 'No responde ${p.name} en $base. ¿Está abierto?') : tr('No connection: $body', 'Sin conexión: $body'));
   }
-  if (code == 401 || code == 403) return (<String>[], 'La clave no es válida o no tiene permiso.');
-  if (code < 200 || code >= 300) return (<String>[], 'Error $code del proveedor.');
+  if (code == 401 || code == 403) return (<String>[], tr('The key isn\'t valid or doesn\'t have permission.', 'La clave no es válida o no tiene permiso.'));
+  if (code < 200 || code >= 300) return (<String>[], tr('Provider error $code.', 'Error $code del proveedor.'));
   try {
     final j = jsonDecode(body);
     final data = (j is Map ? j['data'] : j) as List? ?? const [];
@@ -142,18 +143,18 @@ class _ToolError implements Exception {
 String? _arg(Map<String, dynamic> a, String key, {bool required = false, int max = 20000}) {
   final v = a[key];
   final t = v == null ? null : (v is String ? v : '$v').trim();
-  if (required && (t == null || t.isEmpty)) throw _ToolError('Falta «$key».');
-  if (t != null && t.length > max) throw _ToolError('«$key» es demasiado largo.');
+  if (required && (t == null || t.isEmpty)) throw _ToolError(tr('"$key" is missing.', 'Falta «$key».'));
+  if (t != null && t.length > max) throw _ToolError(tr('"$key" is too long.', '«$key» es demasiado largo.'));
   return t;
 }
 
 Task _needTask(Map<String, dynamic> a) {
   final t = _find(_arg(a, 'task', required: true)!);
-  if (t == null) throw const _ToolError('No encuentro esa tarea.');
+  if (t == null) throw _ToolError(tr('Can\'t find that task.', 'No encuentro esa tarea.'));
   return t;
 }
 
-const toolDefs = [
+final toolDefs = [
   {
     'name': 'update_task',
     'description': 'Cambia una tarea (por id o título). Solo lo que se pase: title, due (lenguaje natural, "mañana a las 10"; "ninguna" la quita), '
@@ -172,7 +173,7 @@ const toolDefs = [
   },
   {
     'name': 'delete_task',
-    'description': 'Mueve una tarea a la papelera (por id o título). Se puede deshacer.',
+    'description': tr('Moves a task to the trash (by id or title). It can be undone.', 'Mueve una tarea a la papelera (por id o título). Se puede deshacer.'),
     'inputSchema': {
       'type': 'object',
       'properties': {'task': {'type': 'string'}},
@@ -181,7 +182,7 @@ const toolDefs = [
   },
   {
     'name': 'append_note',
-    'description': 'Añade texto al final de una nota de la bóveda por su título.',
+    'description': tr('Appends text to the end of a vault note, by its title.', 'Añade texto al final de una nota de la bóveda por su título.'),
     'inputSchema': {
       'type': 'object',
       'properties': {'title': {'type': 'string'}, 'text': {'type': 'string'}},
@@ -190,7 +191,7 @@ const toolDefs = [
   },
   {
     'name': 'list_tasks',
-    'description': 'Lista tareas de Tiqotiqo. filter: today, tomorrow, week, inbox, all.',
+    'description': tr('Lists Tiqotiqo tasks. filter: today, tomorrow, week, inbox, all.', 'Lista tareas de Tiqotiqo. filter: today, tomorrow, week, inbox, all.'),
     'inputSchema': {
       'type': 'object',
       'properties': {'filter': {'type': 'string', 'enum': ['today', 'tomorrow', 'week', 'inbox', 'all']}},
@@ -198,7 +199,7 @@ const toolDefs = [
   },
   {
     'name': 'add_task',
-    'description': 'Crea una tarea. Admite lenguaje natural: "Llamar a Ana mañana a las 10 #trabajo !alta ~Lista".',
+    'description': tr('Creates a task. Accepts natural language: "Call Ana tomorrow at 10 #work !high ~List".', 'Crea una tarea. Admite lenguaje natural: "Llamar a Ana mañana a las 10 #trabajo !alta ~Lista".'),
     'inputSchema': {
       'type': 'object',
       'properties': {'text': {'type': 'string'}},
@@ -207,7 +208,7 @@ const toolDefs = [
   },
   {
     'name': 'complete_task',
-    'description': 'Marca como hecha una tarea por su id (8 primeros caracteres) o por su título.',
+    'description': tr('Marks a task as done by its id (first 8 characters) or title.', 'Marca como hecha una tarea por su id (8 primeros caracteres) o por su título.'),
     'inputSchema': {
       'type': 'object',
       'properties': {'task': {'type': 'string'}},
@@ -216,12 +217,12 @@ const toolDefs = [
   },
   {
     'name': 'list_notes',
-    'description': 'Lista las notas de la bóveda (título y carpeta).',
+    'description': tr('Lists the vault notes (title and folder).', 'Lista las notas de la bóveda (título y carpeta).'),
     'inputSchema': {'type': 'object', 'properties': {}},
   },
   {
     'name': 'read_note',
-    'description': 'Devuelve el Markdown de una nota por su título.',
+    'description': tr('Returns a note\'s Markdown by its title.', 'Devuelve el Markdown de una nota por su título.'),
     'inputSchema': {
       'type': 'object',
       'properties': {'title': {'type': 'string'}},
@@ -230,7 +231,7 @@ const toolDefs = [
   },
   {
     'name': 'create_note',
-    'description': 'Crea una nota en Markdown en la bóveda.',
+    'description': tr('Creates a Markdown note in the vault.', 'Crea una nota en Markdown en la bóveda.'),
     'inputSchema': {
       'type': 'object',
       'properties': {'title': {'type': 'string'}, 'body': {'type': 'string'}, 'folder': {'type': 'string'}},
@@ -239,17 +240,17 @@ const toolDefs = [
   },
   {
     'name': 'list_habits',
-    'description': 'Lista los hábitos y si están hechos hoy.',
+    'description': tr('Lists the habits and whether they\'re done today.', 'Lista los hábitos y si están hechos hoy.'),
     'inputSchema': {'type': 'object', 'properties': {}},
   },
   {
     'name': 'study_overview',
-    'description': 'Resumen de estudios: asignaturas, temas por estado y próximos exámenes.',
+    'description': tr('Studies summary: subjects, topics by status and upcoming exams.', 'Resumen de estudios: asignaturas, temas por estado y próximos exámenes.'),
     'inputSchema': {'type': 'object', 'properties': {}},
   },
   {
     'name': 'search_tasks',
-    'description': 'Busca tareas por texto. Admite #etiqueta, ~lista y !alta|media|baja dentro de la consulta.',
+    'description': tr('Searches tasks by text. Accepts #tag, ~list and !high|medium|low in the query.', 'Busca tareas por texto. Admite #etiqueta, ~lista y !alta|media|baja dentro de la consulta.'),
     'inputSchema': {
       'type': 'object',
       'properties': {'query': {'type': 'string'}},
@@ -258,12 +259,12 @@ const toolDefs = [
   },
   {
     'name': 'plan_day',
-    'description': 'Coloca las tareas de hoy sin hora en los huecos libres del calendario y devuelve el plan.',
+    'description': tr('Fits today\'s tasks without a time into free calendar slots and returns the plan.', 'Coloca las tareas de hoy sin hora en los huecos libres del calendario y devuelve el plan.'),
     'inputSchema': {'type': 'object', 'properties': {}},
   },
   {
     'name': 'mark_habit',
-    'description': 'Marca un hábito como hecho hoy, por su nombre.',
+    'description': tr('Marks a habit as done today, by its name.', 'Marca un hábito como hecho hoy, por su nombre.'),
     'inputSchema': {
       'type': 'object',
       'properties': {'habit': {'type': 'string'}},
@@ -272,7 +273,7 @@ const toolDefs = [
   },
   {
     'name': 'comment_task',
-    'description': 'Añade un comentario a una tarea (por id o título).',
+    'description': tr('Adds a comment to a task (by id or title).', 'Añade un comentario a una tarea (por id o título).'),
     'inputSchema': {
       'type': 'object',
       'properties': {'task': {'type': 'string'}, 'text': {'type': 'string'}},
@@ -281,22 +282,22 @@ const toolDefs = [
   },
   {
     'name': 'list_filter',
-    'description': 'Lista las tareas de un filtro guardado por su nombre. Sin nombre, devuelve los filtros que hay.',
+    'description': tr('Lists the tasks of a saved filter by its name. Without a name, returns the existing filters.', 'Lista las tareas de un filtro guardado por su nombre. Sin nombre, devuelve los filtros que hay.'),
     'inputSchema': {'type': 'object', 'properties': {'name': {'type': 'string'}}},
   },
   {
     'name': 'week_summary',
-    'description': 'Resumen en Markdown de lo hecho y lo pendiente esta semana.',
+    'description': tr('Markdown summary of what\'s done and pending this week.', 'Resumen en Markdown de lo hecho y lo pendiente esta semana.'),
     'inputSchema': {'type': 'object', 'properties': {}},
   },
   {
     'name': 'overview',
-    'description': 'Qué hay en Tiqotiqo: listas, asignaturas, hábitos, notas y cuántas tareas. Úsalo primero si no sabes por dónde empezar.',
+    'description': tr('What\'s in Tiqotiqo: lists, subjects, habits, notes and how many tasks. Use it first if you don\'t know where to start.', 'Qué hay en Tiqotiqo: listas, asignaturas, hábitos, notas y cuántas tareas. Úsalo primero si no sabes por dónde empezar.'),
     'inputSchema': {'type': 'object', 'properties': {}},
   },
   {
     'name': 'create_list',
-    'description': 'Crea una lista de tareas nueva.',
+    'description': tr('Creates a new task list.', 'Crea una lista de tareas nueva.'),
     'inputSchema': {
       'type': 'object',
       'properties': {'name': {'type': 'string'}},
@@ -305,7 +306,7 @@ const toolDefs = [
   },
   {
     'name': 'add_subtask',
-    'description': 'Añade una subtarea a una tarea (por id o título). text admite lenguaje natural ("repasar tema 2 mañana").',
+    'description': tr('Adds a subtask to a task (by id or title). text accepts natural language ("review topic 2 tomorrow").', 'Añade una subtarea a una tarea (por id o título). text admite lenguaje natural ("repasar tema 2 mañana").'),
     'inputSchema': {
       'type': 'object',
       'properties': {'task': {'type': 'string'}, 'text': {'type': 'string'}},
@@ -314,7 +315,7 @@ const toolDefs = [
   },
   {
     'name': 'list_calendar',
-    'description': 'Eventos y tareas con fecha de un rango. from: fecha (lenguaje natural o AAAA-MM-DD, por defecto hoy); days: 1-31 (por defecto 7).',
+    'description': tr('Events and dated tasks in a range. from: date (natural language or YYYY-MM-DD, default today); days: 1-31 (default 7).', 'Eventos y tareas con fecha de un rango. from: fecha (lenguaje natural o AAAA-MM-DD, por defecto hoy); days: 1-31 (por defecto 7).'),
     'inputSchema': {
       'type': 'object',
       'properties': {'from': {'type': 'string'}, 'days': {'type': 'integer'}},
@@ -322,7 +323,7 @@ const toolDefs = [
   },
   {
     'name': 'add_event',
-    'description': 'Crea un evento en el calendario. start en lenguaje natural ("viernes a las 17:00"); minutes: duración (por defecto 60).',
+    'description': tr('Creates a calendar event. start in natural language ("friday at 5pm"); minutes: duration (default 60).', 'Crea un evento en el calendario. start en lenguaje natural ("viernes a las 17:00"); minutes: duración (por defecto 60).'),
     'inputSchema': {
       'type': 'object',
       'properties': {'title': {'type': 'string'}, 'start': {'type': 'string'}, 'minutes': {'type': 'integer'}},
@@ -331,7 +332,7 @@ const toolDefs = [
   },
   {
     'name': 'search_notes',
-    'description': 'Busca texto en las notas de la bóveda y devuelve títulos con un trozo.',
+    'description': tr('Searches text in vault notes and returns titles with a snippet.', 'Busca texto en las notas de la bóveda y devuelve títulos con un trozo.'),
     'inputSchema': {
       'type': 'object',
       'properties': {'query': {'type': 'string'}},
@@ -340,12 +341,12 @@ const toolDefs = [
   },
   {
     'name': 'list_subjects',
-    'description': 'Asignaturas con sus temas (estado), exámenes y materiales. subject: nombre para ver solo una.',
+    'description': tr('Subjects with their topics (status), exams and materials. subject: name to see just one.', 'Asignaturas con sus temas (estado), exámenes y materiales. subject: nombre para ver solo una.'),
     'inputSchema': {'type': 'object', 'properties': {'subject': {'type': 'string'}}},
   },
   {
     'name': 'add_topic',
-    'description': 'Añade uno o varios temas a una asignatura. names: temas separados por saltos de línea o punto y coma.',
+    'description': tr('Adds one or more topics to a subject. names: topics separated by line breaks or semicolons.', 'Añade uno o varios temas a una asignatura. names: temas separados por saltos de línea o punto y coma.'),
     'inputSchema': {
       'type': 'object',
       'properties': {'subject': {'type': 'string'}, 'names': {'type': 'string'}},
@@ -354,7 +355,7 @@ const toolDefs = [
   },
   {
     'name': 'set_topic_status',
-    'description': 'Cambia el estado de un tema: sin ver, visto, repasado o dominado.',
+    'description': tr('Changes a topic\'s status: sin ver (not seen), visto (seen), repasado (reviewed) or dominado (mastered).', 'Cambia el estado de un tema: sin ver, visto, repasado o dominado.'),
     'inputSchema': {
       'type': 'object',
       'properties': {
@@ -367,7 +368,7 @@ const toolDefs = [
   },
   {
     'name': 'add_exam',
-    'description': 'Añade un examen a una asignatura. date en lenguaje natural o AAAA-MM-DD; kind: Examen, Parcial, Final, Práctica, Trabajo, Oral.',
+    'description': tr('Adds an exam to a subject. date in natural language or YYYY-MM-DD; kind: Exam, Midterm, Final, Lab, Assignment, Oral.', 'Añade un examen a una asignatura. date en lenguaje natural o AAAA-MM-DD; kind: Examen, Parcial, Final, Práctica, Trabajo, Oral.'),
     'inputSchema': {
       'type': 'object',
       'properties': {'subject': {'type': 'string'}, 'title': {'type': 'string'}, 'date': {'type': 'string'}, 'kind': {'type': 'string'}},
@@ -398,7 +399,7 @@ Subject _needSubject(Map<String, dynamic> a) {
   final q = _arg(a, 'subject', required: true)!.toLowerCase();
   final all = Vault.instance.subjects.values;
   final s = all.where((s) => s.name.toLowerCase() == q).firstOrNull ?? all.where((s) => s.name.toLowerCase().contains(q)).firstOrNull;
-  if (s == null) throw _ToolError('No existe la asignatura «$q». Asignaturas: ${all.map((s) => s.name).join(', ')}');
+  if (s == null) throw _ToolError(tr('The subject "$q" doesn\'t exist. Subjects: ${all.map((s) => s.name).join(', ')}', 'No existe la asignatura «$q». Asignaturas: ${all.map((s) => s.name).join(', ')}'));
   return s;
 }
 
@@ -407,16 +408,16 @@ const _topicStates = ['sin ver', 'visto', 'repasado', 'dominado'];
 String _subjectText(Subject sub) {
   final b = StringBuffer('## ${sub.name}\n');
   if (sub.teacher.isNotEmpty) b.writeln('Profesor: ${sub.teacher}');
-  b.writeln('Temas:');
+  b.writeln(tr('Topics:', 'Temas:'));
   for (final t in sub.topics) {
     b.writeln('- ${t.name}: ${_topicStates[t.status.clamp(0, 3)]}');
   }
-  if (sub.topics.isEmpty) b.writeln('- (sin temas)');
+  if (sub.topics.isEmpty) b.writeln(tr('- (no topics)', '- (sin temas)'));
   final exams = [...sub.exams]..sort((x, y) => x.date.compareTo(y.date));
   if (exams.isNotEmpty) {
-    b.writeln('Exámenes:');
+    b.writeln(tr('Exams:', 'Exámenes:'));
     for (final e in exams) {
-      b.writeln('- ${e.kind} «${e.title}» el ${e.date.toIso8601String().substring(0, 10)}${e.grade == null ? '' : ', nota ${e.grade}'}');
+      b.writeln(tr('- ${e.kind} "${e.title}" on ${e.date.toIso8601String().substring(0, 10)}${e.grade == null ? '' : ', grade ${e.grade}'}', '- ${e.kind} «${e.title}» el ${e.date.toIso8601String().substring(0, 10)}${e.grade == null ? '' : ', nota ${e.grade}'}'));
     }
   }
   final files = sub.items.where((i) => i.kind == 'file').map((i) => i.title).toList();
@@ -432,7 +433,7 @@ String runTool(String name, Map<String, dynamic> a) => runToolChecked(name, a).$
   } on _ToolError catch (e) {
     return (e.msg, true);
   } catch (e) {
-    return ('Error en $name: $e', true);
+    return (tr('Error in $name: $e', 'Error en $name: $e'), true);
   }
 }
 
@@ -450,7 +451,7 @@ String _runTool(String name, Map<String, dynamic> a) {
         _ => SmartList.today,
       };
       final list = s.tasksFor(Sel.smart(sm)).where((t) => t.isOpen).toList();
-      return list.isEmpty ? 'No hay tareas ($f).' : list.take(80).map(_fmt).join('\n');
+      return list.isEmpty ? tr('No tasks ($f).', 'No hay tareas ($f).') : list.take(80).map(_fmt).join('\n');
     case 'add_task':
       final p = parseQuick(_arg(a, 'text', required: true, max: 2000)!, DateTime.now(), listNames: [for (final l in s.activeLists) l.name]);
       final t = s.addParsed(p);
@@ -465,12 +466,12 @@ String _runTool(String name, Map<String, dynamic> a) {
       final due = _arg(a, 'due', max: 200);
       final prio = _arg(a, 'priority')?.toLowerCase();
       final listName = _arg(a, 'list', max: 200);
-      if (title.isEmpty && due == null && prio == null && listName == null) throw const _ToolError('No has dicho qué cambiar.');
+      if (title.isEmpty && due == null && prio == null && listName == null) throw _ToolError(tr('You didn\'t say what to change.', 'No has dicho qué cambiar.'));
       ParsedTask? when;
       final clearDue = due != null && const {'', 'ninguna', 'sin fecha', 'none', 'null'}.contains(due.toLowerCase());
       if (due != null && !clearDue) {
         when = parseQuick(due, DateTime.now());
-        if (when.due == null) throw _ToolError('No entiendo la fecha «$due».');
+        if (when.due == null) throw _ToolError(tr('I don\'t understand the date "$due".', 'No entiendo la fecha «$due».'));
       }
       final Priority? p = prio == null
           ? null
@@ -479,14 +480,14 @@ String _runTool(String name, Map<String, dynamic> a) {
               'media' || 'medium' || '2' => Priority.medium,
               'baja' || 'low' || '1' => Priority.low,
               'ninguna' || 'none' || 'sin' || '' || '0' => Priority.none,
-              _ => throw _ToolError('Prioridad «$prio» no válida: alta, media, baja o ninguna.'),
+              _ => throw _ToolError(tr('Invalid priority "$prio": high, medium, low or none.', 'Prioridad «$prio» no válida: alta, media, baja o ninguna.')),
             };
       String? listId;
       final toInbox = listName != null && const {'', 'bandeja', 'bandeja de entrada', 'inbox'}.contains(listName.toLowerCase());
       if (listName != null && !toInbox) {
         listId = s.activeLists.where((l) => l.name.toLowerCase() == listName.toLowerCase()).firstOrNull?.id ??
             s.activeLists.where((l) => l.name.toLowerCase().contains(listName.toLowerCase())).firstOrNull?.id;
-        if (listId == null) throw _ToolError('No existe la lista «$listName».');
+        if (listId == null) throw _ToolError(tr('The list "$listName" doesn\'t exist.', 'No existe la lista «$listName».'));
       }
       s.update(t, (t) {
         if (title.isNotEmpty) t.title = title;
@@ -510,38 +511,38 @@ String _runTool(String name, Map<String, dynamic> a) {
     case 'delete_task':
       final t = _needTask(a);
       s.trash([t]);
-      return 'A la papelera: ${t.title}';
+      return tr('Moved to trash: ${t.title}', 'A la papelera: ${t.title}');
     case 'append_note':
       final text = _arg(a, 'text', required: true)!;
       final n = v.byTitle(_arg(a, 'title', required: true)!);
-      if (n == null) throw const _ToolError('No existe esa nota.');
+      if (n == null) throw _ToolError(tr('That note doesn\'t exist.', 'No existe esa nota.'));
       v.updateNote(n, (n) => n.body = n.body.trimRight().isEmpty ? text : '${n.body.trimRight()}\n\n$text');
-      return 'Añadido a ${n.title}';
+      return tr('Added to ${n.title}', 'Añadido a ${n.title}');
     case 'list_notes':
       return v.notes.values.map((n) => '${n.title}${n.folder.isEmpty ? '' : ' (${n.folder})'}').join('\n');
     case 'read_note':
       final n = v.byTitle(_arg(a, 'title', required: true)!);
-      if (n == null) throw const _ToolError('No existe esa nota.');
+      if (n == null) throw _ToolError(tr('That note doesn\'t exist.', 'No existe esa nota.'));
       return n.body;
     case 'create_note':
       final n = v.newNote(title: _arg(a, 'title', required: true, max: 300)!, body: _arg(a, 'body') ?? '', folder: _arg(a, 'folder', max: 300) ?? '');
-      return 'Nota creada: ${n.title}';
+      return tr('Note created: ${n.title}', 'Nota creada: ${n.title}');
     case 'list_habits':
       final now = DateTime.now();
       return s.habits.values.where((h) => !h.archived).map((h) => '${h.name}: ${h.doneOn(now) ? 'hecho hoy' : 'pendiente'}').join('\n');
     case 'search_tasks':
       final r = s.search(_arg(a, 'query', required: true, max: 500)!, includeDone: false);
-      return r.isEmpty ? 'Nada encontrado.' : r.take(60).map(_fmt).join('\n');
+      return r.isEmpty ? tr('Nothing found.', 'Nada encontrado.') : r.take(60).map(_fmt).join('\n');
     case 'plan_day':
       final today = DateTime.now();
       final n = s.autoSchedule(today);
       final timed = s.tasksFor(const Sel.smart(SmartList.today)).where((t) => t.isOpen && t.hasTime).toList()..sort((x, y) => x.due!.compareTo(y.due!));
-      return 'Colocadas: $n.\n${timed.map(_fmt).join('\n')}';
+      return tr('Placed: $n.\n${timed.map(_fmt).join('\n')}', 'Colocadas: $n.\n${timed.map(_fmt).join('\n')}');
     case 'mark_habit':
       final q = _arg(a, 'habit', required: true)!.toLowerCase();
       final h = s.habits.values.where((h) => !h.archived && h.name.toLowerCase() == q).firstOrNull ??
           s.habits.values.where((h) => !h.archived && h.name.toLowerCase().contains(q)).firstOrNull;
-      if (h == null) throw const _ToolError('No encuentro ese hábito.');
+      if (h == null) throw _ToolError(tr('Can\'t find that habit.', 'No encuentro ese hábito.'));
       s.habitTap(h, DateTime.now(), set: h.goal);
       return 'Hecho: ${h.name}';
     case 'comment_task':
@@ -551,11 +552,11 @@ String _runTool(String name, Map<String, dynamic> a) {
       return 'Comentado: ${t.title}';
     case 'list_filter':
       final name = (_arg(a, 'name') ?? '').toLowerCase();
-      if (name.isEmpty) return s.filterList.isEmpty ? 'No hay filtros guardados.' : s.filterList.map((f) => f.name).join('\n');
+      if (name.isEmpty) return s.filterList.isEmpty ? tr('No saved filters.', 'No hay filtros guardados.') : s.filterList.map((f) => f.name).join('\n');
       final f = s.filterList.where((f) => f.name.toLowerCase().contains(name)).firstOrNull;
-      if (f == null) return 'No existe ese filtro.';
+      if (f == null) return tr('That filter doesn\'t exist.', 'No existe ese filtro.');
       final list = s.tasksFor(Sel.filter(f.id));
-      return list.isEmpty ? 'El filtro está vacío.' : list.take(80).map(_fmt).join('\n');
+      return list.isEmpty ? tr('The filter is empty.', 'El filtro está vacío.') : list.take(80).map(_fmt).join('\n');
     case 'week_summary':
       final today = dateOnly(DateTime.now());
       final from = addDays(today, -((today.weekday - s.weekStart) % 7));
@@ -570,14 +571,14 @@ String _runTool(String name, Map<String, dynamic> a) {
           'Cuentas atrás: ${s.countdowns.values.map((c) => c.title).join(', ').ifEmpty('ninguna')}';
     case 'create_list':
       final name = _arg(a, 'name', required: true, max: 120)!;
-      if (s.activeLists.any((l) => l.name.toLowerCase() == name.toLowerCase())) return 'Ya existe la lista «$name».';
+      if (s.activeLists.any((l) => l.name.toLowerCase() == name.toLowerCase())) return tr('The list "$name" already exists.', 'Ya existe la lista «$name».');
       s.addList(name);
-      return 'Lista creada: $name';
+      return tr('List created: $name', 'Lista creada: $name');
     case 'add_subtask':
       final parent = _needTask(a);
       final p = parseQuick(_arg(a, 'text', required: true, max: 2000)!, DateTime.now(), listNames: [for (final l in s.activeLists) l.name]);
       final t = s.addParsed(p, parentId: parent.id);
-      return 'Subtarea de «${parent.title}»: ${_fmt(t)}';
+      return tr('Subtask of "${parent.title}": ${_fmt(t)}', 'Subtarea de «${parent.title}»: ${_fmt(t)}');
     case 'list_calendar':
       final from = dateOnly(_when(_arg(a, 'from')) ?? DateTime.now());
       final days = ((a['days'] is num) ? (a['days'] as num).toInt() : 7).clamp(1, 31);
@@ -585,7 +586,7 @@ String _runTool(String name, Map<String, dynamic> a) {
       for (var i = 0; i < days; i++) {
         final d = addDays(from, i);
         final items = <String>[
-          for (final e in s.eventsOn(d)) '  - ${e.allDay ? 'todo el día' : '${e.start.toIso8601String().substring(11, 16)}-${e.end.toIso8601String().substring(11, 16)}'} ${e.title} (evento)',
+          for (final e in s.eventsOn(d)) tr('  - ${e.allDay ? 'all day' : '${e.start.toIso8601String().substring(11, 16)}-${e.end.toIso8601String().substring(11, 16)}'} ${e.title} (event)', '  - ${e.allDay ? 'todo el día' : '${e.start.toIso8601String().substring(11, 16)}-${e.end.toIso8601String().substring(11, 16)}'} ${e.title} (evento)'),
           for (final t in s.tasks.values.where((t) => t.isOpen && !t.isNote && !t.inTrash && t.due != null && dateOnly(t.due!) == d)) '  - ${t.hasTime ? t.due!.toIso8601String().substring(11, 16) : 'sin hora'} ${_fmt(t)}',
         ];
         if (items.isEmpty) continue;
@@ -593,14 +594,14 @@ String _runTool(String name, Map<String, dynamic> a) {
           ..writeln(d.toIso8601String().substring(0, 10))
           ..writeln(items.join('\n'));
       }
-      return b.isEmpty ? 'Nada en esos días.' : b.toString();
+      return b.isEmpty ? tr('Nothing on those days.', 'Nada en esos días.') : b.toString();
     case 'add_event':
       final title = _arg(a, 'title', required: true, max: 300)!;
       final start = _when(_arg(a, 'start', required: true));
-      if (start == null) throw const _ToolError('No entiendo cuándo empieza.');
+      if (start == null) throw _ToolError(tr('I don\'t understand when it starts.', 'No entiendo cuándo empieza.'));
       final mins = ((a['minutes'] is num) ? (a['minutes'] as num).toInt() : 60).clamp(5, 24 * 60);
       final e = s.saveEvent(CalEvent(id: newId(), title: title, start: start, end: start.add(Duration(minutes: mins))));
-      return 'Evento creado: ${e.title} el ${e.start.toIso8601String().substring(0, 16).replaceFirst('T', ' ')}';
+      return tr('Event created: ${e.title} on ${e.start.toIso8601String().substring(0, 16).replaceFirst('T', ' ')}', 'Evento creado: ${e.title} el ${e.start.toIso8601String().substring(0, 16).replaceFirst('T', ' ')}');
     case 'search_notes':
       final q = _arg(a, 'query', required: true, max: 300)!.toLowerCase();
       final hits = <String>[];
@@ -612,11 +613,11 @@ String _runTool(String name, Map<String, dynamic> a) {
         hits.add('${n.title}: …${n.body.substring(from, to).replaceAll('\n', ' ')}…');
         if (hits.length >= 20) break;
       }
-      return hits.isEmpty ? 'Nada en las notas.' : hits.join('\n');
+      return hits.isEmpty ? tr('Nothing in the notes.', 'Nada en las notas.') : hits.join('\n');
     case 'list_subjects':
       final q = _arg(a, 'subject');
       if (q != null && q.isNotEmpty) return _subjectText(_needSubject(a));
-      return v.subjects.isEmpty ? 'Sin asignaturas.' : v.subjects.values.map(_subjectText).join('\n');
+      return v.subjects.isEmpty ? tr('No subjects.', 'Sin asignaturas.') : v.subjects.values.map(_subjectText).join('\n');
     case 'add_topic':
       final sub = _needSubject(a);
       final names = _arg(a, 'names', required: true)!.split(RegExp(r'[\n;]')).map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
@@ -624,14 +625,14 @@ String _runTool(String name, Map<String, dynamic> a) {
         if (!sub.topics.any((t) => t.name.toLowerCase() == n.toLowerCase())) sub.topics.add(Topic(id: v.newId(), name: n));
       }
       v.saveSubject(sub);
-      return 'Temas en ${sub.name}: ${names.join(', ')}';
+      return tr('Topics in ${sub.name}: ${names.join(', ')}', 'Temas en ${sub.name}: ${names.join(', ')}');
     case 'set_topic_status':
       final sub = _needSubject(a);
       final tq = _arg(a, 'topic', required: true)!.toLowerCase();
       final topic = sub.topics.where((t) => t.name.toLowerCase() == tq).firstOrNull ?? sub.topics.where((t) => t.name.toLowerCase().contains(tq)).firstOrNull;
-      if (topic == null) throw _ToolError('No existe el tema «$tq» en ${sub.name}.');
+      if (topic == null) throw _ToolError(tr('The topic "$tq" doesn\'t exist in ${sub.name}.', 'No existe el tema «$tq» en ${sub.name}.'));
       final st = _topicStates.indexOf(_arg(a, 'status', required: true)!.toLowerCase());
-      if (st < 0) throw const _ToolError('Estado no válido: sin ver, visto, repasado o dominado.');
+      if (st < 0) throw _ToolError(tr('Invalid status: sin ver, visto, repasado or dominado.', 'Estado no válido: sin ver, visto, repasado o dominado.'));
       topic.status = st;
       topic.last = DateTime.now();
       v.saveSubject(sub);
@@ -639,22 +640,22 @@ String _runTool(String name, Map<String, dynamic> a) {
     case 'add_exam':
       final sub = _needSubject(a);
       final date = _when(_arg(a, 'date', required: true));
-      if (date == null) throw const _ToolError('No entiendo la fecha.');
+      if (date == null) throw _ToolError(tr('I don\'t understand the date.', 'No entiendo la fecha.'));
       final kind = _arg(a, 'kind', max: 40) ?? 'Examen';
       final title = _arg(a, 'title', max: 200) ?? kind;
       sub.exams.add(Exam(id: v.newId(), title: title.isEmpty ? kind : title, date: dateOnly(date), kind: kind.isEmpty ? 'Examen' : kind));
       v.saveSubject(sub);
-      return '$kind de ${sub.name} el ${date.toIso8601String().substring(0, 10)}';
+      return tr('${sub.name} $kind on ${date.toIso8601String().substring(0, 10)}', '$kind de ${sub.name} el ${date.toIso8601String().substring(0, 10)}');
     case 'make_study_plan':
       final sub = _needSubject(a);
       final today = dateOnly(DateTime.now());
       final end = dateOnly(_when(_arg(a, 'until')) ?? sub.nextExam?.date ?? addDays(today, 14));
       final pending = sub.topics.where((t) => t.status < 2).toList();
-      if (pending.isEmpty) return 'Todos los temas de ${sub.name} están repasados o dominados.';
+      if (pending.isEmpty) return tr('All topics in ${sub.name} are reviewed or mastered.', 'Todos los temas de ${sub.name} están repasados o dominados.');
       final studyDays = end.difference(today).inDays - 1;
-      if (studyDays < 1) throw const _ToolError('No hay días entre mañana y la fecha final.');
+      if (studyDays < 1) throw _ToolError(tr('There are no days between tomorrow and the end date.', 'No hay días entre mañana y la fecha final.'));
       final perDay = (a['per_day'] is num) ? (a['per_day'] as num).toInt().clamp(1, 10) : (pending.length / studyDays).ceil().clamp(1, 10);
-      final list = s.activeLists.where((l) => l.name.toLowerCase() == 'estudio').firstOrNull ?? s.addList('Estudio');
+      final list = s.activeLists.where((l) => const {'estudio', 'study'}.contains(l.name.toLowerCase())).firstOrNull ?? s.addList(tr('Study', 'Estudio'));
       final lines = <String>[];
       var d = addDays(today, 1);
       for (var i = 0; i < pending.length; i += perDay) {
@@ -673,7 +674,7 @@ String _runTool(String name, Map<String, dynamic> a) {
       }
       final review = addDays(end, -1);
       if (review.isAfter(today)) {
-        final r = s.addParsed(parseQuick('${sub.name}: repaso general', DateTime.now()), day: review);
+        final r = s.addParsed(parseQuick(tr('${sub.name}: general review', '${sub.name}: repaso general'), DateTime.now()), day: review);
         s.update(r, (x) {
           x.listId = list.id;
           x.due = review;
@@ -682,7 +683,7 @@ String _runTool(String name, Map<String, dynamic> a) {
         });
         lines.add('${review.toIso8601String().substring(0, 10)}: ${r.title}');
       }
-      return 'Plan de ${sub.name} hasta ${end.toIso8601String().substring(0, 10)} (lista Estudio):\n${lines.join('\n')}';
+      return tr('${sub.name} plan until ${end.toIso8601String().substring(0, 10)} (Study list):\n${lines.join('\n')}', 'Plan de ${sub.name} hasta ${end.toIso8601String().substring(0, 10)} (lista Estudio):\n${lines.join('\n')}');
     case 'study_overview':
       final b = StringBuffer();
       for (final sub in v.subjects.values) {
@@ -693,17 +694,17 @@ String _runTool(String name, Map<String, dynamic> a) {
         b.writeln('${sub.name}: ${sub.topics.length} temas (sin ver ${c[0]}, visto ${c[1]}, repasado ${c[2]}, dominado ${c[3]})'
             '${sub.nextExam == null ? '' : ', examen ${sub.nextExam!.title} el ${sub.nextExam!.date.toIso8601String().substring(0, 10)}'}');
         for (final t in sub.topics.where((t) => t.status < 2)) {
-          b.writeln('  - pendiente: ${t.name}');
+          b.writeln(tr('  - pending: ${t.name}', '  - pendiente: ${t.name}'));
         }
       }
-      return b.isEmpty ? 'Sin asignaturas.' : b.toString();
+      return b.isEmpty ? tr('No subjects.', 'Sin asignaturas.') : b.toString();
   }
-  throw _ToolError('Herramienta desconocida: $name');
+  throw _ToolError(tr('Unknown tool: $name', 'Herramienta desconocida: $name'));
 }
 
 String _system() {
   final now = DateTime.now();
-  return 'Eres el asistente de Tiqotiqo, una app de productividad y estudio. Responde en castellano, corto y claro. '
+  return 'Eres el asistente de Tiqotiqo, una app de productividad y estudio. Responde en ${Lang.es ? 'castellano' : 'inglés (English), aunque estas instrucciones estén en castellano'}, corto y claro. '
       'Hoy es ${now.toIso8601String().substring(0, 16)} (${const ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][now.weekday - 1]}).\n'
       'Cómo es Tiqotiqo: tareas (con fecha, hora, prioridad, etiquetas #, lista y subtareas), listas, calendario con eventos, '
       'hábitos, notas en Markdown con [[enlaces]] en una bóveda, asignaturas con temas (sin ver, visto, repasado, dominado), '
@@ -751,7 +752,7 @@ List<Map<String, String>> _cleanHistory(List<ChatMsg> history) {
 }
 
 String _httpError(int code, String body, AiProvider p) {
-  if (code == 0) return body == 'Cancelado' ? body : 'Error de conexión: ${p.local ? 'no responde ${p.name}. ¿Está abierto?' : body}';
+  if (code == 0) return body == 'Cancelado' ? body : tr('Connection error: ${p.local ? '${p.name} isn\'t responding. Is it running?' : body}', 'Error de conexión: ${p.local ? 'no responde ${p.name}. ¿Está abierto?' : body}');
   var msg = '';
   try {
     final j = jsonDecode(body);
@@ -759,15 +760,15 @@ String _httpError(int code, String body, AiProvider p) {
     msg = '${e is Map ? e['message'] ?? '' : e ?? ''}';
   } catch (_) {}
   final why = switch (code) {
-    401 || 403 => 'la clave no es válida o no tiene permiso.',
-    404 => 'no existe ese modelo o esa dirección.',
-    413 => 'la conversación es demasiado larga. Vacía el chat.',
-    429 => 'demasiadas peticiones o sin saldo. Espera un poco.',
-    500 || 502 || 503 || 529 => '${p.name} está saturado. Prueba en un momento.',
+    401 || 403 => tr('the key isn\'t valid or doesn\'t have permission.', 'la clave no es válida o no tiene permiso.'),
+    404 => tr('that model or address doesn\'t exist.', 'no existe ese modelo o esa dirección.'),
+    413 => tr('the conversation is too long. Clear the chat.', 'la conversación es demasiado larga. Vacía el chat.'),
+    429 => tr('too many requests or no credit left. Wait a bit.', 'demasiadas peticiones o sin saldo. Espera un poco.'),
+    500 || 502 || 503 || 529 => tr('${p.name} is overloaded. Try again in a moment.', '${p.name} está saturado. Prueba en un momento.'),
     _ => '',
   };
   var detail = msg.isEmpty ? (body.length > 160 ? '${body.substring(0, 160)}…' : body) : msg;
-  if (detail.trim().isEmpty) detail = 'el servicio rechazó la petición sin explicar por qué.';
+  if (detail.trim().isEmpty) detail = tr('the service rejected the request without saying why.', 'el servicio rechazó la petición sin explicar por qué.');
   return 'Error $code: ${why.isEmpty ? detail : '$why${msg.isEmpty ? '' : ' ($msg)'}'}';
 }
 
@@ -826,8 +827,8 @@ Future<(String, List<String>)> askAssistant(List<ChatMsg> history, {void Functio
           done.add(humanAction(out));
         }
       } catch (_) {
-        results.add('[$name]\nNo se pudo leer esta acción: escribe JSON válido dentro de <tiqo>.');
-        errors.add('No entendí una acción del asistente.');
+        results.add(tr('[$name]\nCouldn\'t read this action: write valid JSON inside <tiqo>.', '[$name]\nNo se pudo leer esta acción: escribe JSON válido dentro de <tiqo>.'));
+        errors.add(tr('I didn\'t understand one of the assistant\'s actions.', 'No entendí una acción del asistente.'));
         again = true;
       }
     }
@@ -848,7 +849,7 @@ Future<(String, bool)> _askOnce(List<Map<String, String>> msgs, {void Function(S
   final key = s.setting<String>('aiKey:${p.id}', '');
   final model = s.setting<String>('aiModel:${p.id}', p.model);
   final base = s.setting<String>('aiBase:${p.id}', p.base);
-  if (p.needsKey && key.isEmpty) return ('Añade tu clave de ${p.name} en la configuración (arriba a la derecha).', true);
+  if (p.needsKey && key.isEmpty) return (tr('Add your ${p.name} key in the setup (top right).', 'Añade tu clave de ${p.name} en la configuración (arriba a la derecha).'), true);
   if (p.kind == 'chatgpt') return _askChatgpt(model, msgs, onDelta: onDelta, cancel: cancel);
   final anthropic = p.kind == 'anthropic';
   final stream = onDelta != null;
@@ -907,8 +908,8 @@ Future<(String, bool)> _askOnce(List<Map<String, String>> msgs, {void Function(S
     text = b.toString();
     if (cancel?.cancelled == true) return (text, false);
     if (code < 200 || code >= 300) return (_httpError(code, err, p), true);
-    if (streamErr != null && text.isEmpty) return ('Error del proveedor: $streamErr', true);
-    if (stop == 'refusal' && text.trim().isEmpty) return ('El modelo ha rechazado esta petición.', true);
+    if (streamErr != null && text.isEmpty) return (tr('Provider error: $streamErr', 'Error del proveedor: $streamErr'), true);
+    if (stop == 'refusal' && text.trim().isEmpty) return (tr('The model rejected this request.', 'El modelo ha rechazado esta petición.'), true);
   } else {
     final (code, res) = await postJson(url, headers, body, cancel: cancel);
     if (cancel?.cancelled == true) return ('', false);
@@ -916,13 +917,13 @@ Future<(String, bool)> _askOnce(List<Map<String, String>> msgs, {void Function(S
     try {
       final j = jsonDecode(res);
       if (anthropic) {
-        if (j['stop_reason'] == 'refusal') return ('El modelo ha rechazado esta petición.', true);
+        if (j['stop_reason'] == 'refusal') return (tr('The model rejected this request.', 'El modelo ha rechazado esta petición.'), true);
         text = [for (final b in (j['content'] as List)) if (b['type'] == 'text') b['text']].join('\n');
       } else {
         text = j['choices'][0]['message']['content'] ?? '';
       }
     } catch (e) {
-      return ('Respuesta rara del proveedor: $e', true);
+      return (tr('Unexpected response from the provider: $e', 'Respuesta rara del proveedor: $e'), true);
     }
   }
   return (text, false);
@@ -930,11 +931,11 @@ Future<(String, bool)> _askOnce(List<Map<String, String>> msgs, {void Function(S
 
 Future<(String, bool)> _askChatgpt(String model, List<Map<String, String>> msgs, {void Function(String text)? onDelta, NetCancel? cancel}) async {
   final token = await ChatgptAuth.token();
-  if (token == null) return ('Error: entra con tu cuenta de ChatGPT en la configuración (arriba a la derecha).', true);
+  if (token == null) return (tr('Error: sign in with your ChatGPT account in the setup (top right).', 'Error: entra con tu cuenta de ChatGPT en la configuración (arriba a la derecha).'), true);
   var slug = model;
   if (slug.isEmpty) {
     final (list, err) = await _chatgptModels();
-    if (list.isEmpty) return ('Error: ${err ?? 'ChatGPT no ofrece modelos para tu plan.'}', true);
+    if (list.isEmpty) return ('Error: ${err ?? tr('ChatGPT doesn\'t offer models for your plan.', 'ChatGPT no ofrece modelos para tu plan.')}', true);
     slug = list.first;
     AppState.instance.setSetting('aiModel:chatgpt', slug);
   }
@@ -970,19 +971,19 @@ Future<(String, bool)> _askChatgpt(String model, List<Map<String, String>> msgs,
           final e = j['response']?['error'] ?? j['error'];
           final c = '${e is Map ? e['code'] ?? '' : ''}';
           failure = c.contains('usage_limit')
-              ? 'Has llegado al límite de uso de tu plan de ChatGPT. Mira cuánto te queda en chatgpt.com/settings/usage.'
+              ? tr('You\'ve reached your ChatGPT plan\'s usage limit. See what\'s left at chatgpt.com/settings/usage.', 'Has llegado al límite de uso de tu plan de ChatGPT. Mira cuánto te queda en chatgpt.com/settings/usage.')
               : c.contains('usage_unavailable')
-                  ? 'Tu plan de ChatGPT no permite usarlo en otras apps.'
-                  : '${e is Map ? e['message'] ?? c : e ?? 'la respuesta se cortó'}';
+                  ? tr('Your ChatGPT plan doesn\'t allow use in other apps.', 'Tu plan de ChatGPT no permite usarlo en otras apps.')
+                  : '${e is Map ? e['message'] ?? c : e ?? tr('the answer was cut off', 'la respuesta se cortó')}';
       }
     } catch (_) {}
   }, cancel: cancel);
   final text = b.toString();
   if (cancel?.cancelled == true) return (text, false);
-  if (code == 401 || code == 403) return ('Error: tu sesión de ChatGPT ha caducado. Vuelve a entrar en la configuración.', true);
+  if (code == 401 || code == 403) return (tr('Error: your ChatGPT session expired. Sign in again in the setup.', 'Error: tu sesión de ChatGPT ha caducado. Vuelve a entrar en la configuración.'), true);
   if (code < 200 || code >= 300) return (_httpError(code, err, providerById('chatgpt')), true);
   if (failure != null && text.trim().isEmpty) return ('Error: $failure', true);
-  if (!completed && text.trim().isEmpty) return ('Error: ChatGPT no respondió. Prueba otra vez.', true);
+  if (!completed && text.trim().isEmpty) return (tr('Error: ChatGPT didn\'t respond. Try again.', 'Error: ChatGPT no respondió. Prueba otra vez.'), true);
   return (text, false);
 }
 

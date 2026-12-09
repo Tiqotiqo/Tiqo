@@ -8,6 +8,7 @@ import 'sync_clock.dart';
 import 'package:uuid/uuid.dart';
 
 import 'models.dart' show calDays;
+import '../app/lang.dart';
 
 const _uuid = Uuid();
 
@@ -102,6 +103,8 @@ class Exam {
   String note;
 
   static const kinds = ['Examen', 'Parcial', 'Final', 'Práctica', 'Trabajo', 'Oral', 'Test'];
+
+  static String label(String k) => Lang.es ? k : const {'Examen': 'Exam', 'Parcial': 'Midterm', 'Práctica': 'Lab', 'Trabajo': 'Assignment'}[k] ?? k;
 
   Map<String, dynamic> toJson() => {
         'id': id,
