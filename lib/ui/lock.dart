@@ -7,6 +7,7 @@ import '../app/icons.dart';
 import '../app/tokens.dart';
 import '../data/app_state.dart';
 import 'kit.dart' show Hover;
+import '../app/lang.dart';
 
 String pinHash(String pin, String salt) {
   int fnv(String text, int seed) {
@@ -157,7 +158,7 @@ class _LockGateState extends State<LockGate> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Ic.lock, size: 24, color: C.faint),
             const SizedBox(height: Sp.lg),
-            Text(_wrong ? 'PIN incorrecto. Prueba otra vez' : 'Introduce tu PIN',
+            Text(_wrong ? tr('Wrong PIN. Try again', 'PIN incorrecto. Prueba otra vez') : tr('Enter your PIN', 'Introduce tu PIN'),
                 style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w400, color: _wrong ? C.red : C.text)),
             const SizedBox(height: Sp.xl - 4),
             Row(mainAxisSize: MainAxisSize.min, children: [

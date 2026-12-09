@@ -1,4 +1,5 @@
 import '../data/models.dart';
+import '../app/lang.dart';
 
 DateTime _addMonths(DateTime d, int months) {
   final total = d.month - 1 + months;
@@ -111,35 +112,39 @@ DateTime? advance(Task task, DateTime completedAt, {int done = 0}) {
   return next;
 }
 
-const _weekdayNames = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
-const weekdayLong = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
-const _pos = {1: 'primer', 2: 'segundo', 3: 'tercer', 4: 'cuarto', -1: 'último'};
+List<String> get _weekdayNames => Lang.es ? const ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'] : const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+List<String> get weekdayLong => Lang.es
+    ? const ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
+    : const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+Map<int, String> get _pos => Lang.es
+    ? const {1: 'primer', 2: 'segundo', 3: 'tercer', 4: 'cuarto', -1: 'último'}
+    : const {1: 'first', 2: 'second', 3: 'third', 4: 'fourth', -1: 'last'};
 
 String describeRecurrence(Recurrence r) {
   final n = r.interval;
   String base;
   switch (r.freq) {
     case RepeatFreq.daily:
-      base = n == 1 ? 'Cada día' : 'Cada $n días';
+      base = n == 1 ? tr('Every day', 'Cada día') : tr('Every $n days', 'Cada $n días');
     case RepeatFreq.weekdays:
-      base = 'Días laborables';
+      base = tr('Weekdays', 'Días laborables');
     case RepeatFreq.weekly:
       final w = r.weekdays.isEmpty ? '' : ' (${([...r.weekdays]..sort()).map((d) => _weekdayNames[d - 1]).join(', ')})';
-      base = (n == 1 ? 'Cada semana' : 'Cada $n semanas') + w;
+      base = (n == 1 ? tr('Every week', 'Cada semana') : tr('Every $n weeks', 'Cada $n semanas')) + w;
     case RepeatFreq.monthly:
-      base = n == 1 ? 'Cada mes' : 'Cada $n meses';
+      base = n == 1 ? tr('Every month', 'Cada mes') : tr('Every $n months', 'Cada $n meses');
       if (r.setPos != null && r.posWeekday != null) {
-        base += ', el ${_pos[r.setPos]} ${weekdayLong[r.posWeekday! - 1]}';
+        base += tr(', on the ${_pos[r.setPos]} ${weekdayLong[r.posWeekday! - 1]}', ', el ${_pos[r.setPos]} ${weekdayLong[r.posWeekday! - 1]}');
       } else if (r.monthDay == -1) {
-        base += ', el último día';
+        base += tr(', on the last day', ', el último día');
       } else if (r.monthDay != null) {
-        base += ', el día ${r.monthDay}';
+        base += tr(', on day ${r.monthDay}', ', el día ${r.monthDay}');
       }
     case RepeatFreq.yearly:
-      base = n == 1 ? 'Cada año' : 'Cada $n años';
+      base = n == 1 ? tr('Every year', 'Cada año') : tr('Every $n years', 'Cada $n años');
   }
-  if (r.fromCompletion) base += ', desde que se completa';
-  if (r.count != null) base += ', ${r.count} veces';
-  if (r.until != null) base += ', hasta el ${r.until!.day}/${r.until!.month}/${r.until!.year}';
+  if (r.fromCompletion) base += tr(', from completion', ', desde que se completa');
+  if (r.count != null) base += tr(', ${r.count} times', ', ${r.count} veces');
+  if (r.until != null) base += tr(', until ${r.until!.month}/${r.until!.day}/${r.until!.year}', ', hasta el ${r.until!.day}/${r.until!.month}/${r.until!.year}');
   return base;
 }

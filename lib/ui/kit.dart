@@ -21,6 +21,7 @@ import '../app/native/win_native.dart' show hasNativeWindow;
 import 'common.dart';
 import 'glyph.dart';
 import '../app/shell.dart' show DragArea;
+import '../app/lang.dart';
 
 export '../app/tokens.dart';
 
@@ -845,7 +846,7 @@ class _HoldButtonState extends State<HoldButton> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: 'Mantén pulsado',
+      message: tr('Long-press', 'Mantén pulsado'),
       child: GestureDetector(
         onTapDown: (_) => _c.forward(),
         onTapUp: (_) => _c.reverse(),
@@ -1062,9 +1063,9 @@ Future<T?> menuAt<T>(BuildContext context, Offset at, List<MenuOpt<T>> opts, {St
   );
 }
 
-Widget dialogActions(BuildContext ctx, {required String ok, String cancel = 'Cancelar', required VoidCallback onOk, VoidCallback? onCancel}) =>
+Widget dialogActions(BuildContext ctx, {required String ok, String? cancel, required VoidCallback onOk, VoidCallback? onCancel}) =>
     Row(children: [
-      Expanded(child: Btn(cancel, pill: true, onTap: onCancel ?? () => Navigator.pop(ctx))),
+      Expanded(child: Btn((cancel ?? tr('Cancel', 'Cancelar')), pill: true, onTap: onCancel ?? () => Navigator.pop(ctx))),
       const SizedBox(width: Sp.sm + 2),
       Expanded(child: Btn(ok, pill: true, primary: true, onTap: onOk)),
     ]);
@@ -1199,7 +1200,7 @@ Future<T?> pickSq<T>(BuildContext context, String title, List<(T, String)> opts,
       ),
     );
 
-Future<bool> confirmSq(BuildContext context, String title, String body, {String ok = 'Borrar'}) async {
+Future<bool> confirmSq(BuildContext context, String title, String body, {String? ok}) async {
   final r = await showSqDialog<bool>(
     context,
     width: 400,
@@ -1211,14 +1212,14 @@ Future<bool> confirmSq(BuildContext context, String title, String body, {String 
         const SizedBox(height: Sp.sm),
         Text(body, style: const TextStyle(color: C.muted, fontSize: Fs.md, height: 1.45)),
         const SizedBox(height: Sp.xl),
-        dialogActions(ctx, ok: ok, onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
+        dialogActions(ctx, ok: (ok ?? tr('Delete', 'Borrar')), onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
       ]),
     ),
   );
   return r == true;
 }
 
-Future<String?> askText(BuildContext context, String title, {String initial = '', String hint = '', String ok = 'Guardar'}) async {
+Future<String?> askText(BuildContext context, String title, {String initial = '', String hint = '', String? ok}) async {
   final c = TextEditingController(text: initial);
   final r = await showSqDialog<bool>(
     context,
@@ -1231,7 +1232,7 @@ Future<String?> askText(BuildContext context, String title, {String initial = ''
         const SizedBox(height: Sp.lg),
         Field(controller: c, hint: hint, autofocus: true, onSubmit: (_) => Navigator.pop(ctx, true)),
         const SizedBox(height: Sp.xl),
-        dialogActions(ctx, ok: ok, onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
+        dialogActions(ctx, ok: (ok ?? tr('Save', 'Guardar')), onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
       ]),
     ),
   );

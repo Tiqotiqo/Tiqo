@@ -22,6 +22,7 @@ import '../notes/notes_view.dart' show mdStyle;
 import 'ai_cover.dart';
 import '../mascot.dart';
 import '../../logic/chatgpt_auth.dart';
+import '../../app/lang.dart';
 
 class AiView extends StatefulWidget {
   const AiView({super.key, this.onMenu, this.compact = false});
@@ -104,7 +105,7 @@ class _AiViewState extends State<AiView> {
     );
     _cancel = null;
     final cut = cancel.cancelled;
-    final out = [if (reply.isNotEmpty && reply != 'Cancelado') reply, for (final d in done) d.startsWith('✗ ') ? '> $d' : '> ✓ $d', if (cut && reply.isNotEmpty && reply != 'Cancelado') '_(respuesta cortada)_'].join('\n\n');
+    final out = [if (reply.isNotEmpty && reply != 'Cancelado') reply, for (final d in done) d.startsWith('✗ ') ? '> $d' : '> ✓ $d', if (cut && reply.isNotEmpty && reply != 'Cancelado') tr('_(answer cut off)_', '_(respuesta cortada)_')].join('\n\n');
     if (out.isNotEmpty) v.chat.add(ChatMsg('assistant', out));
     v.saveChat();
     _live.value = '';
@@ -136,8 +137,8 @@ class _AiViewState extends State<AiView> {
     final r = await menuAt<String>(context, at, [
       for (final m in models.take(16)) MenuOpt('m:$m', modelName(m), icon: Ic.sparkle, selected: m == cur),
       for (var i = 0; i < list.length; i++) MenuOpt('a:$i', '${list[i].name} · ${providerById(list[i].provider).name}', icon: Ic.lock, selected: list[i].name == active, divider: i == 0),
-      const MenuOpt('cfg', 'Configurar…', icon: Ic.settings, divider: true),
-    ], title: '${p.name} · modelo');
+      MenuOpt('cfg', tr('Set up…', 'Configurar…'), icon: Ic.settings, divider: true),
+    ], title: tr('${p.name} · model', '${p.name} · modelo'));
     if (r == null) return;
     if (r == 'cfg') {
       setState(() => _config = true);
@@ -185,8 +186,8 @@ class _AiViewState extends State<AiView> {
               scrollPadding: const EdgeInsets.only(bottom: 120),
               style: const TextStyle(color: C.text, fontSize: Fs.md, fontWeight: FontWeight.w400, height: 1.45),
               cursorColor: C.text,
-              decoration: const InputDecoration(
-                hintText: 'Pregunta o pide algo…',
+              decoration: InputDecoration(
+                hintText: tr('Ask or request anything…', 'Pregunta o pide algo…'),
                 hintStyle: TextStyle(color: C.faint),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
@@ -213,7 +214,7 @@ class _AiViewState extends State<AiView> {
                         children: [
                           Flexible(
                             child: Text(
-                              aiReady(s) ? '${activeAiAccount(s) ?? p.name} · ${modelName(s.setting<String>('aiModel:${p.id}', p.model))}' : 'Sin conectar · Elige tu IA',
+                              aiReady(s) ? '${activeAiAccount(s) ?? p.name} · ${modelName(s.setting<String>('aiModel:${p.id}', p.model))}' : tr('Not connected · Choose your AI', 'Sin conectar · Elige tu IA'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: Fs.xs, color: h ? C.text2 : C.faint, fontWeight: FontWeight.w400),
@@ -228,7 +229,7 @@ class _AiViewState extends State<AiView> {
                 ),
               ),
               Tooltip(
-                message: _busy ? 'Parar la respuesta' : 'Enviar · Mayús + Intro: salto de línea',
+                message: _busy ? tr('Stop the answer', 'Parar la respuesta') : tr('Send · Shift + Enter: new line', 'Enviar · Mayús + Intro: salto de línea'),
                 child: Hover(
                   onTap: _busy ? _stop : _send,
                   r: 999,
@@ -266,7 +267,7 @@ class _AiViewState extends State<AiView> {
               ),
               const SizedBox(height: Sp.xs + 2),
               Text(
-                '¿En qué te ayudo?',
+                tr('How can I help?', '¿En qué te ayudo?'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: widget.compact ? Fs.xl : Fs.x3 - 4, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.6, shadows: const [Shadow(color: Colors.black, blurRadius: 24), Shadow(color: Colors.black, blurRadius: 8)]),
               ),
@@ -309,8 +310,8 @@ class _AiViewState extends State<AiView> {
                                         else
                                           const BlockLoader(color: C.faint),
                                         const SizedBox(width: Sp.sm + 2),
-                                        const Text(
-                                          'Pensando…',
+                                        Text(
+                                          tr('Thinking…', 'Pensando…'),
                                           style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400),
                                         ),
                                       ],
@@ -379,8 +380,8 @@ class _AiViewState extends State<AiView> {
               children: [
                 const Icon(Ic.chatAi, size: 18, color: C.text2),
                 const SizedBox(width: Sp.sm + 2),
-                const Text(
-                  'Asistente',
+                Text(
+                  tr('Assistant', 'Asistente'),
                   style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, height: 1.2),
                 ),
                 const SizedBox(width: Sp.sm),
@@ -392,10 +393,10 @@ class _AiViewState extends State<AiView> {
                     style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400, height: 1.2),
                   ),
                 ),
-                if (v.chat.isNotEmpty) IconBtn(Ic.trash2, tip: 'Vaciar chat', size: 30, iconSize: 16, onTap: v.clearChat),
+                if (v.chat.isNotEmpty) IconBtn(Ic.trash2, tip: tr('Clear chat', 'Vaciar chat'), size: 30, iconSize: 16, onTap: v.clearChat),
                 IconBtn(
                   Ic.maximize2,
-                  tip: 'Abrir a pantalla grande',
+                  tip: tr('Open full screen', 'Abrir a pantalla grande'),
                   size: 30,
                   iconSize: 16,
                   onTap: () {
@@ -403,7 +404,7 @@ class _AiViewState extends State<AiView> {
                     Nav.instance.go(Dest.ai);
                   },
                 ),
-                IconBtn(_config ? Ic.x : Ic.slidersHorizontal, tip: _config ? 'Volver al chat' : 'Configurar', size: 30, iconSize: 16, onTap: () => setState(() => _config = !_config)),
+                IconBtn(_config ? Ic.x : Ic.slidersHorizontal, tip: _config ? tr('Back to chat', 'Volver al chat') : tr('Set up', 'Configurar'), size: 30, iconSize: 16, onTap: () => setState(() => _config = !_config)),
               ],
             ),
           ),
@@ -450,13 +451,13 @@ class _AiViewState extends State<AiView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               PageHead(
-                title: 'Asistente',
+                title: tr('Assistant', 'Asistente'),
                 sub: null,
                 onMenu: widget.onMenu,
                 actions: [
-                  if (v.chat.isNotEmpty) IconBtn(Ic.trash2, tip: 'Vaciar chat', onTap: v.clearChat),
+                  if (v.chat.isNotEmpty) IconBtn(Ic.trash2, tip: tr('Clear chat', 'Vaciar chat'), onTap: v.clearChat),
                   const SizedBox(width: 4),
-                  Btn('Configurar', icon: Ic.slidersHorizontal, onTap: () => setState(() => _config = !_config)),
+                  Btn(tr('Set up', 'Configurar'), icon: Ic.slidersHorizontal, onTap: () => setState(() => _config = !_config)),
                 ],
               ),
               if (box.maxWidth < 720)
@@ -550,7 +551,7 @@ class _ConfigState extends State<_Config> {
       _testing = false;
       _ok = err == null;
       _models = models;
-      _status = err ?? (models.isEmpty ? 'Conectado' : 'Conectado · ${models.length} modelos');
+      _status = err ?? (models.isEmpty ? tr('Connected', 'Conectado') : tr('Connected · ${models.length} models', 'Conectado · ${models.length} modelos'));
     });
   }
 
@@ -577,22 +578,22 @@ class _ConfigState extends State<_Config> {
         child: ListView(
           padding: EdgeInsets.only(bottom: MediaQuery.sizeOf(context).width < 600 ? 130 + MediaQuery.viewPaddingOf(context).bottom : Sp.xl),
           children: [
-            _cfgCard('1 · Elige tu IA', [
+            _cfgCard(tr('1 · Choose your AI', '1 · Elige tu IA'), [
               if (ChatgptAuth.supported) ...[
-                label('Con tu plan · sin claves'),
+                label(tr('With your plan · no keys', 'Con tu plan · sin claves')),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: [for (final x in availableProviders.where((x) => x.kind == 'chatgpt')) Pill(label: x.name, selected: x.id == p.id, onTap: () => _pick(s, x.id))],
                 ),
               ],
-              label('En la nube · con tu clave de API'),
+              label(tr('In the cloud · with your API key', 'En la nube · con tu clave de API')),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [for (final x in availableProviders.where((x) => !x.local && x.kind != 'chatgpt')) Pill(label: x.name, selected: x.id == p.id, onTap: () => _pick(s, x.id))],
               ),
-              label('En tu equipo · gratis y sin internet'),
+              label(tr('On your computer · free and offline', 'En tu equipo · gratis y sin internet')),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
@@ -610,12 +611,12 @@ class _ConfigState extends State<_Config> {
                     Expanded(
                       child: Text(
                         p.kind == 'chatgpt'
-                            ? 'Entra con tu cuenta de ChatGPT (Go, Plus o Pro) en la web oficial de OpenAI. Tiqotiqo usa tu plan sin claves ni pagos aparte, '
-                                  'no ve tus chats ni tu memoria y la sesión se guarda solo en este equipo. Claude no permite esto: con Claude hace falta una clave.'
+                            ? tr('Sign in with your ChatGPT account (Go, Plus or Pro) on OpenAI\'s official site. Tiqotiqo uses your plan with no keys or extra payments, ', 'Entra con tu cuenta de ChatGPT (Go, Plus o Pro) en la web oficial de OpenAI. Tiqotiqo usa tu plan sin claves ni pagos aparte, ') +
+                                  tr('doesn\'t see your chats or memory, and the session is only saved on this computer. Claude doesn\'t allow this: with Claude you need a key.', 'no ve tus chats ni tu memoria y la sesión se guarda solo en este equipo. Claude no permite esto: con Claude hace falta una clave.')
                             : p.local
-                            ? '${p.name} corre en tu ordenador: nada sale de él. Instálalo, descarga un modelo y pulsa «Probar».'
-                            : 'Tiqotiqo no entra en tu cuenta de Claude.ai o ChatGPT. Usa una clave de API de ${p.name}: pagas solo lo que uses, '
-                                  'se guarda solo en este equipo y el asistente puede tocar tus tareas y notas. Sin pagar nada: un modelo local (Ollama, LM Studio).',
+                            ? tr('${p.name} runs on your computer: nothing leaves it. Install it, download a model and press "Test".', '${p.name} corre en tu ordenador: nada sale de él. Instálalo, descarga un modelo y pulsa «Probar».')
+                            : tr('Tiqotiqo doesn\'t sign in to your Claude.ai or ChatGPT account. It uses a ${p.name} API key: you only pay for what you use, ', 'Tiqotiqo no entra en tu cuenta de Claude.ai o ChatGPT. Usa una clave de API de ${p.name}: pagas solo lo que uses, ') +
+                                  tr('it\'s only saved on this computer, and the assistant can work with your tasks and notes. To pay nothing: a local model (Ollama, LM Studio).', 'se guarda solo en este equipo y el asistente puede tocar tus tareas y notas. Sin pagar nada: un modelo local (Ollama, LM Studio).'),
                         style: const TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.45),
                       ),
                     ),
@@ -623,7 +624,7 @@ class _ConfigState extends State<_Config> {
                 ),
               ),
             ]),
-            _cfgCard('2 · Conéctala', [
+            _cfgCard(tr('2 · Connect it', '2 · Conéctala'), [
               if (p.kind == 'chatgpt') ...[
                 const SizedBox(height: Sp.md),
                 if (ChatgptAuth.signedIn)
@@ -633,14 +634,14 @@ class _ConfigState extends State<_Config> {
                       const SizedBox(width: Sp.sm),
                       Expanded(
                         child: Text(
-                          'Dentro como ${ChatgptAuth.email ?? 'tu cuenta'}',
+                          tr('Signed in as ${ChatgptAuth.email ?? 'your account'}', 'Dentro como ${ChatgptAuth.email ?? 'tu cuenta'}'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w400),
                         ),
                       ),
                       Btn(
-                        'Salir',
+                        tr('Exit', 'Salir'),
                         dense: true,
                         ghost: true,
                         onTap: () {
@@ -657,7 +658,7 @@ class _ConfigState extends State<_Config> {
                   SizedBox(
                     width: double.infinity,
                     child: Btn(
-                      _signing ? 'Esperando al navegador…' : 'Continuar con ChatGPT',
+                      _signing ? tr('Waiting for the browser…', 'Esperando al navegador…') : tr('Continue with ChatGPT', 'Continuar con ChatGPT'),
                       pill: true,
                       primary: true,
                       onTap: _signing
@@ -667,18 +668,18 @@ class _ConfigState extends State<_Config> {
                               final err = await ChatgptAuth.signIn();
                               if (!mounted) return;
                               setState(() => _signing = false);
-                              if (context.mounted) toast(context, err ?? 'Listo: ya puedes hablar con tu plan de ChatGPT');
+                              if (context.mounted) toast(context, err ?? tr('Done: you can now talk with your ChatGPT plan', 'Listo: ya puedes hablar con tu plan de ChatGPT'));
                               if (err == null) _test();
                             },
                     ),
                   ),
               ],
               if (p.needsKey || p.id == 'custom') ...[
-                label('Clave de API'),
+                label(tr('API key', 'Clave de API')),
                 Field(
                   key: ValueKey('k${p.id}'),
                   controller: _key,
-                  hint: 'Se guarda solo en este equipo',
+                  hint: tr('Only saved on this computer', 'Se guarda solo en este equipo'),
                   icon: Ic.lock,
                   obscure: true,
                   mono: true,
@@ -690,7 +691,7 @@ class _ConfigState extends State<_Config> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Btn(
-                    p.kind == 'chatgpt' ? 'Ver cuánto uso me queda' : (p.local ? 'Descargar ${p.name}' : 'Conseguir mi clave de ${p.name}'),
+                    p.kind == 'chatgpt' ? tr('See how much usage I have left', 'Ver cuánto uso me queda') : (p.local ? 'Descargar ${p.name}' : tr('Get my ${p.name} key', 'Conseguir mi clave de ${p.name}')),
                     icon: Ic.link,
                     ghost: true,
                     dense: true,
@@ -701,7 +702,7 @@ class _ConfigState extends State<_Config> {
               const SizedBox(height: Sp.sm),
               Row(
                 children: [
-                  Btn(_testing ? 'Probando…' : 'Probar conexión', icon: Ic.refreshCw, dense: true, onTap: _testing ? null : () => _test()),
+                  Btn(_testing ? tr('Testing…', 'Probando…') : tr('Test connection', 'Probar conexión'), icon: Ic.refreshCw, dense: true, onTap: _testing ? null : () => _test()),
                   const SizedBox(width: Sp.sm),
                   if (_status != null)
                     Expanded(
@@ -715,7 +716,7 @@ class _ConfigState extends State<_Config> {
                 ],
               ),
             ]),
-            _cfgCard('3 · Modelo', [
+            _cfgCard(tr('3 · Model', '3 · Modelo'), [
               Builder(
                 builder: (bc) {
                   final cur = s.setting<String>('aiModel:${p.id}', p.model);
@@ -728,11 +729,11 @@ class _ConfigState extends State<_Config> {
                             final box = bc.findRenderObject() as RenderBox;
                             final r = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height + 4)), [
                               for (final m in options.take(30)) MenuOpt(m, modelName(m), icon: Ic.sparkle, selected: m == cur),
-                              const MenuOpt('', 'Escribir otro…', icon: Ic.pencil, divider: true),
-                            ], title: options.isEmpty ? 'Pulsa «Probar conexión» para ver los modelos' : null);
+                              MenuOpt('', tr('Type another…', 'Escribir otro…'), icon: Ic.pencil, divider: true),
+                            ], title: options.isEmpty ? tr('Press "Test connection" to see the models', 'Pulsa «Probar conexión» para ver los modelos') : null);
                             if (r == null || !mounted) return;
                             if (r.isEmpty) {
-                              final t = await askText(this.context, 'Modelo', initial: cur, hint: 'El nombre exacto que da ${p.name}', ok: 'Usar');
+                              final t = await askText(this.context, tr('Model', 'Modelo'), initial: cur, hint: tr('The exact name ${p.name} uses', 'El nombre exacto que da ${p.name}'), ok: tr('Use', 'Usar'));
                               if (t != null && t.trim().isNotEmpty) s.setSetting('aiModel:${p.id}', t.trim());
                             } else {
                               s.setSetting('aiModel:${p.id}', r);
@@ -767,16 +768,16 @@ class _ConfigState extends State<_Config> {
                 },
               ),
               if (_models.isEmpty && (knownModels[p.id] == null))
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 6, left: 2),
                   child: Text(
-                    'Pulsa «Probar conexión» y aquí saldrán los modelos que tienes de verdad.',
+                    tr('Press "Test connection" and the models you actually have will show up here.', 'Pulsa «Probar conexión» y aquí saldrán los modelos que tienes de verdad.'),
                     style: TextStyle(fontSize: Fs.xs, color: C.faint),
                   ),
                 ),
             ]),
-            _cfgCard('Voz a texto', const [SttSettings()]),
-            _cfgCard('Cuentas guardadas', [
+            _cfgCard(tr('Speech to text', 'Voz a texto'), const [SttSettings()]),
+            _cfgCard(tr('Saved accounts', 'Cuentas guardadas'), [
               for (final a in aiAccounts(s))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
@@ -803,7 +804,7 @@ class _ConfigState extends State<_Config> {
                             providerById(a.provider).name,
                             style: const TextStyle(fontSize: Fs.xs, color: C.faint),
                           ),
-                          IconBtn(Ic.trash2, tip: 'Quitar cuenta', size: 28, iconSize: 13, onTap: () => saveAiAccounts(s, aiAccounts(s)..removeWhere((x) => x.name == a.name))),
+                          IconBtn(Ic.trash2, tip: tr('Remove account', 'Quitar cuenta'), size: 28, iconSize: 13, onTap: () => saveAiAccounts(s, aiAccounts(s)..removeWhere((x) => x.name == a.name))),
                         ],
                       ),
                     ),
@@ -812,7 +813,7 @@ class _ConfigState extends State<_Config> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Btn(
-                  'Guardar esta configuración',
+                  tr('Save this setup', 'Guardar esta configuración'),
                   icon: Ic.plus,
                   dense: true,
                   onTap: () async {
@@ -833,7 +834,7 @@ class _ConfigState extends State<_Config> {
                 builder: (h) => Row(
                   children: [
                     Text(
-                      'Avanzado',
+                      tr('Advanced', 'Avanzado'),
                       style: TextStyle(fontSize: Fs.sm, color: h ? C.text : C.text2, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(width: 4),
@@ -848,24 +849,24 @@ class _ConfigState extends State<_Config> {
             ),
             if (_adv)
               _cfgCard(null, [
-                label('Dirección'),
+                label(tr('Address', 'Dirección')),
                 Field(key: ValueKey('b${p.id}'), controller: _base, mono: true, icon: Ic.link, onChanged: (t) => s.setSetting('aiBase:${p.id}', t.trim())),
                 const SizedBox(height: Sp.sm),
-                const Text(
-                  'El asistente puede crear y completar tareas, leer y crear notas y ver tus estudios.',
+                Text(
+                  tr('The assistant can create and complete tasks, read and create notes and see your studies.', 'El asistente puede crear y completar tareas, leer y crear notas y ver tus estudios.'),
                   style: TextStyle(color: C.faint, fontSize: Fs.xs, height: 1.45),
                 ),
               ]),
             if (desktop) ...[
-              label('¿Tienes Claude Pro, Max o Team?'),
+              label(tr('Do you have Claude Pro, Max or Team?', '¿Tienes Claude Pro, Max o Team?')),
               Container(
                 padding: const EdgeInsets.all(Sp.md),
                 decoration: sqBox(color: C.s4, r: R.md, border: C.lineSoft),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'Usa tu suscripción desde la app oficial de Claude: Tiqotiqo se conecta a Claude Desktop y Claude podrá ver, crear y completar tus tareas y notas. Sin claves y sin riesgo para tu cuenta.',
+                    Text(
+                      tr('Use your subscription from the official Claude app: Tiqotiqo connects to Claude Desktop and Claude can see, create and complete your tasks and notes. No keys and no risk to your account.', 'Usa tu suscripción desde la app oficial de Claude: Tiqotiqo se conecta a Claude Desktop y Claude podrá ver, crear y completar tus tareas y notas. Sin claves y sin riesgo para tu cuenta.'),
                       style: TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.45),
                     ),
                     const SizedBox(height: Sp.md),
@@ -874,7 +875,7 @@ class _ConfigState extends State<_Config> {
                       runSpacing: Sp.sm,
                       children: [
                         Btn(
-                          'Conectar Claude Desktop',
+                          tr('Connect Claude Desktop', 'Conectar Claude Desktop'),
                           icon: Ic.link,
                           primary: true,
                           dense: true,
@@ -888,16 +889,16 @@ class _ConfigState extends State<_Config> {
                                   final err = _mcpError ?? await connectClaudeDesktop(McpHost.port);
                                   if (!context.mounted) return;
                                   setState(() {});
-                                  toast(context, err ?? 'Listo: cierra y vuelve a abrir Claude Desktop');
+                                  toast(context, err ?? tr('Done: close and reopen Claude Desktop', 'Listo: cierra y vuelve a abrir Claude Desktop'));
                                 },
                         ),
                         Btn(
-                          'Copiar para Claude Code',
+                          tr('Copy for Claude Code', 'Copiar para Claude Code'),
                           icon: Ic.copy,
                           dense: true,
                           onTap: () {
                             Clipboard.setData(ClipboardData(text: 'claude mcp add --transport http tiqo http://127.0.0.1:${McpHost.running ? McpHost.port : s.setting('mcpPort', 7341)}/mcp'));
-                            toast(context, 'Comando copiado: pégalo en la terminal');
+                            toast(context, tr('Command copied: paste it in the terminal', 'Comando copiado: pégalo en la terminal'));
                           },
                         ),
                       ],
@@ -905,9 +906,9 @@ class _ConfigState extends State<_Config> {
                   ],
                 ),
               ),
-              label('Servidor MCP'),
+              label(tr('MCP server', 'Servidor MCP')),
               Text(
-                netSupported ? 'Deja que otras herramientas (Claude, Cursor…) lean y creen tareas en Tiqotiqo. Solo escucha en este equipo.' : 'Disponible en la app de escritorio.',
+                netSupported ? tr('Lets other tools (Claude, Cursor…) read and create tasks in Tiqotiqo. It only listens on this computer.', 'Deja que otras herramientas (Claude, Cursor…) lean y creen tareas en Tiqotiqo. Solo escucha en este equipo.') : tr('Available in the desktop app.', 'Disponible en la app de escritorio.'),
                 style: const TextStyle(color: C.faint, fontSize: Fs.xs, height: 1.45),
               ),
               const SizedBox(height: Sp.md),
@@ -922,14 +923,14 @@ class _ConfigState extends State<_Config> {
                   const SizedBox(width: Sp.sm + 2),
                   Expanded(
                     child: Text(
-                      McpHost.running ? 'Activo en el puerto ${McpHost.port}' : 'Apagado',
+                      McpHost.running ? tr('Running on port ${McpHost.port}', 'Activo en el puerto ${McpHost.port}') : tr('Off', 'Apagado'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.text),
                     ),
                   ),
                   Btn(
-                    McpHost.running ? 'Parar' : 'Encender',
+                    McpHost.running ? tr('Stop', 'Parar') : tr('Turn on', 'Encender'),
                     dense: true,
                     primary: !McpHost.running,
                     onTap: !netSupported
@@ -960,7 +961,7 @@ class _ConfigState extends State<_Config> {
                 Hover(
                   onTap: () {
                     Clipboard.setData(ClipboardData(text: '{"mcpServers": {"tiqo": {"type": "http", "url": "http://127.0.0.1:${McpHost.port}/mcp"}}}'));
-                    toast(context, 'Configuración copiada');
+                    toast(context, tr('Config copied', 'Configuración copiada'));
                   },
                   r: R.sm,
                   color: C.s4,
@@ -1059,11 +1060,11 @@ class _Answer extends StatelessWidget {
                   const SizedBox(width: Sp.md - 2),
                   Expanded(
                     child: Text(
-                      noKey ? 'Falta tu clave para usar el asistente.' : text,
+                      noKey ? tr('Your key is missing to use the assistant.', 'Falta tu clave para usar el asistente.') : text,
                       style: const TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w400, height: 1.4),
                     ),
                   ),
-                  if (noKey) ...[const SizedBox(width: Sp.sm), Btn('Añadir clave', dense: true, primary: true, onTap: onConfig)],
+                  if (noKey) ...[const SizedBox(width: Sp.sm), Btn(tr('Add key', 'Añadir clave'), dense: true, primary: true, onTap: onConfig)],
                 ],
               ),
             ),
@@ -1084,13 +1085,13 @@ Future<String?> _askName(BuildContext context, String initial) {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Nombre de la cuenta',
+          Text(
+            tr('Account name', 'Nombre de la cuenta'),
             style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
           ),
           const SizedBox(height: Sp.xs),
-          const Text(
-            'Por ejemplo «Trabajo» o «Personal». Guarda proveedor, clave y modelo.',
+          Text(
+            tr('For example "Work" or "Personal". Saves provider, key and model.', 'Por ejemplo «Trabajo» o «Personal». Guarda proveedor, clave y modelo.'),
             style: TextStyle(fontSize: Fs.xs, color: C.faint),
           ),
           const SizedBox(height: Sp.md),
@@ -1099,9 +1100,9 @@ Future<String?> _askName(BuildContext context, String initial) {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Btn('Cancelar', dense: true, onTap: () => Navigator.pop(ctx)),
+              Btn(tr('Cancel', 'Cancelar'), dense: true, onTap: () => Navigator.pop(ctx)),
               const SizedBox(width: Sp.sm),
-              Btn('Guardar', dense: true, primary: true, onTap: () => Navigator.pop(ctx, ctrl.text.trim())),
+              Btn(tr('Save', 'Guardar'), dense: true, primary: true, onTap: () => Navigator.pop(ctx, ctrl.text.trim())),
             ],
           ),
         ],

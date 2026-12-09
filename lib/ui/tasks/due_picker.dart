@@ -283,13 +283,13 @@ class _RecSheetState extends State<_RecSheet> {
             Builder(builder: (context) {
               final d = widget.day;
               final pos = d.day > DateTime(d.year, d.month + 1, 0).day - 7 ? -1 : (d.day - 1) ~/ 7 + 1;
-              final posName = {1: 'primer', 2: 'segundo', 3: 'tercer', 4: 'cuarto', -1: tr('last', 'último')};
+              final posName = Lang.es ? {1: 'primer', 2: 'segundo', 3: 'tercer', 4: 'cuarto', -1: 'último'} : {1: 'first', 2: 'second', 3: 'third', 4: 'fourth', -1: 'last'};
               final mode = _r.setPos != null ? 'pos' : (_r.monthDay == -1 ? 'last' : (_r.monthDay != null ? 'day' : 'same'));
               return Wrap(spacing: 8, runSpacing: 8, children: [
                 Pill(label: tr('On day ${d.day}', 'El día ${d.day}'), selected: mode == 'same' || mode == 'day', color: t.accent, onTap: () => setState(() => _r = _r.copyWith(clearMonthly: true).copyWith(monthDay: d.day))),
                 Pill(label: tr('On the last day', 'El último día'), selected: mode == 'last', color: t.accent, onTap: () => setState(() => _r = _r.copyWith(clearMonthly: true).copyWith(monthDay: -1))),
                 Pill(
-                  label: 'El ${posName[pos]} ${weekdayLong[d.weekday - 1]}',
+                  label: tr('On the ${posName[pos]} ${weekdayLong[d.weekday - 1]}', 'El ${posName[pos]} ${weekdayLong[d.weekday - 1]}'),
                   selected: mode == 'pos',
                   color: t.accent,
                   onTap: () => setState(() => _r = _r.copyWith(clearMonthly: true).copyWith(setPos: pos, posWeekday: d.weekday)),

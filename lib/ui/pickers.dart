@@ -6,6 +6,7 @@ import '../app/icons.dart';
 import 'common.dart';
 import '../data/models.dart' show addDays;
 import 'kit.dart';
+import '../app/lang.dart';
 
 DateTime _d(DateTime x) => DateTime(x.year, x.month, x.day);
 
@@ -14,14 +15,14 @@ Future<DateTime?> pickDateSq({
   DateTime? initialDate,
   required DateTime firstDate,
   required DateTime lastDate,
-  String title = 'Elegir día',
+  String? title,
   Locale? locale,
 }) =>
     showSqDialog<DateTime>(
       context,
       width: 440,
       scroll: true,
-      builder: (ctx) => _DateBody(title: title, initial: _d(initialDate ?? DateTime.now()), first: _d(firstDate), last: _d(lastDate)),
+      builder: (ctx) => _DateBody(title: (title ?? tr('Pick a day', 'Elegir día')), initial: _d(initialDate ?? DateTime.now()), first: _d(firstDate), last: _d(lastDate)),
     );
 
 class _DateBody extends StatefulWidget {
@@ -56,10 +57,10 @@ class _DateBodyState extends State<_DateBody> {
   Widget build(BuildContext context) {
     final today = _d(DateTime.now());
     final shortcuts = <(String, DateTime)>[
-      ('Hoy', today),
-      ('Mañana', addDays(today, 1)),
-      ('Lunes', addDays(today, (8 - today.weekday) % 7 == 0 ? 7 : (8 - today.weekday) % 7)),
-      ('En una semana', addDays(today, 7)),
+      (tr('Today', 'Hoy'), today),
+      (tr('Tomorrow', 'Mañana'), addDays(today, 1)),
+      (tr('Monday', 'Lunes'), addDays(today, (8 - today.weekday) % 7 == 0 ? 7 : (8 - today.weekday) % 7)),
+      (tr('In a week', 'En una semana'), addDays(today, 7)),
     ].where((e) => _ok(e.$2)).toList();
     final title = DateFormat('MMMM y', 'es').format(_month);
     return Padding(
@@ -112,7 +113,7 @@ class _DateBodyState extends State<_DateBody> {
           ),
         ),
         const SizedBox(height: Sp.lg),
-        dialogActions(context, ok: 'Elegir', onOk: () => Navigator.pop(context, _sel)),
+        dialogActions(context, ok: tr('Choose', 'Elegir'), onOk: () => Navigator.pop(context, _sel)),
       ]),
     );
   }
@@ -181,12 +182,12 @@ class _Chip extends StatelessWidget {
       );
 }
 
-Future<TimeOfDay?> pickTimeSq({required BuildContext context, required TimeOfDay initialTime, String title = 'Elegir hora'}) =>
+Future<TimeOfDay?> pickTimeSq({required BuildContext context, required TimeOfDay initialTime, String? title}) =>
     showSqDialog<TimeOfDay>(
       context,
       width: 360,
       scroll: true,
-      builder: (ctx) => _TimeBody(title: title, initial: initialTime),
+      builder: (ctx) => _TimeBody(title: (title ?? tr('Pick a time', 'Elegir hora')), initial: initialTime),
     );
 
 class _TimeBody extends StatefulWidget {
@@ -272,7 +273,7 @@ class _TimeBodyState extends State<_TimeBody> {
           ]),
         ]),
         const SizedBox(height: Sp.lg),
-        dialogActions(context, ok: 'Elegir', onOk: () => Navigator.pop(context, TimeOfDay(hour: _h, minute: _m))),
+        dialogActions(context, ok: tr('Choose', 'Elegir'), onOk: () => Navigator.pop(context, TimeOfDay(hour: _h, minute: _m))),
       ]),
     );
   }

@@ -6,6 +6,7 @@ import '../app/icons.dart';
 import '../app/theme.dart';
 import 'common.dart';
 import 'kit.dart';
+import '../app/lang.dart';
 
 String hexOf(int argb) => '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
 
@@ -37,7 +38,7 @@ class CustomColorDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-        message: 'Elegir otro color',
+        message: tr('Choose another color', 'Elegir otro color'),
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           child: Pressable(
@@ -112,7 +113,7 @@ class _ColorPickerState extends State<_ColorPicker> {
     final d = await Clipboard.getData(Clipboard.kTextPlain);
     final p = parseHex(d?.text ?? '');
     if (p == null) {
-      if (mounted) toast(context, 'En el portapapeles no hay un color (#RRGGBB)');
+      if (mounted) toast(context, tr('There\'s no color on the clipboard (#RRGGBB)', 'En el portapapeles no hay un color (#RRGGBB)'));
       return;
     }
     _set(HSVColor.fromColor(Color(p)));
@@ -130,7 +131,7 @@ class _ColorPickerState extends State<_ColorPicker> {
     return Padding(
       padding: const EdgeInsets.all(Sp.xl),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Elige un color', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
+        Text(tr('Choose a color', 'Elige un color'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
         const SizedBox(height: Sp.lg),
         LayoutBuilder(builder: (context, c) {
           final w = c.maxWidth;
@@ -252,20 +253,20 @@ class _ColorPickerState extends State<_ColorPicker> {
                 ),
               ),
             ),
-            IconBtn(Ic.clipboard, tip: 'Pegar color', size: 34, iconSize: 15, onTap: _paste),
+            IconBtn(Ic.clipboard, tip: tr('Paste color', 'Pegar color'), size: 34, iconSize: 15, onTap: _paste),
           ]),
         ),
         AnimatedSize(
           duration: Mo.fast,
           child: _bad
-              ? const Padding(
+              ? Padding(
                   padding: EdgeInsets.only(top: 6, left: 4),
-                  child: Text('Escribe un color como #E2C98F', style: TextStyle(fontSize: Fs.xs, color: C.red)),
+                  child: Text(tr('Type a color like #E2C98F', 'Escribe un color como #E2C98F'), style: TextStyle(fontSize: Fs.xs, color: C.red)),
                 )
               : const SizedBox(width: double.infinity),
         ),
         const SizedBox(height: Sp.xl),
-        dialogActions(context, ok: 'Usar color', onOk: () => Navigator.pop(context, _argb), onCancel: () => Navigator.pop(context)),
+        dialogActions(context, ok: tr('Use color', 'Usar color'), onOk: () => Navigator.pop(context, _argb), onCancel: () => Navigator.pop(context)),
       ]),
     );
   }

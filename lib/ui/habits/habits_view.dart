@@ -1006,7 +1006,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     final topWeek = max(1, weeks.fold<int>(0, max));
     final charts = card(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        title(tr('By day of the week', 'Por día de la semana'), trailing: bestWd < 0 ? null : Text('mejor: ${weekdayLong[bestWd].toLowerCase()}', style: const TextStyle(fontSize: Fs.xs, color: C.faint))),
+        title(tr('By day of the week', 'Por día de la semana'), trailing: bestWd < 0 ? null : Text(tr('best: ${weekdayLong[bestWd]}', 'mejor: ${weekdayLong[bestWd].toLowerCase()}'), style: const TextStyle(fontSize: Fs.xs, color: C.faint))),
         bars([for (var i = 0; i < 7; i++) schedWd[i] == 0 ? 0 : byWd[i] / schedWd[i]], [for (final w in weekdayShort) w.substring(0, 1)],
             tip: (i) => schedWd[i] == 0 ? tr('No data', 'Sin datos') : tr('${(byWd[i] / schedWd[i] * 100).round()}% (${byWd[i]} of ${schedWd[i]})', tr('${(byWd[i] / schedWd[i] * 100).round()}% (${byWd[i]} of ${schedWd[i]})', '${(byWd[i] / schedWd[i] * 100).round()} % (${byWd[i]} de ${schedWd[i]})')), hi: bestWd),
         const SizedBox(height: Sp.xl),

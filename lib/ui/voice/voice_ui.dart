@@ -16,6 +16,7 @@ import '../../logic/voice.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../motion/motion.dart';
+import '../../app/lang.dart';
 
 class AudioBlock extends StatefulWidget {
   const AudioBlock(this.ref, {super.key});
@@ -198,7 +199,7 @@ class _AudioBlockState extends State<AudioBlock> with TickerProviderStateMixin {
             children: [
               Semantics(
                 button: true,
-                label: _on ? 'Pausar nota de voz' : 'Escuchar nota de voz',
+                label: _on ? tr('Pause voice note', 'Pausar nota de voz') : tr('Play voice note', 'Escuchar nota de voz'),
                 child: Pressable(
                   onTap: _missing ? null : _toggle,
                   scale: .88,
@@ -220,8 +221,8 @@ class _AudioBlockState extends State<AudioBlock> with TickerProviderStateMixin {
               const SizedBox(width: 10),
               Expanded(
                 child: _missing
-                    ? const Text(
-                        'No encuentro este audio en tu bóveda.',
+                    ? Text(
+                        tr('Can\'t find this audio in your vault.', 'No encuentro este audio en tu bóveda.'),
                         style: TextStyle(fontSize: Fs.sm, color: C.faint),
                       )
                     : MouseRegion(
@@ -256,7 +257,7 @@ class _AudioBlockState extends State<AudioBlock> with TickerProviderStateMixin {
               ),
               const SizedBox(width: 6),
               Tooltip(
-                message: 'Velocidad',
+                message: tr('Speed', 'Velocidad'),
                 child: Hover(
                   onTap: _cycleRate,
                   r: 999,
@@ -348,10 +349,10 @@ class VoiceResult {
   final String? transcript;
 }
 
-Future<VoiceResult?> recordVoice(BuildContext context, {String title = 'Nota de voz', bool transcribeFirst = false}) => showSqDialog<VoiceResult>(
+Future<VoiceResult?> recordVoice(BuildContext context, {String? title, bool transcribeFirst = false}) => showSqDialog<VoiceResult>(
   context,
   width: 420,
-  builder: (_) => _Recorder(title: title, transcribeFirst: transcribeFirst),
+  builder: (_) => _Recorder(title: (title ?? tr('Voice note', 'Nota de voz')), transcribeFirst: transcribeFirst),
 );
 
 class _Recorder extends StatefulWidget {
@@ -401,7 +402,7 @@ class _RecorderState extends State<_Recorder> with SingleTickerProviderStateMixi
     final clip = await _rec.stop();
     if (!mounted) return;
     if (clip == null || clip.length < const Duration(milliseconds: 600)) {
-      setState(() => _error = 'Ha sido demasiado corto. Mantén un poco más.');
+      setState(() => _error = tr('That was too short. Hold a little longer.', 'Ha sido demasiado corto. Mantén un poco más.'));
       return;
     }
     String? text;
@@ -500,15 +501,15 @@ class _RecorderState extends State<_Recorder> with SingleTickerProviderStateMixi
                               children: [
                                 Icon(IcF.check, size: 16, color: accent),
                                 const SizedBox(width: 6),
-                                const Text(
-                                  'Te he entendido',
+                                Text(
+                                  tr('Got it', 'Te he entendido'),
                                   style: TextStyle(color: C.text2, fontSize: Fs.sm),
                                 ),
                               ],
                             )
-                          : const Shimmer(
+                          : Shimmer(
                               child: Text(
-                                'Pasando a texto…',
+                                tr('Transcribing…', 'Pasando a texto…'),
                                 style: TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w500),
                               ),
                             ),
@@ -516,7 +517,7 @@ class _RecorderState extends State<_Recorder> with SingleTickerProviderStateMixi
                   )
                 : Semantics(
                     button: true,
-                    label: 'Terminar de grabar',
+                    label: tr('Stop recording', 'Terminar de grabar'),
                     child: Pressable(
                       onTap: _error == null && _rec.recording ? _done : null,
                       scale: .92,
@@ -561,20 +562,20 @@ class _RecorderState extends State<_Recorder> with SingleTickerProviderStateMixi
                             const SizedBox(width: 6),
                             Flexible(
                               child: Text(
-                                'Pasar a texto con ${sttProvider(s).name.split(' ').first}',
+                                tr('Transcribe with ${sttProvider(s).name.split(' ').first}', 'Pasar a texto con ${sttProvider(s).name.split(' ').first}'),
                                 style: TextStyle(fontSize: Fs.xs, color: _transcribe ? C.text2 : C.faint),
                               ),
                             ),
                           ],
                         ),
                       )
-                    : const Text(
-                        'Se guarda solo en tu dispositivo.',
+                    : Text(
+                        tr('Only saved on your device.', 'Se guarda solo en tu dispositivo.'),
                         style: TextStyle(fontSize: Fs.xs, color: C.faint),
                       ),
               ),
-              Btn('Cancelar', ghost: true, onTap: () => Navigator.pop(context)),
-              if (_error == null && !_busy) ...[const SizedBox(width: Sp.sm), Btn('Listo', primary: true, onTap: _rec.recording ? _done : null)],
+              Btn(tr('Cancel', 'Cancelar'), ghost: true, onTap: () => Navigator.pop(context)),
+              if (_error == null && !_busy) ...[const SizedBox(width: Sp.sm), Btn(tr('Done', 'Listo'), primary: true, onTap: _rec.recording ? _done : null)],
             ],
           ),
         ],
@@ -654,8 +655,8 @@ class _SttSettingsState extends State<SttSettings> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: Sp.sm),
-        const Text(
-          'Las notas de voz se guardan siempre en tu equipo. Si quieres que se pasen a texto (y que Tiqo te entienda cuando le hablas), elige un servicio: el audio se envía solo a él y solo cuando grabas.',
+        Text(
+          tr('Voice notes are always saved on your computer. If you want them transcribed (and Tiqo to understand you when you talk), choose a service: the audio is only sent to it, and only when you record.', 'Las notas de voz se guardan siempre en tu equipo. Si quieres que se pasen a texto (y que Tiqo te entienda cuando le hablas), elige un servicio: el audio se envía solo a él y solo cuando grabas.'),
           style: note,
         ),
         const SizedBox(height: Sp.md),
@@ -669,20 +670,20 @@ class _SttSettingsState extends State<SttSettings> {
           Field(
             key: ValueKey('stt${p.id}'),
             controller: _key,
-            hint: 'Clave de ${p.name.split(' ').first} · se guarda solo en este equipo',
+            hint: tr('${p.name.split(' ').first} key · only saved on this computer', 'Clave de ${p.name.split(' ').first} · se guarda solo en este equipo'),
             icon: Ic.lock,
             obscure: true,
             mono: true,
             onChanged: (t) => s.setSetting(p.keyOf == null ? 'sttKey:${p.id}' : 'aiKey:${p.keyOf}', t.trim()),
           ),
           const SizedBox(height: 6),
-          Text(p.id == 'groq' ? 'Groq es rápido y tiene un nivel gratuito generoso.' : 'Se cobra por minuto de audio en tu cuenta.', style: note),
+          Text(p.id == 'groq' ? tr('Groq is fast and has a generous free tier.', 'Groq es rápido y tiene un nivel gratuito generoso.') : tr('Billed per minute of audio on your account.', 'Se cobra por minuto de audio en tu cuenta.'), style: note),
         ],
         if (p.local) ...[
           const SizedBox(height: Sp.md),
           Field(key: const ValueKey('sttbase'), controller: _base, hint: 'http://localhost:8000/v1', icon: Ic.link, mono: true, onChanged: (t) => s.setSetting('sttBase:${p.id}', t.trim())),
           const SizedBox(height: 6),
-          const Text('Cualquier servidor compatible con la API de OpenAI (faster-whisper-server, Speaches, LocalAI…). Nada sale de tu equipo.', style: note),
+          Text(tr('Any server compatible with the OpenAI API (faster-whisper-server, Speaches, LocalAI…). Nothing leaves your computer.', 'Cualquier servidor compatible con la API de OpenAI (faster-whisper-server, Speaches, LocalAI…). Nada sale de tu equipo.'), style: note),
         ],
       ],
     );

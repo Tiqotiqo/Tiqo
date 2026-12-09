@@ -13,6 +13,7 @@ import 'common.dart' show fmtTime;
 import 'kit.dart';
 import 'notes/notes_view.dart' show NoteNav;
 import 'study/study_view.dart' show StudyNav;
+import '../app/lang.dart';
 
 void openAlert(Alert a) {
   final nav = Nav.instance;
@@ -114,7 +115,7 @@ class _AlertLayerState extends State<AlertLayer> {
             if (items.length > 1)
               Padding(
                 padding: const EdgeInsets.only(bottom: Sp.xs),
-                child: Btn('Cerrar los ${items.length}', ghost: true, dense: true, onTap: () {
+                child: Btn(tr('Close all ${items.length}', 'Cerrar los ${items.length}'), ghost: true, dense: true, onTap: () {
                   for (final a in [...items]) {
                     Reminders.instance.dismiss(a);
                   }
@@ -136,12 +137,12 @@ class _AlertCard extends StatelessWidget {
   Future<void> _snooze(BuildContext context) async {
     final box = context.findRenderObject() as RenderBox;
     final at = box.localToGlobal(Offset(0, box.size.height + 4));
-    final d = await menuAt<Duration>(context, at, const [
-      MenuOpt(Duration(minutes: 5), '5 minutos', icon: Ic.clock),
-      MenuOpt(Duration(minutes: 15), '15 minutos', icon: Ic.clock),
-      MenuOpt(Duration(hours: 1), '1 hora', icon: Ic.clock),
-      MenuOpt(Duration(hours: 3), '3 horas', icon: Ic.clock),
-      MenuOpt(Duration(days: 1), 'Mañana', icon: Ic.sunrise),
+    final d = await menuAt<Duration>(context, at, [
+      MenuOpt(Duration(minutes: 5), tr('5 minutes', '5 minutos'), icon: Ic.clock),
+      MenuOpt(Duration(minutes: 15), tr('15 minutes', '15 minutos'), icon: Ic.clock),
+      MenuOpt(Duration(hours: 1), tr('1 hour', '1 hora'), icon: Ic.clock),
+      MenuOpt(Duration(hours: 3), tr('3 hours', '3 horas'), icon: Ic.clock),
+      MenuOpt(Duration(days: 1), tr('Tomorrow', 'Mañana'), icon: Ic.sunrise),
     ]);
     if (d != null) Reminders.instance.snooze(alert, d);
   }
@@ -189,47 +190,47 @@ class _AlertCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: Sp.xs),
-            IconBtn(Ic.x, size: 26, iconSize: 14, tip: 'Cerrar', onTap: () => r.dismiss(alert)),
+            IconBtn(Ic.x, size: 26, iconSize: 14, tip: tr('Close', 'Cerrar'), onTap: () => r.dismiss(alert)),
           ]),
           const SizedBox(height: Sp.md),
           Padding(
             padding: const EdgeInsets.only(left: 44, right: Sp.xs + 2),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (alert.taskId != null || alert.noteId != null) ...[
-                Builder(builder: (bc) => Btn('Posponer', icon: Ic.clock, dense: true, onTap: () => _snooze(bc))),
+                Builder(builder: (bc) => Btn(tr('Snooze', 'Posponer'), icon: Ic.clock, dense: true, onTap: () => _snooze(bc))),
                 const SizedBox(width: Sp.xs),
               ],
               Expanded(
                 child: Wrap(alignment: WrapAlignment.end, spacing: Sp.xs + 2, runSpacing: Sp.xs, children: [
               if (alert.taskId != null)
-                Btn('Abrir', ghost: true, dense: true, onTap: () {
+                Btn(tr('Open', 'Abrir'), ghost: true, dense: true, onTap: () {
                   Nav.instance.open(alert.taskId);
                   r.dismiss(alert);
                 }),
               if (alert.habitId != null)
-                Btn('Ver', ghost: true, dense: true, onTap: () {
+                Btn(tr('View', 'Ver'), ghost: true, dense: true, onTap: () {
                   Nav.instance.go(Dest.habits);
                   r.dismiss(alert);
                 }),
               if (alert.noteId != null)
-                Btn('Abrir nota', ghost: true, dense: true, onTap: () {
+                Btn(tr('Open note', 'Abrir nota'), ghost: true, dense: true, onTap: () {
                   NoteNav.instance.openNote(alert.noteId);
                   Nav.instance.go(Dest.notes);
                   r.dismiss(alert);
                 }),
               if (alert.countdownId != null)
-                Btn('Ver', ghost: true, dense: true, onTap: () {
+                Btn(tr('View', 'Ver'), ghost: true, dense: true, onTap: () {
                   Nav.instance.go(Dest.countdowns);
                   r.dismiss(alert);
                 }),
               if (alert.subjectId != null)
-                Btn('Abrir asignatura', ghost: true, dense: true, onTap: () {
+                Btn(tr('Open subject', 'Abrir asignatura'), ghost: true, dense: true, onTap: () {
                   StudyNav.open = alert.subjectId;
                   Nav.instance.go(Dest.study);
                   r.dismiss(alert);
                 }),
               if (alert.taskId != null || alert.habitId != null || alert.noteId != null)
-                Btn('Hecho', icon: Ic.check, primary: true, dense: true, onTap: () => r.done(alert)),
+                Btn(tr('Done', 'Hecho'), icon: Ic.check, primary: true, dense: true, onTap: () => r.done(alert)),
                 ]),
               ),
             ]),

@@ -6,6 +6,7 @@ import 'dart:math';
 import '../app/icons.dart';
 import 'icon_catalog.dart';
 import 'kit.dart';
+import '../app/lang.dart';
 
 const glyphs = <String, IconData>{
   'dot': Icons.circle_outlined,
@@ -225,7 +226,7 @@ class IconGrid extends StatelessWidget {
       return Wrap(spacing: 6, runSpacing: 6, children: [
         for (final e in shown) cell(e.$1, e.$2),
         Tooltip(
-          message: 'Todos los iconos',
+          message: tr('All icons', 'Todos los iconos'),
           waitDuration: const Duration(milliseconds: 500),
           child: Hover(
             onTap: () async {
@@ -311,11 +312,11 @@ Future<String?> pickIcon(BuildContext context, {required List<(String, IconData)
     context,
     width: 560,
     builder: (ctx) => SqAlert(
-      title: 'Iconos',
+      title: tr('Icons', 'Iconos'),
       child: SizedBox(
         height: 420,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Field(autofocus: true, hint: 'Buscar: casa, libro, deporte, dinero…', icon: Ic.search, onChanged: (v) => q.value = _plain(v.trim())),
+          Field(autofocus: true, hint: tr('Search: home, book, sport, money…', 'Buscar: casa, libro, deporte, dinero…'), icon: Ic.search, onChanged: (v) => q.value = _plain(v.trim())),
           const SizedBox(height: Sp.md),
           Expanded(
             child: ValueListenableBuilder<String>(
@@ -329,7 +330,7 @@ Future<String?> pickIcon(BuildContext context, {required List<(String, IconData)
                   ];
                 });
                 if (list.isEmpty) {
-                  return const Center(child: Text('Ningún icono con ese nombre', style: TextStyle(fontSize: Fs.sm, color: C.faint)));
+                  return Center(child: Text(tr('No icon with that name', 'Ningún icono con ese nombre'), style: TextStyle(fontSize: Fs.sm, color: C.faint)));
                 }
                 return RepaintBoundary(
                   child: GridView.builder(

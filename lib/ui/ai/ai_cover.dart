@@ -10,6 +10,7 @@ import '../../data/vault.dart';
 import '../../logic/assistant.dart';
 import '../ascii/ascii_field.dart';
 import '../common.dart' show b64Bytes;
+import '../../app/lang.dart';
 
 String aiCoverKind(AppState s) {
   final k = s.setting('aiCover', 'ascii');
@@ -99,7 +100,7 @@ class AiAccount {
 
   Map<String, dynamic> toJson() => {'name': name, 'provider': provider, 'key': key, 'model': model, 'base': base};
   factory AiAccount.fromJson(Map j) => AiAccount(
-    name: j['name'] as String? ?? 'Cuenta',
+    name: j['name'] as String? ?? tr('Account', 'Cuenta'),
     provider: j['provider'] as String? ?? 'anthropic',
     key: j['key'] as String? ?? '',
     model: j['model'] as String? ?? '',

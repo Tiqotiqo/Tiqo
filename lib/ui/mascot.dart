@@ -15,6 +15,7 @@ import '../data/models.dart';
 import 'focus/focus_view.dart';
 import 'common.dart' show Entrance;
 import 'kit.dart';
+import '../app/lang.dart';
 
 enum TiqoMood { idle, wave, walk, happy, think, sleep, focus, dance, look, love, stretch }
 
@@ -434,17 +435,17 @@ String mascotLine() {
   final open = s.tasksFor(const Sel.smart(SmartList.today)).where((t) => t.isOpen).length;
   final done = s.tasks.values.where((t) => t.completedAt != null && dateOnly(t.completedAt!) == dateOnly(now)).length;
   final lines = <String>[
-    if (FocusController.instance.running) ...['Shh, estamos concentrados.', 'Tú a lo tuyo, yo vigilo el reloj.'],
-    if (h >= 23 || h < 6) ...['Es tarde… ¿lo dejamos para mañana?', 'Zzz… ah, hola.'],
-    if (h >= 6 && h < 12) ...['¡Buenos días!', 'Café y a por la primera tarea.'],
-    if (h >= 12 && h < 20) ...['¿Qué tal va la tarde?', 'Un paso más y listo.'],
-    if (open == 0) ...['Nada pendiente para hoy. ¡Bien!', 'Hoy está todo limpio.'] else ...[
-      open == 1 ? 'Te queda 1 tarea hoy.' : 'Te quedan $open tareas hoy.',
-      'Empieza por la más pequeña.',
+    if (FocusController.instance.running) ...[tr('Shh, we\'re focusing.', 'Shh, estamos concentrados.'), tr('You do your thing, I\'ll watch the clock.', 'Tú a lo tuyo, yo vigilo el reloj.')],
+    if (h >= 23 || h < 6) ...[tr('It\'s late… leave it for tomorrow?', 'Es tarde… ¿lo dejamos para mañana?'), tr('Zzz… oh, hi.', 'Zzz… ah, hola.')],
+    if (h >= 6 && h < 12) ...[tr('Good morning!', '¡Buenos días!'), tr('Coffee, then the first task.', 'Café y a por la primera tarea.')],
+    if (h >= 12 && h < 20) ...[tr('How\'s the afternoon going?', '¿Qué tal va la tarde?'), tr('One more step and done.', 'Un paso más y listo.')],
+    if (open == 0) ...[tr('Nothing pending today. Nice!', 'Nada pendiente para hoy. ¡Bien!'), tr('Today is all clear.', 'Hoy está todo limpio.')] else ...[
+      open == 1 ? tr('1 task left today.', 'Te queda 1 tarea hoy.') : tr('$open tasks left today.', 'Te quedan $open tareas hoy.'),
+      tr('Start with the smallest one.', 'Empieza por la más pequeña.'),
     ],
-    if (done > 0) done == 1 ? 'Ya llevas 1 hecha hoy.' : 'Ya llevas $done hechas hoy. ¡Así!',
-    '¡Hola! Soy Tiqo.',
-    'Arrástrame y me siento donde quieras.',
+    if (done > 0) done == 1 ? tr('1 done today already.', 'Ya llevas 1 hecha hoy.') : tr('$done done today already. That\'s it!', 'Ya llevas $done hechas hoy. ¡Así!'),
+    tr('Hi! I\'m Tiqo.', '¡Hola! Soy Tiqo.'),
+    tr('Drag me and I\'ll sit wherever you want.', 'Arrástrame y me siento donde quieras.'),
   ];
   return lines[_lineRnd.nextInt(lines.length)];
 }
@@ -536,7 +537,7 @@ class _MascotBadgeState extends State<MascotBadge> {
     final focus = context.select<FocusController, bool>((f) => f.running);
     final mood = _react ?? (focus ? TiqoMood.focus : TiqoMood.idle);
     return Tooltip(
-      message: 'Pídeselo a Tiqo',
+      message: tr('Ask Tiqo', 'Pídeselo a Tiqo'),
       waitDuration: const Duration(milliseconds: 600),
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
@@ -739,7 +740,7 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
             : () {
                 AppState.instance.setSetting('mascotPin', const []);
                 _pause = .5;
-                _talk('¡A pasear!');
+                _talk(tr('Off for a walk!', '¡A pasear!'));
               },
         onPanStart: (d) {
           final o = pin == null ? Offset(_x.value < 0 ? _minX : _x.value, mq.size.height - bottom - size) : Offset(pin.dx * mq.size.width, pin.dy * mq.size.height);
@@ -758,7 +759,7 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
             _mood = TiqoMood.idle;
           });
           _react = 0;
-          if (first) _talk(Nav.instance.wide ? 'Aquí me quedo. Doble clic y vuelvo a pasear.' : 'Aquí me quedo. Toca dos veces y vuelvo a pasear.');
+          if (first) _talk(Nav.instance.wide ? tr('I\'ll stay here. Double-click and I\'ll walk again.', 'Aquí me quedo. Doble clic y vuelvo a pasear.') : tr('I\'ll stay here. Double-tap and I\'ll walk again.', 'Aquí me quedo. Toca dos veces y vuelvo a pasear.'));
         },
         child: Mascot(mood: _mood, size: size, flip: _dir < 0 && pin == null && _drag == null),
       ),

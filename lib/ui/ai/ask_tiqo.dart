@@ -22,6 +22,7 @@ import '../notes/md_blocks.dart';
 import '../notes/notes_view.dart' show NoteNav, mdStyle;
 import '../tasks/quick_add.dart' show QuickAddController;
 import '../voice/voice_ui.dart';
+import '../../app/lang.dart';
 
 Future<void> askTiqo(BuildContext context, {bool voice = false}) => showSqDialog<void>(context, width: 540, builder: (_) => _AskTiqo(startWithVoice: voice));
 
@@ -137,7 +138,7 @@ class _AskTiqoState extends State<_AskTiqo> {
 
   Future<void> _voice() async {
     if (_busy) return;
-    final r = await recordVoice(context, title: 'Te escucho', transcribeFirst: true);
+    final r = await recordVoice(context, title: tr('I\'m listening', 'Te escucho'), transcribeFirst: true);
     if (r == null || !mounted) return;
     final said = r.transcript?.trim() ?? '';
     if (said.isNotEmpty && _ai) {
@@ -151,12 +152,12 @@ class _AskTiqoState extends State<_AskTiqo> {
       return;
     }
     final v = Vault.instance;
-    final title = 'Nota de voz · ${DateFormat("d MMM, HH:mm", 'es').format(DateTime.now())}';
-    final n = v.newNote(title: title, folder: 'Notas de voz', body: voiceBlock(saveVoice(r.clip), r.clip));
+    final title = tr('Voice note · ${DateFormat("d MMM, HH:mm", 'en').format(DateTime.now())}', 'Nota de voz · ${DateFormat("d MMM, HH:mm", 'es').format(DateTime.now())}');
+    final n = v.newNote(title: title, folder: tr('Voice notes', 'Notas de voz'), body: voiceBlock(saveVoice(r.clip), r.clip));
     setState(() {
       _noteId = n.id;
       _reply = '';
-      _done = ['Guardada en «Notas de voz» (${fmtClock(r.clip.length)})'];
+      _done = [tr('Saved in "Voice notes" (${fmtClock(r.clip.length)})', 'Guardada en «Notas de voz» (${fmtClock(r.clip.length)})')];
       _mood = TiqoMood.happy;
     });
     haptic(true);
@@ -175,8 +176,8 @@ class _AskTiqoState extends State<_AskTiqo> {
     final hasAnswer = _busy || _reply.isNotEmpty || _done.isNotEmpty;
     final p = ai ? providerById(s.setting('aiProvider', 'anthropic')) : null;
     final suggestions = ai
-        ? const ['¿Qué tengo hoy?', 'Organízame el día', 'Resume mi última nota', 'Mañana a las 10 tengo dentista']
-        : const ['Llamar a Ana mañana a las 17', 'Entregar la práctica el viernes #clase !alta', 'Comprar pan'];
+        ? [tr('What do I have today?', '¿Qué tengo hoy?'), tr('Plan my day', 'Organízame el día'), tr('Summarize my last note', 'Resume mi última nota'), tr('Dentist tomorrow at 10', 'Mañana a las 10 tengo dentista')]
+        : [tr('Call Ana tomorrow at 5pm', 'Llamar a Ana mañana a las 17'), tr('Hand in the assignment friday #class !high', 'Entregar la práctica el viernes #clase !alta'), tr('Buy bread', 'Comprar pan')];
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xl, Sp.xl, Sp.lg),
@@ -197,7 +198,7 @@ class _AskTiqoState extends State<_AskTiqo> {
                       active: _busy,
                       base: C.muted,
                       child: BlurIn(
-                        _busy ? 'Déjame ver…' : (_done.isNotEmpty ? '¡Hecho!' : '¿Qué necesitas?'),
+                        _busy ? tr('Let me see…', 'Déjame ver…') : (_done.isNotEmpty ? tr('Done!', '¡Hecho!') : tr('What do you need?', '¿Qué necesitas?')),
                         key: ValueKey('$_busy${_done.isNotEmpty}'),
                         maxLines: 1,
                         style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2),
@@ -205,7 +206,7 @@ class _AskTiqoState extends State<_AskTiqo> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      ai ? 'Creo, muevo, busco y resumo · ${modelName(s.setting<String>('aiModel:${p!.id}', p.model))}' : 'Dímelo como lo dirías: entiendo fechas, horas y #etiquetas',
+                      ai ? tr('I create, move, search and summarize · ${modelName(s.setting<String>('aiModel:${p!.id}', p.model))}', 'Creo, muevo, busco y resumo · ${modelName(s.setting<String>('aiModel:${p.id}', p.model))}') : tr('Say it like you would: I understand dates, times and #tags', 'Dímelo como lo dirías: entiendo fechas, horas y #etiquetas'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: Fs.xs, color: C.faint),
@@ -298,7 +299,7 @@ class _AskTiqoState extends State<_AskTiqo> {
                                       children: [
                                         if (_noteId != null)
                                           Btn(
-                                            'Abrir la nota',
+                                            tr('Open the note', 'Abrir la nota'),
                                             dense: true,
                                             icon: Ic.notebook,
                                             onTap: () {
@@ -309,7 +310,7 @@ class _AskTiqoState extends State<_AskTiqo> {
                                           )
                                         else if (_canUndo)
                                           Btn(
-                                            'Deshacer',
+                                            tr('Undo', 'Deshacer'),
                                             dense: true,
                                             ghost: true,
                                             icon: Ic.rotateCcw,
@@ -318,7 +319,7 @@ class _AskTiqoState extends State<_AskTiqo> {
                                               while (s.undoDepth > _undoFrom && s.undo()) {}
                                               setState(() {
                                                 _done = const [];
-                                                _reply = 'Deshecho.';
+                                                _reply = tr('Undone.', 'Deshecho.');
                                                 _mood = TiqoMood.idle;
                                               });
                                             },
@@ -359,15 +360,15 @@ class _AskTiqoState extends State<_AskTiqo> {
                         focusedBorder: InputBorder.none,
                         disabledBorder: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                        hintText: ai ? 'Cuéntamelo como quieras…' : 'Mañana a las 10 dentista…',
+                        hintText: ai ? tr('Tell me however you like…', 'Cuéntamelo como quieras…') : tr('Dentist tomorrow at 10…', 'Mañana a las 10 dentista…'),
                         hintStyle: const TextStyle(color: C.dim),
                       ),
                     ),
                   ),
                 ),
-                IconBtn(SolarIconsOutline.microphone, tip: 'Decírmelo en voz', onTap: _busy ? null : _voice),
+                IconBtn(SolarIconsOutline.microphone, tip: tr('Say it out loud', 'Decírmelo en voz'), onTap: _busy ? null : _voice),
                 const SizedBox(width: 2),
-                _SendBtn(busy: _busy, ready: _input.text.trim().isNotEmpty, accent: accent, tip: ai ? 'Enviar' : 'Apuntar', onSend: _send, onStop: () => _cancel?.cancel()),
+                _SendBtn(busy: _busy, ready: _input.text.trim().isNotEmpty, accent: accent, tip: ai ? tr('Send', 'Enviar') : tr('Add', 'Apuntar'), onSend: _send, onStop: () => _cancel?.cancel()),
               ],
             ),
           ),
@@ -397,7 +398,7 @@ class _AskTiqoState extends State<_AskTiqo> {
             children: [
               Expanded(
                 child: Text(
-                  ai ? 'Lo que me cuentes se envía a ${p!.local ? 'tu ${p.name} local' : p.name} para entenderlo.' : 'Sin IA conectada todo se queda en tu dispositivo.',
+                  ai ? tr('What you tell me is sent to ${p!.local ? 'your local ${p.name}' : p.name} to understand it.', 'Lo que me cuentes se envía a ${p.local ? 'tu ${p.name} local' : p.name} para entenderlo.') : tr('Without a connected AI, everything stays on your device.', 'Sin IA conectada todo se queda en tu dispositivo.'),
                   style: const TextStyle(fontSize: Fs.xxs, color: C.dim),
                 ),
               ),
@@ -406,7 +407,7 @@ class _AskTiqoState extends State<_AskTiqo> {
                   onTap: _openChat,
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   builder: (h) => Text(
-                    ai ? 'Abrir el chat' : 'Conectar una IA',
+                    ai ? tr('Open the chat', 'Abrir el chat') : tr('Connect an AI', 'Conectar una IA'),
                     style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: h ? C.text : accent),
                   ),
                 ),
@@ -428,10 +429,10 @@ class _SendBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: busy ? 'Parar' : tip,
+      message: busy ? tr('Stop', 'Parar') : tip,
       child: Semantics(
         button: true,
-        label: busy ? 'Parar' : tip,
+        label: busy ? tr('Stop', 'Parar') : tip,
         child: Pressable(
           onTap: busy ? onStop : onSend,
           scale: .86,

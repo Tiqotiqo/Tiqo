@@ -20,9 +20,10 @@ import '../app/nav.dart';
 import 'kit.dart';
 import 'color_picker.dart';
 import 'glyph.dart' show Glyph;
+import '../app/lang.dart';
 
 const weekdayShort = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-const weekdayNames = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+final weekdayNames = [tr('Monday', 'Lunes'), tr('Tuesday', 'Martes'), tr('Wednesday', 'Miércoles'), tr('Thursday', 'Jueves'), tr('Friday', 'Viernes'), tr('Saturday', 'Sábado'), tr('Sunday', 'Domingo')];
 
 String fmtTime(DateTime d) => AppState.instance.use24h ? DateFormat('HH:mm').format(d) : DateFormat('h:mm a', 'es').format(d);
 
@@ -39,11 +40,11 @@ String fmtDue(Task t, DateTime now) {
   final diff = calDays(today, day);
   String label;
   if (diff == 0) {
-    label = 'Hoy';
+    label = tr('Today', 'Hoy');
   } else if (diff == 1) {
-    label = 'Mañana';
+    label = tr('Tomorrow', 'Mañana');
   } else if (diff == -1) {
-    label = 'Ayer';
+    label = tr('Yesterday', 'Ayer');
   } else if (diff > 1 && diff < 7) {
     label = weekdayNames[d.weekday - 1];
   } else if (d.year == now.year) {
@@ -55,7 +56,7 @@ String fmtDue(Task t, DateTime now) {
   return label;
 }
 
-const _wdAbbr = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+final _wdAbbr = Lang.es ? ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 String fmtShortDay(DateTime d, DateTime now) {
   final base = '${_wdAbbr[d.weekday - 1]}, ${DateFormat('d MMM', 'es').format(d).replaceAll('.', '')}';
@@ -63,18 +64,18 @@ String fmtShortDay(DateTime d, DateTime now) {
 }
 
 String greeting(DateTime now) => now.hour < 6
-    ? 'Buenas noches'
+    ? tr('Good night', 'Buenas noches')
     : now.hour < 13
-    ? 'Buenos días'
+    ? tr('Good morning', 'Buenos días')
     : now.hour < 21
-    ? 'Buenas tardes'
-    : 'Buenas noches';
+    ? tr('Good afternoon', 'Buenas tardes')
+    : tr('Good evening', 'Buenas noches');
 
 String fmtDay(DateTime d, DateTime now) {
   final diff = dateOnly(d).difference(dateOnly(now)).inDays;
-  if (diff == 0) return 'Hoy';
-  if (diff == 1) return 'Mañana';
-  if (diff == -1) return 'Ayer';
+  if (diff == 0) return tr('Today', 'Hoy');
+  if (diff == 1) return tr('Tomorrow', 'Mañana');
+  if (diff == -1) return tr('Yesterday', 'Ayer');
   return toBeginningOfSentenceCase(DateFormat('EEEE d MMM', 'es').format(d));
 }
 
@@ -288,7 +289,7 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
               ),
             ),
             const SizedBox(width: 6),
-            const Text('Deshacer', style: TextStyle(color: C.amber, fontSize: Fs.sm, fontWeight: FontWeight.w600)),
+            Text(tr('Undo', 'Deshacer'), style: TextStyle(color: C.amber, fontSize: Fs.sm, fontWeight: FontWeight.w600)),
           ],
         ),
       );
