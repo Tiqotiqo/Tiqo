@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
 import '../data/vault.dart';
+import '../app/lang.dart';
 
 class Alert {
   Alert({required this.key, required this.title, required this.body, required this.at, this.taskId, this.habitId, this.noteId, this.countdownId, this.subjectId});
@@ -31,10 +32,10 @@ DateTime? reminderTime(Task t, int minutesBefore, {int allDayAt = 9 * 60}) {
 }
 
 String describeReminder(int m, {bool allDay = false}) {
-  if (m == 0) return allDay ? 'El mismo día' : 'A la hora';
-  if (m % 1440 == 0) return m == 1440 ? '1 día antes' : '${m ~/ 1440} días antes';
-  if (m % 60 == 0) return m == 60 ? '1 hora antes' : '${m ~/ 60} horas antes';
-  return '$m min antes';
+  if (m == 0) return allDay ? tr('Same day', 'El mismo día') : tr('At the time', 'A la hora');
+  if (m % 1440 == 0) return m == 1440 ? tr('1 day before', '1 día antes') : tr('${m ~/ 1440} days before', '${m ~/ 1440} días antes');
+  if (m % 60 == 0) return m == 60 ? tr('1 hour before', '1 hora antes') : tr('${m ~/ 60} hours before', '${m ~/ 60} horas antes');
+  return tr('$m min before', '$m min antes');
 }
 
 class Reminders extends ChangeNotifier {
@@ -76,7 +77,7 @@ class Reminders extends ChangeNotifier {
         out.add(Alert(
           key: 't|${t.id}|${at.toIso8601String()}',
           title: t.title,
-          body: m == 0 ? (t.hasTime ? 'Ahora' : 'Para hoy') : describeReminder(m),
+          body: m == 0 ? (t.hasTime ? tr('Now', 'Ahora') : tr('For today', 'Para hoy')) : describeReminder(m),
           at: at,
           taskId: t.id,
         ));
@@ -84,7 +85,7 @@ class Reminders extends ChangeNotifier {
       final snooze = s.setting<String?>('snooze:${t.id}', null);
       final sAt = snooze == null ? null : DateTime.tryParse(snooze);
       if (sAt != null && !sAt.isAfter(now)) {
-        out.add(Alert(key: 's|${t.id}|$snooze', title: t.title, body: 'Pospuesta', at: sAt, taskId: t.id));
+        out.add(Alert(key: 's|${t.id}|$snooze', title: t.title, body: tr('Snoozed', 'Pospuesta'), at: sAt, taskId: t.id));
       }
     }
     for (final h in s.habits.values) {
@@ -92,12 +93,12 @@ class Reminders extends ChangeNotifier {
       final snooze = s.setting<String?>('snooze:h:${h.id}', null);
       final sAt = snooze == null ? null : DateTime.tryParse(snooze);
       if (sAt != null && !sAt.isAfter(now)) {
-        out.add(Alert(key: 'sh|${h.id}|$snooze', title: h.name, body: 'Pospuesto', at: sAt, habitId: h.id));
+        out.add(Alert(key: 'sh|${h.id}|$snooze', title: h.name, body: tr('Snoozed', 'Pospuesto'), at: sAt, habitId: h.id));
       }
       for (final m in h.allReminders) {
         final at = DateTime(now.year, now.month, now.day, 0, m);
         if (at.isAfter(now) || at.isBefore(window)) continue;
-        out.add(Alert(key: 'h|${h.id}|${dayKey(now)}|$m', title: h.name, body: h.why.isNotEmpty ? h.why : (h.quit ? 'Sigue así hoy' : 'Hábito de hoy'), at: at, habitId: h.id));
+        out.add(Alert(key: 'h|${h.id}|${dayKey(now)}|$m', title: h.name, body: h.why.isNotEmpty ? h.why : (h.quit ? tr('Keep it up today', 'Sigue así hoy') : tr('Today\'s habit', 'Hábito de hoy')), at: at, habitId: h.id));
       }
     }
     final digest = s.setting('dailyDigest', -1);
@@ -107,7 +108,7 @@ class Reminders extends ChangeNotifier {
     if (dayDue) {
       for (final c in s.countdowns.values) {
         if (c.nextDate(today) != today) continue;
-        out.add(Alert(key: 'c|${c.id}|${dayKey(today)}', title: c.title, body: 'Es hoy', at: dayAt, countdownId: c.id));
+        out.add(Alert(key: 'c|${c.id}|${dayKey(today)}', title: c.title, body: tr('It\'s today', 'Es hoy'), at: dayAt, countdownId: c.id));
       }
     }
     final v = Vault.instance;
@@ -115,12 +116,12 @@ class Reminders extends ChangeNotifier {
       for (final n in v.notes.values) {
         final at = n.remindAt;
         if (at != null && !at.isAfter(now) && !at.isBefore(window)) {
-          out.add(Alert(key: 'n|${n.id}|${at.toIso8601String()}', title: n.title.isEmpty ? 'Nota' : n.title, body: 'Nota', at: at, noteId: n.id));
+          out.add(Alert(key: 'n|${n.id}|${at.toIso8601String()}', title: n.title.isEmpty ? tr('Note', 'Nota') : n.title, body: tr('Note', 'Nota'), at: at, noteId: n.id));
         }
         final snooze = s.setting<String?>('snooze:n:${n.id}', null);
         final sAt = snooze == null ? null : DateTime.tryParse(snooze);
         if (sAt != null && !sAt.isAfter(now)) {
-          out.add(Alert(key: 'sn|${n.id}|$snooze', title: n.title.isEmpty ? 'Nota' : n.title, body: 'Pospuesta', at: sAt, noteId: n.id));
+          out.add(Alert(key: 'sn|${n.id}|$snooze', title: n.title.isEmpty ? tr('Note', 'Nota') : n.title, body: tr('Snoozed', 'Pospuesta'), at: sAt, noteId: n.id));
         }
       }
       if (dayDue) {
@@ -131,7 +132,7 @@ class Reminders extends ChangeNotifier {
             out.add(Alert(
               key: 'e|${sub.id}|${x.id}|$left|${dayKey(x.date)}',
               title: '${x.kind} · ${sub.name}${x.title.isNotEmpty && x.title != x.kind ? ': ${x.title}' : ''}',
-              body: left == 1 ? 'Mañana' : 'Dentro de 7 días',
+              body: left == 1 ? tr('Tomorrow', 'Mañana') : tr('In 7 days', 'Dentro de 7 días'),
               at: dayAt,
               subjectId: sub.id,
             ));
@@ -143,7 +144,7 @@ class Reminders extends ChangeNotifier {
       final at = DateTime(now.year, now.month, now.day, 0, digest);
       if (!at.isAfter(now) && at.isAfter(window)) {
         final n = s.countFor(const Sel.smart(SmartList.today));
-        out.add(Alert(key: 'd|${dayKey(now)}', title: 'Tu día', body: n == 0 ? 'Nada pendiente para hoy' : '$n ${n == 1 ? 'tarea' : 'tareas'} para hoy', at: at));
+        out.add(Alert(key: 'd|${dayKey(now)}', title: tr('Your day', 'Tu día'), body: n == 0 ? tr('Nothing pending today', 'Nada pendiente para hoy') : tr('$n ${n == 1 ? 'task' : 'tasks'} for today', '$n ${n == 1 ? 'tarea' : 'tareas'} para hoy'), at: at));
       }
     }
     return out.where((a) => !_fired.contains(a.key)).toList()..sort((a, b) => a.at.compareTo(b.at));
@@ -160,10 +161,10 @@ class Reminders extends ChangeNotifier {
       for (final m in t.reminders) {
         final at = reminderTime(t, m, allDayAt: allDayAt);
         if (at == null || !inRange(at)) continue;
-        out.add(Alert(key: 't|${t.id}|${at.toIso8601String()}', title: t.title, body: m == 0 ? (t.hasTime ? 'Ahora' : 'Para hoy') : describeReminder(m), at: at, taskId: t.id));
+        out.add(Alert(key: 't|${t.id}|${at.toIso8601String()}', title: t.title, body: m == 0 ? (t.hasTime ? tr('Now', 'Ahora') : tr('For today', 'Para hoy')) : describeReminder(m), at: at, taskId: t.id));
       }
       final sAt = DateTime.tryParse(s.setting<String?>('snooze:${t.id}', null) ?? '');
-      if (sAt != null && inRange(sAt)) out.add(Alert(key: 's|${t.id}|${sAt.toIso8601String()}', title: t.title, body: 'Pospuesta', at: sAt, taskId: t.id));
+      if (sAt != null && inRange(sAt)) out.add(Alert(key: 's|${t.id}|${sAt.toIso8601String()}', title: t.title, body: tr('Snoozed', 'Pospuesta'), at: sAt, taskId: t.id));
     }
     final today = dateOnly(now);
     for (var i = 0; i <= days; i++) {
@@ -173,14 +174,14 @@ class Reminders extends ChangeNotifier {
         for (final m in h.allReminders) {
           final at = DateTime(day.year, day.month, day.day, 0, m);
           if (!inRange(at)) continue;
-          out.add(Alert(key: 'h|${h.id}|${dayKey(day)}|$m', title: h.name, body: h.why.isNotEmpty ? h.why : (h.quit ? 'Sigue así hoy' : 'Hábito de hoy'), at: at, habitId: h.id));
+          out.add(Alert(key: 'h|${h.id}|${dayKey(day)}|$m', title: h.name, body: h.why.isNotEmpty ? h.why : (h.quit ? tr('Keep it up today', 'Sigue así hoy') : tr('Today\'s habit', 'Hábito de hoy')), at: at, habitId: h.id));
         }
       }
       final digest = s.setting('dailyDigest', -1);
       final dayAt = DateTime(day.year, day.month, day.day, 0, digest >= 0 ? digest : 9 * 60);
       if (inRange(dayAt)) {
         for (final c in s.countdowns.values) {
-          if (c.nextDate(day) == day) out.add(Alert(key: 'c|${c.id}|${dayKey(day)}', title: c.title, body: 'Es hoy', at: dayAt, countdownId: c.id));
+          if (c.nextDate(day) == day) out.add(Alert(key: 'c|${c.id}|${dayKey(day)}', title: c.title, body: tr('It\'s today', 'Es hoy'), at: dayAt, countdownId: c.id));
         }
         final v = Vault.instance;
         if (v.ready) {
@@ -191,7 +192,7 @@ class Reminders extends ChangeNotifier {
               out.add(Alert(
                 key: 'e|${sub.id}|${x.id}|$left|${dayKey(x.date)}',
                 title: '${x.kind} · ${sub.name}${x.title.isNotEmpty && x.title != x.kind ? ': ${x.title}' : ''}',
-                body: left == 1 ? 'Mañana' : 'Dentro de 7 días',
+                body: left == 1 ? tr('Tomorrow', 'Mañana') : tr('In 7 days', 'Dentro de 7 días'),
                 at: dayAt,
                 subjectId: sub.id,
               ));
@@ -200,7 +201,7 @@ class Reminders extends ChangeNotifier {
         }
         if (digest >= 0) {
           final n = i == 0 ? s.countFor(const Sel.smart(SmartList.today)) : -1;
-          out.add(Alert(key: 'd|${dayKey(day)}', title: 'Tu día', body: n < 0 ? 'Mira lo que tienes para hoy' : (n == 0 ? 'Nada pendiente para hoy' : '$n ${n == 1 ? 'tarea' : 'tareas'} para hoy'), at: dayAt));
+          out.add(Alert(key: 'd|${dayKey(day)}', title: tr('Your day', 'Tu día'), body: n < 0 ? tr('See what you have today', 'Mira lo que tienes para hoy') : (n == 0 ? tr('Nothing pending today', 'Nada pendiente para hoy') : tr('$n ${n == 1 ? 'task' : 'tasks'} for today', '$n ${n == 1 ? 'tarea' : 'tareas'} para hoy')), at: dayAt));
         }
       }
     }
@@ -208,7 +209,7 @@ class Reminders extends ChangeNotifier {
     if (v.ready) {
       for (final n in v.notes.values) {
         final at = n.remindAt;
-        if (at != null && inRange(at)) out.add(Alert(key: 'n|${n.id}|${at.toIso8601String()}', title: n.title.isEmpty ? 'Nota' : n.title, body: 'Nota', at: at, noteId: n.id));
+        if (at != null && inRange(at)) out.add(Alert(key: 'n|${n.id}|${at.toIso8601String()}', title: n.title.isEmpty ? tr('Note', 'Nota') : n.title, body: tr('Note', 'Nota'), at: at, noteId: n.id));
       }
     }
     return out.where((a) => !_fired.contains(a.key)).toList()..sort((a, b) => a.at.compareTo(b.at));

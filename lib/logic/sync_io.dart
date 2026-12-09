@@ -12,6 +12,7 @@ import '../data/app_state.dart';
 import '../data/sync_clock.dart';
 import '../data/vault.dart';
 import 'net/net.dart';
+import '../app/lang.dart';
 
 abstract class _Transport {
   Future<void> ensure();
@@ -75,8 +76,8 @@ class _Dav implements _Transport {
   Future<void> ensure() async {
     for (final d in ['', 'devices/', 'files/']) {
       final (code, _) = await davRequest('MKCOL', _u(d), user: user, pass: pass);
-      if (code == 0) throw const SocketException('Sin conexión con el servidor WebDAV');
-      if (code == 401 || code == 403) throw const HttpException('Usuario o contraseña de WebDAV no válidos');
+      if (code == 0) throw SocketException(tr('Can\'t reach the WebDAV server', 'Sin conexión con el servidor WebDAV'));
+      if (code == 401 || code == 403) throw HttpException(tr('Invalid WebDAV username or password', 'Usuario o contraseña de WebDAV no válidos'));
     }
   }
 
@@ -198,9 +199,9 @@ class Sync {
       return null;
     }
     final t = _transport();
-    if (t == null) return 'Falta configurar la sincronización.';
+    if (t == null) return tr('Sync isn\'t set up yet.', 'Falta configurar la sincronización.');
     _running = true;
-    status.value = 'Sincronizando…';
+    status.value = tr('Syncing…', 'Sincronizando…');
     String? error;
     try {
       _bootstrap();
@@ -248,20 +249,20 @@ class Sync {
         final snap = _snapshot();
         final bytes = await Isolate.run(() => Uint8List.fromList(utf8.encode(jsonEncode(snap))));
         final ok = await t.write('devices/$me.json', bytes);
-        if (!ok) throw const HttpException('No se pudo subir la copia de este dispositivo');
+        if (!ok) throw HttpException(tr('Couldn\'t upload this device\'s copy', 'No se pudo subir la copia de este dispositivo'));
         _s.setSettingQuiet('syncWrote', top);
       }
       final now = DateTime.now();
       _s.setSettingQuiet('syncLast', now.toIso8601String());
-      status.value = applied > 0 ? 'Al día · $applied cambios traídos' : 'Al día';
+      status.value = applied > 0 ? tr('Up to date · $applied changes pulled', 'Al día · $applied cambios traídos') : tr('All caught up', 'Al día');
     } catch (e) {
       error = e is SocketException
-          ? 'Sin conexión: ${e.message}'
+          ? tr('No connection: ${e.message}', 'Sin conexión: ${e.message}')
           : e is HttpException
               ? e.message
               : e is FileSystemException
-                  ? 'No se puede escribir en la carpeta: ${e.osError?.message ?? e.message}'
-                  : 'Error al sincronizar: $e';
+                  ? tr('Can\'t write to the folder: ${e.osError?.message ?? e.message}', 'No se puede escribir en la carpeta: ${e.osError?.message ?? e.message}')
+                  : tr('Sync error: $e', 'Error al sincronizar: $e');
       status.value = error;
     } finally {
       _running = false;
@@ -333,11 +334,11 @@ class Sync {
 
   static Future<String?> test() async {
     final t = _transport();
-    if (t == null) return 'Falta configurar la sincronización.';
+    if (t == null) return tr('Sync isn\'t set up yet.', 'Falta configurar la sincronización.');
     try {
       await t.ensure();
       final ok = await t.write('devices/.prueba', Uint8List.fromList(utf8.encode('ok')));
-      return ok ? null : 'No se pudo escribir en el destino.';
+      return ok ? null : tr('Couldn\'t write to the destination.', 'No se pudo escribir en el destino.');
     } catch (e) {
       return '$e';
     }

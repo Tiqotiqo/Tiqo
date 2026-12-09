@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:ui' show Offset;
 
 import '../data/vault.dart';
+import '../app/lang.dart';
 
 enum GraphKind { note, tag, ghost }
 
@@ -135,7 +136,7 @@ bool matchesQuery(Note n, String query) {
   }
 
   for (final n in notes) {
-    nodes[n.id] = GraphNode(n.id, n.title.isEmpty ? 'Sin título' : n.title, GraphKind.note, created: n.created, noteId: n.id);
+    nodes[n.id] = GraphNode(n.id, n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title, GraphKind.note, created: n.created, noteId: n.id);
   }
   for (final n in notes) {
     for (final raw in n.links) {

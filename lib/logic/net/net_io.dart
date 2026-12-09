@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import '../../app/lang.dart';
 
 bool get netSupported => true;
 
@@ -17,18 +18,18 @@ class NetCancel {
 }
 
 String netError(Object e) {
-  if (e is TimeoutException) return 'El servidor tarda demasiado en responder.';
-  if (e is HandshakeException || e is TlsException) return 'Fallo de conexión segura (TLS). Revisa la fecha del equipo o el proxy.';
+  if (e is TimeoutException) return tr('The server is taking too long to respond.', 'El servidor tarda demasiado en responder.');
+  if (e is HandshakeException || e is TlsException) return tr('Secure connection (TLS) failed. Check your computer\'s date or proxy.', 'Fallo de conexión segura (TLS). Revisa la fecha del equipo o el proxy.');
   if (e is SocketException) {
     final m = e.osError?.message.toLowerCase() ?? e.message.toLowerCase();
     if (m.contains('refused') || m.contains('rechaz') || e.osError?.errorCode == 10061 || e.osError?.errorCode == 111) {
-      return 'No hay nada escuchando en esa dirección.';
+      return tr('Nothing is listening at that address.', 'No hay nada escuchando en esa dirección.');
     }
-    if (m.contains('host') || m.contains('lookup') || m.contains('nombre')) return 'Sin internet o la dirección no existe.';
-    return 'Sin conexión con el servidor.';
+    if (m.contains('host') || m.contains('lookup') || m.contains('nombre')) return tr('No internet, or the address doesn\'t exist.', 'Sin internet o la dirección no existe.');
+    return tr('Can\'t reach the server.', 'Sin conexión con el servidor.');
   }
-  if (e is FormatException) return 'La dirección no es válida.';
-  if (e is HttpException) return 'La conexión se cortó.';
+  if (e is FormatException) return tr('The address isn\'t valid.', 'La dirección no es válida.');
+  if (e is HttpException) return tr('The connection dropped.', 'La conexión se cortó.');
   return '$e';
 }
 
@@ -49,7 +50,7 @@ Future<(int, String)> postJson(String url, Map<String, String> headers, String b
     final text = await res.transform(utf8.decoder).join();
     return (res.statusCode, text);
   } catch (e) {
-    return (0, cancel?.cancelled == true ? 'Cancelado' : netError(e));
+    return (0, cancel?.cancelled == true ? tr('Canceled', 'Cancelado') : netError(e));
   } finally {
     c.close();
   }
@@ -83,7 +84,7 @@ Future<(int, String)> postMultipart(String url, Map<String, String> headers, Map
     final res = await req.close().timeout(const Duration(minutes: 5));
     return (res.statusCode, await res.transform(utf8.decoder).join());
   } catch (e) {
-    return (0, cancel?.cancelled == true ? 'Cancelado' : netError(e));
+    return (0, cancel?.cancelled == true ? tr('Canceled', 'Cancelado') : netError(e));
   } finally {
     c.close();
   }
@@ -108,7 +109,7 @@ Future<(int, String)> postStream(String url, Map<String, String> headers, String
     }
     return (res.statusCode, '');
   } catch (e) {
-    return (0, cancel?.cancelled == true ? 'Cancelado' : netError(e));
+    return (0, cancel?.cancelled == true ? tr('Canceled', 'Cancelado') : netError(e));
   } finally {
     c.close();
   }
@@ -142,17 +143,17 @@ class McpHost {
   }
 
   static Future<String?> _start(int port, Future<Map<String, dynamic>> Function(Map<String, dynamic>) handle) async {
-    if (port < 1 || port > 65535) return 'Puerto $port no válido.';
+    if (port < 1 || port > 65535) return tr('Port $port isn\'t valid.', 'Puerto $port no válido.');
     try {
       _s = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
     } on SocketException catch (e) {
       final code = e.osError?.errorCode;
       if (code == 10048 || code == 98 || code == 48 || '${e.osError?.message}'.toLowerCase().contains('in use')) {
-        return 'El puerto $port está ocupado por otra app. Ciérrala o cambia el puerto.';
+        return tr('Port $port is in use by another app. Close it or change the port.', 'El puerto $port está ocupado por otra app. Ciérrala o cambia el puerto.');
       }
-      return 'No se pudo abrir el puerto $port: ${netError(e)}';
+      return tr('Couldn\'t open port $port: ${netError(e)}', 'No se pudo abrir el puerto $port: ${netError(e)}');
     } catch (e) {
-      return 'No se pudo abrir el puerto $port: $e';
+      return tr('Couldn\'t open port $port: $e', 'No se pudo abrir el puerto $port: $e');
     }
     _s!.listen(
       (req) => _serve(req, handle),
@@ -174,7 +175,7 @@ class McpHost {
         final body = await utf8.decoder.bind(req).join();
         final msg = jsonDecode(body);
         Future<Map<String, dynamic>> one(Object? m) {
-          if (m is! Map) return Future.value(_err(null, -32600, 'Petición no válida'));
+          if (m is! Map) return Future.value(_err(null, -32600, tr('Invalid request', 'Petición no válida')));
           return handle(Map<String, dynamic>.from(m));
         }
 
@@ -203,7 +204,7 @@ class McpHost {
     } on FormatException catch (e) {
       res.statusCode = 400;
       res.headers.contentType = ContentType.json;
-      res.write(jsonEncode(_err(null, -32700, 'JSON no válido: ${e.message}')));
+      res.write(jsonEncode(_err(null, -32700, tr('Invalid JSON: ${e.message}', 'JSON no válido: ${e.message}'))));
     } catch (e) {
       try {
         res.statusCode = 500;

@@ -1,5 +1,6 @@
 import '../data/models.dart';
 import 'recurrence.dart' show nthWeekday;
+import '../app/lang.dart';
 
 class IcsEvent {
   IcsEvent(this.uid, this.title, this.start, this.end, this.allDay, this.location, this.notes, this.rrule, this.exdates);
@@ -81,7 +82,7 @@ List<IcsEvent> parseIcs(String raw) {
           cur = null;
           continue;
         }
-        out.add(IcsEvent(cur['UID'] ?? '${start.millisecondsSinceEpoch}-${cur['SUMMARY']}', _unescape(cur['SUMMARY'] ?? 'Sin título'), start, end, allDay,
+        out.add(IcsEvent(cur['UID'] ?? '${start.millisecondsSinceEpoch}-${cur['SUMMARY']}', _unescape(cur['SUMMARY'] ?? tr('Untitled', 'Sin título')), start, end, allDay,
             _unescape(cur['LOCATION'] ?? ''), _unescape(cur['DESCRIPTION'] ?? ''), rule, ex));
       }
       cur = null;

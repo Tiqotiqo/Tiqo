@@ -2,6 +2,7 @@ import '../data/app_state.dart';
 import '../data/models.dart';
 import 'ics.dart';
 import 'net/net.dart';
+import '../app/lang.dart';
 
 (DateTime, DateTime) _window() {
   final now = DateTime.now();
@@ -16,10 +17,10 @@ int loadIcsInto(CalSource c, String raw) {
 }
 
 Future<String?> syncSource(CalSource c) async {
-  if (c.url.isEmpty) return 'Este calendario se importó de un archivo';
+  if (c.url.isEmpty) return tr('This calendar was imported from a file', 'Este calendario se importó de un archivo');
   final (code, body) = await getText(c.url);
-  if (code != 200) return code == 0 ? 'Sin conexión: $body' : 'El servidor respondió $code';
-  if (!body.contains('BEGIN:VCALENDAR')) return 'La dirección no devuelve un calendario .ics';
+  if (code != 200) return code == 0 ? tr('No connection: $body', 'Sin conexión: $body') : tr('The server replied $code', 'El servidor respondió $code');
+  if (!body.contains('BEGIN:VCALENDAR')) return tr('The address doesn\'t return an .ics calendar', 'La dirección no devuelve un calendario .ics');
   loadIcsInto(c, body);
   return null;
 }

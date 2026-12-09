@@ -14,6 +14,7 @@ import '../data/vault.dart';
 import '../ui/habits/habits_view.dart' show HabitNav;
 import '../ui/notes/notes_view.dart' show NoteNav;
 import 'reminders.dart';
+import '../app/lang.dart';
 
 abstract final class SystemNotifications {
   static final _plugin = FlutterLocalNotificationsPlugin();
@@ -41,10 +42,10 @@ abstract final class SystemNotifications {
         onDidReceiveNotificationResponse: _open,
       );
       final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-      await android?.createNotificationChannel(const AndroidNotificationChannel(
+      await android?.createNotificationChannel(AndroidNotificationChannel(
         _channel,
-        'Recordatorios',
-        description: 'Avisos de tareas, hábitos y notas',
+        tr('Reminders', 'Recordatorios'),
+        description: tr('Reminders for tasks, habits and notes', 'Avisos de tareas, hábitos y notas'),
         importance: Importance.max,
       ));
       final launch = await _plugin.getNotificationAppLaunchDetails();
@@ -108,11 +109,11 @@ abstract final class SystemNotifications {
             : a.noteId != null
                 ? 'note:${a.noteId}'
                 : 'today';
-    const details = NotificationDetails(
+    final details = NotificationDetails(
       android: AndroidNotificationDetails(
         _channel,
-        'Recordatorios',
-        channelDescription: 'Avisos de tareas, hábitos y notas',
+        tr('Reminders', 'Recordatorios'),
+        channelDescription: tr('Reminders for tasks, habits and notes', 'Avisos de tareas, hábitos y notas'),
         importance: Importance.max,
         priority: Priority.high,
         icon: 'ic_stat_notify',

@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../app/native/win_native.dart' show openExternal;
 import '../data/app_state.dart';
+import '../app/lang.dart';
 
 abstract final class ChatgptAuth {
   static const _authorize = 'https://auth.openai.com/api/accounts/authorize';
@@ -73,7 +74,7 @@ abstract final class ChatgptAuth {
   }
 
   static Future<String?> signIn() async {
-    if (!supported) return 'Solo en el ordenador.';
+    if (!supported) return tr('Desktop only.', 'Solo en el ordenador.');
     await _server?.close(force: true);
     final server = _server = await _listen();
     final redirect = 'http://127.0.0.1:${server.port}/auth/callback';
@@ -108,29 +109,29 @@ abstract final class ChatgptAuth {
       final p = req.uri.queryParameters;
       req.response.headers.contentType = ContentType.html;
       req.response.write('<!doctype html><meta charset="utf-8"><title>Tiqotiqo</title>'
-          '<body style="background:#161616;color:#ECECEC;font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">'
-          '<div style="text-align:center"><h2>${p['error'] == null ? 'Listo' : 'No se pudo entrar'}</h2>'
-          '<p style="color:#A3A3A3">Puedes cerrar esta pestaña y volver a Tiqotiqo.</p></div></body>');
+          '<body style="background:#161616;color:#ECECEC;font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">');
+      req.response.write(tr('<div style="text-align:center"><h2>${p['error'] == null ? 'Done' : 'Couldn\'t sign in'}</h2>', '<div style="text-align:center"><h2>${p['error'] == null ? 'Listo' : 'No se pudo entrar'}</h2>'));
+      req.response.write(tr('<p style="color:#A3A3A3">You can close this tab and go back to Tiqotiqo.</p></div></body>', '<p style="color:#A3A3A3">Puedes cerrar esta pestaña y volver a Tiqotiqo.</p></div></body>'));
       await req.response.close();
       if (!got.isCompleted) got.complete(p);
     });
     if (!await openExternal(url)) {
       await server.close(force: true);
-      return 'No se pudo abrir el navegador.';
+      return tr('Couldn\'t open the browser.', 'No se pudo abrir el navegador.');
     }
     Map<String, String> p;
     try {
       p = await got.future.timeout(const Duration(minutes: 5));
     } on TimeoutException {
       await server.close(force: true);
-      return 'Se acabó el tiempo para entrar. Vuelve a intentarlo.';
+      return tr('Sign-in timed out. Try again.', 'Se acabó el tiempo para entrar. Vuelve a intentarlo.');
     }
     await server.close(force: true);
     _server = null;
-    if (p['error'] != null) return p['error'] == 'access_denied' ? 'Has cancelado el acceso.' : 'ChatGPT dijo: ${p['error_description'] ?? p['error']}';
-    if (p['state'] != state || p['code'] == null) return 'La respuesta no coincide. Vuelve a intentarlo.';
+    if (p['error'] != null) return p['error'] == 'access_denied' ? tr('You canceled sign-in.', 'Has cancelado el acceso.') : tr('ChatGPT said: ${p['error_description'] ?? p['error']}', 'ChatGPT dijo: ${p['error_description'] ?? p['error']}');
+    if (p['state'] != state || p['code'] == null) return tr('The response doesn\'t match. Try again.', 'La respuesta no coincide. Vuelve a intentarlo.');
     final clientId = p['client_id'] ?? issued;
-    if (clientId == null) return 'ChatGPT no devolvió el identificador de la app.';
+    if (clientId == null) return tr('ChatGPT didn\'t return the app identifier.', 'ChatGPT no devolvió el identificador de la app.');
     final (code, body) = await _post({
       'grant_type': 'authorization_code',
       'client_id': clientId,
@@ -139,12 +140,12 @@ abstract final class ChatgptAuth {
       'redirect_uri': redirect,
       'resource': _resource,
     });
-    if (code != 200) return 'No se pudo completar la entrada (${code == 0 ? body : 'error $code'}).';
+    if (code != 200) return tr('Couldn\'t complete sign-in (${code == 0 ? body : 'error $code'}).', 'No se pudo completar la entrada (${code == 0 ? body : 'error $code'}).');
     final t = Map<String, dynamic>.from(jsonDecode(body) as Map);
     final scopes = '${t['scope'] ?? ''}';
-    if (scopes.isNotEmpty && !scopes.contains('chatgpt.tokens.use.direct')) return 'Tu cuenta no permitió usar el plan en otras apps.';
+    if (scopes.isNotEmpty && !scopes.contains('chatgpt.tokens.use.direct')) return tr('Your account doesn\'t allow using the plan in other apps.', 'Tu cuenta no permitió usar el plan en otras apps.');
     final id = _claims(t['id_token'] as String?);
-    if (id['nonce'] != null && id['nonce'] != nonce) return 'La respuesta no coincide. Vuelve a intentarlo.';
+    if (id['nonce'] != null && id['nonce'] != nonce) return tr('The response doesn\'t match. Try again.', 'La respuesta no coincide. Vuelve a intentarlo.');
     _save({
       'client_id': clientId,
       'access_token': t['access_token'],

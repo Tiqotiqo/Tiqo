@@ -9,6 +9,7 @@ import 'package:record/record.dart';
 import '../data/app_state.dart';
 import '../data/vault.dart';
 import 'net/net.dart';
+import '../app/lang.dart';
 
 class VoiceClip {
   const VoiceClip(this.bytes, this.length, this.levels);
@@ -30,7 +31,7 @@ class VoiceRecorder {
 
   Future<String?> start() async {
     try {
-      if (!await _rec.hasPermission()) return 'Tiqo no tiene permiso para usar el micrófono.';
+      if (!await _rec.hasPermission()) return tr('Tiqo doesn\'t have permission to use the microphone.', 'Tiqo no tiene permiso para usar el micrófono.');
       final dir = await getTemporaryDirectory();
       _path = '${dir.path}/tiqo-rec-${DateTime.now().microsecondsSinceEpoch}.m4a';
       await _rec.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 32000, sampleRate: 16000, numChannels: 1, noiseSuppress: true, autoGain: true), path: _path!);
@@ -43,9 +44,9 @@ class VoiceRecorder {
       });
       return null;
     } on ProcessException {
-      return Platform.isLinux ? 'No encuentro el micrófono. En Linux hacen falta parecord (pulseaudio-utils o pipewire-pulse) y ffmpeg.' : 'No se pudo abrir el micrófono.';
+      return Platform.isLinux ? tr('Can\'t find the microphone. On Linux you need parecord (pulseaudio-utils or pipewire-pulse) and ffmpeg.', 'No encuentro el micrófono. En Linux hacen falta parecord (pulseaudio-utils o pipewire-pulse) y ffmpeg.') : tr('Couldn\'t open the microphone.', 'No se pudo abrir el micrófono.');
     } catch (e) {
-      return 'No se pudo abrir el micrófono: $e';
+      return tr('Couldn\'t open the microphone: $e', 'No se pudo abrir el micrófono: $e');
     }
   }
 
@@ -141,12 +142,12 @@ class SttProvider {
   final bool local;
 }
 
-const sttProviders = [
-  SttProvider('off', 'Sin transcribir', '', ''),
+final sttProviders = [
+  SttProvider('off', tr('Not transcribed', 'Sin transcribir'), '', ''),
   SttProvider('groq', 'Groq (Whisper)', 'https://api.groq.com/openai/v1', 'whisper-large-v3-turbo', keyOf: 'groq'),
   SttProvider('openai', 'OpenAI (Whisper)', 'https://api.openai.com/v1', 'whisper-1', keyOf: 'openai'),
   SttProvider('mistral', 'Mistral (Voxtral)', 'https://api.mistral.ai/v1', 'voxtral-mini-latest', keyOf: 'mistral'),
-  SttProvider('local', 'Servidor local (Whisper)', 'http://localhost:8000/v1', 'whisper-1', local: true),
+  SttProvider('local', tr('Local server (Whisper)', 'Servidor local (Whisper)'), 'http://localhost:8000/v1', 'whisper-1', local: true),
 ];
 
 SttProvider sttProvider(AppState s) {
@@ -164,8 +165,8 @@ bool sttReady(AppState s) {
 
 String? sttProblem(AppState s) {
   final p = sttProvider(s);
-  if (p.id == 'off') return 'Elige un servicio de transcripción en Tiqo IA → Configurar.';
-  if (!p.local && _sttKey(s, p).trim().isEmpty) return 'Falta la clave de ${p.name.split(' ').first}: añádela en Tiqo IA → Configurar.';
+  if (p.id == 'off') return tr('Choose a transcription service in Tiqo AI → Set up.', 'Elige un servicio de transcripción en Tiqo IA → Configurar.');
+  if (!p.local && _sttKey(s, p).trim().isEmpty) return tr('The ${p.name.split(' ').first} key is missing: add it in Tiqo AI → Set up.', 'Falta la clave de ${p.name.split(' ').first}: añádela en Tiqo IA → Configurar.');
   return null;
 }
 
@@ -187,17 +188,17 @@ Future<(String?, String?)> transcribe(Uint8List bytes, {NetCancel? cancel}) asyn
     mime: 'audio/mp4',
     cancel: cancel,
   );
-  if (code == 0) return (null, p.local ? 'No responde el servidor local de transcripción.' : 'Sin conexión: $body');
-  if (code == 401 || code == 403) return (null, 'La clave de ${p.name} no es válida.');
-  if (code == 429) return (null, 'Demasiadas peticiones o sin saldo en ${p.name}.');
-  if (code < 200 || code >= 300) return (null, 'Error $code al transcribir.');
+  if (code == 0) return (null, p.local ? tr('The local transcription server isn\'t responding.', 'No responde el servidor local de transcripción.') : tr('No connection: $body', 'Sin conexión: $body'));
+  if (code == 401 || code == 403) return (null, tr('The ${p.name} key isn\'t valid.', 'La clave de ${p.name} no es válida.'));
+  if (code == 429) return (null, tr('Too many requests or no credit left on ${p.name}.', 'Demasiadas peticiones o sin saldo en ${p.name}.'));
+  if (code < 200 || code >= 300) return (null, tr('Error $code while transcribing.', 'Error $code al transcribir.'));
   try {
     final j = jsonDecode(body);
     final t = (j is Map ? j['text'] : null) as String?;
-    if (t == null || t.trim().isEmpty) return (null, 'No se entendió nada en el audio.');
+    if (t == null || t.trim().isEmpty) return (null, tr('Nothing could be understood in the audio.', 'No se entendió nada en el audio.'));
     return (t.trim(), null);
   } catch (_) {
-    return (null, 'Respuesta rara del servicio de transcripción.');
+    return (null, tr('Unexpected response from the transcription service.', 'Respuesta rara del servicio de transcripción.'));
   }
 }
 

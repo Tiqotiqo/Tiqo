@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../data/app_state.dart';
 import '../data/models.dart';
+import '../app/lang.dart';
 
 class Stats {
   Stats(this.s, this.days, {DateTime? now}) : today = dateOnly(now ?? DateTime.now()) {
@@ -71,7 +72,7 @@ class Stats {
       byWeekday[t.completedAt!.weekday - 1]++;
       byHour[t.completedAt!.hour]++;
       byPriority[t.priority.index]++;
-      final name = s.listOf(t)?.name ?? 'Bandeja de entrada';
+      final name = s.listOf(t)?.name ?? tr('Inbox', 'Bandeja de entrada');
       byList[name] = (byList[name] ?? 0) + 1;
       for (final tag in t.tags) {
         final root = tag.split('/').first;
