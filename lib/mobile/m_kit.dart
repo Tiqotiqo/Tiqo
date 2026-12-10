@@ -1,3 +1,4 @@
+import 'dart:math' show min;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
@@ -16,23 +17,23 @@ abstract final class M {
   static const bg = Color(0xFF0E0E0E);
   static const card = Color(0xFF191919);
   static const card2 = Color(0xFF222222);
-  static const sep = Color(0x0DFFFFFF);
-  static const press = Color(0x14FFFFFF);
+  static const sep = C.hover;
+  static const press = C.active;
   static const radius = 22.0;
   static const side = 16.0;
 
-  static const amber = Color(0xFFFFCF33);
-  static const teal = Color(0xFF2ED3C6);
-  static const blue = Color(0xFF3D8BFF);
-  static const red = Color(0xFFFF5A4E);
+  static const amber = C.amber;
+  static const teal = C.teal;
+  static const blue = C.blue;
+  static const red = C.red;
   static const lime = Color(0xFFA3E635);
   static const sky = Color(0xFF38BDF8);
-  static const orange = Color(0xFFFF9F0A);
-  static const green = Color(0xFF30D158);
-  static const rose = Color(0xFFFF5E8E);
-  static const violet = Color(0xFFA48BFF);
+  static const orange = C.sand;
+  static const green = C.green;
+  static const rose = C.rose;
+  static const violet = C.violet;
   static const pink = Color(0xFFF472D0);
-  static const slate = Color(0xFF98A2B3);
+  static const slate = C.slate;
 }
 
 const mIcon = Color(0xFFE4E4E4);
@@ -40,11 +41,11 @@ Color destColor(Dest d) => mIcon;
 
 String destShort(Dest d) => switch (d) {
       Dest.notes => 'Notas',
-      Dest.focus => 'Enfoque',
+      Dest.focus => 'Focus',
       Dest.stats => 'Resumen',
       Dest.study => 'Estudios',
-      Dest.board => 'Tablero',
-      Dest.canvas => 'Dibujo',
+      Dest.board => 'Canvas',
+      Dest.canvas => 'Lienzo',
       Dest.tasks => 'Listas',
       _ => _names[d] ?? d.name,
     };
@@ -124,13 +125,7 @@ class _MPressState extends State<MPress> with SingleTickerProviderStateMixin {
             final v = Curves.easeOut.transform(_a.value);
             return Transform.scale(
               scale: 1 - (1 - widget.scale) * v,
-              child: widget.wash && v > 0
-                  ? DecoratedBox(
-                      position: DecorationPosition.foreground,
-                      decoration: BoxDecoration(color: M.press.withValues(alpha: M.press.a * v), borderRadius: BorderRadius.circular(widget.radius)),
-                      child: child,
-                    )
-                  : child,
+              child: widget.wash && v > 0 ? CustomPaint(foregroundPainter: _Wash(v, widget.radius), child: child) : child,
             );
           },
           child: widget.child,
@@ -138,6 +133,23 @@ class _MPressState extends State<MPress> with SingleTickerProviderStateMixin {
       ),
     );
   }
+}
+
+class _Wash extends CustomPainter {
+  const _Wash(this.v, this.radius);
+  final double v;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final inset = radius == 0;
+    final r = inset ? (Offset.zero & size).deflate(size.height < 56 ? 2 : 4) : Offset.zero & size;
+    final rr = inset ? min(14.0, r.shortestSide / 2) : radius;
+    canvas.drawRRect(RRect.fromRectAndRadius(r, Radius.circular(rr)), Paint()..color = Color.fromRGBO(255, 255, 255, .06 * v));
+  }
+
+  @override
+  bool shouldRepaint(_Wash o) => o.v != v || o.radius != radius;
 }
 
 class MCard extends StatelessWidget {
@@ -221,8 +233,8 @@ class MBubble extends StatelessWidget {
           child: Row(children: [
             Icon(icon, size: 22, color: color),
             const SizedBox(width: 14),
-            Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2))),
-            if (value != null) Text(value!, maxLines: 1, style: const TextStyle(fontSize: 14, color: C.faint)),
+            Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2))),
+            if (value != null) Text(value!, maxLines: 1, style: const TextStyle(fontSize: Fs.md, color: C.faint)),
             const SizedBox(width: 6),
             const Icon(SolarIconsOutline.altArrowRight, size: 17, color: C.dim),
           ]),
@@ -260,17 +272,17 @@ class MRow extends StatelessWidget {
             if (leading != null) ...[leading!, const SizedBox(width: 14)] else if (icon != null) ...[SizedBox(width: 26, child: Icon(icon, size: 22, color: color)), const SizedBox(width: 14)],
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: titleColor ?? C.text, height: 1.25)),
+                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: titleColor ?? C.text, height: 1.25)),
                 if (sub != null && sub!.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: C.faint, height: 1.3)),
+                    child: Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.3)),
                   ),
               ]),
             ),
             if (value != null) ...[
               const SizedBox(width: Sp.sm),
-              Text(value!, maxLines: 1, style: const TextStyle(fontSize: 14, color: C.faint, fontWeight: FontWeight.w500)),
+              Text(value!, maxLines: 1, style: const TextStyle(fontSize: Fs.md, color: C.faint, fontWeight: FontWeight.w400)),
             ],
             if (trailing != null) ...[const SizedBox(width: Sp.sm), trailing!],
             if (arrow) ...[const SizedBox(width: 6), const Icon(SolarIconsOutline.altArrowRight, size: 17, color: C.dim)],
@@ -282,8 +294,9 @@ class MRow extends StatelessWidget {
 }
 
 class MRound extends StatelessWidget {
-  const MRound(this.icon, {super.key, this.onTap, this.tip, this.color, this.fill, this.size = 40});
+  const MRound(this.icon, {super.key, this.onTap, this.tip, this.color, this.fill, this.size = 40, this.menu = false});
   final IconData icon;
+  final bool menu;
   final VoidCallback? onTap;
   final String? tip;
   final Color? color;
@@ -302,7 +315,9 @@ class MRound extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(shape: BoxShape.circle, color: fill ?? M.card),
-        child: Icon(icon, size: size * .48, color: color ?? C.text2),
+        child: icon == SolarIconsOutline.menuDots && !menu
+            ? RotatedBox(quarterTurns: 1, child: Icon(icon, size: size * .48, color: color ?? C.text2))
+            : Icon(icon, size: size * .48, color: color ?? C.text2),
       ),
     );
     return Semantics(label: tip, child: tip == null ? w : Tooltip(message: tip!, child: w));
@@ -316,7 +331,7 @@ class MenuDots extends StatelessWidget {
   final Color? fill;
 
   @override
-  Widget build(BuildContext context) => MRound(SolarIconsOutline.menuDots, onTap: onTap, tip: 'Menú', size: size, fill: fill);
+  Widget build(BuildContext context) => MRound(SolarIconsOutline.menuDots, onTap: onTap, tip: 'Menú', size: size, fill: fill, menu: true);
 }
 
 class MTitle extends StatelessWidget {
@@ -330,12 +345,12 @@ class MTitle extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(title, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: color ?? C.text)),
+          child: Text(title, maxLines: 1, softWrap: false, style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: color ?? C.text)),
         ),
         if (sub != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, color: C.faint, fontWeight: FontWeight.w500)),
+            child: Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.faint, fontWeight: FontWeight.w400, height: 1.3)),
           ),
       ]);
 }
@@ -349,14 +364,14 @@ class MLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.xl, Sp.xs, Sp.sm),
+        padding: EdgeInsets.fromLTRB(Sp.xs, Sp.xl, trailing == null ? Sp.xs : 0, Sp.sm),
         child: Row(children: [
           Expanded(
             child: Row(children: [
-              Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color ?? C.muted))),
+              Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: color ?? C.muted))),
               if (count != null) ...[
                 const SizedBox(width: 6),
-                Text('$count', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.dim)),
+                Text('$count', style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.dim)),
               ],
             ]),
           ),
@@ -381,7 +396,7 @@ class MLink extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(15)),
-          child: Text(label, maxLines: 1, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
+          child: Text(label, maxLines: 1, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: color)),
         ),
       );
 }
