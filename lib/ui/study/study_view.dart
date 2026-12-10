@@ -1,4 +1,5 @@
 import '../pickers.dart';
+import '../../mobile/m_kit.dart' show M, MLabel, MLink, MPress, MRound;
 import 'dart:convert';
 import 'dart:math';
 
@@ -6,16 +7,19 @@ import 'package:file_picker/file_picker.dart';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:solar_icons/solar_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/back_layer.dart';
 import '../../app/icons.dart';
 import '../../app/nav.dart';
 import '../../app/native/win_native.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../data/vault.dart';
+import '../../data/demo.dart' show seedDemoStudy;
 import '../ai/ai_view.dart';
 import '../common.dart';
 import '../files/files_view.dart' show openBytes, fileKind, fmtSize;
@@ -23,15 +27,13 @@ import '../focus/focus_view.dart' show FocusController;
 import '../empty.dart';
 import '../glyph.dart';
 import '../kit.dart';
+import 'week_schedule.dart';
 import '../notes/notes_view.dart' show NoteNav;
 import '../tasks/task_tile.dart';
 
 const topicStates = ['Sin ver', 'Visto', 'Repasado', 'Dominado'];
 const topicColors = [Color(0x33FFFFFF), C.amber, C.blue, C.green];
-const subjectColors = [
-  0xFFFF5A4E, 0xFFFF9F0A, 0xFFFFCF33, 0xFFA3E635, 0xFF30D158, 0xFF2ED3C6, //
-  0xFF38BDF8, 0xFF3D8BFF, 0xFFA48BFF, 0xFFFF5E8E, 0xFFF472D0, 0xFFA3A3A3,
-];
+const subjectColors = [0xFFFF5A4E, 0xFFFF9F0A, 0xFFFFCF33, 0xFFA3E635, 0xFF30D158, 0xFF2ED3C6, 0xFF38BDF8, 0xFF3D8BFF, 0xFFA48BFF, 0xFFFF5E8E, 0xFFF472D0, 0xFFC08552, 0xFFA3A3A3];
 
 const subjectIcons = <String, IconData>{
   'book': SolarIconsOutline.book,
@@ -192,18 +194,18 @@ class SubjectCover extends StatelessWidget {
       width: double.infinity,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
-        child: Stack(fit: StackFit.expand, children: [
-          if (img != null)
-            Image(image: img, fit: BoxFit.cover, gaplessPlayback: true)
-          else
-            CustomPaint(painter: _CoverPainter(c, s.cover, s.id.hashCode)),
-          if (shade)
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xCC161616)], stops: [.25, 1]),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (img != null) Image(image: img, fit: BoxFit.cover, gaplessPlayback: true) else CustomPaint(painter: _CoverPainter(c, s.cover, s.id.hashCode)),
+            if (shade)
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xCC161616)], stops: [.25, 1]),
+                ),
               ),
-            ),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -223,10 +225,7 @@ class _CoverPainter extends CustomPainter {
       canvas.drawRect(rect, Paint()..color = Color.lerp(c, C.s2, .78)!);
       return;
     }
-    canvas.drawRect(
-      rect,
-      Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(c, Colors.white, .08)!, dark]).createShader(rect),
-    );
+    canvas.drawRect(rect, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(c, Colors.white, .08)!, dark]).createShader(rect));
     if (style == 1) {
       final rnd = Random(seed);
       final cx = s.width * (.25 + rnd.nextDouble() * .5), cy = s.height * (.3 + rnd.nextDouble() * .4);
@@ -280,25 +279,31 @@ class _GlassPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(999),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: Hover(
-            onTap: onTap,
-            r: 999,
-            color: const Color(0x52000000),
-            hoverColor: const Color(0x1FFFFFFF),
-            padding: EdgeInsets.fromLTRB(label == null ? 7 : 8, 5, label == null ? 7 : 12, 5),
-            builder: (_) => Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 15, color: Colors.white),
-              if (label != null) ...[
-                const SizedBox(width: 4),
-                Text(label!, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: Colors.white)),
-              ],
-            ]),
-          ),
+    borderRadius: BorderRadius.circular(999),
+    child: BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+      child: Hover(
+        onTap: onTap,
+        r: 999,
+        color: const Color(0x52000000),
+        hoverColor: const Color(0x1FFFFFFF),
+        padding: EdgeInsets.fromLTRB(label == null ? 7 : 8, 5, label == null ? 7 : 12, 5),
+        builder: (_) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: Colors.white),
+            if (label != null) ...[
+              const SizedBox(width: 4),
+              Text(
+                label!,
+                style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: Colors.white),
+              ),
+            ],
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class StudyView extends StatefulWidget {
@@ -329,8 +334,18 @@ class _StudyViewState extends State<StudyView> {
     final v = context.watch<Vault>();
     final st = context.watch<AppState>();
     final sub = _open == null ? null : v.subjects[_open];
-    if (sub != null) return OpenZoom(key: ValueKey(sub.id), child: _SubjectPage(s: sub, onBack: () => setState(() => _open = null)));
+    if (sub != null) {
+      return OpenZoom(
+        key: ValueKey(sub.id),
+        child: BackLayer(
+          hideDock: false,
+          onBack: () => setState(() => _open = null),
+          child: _SubjectPage(s: sub, onBack: () => setState(() => _open = null)),
+        ),
+      );
+    }
     final grid = st.setting('studyGrid', true);
+    final phone = MediaQuery.sizeOf(context).width < 600;
     final subs = v.subjects.values.toList()..sort((a, b) => a.name.compareTo(b.name));
     final today = dateOnly(DateTime.now());
     final exams = [
@@ -352,127 +367,353 @@ class _StudyViewState extends State<StudyView> {
       return a + m;
     });
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      PageHead(
-        title: 'Estudios',
-        sub: '${subs.length} ${subs.length == 1 ? 'asignatura' : 'asignaturas'} · ${exams.length} ${exams.length == 1 ? 'examen' : 'exámenes'} por venir',
-        onMenu: widget.onMenu,
-        actions: [
-          SizedBox(
-            width: 92,
-            child: SegTabs<bool>(dense: true, items: const [(true, '', Ic.layoutGrid), (false, '', Ic.list)], value: grid, onChanged: (v) => st.setSetting('studyGrid', v)),
-          ),
-          if (!grid && subs.isNotEmpty) ...[const SizedBox(width: Sp.sm), Btn('Nueva asignatura', icon: Ic.plus, onTap: () => editSubject(context, null))],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FabClaim(onTap: () => editSubject(context, null)),
+        PageHead(
+          title: 'Estudios',
+          sub: '${subs.length} ${subs.length == 1 ? 'asignatura' : 'asignaturas'} · ${exams.length} ${exams.length == 1 ? 'examen' : 'exámenes'} por venir',
+          phoneSub: '${subs.length} ${subs.length == 1 ? 'asignatura' : 'asignaturas'}',
+          onMenu: widget.onMenu,
+          actions: [
+            if (!phone)
+              SizedBox(
+                width: 92,
+                child: SegTabs<bool>(dense: true, items: const [(true, '', Ic.layoutGrid), (false, '', Ic.list)], value: grid, onChanged: (v) => st.setSetting('studyGrid', v)),
+              ),
+            if (subs.isNotEmpty && (!grid || subs.length >= 4)) ...[const SizedBox(width: Sp.sm), Btn('Nueva asignatura', icon: Ic.plus, onTap: () => editSubject(context, null))],
+            const SizedBox(width: Sp.xs),
+            Builder(
+              builder: (b) {
+                Future<void> more() async {
+                  final box = b.findRenderObject() as RenderBox;
+                  final demo = [for (final x in st.setting<List>('studyDemoIds', const [])) x as String].where(v.subjects.containsKey).toList();
+                  final r = await menuAt<String>(b, box.localToGlobal(Offset(0, box.size.height + 4)), [
+                    if (phone) ...[MenuOpt('grid', 'Ver en tarjetas', icon: Ic.layoutGrid, selected: grid), MenuOpt('list', 'Ver en lista', icon: Ic.list, selected: !grid, divider: true)],
+                    if (demo.isEmpty) const MenuOpt('demo', 'Añadir asignaturas de ejemplo', icon: Ic.sparkle) else const MenuOpt('undemo', 'Quitar las asignaturas de ejemplo', icon: Ic.x),
+                  ]);
+                  if (r == 'grid' || r == 'list') st.setSetting('studyGrid', r == 'grid');
+                  if (r == 'demo') {
+                    st.setSetting('studyDemoIds', seedDemoStudy(Vault.instance, force: true));
+                    if (context.mounted) toast(context, 'Añadidas 4 asignaturas de ejemplo');
+                  } else if (r == 'undemo') {
+                    for (final id in demo) {
+                      final x = v.subjects[id];
+                      if (x != null) Vault.instance.deleteSubject(x);
+                    }
+                    st.setSetting('studyDemoIds', const <String>[]);
+                  }
+                }
+
+                return phone ? MRound(Ic.ellipsis, tip: 'Más', onTap: more) : IconBtn(Ic.ellipsis, tip: 'Más', onTap: more);
+              },
+            ),
+          ],
+        ),
+        Expanded(
+          child: subs.isEmpty
+              ? EmptyHero(
+                  icon: Ic.student,
+                  title: 'Tu curso, ordenado',
+                  body: 'Temas, exámenes y repasos de cada asignatura.',
+                  action: 'Nueva asignatura',
+                  onAction: () => editSubject(context, null),
+                  examplesLabel: 'O empieza con una',
+                  examples: [
+                    for (final (n, i) in const [('Matemáticas', 'math'), ('Lengua', 'write'), ('Inglés', 'lang'), ('Historia', 'history'), ('Física', 'physics'), ('Programación', 'code')])
+                      EmptyExample(n, () => editSubject(context, null, presetName: n, icon: i)),
+                  ],
+                )
+              : EdgeFade(
+                  bottom: 0,
+                  child: ListView(
+                    padding: MediaQuery.sizeOf(context).width < 600
+                        ? EdgeInsets.fromLTRB(M.side, Sp.xs, M.side, MediaQuery.paddingOf(context).bottom + Sp.xl)
+                        : const EdgeInsets.fromLTRB(Sp.xl + 2, Sp.xs, Sp.xl + 2, Sp.x3),
+                    children: [
+                      Builder(
+                        builder: (context) {
+                          final next = exams.isEmpty ? null : exams.first;
+                          final tiles = [
+                            _Stat(Ic.circleCheck, '$mastered / $topics', 'temas dominados', progress: topics == 0 ? null : mastered / topics),
+                            _Stat(Ic.rotateCcw, '${review.length}', 'para repasar hoy', color: review.isEmpty ? null : C.amber),
+                            _Stat(Ic.clock, studyTime(week), 'esta semana'),
+                            _Stat(
+                              Ic.exam,
+                              next == null ? '—' : _inDays(_daysTo(next.$2.date)),
+                              next == null ? 'sin exámenes' : 'examen de ${next.$1.name}',
+                              color: next != null && _daysTo(next.$2.date) <= 7 ? _warn : null,
+                            ),
+                          ];
+                          return LayoutBuilder(
+                            builder: (context, c) {
+                              final cols = c.maxWidth >= 720 ? 4 : (c.maxWidth >= 460 ? 2 : 1);
+                              if (cols == 1) return _StatGrid(tiles: tiles);
+                              final rows = <Widget>[];
+                              for (var i = 0; i < tiles.length; i += cols) {
+                                rows.add(
+                                  Padding(
+                                    padding: EdgeInsets.only(top: i == 0 ? 0 : Sp.sm),
+                                    child: Row(
+                                      children: [
+                                        for (var j = i; j < i + cols && j < tiles.length; j++) ...[if (j > i) const SizedBox(width: Sp.sm), Expanded(child: tiles[j])],
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }
+                              return Column(children: rows);
+                            },
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 22),
+                      if (grid)
+                        LayoutBuilder(
+                          builder: (context, c) {
+                            final cols = max(1, (c.maxWidth / 280).floor());
+                            final items = <Widget>[
+                              for (var i = 0; i < subs.length; i++) _SubjectCard(s: subs[i], onTap: () => setState(() => _open = subs[i].id)),
+                              if (subs.length < 4 && !touchUI(context))
+                                NewTile(label: 'Nueva asignatura', sub: 'Portada, horario, temas y exámenes', row: cols == 1, onTap: () => editSubject(context, null)),
+                            ];
+                            final rows = <Widget>[];
+                            for (var i = 0; i < items.length; i += cols) {
+                              rows.add(
+                                Padding(
+                                  padding: EdgeInsets.only(top: i == 0 ? 0 : Sp.lg),
+                                  child: IntrinsicHeight(
+                                    child: Row(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        for (var j = 0; j < cols; j++) ...[if (j > 0) const SizedBox(width: Sp.lg), Expanded(child: i + j < items.length ? items[i + j] : const SizedBox())],
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+                            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+                          },
+                        )
+                      else
+                        _Box(
+                          padding: EdgeInsets.zero,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(R.lg),
+                            child: Column(
+                              children: [
+                                for (var i = 0; i < subs.length; i++) ...[
+                                  if (i > 0) const Divider(height: 1, thickness: 1, color: C.lineSoft),
+                                  _SubjectRow(s: subs[i], onTap: () => setState(() => _open = subs[i].id)),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      SizedBox(height: touchUI(context) ? 0 : 26),
+                      const _Label('Horario de la semana'),
+                      if (subs.any((x) => x.slots.isNotEmpty))
+                        WeekSchedule(subjects: subs, onOpen: (x) => setState(() => _open = x.id))
+                      else
+                        _Box(
+                          child: MediaQuery.sizeOf(context).width < 600
+                              ? Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Pon las horas de clase de cada asignatura y aquí verás tu horario de lunes a viernes.', style: TextStyle(fontSize: Fs.md, color: C.muted, height: 1.4)),
+                                    const SizedBox(height: Sp.md),
+                                    MLink('Poner horas', onTap: () => editSubject(context, subs.first)),
+                                  ],
+                                )
+                              : Row(
+                                  children: [
+                                    const Icon(Ic.calendar, size: 16, color: C.faint),
+                                    const SizedBox(width: Sp.md),
+                                    const Expanded(
+                                      child: Text(
+                                        'Pon las horas de clase de cada asignatura y aquí verás tu horario de lunes a viernes.',
+                                        style: TextStyle(fontSize: Fs.sm, color: C.muted),
+                                      ),
+                                    ),
+                                    Btn('Poner horas', dense: true, ghost: true, onTap: () => editSubject(context, subs.first)),
+                                  ],
+                                ),
+                        ),
+                      SizedBox(height: touchUI(context) ? 0 : 26),
+                      LayoutBuilder(
+                        builder: (context, c) {
+                          final examsBox = Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const _Label('Próximos exámenes'),
+                              _Box(
+                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                child: exams.isEmpty
+                                    ? const _Empty('Sin exámenes a la vista')
+                                    : Column(
+                                        children: [for (final (s, e) in exams.take(8)) _ExamRow(s: s, e: e, onTap: () => setState(() => _open = s.id))],
+                                      ),
+                              ),
+                            ],
+                          );
+                          final reviewBox = Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const _Label('Para repasar hoy'),
+                              _Box(
+                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                child: review.isEmpty
+                                    ? const _Empty('Nada que repasar hoy')
+                                    : Column(
+                                        children: [for (final (s, t) in review.take(10)) _ReviewRow(s: s, t: t)],
+                                      ),
+                              ),
+                            ],
+                          );
+                          if (c.maxWidth < 760) {
+                            return Column(
+                              children: [
+                                examsBox,
+                                SizedBox(height: touchUI(context) ? 0 : 18),
+                                reviewBox,
+                              ],
+                            );
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 3, child: examsBox),
+                              const SizedBox(width: 16),
+                              Expanded(flex: 2, child: reviewBox),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StatGrid extends StatelessWidget {
+  const _StatGrid({required this.tiles});
+  final List<_Stat> tiles;
+
+  static const _tints = [C.green, C.amber, C.blue, C.rose];
+
+  @override
+  Widget build(BuildContext context) {
+    Widget cell(int i) {
+      final t = tiles[i];
+      final c = t.color ?? _tints[i % _tints.length];
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: C.s3,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: C.line),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(t.icon, size: 19, color: c),
+            const SizedBox(height: 10),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                t.value,
+                maxLines: 1,
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.5, color: t.color ?? C.text, height: 1.1, fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(t.label, maxLines: 1, style: const TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.25)),
+            ),
+            if (t.progress != null) ...[
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(minHeight: 4, value: t.progress!.clamp(0, 1), color: c, backgroundColor: C.s6),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    Widget pair(int i) => IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: cell(i)),
+          const SizedBox(width: 12),
+          Expanded(child: cell(i + 1)),
         ],
       ),
-      Expanded(
-        child: subs.isEmpty
-            ? EmptyHero(
-                icon: Ic.student,
-                title: 'Tu curso, ordenado',
-                body: 'Temas, exámenes y repasos de cada asignatura.',
-                action: 'Nueva asignatura',
-                onAction: () => editSubject(context, null),
-                examplesLabel: 'O empieza con una',
-                examples: [
-                  for (final (n, i) in const [('Matemáticas', 'math'), ('Lengua', 'write'), ('Inglés', 'lang'), ('Historia', 'history'), ('Física', 'physics'), ('Programación', 'code')])
-                    EmptyExample(n, () => editSubject(context, null, presetName: n, icon: i)),
-                ],
-              )
-            : ListView(padding: const EdgeInsets.fromLTRB(Sp.xl + 2, Sp.xs, Sp.xl + 2, Sp.x3), children: [
-                Builder(builder: (context) {
-                  final next = exams.isEmpty ? null : exams.first;
-                  return _Box(
-                    padding: const EdgeInsets.symmetric(horizontal: Sp.xl, vertical: Sp.lg),
-                    child: Wrap(spacing: Sp.x2, runSpacing: Sp.md, children: [
-                      _Stat(IcF.circleCheck, '$mastered / $topics', 'temas dominados'),
-                      _Stat(Ic.rotateCcw, '${review.length}', 'para repasar hoy', color: review.isEmpty ? null : C.amber),
-                      _Stat(Ic.clock, '${(week / 60).toStringAsFixed(1)} h', 'esta semana'),
-                      _Stat(Ic.exam, next == null ? 'Ninguno' : _inDays(_daysTo(next.$2.date)), next == null ? 'sin exámenes' : 'examen de ${next.$1.name}',
-                          color: next != null && _daysTo(next.$2.date) <= 7 ? _warn : null),
-                    ]),
-                  );
-                }),
-                const SizedBox(height: 22),
-                if (grid)
-                  LayoutBuilder(builder: (context, c) {
-                    final cols = max(1, (c.maxWidth / 280).floor());
-                    final w = (c.maxWidth - (cols - 1) * Sp.lg) / cols;
-                    return Wrap(spacing: Sp.lg, runSpacing: Sp.lg, children: [
-                      for (var i = 0; i < subs.length; i++)
-                        SizedBox(width: w, child: _SubjectCard(s: subs[i], onTap: () => setState(() => _open = subs[i].id))),
-                      SizedBox(width: w, height: 214, child: NewTile(label: 'Nueva asignatura', sub: 'Portada, horario, temas y exámenes', onTap: () => editSubject(context, null))),
-                    ]);
-                  })
-                else
-                  _Box(
-                    padding: EdgeInsets.zero,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(R.lg),
-                      child: Column(children: [
-                        for (var i = 0; i < subs.length; i++) ...[
-                          if (i > 0) const Divider(height: 1, thickness: 1, color: C.lineSoft),
-                          _SubjectRow(s: subs[i], onTap: () => setState(() => _open = subs[i].id)),
-                        ],
-                      ]),
-                    ),
-                  ),
-                const SizedBox(height: 26),
-                LayoutBuilder(builder: (context, c) {
-                  final examsBox = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const _Label('Próximos exámenes'),
-                    _Box(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: exams.isEmpty
-                          ? const _Empty('Sin exámenes a la vista')
-                          : Column(children: [for (final (s, e) in exams.take(8)) _ExamRow(s: s, e: e, onTap: () => setState(() => _open = s.id))]),
-                    ),
-                  ]);
-                  final reviewBox = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const _Label('Para repasar hoy'),
-                    _Box(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: review.isEmpty
-                          ? const _Empty('Nada que repasar hoy')
-                          : Column(children: [for (final (s, t) in review.take(10)) _ReviewRow(s: s, t: t)]),
-                    ),
-                  ]);
-                  if (c.maxWidth < 760) return Column(children: [examsBox, const SizedBox(height: 18), reviewBox]);
-                  return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(flex: 3, child: examsBox),
-                    const SizedBox(width: 16),
-                    Expanded(flex: 2, child: reviewBox),
-                  ]);
-                }),
-              ]),
-      ),
-    ]);
+    );
+    return Column(children: [pair(0), const SizedBox(height: 12), pair(2)]);
   }
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat(this.icon, this.value, this.label, {this.color});
+  const _Stat(this.icon, this.value, this.label, {this.color, this.progress});
   final IconData icon;
   final String value;
   final String label;
   final Color? color;
+  final double? progress;
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 150, maxWidth: 240),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 16, color: color ?? C.faint),
-          const SizedBox(width: Sp.sm + 2),
-          Flexible(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: color ?? C.text, fontFeatures: const [FontFeature.tabularFigures()])),
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
-            ]),
+  Widget build(BuildContext context) => Container(
+    height: 64,
+    padding: const EdgeInsets.symmetric(horizontal: Sp.md),
+    decoration: BoxDecoration(
+      color: C.s3,
+      borderRadius: BorderRadius.circular(R.md),
+      border: Border.all(color: C.line),
+    ),
+    child: Row(
+      children: [
+        SizedBox(width: 24, child: Icon(icon, size: 18, color: color ?? C.muted)),
+        const SizedBox(width: Sp.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: color ?? C.text, height: 1.2, fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: Fs.xs, color: C.faint),
+              ),
+              if (progress != null) ...[
+                const SizedBox(height: 4),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: LinearProgressIndicator(minHeight: 3, value: progress!.clamp(0, 1), color: C.green, backgroundColor: C.s6),
+                ),
+              ],
+            ],
           ),
-        ]),
-      );
+        ),
+      ],
+    ),
+  );
 }
 
 class _AddCard extends StatefulWidget {
@@ -486,31 +727,37 @@ class _AddCardState extends State<_AddCard> {
   bool _h = false;
   @override
   Widget build(BuildContext context) => MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _h = true),
-        onExit: (_) => setState(() => _h = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: CustomPaint(
-            painter: _DashPainter(_h ? C.lineStrong : C.line),
-            child: AnimatedContainer(
-              duration: Mo.fast,
-              height: 214,
-              decoration: BoxDecoration(color: _h ? C.hover : Colors.transparent, borderRadius: BorderRadius.circular(R.lg)),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: const BoxDecoration(color: C.s4, shape: BoxShape.circle),
-                  child: Icon(Ic.plus, size: 18, color: _h ? C.text : C.muted),
-                ),
-                const SizedBox(height: Sp.md),
-                Text('Nueva asignatura', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: _h ? C.text : C.muted)),
-              ]),
-            ),
+    cursor: SystemMouseCursors.click,
+    onEnter: (_) => setState(() => _h = true),
+    onExit: (_) => setState(() => _h = false),
+    child: GestureDetector(
+      onTap: widget.onTap,
+      child: CustomPaint(
+        painter: _DashPainter(_h ? C.lineStrong : C.line),
+        child: AnimatedContainer(
+          duration: Mo.fast,
+          height: 214,
+          decoration: BoxDecoration(color: _h ? C.hover : Colors.transparent, borderRadius: BorderRadius.circular(R.lg)),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: const BoxDecoration(color: C.s4, shape: BoxShape.circle),
+                child: Icon(Ic.plus, size: 18, color: _h ? C.text : C.muted),
+              ),
+              const SizedBox(height: Sp.md),
+              Text(
+                'Nueva asignatura',
+                style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: _h ? C.text : C.muted),
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _DashPainter extends CustomPainter {
@@ -538,10 +785,15 @@ class _Label extends StatelessWidget {
   const _Label(this.t);
   final String t;
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(left: 2, bottom: 10),
-        child: Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: kMuted)),
-      );
+  Widget build(BuildContext context) => touchUI(context)
+      ? MLabel(t)
+      : Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 10),
+          child: Text(
+            t,
+            style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: kMuted),
+          ),
+        );
 }
 
 class _Empty extends StatelessWidget {
@@ -549,9 +801,35 @@ class _Empty extends StatelessWidget {
   final String t;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
-        child: Center(child: Text(t, style: const TextStyle(color: kFaint, fontSize: 13))),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+    child: Center(
+      child: Text(t, style: const TextStyle(color: kFaint, fontSize: Fs.sm)),
+    ),
+  );
+}
+
+class _Blank extends StatelessWidget {
+  const _Blank({required this.icon, required this.title, required this.text, this.action, this.onAction});
+  final IconData icon;
+  final String title;
+  final String text;
+  final String? action;
+  final VoidCallback? onAction;
+  @override
+  Widget build(BuildContext context) => _Box(
+    padding: const EdgeInsets.fromLTRB(22, 28, 22, 24),
+    child: Column(children: [
+      Icon(icon, size: 30, color: kFaint),
+      const SizedBox(height: 14),
+      Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, color: kText)),
+      const SizedBox(height: 6),
+      Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.sm, color: kMuted, height: 1.4)),
+      if (action != null) ...[
+        const SizedBox(height: 18),
+        Btn(action!, icon: Ic.plus, primary: true, onTap: onAction),
+      ],
+    ]),
+  );
 }
 
 class _Box extends StatelessWidget {
@@ -560,10 +838,15 @@ class _Box extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   @override
   Widget build(BuildContext context) => Container(
-        padding: padding,
-        decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.lg), border: Border.all(color: C.line), boxShadow: kDepth),
-        child: child,
-      );
+    padding: padding,
+    decoration: BoxDecoration(
+      color: C.s3,
+      borderRadius: BorderRadius.circular(R.lg),
+      border: Border.all(color: C.line),
+      boxShadow: kDepth,
+    ),
+    child: child,
+  );
 }
 
 class _Info extends StatelessWidget {
@@ -574,14 +857,29 @@ class _Info extends StatelessWidget {
   final Color? color;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 7),
-        child: Row(children: [
-          Icon(icon, size: 13, color: kFaint),
-          const SizedBox(width: 8),
-          Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: kText2))),
-          if (trailing != null) ...[const SizedBox(width: Sp.sm), Text(trailing!, style: TextStyle(fontSize: Fs.xs, color: color ?? kMuted, fontFeatures: const [FontFeature.tabularFigures()]))],
-        ]),
-      );
+    padding: const EdgeInsets.only(top: 7),
+    child: Row(
+      children: [
+        Icon(icon, size: 13, color: kFaint),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: Fs.sm, color: kText2),
+          ),
+        ),
+        if (trailing != null) ...[
+          const SizedBox(width: Sp.sm),
+          Text(
+            trailing!,
+            style: TextStyle(fontSize: Fs.xs, color: color ?? kMuted, fontFeatures: const [FontFeature.tabularFigures()]),
+          ),
+        ],
+      ],
+    ),
+  );
 }
 
 class _SubjectCard extends StatefulWidget {
