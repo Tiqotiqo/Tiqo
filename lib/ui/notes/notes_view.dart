@@ -1,3 +1,5 @@
+import '../../logic/voice.dart' show saveVoice, voiceBlock;
+import '../voice/voice_ui.dart' show recordVoice;
 import '../pickers.dart';
 import '../../mobile/m_kit.dart';
 import 'dart:async';
@@ -13,6 +15,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/back_layer.dart';
 import '../../app/icons.dart';
 import '../../app/nav.dart';
 import '../../app/theme.dart';
@@ -28,18 +31,39 @@ import '../kit.dart';
 import 'graph_view.dart';
 
 class NoteNav extends ChangeNotifier {
-  NoteNav._();
+  NoteNav._() {
+    Nav.instance.addListener(() {
+      if (Nav.instance.dest != Dest.notes) _listSeen = false;
+    });
+  }
   static final instance = NoteNav._();
+  bool _listSeen = false;
+  bool _direct = false;
+
+  void seenList() => _listSeen = true;
+
+  void close() {
+    if (_direct && Nav.instance.canBack) {
+      _direct = false;
+      open = null;
+      Nav.instance.back();
+      notifyListeners();
+      return;
+    }
+    filter(folder: folder, tag: tag);
+  }
   String? open;
   String mode = 'split';
   String? folder;
   String? tag;
 
   String? lastNote;
+  String? fresh;
 
   final insert = ValueNotifier<String?>(null);
 
   void openNote(String? id) {
+    _direct = id != null && (Nav.instance.dest != Dest.notes || !_listSeen || (_direct && open != null));
     open = id;
     if (id != null) lastNote = id;
     if (id != null && mode == 'graph') mode = 'split';
@@ -61,14 +85,14 @@ class NoteNav extends ChangeNotifier {
 }
 
 const coverGradients = [
-  [Color(0xFF3D8BFF), Color(0xFF2D2F3D)],
-  [Color(0xFF98A2B3), Color(0xFF2F3033)],
-  [Color(0xFFFF5E8E), Color(0xFF382F31)],
-  [Color(0xFFFF5A4E), Color(0xFF3B2D28)],
-  [Color(0xFFFF9F0A), Color(0xFF392F28)],
-  [Color(0xFFFFCF33), Color(0xFF3A3426)],
-  [Color(0xFF30D158), Color(0xFF33352E)],
-  [Color(0xFF2ED3C6), Color(0xFF2D3532)],
+  [C.blue, Color(0xFF2D2F3D)],
+  [C.slate, Color(0xFF2F3033)],
+  [C.rose, Color(0xFF382F31)],
+  [C.red, Color(0xFF3B2D28)],
+  [C.sand, Color(0xFF392F28)],
+  [C.amber, Color(0xFF3A3426)],
+  [C.green, Color(0xFF33352E)],
+  [C.teal, Color(0xFF2D3532)],
 ];
 
 const customCoverBase = 1000;
@@ -305,13 +329,20 @@ class _NotesViewState extends State<NotesView> {
     final v = context.watch<Vault>();
     final nn = context.watch<NoteNav>();
     final note = nn.open == null ? null : v.notes[nn.open];
+    if (note == null) nn.seenList();
     if (nn.mode == 'graph') {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _TopBar(note: note, onMenu: widget.onMenu),
-          const Expanded(
-            child: Padding(padding: EdgeInsets.fromLTRB(14, 0, 14, 14), child: NoteGraph()),
+          Expanded(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: Mo.panel,
+              curve: Mo.settle,
+              builder: (_, t, child) => Opacity(opacity: t.clamp(0, 1), child: Transform.scale(scale: .97 + .03 * t, child: child)),
+              child: const Padding(padding: EdgeInsets.fromLTRB(14, 0, 14, 14), child: NoteGraph()),
+            ),
           ),
         ],
       );
@@ -364,7 +395,7 @@ class _NotesViewState extends State<NotesView> {
                           crossAxisCount: cols,
                           mainAxisSpacing: 14,
                           crossAxisSpacing: 14,
-                          mainAxisExtent: 238,
+                          mainAxisExtent: 226,
                         ),
                         itemCount: list.length,
                         itemBuilder: (_, i) => Entrance(
@@ -378,11 +409,8 @@ class _NotesViewState extends State<NotesView> {
         ],
       );
     }
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) nn.filter(folder: nn.folder, tag: nn.tag);
-      },
+    return BackLayer(
+      onBack: nn.close,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -440,11 +468,16 @@ class _MNotesState extends State<_MNotes> {
     final folders = v.folders;
     final title = nn.folder ?? (nn.tag != null ? '#${nn.tag}' : 'Notas');
     final pad = MediaQuery.paddingOf(context);
-    void create() => nn.openNote(v.newNote(folder: nn.folder ?? '').id);
+    void create() {
+      final id = v.newNote(folder: nn.folder ?? '').id;
+      nn.fresh = id;
+      if (nn.mode == 'read') nn.mode = 'edit';
+      nn.openNote(id);
+    }
 
     return ColoredBox(
       color: M.bg,
-      child: ListView(
+      child: EdgeFade(child: ListView(
         padding: EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, pad.bottom + Sp.xl),
         children: [
           Row(children: [
@@ -452,17 +485,16 @@ class _MNotesState extends State<_MNotes> {
             const SizedBox(width: Sp.md),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
                 const SizedBox(height: 2),
-                MCount(list.length == 1 ? '1 nota' : '${list.length} notas', style: const TextStyle(fontSize: 13.5, color: C.faint, fontWeight: FontWeight.w500)),
+                MCount(list.length == 1 ? '1 nota' : '${list.length} notas', style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
               ]),
             ),
             MRound(_search ? Ic.x : Ic.search, tip: 'Buscar', onTap: () => setState(() {
                   _search = !_search;
                   if (!_search) _q = '';
                 })),
-            const SizedBox(width: 6),
-            MRound(Ic.plus, tip: 'Nueva nota', onTap: create),
+            FabClaim(onTap: create),
             const SizedBox(width: 6),
             Builder(builder: (bc) => MRound(Ic.ellipsis, tip: 'Más', onTap: () async {
                   final box = bc.findRenderObject() as RenderBox;
@@ -518,7 +550,7 @@ class _MNotesState extends State<_MNotes> {
             MGroup(inset: Sp.lg, children: [for (final n in g.value) _MNoteRow(key: ValueKey(n.id), note: n)]),
           ],
         ],
-      ),
+      )),
     );
   }
 }
@@ -546,14 +578,24 @@ class _FolderChip extends StatelessWidget {
             decoration: BoxDecoration(color: on ? C.primary : M.card, borderRadius: BorderRadius.circular(18)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (icon != null) ...[Icon(icon, size: 14, color: on ? C.onPrimary : C.faint), const SizedBox(width: 6)],
-              Text(label, maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: on ? C.onPrimary : C.text2)),
+              Text(label, maxLines: 1, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: on ? C.onPrimary : C.text2)),
             ]),
           ),
         ),
       );
 }
 
-String _snippet(Note n) => n.body.replaceAll(RegExp(r'[#>*`\[\]_-]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+String _snippet(Note n) => noteSnippet(n.body);
+
+String noteSnippet(String body) => body
+    .split('\n')
+    .where((l) => !l.trimLeft().startsWith('#'))
+    .join('\n')
+    .replaceAll(RegExp(r'\[[ xX]\]'), '')
+    .replaceAllMapped(RegExp(r'!?\[\[([^\]|]+)(\|[^\]]*)?\]\]'), (m) => m[1]!)
+    .replaceAll(RegExp(r'[#>*`\[\]_-]'), '')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
 
 class _MNoteRow extends StatelessWidget {
   const _MNoteRow({super.key, required this.note});
@@ -578,13 +620,13 @@ class _MNoteRow extends StatelessWidget {
             Row(children: [
               Expanded(
                 child: Text(note.title.isEmpty ? 'Sin título' : note.title,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: C.text)),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
               ),
               const SizedBox(width: Sp.sm),
-              Text(when, style: const TextStyle(fontSize: 12.5, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+              Text(when, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
             ]),
             const SizedBox(height: 3),
-            Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, color: C.faint, height: 1.3)),
+            Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.3)),
           ]),
         ),
       ),
@@ -610,9 +652,9 @@ class _MPinned extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(6, 10, 6, 4),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(note.title.isEmpty ? 'Sin título' : note.title,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: C.text)),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
               const SizedBox(height: 2),
-              Text(snip.isEmpty ? 'Vacía' : snip, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: C.faint, height: 1.3)),
+              Text(snip.isEmpty ? 'Vacía' : snip, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.3)),
             ]),
           ),
         ]),
@@ -627,7 +669,7 @@ class _NoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final snippet = note.body.replaceAll(RegExp(r'[#>*`\[\]_-]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final snippet = noteSnippet(note.body);
     final links = note.links.length;
     return GestureDetector(
       onSecondaryTapUp: (d) => _menu(context, d.globalPosition),
@@ -642,12 +684,14 @@ class _NoteCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Stack(
+            clipBehavior: Clip.none,
             children: [
-              noteCover(note, height: 92, r: R.md),
+              SizedBox(width: double.infinity, child: noteCover(note, height: 92, r: R.md, placeholder: false)),
               if (note.pinned) const Positioned(top: Sp.sm, right: Sp.sm, child: Icon(IcF.pin, size: 14, color: C.text)),
             ],
           ),
-          Padding(
+          Expanded(
+            child: Padding(
             padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.md, Sp.xs, Sp.xs),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -659,13 +703,16 @@ class _NoteCard extends StatelessWidget {
                   style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: kText),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  snippet.isEmpty ? 'Vacía' : snippet,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: Fs.sm, color: kMuted, height: 1.4),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, c) {
+                      const st = TextStyle(fontSize: Fs.sm, color: kMuted, height: 1.4);
+                      final lineH = MediaQuery.textScalerOf(context).scale(Fs.sm) * 1.4;
+                      final fit = (c.maxHeight / lineH).floor().clamp(1, coverImage(note) == null && note.cover < 0 ? 6 : 2);
+                      return Align(alignment: Alignment.topLeft, child: SizedBox(width: c.maxWidth, child: Text(snippet.isEmpty ? 'Vacía' : snippet, maxLines: fit, overflow: TextOverflow.ellipsis, style: st)));
+                    },
+                  ),
                 ),
-                const SizedBox(height: 10),
                 Row(
                   children: [
                     if (note.folder.isNotEmpty) ...[
@@ -676,7 +723,7 @@ class _NoteCard extends StatelessWidget {
                           note.folder,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontWeight: FontWeight.w500),
+                          style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontWeight: FontWeight.w400),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -698,6 +745,7 @@ class _NoteCard extends StatelessWidget {
                 ),
               ],
             ),
+          ),
           ),
         ],
       ),
@@ -745,7 +793,7 @@ class _TopBar extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),
         child: Row(children: [
-          MRound(Ic.chevronLeft, tip: 'Todas las notas', onTap: () => nn.filter(folder: nn.folder, tag: nn.tag)),
+          MRound(Ic.chevronLeft, tip: 'Atrás', onTap: nn.close),
           const Spacer(),
           SizedBox(
             width: 112,
@@ -767,8 +815,8 @@ class _TopBar extends StatelessWidget {
           if (onMenu != null) MenuDots(onTap: onMenu),
           IconBtn(
             Ic.chevronLeft,
-            tip: 'Todas las notas',
-            onTap: () => nn.filter(folder: nn.folder, tag: nn.tag),
+            tip: 'Atrás',
+            onTap: nn.close,
           ),
           const SizedBox(width: 6),
           Expanded(
@@ -781,7 +829,7 @@ class _TopBar extends StatelessWidget {
                       'Bóveda',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: kFaint, fontWeight: FontWeight.w500),
+                      style: TextStyle(color: kFaint, fontWeight: FontWeight.w400),
                     ),
                   ),
                 if (note != null && nn.mode != 'graph' && note!.folder.isNotEmpty) ...[
@@ -790,7 +838,7 @@ class _TopBar extends StatelessWidget {
                       note!.folder,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: kFaint, fontWeight: FontWeight.w500),
+                      style: const TextStyle(color: kFaint, fontWeight: FontWeight.w400),
                     ),
                   ),
                 ],
@@ -806,7 +854,7 @@ class _TopBar extends StatelessWidget {
                       note!.title.isEmpty ? 'Sin título' : note!.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: kText, fontWeight: FontWeight.w500),
+                      style: const TextStyle(color: kText, fontWeight: FontWeight.w400),
                     ),
                   ),
                 ],
@@ -820,7 +868,7 @@ class _TopBar extends StatelessWidget {
                       'Grafo',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: kText, fontWeight: FontWeight.w500),
+                      style: TextStyle(color: kText, fontWeight: FontWeight.w400),
                     ),
                   ),
                 ],
@@ -828,43 +876,43 @@ class _TopBar extends StatelessWidget {
             ),
           ),
           SizedBox(width: narrow ? 6 : 12),
-          SizedBox(
-            width: narrow ? 132 : 372,
-            child: SegTabs<String>(
-              dense: true,
-              items: narrow
-                  ? [('edit', '', Ic.pencil), ('read', '', Ic.book), ('graph', '', Ic.graph)]
-                  : [('edit', 'Editar', Ic.pencil), ('split', 'Dividir', Ic.columns3), ('read', 'Leer', Ic.book), ('graph', 'Grafo', Ic.graph)],
-              value: narrow && nn.mode == 'split' ? 'edit' : nn.mode,
-              onChanged: (m) {
-                if (m != 'graph' && note == null) {
-                  final last = nn.lastNote == null ? null : v.notes[nn.lastNote];
-                  nn.openNote(last?.id ?? (v.notes.isEmpty ? v.newNote(folder: nn.folder ?? '').id : v.notes.values.first.id));
-                }
-                nn.setMode(m);
-              },
-            ),
+          PillTabs<String>(
+            items: narrow
+                ? [const PillTab('edit', 'Editar', Ic.pencil, color: C.blue), const PillTab('read', 'Leer', Ic.book, color: C.amber), PillTab('graph', 'Grafo', Ic.graph, color: C.violet)]
+                : [
+                    const PillTab('edit', 'Editar', Ic.pencil, color: C.blue),
+                    const PillTab('split', 'Dividir', Ic.daysCols, color: C.teal),
+                    const PillTab('read', 'Leer', Ic.book, color: C.amber),
+                    PillTab('graph', 'Grafo', Ic.graph, color: C.violet),
+                  ],
+            value: narrow && nn.mode == 'split' ? 'edit' : nn.mode,
+            onChanged: (m) {
+              if (m != 'graph' && note == null) {
+                final last = nn.lastNote == null ? null : v.notes[nn.lastNote];
+                nn.openNote(last?.id ?? (v.notes.isEmpty ? v.newNote(folder: nn.folder ?? '').id : v.notes.values.first.id));
+              }
+              nn.setMode(m);
+            },
           ),
-          if (note != null && narrow) ...[
-            const SizedBox(width: 4),
-            Builder(builder: (bc) => IconBtn(Ic.ellipsis, tip: 'Más', onTap: () => _more(bc, note!))),
-          ],
-          if (note != null && !narrow) ...[
-            const SizedBox(width: 8),
-            IconBtn(note!.pinned ? IcF.pin : Ic.pin, tip: note!.pinned ? 'Desfijar' : 'Fijar', onTap: () => v.updateNote(note!, (n) => n.pinned = !n.pinned)),
-            Builder(
-              builder: (bc) => IconBtn(
-                note!.remindAt != null ? IcF.bell : Ic.bell,
-                tip: note!.remindAt == null ? 'Recordármelo' : 'Aviso: ${DateFormat("EEE d MMM, HH:mm", 'es').format(note!.remindAt!)}',
-                color: note!.remindAt != null ? C.amber : null,
-                onTap: () => _noteReminder(bc, note!),
+          if (note != null) ...[
+            SizedBox(width: narrow ? 4 : 8),
+            if (!narrow)
+              Builder(
+                builder: (bc) => IconBtn(SolarIconsOutline.microphone, tip: 'Grabar una nota de voz', onTap: () async {
+                  final t = await recordVoiceBlock(bc);
+                  if (t == null) return;
+                  final nn = NoteNav.instance;
+                  if (nn.mode == 'read' || nn.mode == 'graph') nn.setMode('split');
+                  WidgetsBinding.instance.addPostFrameCallback((_) => nn.insert.value = '$t‸');
+                }),
               ),
-            ),
-            Builder(builder: (bc) => IconBtn(SolarIconsOutline.addSquare, tip: 'Insertar: código, diagrama, fórmula, aviso…', onTap: () => insertBlockMenu(bc))),
-            IconBtn(Ic.squareCheck, tip: 'Crear tarea desde esta nota', onTap: () => noteToTask(context, note!)),
-            IconBtn(Ic.imagePlus, tip: 'Portada', onTap: () => pickCover(context, note!)),
-            IconBtn(Ic.download, tip: 'Exportar .md', onTap: () => exportNoteMd(context, note!)),
-            IconBtn(Ic.trash2, tip: 'Borrar nota', onTap: () => deleteNoteUndo(context, note!)),
+            if (!narrow) Builder(builder: (bc) => IconBtn(SolarIconsOutline.addSquare, tip: 'Insertar: código, diagrama, fórmula, aviso…', onTap: () => insertBlockMenu(bc))),
+            if (note!.remindAt != null)
+              Builder(
+                builder: (bc) => IconBtn(IcF.bell,
+                    tip: 'Aviso: ${DateFormat("EEE d MMM, HH:mm", 'es').format(note!.remindAt!)}', color: C.amber, onTap: () => _noteReminder(bc, note!)),
+              ),
+            Builder(builder: (bc) => IconBtn(Ic.ellipsis, tip: 'Fijar, aviso, tarea, portada, exportar…', onTap: () => _more(bc, note!))),
           ],
           IconBtn(
             Ic.plus,
@@ -959,12 +1007,20 @@ class _NoteBodyState extends State<_NoteBody> {
   late final _title = TextEditingController(text: widget.note.title);
   late final _body = MdController(text: widget.note.body);
   final _focus = FocusNode();
+  final _titleFocus = FocusNode();
   String? _linkQuery;
   String? _titleBefore;
+  late String _lastText = _body.text;
 
   @override
   void initState() {
     super.initState();
+    if (NoteNav.instance.fresh == widget.note.id) {
+      NoteNav.instance.fresh = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _titleFocus.requestFocus();
+      });
+    }
     _body.addListener(_onBody);
     NoteNav.instance.insert.addListener(_onInsert);
   }
@@ -1007,10 +1063,81 @@ class _NoteBodyState extends State<_NoteBody> {
     }
     _body.removeListener(_onBody);
     NoteNav.instance.insert.removeListener(_onInsert);
+    final n = widget.note;
+    if (_title.text.trim().isEmpty && _body.text.trim().isEmpty && n.title.trim().isEmpty && n.body.trim().isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final v = Vault.instance;
+        if (v.notes.containsKey(n.id) && v.notes[n.id]!.title.trim().isEmpty && v.notes[n.id]!.body.trim().isEmpty) v.deleteNote(n);
+      });
+    }
+    _titleFocus.dispose();
     _title.dispose();
     _body.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  void _setBody(String text, int offset) {
+    _body.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: offset.clamp(0, text.length)));
+    _lastText = text;
+    _save();
+    setState(() {});
+  }
+
+  void _wrapSel(String m) {
+    final t = _body.text, sel = _body.selection;
+    if (!sel.isValid) return;
+    final inside = sel.textInside(t);
+    _setBody(t.replaceRange(sel.start, sel.end, '$m$inside$m'), inside.isEmpty ? sel.start + m.length : sel.end + m.length * 2);
+  }
+
+  void _insertAt(String x) {
+    final t = _body.text, sel = _body.selection;
+    final at = sel.isValid ? sel.start : t.length;
+    _setBody(t.replaceRange(at, sel.isValid ? sel.end : at, x), at + x.length);
+  }
+
+  void _linePrefix(String p) {
+    final t = _body.text, sel = _body.selection;
+    final at = sel.isValid ? sel.start : t.length;
+    final start = at == 0 ? 0 : t.lastIndexOf('\n', at - 1) + 1;
+    final line = t.substring(start);
+    final m = RegExp(r'^(- \[[ xX]\] |[-*+] |#{1,6} |\d+\. )').firstMatch(line);
+    if (m != null && m.group(0) == p) {
+      _setBody(t.replaceRange(start, start + p.length, ''), at - p.length);
+    } else if (m != null) {
+      final old = m.group(0)!;
+      _setBody(t.replaceRange(start, start + old.length, p), at - old.length + p.length);
+    } else {
+      _setBody(t.replaceRange(start, start, p), at + p.length);
+    }
+  }
+
+  void _continueList() {
+    final t = _body.text, old = _lastText;
+    _lastText = t;
+    final sel = _body.selection;
+    if (!sel.isValid || !sel.isCollapsed || t.length != old.length + 1) return;
+    final at = sel.baseOffset;
+    if (at < 1 || t[at - 1] != '\n') return;
+    final lineStart = t.lastIndexOf('\n', at - 2) + 1;
+    final line = t.substring(lineStart, at - 1);
+    final m = RegExp(r'^(\s*)([-*+] \[[ xX]\] |[-*+] |(\d+)\. )').firstMatch(line);
+    if (m == null) return;
+    if (line.trim() == m.group(0)!.trim()) {
+      final text = '${t.substring(0, lineStart)}\n${t.substring(at)}';
+      _body.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: lineStart + 1));
+      _lastText = text;
+      return;
+    }
+    var marker = m.group(2)!;
+    if (marker.contains('[')) marker = '${marker.substring(0, marker.indexOf('['))}[ ] ';
+    final num = m.group(3);
+    if (num != null) marker = '${int.parse(num) + 1}. ';
+    final add = '${m.group(1)}$marker';
+    final text = t.substring(0, at) + add + t.substring(at);
+    _body.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: at + add.length));
+    _lastText = text;
   }
 
   void _save() {
@@ -1075,12 +1202,15 @@ class _NoteBodyState extends State<_NoteBody> {
           },
           child: TextField(
             controller: _title,
+            focusNode: _titleFocus,
+            textInputAction: TextInputAction.next,
+            onSubmitted: (_) => _focus.requestFocus(),
             onChanged: (_) => _save(),
             style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.8),
             cursorColor: Tq.of(context).accent,
             decoration: const InputDecoration(
-              hintText: 'Sin título',
-              hintStyle: TextStyle(color: kFaint),
+              hintText: 'Título',
+              hintStyle: TextStyle(color: C.dim),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
@@ -1156,20 +1286,21 @@ class _NoteBodyState extends State<_NoteBody> {
                 controller: _body,
                 focusNode: _focus,
                 onChanged: (_) {
+                  _continueList();
                   _save();
                   if (mode != 'edit') setState(() {});
                 },
                 maxLines: null,
                 expands: true,
                 textAlignVertical: TextAlignVertical.top,
-                style: const TextStyle(fontSize: 15.5, height: 1.6, color: kText, fontWeight: FontWeight.w500),
+                style: const TextStyle(fontSize: Fs.base, height: 1.6, color: kText, fontWeight: FontWeight.w400),
                 cursorColor: C.text,
                 cursorWidth: 1.6,
                 cursorHeight: 19,
                 cursorRadius: const Radius.circular(1),
-                decoration: const InputDecoration(
-                  hintText: 'Escribe en Markdown. [[ para enlazar, # para etiquetar…',
-                  hintStyle: TextStyle(color: kFaint),
+                decoration: InputDecoration(
+                  hintText: touchUI(context) ? 'Escribe aquí…' : 'Escribe en Markdown. [[ para enlazar, # para etiquetar…',
+                  hintStyle: const TextStyle(color: C.dim),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -1180,6 +1311,63 @@ class _NoteBodyState extends State<_NoteBody> {
             ),
           ),
         ),
+        if (touchUI(context))
+          ListenableBuilder(
+            listenable: _focus,
+            builder: (context, _) => !_focus.hasFocus
+                ? const SizedBox.shrink()
+                : TextFieldTapRegion(child: Padding(
+                    padding: EdgeInsets.only(top: 8, bottom: 8 + (MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : MediaQuery.viewPaddingOf(context).bottom)),
+                    child: Container(
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: M.card2,
+                        borderRadius: BorderRadius.circular(25),
+                        border: Border.all(color: Colors.white.withValues(alpha: .06)),
+                        boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 6))],
+                      ),
+                      child: Row(children: [
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: const BorderRadius.horizontal(left: Radius.circular(25)),
+                            child: EdgeFade(
+                              horizontal: true,
+                              top: 24,
+                              bottom: 32,
+                              child: ListView(
+                                scrollDirection: Axis.horizontal,
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                children: [
+                                  _FmtBtn(SolarIconsOutline.checkSquare, 'Casilla', () => _linePrefix('- [ ] ')),
+                                  _FmtBtn(Icons.format_list_bulleted_rounded, 'Lista', () => _linePrefix('- ')),
+                                  _FmtBtn(Icons.format_list_numbered_rounded, 'Lista numerada', () => _linePrefix('1. ')),
+                                  _FmtBtn(SolarIconsOutline.text, 'Título', () => _linePrefix('## ')),
+                                  _FmtBtn(SolarIconsOutline.textBold, 'Negrita', () => _wrapSel('**')),
+                                  _FmtBtn(SolarIconsOutline.textItalic, 'Cursiva', () => _wrapSel('*')),
+                                  _FmtBtn(SolarIconsOutline.textCross, 'Tachado', () => _wrapSel('~~')),
+                                  _FmtBtn(Icons.format_quote_rounded, 'Cita', () => _linePrefix('> ')),
+                                  _FmtBtn(Icons.code_rounded, 'Código', () => _wrapSel('`')),
+                                  _FmtBtn(Icons.functions_rounded, 'Fórmula (LaTeX)', () => _wrapSel('\$')),
+                                  _FmtBtn(SolarIconsOutline.microphone, 'Nota de voz', () async {
+                                    final t = await recordVoiceBlock(context);
+                                    if (t != null && mounted) _insertAt(t);
+                                  }),
+                                  _FmtBtn(SolarIconsOutline.hashtag, 'Etiqueta', () => _insertAt('#')),
+                                  _FmtBtn(SolarIconsOutline.linkMinimalistic, 'Enlazar nota', () => _insertAt('[[')),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 1, height: 26, child: ColoredBox(color: C.active)),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 2, right: 4),
+                          child: _FmtBtn(Icons.keyboard_hide_rounded, 'Ocultar teclado', () => _focus.unfocus()),
+                        ),
+                      ]),
+                    ),
+                  )),
+          ),
       ],
     );
 
@@ -1201,6 +1389,7 @@ class _NoteBodyState extends State<_NoteBody> {
         MarkdownBody(
           data: prepRich(_linkify(prepEmbeds(_body.text))),
           selectable: false,
+          softLineBreak: true,
           builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder(), 'icon': IconBuilder()},
           inlineSyntaxes: [InlineMathSyntax(), IconSyntax()],
           imageBuilder: (uri, title, alt) => noteImage(context, uri, title, alt),
@@ -1244,13 +1433,14 @@ class _NoteBodyState extends State<_NoteBody> {
     );
 
     final narrow = MediaQuery.sizeOf(context).width < 720;
+    final Widget view;
     if (narrow) {
-      return mode == 'read'
-          ? Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: preview)
+      view = mode == 'read'
+          ? Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: EdgeFade(bottom: 0, child: preview))
           : Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: editor);
-    }
+    } else {
     final pad = EdgeInsets.fromLTRB(mode == 'read' ? 0 : 28, 4, 28, 0);
-    return switch (mode) {
+    view = switch (mode) {
       'edit' => Padding(
         padding: pad,
         child: Row(
@@ -1289,6 +1479,19 @@ class _NoteBodyState extends State<_NoteBody> {
         ),
       ),
     };
+    }
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 360),
+      reverseDuration: const Duration(milliseconds: 200),
+      switchInCurve: const Cubic(0.22, 1, 0.36, 1),
+      switchOutCurve: Curves.easeOut,
+      layoutBuilder: (cur, prev) => Stack(fit: StackFit.expand, children: [...prev, ?cur]),
+      transitionBuilder: (child, a) => FadeTransition(
+        opacity: a,
+        child: SlideTransition(position: Tween(begin: const Offset(0, .015), end: Offset.zero).animate(a), child: child),
+      ),
+      child: KeyedSubtree(key: ValueKey(mode), child: view),
+    );
   }
 
   Future<void> _pickFolder(BuildContext context) async {
@@ -1344,18 +1547,18 @@ String _linkify(String body) => body.replaceAllMapped(Note.linkRe, (m) {
 
 MarkdownStyleSheet mdStyle(BuildContext context) {
   final a = Tq.of(context).accent;
-  const base = TextStyle(fontSize: 15.5, height: 1.65, color: kText, fontWeight: FontWeight.w500);
+  const base = TextStyle(fontSize: Fs.base, height: 1.65, color: kText, fontWeight: FontWeight.w400);
   return MarkdownStyleSheet(
     p: base,
     h1: base.copyWith(fontSize: 28, fontWeight: FontWeight.w600, height: 1.3, letterSpacing: -.5),
     h2: base.copyWith(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3),
     h3: base.copyWith(fontSize: 18, fontWeight: FontWeight.w600),
-    h4: base.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
+    h4: base.copyWith(fontSize: Fs.lg, fontWeight: FontWeight.w600),
     strong: const TextStyle(fontWeight: FontWeight.w700),
     del: const TextStyle(decoration: TextDecoration.lineThrough, color: kMuted),
     em: const TextStyle(fontStyle: FontStyle.italic),
-    a: TextStyle(color: a, fontWeight: FontWeight.w500, decoration: TextDecoration.underline, decorationColor: a.withValues(alpha: .4)),
-    code: TextStyle(fontFamily: 'GeistMono', fontSize: 13.5, color: Color.lerp(a, Colors.white, .5), backgroundColor: Colors.white.withValues(alpha: .07)),
+    a: TextStyle(color: a, fontWeight: FontWeight.w400, decoration: TextDecoration.underline, decorationColor: a.withValues(alpha: .4)),
+    code: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, color: Color.lerp(a, Colors.white, .5), backgroundColor: Colors.white.withValues(alpha: .07)),
     codeblockDecoration: const BoxDecoration(),
     codeblockPadding: EdgeInsets.zero,
     blockquoteDecoration: BoxDecoration(
@@ -1385,6 +1588,7 @@ class _Links extends StatelessWidget {
     final v = context.watch<Vault>();
     final back = v.backlinks(note);
     final out = note.links.toSet().toList();
+    if (touchUI(context) && back.isEmpty && out.isEmpty && note.tags.isEmpty) return const SizedBox.shrink();
     final tags = note.tags.toSet().toList();
     Widget head(String t, int n) => Padding(
       padding: const EdgeInsets.only(bottom: Sp.sm, top: Sp.xs),
@@ -1393,7 +1597,7 @@ class _Links extends StatelessWidget {
           TextSpan(text: t),
           TextSpan(text: '  $n', style: const TextStyle(color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
         ]),
-        style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint),
+        style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.faint),
       ),
     );
     return Column(
@@ -1415,7 +1619,7 @@ class _Links extends StatelessWidget {
                     b.title.isEmpty ? 'Sin título' : b.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w500, color: kText),
+                    style: const TextStyle(fontWeight: FontWeight.w400, color: kText),
                   ),
                 ),
               ],
@@ -1477,7 +1681,7 @@ class _Meta extends StatelessWidget {
         const SizedBox(width: 5),
         Text(
           text,
-          style: const TextStyle(fontSize: Fs.xs, color: kMuted, fontWeight: FontWeight.w500),
+          style: const TextStyle(fontSize: Fs.xs, color: kMuted, fontWeight: FontWeight.w400),
         ),
       ],
     ),
@@ -1523,7 +1727,7 @@ class MdController extends TextEditingController {
         spans.add(
           TextSpan(
             text: m.group(0),
-            style: base.copyWith(color: a, fontFamily: 'GeistMono', fontSize: 14),
+            style: base.copyWith(color: a, fontFamily: 'GeistMono', fontSize: Fs.md),
           ),
         );
         _inlineSpans(
@@ -1545,7 +1749,7 @@ class MdController extends TextEditingController {
         spans.add(
           TextSpan(
             text: line,
-            style: base.copyWith(fontFamily: 'GeistMono', color: kFaint, fontSize: 13.5),
+            style: base.copyWith(fontFamily: 'GeistMono', color: kFaint, fontSize: Fs.sm),
           ),
         );
       } else {
@@ -1567,7 +1771,7 @@ class MdController extends TextEditingController {
       } else if (m.group(2) != null) {
         x = st.copyWith(fontWeight: FontWeight.w600);
       } else if (m.group(3) != null) {
-        x = st.copyWith(fontFamily: 'GeistMono', fontSize: 14, color: Color.lerp(a, Colors.white, .5), backgroundColor: Colors.white.withValues(alpha: .07));
+        x = st.copyWith(fontFamily: 'GeistMono', fontSize: Fs.md, color: Color.lerp(a, Colors.white, .5), backgroundColor: Colors.white.withValues(alpha: .07));
       } else if (m.group(4) != null) {
         x = st.copyWith(color: tagColor(t.substring(1)), fontWeight: FontWeight.w600);
       } else {
@@ -1993,7 +2197,7 @@ class _TreeRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: Fs.sm,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w400,
                       color: on || h ? C.text : C.text2,
                     ),
                   ),
@@ -2007,7 +2211,7 @@ class _TreeRow extends StatelessWidget {
                     decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.xs)),
                     child: Text(
                       '$count',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: C.faint, height: 1, fontFeatures: [FontFeature.tabularFigures()]),
+                      style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w400, color: C.faint, height: 1, fontFeatures: [FontFeature.tabularFigures()]),
                     ),
                   ),
               ],
@@ -2049,7 +2253,7 @@ class _NewNoteBtnState extends State<_NewNoteBtn> {
             Icon(Ic.squarePen, size: 16, color: _h ? C.text : C.faint),
             const SizedBox(width: Sp.sm + 2),
             const Expanded(
-              child: Text('Nueva nota', style: TextStyle(fontWeight: FontWeight.w500, color: C.text, fontSize: Fs.sm)),
+              child: Text('Nueva nota', style: TextStyle(fontWeight: FontWeight.w400, color: C.text, fontSize: Fs.sm)),
             ),
           ],
         ),
@@ -2169,7 +2373,7 @@ void _undoToast(BuildContext context, String text, VoidCallback onUndo) {
                 const Icon(Ic.trash2, size: 13, color: C.amber),
                 const SizedBox(width: Sp.sm),
                 Flexible(
-                  child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+                  child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
                 ),
                 const SizedBox(width: Sp.md),
                 Hover(
@@ -2267,7 +2471,8 @@ Future<void> importNotesMd(BuildContext context, {String folder = ''}) async {
 const noteBlocks = <(String, String, String)>[
   ('code', 'Bloque de código', '```python\n‸\n```'),
   ('diagram', 'Diagrama de flujo', '```mermaid\ngraph TD\n  A[Empezar] --> B{¿Funciona?}\n  B -->|Sí| C[Seguir]\n  B -->|No| D[Revisar]\n  D --> B\n```‸'),
-  ('math', 'Fórmula', '\$\$\n‸\n\$\$'),
+  ('math', 'Fórmula en bloque (LaTeX)', '\$\$\n‸\n\$\$'),
+  ('imath', 'Fórmula en línea (LaTeX)', '\$‸\$'),
   ('callout', 'Aviso', '> [!TIP] ‸\n> '),
   ('table', 'Tabla', '| Columna | Columna |\n| --- | --- |\n| ‸ |  |\n|  |  |'),
   ('todo', 'Lista de tareas', '- [ ] ‸\n- [ ] '),
@@ -2278,10 +2483,17 @@ const noteBlocks = <(String, String, String)>[
   ('journal', 'Plantilla: diario', '## Hoy ‸\n\n**Cómo estoy:** \n\n### Lo mejor del día\n- \n\n### Mañana quiero\n- [ ] '),
 ];
 
+Future<String?> recordVoiceBlock(BuildContext context) async {
+  final r = await recordVoice(context, transcribeFirst: true);
+  if (r == null) return null;
+  return '\n${voiceBlock(saveVoice(r.clip), r.clip, transcript: r.transcript)}\n';
+}
+
 Future<void> insertBlockMenu(BuildContext context) async {
   final box = context.findRenderObject() as RenderBox?;
   final at = box == null ? (TapOrigin.last ?? Offset.zero) : box.localToGlobal(Offset(0, box.size.height + 4));
   final media = await menuAt<String>(context, at, [
+    const MenuOpt('voice', 'Nota de voz', icon: SolarIconsOutline.microphone),
     const MenuOpt('image', 'Imagen', icon: Ic.imagePlus),
     const MenuOpt('file', 'Enlazar un archivo o PDF', icon: Ic.pdf),
     const MenuOpt('embed', 'Incrustar otra nota', icon: Ic.notebook),
@@ -2297,6 +2509,8 @@ Future<void> insertBlockMenu(BuildContext context) async {
   }
 
   switch (media) {
+    case 'voice':
+      return put(await recordVoiceBlock(context));
     case 'image':
       return put(await insertImage(context));
     case 'file':
@@ -2309,15 +2523,33 @@ Future<void> insertBlockMenu(BuildContext context) async {
   }
   if (!context.mounted) return;
   final icons = {
-    'code': Ic.code, 'diagram': SolarIconsOutline.structure, 'math': SolarIconsOutline.calculator, 'callout': Ic.info, 'table': Ic.squaresFour,
+    'code': Ic.code, 'diagram': SolarIconsOutline.structure, 'math': SolarIconsOutline.calculator, 'imath': Icons.functions_rounded, 'callout': Ic.info, 'table': Ic.squaresFour,
     'todo': Ic.listChecks, 'rule': SolarIconsOutline.minusSquare, 'class': SolarIconsOutline.squareAcademicCap, 'meeting': SolarIconsOutline.usersGroupRounded,
     'lesson': SolarIconsOutline.notebook, 'journal': SolarIconsOutline.notebookMinimalistic,
   };
   final r = await menuAt<String>(context, at, [
-    for (final (i, b) in noteBlocks.indexed) MenuOpt(b.$1, b.$2, icon: icons[b.$1], divider: i == 7),
+    for (final (i, b) in noteBlocks.indexed) MenuOpt(b.$1, b.$2, icon: icons[b.$1], divider: i == 8),
   ]);
   if (r == null) return;
   final nn = NoteNav.instance;
   if (nn.mode == 'read' || nn.mode == 'graph') nn.setMode('split');
   WidgetsBinding.instance.addPostFrameCallback((_) => nn.insert.value = noteBlocks.firstWhere((b) => b.$1 == r).$3);
+}
+
+class _FmtBtn extends StatelessWidget {
+  const _FmtBtn(this.icon, this.tip, this.onTap);
+  final IconData icon;
+  final String tip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: tip,
+        child: MPress(
+          onTap: onTap,
+          scale: .88,
+          child: SizedBox(width: 44, height: 44, child: Center(child: Icon(icon, size: 21, color: C.text2))),
+        ),
+      );
 }
