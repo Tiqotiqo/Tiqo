@@ -170,7 +170,7 @@ class Subject {
       this.room = '',
       this.about = '',
       this.goal,
-      this.cover = 0,
+      this.cover = 2,
       this.layout = 'banner',
       List<Topic>? topics,
       List<Exam>? exams,
@@ -251,6 +251,7 @@ class Subject {
         if (about.isNotEmpty) 'about': about,
         if (goal != null) 'goal': goal,
         'cover': cover,
+        'coverV': 2,
         'layout': layout,
         'topics': [for (final t in topics) t.toJson()],
         'exams': [for (final e in exams) e.toJson()],
@@ -268,7 +269,7 @@ class Subject {
         room: m['room'] ?? '',
         about: m['about'] ?? '',
         goal: (m['goal'] as num?)?.toDouble(),
-        cover: m['cover'] ?? 0,
+        cover: m['coverV'] == 2 ? (m['cover'] ?? 2) : ((m['cover'] ?? 0) == 0 ? 2 : m['cover']),
         layout: m['layout'] ?? 'banner',
         topics: [for (final t in (m['topics'] as List? ?? const [])) Topic.fromJson(t)],
         exams: [for (final e in (m['exams'] as List? ?? const [])) Exam.fromJson(e)],
@@ -428,7 +429,7 @@ class Vault extends ChangeNotifier {
   }
 
   void _seed() {
-    final a = newNote(title: 'Bienvenida', folder: 'Tiqo', body: '''# Bienvenida a tu bóveda
+    final a = newNote(title: 'Bienvenida', folder: 'Tiqotiqo', body: '''# Bienvenida a tu bóveda
 
 Esto es Markdown de verdad: **negrita**, *cursiva*, `código`, listas y más.
 
@@ -439,13 +440,13 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
 
 > Las etiquetas también cuentan: #tiqo #empezar
 ''', silent: true);
-    newNote(title: 'Ideas', folder: 'Tiqo', body: '# Ideas\n\nVuelve a [[Bienvenida]].\n\n- Notas con portada\n- Lienzo para esquemas\n', silent: true);
+    newNote(title: 'Ideas', folder: 'Tiqotiqo', body: '# Ideas\n\nVuelve a [[Bienvenida]].\n\n- Notas con portada\n- Lienzo para esquemas\n', silent: true);
     a.pinned = true;
     _saveNote(a);
   }
 
   Note newNote({String title = '', String body = '', String folder = '', bool silent = false}) {
-    final n = Note(id: _uuid.v4(), title: title, body: body, folder: folder, cover: notes.length % 6);
+    final n = Note(id: _uuid.v4(), title: title, body: body, folder: folder, cover: -1);
     notes[n.id] = n;
     _saveNote(n);
     if (!silent) notifyListeners();
@@ -604,7 +605,7 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
   }
 
   Subject newSubject(String name, {int color = 0xFF3D8BFF, String emoji = '', String icon = 'book'}) {
-    final s = Subject(id: _uuid.v4(), name: name, color: color, emoji: emoji, icon: icon);
+    final s = Subject(id: _uuid.v4(), name: name, color: color, emoji: emoji, icon: icon, cover: 2);
     subjects[s.id] = s;
     saveSubject(s);
     return s;
