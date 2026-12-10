@@ -1,4 +1,3 @@
-import 'dart:math';
 
 import '../../mobile/m_kit.dart';
 import 'package:flutter/material.dart';
@@ -40,7 +39,7 @@ class _UpcomingViewState extends State<UpcomingView> {
     final cmp = s.compareFor(SortBy.smart);
     for (final r in by.values) {
       r.sort((a, b) {
-        if (a.isOpen != b.isOpen) return a.isOpen ? -1 : 1;
+        if (a.shownOpen != b.shownOpen) return a.shownOpen ? -1 : 1;
         return cmp(a, b);
       });
     }
@@ -99,8 +98,12 @@ class _UpcomingViewState extends State<UpcomingView> {
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 300),
           child: columns
-              ? ListView.builder(
+              ? EdgeFade(
                   key: const ValueKey('cols'),
+                  horizontal: true,
+                  top: 0,
+                  bottom: 40,
+                  child: ListView.builder(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.fromLTRB(22, 6, 22, 18),
                   itemCount: days.length,
@@ -133,13 +136,20 @@ class _UpcomingViewState extends State<UpcomingView> {
                               const SizedBox(width: Sp.sm),
                               Text(DateFormat('d MMM', 'es').format(d),
                                   style: const TextStyle(color: C.muted, fontSize: Fs.sm, fontFeatures: [FontFeature.tabularFigures()])),
-                              const SizedBox(width: 8),
-                              _MiniRing(v: total == 0 ? 0 : doneN / total),
+                              if (total > 0) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                  decoration: BoxDecoration(color: doneN == total ? C.green.withValues(alpha: .14) : C.s4, borderRadius: BorderRadius.circular(99)),
+                                  child: Text('$doneN/$total',
+                                      style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: doneN == total ? C.green : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
+                                ),
+                              ],
                             ]),
                           ),
                           Expanded(
                             child: ListView(children: [
-                              for (final t in items) TaskTile(key: ValueKey(t.id), task: t, card: true, showDate: false, draggable: true),
+                              for (final t in items) TaskTile(key: ValueKey(t.id), task: t, card: true, showDate: false, draggable: true, reorder: false),
                               QuickAdd(sel: const Sel.smart(SmartList.inbox), day: d, compact: true, hint: 'Añadir'),
                             ]),
                           ),
@@ -147,7 +157,7 @@ class _UpcomingViewState extends State<UpcomingView> {
                       ),
                     );
                   },
-                )
+                ))
               : ListView(
                   key: const ValueKey('list'),
                   padding: EdgeInsets.fromLTRB(nav.wide ? 30 : M.side, nav.wide ? 4 : 0, nav.wide ? 30 : M.side, 120),
@@ -171,21 +181,21 @@ class _UpcomingViewState extends State<UpcomingView> {
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: Sp.sm),
                                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                  MLabel(_dayName(d, today), count: items.isEmpty ? null : items.length, trailing: Text(DateFormat('d MMM', 'es').format(d), style: const TextStyle(fontSize: 13, color: C.faint))),
+                                  MLabel(_dayName(d, today), count: items.isEmpty ? null : items.length, trailing: Text(DateFormat('d MMM', 'es').format(d), style: const TextStyle(fontSize: Fs.sm, color: C.faint))),
                                   AnimatedContainer(
                                     duration: MMo.base,
                                     decoration: BoxDecoration(color: cand.isNotEmpty ? M.card2 : M.card, borderRadius: BorderRadius.circular(M.radius)),
                                     clipBehavior: Clip.antiAlias,
-                                    padding: const EdgeInsets.symmetric(vertical: 6),
+                                    padding: EdgeInsets.symmetric(vertical: items.isEmpty ? 6 : 0),
                                     child: items.isEmpty
-                                        ? const Padding(padding: EdgeInsets.fromLTRB(Sp.lg, 10, Sp.lg, 10), child: Text('Nada por ahora. Toca + para apuntar algo.', style: TextStyle(fontSize: 14, color: C.faint)))
+                                        ? const Padding(padding: EdgeInsets.fromLTRB(Sp.lg, 10, Sp.lg, 10), child: Text('Nada por ahora. Toca + para apuntar algo.', style: TextStyle(fontSize: Fs.md, color: C.faint)))
                                         : Column(children: [for (final t in items) TaskTile(key: ValueKey(t.id), task: t, showDate: false)]),
                                   ),
                                 ]),
                               );
                             }
                             final list = Column(children: [
-                              for (final t in items) TaskTile(key: ValueKey(t.id), task: t, card: true, showDate: false, draggable: true),
+                              for (final t in items) TaskTile(key: ValueKey(t.id), task: t, card: true, showDate: false, draggable: true, reorder: false),
                               if (items.isEmpty) QuickAdd(sel: const Sel.smart(SmartList.inbox), day: d, compact: true, hint: 'Nada hoy. Añadir…'),
                             ]);
                             return AnimatedContainer(
@@ -211,40 +221,4 @@ class _UpcomingViewState extends State<UpcomingView> {
       ),
     ]);
   }
-}
-
-class _MiniRing extends StatelessWidget {
-  const _MiniRing({required this.v});
-  final double v;
-
-  @override
-  Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(end: v),
-      duration: const Duration(milliseconds: 600),
-      curve: Curves.easeOutCubic,
-      builder: (_, x, _) => CustomPaint(size: const Size(16, 16), painter: _RingP(x, C.muted, C.s7)),
-    );
-  }
-}
-
-class _RingP extends CustomPainter {
-  _RingP(this.v, this.c, this.track);
-  final double v;
-  final Color c;
-  final Color track;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = Offset.zero & size;
-    final p = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(r.deflate(1.2), 0, pi * 2, false, p..color = track);
-    canvas.drawArc(r.deflate(1.2), -pi / 2, pi * 2 * max(.06, v), false, p..color = c);
-  }
-
-  @override
-  bool shouldRepaint(_RingP o) => o.v != v || o.c != c;
 }
