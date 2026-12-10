@@ -3,7 +3,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../data/vault.dart';
 import '../../app/nav.dart';
-import '../notes/notes_view.dart' show NoteNav;
+import '../notes/notes_view.dart' show NoteNav, mdStyle;
+import '../notes/md_blocks.dart';
 import '../../app/native/win_native.dart' show openExternal;
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -37,13 +38,19 @@ Future<int?> pickReminder(BuildContext context, {required bool allDay}) async {
     scroll: true,
     builder: (ctx) => SqAlert(
       title: 'Añadir recordatorio',
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final m in reminderChoices) Chip2(describeReminder(m, allDay: allDay), raised: true, onTap: () => Navigator.pop(ctx, m)),
-        ]),
-        const SizedBox(height: Sp.md),
-        Field(controller: custom, hint: 'Otro: minutos antes', icon: Ic.bell, onSubmit: (v) => Navigator.pop(ctx, int.tryParse(v.trim()))),
-      ]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [for (final m in reminderChoices) Chip2(describeReminder(m, allDay: allDay), raised: true, onTap: () => Navigator.pop(ctx, m))],
+          ),
+          const SizedBox(height: Sp.md),
+          Field(controller: custom, hint: 'Otro: minutos antes', icon: Ic.bell, onSubmit: (v) => Navigator.pop(ctx, int.tryParse(v.trim()))),
+        ],
+      ),
     ),
   );
   Future.delayed(Mo.slow + const Duration(milliseconds: 200), custom.dispose);
@@ -64,10 +71,7 @@ List<Widget> taskExtraPills(BuildContext context, Task task) {
         if (task.start != null) {
           final box = context.findRenderObject() as RenderBox?;
           final at = box == null ? const Offset(200, 260) : box.localToGlobal(Offset(box.size.width / 2, box.size.height / 2));
-          final clear = await menuAt<String>(context, at, const [
-            MenuOpt('edit', 'Cambiar inicio', icon: Ic.calendar),
-            MenuOpt('clear', 'Quitar inicio', icon: Ic.x, danger: true),
-          ]);
+          final clear = await menuAt<String>(context, at, const [MenuOpt('edit', 'Cambiar inicio', icon: Ic.calendar), MenuOpt('clear', 'Quitar inicio', icon: Ic.x, danger: true)]);
           if (clear == 'clear') {
             s.update(task, (t) => t.start = null);
             return;
@@ -75,12 +79,7 @@ List<Widget> taskExtraPills(BuildContext context, Task task) {
           if (clear != 'edit') return;
         }
         if (!context.mounted) return;
-        final d = await pickDateSq(
-          context: context,
-          firstDate: DateTime(2000),
-          lastDate: DateTime(2100),
-          initialDate: task.start ?? task.due ?? DateTime.now(),
-        );
+        final d = await pickDateSq(context: context, firstDate: DateTime(2000), lastDate: DateTime(2100), initialDate: task.start ?? task.due ?? DateTime.now());
         if (d == null) return;
         s.update(task, (t) {
           t.start = d;
@@ -111,12 +110,16 @@ List<Widget> taskExtraPills(BuildContext context, Task task) {
       ),
     Pill(
       icon: Ic.flame,
+      glyph: habit != null && habit.emoji.isNotEmpty ? habit.emoji : null,
       label: habit?.name ?? 'Hábito',
       selected: habit != null,
       color: habit?.colorValue,
       onTap: () async {
         final hs = s.activeHabits;
-        final r = await pickSq<String>(context, 'Suma a un hábito al completarla', [('', 'Ninguno'), for (final h in hs) (h.id, h.name)]);
+        final r = await pickOneSq<String>(context, 'Suma a un hábito al completarla', [
+          PickOpt('', 'Ninguno', icon: Ic.x, selected: habit == null),
+          for (final h in hs) PickOpt(h.id, h.name, glyph: h.emoji.isNotEmpty ? h.emoji : null, icon: h.emoji.isEmpty ? Ic.flame : null, color: h.colorValue, selected: h.id == task.habitId),
+        ]);
         if (r != null) s.update(task, (t) => t.habitId = r.isEmpty ? null : r, label: 'Enlazar hábito');
       },
     ),
@@ -156,56 +159,76 @@ class _NotesEditorState extends State<NotesEditor> {
   Widget build(BuildContext context) {
     final tq = Tq.of(context);
     final s = AppState.instance;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SectionHeader(
-        title: 'Notas',
-        trailing: Btn(_preview ? 'Editar' : 'Ver', icon: _preview ? Ic.pencilLine : Ic.eye, ghost: true, dense: true, onTap: () => setState(() => _preview = !_preview)),
-      ),
-      if (_preview && widget.controller.text.trim().isNotEmpty)
-        GestureDetector(
-          onDoubleTap: () => setState(() => _preview = false),
-          child: Builder(builder: (context) {
-            var box = 0;
-            return MarkdownBody(
-              data: widget.controller.text.replaceAllMapped(RegExp(r'\[\[([^\]\n]+)\]\]'), (m) => '[${m[1]}](tiqo-nota:${Uri.encodeComponent(m[1]!)})'),
-              selectable: true,
-              onTapLink: (_, href, _) {
-                if (href == null) return;
-                if (href.startsWith('tiqo-nota:')) {
-                  final title = Uri.decodeComponent(href.substring(10));
-                  final n = Vault.instance.notes.values.where((x) => x.title.toLowerCase() == title.toLowerCase()).firstOrNull;
-                  if (n == null) {
-                    toast(context, 'No existe la nota «$title»');
-                    return;
-                  }
-                  NoteNav.instance.openNote(n.id);
-                  Nav.instance.go(Dest.notes);
-                  return;
-                }
-                openExternal(href);
-              },
-              checkboxBuilder: (checked) {
-                final i = box++;
-                return GestureDetector(
-                  onTap: () => _toggleBox(i),
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Icon(checked ? Ic.squareCheck : Ic.square, size: 16, color: checked ? tq.accent : tq.muted),
-                  ),
-                );
-              },
-            );
-          }),
-        )
-      else
-        TextField(
-          controller: widget.controller,
-          maxLines: null,
-          minLines: 3,
-          decoration: const InputDecoration(filled: false, border: InputBorder.none, hintText: 'Escribe una nota… (Markdown: **negrita**, - [ ] casilla, # título)'),
-          onChanged: (v) => saveSoon('t:${widget.task.id}:notes', () => s.update(widget.task, (t) => t.notes = v)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          icon: Ic.alignLeft,
+          title: 'Notas',
+          trailing: Btn(_preview ? 'Editar' : 'Ver', icon: _preview ? Ic.pencilLine : Ic.eye, ghost: true, dense: true, onTap: () => setState(() => _preview = !_preview)),
         ),
-    ]);
+        if (_preview && widget.controller.text.trim().isNotEmpty)
+          Padding(
+            padding: EdgeInsets.only(left: touchUI(context) ? 28 : 0),
+            child: GestureDetector(
+              onDoubleTap: () => setState(() => _preview = false),
+              child: Builder(
+                builder: (context) {
+                  var box = 0;
+                  return MarkdownBody(
+                    data: prepRich(widget.controller.text.replaceAllMapped(RegExp(r'\[\[([^\]\n]+)\]\]'), (m) => '[${m[1]}](tiqo-nota:${Uri.encodeComponent(m[1]!)})')),
+                    selectable: true,
+                    builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder()},
+                    inlineSyntaxes: [InlineMathSyntax()],
+                    onTapLink: (_, href, _) {
+                      if (href == null) return;
+                      if (href.startsWith('tiqo-nota:')) {
+                        final title = Uri.decodeComponent(href.substring(10));
+                        final n = Vault.instance.notes.values.where((x) => x.title.toLowerCase() == title.toLowerCase()).firstOrNull;
+                        if (n == null) {
+                          toast(context, 'No existe la nota «$title»');
+                          return;
+                        }
+                        NoteNav.instance.openNote(n.id);
+                        Nav.instance.go(Dest.notes);
+                        return;
+                      }
+                      openExternal(href);
+                    },
+                    checkboxBuilder: (checked) {
+                      final i = box++;
+                      return GestureDetector(
+                        onTap: () => _toggleBox(i),
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Icon(checked ? Ic.squareCheck : Ic.square, size: 16, color: checked ? tq.accent : tq.muted),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          )
+        else
+          TextField(
+            controller: widget.controller,
+            maxLines: null,
+            minLines: 3,
+            scrollPadding: const EdgeInsets.only(bottom: 160),
+            decoration: InputDecoration(
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              isDense: true,
+              contentPadding: touchUI(context) ? const EdgeInsets.fromLTRB(28, 4, 0, 4) : const EdgeInsets.symmetric(vertical: 4),
+              hintText: touchUI(context) ? 'Escribe una nota…' : 'Escribe una nota… (Markdown: **negrita**, - [ ] casilla, # título)',
+            ),
+            onChanged: (v) => saveSoon('t:${widget.task.id}:notes', () => s.update(widget.task, (t) => t.notes = v)),
+          ),
+      ],
+    );
   }
 }
 
@@ -231,66 +254,90 @@ class AttachmentsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final tq = Tq.of(context);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SectionHeader(
-        title: 'Adjuntos',
-        count: task.attachments.isEmpty ? null : task.attachments.length,
-        trailing: Btn('Añadir', icon: Ic.plus, ghost: true, dense: true, onTap: () => _add(context)),
-      ),
-      if (task.attachments.any((a) => a.isImage))
-        SizedBox(
-          height: 96,
-          child: ListView(scrollDirection: Axis.horizontal, children: [
-            for (final a in task.attachments.where((a) => a.isImage))
-              if (s.fileBytes(a.id) != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: GestureDetector(
-                    onTap: () => openBytes(context, a.name, s.fileBytes(a.id)!),
-                    child: ClipRRect(borderRadius: BorderRadius.circular(R.md), child: Image.memory(s.fileBytes(a.id)!, height: 96, fit: BoxFit.cover)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          icon: Ic.paperclip,
+          title: 'Adjuntos',
+          count: task.attachments.isEmpty ? null : task.attachments.length,
+          trailing: Btn('Añadir', icon: Ic.plus, ghost: true, dense: true, onTap: () => _add(context)),
+        ),
+        if (task.attachments.any((a) => a.isImage))
+          SizedBox(
+            height: 96,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final a in task.attachments.where((a) => a.isImage))
+                  if (s.fileBytes(a.id) != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: GestureDetector(
+                        onTap: () => openBytes(context, a.name, s.fileBytes(a.id)!),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(R.md),
+                          child: Image.memory(s.fileBytes(a.id)!, height: 96, fit: BoxFit.cover),
+                        ),
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        for (final a in task.attachments)
+          Hover(
+            r: R.sm,
+            padding: const EdgeInsets.symmetric(horizontal: Sp.xs, vertical: 6),
+            onTap: () {
+              final b = s.fileBytes(a.id);
+              if (b == null) {
+                toast(context, 'El archivo ya no está disponible');
+              } else {
+                openBytes(context, a.name, b);
+              }
+            },
+            builder: (h) => Row(
+              children: [
+                Icon(a.isImage ? Ic.imagePlus : (a.ext == 'pdf' ? Ic.pdf : Ic.file), size: 18, color: h ? C.text2 : tq.muted),
+                const SizedBox(width: Sp.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        a.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text2),
+                      ),
+                      Text(
+                        '${fmtSize(a.size)} · ${DateFormat('d MMM', 'es').format(a.added)}',
+                        style: const TextStyle(color: C.faint, fontSize: Fs.xs),
+                      ),
+                    ],
                   ),
                 ),
-          ]),
-        ),
-      for (final a in task.attachments)
-        Hover(
-          r: R.sm,
-          padding: const EdgeInsets.symmetric(horizontal: Sp.xs, vertical: 6),
-          onTap: () {
-            final b = s.fileBytes(a.id);
-            if (b == null) {
-              toast(context, 'El archivo ya no está disponible');
-            } else {
-              openBytes(context, a.name, b);
-            }
-          },
-          builder: (h) => Row(children: [
-            Icon(a.isImage ? Ic.imagePlus : (a.ext == 'pdf' ? Ic.pdf : Ic.file), size: 18, color: h ? C.text2 : tq.muted),
-            const SizedBox(width: Sp.md),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2)),
-                Text('${fmtSize(a.size)} · ${DateFormat('d MMM', 'es').format(a.added)}', style: const TextStyle(color: C.faint, fontSize: Fs.xs)),
-              ]),
-            ),
-            KMenu<String>(
-              tip: 'Opciones',
-              onSelected: (v) async {
-                if (v == 'save') {
-                  final b = s.fileBytes(a.id);
-                  if (b != null) await FilePicker.platform.saveFile(fileName: a.name, bytes: b);
-                }
-                if (v == 'remove') s.detach(task, a);
-              },
-              items: () => const [
-                MenuOpt('save', 'Guardar como…', icon: Ic.download),
-                MenuOpt('remove', 'Quitar', icon: Ic.x, danger: true),
+                KMenu<String>(
+                  tip: 'Opciones',
+                  onSelected: (v) async {
+                    if (v == 'save') {
+                      final b = s.fileBytes(a.id);
+                      if (b != null) await FilePicker.platform.saveFile(fileName: a.name, bytes: b);
+                    }
+                    if (v == 'remove') s.detach(task, a);
+                  },
+                  items: () => const [MenuOpt('save', 'Guardar como…', icon: Ic.download), MenuOpt('remove', 'Quitar', icon: Ic.x, danger: true)],
+                  child: const Padding(
+                    padding: EdgeInsets.all(6),
+                    child: Icon(Ic.ellipsis, size: 16, color: C.faint),
+                  ),
+                ),
               ],
-              child: const Padding(padding: EdgeInsets.all(6), child: Icon(Ic.ellipsis, size: 16, color: C.faint)),
             ),
-          ]),
-        ),
-    ]);
+          ),
+      ],
+    );
   }
 }
 
@@ -322,46 +369,87 @@ class _CommentsSectionState extends State<CommentsSection> {
     final tq = Tq.of(context);
     final t = widget.task;
     final fmt = DateFormat('d MMM, HH:mm', 'es');
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SectionHeader(
-        title: _history ? 'Historial' : 'Comentarios',
-        count: _history ? (t.history.isEmpty ? null : t.history.length) : (t.comments.isEmpty ? null : t.comments.length),
-        trailing: Btn(_history ? 'Comentarios' : 'Historial', ghost: true, dense: true, onTap: () => setState(() => _history = !_history)),
-      ),
-      if (_history)
-        for (final e in t.history.reversed)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(children: [
-              Icon(Ic.dot, size: 14, color: tq.muted),
-              const SizedBox(width: 6),
-              Expanded(child: Text(e.text, style: const TextStyle(fontSize: 13))),
-              Text(fmt.format(e.at), style: TextStyle(color: tq.muted, fontSize: 12)),
-            ]),
-          )
-      else ...[
-        for (final c in t.comments)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(fmt.format(c.at), style: TextStyle(color: tq.muted, fontSize: Fs.xs)),
-                  const SizedBox(height: 2),
-                  SelectableText(c.text),
-                ]),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          icon: _history ? Ic.clockCheck : Ic.chatText,
+          title: _history ? 'Historial' : 'Comentarios',
+          count: _history ? (t.history.isEmpty ? null : t.history.length) : (t.comments.isEmpty ? null : t.comments.length),
+          trailing: Btn(_history ? 'Comentarios' : 'Historial', ghost: true, dense: true, onTap: () => setState(() => _history = !_history)),
+        ),
+        if (_history)
+          for (final e in t.history.reversed)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  Icon(Ic.dot, size: 14, color: tq.muted),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(e.text, style: const TextStyle(fontSize: Fs.sm))),
+                  Text(fmt.format(e.at), style: TextStyle(color: tq.muted, fontSize: Fs.xs)),
+                ],
               ),
-              IconBtn(Ic.mClose, size: 28, iconSize: 14, tip: 'Borrar', onTap: () => AppState.instance.deleteComment(t, c.id)),
-            ]),
+            )
+        else ...[
+          for (final c in t.comments)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          fmt.format(c.at),
+                          style: TextStyle(color: tq.muted, fontSize: Fs.xs),
+                        ),
+                        const SizedBox(height: 2),
+                        SelectableText(c.text),
+                      ],
+                    ),
+                  ),
+                  IconBtn(Ic.mClose, size: 28, iconSize: 14, tip: 'Borrar', onTap: () => AppState.instance.deleteComment(t, c.id)),
+                ],
+              ),
+            ),
+          const SizedBox(height: Sp.xs),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: touchUI(context)
+                    ? TextField(
+                        controller: _c,
+                        style: const TextStyle(fontSize: Fs.md, color: C.text),
+                        onSubmitted: (_) => _send(),
+                        decoration: const InputDecoration(
+                          filled: false,
+                          hintText: 'Escribe un comentario',
+                          hintStyle: TextStyle(color: C.faint, fontSize: Fs.md),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(vertical: Sp.sm + 2),
+                          prefixIcon: Padding(
+                            padding: EdgeInsets.only(left: 4),
+                            child: Icon(Ic.pencilLine, size: 16, color: C.faint),
+                          ),
+                          prefixIconConstraints: BoxConstraints(minWidth: 24, maxWidth: 24, minHeight: 20),
+                        ),
+                      )
+                    : Field(controller: _c, hint: 'Escribe un comentario', onSubmit: (_) => _send()),
+              ),
+              const SizedBox(width: Sp.sm),
+              IconBtn(Ic.send, tip: 'Enviar', onTap: _send),
+            ],
           ),
-        const SizedBox(height: Sp.xs),
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(child: Field(controller: _c, hint: 'Escribe un comentario', onSubmit: (_) => _send())),
-          const SizedBox(width: Sp.sm),
-          IconBtn(Ic.send, tip: 'Enviar', onTap: _send),
-        ]),
+        ],
       ],
-    ]);
+    );
   }
 }
 
