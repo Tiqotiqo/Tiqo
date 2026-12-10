@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../../app/icons.dart';
-import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../logic/sync.dart';
 import '../common.dart';
@@ -71,16 +70,15 @@ class _SyncPanelState extends State<SyncPanel> {
       const SizedBox(height: Sp.md),
       if (_mode == '')
         const Text(
-          'Tus datos se quedan solo en este dispositivo. Para tener lo mismo en el móvil, la tablet y el ordenador, '
-          'elige una carpeta que ya se sincronice (OneDrive, Google Drive, Dropbox, Syncthing) o un servidor WebDAV '
-          '(Nextcloud, Koofr gratis, tu NAS). Tiqo no tiene servidores: todo va por tu nube.',
-          style: TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.45),
+          'Ahora todo se queda en este dispositivo. Con una carpeta sincronizada o WebDAV (Nextcloud, Koofr, tu NAS) '
+          'lo tienes igual en todos, sin servidores de Tiqotiqo.',
+          style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.45),
         ),
       if (_mode == 'folder') ...[
         Row(children: [
           Expanded(
             child: Text(dir.isEmpty ? 'Elige la carpeta compartida' : dir,
-                maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: dir.isEmpty ? C.faint : C.text2, fontWeight: FontWeight.w500)),
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: dir.isEmpty ? C.faint : C.text2, fontWeight: FontWeight.w400)),
           ),
           const SizedBox(width: Sp.sm),
           Btn(dir.isEmpty ? 'Elegir carpeta' : 'Cambiar', icon: Ic.folder, dense: true, onTap: _pickFolder),
@@ -111,7 +109,7 @@ class _SyncPanelState extends State<SyncPanel> {
                 st.isNotEmpty ? st : (last == null ? 'Aún sin sincronizar' : 'Última vez: ${fmtDay(last, DateTime.now())} ${fmtTime(last)}'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: Fs.xs, color: st.startsWith('Error') || st.startsWith('Sin conexión') || st.startsWith('No ') ? C.red : C.faint, fontWeight: FontWeight.w500),
+                style: TextStyle(fontSize: Fs.xs, color: st.startsWith('Error') || st.startsWith('Sin conexión') || st.startsWith('No ') ? C.red : C.faint, fontWeight: FontWeight.w400),
               ),
             ),
           ),
