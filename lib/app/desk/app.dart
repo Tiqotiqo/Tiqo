@@ -27,8 +27,8 @@ abstract final class _K {
   static const tileHover = Color(0xFF1E1E1E);
   static const muted = Color(0xFF9A9A9A);
   static const faint = Color(0xFF5E5E5E);
-  static const green = Color(0xFF30D158);
-  static const red = Color(0xFFFF5A4E);
+  static const green = C.green;
+  static const red = C.red;
   static const ease = Cubic(0.16, 1, 0.3, 1);
   static const fig = [FontFeature.tabularFigures()];
 }
@@ -40,7 +40,7 @@ class DeskIslandApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     return MaterialApp(
-      title: 'Tiqo',
+      title: 'Tiqotiqo',
       color: Colors.transparent,
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.dark, s.accent, s.style).copyWith(scaffoldBackgroundColor: Colors.transparent, canvasColor: Colors.transparent),
@@ -414,18 +414,18 @@ class _Pill extends StatelessWidget {
       if (focusing) ...[
         Icon(f.running ? IcF.timer : IcF.pause, size: 15, color: f.running ? (f.phase == FocusPhase.work ? Colors.white : _K.green) : Colors.white54),
         const SizedBox(width: 8),
-        Text(_mmss(f.stopwatch ? f.elapsed : f.remaining), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+        Text(_mmss(f.stopwatch ? f.elapsed : f.remaining), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: Fs.md, fontWeight: FontWeight.w700)),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
             f.stopwatch ? 'Cronómetro' : (f.phase == FocusPhase.work ? (s.tasks[f.taskId]?.title ?? 'Concentración') : 'Descanso'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white60, fontSize: 12.5, fontWeight: FontWeight.w500),
+            style: const TextStyle(color: Colors.white60, fontSize: Fs.xs, fontWeight: FontWeight.w400),
           ),
         ),
       ] else ...[
-        Text(fmtTime(now), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700)),
+        Text(fmtTime(now), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w700)),
         const SizedBox(width: 10),
         if (next case final n?) ...[
           Container(width: 6, height: 6, decoration: BoxDecoration(shape: BoxShape.circle, color: s.colorOf(n))),
@@ -438,12 +438,12 @@ class _Pill extends StatelessWidget {
               ]),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white60, fontSize: 12.5, fontWeight: FontWeight.w500),
+              style: const TextStyle(color: Colors.white60, fontSize: Fs.xs, fontWeight: FontWeight.w400),
             ),
           ),
         ] else
           Expanded(
-            child: Text(toBeginningOfSentenceCase(DateFormat('EEE d', 'es').format(now)), maxLines: 1, style: const TextStyle(color: Colors.white54, fontSize: 12.5, fontWeight: FontWeight.w600)),
+            child: Text(toBeginningOfSentenceCase(DateFormat('EEE d', 'es').format(now)), maxLines: 1, style: const TextStyle(color: Colors.white54, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
           ),
       ],
       const SizedBox(width: 10),
@@ -452,7 +452,7 @@ class _Pill extends StatelessWidget {
         color: all ? _K.green : Colors.white,
         size: 22,
         stroke: 2.4,
-        child: all ? const MTick(size: 12, color: _K.green, stroke: 2.2) : Text('$left', style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
+        child: all ? const MTick(size: 12, color: _K.green, stroke: 2.2) : Text('$left', style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: Fs.micro, fontWeight: FontWeight.w700)),
       ),
       const SizedBox(width: 12),
     ]);
@@ -477,10 +477,10 @@ class _Card extends StatelessWidget {
         const SizedBox(width: 14),
         Expanded(
           child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: Fs.base)),
             if (sub.isNotEmpty) ...[
               const SizedBox(height: 2),
-              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _K.muted, fontWeight: FontWeight.w500, fontSize: 12.5)),
+              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _K.muted, fontWeight: FontWeight.w400, fontSize: Fs.xs)),
             ],
           ]),
         ),
@@ -524,13 +524,13 @@ class _Panel extends StatelessWidget {
             _Tabs(tab: tab, onTab: onTab),
             const SizedBox(width: 12),
             Text(switch (tab) { _Tab.today => 'Hoy', _Tab.tasks => 'Tareas', _Tab.agenda => 'Agenda', _Tab.focus => 'Focus' },
-                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                style: const TextStyle(color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w700)),
             const Spacer(),
-            Text(toBeginningOfSentenceCase(DateFormat('EEE d MMM', 'es').format(now)), style: const TextStyle(color: _K.muted, fontSize: 12.5, fontWeight: FontWeight.w500)),
+            Text(toBeginningOfSentenceCase(DateFormat('EEE d MMM', 'es').format(now)), style: const TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
             const SizedBox(width: 10),
-            Text(fmtTime(now), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+            Text(fmtTime(now), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w700)),
             const SizedBox(width: 8),
-            _IconBtn(Ic.maximize2, tip: 'Abrir Tiqo', onTap: () => onOpen()),
+            _IconBtn(Ic.maximize2, tip: 'Abrir Tiqotiqo', onTap: () => onOpen()),
           ]),
         ),
         const SizedBox(height: 14),
@@ -640,20 +640,20 @@ class _TodayTab extends StatelessWidget {
             child: all
                 ? const MTick(size: 30, color: _K.green)
                 : Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text('$done', style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700, height: 1, fontFeatures: _K.fig)),
-                    Text('de $total', style: const TextStyle(color: _K.muted, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                    Text('$done', style: const TextStyle(color: Colors.white, fontSize: Fs.x2, fontWeight: FontWeight.w700, height: 1, fontFeatures: _K.fig)),
+                    Text('de $total', style: const TextStyle(color: _K.muted, fontSize: Fs.xxs, fontWeight: FontWeight.w600)),
                   ]),
           ),
           const SizedBox(height: 10),
-          Text(all ? 'Todo hecho' : (total == 0 ? 'Día libre' : 'Hechas hoy'), style: const TextStyle(color: _K.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+          Text(all ? 'Todo hecho' : (total == 0 ? 'Día libre' : 'Hechas hoy'), style: const TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
         ]),
       ),
       const _Divider(),
       Expanded(
         child: habits.isEmpty
-            ? const Center(child: Text('Sin hábitos para hoy', style: TextStyle(color: _K.muted, fontSize: 13)))
+            ? const Center(child: Text('Sin hábitos para hoy', style: TextStyle(color: _K.muted, fontSize: Fs.sm)))
             : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Hábitos', style: TextStyle(color: _K.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+                const Text('Hábitos', style: TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 12),
                 Expanded(
                   child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -674,17 +674,17 @@ class _TodayTab extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: h ? _K.tileHover : _K.tile, borderRadius: BorderRadius.circular(18)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Siguiente', style: TextStyle(color: _K.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+              const Text('Siguiente', style: TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               Expanded(
                 child: Text(next?.title ?? 'Nada pendiente. Apunta algo nuevo.',
-                    maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: next == null ? _K.muted : Colors.white, fontSize: 14, fontWeight: FontWeight.w600, height: 1.3)),
+                    maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: next == null ? _K.muted : Colors.white, fontSize: Fs.md, fontWeight: FontWeight.w600, height: 1.3)),
               ),
               if (next != null)
                 Row(children: [
                   Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: s.colorOf(next))),
                   const SizedBox(width: 6),
-                  Text(next.hasTime ? fmtTime(next.due!) : 'Hoy', style: const TextStyle(fontFamily: 'GeistMono', color: _K.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+                  Text(next.hasTime ? fmtTime(next.due!) : 'Hoy', style: const TextStyle(fontFamily: 'GeistMono', color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
                   const Spacer(),
                   _MiniPlay(onTap: () {
                     FocusController.instance.setTask(next.id);
@@ -742,7 +742,7 @@ class _HabitDot extends StatelessWidget {
           Text(
             h.goal > 1 ? '${h.countOn(today)}/${h.goal}' : (h.currentStreak(today) > 0 ? '${h.currentStreak(today)} d' : '–'),
             maxLines: 1,
-            style: TextStyle(color: done ? c : _K.muted, fontSize: 11.5, fontWeight: FontWeight.w700, fontFeatures: _K.fig),
+            style: TextStyle(color: done ? c : _K.muted, fontSize: Fs.xxs, fontWeight: FontWeight.w700, fontFeatures: _K.fig),
           ),
         ]),
       ),
@@ -766,10 +766,10 @@ class _MoreDot extends StatelessWidget {
               height: 48,
               alignment: Alignment.center,
               decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha: h ? .3 : .12), width: 4.5)),
-              child: Text('+$n', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+              child: Text('+$n', style: const TextStyle(color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w700)),
             ),
             const SizedBox(height: 7),
-            const Text('Más', style: TextStyle(color: _K.muted, fontSize: 11.5, fontWeight: FontWeight.w700)),
+            const Text('Más', style: TextStyle(color: _K.muted, fontSize: Fs.xxs, fontWeight: FontWeight.w700)),
           ]),
         ),
       );
@@ -853,7 +853,7 @@ class _TasksTabState extends State<_TasksTab> {
                   focusNode: _focus,
                   onSubmitted: _submit,
                   cursorColor: Colors.white,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: 13.5),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w400, fontSize: Fs.sm),
                   decoration: const InputDecoration(
                     hintText: 'Apuntar para hoy',
                     hintStyle: TextStyle(color: Colors.white38),
@@ -870,7 +870,7 @@ class _TasksTabState extends State<_TasksTab> {
           const SizedBox(height: 8),
           const Padding(
             padding: EdgeInsets.only(left: 4),
-            child: Text('«llamar a Ana 17:00 #trabajo»', style: TextStyle(color: _K.faint, fontSize: 11.5)),
+            child: Text('«llamar a Ana 17:00 #trabajo»', style: TextStyle(color: _K.faint, fontSize: Fs.xxs)),
           ),
           const Spacer(),
           Row(children: [
@@ -883,7 +883,7 @@ class _TasksTabState extends State<_TasksTab> {
       const _Divider(),
       Expanded(
         child: tasks.isEmpty
-            ? const Center(child: Text('Nada pendiente para hoy', style: TextStyle(color: _K.muted, fontSize: 13)))
+            ? const Center(child: Text('Nada pendiente para hoy', style: TextStyle(color: _K.muted, fontSize: Fs.sm)))
             : ListView(padding: EdgeInsets.zero, children: [
                 for (final t in tasks.take(8)) _TaskRow(key: ValueKey(t.id), task: t, late: dateOnly(t.due!).isBefore(today), onOpen: widget.onOpen),
                 if (tasks.length > 8)
@@ -893,7 +893,7 @@ class _TasksTabState extends State<_TasksTab> {
                       height: 34,
                       child: Row(children: [
                         const SizedBox(width: 32),
-                        Text('Ver las ${tasks.length} en Tiqo', style: TextStyle(color: h ? Colors.white : _K.muted, fontWeight: FontWeight.w600, fontSize: 12.5)),
+                        Text('Ver las ${tasks.length} en Tiqotiqo', style: TextStyle(color: h ? Colors.white : _K.muted, fontWeight: FontWeight.w600, fontSize: Fs.xs)),
                       ]),
                     ),
                   ),
@@ -912,7 +912,7 @@ class _Stat extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Text('$n', style: TextStyle(color: color ?? Colors.white, fontSize: 22, fontWeight: FontWeight.w700, height: 1.1, fontFeatures: _K.fig)),
-        Text(label, style: const TextStyle(color: _K.muted, fontSize: 11.5, fontWeight: FontWeight.w600)),
+        Text(label, style: const TextStyle(color: _K.muted, fontSize: Fs.xxs, fontWeight: FontWeight.w600)),
       ]);
 }
 
@@ -934,7 +934,7 @@ class _TaskRow extends StatelessWidget {
         child: Row(children: [
           _TaskCheck(task: t),
           const SizedBox(width: 6),
-          Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: 13.5))),
+          Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w400, fontSize: Fs.sm))),
           const SizedBox(width: 8),
           if (h)
             _MiniPlay(onTap: () {
@@ -944,7 +944,7 @@ class _TaskRow extends StatelessWidget {
           else
             Text(
               late ? 'Vencida' : (t.hasTime ? fmtTime(t.due!) : ''),
-              style: TextStyle(fontFamily: t.hasTime && !late ? 'GeistMono' : null, color: late ? _K.red : _K.muted, fontSize: 12, fontWeight: FontWeight.w600),
+              style: TextStyle(fontFamily: t.hasTime && !late ? 'GeistMono' : null, color: late ? _K.red : _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600),
             ),
         ]),
       ),
@@ -1023,9 +1023,9 @@ class _AgendaTab extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   decoration: BoxDecoration(color: on ? Colors.white.withValues(alpha: .12) : Colors.transparent, borderRadius: BorderRadius.circular(10)),
                   child: Column(children: [
-                    Text(DateFormat('EEEEE', 'es').format(d).toUpperCase(), style: TextStyle(color: on ? Colors.white : _K.faint, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                    Text(DateFormat('EEEEE', 'es').format(d).toUpperCase(), style: TextStyle(color: on ? Colors.white : _K.faint, fontSize: Fs.micro, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 4),
-                    Text('${d.day}', style: TextStyle(color: on ? Colors.white : _K.muted, fontSize: 14, fontWeight: on ? FontWeight.w800 : FontWeight.w500, fontFeatures: _K.fig)),
+                    Text('${d.day}', style: TextStyle(color: on ? Colors.white : _K.muted, fontSize: Fs.md, fontWeight: on ? FontWeight.w800 : FontWeight.w400, fontFeatures: _K.fig)),
                     const SizedBox(height: 4),
                     Container(width: 4, height: 4, decoration: BoxDecoration(shape: BoxShape.circle, color: busy ? (on ? Colors.white : _K.faint) : Colors.transparent)),
                   ]),
@@ -1035,7 +1035,7 @@ class _AgendaTab extends StatelessWidget {
           const Spacer(),
           _Hover(
             onTap: () => onOpen(null, Dest.calendar),
-            builder: (h) => Text('Abrir el calendario', style: TextStyle(color: h ? Colors.white : _K.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+            builder: (h) => Text('Abrir el calendario', style: TextStyle(color: h ? Colors.white : _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
           ),
         ]),
       ),
@@ -1043,9 +1043,9 @@ class _AgendaTab extends StatelessWidget {
       Expanded(
         child: items.isEmpty
             ? const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text('Nada con hora hoy', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+                Text('Nada con hora hoy', style: TextStyle(color: Colors.white, fontSize: Fs.md, fontWeight: FontWeight.w700)),
                 SizedBox(height: 3),
-                Text('Un día para avanzar a tu ritmo', style: TextStyle(color: _K.muted, fontSize: 12.5)),
+                Text('Un día para avanzar a tu ritmo', style: TextStyle(color: _K.muted, fontSize: Fs.xs)),
               ])
             : ListView(padding: EdgeInsets.zero, children: [
                 for (final (at, title, color, obj) in items)
@@ -1059,9 +1059,9 @@ class _AgendaTab extends StatelessWidget {
                       child: Row(children: [
                         Container(width: 3, height: 22, decoration: BoxDecoration(color: at.isBefore(now) ? _K.faint : color, borderRadius: BorderRadius.circular(2))),
                         const SizedBox(width: 10),
-                        Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: at.isBefore(now) ? _K.muted : Colors.white, fontWeight: FontWeight.w600, fontSize: 13))),
+                        Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: at.isBefore(now) ? _K.muted : Colors.white, fontWeight: FontWeight.w600, fontSize: Fs.sm))),
                         const SizedBox(width: 8),
-                        Text(fmtTime(at), style: const TextStyle(fontFamily: 'GeistMono', color: _K.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+                        Text(fmtTime(at), style: const TextStyle(fontFamily: 'GeistMono', color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
                       ]),
                     ),
                   ),
@@ -1089,10 +1089,10 @@ class _FocusTab extends StatelessWidget {
           Row(children: [
             Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: f.running ? (work ? Colors.white : _K.green) : _K.faint)),
             const SizedBox(width: 8),
-            Text(f.stopwatch ? label : '$label · ronda ${f.cycle % f.longEvery + 1} de ${f.longEvery}', style: const TextStyle(color: _K.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+            Text(f.stopwatch ? label : '$label · ronda ${f.cycle % f.longEvery + 1} de ${f.longEvery}', style: const TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
           ]),
           const SizedBox(height: 6),
-          Text(_mmss(f.stopwatch ? f.elapsed : f.remaining), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 54, fontWeight: FontWeight.w500, height: 1.05, letterSpacing: -1)),
+          Text(_mmss(f.stopwatch ? f.elapsed : f.remaining), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 54, fontWeight: FontWeight.w400, height: 1.05, letterSpacing: -1)),
           const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(3),
@@ -1117,7 +1117,7 @@ class _FocusTab extends StatelessWidget {
               child: Row(children: [
                 Icon(task == null ? Ic.plus : Ic.squareCheck, size: 14, color: _K.muted),
                 const SizedBox(width: 8),
-                Expanded(child: Text(task?.title ?? 'Sin tarea vinculada', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: task == null ? _K.muted : Colors.white, fontSize: 13, fontWeight: FontWeight.w600))),
+                Expanded(child: Text(task?.title ?? 'Sin tarea vinculada', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: task == null ? _K.muted : Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w600))),
               ]),
             ),
           ),
@@ -1136,7 +1136,7 @@ class _FocusTab extends StatelessWidget {
                     height: 30,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(color: f.workMin == m && !f.stopwatch ? Colors.white.withValues(alpha: .14) : (h ? _K.tileHover : _K.tile), borderRadius: BorderRadius.circular(15)),
-                    child: Text('$m min', style: TextStyle(color: f.running ? _K.faint : Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                    child: Text('$m min', style: TextStyle(color: f.running ? _K.faint : Colors.white, fontSize: Fs.xs, fontWeight: FontWeight.w700)),
                   ),
                 ),
               ),
