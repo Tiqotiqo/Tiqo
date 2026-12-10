@@ -212,6 +212,7 @@ class Task {
     this.habitId,
     this.template = false,
     this.started = false,
+    this.column,
     this.milestone = false,
   })  : tags = tags ?? [],
         checklist = checklist ?? [],
@@ -258,6 +259,7 @@ class Task {
   bool template;
 
   bool started;
+  String? column;
 
   bool milestone;
 
@@ -265,6 +267,8 @@ class Task {
 
   bool get isDone => status == TaskStatus.done;
   bool get isOpen => status == TaskStatus.open && deletedAt == null;
+  static const settle = Duration(milliseconds: 2500);
+  bool get shownOpen => isOpen || (deletedAt == null && completedAt != null && DateTime.now().difference(completedAt!) < settle);
   bool get inTrash => deletedAt != null;
 
   int get stage => isDone ? 2 : (started && isOpen ? 1 : 0);
@@ -311,6 +315,7 @@ class Task {
         'habitId': habitId,
         'template': template,
         'started': started,
+        if (column != null) 'col': column,
         if (milestone) 'milestone': true,
       };
 
@@ -348,6 +353,7 @@ class Task {
         habitId: j['habitId'] as String?,
         template: j['template'] == true,
         started: j['started'] == true,
+        column: j['col'] as String?,
         milestone: j['milestone'] == true,
       );
 
@@ -916,6 +922,8 @@ class Countdown {
 
   int daysFrom(DateTime today) => calDays(dateOnly(today), nextDate(today));
 
+  bool get hasTime => date.hour != 0 || date.minute != 0;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,
@@ -933,4 +941,10 @@ class Countdown {
         emoji: j['emoji'] as String? ?? '🎉',
         color: upColor((j['color'] as num?)?.toInt() ?? 0xFFFF5A4E),
       );
+}
+
+int habitStep(int goal) {
+  if (goal <= 12) return 1;
+  final q = (goal / 4).ceil();
+  return q <= 5 ? q : ((q + 4) ~/ 5) * 5;
 }
