@@ -421,3 +421,195 @@ class _AuraPainter extends CustomPainter {
   @override
   bool shouldRepaint(_AuraPainter o) => o.k != k || o.t != t || o.color != color;
 }
+
+class SpinArc extends StatefulWidget {
+  const SpinArc({super.key, this.size = 22, this.color, this.width = 2});
+  final double size;
+  final Color? color;
+  final double width;
+
+  @override
+  State<SpinArc> createState() => _SpinArcState();
+}
+
+class _SpinArcState extends State<SpinArc> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_still) _c.repeat();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: widget.size,
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, _) => CustomPaint(painter: _ArcPainter(_c.value, widget.color ?? C.text, widget.width)),
+        ),
+      );
+}
+
+class _ArcPainter extends CustomPainter {
+  _ArcPainter(this.t, this.color, this.w);
+  final double t;
+  final Color color;
+  final double w;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(w / 2);
+    canvas.drawArc(rect, 0, math.pi * 2, false, Paint()
+      ..color = color.withValues(alpha: .18)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w);
+    final sweep = math.pi * (.25 + 1.1 * (.5 - .5 * math.cos(t * math.pi * 2)));
+    final start = t * math.pi * 4 - math.pi / 2;
+    canvas.drawArc(rect, start, sweep, false, Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = w);
+  }
+
+  @override
+  bool shouldRepaint(_ArcPainter o) => o.t != t || o.color != color;
+}
+
+class SquigglePainter extends CustomPainter {
+  SquigglePainter({required this.phase, required this.amp, required this.color, this.from = 0, this.to = 1, this.width = 2.4, this.wavelength = 26});
+  final double phase;
+  final double amp;
+  final Color color;
+  final double from;
+  final double to;
+  final double width;
+  final double wavelength;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cy = size.height / 2;
+    final a = (size.height / 2 - width) * amp.clamp(0.0, 1.0);
+    final x0 = size.width * from;
+    final x1 = size.width * to;
+    if (x1 - x0 < 1) return;
+    final path = Path()..moveTo(x0, cy + a * math.sin(x0 / wavelength * math.pi * 2 + phase));
+    for (var x = x0 + 2; x <= x1; x += 2) {
+      path.lineTo(x, cy + a * math.sin(x / wavelength * math.pi * 2 + phase));
+    }
+    canvas.drawPath(path, Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = width);
+  }
+
+  @override
+  bool shouldRepaint(SquigglePainter o) => o.phase != phase || o.amp != amp || o.color != color || o.from != from || o.to != to;
+}
+
+class ClockFlow extends StatelessWidget {
+  const ClockFlow(this.d, {super.key, this.style});
+  final Duration d;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        NumberFlow(d.inMinutes, style: style),
+        Text(':', style: style),
+        NumberFlow(d.inSeconds % 60, style: style, minDigits: 2),
+      ]);
+}
+
+class FlowText extends StatelessWidget {
+  const FlowText(this.text, {super.key, this.style});
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final runs = RegExp(r'\d+|\D+').allMatches(text).map((m) => m[0]!).toList();
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      for (final (i, r) in runs.indexed)
+        if (RegExp(r'^\d+$').hasMatch(r) && r.length <= 9)
+          NumberFlow(int.parse(r), style: style, minDigits: r.length, key: ValueKey('n$i'))
+        else
+          Text(r, style: style, key: ValueKey('t$i')),
+    ]);
+  }
+}
+
+class StrikeText extends StatelessWidget {
+  const StrikeText(this.text, {super.key, required this.struck, this.maxLines = 2, this.color, this.thickness = 1.2});
+  final String text;
+  final bool struck;
+  final int maxLines;
+  final Color? color;
+  final double thickness;
+
+  @override
+  Widget build(BuildContext context) {
+    final st = DefaultTextStyle.of(context).style;
+    final label = Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: struck ? 1 : 0),
+      duration: _still ? Duration.zero : Duration(milliseconds: struck ? 420 : 200),
+      curve: struck ? Curves.easeInOutCubic : Curves.easeOutCubic,
+      child: label,
+      builder: (context, t, child) {
+        if (t <= 0) return child!;
+        return LayoutBuilder(
+          builder: (context, c) => CustomPaint(
+            foregroundPainter: _StrikePainter(text, st, MediaQuery.textScalerOf(context), maxLines, c.maxWidth, t, color ?? st.color ?? C.faint, thickness),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _StrikePainter extends CustomPainter {
+  _StrikePainter(this.text, this.style, this.scaler, this.maxLines, this.maxWidth, this.t, this.color, this.thickness);
+  final String text;
+  final TextStyle style;
+  final TextScaler scaler;
+  final int maxLines;
+  final double maxWidth;
+  final double t;
+  final Color color;
+  final double thickness;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final tp = TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: maxLines, ellipsis: '…')
+      ..layout(maxWidth: maxWidth.isFinite ? maxWidth : size.width);
+    final lines = tp.computeLineMetrics();
+    tp.dispose();
+    final total = lines.fold<double>(0, (a, l) => a + l.width);
+    if (total <= 0) return;
+    var left = total * t;
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = thickness
+      ..strokeCap = StrokeCap.round;
+    for (final l in lines) {
+      if (left <= 0) break;
+      final w = math.min(left, l.width);
+      final y = l.baseline - l.ascent * .32;
+      canvas.drawLine(Offset(l.left, y), Offset(l.left + w, y), p);
+      left -= l.width;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StrikePainter o) => o.t != t || o.text != text || o.color != color || o.maxWidth != maxWidth;
+}
