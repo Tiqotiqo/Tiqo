@@ -417,6 +417,13 @@ class MarkdrawController extends ChangeNotifier {
     );
   }
 
+  void setZoom(double zoom, Size canvasSize) {
+    final viewport = _editorState.viewport;
+    final center = Offset(canvasSize.width / 2, canvasSize.height / 2);
+    final z = zoom.clamp(_config.minZoom, _config.maxZoom);
+    applyResult(UpdateViewportResult(viewport.zoomAt(z / viewport.zoom, center, minZoom: _config.minZoom, maxZoom: _config.maxZoom)));
+  }
+
   /// Resets the viewport to default zoom (1x) and offset (0, 0).
   void resetZoom() {
     applyResult(UpdateViewportResult(const ViewportState()));
