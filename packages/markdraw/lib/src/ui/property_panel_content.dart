@@ -67,7 +67,7 @@ class PropertyPanelContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionLabel(context, 'Trazo'),
+        _buildSectionLabel(context, 'Color de línea'),
         _buildColorPickerRow(
           context,
           selected: style.strokeColor,
@@ -106,7 +106,7 @@ class PropertyPanelContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionLabel(context, 'Trazo'),
+        _buildSectionLabel(context, 'Color de línea'),
         _buildColorPickerRow(
           context,
           selected: style.strokeColor,
@@ -128,17 +128,17 @@ class PropertyPanelContent extends StatelessWidget {
           ),
           if (style.backgroundColor != null && style.backgroundColor != 'transparent') ...[
             const SizedBox(height: 11),
-            _buildSectionLabel(context, 'Relleno'),
+            _buildSectionLabel(context, 'Textura del fondo'),
             _buildFillStyleRow(context, style.fillStyle),
           ],
           const SizedBox(height: 11),
           _buildSectionLabel(context, 'Grosor del trazo'),
           _buildStrokeWidthRow(context, style.strokeWidth),
           const SizedBox(height: 11),
-          _buildSectionLabel(context, 'Estilo del trazo'),
+          _buildSectionLabel(context, 'Tipo de línea'),
           _buildStrokeStyleRow(context, style.strokeStyle),
           const SizedBox(height: 11),
-          _buildSectionLabel(context, 'Estilo de trazo'),
+          _buildSectionLabel(context, 'Trazo a mano'),
           _buildRoughnessRow(context, style.roughness),
           if (style.hasRoundness || style.canBreakPolygon) ...[
             const SizedBox(height: 11),
@@ -218,9 +218,15 @@ class PropertyPanelContent extends StatelessWidget {
   // --- Helper builders ---
 
   Widget _buildSectionLabel(BuildContext context, String text, {double gap = 8}) {
+    if (ExCompact.of(context)) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 10),
+        child: Text(text, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFFA1A1A8))),
+      );
+    }
     return Padding(
       padding: EdgeInsets.only(bottom: gap),
-      child: Text(text, style: const TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w400, color: ExColors.onSurface)),
+      child: Text(text, style: TextStyle(fontSize: 11.5, height: 1.3, fontWeight: FontWeight.w600, letterSpacing: .2, color: ExColors.outline)),
     );
   }
 
@@ -240,19 +246,22 @@ class PropertyPanelContent extends StatelessWidget {
       children: [
         for (final c in quickPicks)
           Padding(
-            padding: EdgeInsets.only(right: c == quickPicks.last ? 0 : 3),
+            padding: EdgeInsets.only(right: c == quickPicks.last ? 0 : (ExCompact.of(context) ? 8 : 3)),
             child: cp.ColorSwatch(
               color: c,
               isSelected: selected == c,
               onTap: () => onSelect(c),
             ),
           ),
-        Container(
-          width: 1,
-          height: 16,
-          margin: const EdgeInsets.symmetric(horizontal: 6),
-          color: ExColors.surfaceHigh,
-        ),
+        if (ExCompact.of(context))
+          const SizedBox(width: 8)
+        else
+          Container(
+            width: 1,
+            height: 16,
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            color: ExColors.surfaceHigh,
+          ),
         cp.ColorPickerButton(
           color: selected ?? '#000000',
           isActive: !isQuickPick,
