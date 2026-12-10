@@ -37,7 +37,19 @@ class _Cmd {
   final void Function(BuildContext) run;
 }
 
-Future<void> showCommandPalette(BuildContext context) {
+bool _paletteOpen = false;
+
+Future<void> showCommandPalette(BuildContext context) async {
+  if (_paletteOpen) return;
+  _paletteOpen = true;
+  try {
+    await _openPalette(context);
+  } finally {
+    _paletteOpen = false;
+  }
+}
+
+Future<void> _openPalette(BuildContext context) {
   return showGeneralDialog(
     context: context,
     barrierDismissible: true,
@@ -48,7 +60,7 @@ Future<void> showCommandPalette(BuildContext context) {
       final v = CurvedAnimation(parent: a, curve: Mo.settle, reverseCurve: Curves.easeIn);
       return FadeTransition(
         opacity: a,
-        child: ScaleTransition(scale: Tween(begin: .97, end: 1.0).animate(v), alignment: Alignment.topCenter, child: child),
+        child: ScaleTransition(scale: Tween(begin: .97, end: 1.0).animate(v), alignment: Nav.instance.wide ? Alignment.topCenter : Alignment.bottomCenter, child: child),
       );
     },
     pageBuilder: (ctx, _, __) => const _Palette(),
@@ -90,7 +102,7 @@ class _PaletteState extends State<_Palette> {
       out.add(_Cmd('Crear', Ic.plus, 'Tarea: ${p.title}', (c) {
         s.addParsed(p, context: nav.sel);
         toast(c, 'Tarea creada', undo: true);
-      }, hint: 'Intro'));
+      }, hint: nav.wide ? 'Intro' : null));
       out.add(_Cmd('Crear', Ic.notebook, 'Nota: $q', (_) {
         final n = v.byTitle(q) ?? v.newNote(title: q);
         NoteNav.instance.openNote(n.id);
@@ -100,7 +112,7 @@ class _PaletteState extends State<_Palette> {
     bool hit(_Cmd c) => ql.isEmpty || c.label.toLowerCase().contains(ql);
     out.addAll([
       for (final e in destIcons.entries)
-        if (destOn(e.key)) _Cmd('Ir a', e.value.$1, e.value.$2, (_) => nav.go(e.key)),
+        if (destOn(e.key) && !(e.key == Dest.home && !nav.wide)) _Cmd('Ir a', e.value.$1, e.value.$2, (_) => nav.go(e.key)),
     ].where(hit));
     final base = <_Cmd>[
       for (final sm in SmartList.values)
@@ -121,15 +133,15 @@ class _PaletteState extends State<_Palette> {
       }),
       _Cmd('Acciones', Ic.sun, 'Repaso del día', (c) => showDayReview(c)),
       _Cmd('Acciones', Ic.calendarDays, 'Repaso de la semana', (c) => showWeekReview(c)),
-      _Cmd('Acciones', SolarIconsOutline.keyboard, 'Atajos de teclado', (c) => showShortcuts(c), hint: 'Ctrl /'),
+      if (nav.wide) _Cmd('Acciones', SolarIconsOutline.keyboard, 'Atajos de teclado', (c) => showShortcuts(c), hint: 'Ctrl /'),
       _Cmd('Acciones', Ic.calendarStar, 'Calendarios externos', (c) => showCalendars(c)),
-      if (AppLock.instance.enabled) _Cmd('Acciones', Ic.lockKey, 'Bloquear', (_) => AppLock.instance.lock(), hint: 'Ctrl L'),
-      _Cmd('Acciones', Ic.undo2, 'Deshacer${s.undoLabel != null ? ': ${s.undoLabel}' : ''}', (_) => s.undo(), hint: 'Ctrl Z'),
+      if (AppLock.instance.enabled) _Cmd('Acciones', Ic.lockKey, 'Bloquear', (_) => AppLock.instance.lock(), hint: nav.wide ? 'Ctrl L' : null),
+      _Cmd('Acciones', Ic.undo2, 'Deshacer${s.undoLabel != null ? ': ${s.undoLabel}' : ''}', (_) => s.undo(), hint: nav.wide ? 'Ctrl Z' : null),
       _Cmd('Acciones', Ic.graph, 'Ver el grafo de notas', (_) {
         NoteNav.instance.setMode('graph');
         nav.go(Dest.notes);
       }),
-      _Cmd('Acciones', Ic.panelLeft, 'Mostrar u ocultar el panel lateral', (_) => nav.toggleSidebar()),
+      if (nav.wide) _Cmd('Acciones', Ic.panelLeft, 'Mostrar u ocultar el panel lateral', (_) => nav.toggleSidebar()),
     ];
     out.addAll(base.where(hit).take(q.isEmpty ? 10 : 7));
     if (q.isNotEmpty) {
@@ -202,13 +214,13 @@ class _PaletteState extends State<_Palette> {
   }
 
   Widget _label(String text, String q, bool on) {
-    final base = TextStyle(color: on ? C.text : C.text2, fontWeight: FontWeight.w500, fontSize: Fs.md);
+    final base = TextStyle(color: on ? C.text : C.text2, fontWeight: FontWeight.w400, fontSize: Fs.md);
     final i = q.isEmpty ? -1 : text.toLowerCase().indexOf(q.toLowerCase());
     if (i < 0) return Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: base);
     return Text.rich(
-      TextSpan(style: base, children: [
+      TextSpan(style: base.copyWith(color: on ? C.text2 : C.faint), children: [
         TextSpan(text: text.substring(0, i)),
-        TextSpan(text: text.substring(i, i + q.length), style: TextStyle(color: C.text, backgroundColor: C.amber.withValues(alpha: .22))),
+        TextSpan(text: text.substring(i, i + q.length), style: const TextStyle(color: C.text, fontWeight: FontWeight.w700)),
         TextSpan(text: text.substring(i + q.length)),
       ]),
       maxLines: 1,
@@ -229,7 +241,7 @@ class _PaletteState extends State<_Palette> {
         group = c.group;
         rows.add(Padding(
           padding: EdgeInsets.fromLTRB(Sp.md, rows.isEmpty ? Sp.sm : Sp.lg, Sp.md, Sp.xs + 2),
-          child: Text(group, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+          child: Text(group, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.faint)),
         ));
       }
       final on = i == _index;
@@ -253,25 +265,26 @@ class _PaletteState extends State<_Palette> {
                 const Text('  ·  ', style: TextStyle(color: C.dim, fontSize: Fs.xs)),
                 Flexible(
                   flex: 0,
-                  child: Text(c.hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
+                  child: Text(c.hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
                 ),
               ],
                 ]),
               ),
-              AnimatedOpacity(
+              if (Nav.instance.wide) AnimatedOpacity(
                 opacity: on ? 1 : 0,
                 duration: Mo.fast,
-                child: const Padding(padding: EdgeInsets.only(left: Sp.sm), child: Text('Abrir  ↵', style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500))),
+                child: const Padding(padding: EdgeInsets.only(left: Sp.sm), child: Text('Abrir  ↵', style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400))),
               ),
             ]),
           ),
         ),
       ));
     }
+    final phone = !Nav.instance.wide;
     return Align(
-      alignment: const Alignment(0, -.55),
+      alignment: phone ? Alignment.bottomCenter : const Alignment(0, -.55),
       child: Padding(
-        padding: const EdgeInsets.all(Sp.lg),
+        padding: phone ? EdgeInsets.fromLTRB(10, MediaQuery.paddingOf(context).top + 10, 10, MediaQuery.viewInsetsOf(context).bottom + MediaQuery.viewPaddingOf(context).bottom * (MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : 1) + 10) : const EdgeInsets.all(Sp.lg),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620, maxHeight: 540),
           child: Material(
@@ -281,9 +294,10 @@ class _PaletteState extends State<_Palette> {
                 color: C.s5,
                 r: R.xl,
                 border: C.line,
-                shadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 48, offset: Offset(0, 24), spreadRadius: -8)],
+                shadow: Sh.modal,
               ),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (Nav.instance.wide)
                 CallbackShortcuts(
                   bindings: {
                     const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(1, cmds.length),
@@ -299,36 +313,36 @@ class _PaletteState extends State<_Palette> {
                           controller: _q,
                           autofocus: true,
                           cursorColor: C.text,
-                          style: const TextStyle(fontSize: Fs.lg, color: C.text, fontWeight: FontWeight.w500),
+                          style: const TextStyle(fontSize: Fs.lg, color: C.text, fontWeight: FontWeight.w400),
                           onChanged: (_) => setState(() => _index = 0),
                           onSubmitted: (_) {
                             if (cmds.isNotEmpty) _run(context, cmds[_index]);
                           },
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             filled: false,
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
-                            hintText: 'Busca, crea una tarea o salta a cualquier sitio…',
-                            hintStyle: TextStyle(color: C.faint, fontWeight: FontWeight.w500),
-                            contentPadding: EdgeInsets.symmetric(vertical: Sp.lg),
+                            hintText: Nav.instance.wide ? 'Busca, crea una tarea o salta a cualquier sitio…' : 'Buscar o crear…',
+                            hintStyle: const TextStyle(color: C.faint, fontWeight: FontWeight.w400),
+                            contentPadding: const EdgeInsets.symmetric(vertical: Sp.lg),
                           ),
                         ),
                       ),
                     ]),
                   ),
                 ),
-                const Divider(height: 1, thickness: 1, color: C.lineSoft),
+                if (Nav.instance.wide) const Divider(height: 1, thickness: 1, color: C.lineSoft),
                 Flexible(
                   child: cmds.isEmpty
                       ? const Padding(
                           padding: EdgeInsets.all(Sp.x2),
-                          child: Text('Nada con ese nombre. Pulsa Intro para crearlo como tarea.', textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
+                          child: Text('Nada con ese nombre.', textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
                         )
                       : ListView(controller: _scroll, shrinkWrap: true, padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), children: rows),
                 ),
-                const Divider(height: 1, thickness: 1, color: C.lineSoft),
-                const Padding(
+                if (Nav.instance.wide) const Divider(height: 1, thickness: 1, color: C.lineSoft),
+                if (Nav.instance.wide) const Padding(
                   padding: EdgeInsets.fromLTRB(Sp.lg, Sp.md - 2, Sp.lg, Sp.md),
                   child: Row(children: [
                     Kbd('esc'),
@@ -344,6 +358,42 @@ class _PaletteState extends State<_Palette> {
                     Kbd('↓'),
                     Text('  para moverte', style: TextStyle(color: C.faint, fontSize: Fs.xs)),
                   ]),
+                ),
+                if (!Nav.instance.wide) const Divider(height: 1, thickness: 1, color: C.lineSoft),
+                if (!Nav.instance.wide)
+                CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(1, cmds.length),
+                    const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-1, cmds.length),
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(Sp.lg + 2, Sp.xs, Sp.lg, Sp.xs),
+                    child: Row(children: [
+                      const Icon(Ic.search, color: C.faint, size: 18),
+                      const SizedBox(width: Sp.md),
+                      Expanded(
+                        child: TextField(
+                          controller: _q,
+                          autofocus: true,
+                          cursorColor: C.text,
+                          style: const TextStyle(fontSize: Fs.lg, color: C.text, fontWeight: FontWeight.w400),
+                          onChanged: (_) => setState(() => _index = 0),
+                          onSubmitted: (_) {
+                            if (cmds.isNotEmpty) _run(context, cmds[_index]);
+                          },
+                          decoration: InputDecoration(
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            hintText: Nav.instance.wide ? 'Busca, crea una tarea o salta a cualquier sitio…' : 'Buscar o crear…',
+                            hintStyle: const TextStyle(color: C.faint, fontWeight: FontWeight.w400),
+                            contentPadding: const EdgeInsets.symmetric(vertical: Sp.lg),
+                          ),
+                        ),
+                      ),
+                    ]),
+                  ),
                 ),
               ]),
             ),
