@@ -167,7 +167,7 @@ class _ListDraggableState extends State<ListDraggable> {
           if (widget.lead != null) ...[SizedBox(width: 18, child: widget.lead), const SizedBox(width: Sp.sm)],
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 200),
-            child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text)),
+            child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.text)),
           ),
         ]),
       ),
@@ -290,13 +290,13 @@ class _SidebarState extends State<Sidebar> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: Fs.sm,
-                      fontWeight: on ? FontWeight.w500 : FontWeight.w500,
+                      fontWeight: on ? FontWeight.w400 : FontWeight.w400,
                       letterSpacing: -.1,
                       color: dim ? tq.chromeMuted : tq.chromeText.withValues(alpha: on ? 1 : .86),
                     )),
               ),
               if (count != null && count > 0)
-                Text('$count', style: TextStyle(fontFamily: 'GeistMono', color: tq.chromeMuted, fontSize: 11.5)),
+                Text('$count', style: TextStyle(fontFamily: 'GeistMono', color: tq.chromeMuted, fontSize: Fs.xxs)),
             ]),
           ),
         ),
@@ -318,14 +318,22 @@ class _SidebarState extends State<Sidebar> {
       );
     }
 
+    const hints = {
+      'lists': 'Carpetas para guardar tareas por tema (Trabajo, Casa…). Arrastra una tarea encima para moverla.',
+      'views': 'Filtros ya hechos: mañana, esta semana, todas, completadas… y la Matriz o las Cuentas atrás.',
+      'tags': 'Palabras con # que cruzan listas. Escribe #algo al crear una tarea y aparece aquí.',
+    };
     Widget header(String title, String key, {VoidCallback? onAdd}) => Padding(
           padding: const EdgeInsets.fromLTRB(10, 14, 2, 2),
           child: Row(children: [
-            GestureDetector(
+            Tooltip(
+              message: hints[key] ?? '',
+              waitDuration: const Duration(milliseconds: 500),
+              child: GestureDetector(
               onTap: () => _toggle(key),
               behavior: HitTestBehavior.opaque,
               child: Row(children: [
-                Text(title, style: TextStyle(color: tq.chromeMuted, fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: .1)),
+                Text(title, style: TextStyle(color: tq.chromeMuted, fontSize: Fs.xs, fontWeight: FontWeight.w400, letterSpacing: .1)),
                 const SizedBox(width: 2),
                 AnimatedRotation(
                   turns: _closed.contains(key) ? -.25 : 0,
@@ -334,6 +342,7 @@ class _SidebarState extends State<Sidebar> {
                   child: Icon(Ic.mExpandMoreRounded, size: 14, color: tq.chromeMuted),
                 ),
               ]),
+            ),
             ),
             const Spacer(),
             if (onAdd != null)
@@ -387,7 +396,27 @@ class _SidebarState extends State<Sidebar> {
               )
             : null,
       ),
-      child: SafeArea(
+      child: Stack(children: [
+        if (tq.glass)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 180,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.black.withValues(alpha: 0), Colors.black.withValues(alpha: .55), Colors.black.withValues(alpha: .85)],
+                    stops: const [0, .55, 1],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        SafeArea(
         right: false,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           DragArea(
@@ -395,15 +424,6 @@ class _SidebarState extends State<Sidebar> {
             padding: const EdgeInsets.fromLTRB(12, 12, 10, 8),
             child: Row(children: [
               const WindowDots(),
-              _PillGroup(children: [
-                _PillIcon(icon: Ic.panelLeft, tip: 'Compactar', onTap: nav.wide ? nav.toggleSidebar : widget.onPicked),
-              ]),
-              const SizedBox(width: 6),
-              if (nav.wide)
-                _PillGroup(children: [
-                  _PillIcon(icon: Ic.chevronLeft, tip: 'Atrás', onTap: nav.canBack ? nav.back : null),
-                  _PillIcon(icon: Ic.chevronRight, tip: 'Adelante', onTap: nav.canForward ? nav.forward : null),
-                ]),
               const Spacer(),
               _PillGroup(children: [
                 _PillIcon(
@@ -438,8 +458,8 @@ class _SidebarState extends State<Sidebar> {
                 child: Row(children: [
                   Icon(Ic.search, size: 15, color: tq.chromeMuted),
                   const SizedBox(width: 8),
-                  Expanded(child: Text('Buscar o crear…', style: TextStyle(color: tq.chromeMuted, fontSize: 13.5))),
-                  Text('Ctrl K', style: TextStyle(fontFamily: 'GeistMono', color: tq.chromeMuted, fontSize: 11)),
+                  Expanded(child: Text('Buscar o crear…', style: TextStyle(color: tq.chromeMuted, fontSize: Fs.sm))),
+                  Text('Ctrl K', style: TextStyle(color: tq.chromeMuted, fontSize: Fs.xs)),
                 ]),
               ),
             ),
@@ -551,20 +571,22 @@ class _SidebarState extends State<Sidebar> {
               ]),
             ),
           ),
-          if (spaces.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 2),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(children: [
-                  _Space(label: 'Todo', on: space.isEmpty, onTap: () => s.setSetting('space', '')),
-                  for (final sp in spaces) _Space(label: sp, on: space == sp, onTap: () => s.setSetting('space', sp)),
-                ]),
-              ),
-            ),
-          _Footer(onPicked: widget.onPicked),
+          _Footer(
+            onPicked: widget.onPicked,
+            extra: spaces.isEmpty
+                ? null
+                : SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    reverse: true,
+                    child: Row(children: [
+                      _Space(label: 'Todo', on: space.isEmpty, onTap: () => s.setSetting('space', '')),
+                      for (final sp in spaces) _Space(label: sp, on: space == sp, onTap: () => s.setSetting('space', sp)),
+                    ]),
+                  ),
+          ),
         ]),
       ),
+      ]),
     );
   }
 
@@ -612,14 +634,14 @@ class _EssentialTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.fade,
                       softWrap: false,
-                      style: TextStyle(fontSize: 11, fontWeight: on ? FontWeight.w500 : FontWeight.w500, color: on ? tq.chromeText : tq.chromeMuted)),
+                      style: TextStyle(fontSize: Fs.xxs, fontWeight: on ? FontWeight.w400 : FontWeight.w400, color: on ? tq.chromeText : tq.chromeMuted)),
                 ]),
               ),
               if (count != null && count! > 0)
                 Positioned(
                   top: 5,
                   right: 7,
-                  child: Text('$count', style: TextStyle(fontFamily: 'GeistMono', fontSize: 10.5, color: tq.chromeMuted)),
+                  child: Text('$count', style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.micro, color: tq.chromeMuted)),
                 ),
             ]),
           ),
@@ -673,8 +695,9 @@ class _PillIcon extends StatelessWidget {
 }
 
 class _Footer extends StatelessWidget {
-  const _Footer({this.onPicked});
+  const _Footer({this.onPicked, this.extra});
   final VoidCallback? onPicked;
+  final Widget? extra;
 
   @override
   Widget build(BuildContext context) {
@@ -700,12 +723,12 @@ class _Footer extends StatelessWidget {
         );
     final started = f.running || f.elapsed > 0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       child: Row(children: [
         btn(Ic.settings, 'Ajustes', () => nav.go(Dest.settings), on: nav.dest == Dest.settings),
         btn(Ic.chartColumn, 'Resumen', () => nav.go(Dest.stats), on: nav.dest == Dest.stats),
-        if (nav.wide) btn(Ic.panelRight, 'Panel derecho', nav.togglePanel, on: nav.sidePanel),
-        const Spacer(),
+        const SizedBox(width: 8),
+        if (extra != null) Expanded(child: Align(alignment: Alignment.centerRight, child: extra)) else const Spacer(),
         AnimatedSwitcher(
           duration: springMs,
           transitionBuilder: (c, a) => FadeTransition(opacity: a, child: SizeTransition(sizeFactor: a, axis: Axis.horizontal, child: c)),
@@ -726,7 +749,7 @@ class _Footer extends StatelessWidget {
                       const SizedBox(width: 7),
                       Text(
                         _mmss(f.stopwatch ? f.elapsed : f.remaining),
-                        style: TextStyle(fontFamily: 'GeistMono', fontSize: 12.5, color: tq.chromeText, fontWeight: FontWeight.w500),
+                        style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: tq.chromeText, fontWeight: FontWeight.w400),
                       ),
                     ]),
                   ),
@@ -830,7 +853,7 @@ class _Space extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: on ? tq.chromeText.withValues(alpha: .2) : tq.chromeText.withValues(alpha: .08)),
         ),
-        child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: on ? tq.chromeText : tq.chromeMuted)),
+        child: Text(label, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: on ? tq.chromeText : tq.chromeMuted)),
       ),
     );
   }
