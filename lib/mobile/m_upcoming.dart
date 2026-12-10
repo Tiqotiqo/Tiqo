@@ -3,9 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../app/back_layer.dart';
 import '../app/icons.dart';
-import '../app/nav.dart';
 import '../app/theme.dart';
+import '../app/nav.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
 import '../ui/common.dart';
@@ -58,102 +59,177 @@ class MUpcoming extends StatelessWidget {
     final pad = MediaQuery.paddingOf(context);
     return ColoredBox(
       color: M.bg,
-      child: ListView(
+      child: EdgeFade(child: ListView(
         padding: EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, pad.bottom + Sp.xl),
         children: [
-          Row(children: [
-            MenuDots(onTap: onMenu),
-            const SizedBox(width: Sp.md),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                const Text('Próximos', maxLines: 1, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
-                const SizedBox(height: 2),
-                MCount(
-                  weekCount == 0 ? 'Semana libre' : (weekCount == 1 ? '1 tarea esta semana' : '$weekCount tareas esta semana'),
-                  style: const TextStyle(fontSize: 13.5, color: C.faint, fontWeight: FontWeight.w500),
+          Row(
+            children: [
+              MenuDots(onTap: onMenu),
+              const SizedBox(width: Sp.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Próximos',
+                      maxLines: 1,
+                      style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text),
+                    ),
+                    const SizedBox(height: 2),
+                    MCount(
+                      weekCount == 0 ? 'Semana libre' : (weekCount == 1 ? '1 tarea esta semana' : '$weekCount tareas esta semana'),
+                      style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400),
+                    ),
+                  ],
                 ),
-              ]),
-            ),
-            MRound(Ic.calendar, tip: 'Calendario', onTap: () => Nav.instance.go(Dest.calendar)),
-            const SizedBox(width: 6),
-            MRound(Ic.plus, tip: 'Nueva tarea', onTap: () => showMQuickAdd(context, const Sel.smart(SmartList.tomorrow))),
-          ]),
+              ),
+              MRound(Ic.calendar, tip: 'Calendario', onTap: () => Nav.instance.go(Dest.calendar)),
+              FabClaim(onTap: () => showMQuickAdd(context, const Sel.smart(SmartList.tomorrow))),
+            ],
+          ),
           const SizedBox(height: Sp.lg),
           for (final (i, d) in week.indexed)
             Entrance(
               key: ValueKey('d$d'),
               delay: MMo.stagger(i),
-              child: _Day(day: d, today: today, tasks: by[d] ?? const []),
+              child: _Day(day: d, today: today, tasks: by[d] ?? const [], first: i == 0, last: i == week.length - 1),
             ),
-          for (final k in laterKeys) ...[
-            MLabel(k, count: later[k]!.length),
-            _Group(tasks: later[k]!),
-          ],
+          for (final k in laterKeys) ...[MLabel(k, count: later[k]!.length), _Group(tasks: later[k]!)],
           if (laterKeys.isEmpty && weekCount == 0) ...[
             const SizedBox(height: Sp.xl),
             const Center(
-              child: Text('Nada en los próximos tres meses.\nToca un día para apuntar algo.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: C.faint, height: 1.4)),
+              child: Text(
+                'Nada en los próximos tres meses.\nToca un día para apuntar algo.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: Fs.md, color: C.faint, height: 1.4),
+              ),
             ),
           ],
         ],
-      ),
+      )),
     );
   }
 }
 
 class _Day extends StatelessWidget {
-  const _Day({required this.day, required this.today, required this.tasks});
+  const _Day({required this.day, required this.today, required this.tasks, this.first = false, this.last = false});
   final DateTime day;
   final DateTime today;
   final List<Task> tasks;
+  final bool first;
+  final bool last;
+
+  static const _rail = 22.0;
+  static const _gap = 12.0;
+  static const _head = 30.0;
 
   @override
   Widget build(BuildContext context) {
+    final accent = Tq.of(context).accent;
     final tomorrow = day == addDays(today, 1);
-    final weekend = day.weekday >= 6;
-    final name = tomorrow ? 'Mañana' : toBeginningOfSentenceCase(DateFormat('EEE', 'es').format(day).replaceAll('.', ''));
-    final date = Column(crossAxisAlignment: CrossAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
-      Text('${day.day}',
-          textScaler: TextScaler.noScaling,
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -.8,
-            height: 1.05,
-            color: tasks.isEmpty ? C.faint : C.text,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          )),
-      Text(name,
-          maxLines: 1,
-          textScaler: TextScaler.noScaling,
-          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: tomorrow ? C.text2 : (weekend ? C.dim : C.faint))),
-    ]);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(
-          width: 54,
-          child: Padding(padding: EdgeInsets.only(top: tasks.isEmpty ? 4 : 10), child: date),
+    final free = tasks.isEmpty;
+    final name = tomorrow ? 'Mañana' : toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(day));
+    final date = tomorrow ? DateFormat('EEE d MMM', 'es').format(day).replaceAll('.', '') : DateFormat('d MMM', 'es').format(day).replaceAll('.', '');
+    void add() => showMQuickAdd(context, const Sel.smart(SmartList.inbox), day: day);
+
+    final Widget node = tomorrow
+        ? Container(
+            width: 14,
+            height: 14,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: accent,
+              border: Border.all(color: M.bg, width: 3),
+              boxShadow: [BoxShadow(color: accent.withValues(alpha: .45), blurRadius: 10)],
+            ),
+          )
+        : Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: free ? M.bg : C.text2,
+              border: Border.all(color: free ? C.ghost : C.text2, width: 1.5),
+            ),
+          );
+
+    final head = SizedBox(
+      height: _head,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text(
+            name,
+            maxLines: 1,
+            style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, letterSpacing: -.2, color: free ? C.faint : C.text),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            date,
+            maxLines: 1,
+            style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400),
+          ),
+          const Spacer(),
+          if (free)
+            MPress(
+              onTap: add,
+              radius: 10,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Libre', style: TextStyle(fontSize: Fs.sm, color: C.dim)),
+                    SizedBox(width: 6),
+                    Icon(Ic.plus, size: 15, color: C.dim),
+                  ],
+                ),
+              ),
+            )
+          else
+            Text(
+              '${tasks.length}',
+              style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
+            ),
+        ],
+      ),
+    );
+
+    return Stack(
+      children: [
+        Positioned(
+          left: _rail / 2 - .75,
+          top: first ? _head / 2 : 0,
+          bottom: last ? null : 0,
+          height: last ? _head / 2 : null,
+          child: Container(width: 1.5, color: const Color(0x24FFFFFF)),
         ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: tasks.isEmpty
-              ? MPress(
-                  onTap: () => showMQuickAdd(context, const Sel.smart(SmartList.inbox), day: day),
-                  radius: 18,
-                  child: Container(
-                    height: 48,
-                    padding: const EdgeInsets.symmetric(horizontal: Sp.lg),
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: M.sep, width: 1.2)),
-                    child: const Row(children: [
-                      Expanded(child: Text('Libre', style: TextStyle(fontSize: 14.5, color: C.dim, fontWeight: FontWeight.w500))),
-                      Icon(Ic.plus, size: 17, color: C.dim),
-                    ]),
+        Padding(
+          padding: EdgeInsets.only(bottom: free ? 6 : 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  SizedBox(
+                    width: _rail,
+                    height: _head,
+                    child: Center(child: node),
                   ),
-                )
-              : _Group(tasks: tasks, onAdd: () => showMQuickAdd(context, const Sel.smart(SmartList.inbox), day: day)),
+                  const SizedBox(width: _gap),
+                  Expanded(child: head),
+                ],
+              ),
+              if (!free)
+                Padding(
+                  padding: const EdgeInsets.only(left: _rail + _gap, top: 6),
+                  child: _Group(tasks: tasks, onAdd: add),
+                ),
+            ],
+          ),
         ),
-      ]),
+      ],
     );
   }
 }
@@ -165,33 +241,40 @@ class _Group extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(M.radius - 4),
-        child: ColoredBox(
-          color: M.card,
-          child: Padding(
-            padding: EdgeInsets.only(top: 4, bottom: onAdd == null ? 4 : 0),
-            child: Column(children: [
-              for (final t in tasks) TaskTile(key: ValueKey(t.id), task: t, showDate: onAdd == null),
-              if (onAdd != null)
-                MPress(
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    onAdd!();
-                  },
-                  scale: 1,
-                  child: Container(
-                    height: 40,
-                    padding: const EdgeInsets.symmetric(horizontal: Sp.lg),
-                    alignment: Alignment.centerLeft,
-                    child: const Row(children: [
+    borderRadius: BorderRadius.circular(M.radius - 4),
+    child: ColoredBox(
+      color: M.card,
+      child: Padding(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (final t in tasks) TaskTile(key: ValueKey(t.id), task: t, showDate: onAdd == null),
+            if (onAdd != null)
+              MPress(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onAdd!();
+                },
+                scale: 1,
+                child: Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.lg),
+                  alignment: Alignment.centerLeft,
+                  child: const Row(
+                    children: [
                       Icon(Ic.plus, size: 15, color: C.dim),
                       SizedBox(width: 8),
-                      Text('Añadir', style: TextStyle(fontSize: 13.5, color: C.dim, fontWeight: FontWeight.w600)),
-                    ]),
+                      Text(
+                        'Añadir',
+                        style: TextStyle(fontSize: Fs.sm, color: C.dim, fontWeight: FontWeight.w600),
+                      ),
+                    ],
                   ),
                 ),
-            ]),
-          ),
+              ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
