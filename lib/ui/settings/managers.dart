@@ -21,7 +21,7 @@ class _ManagerPage extends StatelessWidget {
       backgroundColor: kContent,
       body: SafeArea(
         child: EdgeFade(
-          top: 0,
+          top: 24,
           bottom: 40,
           child: ListView(padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.lg, Sp.xl, Sp.x3 * 2), children: [
             Center(
@@ -35,7 +35,7 @@ class _ManagerPage extends StatelessWidget {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(title, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.5)),
                         const SizedBox(height: Sp.xs),
-                        Text(sub, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
+                        Text(sub, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
                       ]),
                     ),
                   ]),
@@ -73,7 +73,7 @@ class _MRow extends StatelessWidget {
           const SizedBox(width: Sp.md),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text)),
               if (sub != null) ...[
                 const SizedBox(height: 2),
                 Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
@@ -90,7 +90,7 @@ class _MRow extends StatelessWidget {
 Widget _group(String t, {Widget? trailing}) => Padding(
       padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.x2, Sp.xs, Sp.sm),
       child: Row(children: [
-        Expanded(child: Text(t, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
+        Expanded(child: Text(t, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.faint))),
         ?trailing,
       ]),
     );
@@ -182,7 +182,7 @@ class TemplatesManager extends StatelessWidget {
       sub: '${s.templates.length + s.listTemplates.length} plantillas · ${s.filters.length} filtros',
       children: [
         _group('Plantillas de tarea'),
-        if (s.templates.isEmpty) _hint('Guarda una desde el menú de una tarea (clic derecho).'),
+        if (s.templates.isEmpty) _hint(touchUI(context) ? 'Guarda una desde el menú de los tres puntos de una tarea.' : 'Guarda una desde el menú de una tarea (clic derecho).'),
         for (final (i, t) in s.templates.indexed)
           _MRow(
             first: i == 0,
