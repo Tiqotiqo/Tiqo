@@ -48,7 +48,7 @@ Future<Task?> pickTask(BuildContext context, {String title = 'Elegir tarea', Set
                       r: R.sm,
                       padding: const EdgeInsets.symmetric(horizontal: Sp.sm + 2, vertical: Sp.sm),
                       builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text : C.text2)),
+                        Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: h ? C.text : C.text2)),
                         Text(s.listOf(t)?.name ?? 'Bandeja', style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
                       ]),
                     ),
@@ -75,8 +75,9 @@ Future<Priority?> pickPriority(BuildContext context, Offset? at, Priority curren
   );
 }
 
-Future<void> showTaskMenu(BuildContext context, Task task, Offset at) async {
+Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool fromDetail = false}) async {
   final s = AppState.instance;
+  final lean = fromDetail && !Nav.instance.wide;
   final r = await menuAt<String>(
     context,
     at,
@@ -89,15 +90,19 @@ Future<void> showTaskMenu(BuildContext context, Task task, Offset at) async {
             MenuOpt('toggle', task.isOpen ? 'Completar' : 'Reabrir', icon: Ic.mCheckCircleOutline),
             if (task.isOpen) MenuOpt('stage', task.started ? 'Volver a Por hacer' : 'Empezar (en curso)', icon: task.started ? Ic.rotateCcw : Ic.play),
             if (!task.isNote && task.isOpen) const MenuOpt('focus', 'Empezar Focus', icon: Ic.timer),
-            const MenuOpt('date', 'Fecha', icon: Ic.calendar, divider: true),
-            const MenuOpt('priority', 'Prioridad', icon: Ic.flag),
-            const MenuOpt('move', 'Mover a lista', icon: Ic.folderInput),
+            if (!lean) ...const [
+              MenuOpt('date', 'Fecha', icon: Ic.calendar, divider: true),
+              MenuOpt('priority', 'Prioridad', icon: Ic.flag),
+              MenuOpt('move', 'Mover a lista', icon: Ic.folderInput),
+            ],
             MenuOpt('pin', task.pinned ? 'Desfijar' : 'Fijar arriba', icon: Ic.pin),
             MenuOpt('parent', task.parentId == null ? 'Hacer subtarea de…' : 'Sacar de la tarea padre', icon: Ic.cornerLeftUp),
             const MenuOpt('dup', 'Duplicar', icon: Ic.copy, divider: true),
-            const MenuOpt('copy', 'Copiar título', icon: Ic.clipboard),
-            const MenuOpt('link', 'Copiar enlace', icon: Ic.link),
-            const MenuOpt('template', 'Guardar como plantilla', icon: Ic.bookmark),
+            if (!lean) ...const [
+              MenuOpt('copy', 'Copiar título', icon: Ic.clipboard),
+              MenuOpt('link', 'Copiar enlace', icon: Ic.link),
+              MenuOpt('template', 'Guardar como plantilla', icon: Ic.bookmark),
+            ],
             MenuOpt('note', task.isNote ? 'Convertir en tarea' : 'Convertir en nota', icon: task.isNote ? Ic.squareCheck : Ic.stickyNote),
             if (task.recurrence != null) const MenuOpt('skip', 'Saltar esta repetición', icon: Ic.skipForward, divider: true),
             if (task.isOpen) MenuOpt('wont', 'No la haré', icon: Ic.ban, divider: task.recurrence == null),
