@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/back_layer.dart';
 import '../../app/nav.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
@@ -11,6 +12,7 @@ import '../glyph.dart';
 import '../empty.dart';
 import '../kit.dart';
 import '../pickers.dart';
+import '../../mobile/m_kit.dart' show M, MRow, MRound;
 
 const _glyphs = ['confetti', 'cake', 'plane', 'ring', 'student', 'beach', 'tree', 'heart', 'flag', 'calendar', 'rocket', 'baby', 'gift'];
 
@@ -30,9 +32,10 @@ class CountdownsView extends StatelessWidget {
         return da.abs().compareTo(db.abs());
       });
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      FabClaim(onTap: () => _edit(context, null)),
       PageHead(
         title: 'Cuentas atrás',
-        sub: items.isEmpty ? null : '${items.length} ${items.length == 1 ? 'fecha' : 'fechas'}',
+        sub: items.isEmpty ? 'Las fechas que importan' : '${items.length} ${items.length == 1 ? 'fecha' : 'fechas'}',
         onMenu: onMenu,
       ),
       Expanded(
@@ -48,13 +51,18 @@ class CountdownsView extends StatelessWidget {
                     EmptyExample(t, () => _edit(context, null, title: t, emoji: e, days: d)),
                 ],
               )
-            : GridView.builder(
-                padding: EdgeInsets.fromLTRB(wide ? Sp.xl + 2 : Sp.md, Sp.xs, wide ? Sp.xl + 2 : Sp.md, 120),
+            : EdgeFade(
+                bottom: 0,
+                child: GridView.builder(
+                padding: EdgeInsets.fromLTRB(wide ? Sp.xl + 2 : 16, Sp.xs, wide ? Sp.xl + 2 : 16, 120),
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisSpacing: Sp.md, crossAxisSpacing: Sp.md, childAspectRatio: 1.15, mainAxisExtent: (wide ? 210 : 184) * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.4)),
-                itemCount: items.length + 1,
-                itemBuilder: (_, i) => i == 0
-                    ? NewTile(label: 'Nueva', onTap: () => _edit(context, null))
-                    : Entrance(delay: Duration(milliseconds: (i > 12 ? 12 : i) * 40), child: _Card(c: items[i - 1], onTap: () => _edit(context, items[i - 1]))),
+                itemCount: items.length + (wide || items.length.isOdd ? 1 : 0),
+                itemBuilder: (_, j) {
+                  final k = wide ? j - 1 : j;
+                  if (k < 0 || k >= items.length) return NewTile(label: 'Nueva', onTap: () => _edit(context, null));
+                  return Entrance(delay: Duration(milliseconds: (j > 12 ? 12 : j) * 40), child: _Card(c: items[k], onTap: () => _edit(context, items[k])));
+                },
+              ),
               ),
       ),
     ]);
@@ -63,7 +71,7 @@ class CountdownsView extends StatelessWidget {
   Future<void> _edit(BuildContext context, Countdown? c, {String? title, String? emoji, int? days}) async {
     final s = AppState.instance;
     final titleC = TextEditingController(text: c?.title ?? title ?? '');
-    var date = c?.date ?? addDays(DateTime.now(), days ?? 30);
+    var date = c?.date ?? dateOnly(addDays(DateTime.now(), days ?? 30));
     var yearly = c?.yearly ?? false;
     var glyph = c?.emoji ?? emoji ?? 'confetti';
     var color = c?.color ?? listColors[4];
@@ -78,15 +86,77 @@ class CountdownsView extends StatelessWidget {
             Text(c == null ? 'Nueva cuenta atrás' : 'Editar cuenta atrás',
                 style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
             const SizedBox(height: Sp.lg),
-            Field(controller: titleC, autofocus: c == null, hint: 'Título: «Viaje a Roma», «Cumple de Ana»…'),
+            if (MediaQuery.sizeOf(ctx).width < 600)
+              Container(
+                height: 58,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                alignment: Alignment.centerLeft,
+                decoration: BoxDecoration(color: M.card2, borderRadius: BorderRadius.circular(20)),
+                child: TextField(
+                  controller: titleC,
+                  textCapitalization: TextCapitalization.sentences,
+                  onSubmitted: (_) => FocusScope.of(ctx).unfocus(),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: C.text),
+                  cursorColor: C.text,
+                  decoration: const InputDecoration(
+                    isCollapsed: true,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    hintText: '¿Qué esperas? Viaje, cumple…',
+                    hintStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: C.dim),
+                  ),
+                ),
+              )
+            else
+              Field(controller: titleC, autofocus: c == null, hint: 'Título: «Viaje a Roma», «Cumple de Ana»…', onSubmit: (_) => FocusScope.of(ctx).unfocus()),
             const SizedBox(height: Sp.md),
+            if (MediaQuery.sizeOf(ctx).width < 600) ...[
+              const SizedBox(height: Sp.xs),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: ColoredBox(
+                  color: M.card2,
+                  child: Column(children: [
+                    MRow(icon: Ic.calendar, color: C.text2, title: 'Fecha', value: DateFormat('d MMM y', 'es').format(date), onTap: () async {
+                      final d = await pickDateSq(context: ctx, firstDate: DateTime(1900), lastDate: DateTime(2200), initialDate: date);
+                      if (d != null) set(() => date = DateTime(d.year, d.month, d.day, date.hour, date.minute));
+                    }),
+                    const Padding(padding: EdgeInsets.only(left: 56), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))),
+                    MRow(
+                      icon: Ic.clock,
+                      color: C.text2,
+                      title: 'Hora',
+                      value: c0HasTime(date) ? DateFormat('HH:mm').format(date) : 'Sin hora',
+                      trailing: c0HasTime(date) ? MRound(Ic.x, size: 30, fill: M.card, tip: 'Quitar hora', onTap: () => set(() => date = DateTime(date.year, date.month, date.day))) : null,
+                      chevron: !c0HasTime(date),
+                      onTap: () async {
+                        final t = await pickTimeSq(context: ctx, initialTime: c0HasTime(date) ? TimeOfDay.fromDateTime(date) : const TimeOfDay(hour: 9, minute: 0));
+                        if (t != null) set(() => date = DateTime(date.year, date.month, date.day, t.hour, t.minute));
+                      },
+                    ),
+                    const Padding(padding: EdgeInsets.only(left: 56), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))),
+                    MRow(icon: Ic.repeat, color: C.text2, title: 'Cada año', trailing: Toggle(yearly, (v) => set(() => yearly = v)), onTap: () => set(() => yearly = !yearly)),
+                  ]),
+                ),
+              ),
+            ] else
             Row(children: [
               Btn(DateFormat('d MMMM y', 'es').format(date), icon: Ic.calendar, onTap: () async {
                 final d = await pickDateSq(context: ctx, firstDate: DateTime(1900), lastDate: DateTime(2200), initialDate: date);
-                if (d != null) set(() => date = d);
+                if (d != null) set(() => date = DateTime(d.year, d.month, d.day, date.hour, date.minute));
               }),
+              const SizedBox(width: Sp.sm),
+              Btn(c0HasTime(date) ? DateFormat('HH:mm').format(date) : 'Hora', icon: Ic.clock, ghost: !c0HasTime(date), onTap: () async {
+                final t = await pickTimeSq(context: ctx, initialTime: c0HasTime(date) ? TimeOfDay.fromDateTime(date) : const TimeOfDay(hour: 9, minute: 0));
+                if (t != null) set(() => date = DateTime(date.year, date.month, date.day, t.hour, t.minute));
+              }),
+              if (c0HasTime(date)) IconBtn(Ic.x, tip: 'Quitar hora', size: 28, iconSize: 14, onTap: () => set(() => date = DateTime(date.year, date.month, date.day))),
               const Spacer(),
-              const Text('Cada año', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2)),
+              const Text('Cada año', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.text2)),
               const SizedBox(width: Sp.sm),
               Toggle(yearly, (v) => set(() => yearly = v)),
             ]),
@@ -146,14 +216,7 @@ class _Card extends StatelessWidget {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _Page(date: date, color: color),
           const Spacer(),
-          if (days == 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: C.amber.withValues(alpha: .14), borderRadius: BorderRadius.circular(999)),
-              child: const Text('Hoy', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.amber)),
-            )
-          else
-            Glyph(c.emoji, color: h ? color : C.faint, size: 16),
+          SizedBox(width: 40, height: 40, child: Center(child: Glyph(c.emoji, color: color, size: 22))),
         ]),
         const Spacer(),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -173,15 +236,21 @@ class _Card extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 5),
                 child: Text(days > 0 ? (n == 1 ? 'día' : 'días') : (n == 1 ? 'día desde' : 'días desde'),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
               ),
             ),
           const Spacer(),
           if (c.yearly) const Padding(padding: EdgeInsets.only(bottom: 6), child: Tooltip(message: 'Cada año', child: Icon(Ic.repeat, size: 13, color: C.faint))),
         ]),
         const SizedBox(height: Sp.sm),
-        Text(c.title.isEmpty ? 'Sin título' : c.title,
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md, height: 1.25)),
+        Row(children: [
+          Expanded(
+            child: Text(c.title.isEmpty ? 'Sin título' : c.title,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md, height: 1.25)),
+          ),
+          if (c.hasTime)
+            Text(_left(c, now), style: TextStyle(fontSize: Fs.xs, color: days == 0 ? C.amber : C.faint, fontWeight: FontWeight.w400, fontFeatures: const [FontFeature.tabularFigures()])),
+        ]),
         const SizedBox(height: Sp.md),
         ClipRRect(
           borderRadius: BorderRadius.circular(2),
@@ -205,6 +274,20 @@ class _Card extends StatelessWidget {
   }
 }
 
+bool c0HasTime(DateTime d) => d.hour != 0 || d.minute != 0;
+
+String _left(Countdown c, DateTime now) {
+  final d = c.nextDate(now);
+  final at = DateTime(d.year, d.month, d.day, c.date.hour, c.date.minute);
+  final hm = DateFormat('HH:mm').format(at);
+  if (!c0HasTime(c.date)) return dateOnly(at) == dateOnly(now) ? 'Hoy' : DateFormat('EEEE', 'es').format(at);
+  if (dateOnly(at) != dateOnly(now)) return hm;
+  final diff = at.difference(now);
+  if (diff.isNegative) return 'Era a las $hm';
+  if (diff.inMinutes < 60) return 'En ${diff.inMinutes} min';
+  return 'En ${diff.inHours} h ${diff.inMinutes % 60} min';
+}
+
 class _Page extends StatelessWidget {
   const _Page({required this.date, required this.color});
   final DateTime date;
@@ -221,7 +304,7 @@ class _Page extends StatelessWidget {
             alignment: Alignment.center,
             color: color.withValues(alpha: .22),
             child: Text(DateFormat('MMM', 'es').format(date).replaceAll('.', '').toUpperCase(),
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: color, letterSpacing: .6, height: 1)),
+                style: TextStyle(fontSize: Fs.micro, fontWeight: FontWeight.w700, color: color, letterSpacing: .6, height: 1)),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
