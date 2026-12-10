@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:convert';
 import 'dart:ffi';
@@ -9,6 +10,16 @@ import 'package:ffi/ffi.dart';
 import 'package:win32/win32.dart';
 
 bool get isWindowsDesktop => Platform.isWindows;
+
+bool get isLinuxDesktop => Platform.isLinux;
+
+bool get isDesktop => Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
+bool get hasNativeWindow => Platform.isWindows || Platform.isLinux;
+
+String get desktopName => Platform.isWindows ? 'Windows' : Platform.isMacOS ? 'macOS' : 'Linux';
+
+const _windowChannel = MethodChannel('tiqo/window');
 
 int _hwnd = 0;
 
@@ -95,6 +106,10 @@ void startWindowDrag() {
 }
 
 void flashWindow() {
+  if (Platform.isLinux) {
+    _windowChannel.invokeMethod('flash').catchError((_) => null);
+    return;
+  }
   if (!Platform.isWindows) return;
   final h = _window();
   if (h == 0 || GetForegroundWindow() == h) return;
@@ -132,14 +147,18 @@ Future<Uint8List?> readNativeFile(String path) async {
 }
 
 Future<String?> connectClaudeDesktop(int port) async {
-  if (!Platform.isWindows && !Platform.isMacOS) return 'Solo en Windows y macOS.';
+  if (!Platform.isWindows && !Platform.isMacOS && !Platform.isLinux) return 'Solo en el ordenador.';
   try {
     final npx = await Process.run(Platform.isWindows ? 'where' : 'which', ['npx']);
-    if (npx.exitCode != 0) return 'Falta Node.js (lo usa Claude Desktop para hablar con Tiqo). Instálalo desde nodejs.org y vuelve a pulsar.';
+    if (npx.exitCode != 0) return 'Falta Node.js (lo usa Claude Desktop para hablar con Tiqotiqo). Instálalo desde nodejs.org y vuelve a pulsar.';
   } catch (_) {}
+  final home = Platform.environment['HOME'] ?? '';
+  final xdg = Platform.environment['XDG_CONFIG_HOME'];
   final dir = Platform.isWindows
       ? '${Platform.environment['APPDATA']}\\Claude'
-      : '${Platform.environment['HOME']}/Library/Application Support/Claude';
+      : Platform.isMacOS
+          ? '$home/Library/Application Support/Claude'
+          : '${xdg != null && xdg.isNotEmpty ? xdg : '$home/.config'}/Claude';
   final file = File(Platform.isWindows ? '$dir\\claude_desktop_config.json' : '$dir/claude_desktop_config.json');
   try {
     Map<String, dynamic> cfg = {};
