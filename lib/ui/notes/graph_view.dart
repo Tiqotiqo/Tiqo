@@ -34,7 +34,7 @@ abstract final class _G {
 const _groupColors = [0xFF3D8BFF, 0xFF98A2B3, 0xFFFF5E8E, 0xFFFF5A4E, 0xFFFF9F0A, 0xFFFFCF33, 0xFF30D158, 0xFF2ED3C6];
 const _palette = [
   ..._groupColors,
-  0xFFA3A3A3, //
+  0xFFA3A3A3,
   0xFFFFFFFF, 0xFFD4D4D4, 0xFFA3A3A3, 0xFF6F6F6F, 0xFF333333, 0xFF1E2230, 0xFF1B1B1B, 0xFF000000,
 ];
 
@@ -85,6 +85,21 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
 
   double? _reveal;
   List<GraphNode> _chrono = [];
+  double? _intro;
+  Map<String, double> _grow = const {};
+  Map<String, int> _order = const {};
+
+  void _stepIntro() {
+    final t = _intro!;
+    final n = _order.length;
+    _grow = {
+      for (final e in _order.entries)
+        e.key: () {
+          final x = ((t - (n <= 1 ? 0 : e.value / (n - 1)) * .65) / .35).clamp(0.0, 1.0);
+          return 1 - pow(1 - x, 3).toDouble();
+        }(),
+    };
+  }
 
   static Map? _loadSettings() {
     final raw = AppState.instance.setting<String?>('graph', null);
@@ -154,10 +169,17 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
         fresh++;
       }
     }
+    final first = _sim == null;
     _sim = GraphSim(nodes, edges, _s);
     if (fresh > nodes.length / 2) {
-      _sim!.warmUp(400);
+      _sim!.warmUp(first && !reduceMotion ? 160 : 400);
       _fitted = false;
+      if (first && !reduceMotion && nodes.length > 1) {
+        final byDeg = [...nodes]..sort((a, b) => b.degree.compareTo(a.degree));
+        _order = {for (final (i, n) in byDeg.indexed) n.id: i};
+        _intro = 0;
+        _stepIntro();
+      }
     } else {
       _sim!.alpha = .35;
     }
@@ -170,6 +192,16 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
     var changed = false;
     if (sim.active) {
       sim.tick();
+      changed = true;
+    }
+    if (_intro != null) {
+      _intro = _intro! + 1 / 75;
+      if (_intro! >= 1) {
+        _intro = null;
+        _grow = const {};
+      } else {
+        _stepIntro();
+      }
       changed = true;
     }
     if (_reveal != null) {
@@ -469,6 +501,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                           frame: _frame,
                           nodes: _visible,
                           edges: sim.edges,
+                          grow: _grow,
                           scale: _scale,
                           pan: _pan,
                           s: _s,
@@ -531,7 +564,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
         color: _G.panel,
         borderRadius: BorderRadius.circular(R.md),
         border: Border.all(color: _G.panelLine),
-        boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10), spreadRadius: -6)],
+        boxShadow: Sh.float,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -926,6 +959,7 @@ class _GraphPainter extends CustomPainter {
     required this.frame,
     required this.nodes,
     required this.edges,
+    this.grow = const {},
     required this.scale,
     required this.pan,
     required this.s,
@@ -939,6 +973,7 @@ class _GraphPainter extends CustomPainter {
   final int frame;
   final List<GraphNode> nodes;
   final List<GraphEdge> edges;
+  final Map<String, double> grow;
   final double scale;
   final Offset pan;
   final GraphSettings s;
@@ -993,16 +1028,23 @@ class _GraphPainter extends CustomPainter {
     for (final e in edges) {
       final a = byId[e.a], b = byId[e.b];
       if (a == null || b == null) continue;
+      final ga = grow[a.id] ?? 1, gb = grow[b.id] ?? 1;
+      final g = min(ga, gb);
+      if (g <= 0) continue;
       final on = highlight && (e.a == hovered || e.b == hovered);
       final d = b.pos - a.pos;
       final l = d.distance;
       if (l < .1) continue;
       final u = d / l;
+      final base = _c('line', _G.line).withValues(alpha: highlight ? .35 : 1);
       edgePaint
-        ..color = on ? accent : _c('line', _G.line).withValues(alpha: highlight ? .35 : 1)
+        ..color = on ? accent : base.withValues(alpha: base.a * g)
         ..strokeWidth = (on ? 1.5 : 1) * thick;
-      final end = b.pos - u * (radius(b) + (s.arrows ? 1 : 0));
-      canvas.drawLine(a.pos + u * radius(a), end, edgePaint);
+      final start = a.pos + u * radius(a);
+      final full = b.pos - u * (radius(b) + (s.arrows ? 1 : 0));
+      final end = g >= 1 ? full : Offset.lerp(start, full, g)!;
+      canvas.drawLine(start, end, edgePaint);
+      if (g < 1) continue;
       if (s.arrows) {
         final ah = 4 + 3 * thick;
         final side = Offset(-u.dy, u.dx) * ah * .5;
@@ -1020,13 +1062,16 @@ class _GraphPainter extends CustomPainter {
     final textOpacity = ((scale - .3 + s.textFade * .12) / .25).clamp(0.0, 1.0);
     final fill = Paint();
     for (final n in nodes) {
-      final r = radius(n);
+      final gn = grow[n.id] ?? 1;
+      if (gn <= 0) continue;
+      final r = radius(n) * (gn < 1 ? .4 + .6 * gn : 1);
       final isHover = n.id == hovered;
       final near = neighbors.contains(n.id);
       final dim = highlight && !near;
       var c = _nodeColor(n);
       if (isHover || (n.id == focus && !highlight)) c = accent;
       if (dim) c = c.withValues(alpha: .22);
+      if (gn < 1) c = c.withValues(alpha: c.a * gn);
       if (n.kind == GraphKind.ghost) {
         canvas.drawCircle(n.pos, r, fill..color = bg);
         canvas.drawCircle(
@@ -1041,7 +1086,7 @@ class _GraphPainter extends CustomPainter {
         if (isHover) canvas.drawCircle(n.pos, r + 5, fill..color = accent.withValues(alpha: .18));
         canvas.drawCircle(n.pos, r, fill..color = c);
       }
-      final alpha = isHover || (highlight && near) ? 1.0 : (dim ? textOpacity * .15 : textOpacity);
+      final alpha = (isHover || (highlight && near) ? 1.0 : (dim ? textOpacity * .15 : textOpacity)) * gn;
       if (alpha <= .02) continue;
       final tp = _label(n.label);
       final inv = 1 / scale.clamp(.65, 10);
@@ -1060,6 +1105,7 @@ class _GraphPainter extends CustomPainter {
   @override
   bool shouldRepaint(_GraphPainter o) =>
       o.frame != frame ||
+      !identical(o.grow, grow) ||
       o.scale != scale ||
       o.pan != pan ||
       o.hovered != hovered ||
