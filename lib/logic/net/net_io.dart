@@ -55,6 +55,40 @@ Future<(int, String)> postJson(String url, Map<String, String> headers, String b
   }
 }
 
+Future<(int, String)> postMultipart(String url, Map<String, String> headers, Map<String, String> fields, String fileField, String filename, Uint8List bytes,
+    {String mime = 'application/octet-stream', NetCancel? cancel}) async {
+  final c = _client(cancel);
+  final boundary = '----tiqo${DateTime.now().microsecondsSinceEpoch}';
+  try {
+    final req = await c.postUrl(Uri.parse(url));
+    req.headers.set('content-type', 'multipart/form-data; boundary=$boundary');
+    headers.forEach(req.headers.set);
+    final b = BytesBuilder(copy: false);
+    void line(String t) => b.add(utf8.encode('$t\r\n'));
+    fields.forEach((k, v) {
+      line('--$boundary');
+      line('Content-Disposition: form-data; name="$k"');
+      line('');
+      line(v);
+    });
+    line('--$boundary');
+    line('Content-Disposition: form-data; name="$fileField"; filename="$filename"');
+    line('Content-Type: $mime');
+    line('');
+    b.add(bytes);
+    b.add(utf8.encode('\r\n--$boundary--\r\n'));
+    final body = b.takeBytes();
+    req.contentLength = body.length;
+    req.add(body);
+    final res = await req.close().timeout(const Duration(minutes: 5));
+    return (res.statusCode, await res.transform(utf8.decoder).join());
+  } catch (e) {
+    return (0, cancel?.cancelled == true ? 'Cancelado' : netError(e));
+  } finally {
+    c.close();
+  }
+}
+
 Future<(int, String)> postStream(String url, Map<String, String> headers, String body, void Function(String line) onLine,
     {NetCancel? cancel}) async {
   final c = _client(cancel);
