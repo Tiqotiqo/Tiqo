@@ -84,14 +84,14 @@ class Tq extends ThemeExtension<Tq> {
 }
 
 const accents = [
-  0xFFECECEC, // blanco roto
-  0xFFFFCF33, // ámbar
-  0xFF3D8BFF, // azul
-  0xFF30D158, // verde
-  0xFFFF5A4E, // rojo
-  0xFF2ED3C6, // verde agua
-  0xFF98A2B3, // pizarra
-  0xFFFF5E8E, // rosa
+  0xFFECECEC,
+  0xFFFFCF33,
+  0xFF3D8BFF,
+  0xFF30D158,
+  0xFFFF5A4E,
+  0xFF2ED3C6,
+  0xFF98A2B3,
+  0xFFFF5E8E,
 ];
 
 const defaultAccent = 0xFFECECEC;
@@ -143,8 +143,8 @@ ThemeData buildTheme(Brightness b, Color accent, AppStyle style, {bool glass = f
   final g = glass && dark;
   final tq = Tq(
     bg: dark ? C.s2 : const Color(0xFFFBFAF8),
-    surface: dark ? const Color(0x08FFFFFF) : const Color(0xFFF2F1EE),
-    surface2: dark ? const Color(0x0FFFFFFF) : const Color(0xFFE9E8E4),
+    surface: dark ? C.lineSoft : const Color(0xFFF2F1EE),
+    surface2: dark ? C.line : const Color(0xFFE9E8E4),
     line: dark ? C.line : const Color(0xFFE7E5E1),
     text: dark ? C.text : const Color(0xFF141414),
     muted: dark ? C.muted : const Color(0xFF8A8A8A),
@@ -186,7 +186,7 @@ ThemeData buildTheme(Brightness b, Color accent, AppStyle style, {bool glass = f
     outlineVariant: tq.line,
     error: C.red,
   );
-  const w = FontWeight.w500;
+  const w = FontWeight.w400;
   const wStrong = FontWeight.w600;
   final base = ThemeData(useMaterial3: true, brightness: b, colorScheme: scheme, fontFamily: appFont);
   final btnText = TextStyle(fontFamily: appFont, fontWeight: wStrong, fontSize: Fs.sm);
@@ -203,7 +203,7 @@ ThemeData buildTheme(Brightness b, Color accent, AppStyle style, {bool glass = f
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: C.text,
       selectionColor: const Color(0x40FFFFFF),
-      selectionHandleColor: C.amber,
+      selectionHandleColor: C.text,
     ),
     scrollbarTheme: ScrollbarThemeData(
       thickness: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.hovered) ? 8 : 5),
@@ -319,8 +319,8 @@ ThemeData buildTheme(Brightness b, Color accent, AppStyle style, {bool glass = f
       color: C.s5,
       elevation: 0,
       menuPadding: const EdgeInsets.all(Sp.xs),
-      labelTextStyle: WidgetStatePropertyAll(TextStyle(color: C.text2, fontSize: Fs.sm, fontFamily: appFont, fontWeight: FontWeight.w500)),
-      textStyle: TextStyle(color: C.text2, fontSize: Fs.sm, fontFamily: appFont, fontWeight: FontWeight.w500),
+      labelTextStyle: WidgetStatePropertyAll(TextStyle(color: C.text2, fontSize: Fs.sm, fontFamily: appFont, fontWeight: FontWeight.w400)),
+      textStyle: TextStyle(color: C.text2, fontSize: Fs.sm, fontFamily: appFont, fontWeight: FontWeight.w400),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm + 2), side: const BorderSide(color: C.line)),
     ),
     snackBarTheme: SnackBarThemeData(
@@ -347,7 +347,7 @@ ThemeData buildTheme(Brightness b, Color accent, AppStyle style, {bool glass = f
       labelStyle: TextStyle(color: tq.text, fontFamily: appFont, fontWeight: w),
     ),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: SpringPageTransitions(),
+      TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
       TargetPlatform.windows: SpringPageTransitions(),
       TargetPlatform.linux: SpringPageTransitions(),
       TargetPlatform.macOS: SpringPageTransitions(),
