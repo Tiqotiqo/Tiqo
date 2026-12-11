@@ -5,13 +5,15 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../app/back_layer.dart';
 import '../app/icons.dart';
-import '../app/nav.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
+import '../ui/common.dart' show EdgeFade;
 import '../ui/glyph.dart';
 import '../ui/habits/habits_view.dart' show HabitNav, editHabit;
+import 'm_habit_stats.dart';
 import 'm_kit.dart';
 
 class MHabits extends StatelessWidget {
@@ -29,7 +31,7 @@ class MHabits extends StatelessWidget {
     final pad = MediaQuery.paddingOf(context);
     return ColoredBox(
       color: M.bg,
-      child: ListView(
+      child: EdgeFade(child: ListView(
         padding: EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, pad.bottom + Sp.xl),
         children: [
           Row(children: [
@@ -37,12 +39,13 @@ class MHabits extends StatelessWidget {
             const SizedBox(width: Sp.md),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                const Text('Hábitos', maxLines: 1, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
+                const Text('Hábitos', maxLines: 1, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
                 const SizedBox(height: 2),
-                MCount(todays.isEmpty ? 'Hoy todos descansan' : '$done de ${todays.length} hoy', style: const TextStyle(fontSize: 13.5, color: C.faint, fontWeight: FontWeight.w500)),
+                MCount(todays.isEmpty ? 'Hoy todos descansan' : '$done de ${todays.length} hoy', style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
               ]),
             ),
-            MRound(Ic.plus, tip: 'Nuevo hábito', onTap: () => editHabit(context, null)),
+            if (habits.isNotEmpty) MRound(Ic.chartColumn, tip: 'Estadísticas', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MHabitStats()))),
+            FabClaim(onTap: () => editHabit(context, null)),
           ]),
           const SizedBox(height: Sp.lg),
           for (final (i, h) in todays.indexed) ...[
@@ -56,10 +59,8 @@ class MHabits extends StatelessWidget {
               _HabitCard(key: ValueKey(h.id), habit: h, today: today, resting: true),
             ],
           ],
-          const SizedBox(height: Sp.lg),
-          _Consistency(habits: habits, today: today),
         ],
-      ),
+      )),
     );
   }
 }
@@ -105,16 +106,16 @@ class _HabitCard extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, letterSpacing: -.2, color: resting ? C.muted : C.text)),
+                Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, letterSpacing: -.2, color: resting ? C.muted : C.text)),
                 const SizedBox(height: 3),
                 Row(children: [
                   if (streak > 0) ...[
                     Icon(IcF.flame, size: 13, color: c),
                     const SizedBox(width: 3),
-                    Text('$streak', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
+                    Text('$streak', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
                     const SizedBox(width: 8),
                   ],
-                  Flexible(child: Text(meta.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: C.faint))),
+                  Flexible(child: Text(meta.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint))),
                 ]),
               ]),
             ),
@@ -168,7 +169,7 @@ class _Check extends StatelessWidget {
                   child: done
                       ? MTick(key: const ValueKey('d'), size: 24, color: onAccent(c))
                       : (h.goal > 1
-                          ? Text('$count', key: ValueKey('n$count'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c, fontFeatures: const [FontFeature.tabularFigures()]))
+                          ? Text('$count', key: ValueKey('n$count'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: c, fontFeatures: const [FontFeature.tabularFigures()]))
                           : const MTick(key: ValueKey('o'), size: 20, color: C.muted)),
                 ),
               ),
@@ -245,83 +246,11 @@ class _WeekFlow extends StatelessWidget {
                   ),
                   child: Text(DateFormat('EEEEE', 'es').format(d).toUpperCase(),
                       textScaler: TextScaler.noScaling,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: on ? onAccent(c).withValues(alpha: .85) : (future || off ? C.ghost : C.dim))),
+                      style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w700, color: on ? onAccent(c).withValues(alpha: .85) : (future || off ? C.ghost : C.dim))),
                 ),
               );
             }),
           ),
-      ]),
-    );
-  }
-}
-
-class _Consistency extends StatelessWidget {
-  const _Consistency({required this.habits, required this.today});
-  final List<Habit> habits;
-  final DateTime today;
-
-  @override
-  Widget build(BuildContext context) {
-    const weeks = 18;
-    final ws = AppState.instance.weekStart;
-    final thisWeek = addDays(today, -((today.weekday - ws) % 7));
-    final first = addDays(thisWeek, -7 * (weeks - 1));
-    var sum = 0.0;
-    var n = 0;
-    double ratio(DateTime d) {
-      final due = habits.where((h) => h.scheduledOn(d) && !d.isBefore(dateOnly(h.start ?? h.createdAt))).toList();
-      if (due.isEmpty) return -1;
-      final r = due.where((h) => h.doneOn(d)).length / due.length;
-      sum += r;
-      n++;
-      return r;
-    }
-
-    final cells = [
-      for (var w = 0; w < weeks; w++) [for (var i = 0; i < 7; i++) addDays(first, w * 7 + i)],
-    ];
-    final values = [for (final col in cells) [for (final d in col) d.isAfter(today) ? -2.0 : ratio(d)]];
-    return MCard(
-      onTap: () => Nav.instance.go(Dest.stats),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          const Expanded(child: Text('Constancia', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: C.text))),
-          Text(n == 0 ? 'Aún sin datos' : '${(sum / n * 100).round()} % de constancia', style: const TextStyle(fontSize: 13, color: C.faint)),
-          const SizedBox(width: 4),
-          const Icon(Ic.chevronRight, size: 16, color: C.dim),
-        ]),
-        const SizedBox(height: 12),
-        LayoutBuilder(builder: (context, c) {
-          const gap = 3.0;
-          final cell = (c.maxWidth - gap * (weeks - 1)) / weeks;
-          return SizedBox(
-            height: cell * 7 + gap * 6,
-            child: Row(children: [
-              for (var w = 0; w < weeks; w++) ...[
-                if (w > 0) const SizedBox(width: gap),
-                Column(children: [
-                  for (var i = 0; i < 7; i++) ...[
-                    if (i > 0) const SizedBox(height: gap),
-                    Container(
-                      width: cell,
-                      height: cell,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(cell * .28),
-                        color: switch (values[w][i]) {
-                          -2.0 => Colors.transparent,
-                          < 0 => Colors.white.withValues(alpha: .03),
-                          0.0 => Colors.white.withValues(alpha: .06),
-                          final r => M.green.withValues(alpha: .25 + .75 * r),
-                        },
-                      ),
-                    ),
-                  ],
-                ]),
-              ],
-            ]),
-          );
-        }),
       ]),
     );
   }
