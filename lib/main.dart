@@ -42,21 +42,43 @@ import 'ui/lock.dart';
 import 'logic/backups.dart';
 import 'logic/system_notifications.dart';
 import 'app/native/drag_zone.dart' show NativeWindow;
+import 'app/native/win_native.dart' show isLinuxDesktop;
 import 'ui/kit.dart' show TapOrigin;
 import 'ui/calendar/calendar_view.dart' show CalendarView, CalMode;
 import 'ui/home/home_view.dart' show HomeView;
+import 'ui/stats/stats_view.dart' show StatsView;
 import 'ui/focus/focus_view.dart';
+import 'ui/mascot.dart';
 
 Future<void> main([List<String> args = const []]) async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!kIsWeb && Platform.isAndroid) {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarIconBrightness: Brightness.light,
+      systemNavigationBarContrastEnforced: false,
+      systemStatusBarContrastEnforced: false,
+      systemNavigationBarDividerColor: Colors.transparent,
+    ));
+  }
   await initializeDateFormatting('es');
   Intl.defaultLocale = 'es';
   final dataArg = kDebugMode ? args.where((a) => a.startsWith('--data=')).firstOrNull : null;
   final state = await AppState.load(path: dataArg?.substring(7));
   if (dataArg != null) logErrorsTo('${dataArg.substring(7)}/errors.log');
-  if (kDebugMode && args.contains('--demo')) seedDemo(state);
+  const demoBuild = bool.fromEnvironment('TIQO_DEMO');
+  if ((kDebugMode && args.contains('--demo')) || demoBuild) {
+    seedDemo(state);
+    seedDemoProject(state);
+    seedDemoMore(state);
+    seedDemoStress(state);
+  }
   await Vault.instance.load();
-  if (kDebugMode && args.contains('--demo')) seedDemoAll(Vault.instance, dataArg?.substring(7) ?? Directory.systemTemp.path);
+  if ((kDebugMode && args.contains('--demo')) || demoBuild) seedDemoAll(Vault.instance, dataArg?.substring(7) ?? Directory.systemTemp.path);
   TapOrigin.init();
   final debugNav = kDebugMode && args.any((a) => a.startsWith('--') && !a.startsWith('--data=') && a != '--background');
   if (!debugNav && state.setting('restoreNav', true)) {
@@ -80,7 +102,7 @@ Future<void> main([List<String> args = const []]) async {
   WidgetsBinding.instance.addPostFrameCallback((_) => HomeWidgets.init());
   for (final a in args) {
     if (a.startsWith('--calmode=') && kDebugMode) CalendarView.debugMode = CalMode.values.byName(a.substring(10));
-    if (a.startsWith('--scroll=') && kDebugMode) HomeView.debugScroll = double.tryParse(a.substring(9)) ?? 0;
+    if (a.startsWith('--scroll=') && kDebugMode) HomeView.debugScroll = StatsView.debugScroll = double.tryParse(a.substring(9)) ?? 0;
     if (a.startsWith('--dest=')) {
       final d = Dest.values.where((x) => x.name == a.substring(7)).firstOrNull;
       if (d != null) Nav.instance.go(d);
@@ -159,6 +181,10 @@ Future<void> main([List<String> args = const []]) async {
       NoteNav.instance.openNote(Vault.instance.byTitle(a.substring(7))?.id);
       Nav.instance.go(Dest.notes);
     }
+    if (a == '--sketch' && kDebugMode) {
+      CanvasNav.open = Vault.instance.sketches.values.firstOrNull?.id;
+      Nav.instance.go(Dest.canvas);
+    }
     if (a == '--graph' && kDebugMode) {
       seedDemoNotes(Vault.instance);
       NoteNav.instance.mode = 'graph';
@@ -180,6 +206,10 @@ Future<void> main([List<String> args = const []]) async {
       final l = state.lists.values.where((x) => x.name == 'Lanzamiento de la app').firstOrNull;
       if (l != null) Nav.instance.select(Sel.list(l.id));
     }
+    if (a.startsWith('--smart=') && kDebugMode) {
+      final k = SmartList.values.where((x) => x.name == a.substring(8)).firstOrNull;
+      if (k != null) Nav.instance.select(Sel.smart(k));
+    }
     if (a.startsWith('--list=')) {
       final l = state.lists.values.where((x) => x.name.toLowerCase() == a.substring(7).toLowerCase()).firstOrNull;
       if (l != null) Nav.instance.select(Sel.list(l.id));
@@ -193,6 +223,11 @@ Future<void> main([List<String> args = const []]) async {
   final preview = kDebugMode ? args.where((a) => a.startsWith('--island-preview=')).firstOrNull?.substring(17) : null;
   DeskIsland.debugMode = preview;
   if (preview == 'focus') FocusController.instance.start();
+  final setup = await HomeWidgets.configureId();
+  if (setup != null) {
+    runApp(ChangeNotifierProvider.value(value: state, child: WidgetSetupApp(id: setup)));
+    return;
+  }
   (DeskIslandHost.supported && preview == null ? runWidget : runApp)(MultiProvider(
     providers: [
       ChangeNotifierProvider.value(value: state),
@@ -206,6 +241,25 @@ Future<void> main([List<String> args = const []]) async {
         ? const _IslandPreview()
         : (DeskIslandHost.supported ? const DeskIslandViews(app: TiqoApp()) : const TiqoApp()),
   ));
+  final pull = kDebugMode ? double.tryParse(args.where((a) => a.startsWith('--pull=')).firstOrNull?.substring(7) ?? '') : null;
+  if (pull != null) {
+    Future.delayed(const Duration(seconds: 3), () {
+      ScrollableState? best;
+      void visit(Element e) {
+        if (e is StatefulElement && e.state is ScrollableState) {
+          final st = e.state as ScrollableState;
+          if (st.position.axis == Axis.vertical && st.position.hasContentDimensions && st.position.maxScrollExtent > 0) {
+            if (best == null || st.position.viewportDimension > best!.position.viewportDimension) best = st;
+          }
+        }
+        e.visitChildren(visit);
+      }
+
+      WidgetsBinding.instance.rootElement?.visitChildren(visit);
+      final b = best;
+      if (b != null) b.position.jumpTo(pull < 0 ? b.position.maxScrollExtent : pull.clamp(0, b.position.maxScrollExtent));
+    });
+  }
   final shot = kDebugMode ? args.where((a) => a.startsWith('--shot=')).firstOrNull?.substring(7) : null;
   if (shot != null) {
     Future.delayed(const Duration(seconds: 7), () async {
@@ -238,7 +292,7 @@ class TiqoApp extends StatelessWidget {
     final studio = s.setting('layout', 'studio') == 'studio';
     final accent = wp.active && wp.useAutoAccent && wp.autoAccent != null ? wp.autoAccent! : s.accent;
     return MaterialApp(
-      title: 'Tiqo',
+      title: 'Tiqotiqo',
       debugShowCheckedModeBanner: false,
       navigatorKey: Nav.instance.navigatorKey,
       themeMode: ThemeMode.dark,
@@ -246,8 +300,27 @@ class TiqoApp extends StatelessWidget {
       darkTheme: buildTheme(Brightness.dark, accent, s.style, glass: glass, sysGlass: sys),
       builder: (context, child) {
         Wallpaper.instance.applyWindow(Theme.of(context).brightness == Brightness.dark);
-        return Stack(children: [
-        Positioned.fill(child: wp.active ? (wp.hasImage ? const Backdrop() : const SizedBox.expand()) : ColoredBox(color: studio ? Colors.black : Tq.of(context).chrome)),
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarDividerColor: Colors.transparent,
+          systemNavigationBarIconBrightness: Brightness.light,
+          systemNavigationBarContrastEnforced: false,
+          systemStatusBarContrastEnforced: false,
+        ),
+        child: Stack(children: [
+        if (isLinuxDesktop) const Positioned.fill(child: ColoredBox(color: Color(0xFF000000))),
+        Positioned.fill(
+            child: wp.active
+                ? (wp.hasImage
+                    ? (studio || wp.texture == 4 || !wp.rootTexture
+                        ? const Backdrop()
+                        : const Stack(fit: StackFit.expand, children: [Backdrop(contentFrame: true), Opacity(opacity: .35, child: Backdrop(textured: true))]))
+                    : const SizedBox.expand())
+                : ColoredBox(color: studio ? Colors.black : Tq.of(context).chrome)),
         if (wp.hasImage && !studio)
           Positioned.fill(
             child: IgnorePointer(
@@ -281,7 +354,8 @@ class TiqoApp extends StatelessWidget {
               child: MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)), child: child),
             ),
           ),
-      ]);
+        const Positioned.fill(child: MascotPet()),
+      ]));
       },
       themeAnimationCurve: Curves.easeOutCubic,
       themeAnimationDuration: const Duration(milliseconds: 350),
