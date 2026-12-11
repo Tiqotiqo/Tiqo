@@ -2,8 +2,10 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:figma_squircle/figma_squircle.dart';
-import 'package:flutter/gestures.dart' show kPrimaryMouseButton;
 import 'package:flutter/material.dart';
+import '../ui/focus/focus_faces.dart' show editFocusLook;
+import '../ui/color_picker.dart' show pickColorSq;
+import '../ui/pickers.dart' show pickDateSq;
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -72,13 +74,18 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
+  Dest _lastDest = Nav.instance.dest;
+  bool _sideways = true;
+  bool _forward = true;
   final _scaffold = GlobalKey<ScaffoldState>();
+  bool _drawerOpen = false;
   final _rootFocus = FocusNode(debugLabel: 'root');
 
   @override
   void initState() {
     super.initState();
     Nav.instance.quickAddRequest.addListener(_newTaskSoon);
+    HardwareKeyboard.instance.addHandler(_globalKey);
     if (Shell.debugPalette) {
       Shell.debugPalette = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -113,6 +120,14 @@ class _ShellState extends State<Shell> {
             pickIcon(context, items: [for (final e in glyphs.entries) (e.key, e.value)]);
           case 'keys':
             showShortcuts(context);
+          case 'focuslook':
+            editFocusLook(context);
+          case 'color':
+            pickColorSq(context, 0xFFE2C98F);
+          case 'habitstats':
+            showHabitStats(context);
+          case 'date':
+            pickDateSq(context: context, firstDate: DateTime(2000), lastDate: DateTime(2100));
         }
       });
     }
@@ -139,6 +154,16 @@ class _ShellState extends State<Shell> {
     }
   }
 
+  bool _globalKey(KeyEvent e) {
+    if (e is! KeyDownEvent || !mounted || Nav.instance.dest == Dest.canvas) return false;
+    final kb = HardwareKeyboard.instance;
+    if ((kb.isControlPressed || kb.isMetaPressed) && !kb.isShiftPressed && !kb.isAltPressed && e.logicalKey == LogicalKeyboardKey.keyK) {
+      showCommandPalette(context);
+      return true;
+    }
+    return false;
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
     final nav = Nav.instance;
@@ -153,10 +178,6 @@ class _ShellState extends State<Shell> {
     }
     if (ctrl && k == LogicalKeyboardKey.keyW) {
       nav.closeTab(nav.tab);
-      return KeyEventResult.handled;
-    }
-    if (ctrl && k == LogicalKeyboardKey.keyK) {
-      showCommandPalette(context);
       return KeyEventResult.handled;
     }
     if (ctrl && k == LogicalKeyboardKey.keyL && AppLock.instance.enabled) {
@@ -306,6 +327,7 @@ class _ShellState extends State<Shell> {
   @override
   void dispose() {
     Nav.instance.quickAddRequest.removeListener(_newTaskSoon);
+    HardwareKeyboard.instance.removeHandler(_globalKey);
     _rootFocus.dispose();
     super.dispose();
   }
@@ -334,18 +356,28 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final nav = context.watch<Nav>();
+    if (nav.dest != _lastDest) {
+      final tabs = dockTabs(AppState.instance);
+      final from = tabs.indexOf(_lastDest), to = tabs.indexOf(nav.dest);
+      _sideways = from >= 0 && to >= 0;
+      _forward = _sideways ? to > from : nav.dest != Dest.today;
+      _lastDest = nav.dest;
+    }
     context.select<AppState, String>((s) => s.setting<String>('offDests', ''));
     final tq = Tq.of(context);
     final plat = Theme.of(context).platform;
     final touch = plat == TargetPlatform.android || plat == TargetPlatform.iOS;
     final root = destOn(Dest.home) && nav.wide ? Dest.home : Dest.today;
-    final canPop = !touch || (!nav.selecting && nav.openTask == null && nav.dest == root);
+    final canPop = !touch || (!_drawerOpen && nav.layers.isEmpty && !nav.selecting && nav.openTask == null && nav.dest == root);
     return PopScope(
       canPop: canPop,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (nav.selecting) {
+        if (_drawerOpen) {
+          _scaffold.currentState?.closeDrawer();
+        } else if (nav.selecting) {
           nav.clearSelection();
+        } else if (nav.popLayer()) {
         } else if (nav.openTask != null) {
           nav.open(null);
         } else if (nav.canBack) {
@@ -363,12 +395,34 @@ class _ShellState extends State<Shell> {
           final wide = c.maxWidth >= 900;
           nav.wide = wide;
           final current = ValueKey(nav.dest);
+          final sideways = _sideways;
+          final dir = _forward ? 1.0 : -1.0;
           final content = AnimatedSwitcher(
-            duration: Mo.page,
-            reverseDuration: Mo.page,
+            duration: wide ? Mo.page : const Duration(milliseconds: 380),
+            reverseDuration: wide ? Mo.page : const Duration(milliseconds: 380),
+            switchInCurve: wide ? Curves.linear : const Interval(.3, 1, curve: Curves.easeOutCubic),
+            switchOutCurve: wide ? Curves.linear : const Interval(.7, 1, curve: Curves.easeInCubic),
             layoutBuilder: (cur, prev) => Stack(fit: StackFit.expand, children: [...prev, ?cur]),
             transitionBuilder: (child, a) {
               final incoming = child.key == current;
+              if (!wide) {
+                return AnimatedBuilder(
+                  animation: a,
+                  child: child,
+                  builder: (_, inner) {
+                    final v = a.value.clamp(0.0, 1.0);
+                    final away = 1 - v;
+                    final shift = sideways ? Offset((incoming ? 26 : -18) * dir * away, 0) : Offset(0, incoming ? 22 * dir * away : -8 * dir * away);
+                    return Opacity(
+                      opacity: v,
+                      child: Transform.translate(
+                        offset: shift,
+                        child: Transform.scale(scale: incoming ? 1 + .03 * away : 1 - .04 * away, child: RepaintBoundary(child: inner)),
+                      ),
+                    );
+                  },
+                );
+              }
               if (!incoming) {
                 return FadeTransition(opacity: CurvedAnimation(parent: a, curve: const Interval(.55, 1, curve: Curves.easeOut)), child: child);
               }
@@ -409,19 +463,19 @@ class _ShellState extends State<Shell> {
             final flat = context.select<AppState, dynamic>((s) => s.setting('frame', 'cards')) == 'flat';
             final double gap = flat ? 0 : 8;
             final double cardR = flat ? 0 : context.select<AppState, dynamic>((s) => s.setting('cornerRadius', 20.0)).clamp(R.md, 26.0);
-            final sideColor = flat ? C.s3 : kPanel;
+            final sideColor = flat ? Tq.of(context).bg : kPanel;
             final Widget rightChild = detail
                 ? TaskDetail(
                     key: ValueKey(nav.openTask),
                     id: nav.openTask!,
                     onClose: () => nav.open(null),
                   )
-                : ai
+                : ai && nav.dest != Dest.ai
                 ? const AiView(key: ValueKey('ai'), compact: true)
                 : const InboxPanel(key: ValueKey('inbox'));
             return Scaffold(
               key: _scaffold,
-              backgroundColor: glassy ? Colors.transparent : (flat ? sideColor : kBackdrop),
+              backgroundColor: glassy ? Colors.transparent : kBackdrop,
               body: Row(
                 children: [
                   const Rail(),
@@ -586,6 +640,8 @@ class _ShellState extends State<Shell> {
                                                     onClose: () =>
                                                         nav.open(null),
                                                   )
+                                                : nav.right == 'ai' && destOn(Dest.ai) && nav.dest != Dest.ai
+                                                ? const AiView(key: ValueKey('ai'), compact: true)
                                                 : const InboxPanel(
                                                     key: ValueKey('inbox'),
                                                   ),
@@ -689,6 +745,8 @@ class _ShellState extends State<Shell> {
                                                     onClose: () =>
                                                         nav.open(null),
                                                   )
+                                                : nav.right == 'ai' && destOn(Dest.ai) && nav.dest != Dest.ai
+                                                ? const AiView(key: ValueKey('ai'), compact: true)
                                                 : const InboxPanel(
                                                     key: ValueKey('inbox'),
                                                   ),
@@ -730,6 +788,7 @@ class _ShellState extends State<Shell> {
             key: _scaffold,
             backgroundColor: M.bg,
             drawerScrimColor: Colors.black.withValues(alpha: .55),
+            onDrawerChanged: (o) => setState(() => _drawerOpen = o),
             drawer: Drawer(
               width: min(340, c.maxWidth * .88),
               backgroundColor: M.bg,
@@ -738,8 +797,9 @@ class _ShellState extends State<Shell> {
               child: MobileMenu(onClose: () => _scaffold.currentState?.closeDrawer()),
             ),
             body: Dock(
-              fab: _DockAdd(
-                onTap: () => showMQuickAdd(
+              selection: const SelectionBar(),
+              fab: const {Dest.settings, Dest.personalize}.contains(nav.dest) && nav.fab == null ? null : _DockAdd(
+                onTap: () => nav.fab != null ? nav.fab!() : showMQuickAdd(
                   context,
                   nav.dest == Dest.today ? const Sel.smart(SmartList.today) : (nav.dest == Dest.tasks ? nav.sel : const Sel.smart(SmartList.inbox)),
                 ),
@@ -785,7 +845,7 @@ class Paper extends StatelessWidget {
     final shell = Stack(
       fit: StackFit.expand,
       children: [
-        if (wp.hasImage) const Backdrop(textured: true),
+        if (wp.hasImage) const Backdrop(),
         if (wp.blur > 0 && wp.hasImage)
           BackdropFilter(
             filter: ImageFilter.blur(sigmaX: wp.blur, sigmaY: wp.blur),
@@ -797,9 +857,9 @@ class Paper extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Colors.black.withValues(alpha: wp.panelDim * .8),
-                Colors.black.withValues(alpha: wp.panelDim),
-                Colors.black.withValues(alpha: min(.95, wp.panelDim * 1.25)),
+                Colors.black.withValues(alpha: max(.5, wp.panelDim * .9)),
+                Colors.black.withValues(alpha: max(.56, wp.panelDim)),
+                Colors.black.withValues(alpha: min(.95, max(.64, wp.panelDim * 1.25))),
               ],
             ),
           ),
@@ -809,7 +869,7 @@ class Paper extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: radius,
-              border: Border.all(color: Colors.white.withValues(alpha: .11)),
+              border: Border.all(color: Colors.white.withValues(alpha: .16)),
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.center,
@@ -857,7 +917,7 @@ class _WindowControlsState extends State<WindowControls> {
 
   @override
   Widget build(BuildContext context) {
-    if (!isWindowsDesktop || !Wallpaper.instance.hideTitle) {
+    if (!Wallpaper.instance.ownTitleBar) {
       return const SizedBox.shrink();
     }
     Widget b(IconData i, VoidCallback onTap, {bool danger = false}) =>
@@ -932,7 +992,7 @@ class _WinBtnState extends State<_WinBtn> {
         decoration: BoxDecoration(
           color: _h
               ? (widget.danger
-                    ? const Color(0xFFFF5A4E)
+                    ? C.red
                     : Colors.white.withValues(alpha: .1))
               : Colors.transparent,
           borderRadius: BorderRadius.circular(9),
@@ -950,26 +1010,12 @@ class _WinBtnState extends State<_WinBtn> {
 class DragArea extends StatelessWidget {
   const DragArea({super.key, required this.child});
   final Widget child;
-  static DateTime _last = DateTime(0);
 
   @override
   Widget build(BuildContext context) {
-    if (!isWindowsDesktop) return child;
+    if (!hasNativeWindow) return child;
     return Stack(children: [
-      Positioned.fill(child: Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: (e) {
-        if (e.buttons != kPrimaryMouseButton) return;
-        final now = DateTime.now();
-        if (now.difference(_last) < const Duration(milliseconds: 400)) {
-          _last = DateTime(0);
-          NativeWindow.toggleMaximize();
-          return;
-        }
-        _last = now;
-        NativeWindow.drag();
-      },
-      )),
+      const Positioned.fill(child: WindowDragListener(child: SizedBox.expand())),
       child,
     ]);
   }
@@ -1079,7 +1125,7 @@ class TopBar extends StatelessWidget {
                             'Buscar o crear lo que sea…',
                             style: TextStyle(
                               color: tq.chromeMuted,
-                              fontSize: 14,
+                              fontSize: Fs.md,
                             ),
                           ),
                         ),
@@ -1096,8 +1142,8 @@ class TopBar extends StatelessWidget {
                             'Ctrl K',
                             style: TextStyle(
                               color: tq.chromeMuted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
+                              fontSize: Fs.xxs,
+                              fontWeight: FontWeight.w400,
                             ),
                           ),
                         ),
@@ -1192,15 +1238,12 @@ Widget cardFill(Wallpaper wp, Widget child) {
   if (!wp.hasImage) return glassPanel(wp, child);
   return Stack(fit: StackFit.expand, children: [
     const ColoredBox(color: C.bg),
-    if (wp.blur > 0)
-      RepaintBoundary(
-        child: ImageFiltered(
-          imageFilter: ImageFilter.blur(sigmaX: wp.blur, sigmaY: wp.blur, tileMode: TileMode.mirror),
-          child: const Backdrop(contentFrame: true),
-        ),
-      )
-    else
-      const Backdrop(contentFrame: true),
+    RepaintBoundary(
+      child: ImageFiltered(
+        imageFilter: ImageFilter.blur(sigmaX: max(wp.blur, 14), sigmaY: max(wp.blur, 14), tileMode: TileMode.mirror),
+        child: const Backdrop(contentFrame: true),
+      ),
+    ),
     IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: (wp.panelDim * .9 + .08).clamp(.2, .92)))),
     child,
   ]);
