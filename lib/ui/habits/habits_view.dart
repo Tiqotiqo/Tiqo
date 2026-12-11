@@ -1,10 +1,15 @@
 import 'dart:math';
 
 import '../../mobile/m_habits.dart';
+import '../../mobile/m_kit.dart' show M, MRound;
+import '../../mobile/m_habit_stats.dart' show HabitStatsBody;
 import 'package:flutter/material.dart';
+
+import '../motion/motion.dart' show FlowText, NumberFlow;
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/back_layer.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
@@ -20,15 +25,15 @@ part 'habit_editor.dart';
 
 const habitPresets = [
   ('Beber agua', 'drop', 0xFF3D8BFF, 8, 'vasos'),
-  ('Leer', 'book', 0xFF98A2B3, 20, 'páginas'),
+  ('Leer', 'book', 0xFFFF9F0A, 20, 'páginas'),
   ('Meditar', 'leaf', 0xFF30D158, 1, ''),
   ('Ejercicio', 'person', 0xFFFF5A4E, 1, ''),
-  ('Dormir 8 h', 'moon', 0xFF3D8BFF, 1, ''),
+  ('Dormir 8 h', 'moon', 0xFF5E5CE6, 1, ''),
   ('Sin redes', 'phoneOff', 0xFFFF5A4E, 1, ''),
   ('Estudiar', 'student', 0xFFFFCF33, 2, 'horas'),
   ('Caminar', 'walk', 0xFF2ED3C6, 10000, 'pasos'),
   ('Fruta', 'apple', 0xFFFF5E8E, 3, 'piezas'),
-  ('Diario', 'pen', 0xFF98A2B3, 1, ''),
+  ('Diario', 'pen', 0xFFBF5AF2, 1, ''),
 ];
 
 const _partNames = {
@@ -84,7 +89,7 @@ class HabitsView extends StatelessWidget {
         duration: Mo.page,
         switchInCurve: Mo.ease,
         child: id != null && AppState.instance.habits[id] != null
-            ? HabitDetailPage(key: ValueKey(id), id: id)
+            ? BackLayer(key: ValueKey(id), hideDock: false, onBack: () => HabitNav.open.value = null, child: HabitDetailPage(id: id))
             : KeyedSubtree(key: const ValueKey('list'), child: _list(context)),
       ),
     );
@@ -106,9 +111,9 @@ class HabitsView extends StatelessWidget {
     Widget group(String t, {String? trailing}) => Padding(
           padding: const EdgeInsets.fromLTRB(Sp.sm + 2, Sp.xl, Sp.sm + 2, Sp.sm),
           child: Row(children: [
-            Text(t, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+            Text(t, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.faint)),
             const Spacer(),
-            if (trailing != null) Text(trailing, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
+            if (trailing != null) Text(trailing, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
           ]),
         );
 
@@ -123,7 +128,10 @@ class HabitsView extends StatelessWidget {
           sub: habits.isEmpty ? 'Empieza con uno pequeño' : (todays.isEmpty ? 'Hoy todos descansan' : '$done de ${todays.length} hechos hoy'),
           onMenu: onMenu,
           maxWidth: narrow ? null : (side ? 1120 : 760),
-          actions: [Btn('Nuevo hábito', icon: Ic.plus, onTap: () => editHabit(context, null))],
+          actions: [
+            if (habits.isNotEmpty) Btn('Estadísticas', icon: Ic.chartPie, ghost: true, onTap: () => showHabitStats(context)),
+            Btn('Nuevo hábito', icon: Ic.plus, onTap: () => editHabit(context, null)),
+          ],
         ),
         Expanded(
           child: habits.isEmpty
@@ -168,8 +176,8 @@ class HabitsView extends StatelessWidget {
                                 builder: (hv) => Row(mainAxisSize: MainAxisSize.min, children: [
                                   Glyph(_templates[i].$2, size: 15, color: Color(_templates[i].$3)),
                                   const SizedBox(width: Sp.sm),
-                                  Text(_templates[i].$1, style: TextStyle(color: hv ? C.text : C.text2, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
-                                  if (_templates[i].$6) ...[const SizedBox(width: 6), const Text('dejar', style: TextStyle(color: C.faint, fontSize: 11))],
+                                  Text(_templates[i].$1, style: TextStyle(color: hv ? C.text : C.text2, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
+                                  if (_templates[i].$6) ...[const SizedBox(width: 6), const Text('dejar', style: TextStyle(color: C.faint, fontSize: Fs.xxs))],
                                 ]),
                               ),
                         ]),
@@ -181,7 +189,7 @@ class HabitsView extends StatelessWidget {
                               child: Row(children: [
                                 Glyph(h.emoji, color: h.colorValue, size: 16),
                                 const SizedBox(width: Sp.md),
-                                Expanded(child: Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: Fs.md, fontWeight: FontWeight.w500))),
+                                Expanded(child: Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: Fs.md, fontWeight: FontWeight.w400))),
                                 Btn('Recuperar', dense: true, onTap: () => s.saveHabit(h..archived = false)),
                               ]),
                             ),
@@ -246,7 +254,7 @@ class _HabitSide extends StatelessWidget {
               duration: const Duration(milliseconds: 700),
               curve: Mo.settle,
               builder: (_, v, _) => Stack(alignment: Alignment.center, children: [
-                SizedBox.expand(child: CircularProgressIndicator(value: v, strokeWidth: 7, strokeCap: StrokeCap.round, color: C.sand, backgroundColor: const Color(0x14FFFFFF))),
+                SizedBox.expand(child: CircularProgressIndicator(value: v, strokeWidth: 7, strokeCap: StrokeCap.round, color: C.sand, backgroundColor: C.active)),
                 Text('${(v * 100).round()} %', style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
               ]),
             )),
@@ -254,7 +262,7 @@ class _HabitSide extends StatelessWidget {
           const SizedBox(width: Sp.lg),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('$done de ${todays.length}', style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+              FlowText('$done de ${todays.length}', style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
               const SizedBox(height: 2),
               Text(todays.isEmpty ? 'Hoy todos descansan' : (done == todays.length ? '¡Día completo!' : 'Te quedan ${todays.length - done}'),
                   style: TextStyle(fontSize: Fs.sm, color: done == todays.length && todays.isNotEmpty ? C.green : C.faint)),
@@ -273,7 +281,7 @@ class _HabitSide extends StatelessWidget {
                     child: Row(children: [
                       Glyph(h.emoji, size: 15, color: h.colorValue),
                       const SizedBox(width: Sp.sm),
-                      Expanded(child: Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500))),
+                      Expanded(child: Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w400))),
                       const Icon(IcF.flame, size: 13, color: C.sand),
                       const SizedBox(width: 3),
                       Text('$n', style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
@@ -303,7 +311,7 @@ class _HabitSide extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(weekdayShort[d.weekday - 1].substring(0, 1), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: d == today ? C.text : C.dim)),
+                  Text(weekdayShort[d.weekday - 1].substring(0, 1), style: TextStyle(fontSize: Fs.micro, fontWeight: FontWeight.w600, color: d == today ? C.text : C.dim)),
                 ]),
               ),
           ]),
@@ -408,7 +416,7 @@ class _HabitRowState extends State<_HabitRow> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w400,
                           fontSize: Fs.md,
                           color: done && !h.quit ? C.muted : C.text,
                           decoration: done && !h.quit ? TextDecoration.lineThrough : null,
@@ -417,7 +425,14 @@ class _HabitRowState extends State<_HabitRow> {
                   ),
                 ]),
                 const SizedBox(height: 3),
-                Text(tail.isEmpty ? sub : '$sub · $tail', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: h.quit && !done && scheduled ? C.red : C.faint, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
+                if (g > 1 && !h.quit && scheduled && !h.restOn(today))
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: FlowText(tail.isEmpty ? sub : '$sub · $tail', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400)),
+                  )
+                else
+                  Text(tail.isEmpty ? sub : '$sub · $tail', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: h.quit && !done && scheduled ? C.red : C.faint, fontWeight: FontWeight.w400, fontFeatures: const [FontFeature.tabularFigures()])),
               ]),
             ),
             if (!widget.narrow) ...[const SizedBox(width: Sp.lg), _WeekStrip(habit: h)],
@@ -425,12 +440,11 @@ class _HabitRowState extends State<_HabitRow> {
             Tooltip(
               message: streak > 0 ? 'Racha: $streak días' : 'Sin racha',
               child: SizedBox(
-                width: 40,
+                width: 48,
                 child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                   Icon(streak > 0 ? IcF.flame : Ic.flame, size: 14, color: streak > 0 ? C.amber : C.ghost),
                   const SizedBox(width: 4),
-                  Text('$streak',
-                      style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: streak > 0 ? C.text2 : C.dim, fontFeatures: const [FontFeature.tabularFigures()])),
+                  NumberFlow(streak, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: streak > 0 ? C.text2 : C.dim)),
                 ]),
               ),
             ),
@@ -462,7 +476,7 @@ class _Consistency extends StatelessWidget {
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text))),
           const SizedBox(width: Sp.sm),
           Text(perfect == 1 ? '1 día completo' : '$perfect días completos',
-              style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+              style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
         ]),
         const SizedBox(height: Sp.md + 2),
         LayoutBuilder(builder: (context, c) {
@@ -474,7 +488,7 @@ class _Consistency extends StatelessWidget {
                   height: cell + 4,
                   width: 20,
                   child: r.isEven
-                      ? Align(alignment: Alignment.centerLeft, child: Text(weekdayShort[(ws - 1 + r) % 7], style: const TextStyle(fontSize: 11, color: C.dim, fontWeight: FontWeight.w500, height: 1)))
+                      ? Align(alignment: Alignment.centerLeft, child: Text(weekdayShort[(ws - 1 + r) % 7], style: const TextStyle(fontSize: Fs.xxs, color: C.dim, fontWeight: FontWeight.w400, height: 1)))
                       : null,
                 ),
             ]),
@@ -651,12 +665,12 @@ class _HabitButtonState extends State<_HabitButton> {
                 AnimatedSwitcher(
                   duration: Mo.fast,
                   child: widget.done
-                      ? Icon(Ic.mCheckRounded, key: const ValueKey('d'), size: 19, color: onAccent(c))
+                      ? CustomPaint(key: const ValueKey('d'), size: const Size(18, 18), painter: _BoldCheck(onAccent(c), 2.8))
                       : g > 1
                           ? Text('${widget.count}',
                               key: const ValueKey('n'),
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: widget.count > 0 ? C.text : C.faint, fontFeatures: const [FontFeature.tabularFigures()]))
-                          : Icon(Ic.mCheckRounded, key: const ValueKey('o'), size: 16, color: _h ? C.muted : Colors.transparent),
+                              style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w600, color: widget.count > 0 ? C.text : C.faint, fontFeatures: const [FontFeature.tabularFigures()]))
+                          : CustomPaint(key: const ValueKey('o'), size: const Size(15, 15), painter: _BoldCheck(_h ? C.muted : Colors.transparent, 2.4)),
                 ),
               ]),
             ),
@@ -701,7 +715,7 @@ class _Gallery extends StatelessWidget {
     return EmptyHero(
       icon: Ic.flame,
       title: 'Pequeño y cada día',
-      body: 'Uno para hacer o uno para dejar. Tiqo lleva la racha.',
+      body: 'Uno para hacer o uno para dejar. Tiqotiqo lleva la racha.',
       action: 'Nuevo hábito',
       onAction: () => editHabit(context, null),
       examplesLabel: 'Ideas para empezar',
@@ -752,9 +766,12 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     final color = h.colorValue;
     final doneToday = h.doneOn(today);
 
+    final phone = MediaQuery.sizeOf(context).width < 600;
     Widget card({required Widget child, EdgeInsets padding = const EdgeInsets.all(Sp.lg)}) => Container(
           padding: padding,
-          decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.lg), border: Border.all(color: C.line), boxShadow: kDepth),
+          decoration: phone
+              ? BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(M.radius))
+              : BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.lg), border: Border.all(color: C.line), boxShadow: kDepth),
           child: child,
         );
     Widget title(String t, {Widget? trailing}) => Padding(
@@ -776,7 +793,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
         ),
         Row(children: [
           for (var i = 0; i < 7; i++)
-            Expanded(child: Text(weekdayShort[(s.weekStart - 1 + i) % 7], textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: C.dim))),
+            Expanded(child: Text(weekdayShort[(s.weekStart - 1 + i) % 7], textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w400, color: C.dim))),
         ]),
         const SizedBox(height: Sp.sm),
         for (var w = 0; w * 7 < lead + daysIn; w++)
@@ -807,7 +824,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                           margin: const EdgeInsets.symmetric(vertical: 3),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: done ? color.withValues(alpha: .9) : (part ? (h.quit ? C.red.withValues(alpha: .22) : color.withValues(alpha: .25)) : (rest ? const Color(0x0DFFFFFF) : Colors.transparent)),
+                            color: done ? color.withValues(alpha: .9) : (part ? (h.quit ? C.red.withValues(alpha: .22) : color.withValues(alpha: .25)) : (rest ? C.hover : Colors.transparent)),
                             borderRadius: BorderRadius.circular(R.sm),
                             border: d == today ? Border.all(color: C.text2, width: 1.2) : null,
                           ),
@@ -833,7 +850,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
             MediaQuery.sizeOf(context).width < 600
                 ? (h.goalOn(today) > 1 || h.quit ? 'Toca un día para poner cantidad, nota o ánimo' : 'Toca para marcar o desmarcar · mantén para nota, ánimo o cantidad')
                 : (h.goalOn(today) > 1 || h.quit ? 'Clic en un día para poner cantidad, nota o ánimo' : 'Clic marca o desmarca · clic derecho para nota, ánimo o cantidad'),
-            style: const TextStyle(fontSize: 11, color: C.dim)),
+            style: const TextStyle(fontSize: Fs.xxs, color: C.dim)),
         if (h.targetDays > 0) ...[
           const SizedBox(height: Sp.md),
           Row(children: [
@@ -844,7 +861,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
               ),
             ),
             const SizedBox(width: Sp.md),
-            Text('$doneDays de ${h.targetDays} días', style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+            Text('$doneDays de ${h.targetDays} días', style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
           ]),
         ],
       ]),
@@ -871,10 +888,21 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
         title('Hoy'),
         if (h.quit)
           Btn(doneToday ? 'Apuntar una recaída' : 'Quitar la recaída (día limpio)', icon: doneToday ? Ic.plus : Ic.rotateCcw, onTap: () => s.habitTap(h, today))
+        else if (h.goalOn(today) > 1)
+          Row(children: [
+            Expanded(
+              child: Btn(doneToday ? 'Hecho hoy · ${h.countOn(today)}/${h.goalOn(today)}' : '+${habitStep(h.goalOn(today))}${h.unit.isEmpty ? '' : ' ${h.unit.length > 3 && h.unit.endsWith('s') && habitStep(h.goalOn(today)) == 1 ? h.unit.substring(0, h.unit.length - 1) : h.unit}'} · ${h.countOn(today)}/${h.goalOn(today)}',
+                  icon: doneToday ? IcF.circleCheck : Ic.plus, primary: !doneToday, onTap: () => s.habitTap(h, today, set: doneToday ? 0 : (h.countOn(today) + habitStep(h.goalOn(today))).clamp(0, h.goalOn(today)))),
+            ),
+            if (h.countOn(today) > 0 && !doneToday) ...[
+              const SizedBox(width: Sp.sm),
+              Btn('', icon: Ic.minus, onTap: () => s.habitTap(h, today, set: (h.countOn(today) - habitStep(h.goalOn(today))).clamp(0, h.goalOn(today)))),
+            ],
+          ])
         else
           Btn(doneToday ? 'Hecho hoy' : 'Marcar hecho', icon: doneToday ? IcF.circleCheck : Ic.circleCheck, primary: !doneToday, onTap: () => s.habitTap(h, today, set: doneToday ? 0 : h.goalOn(today))),
         const SizedBox(height: Sp.lg),
-        const Text('¿Cómo te ha ido?', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
+        const Text('¿Cómo te ha ido?', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400)),
         const SizedBox(height: Sp.xs),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           for (var m = 1; m <= 5; m++)
@@ -896,7 +924,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(toBeginningOfSentenceCase(DateFormat("EEEE d 'de' MMMM", 'es').format(DateTime.parse(k))), style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
+                        Text(toBeginningOfSentenceCase(DateFormat("EEEE d 'de' MMMM", 'es').format(DateTime.parse(k))), style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400)),
                         const SizedBox(height: 3),
                         Text(h.notes[k]!, style: const TextStyle(fontSize: Fs.md, color: C.text2, height: 1.45)),
                       ]),
@@ -916,7 +944,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Icon(Ic.target, size: 16, color: color),
               const SizedBox(width: Sp.md),
-              Expanded(child: Text(h.why, style: const TextStyle(color: C.text2, fontSize: Fs.md, height: 1.45, fontWeight: FontWeight.w500))),
+              Expanded(child: Text(h.why, style: const TextStyle(color: C.text2, fontSize: Fs.md, height: 1.45, fontWeight: FontWeight.w400))),
             ]),
           );
 
@@ -954,7 +982,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    FittedBox(fit: BoxFit.scaleDown, child: Text(labels[i], maxLines: 1, style: TextStyle(fontSize: 10, color: i == hi ? C.text : C.dim, fontWeight: FontWeight.w600))),
+                    FittedBox(fit: BoxFit.scaleDown, child: Text(labels[i], maxLines: 1, style: TextStyle(fontSize: Fs.micro, color: i == hi ? C.text : C.dim, fontWeight: FontWeight.w600))),
                   ]),
                 ),
               ),
@@ -1025,23 +1053,30 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
           if (!h.quit && h.goal > 1) '${h.goal} ${h.unit.isEmpty ? 'veces' : h.unit} al día',
           if (h.area.isNotEmpty) h.area,
         ].join(' · '),
-        leading: IconBtn(Ic.chevronLeft, tip: 'Hábitos', onTap: () => HabitNav.open.value = null),
+        leading: phone
+            ? MRound(Ic.chevronLeft, tip: 'Hábitos', onTap: () => HabitNav.open.value = null)
+            : IconBtn(Ic.chevronLeft, tip: 'Hábitos', onTap: () => HabitNav.open.value = null),
         actions: [
-          Glyph(h.emoji, color: color, size: 16, boxed: true),
-          const SizedBox(width: Sp.sm),
+          if (!phone) ...[Glyph(h.emoji, color: color, size: 16, boxed: true), const SizedBox(width: Sp.sm)],
           Btn('Editar', icon: Ic.pencil, dense: true, onTap: () => editHabit(context, h)),
           Builder(
-            builder: (bc) => IconBtn(Ic.ellipsis, tip: 'Más', onTap: () {
-              final box = bc.findRenderObject() as RenderBox;
-              habitMenu(bc, h, box.localToGlobal(Offset(0, box.size.height)));
-            }),
+            builder: (bc) {
+              void open() {
+                final box = bc.findRenderObject() as RenderBox;
+                habitMenu(bc, h, box.localToGlobal(Offset(0, box.size.height)));
+              }
+
+              return phone ? MRound(Ic.ellipsis, tip: 'Más', onTap: open) : IconBtn(Ic.ellipsis, tip: 'Más', onTap: open);
+            },
           ),
         ],
       ),
       Expanded(
         child: LayoutBuilder(builder: (context, box) {
           final wide = box.maxWidth >= 860;
-          return ListView(padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xs, Sp.xl, Sp.x3), children: [
+          return EdgeFade(
+            bottom: 0,
+            child: ListView(padding: phone ? EdgeInsets.fromLTRB(M.side, Sp.xs, M.side, MediaQuery.paddingOf(context).bottom + Sp.xl) : const EdgeInsets.fromLTRB(Sp.xl, Sp.xs, Sp.xl, Sp.x3), children: [
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 980),
@@ -1062,6 +1097,18 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                           ]),
                         ),
                       ])
+                    : phone
+                    ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        todayCard,
+                        const SizedBox(height: 10),
+                        HabitStatsBody(habit: h),
+                        const SizedBox(height: 10),
+                        calendar,
+                        if (why != null) ...[const SizedBox(height: 10), why],
+                        const SizedBox(height: 10),
+                        pauses,
+                        if (history != null) ...[const SizedBox(height: 10), history],
+                      ])
                     : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         if (why != null) ...[why, const SizedBox(height: Sp.lg)],
                         stats,
@@ -1077,7 +1124,8 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                       ]),
               ),
             ),
-          ]);
+          ]),
+          );
         }),
       ),
     ]);
@@ -1115,7 +1163,7 @@ Future<void> _editDay(BuildContext context, Habit h, DateTime d) async {
             Align(alignment: Alignment.centerLeft, child: Btn('Completo ($g)', dense: true, ghost: true, onTap: () => set(() => count = g))),
           ],
           const SizedBox(height: Sp.lg),
-          const Text('Ánimo', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
+          const Text('Ánimo', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400)),
           const SizedBox(height: Sp.xs),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             for (var m = 1; m <= 5; m++)
@@ -1159,7 +1207,7 @@ class _NoteFieldState extends State<_NoteField> {
     return Field(
       controller: _c,
       maxLines: null,
-      hint: 'Nota de hoy: cómo fue, cómo te sentiste',
+      hint: 'Añade una nota del día…',
       onChanged: (v) {
         final h = widget.habit;
         final k = dayKey(DateTime.now());
@@ -1189,7 +1237,7 @@ class _Stat extends StatelessWidget {
           Row(children: [
             Icon(icon, size: 14, color: color ?? C.faint),
             const SizedBox(width: 6),
-            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500))),
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400))),
           ]),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -1211,3 +1259,200 @@ class _Group extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
       );
 }
+
+class _BoldCheck extends CustomPainter {
+  _BoldCheck(this.color, this.stroke);
+  final Color color;
+  final double stroke;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final path = Path()
+      ..moveTo(w * .18, h * .52)
+      ..lineTo(w * .42, h * .74)
+      ..lineTo(w * .84, h * .28);
+    canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_BoldCheck o) => o.color != color || o.stroke != stroke;
+}
+
+Future<void> showHabitStats(BuildContext context) => showSqDialog<void>(
+      context,
+      width: 720,
+      builder: (ctx) {
+        final s = ctx.watch<AppState>();
+        final today = dateOnly(DateTime.now());
+        final habits = s.activeHabits;
+        const weeks = 16;
+        final start = addDays(today, -(weeks * 7 - 1) - (today.weekday - 1));
+        final days = [for (var d = start; !d.isAfter(today); d = addDays(d, 1)) d];
+        double dayShare(DateTime d) {
+          var sched = 0, done = 0;
+          for (final h in habits) {
+            if (!h.scheduledOn(d)) continue;
+            sched++;
+            if (h.doneOn(d)) done++;
+          }
+          return sched == 0 ? -1 : done / sched;
+        }
+
+        final shares = {for (final d in days) d: dayShare(d)};
+        int doneIn(int n) {
+          var c = 0;
+          for (var i = 0; i < n; i++) {
+            final d = addDays(today, -i);
+            for (final h in habits) {
+              if (h.doneOn(d)) c++;
+            }
+          }
+          return c;
+        }
+
+        final week = doneIn(7);
+        final month = doneIn(30);
+        final perfect = [for (var i = 0; i < 30; i++) shares[addDays(today, -i)] ?? dayShare(addDays(today, -i))].where((x) => x >= 1).length;
+        final rate30 = habits.isEmpty ? 0 : (habits.fold<double>(0, (a, h) => a + h.rate(today)) / habits.length * 100).round();
+        final ranked = [...habits]..sort((a, b) => b.rate(today).compareTo(a.rate(today)));
+        final topStreak = habits.isEmpty ? 0 : habits.map((h) => _Memo.streak(h, today)).reduce(max);
+        Widget tile(String label, String value, IconData icon, [Color? color]) => Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(Sp.md),
+                decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(icon, size: 16, color: color ?? C.faint),
+                  const SizedBox(height: Sp.sm),
+                  Text(value, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                  const SizedBox(height: 2),
+                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                ]),
+              ),
+            );
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .85),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(Sp.xl),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                const Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Estadísticas', style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+                    SizedBox(height: 2),
+                    Text('Todos tus hábitos juntos. Pulsa uno para ver el suyo.', style: TextStyle(fontSize: Fs.sm, color: C.faint)),
+                  ]),
+                ),
+                IconBtn(Ic.x, tip: 'Cerrar', onTap: () => Navigator.pop(ctx)),
+              ]),
+              const SizedBox(height: Sp.lg),
+              Row(children: [
+                tile('Esta semana', '$week', Ic.circleCheck, C.green),
+                const SizedBox(width: Sp.sm),
+                tile('En 30 días', '$month', Ic.calendar),
+                const SizedBox(width: Sp.sm),
+                tile('Cumplimiento', '$rate30 %', Ic.chartPie),
+                const SizedBox(width: Sp.sm),
+                tile('Días perfectos', '$perfect', Ic.trophy, C.amber),
+                const SizedBox(width: Sp.sm),
+                tile('Mejor racha', '$topStreak', IcF.flame, C.amber),
+              ]),
+              const SizedBox(height: Sp.xl),
+              const Text('Últimas 16 semanas', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+              const SizedBox(height: Sp.sm),
+              Container(
+                padding: const EdgeInsets.all(Sp.md),
+                decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
+                child: LayoutBuilder(builder: (context, c) {
+                  final cols = (days.length / 7).ceil();
+                  final cell = ((c.maxWidth - 28 - (cols - 1) * 3) / cols).clamp(6.0, 30.0);
+                  return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Column(children: [
+                      for (var r = 0; r < 7; r++)
+                        SizedBox(
+                          width: 28,
+                          height: cell + 3,
+                          child: Text(r % 2 == 0 ? weekdayShort[r] : '', style: const TextStyle(fontSize: 9, color: C.faint)),
+                        ),
+                    ]),
+                    for (var col = 0; col < cols; col++) ...[
+                      if (col > 0) const SizedBox(width: 3),
+                      Column(children: [
+                        for (var r = 0; r < 7; r++)
+                          Builder(builder: (_) {
+                            final i = col * 7 + r;
+                            if (i >= days.length) return SizedBox(width: cell, height: cell + 3);
+                            final v = shares[days[i]]!;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 3),
+                              child: Tooltip(
+                                message: '${DateFormat('EEE d MMM', 'es').format(days[i])} · ${v < 0 ? 'nada programado' : '${(v * 100).round()} %'}',
+                                child: Container(
+                                  width: cell,
+                                  height: cell,
+                                  decoration: BoxDecoration(
+                                    color: v <= 0 ? C.s6 : Color.lerp(C.green.withValues(alpha: .25), C.green, v),
+                                    borderRadius: BorderRadius.circular(3),
+                                    border: days[i] == today ? Border.all(color: C.text2) : null,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                      ]),
+                    ],
+                  ]);
+                }),
+              ),
+              const SizedBox(height: Sp.xl),
+              const Text('Por hábito · últimos 30 días', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+              const SizedBox(height: Sp.sm),
+              for (final h in ranked)
+                Hover(
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    HabitNav.open.value = h.id;
+                  },
+                  r: R.sm,
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: Sp.sm),
+                  builder: (hv) => Row(children: [
+                    Glyph(h.emoji, color: h.colorValue, size: 16, boxed: true),
+                    const SizedBox(width: Sp.md),
+                    SizedBox(
+                      width: 170,
+                      child: Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: hv ? C.text : C.text2)),
+                    ),
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(minHeight: 6, value: h.rate(today).clamp(0, 1), color: h.colorValue, backgroundColor: C.s6),
+                      ),
+                    ),
+                    const SizedBox(width: Sp.md),
+                    SizedBox(
+                      width: 44,
+                      child: Text('${(h.rate(today) * 100).round()} %', textAlign: TextAlign.right, style: const TextStyle(fontSize: Fs.sm, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
+                    ),
+                    const SizedBox(width: Sp.md),
+                    Icon(IcF.flame, size: 13, color: _Memo.streak(h, today) > 0 ? C.amber : C.faint),
+                    const SizedBox(width: 3),
+                    SizedBox(
+                      width: 26,
+                      child: Align(alignment: Alignment.centerLeft, child: NumberFlow(_Memo.streak(h, today), style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
+                    ),
+                  ]),
+                ),
+              if (habits.isEmpty)
+                const Padding(padding: EdgeInsets.symmetric(vertical: Sp.lg), child: Text('Crea un hábito y aquí verás cómo te va.', style: TextStyle(fontSize: Fs.sm, color: C.faint))),
+            ]),
+          ),
+        );
+      },
+    );
