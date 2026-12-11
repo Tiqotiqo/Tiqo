@@ -6,20 +6,18 @@
 #include <flutter/method_channel.h>
 
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "island_window.h"
 #include "win32_window.h"
 
-// A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
  public:
-  // Creates a new FlutterWindow hosting a Flutter view running |project|.
   explicit FlutterWindow(const flutter::DartProject& project);
   virtual ~FlutterWindow();
 
  protected:
-  // Win32Window:
   bool OnCreate() override;
   void OnDestroy() override;
   LRESULT MessageHandler(HWND window, UINT const message, WPARAM const wparam,
@@ -32,12 +30,18 @@ class FlutterWindow : public Win32Window {
   void HandleWindow(const flutter::MethodCall<flutter::EncodableValue>& call,
                     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
   bool InDragZone(HWND hwnd, LPARAM screen_point) const;
+
+  void AddTrayIcon();
+  void RemoveTrayIcon();
+  void ShowTrayMenu();
+  void Notify(const std::wstring& title, const std::wstring& body);
+  bool tray_added_ = false;
+  bool keep_in_tray_ = false;
+  bool quitting_ = false;
   static LRESULT CALLBACK ViewProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
   static FlutterWindow* view_owner_;
   static WNDPROC view_proc_;
 
-  // Zonas vacías de la barra de arriba (en píxeles del área de cliente) que mueven la ventana como la
-  // barra de título de Chrome: Windows las trata como HTCAPTION (arrastrar, doble clic, encajar).
   std::vector<RECT> drag_zones_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> window_channel_;
   HWND view_ = nullptr;
@@ -45,10 +49,8 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> island_channel_;
   std::unique_ptr<IslandWindow> island_;
 
-  // The project to run.
   flutter::DartProject project_;
 
-  // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
 };
 
