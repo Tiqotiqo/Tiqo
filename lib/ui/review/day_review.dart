@@ -55,7 +55,7 @@ class _DayReviewState extends State<_DayReview> {
       final total = overdue.length + _seen;
       body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Text('${_seen + 1} de $total', style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+          Text('${_seen + 1} de $total', style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
           const SizedBox(width: Sp.md),
           Expanded(
             child: ClipRRect(
@@ -75,7 +75,7 @@ class _DayReviewState extends State<_DayReview> {
           child: Column(key: ValueKey(t.id), crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
             const SizedBox(height: 2),
-            Text(fmtDue(t, now), style: const TextStyle(color: C.red, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+            Text(fmtDue(t, now), style: const TextStyle(color: C.red, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
           ]),
         ),
         const SizedBox(height: Sp.lg),
@@ -126,7 +126,7 @@ class _DayReviewState extends State<_DayReview> {
                   const SizedBox(width: Sp.sm + 2),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2)),
+                      Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text2)),
                       if (t.hasTime) Text(fmtDue(t, now), style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
                     ]),
                   ),
