@@ -1,4 +1,3 @@
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -20,6 +19,7 @@ import 'icons.dart';
 import '../ui/kit.dart';
 import '../ui/notes/notes_view.dart';
 import '../ui/glyph.dart';
+import '../ui/mascot.dart';
 
 const panelColor = kPanel;
 const panelItem = C.s6;
@@ -121,11 +121,13 @@ class Rail extends StatelessWidget {
       color: flat ? C.s3 : kBackdrop,
       child: LayoutBuilder(builder: (context, c) {
         final top = [
-          const DragZone(child: SizedBox(height: 17, width: double.infinity)),
+          const DragZone(child: SizedBox(height: 10, width: double.infinity)),
+          const SizedBox(height: 48, child: Center(child: MascotBadge(size: 46))),
+          const SizedBox(height: 4),
           _RailButton(icon: Ic.search, label: 'Buscar  Ctrl K', on: false, motion: IconMotion.tilt, onTap: () => showCommandPalette(context)),
           sep(),
         ];
-        final fixedH = 17.0 + 42 + Sp.md * 2 + 42.0 * (bottom.length - 2) + Sp.md;
+        final fixedH = 62.0 + 42 + Sp.md * 2 + 42.0 * (bottom.length - 2) + Sp.md;
         if (c.maxHeight < fixedH + 42 * 3) {
           return ScrollConfiguration(
             behavior: noBars.copyWith(scrollbars: false),
@@ -196,7 +198,7 @@ class _RailButtonState extends State<_RailButton> {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: on ? C.s6 : (_hover ? const Color(0x0DFFFFFF) : Colors.transparent),
+                    color: on ? C.s6 : (_hover ? C.hover : Colors.transparent),
                     borderRadius: BorderRadius.circular(R.md - 2),
                     border: Border.all(color: on ? C.line : (_hover ? C.lineSoft : Colors.transparent)),
                   ),
@@ -354,15 +356,23 @@ class _ListsPanelState extends State<ListsPanel> {
       );
     }
 
+    const hints = {
+      'lists': 'Carpetas para guardar tareas por tema (Trabajo, Casa…). Arrastra una tarea encima para moverla.',
+      'filters': 'Búsquedas guardadas: por ejemplo «prioridad alta de Trabajo que vence esta semana».',
+      'views': 'Filtros ya hechos: mañana, los próximos 7 días, todo, notas, papelera…',
+    };
     Widget sectionHead(String title, String key, {VoidCallback? onAdd}) => Padding(
           padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.lg + 2, Sp.xs + 2, Sp.xs),
           child: Row(children: [
             GestureDetector(
               onTap: () => _toggle(key),
-              child: MouseRegion(
+              child: Tooltip(
+                message: hints[key] ?? '',
+                waitDuration: const Duration(milliseconds: 500),
+                child: MouseRegion(
                 cursor: SystemMouseCursors.click,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(title, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                  Text(title, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.faint)),
                   const SizedBox(width: 3),
                   AnimatedRotation(
                     turns: _closed.contains(key) ? -.25 : 0,
@@ -370,6 +380,7 @@ class _ListsPanelState extends State<ListsPanel> {
                     child: const Icon(Ic.mExpandMoreRounded, size: 14, color: C.faint),
                   ),
                 ]),
+              ),
               ),
             ),
             const Spacer(),
@@ -489,7 +500,7 @@ class _ListsPanelState extends State<ListsPanel> {
             padding: const EdgeInsets.fromLTRB(14, 2, 8, 4),
             child: GestureDetector(
               onTap: () => filterDialog(context),
-              child: const Text('Crea vistas con tus condiciones', style: TextStyle(color: kFaint, fontSize: 12.5)),
+              child: const Text('Crea vistas con tus condiciones', style: TextStyle(color: kFaint, fontSize: Fs.xs)),
             ),
           ));
         }
@@ -518,7 +529,7 @@ class _ListsPanelState extends State<ListsPanel> {
       if (tags.isEmpty) {
         rows.add(const Padding(
           padding: EdgeInsets.fromLTRB(16, 14, 16, 0),
-          child: Text('Escribe #etiqueta al crear una tarea', style: TextStyle(color: kFaint, fontSize: 13)),
+          child: Text('Escribe #etiqueta al crear una tarea', style: TextStyle(color: kFaint, fontSize: Fs.sm)),
         ));
       }
       for (final tag in tags) {
@@ -533,7 +544,7 @@ class _ListsPanelState extends State<ListsPanel> {
     }
 
     return Container(
-      color: Colors.transparent, // el color lo pone el CardFrame del armazón (sólido o cristal)
+      color: Colors.transparent,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         DragArea(
           child: Padding(
@@ -544,13 +555,12 @@ class _ListsPanelState extends State<ListsPanel> {
                   height: 28,
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Text('Tiqo',
-                        style: TextStyle(fontFamily: 'Inter', fontSize: Fs.lg + 1, fontWeight: FontWeight.w700, color: C.text, height: 1.3, letterSpacing: -.4, leadingDistribution: TextLeadingDistribution.even)),
+                    child: Text('Tareas',
+                        style: TextStyle(fontSize: Fs.lg + 1, fontWeight: FontWeight.w700, color: C.text, height: 1.3, letterSpacing: -.4, leadingDistribution: TextLeadingDistribution.even)),
                   ),
                 ),
               ),
               IconBtn(Ic.plus, size: 28, iconSize: 15, tip: 'Nueva lista', onTap: () => newListDialog(context)),
-              IconBtn(Ic.panelLeftClose, size: 28, iconSize: 15, tip: 'Ocultar panel', onTap: nav.toggleSidebar),
             ]),
           ),
         ),
@@ -627,8 +637,8 @@ class _PanelSearchState extends State<_PanelSearch> {
             child: const Row(children: [
               Icon(Ic.search, size: 15, color: kMuted),
               SizedBox(width: 10),
-              Expanded(child: Text('Buscar', style: TextStyle(color: kMuted, fontSize: Fs.sm, fontWeight: FontWeight.w500))),
-              Text('Ctrl K', style: TextStyle(fontFamily: 'GeistMono', color: kFaint, fontSize: 11)),
+              Expanded(child: Text('Buscar', style: TextStyle(color: kMuted, fontSize: Fs.sm, fontWeight: FontWeight.w400))),
+              Text('Ctrl K', style: TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()])),
             ]),
           ),
         ),
@@ -673,8 +683,8 @@ class _PanelSwitch extends StatelessWidget {
                         duration: const Duration(milliseconds: 160),
                         style: TextStyle(
                           fontFamily: appFont,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
+                          fontSize: Fs.sm,
+                          fontWeight: FontWeight.w400,
                           color: k == value ? Colors.white : kMuted,
                         ),
                         child: Text(label),
@@ -794,7 +804,7 @@ class _PanelRowState extends State<_PanelRow> {
                         style: TextStyle(
                           fontSize: Fs.sm,
                           height: 1.2,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w400,
                           color: on || _h ? C.text : C.text2,
                         )),
                   ),
@@ -804,7 +814,7 @@ class _PanelRowState extends State<_PanelRow> {
                       width: 24,
                       child: Text('${widget.count}',
                           textAlign: TextAlign.end,
-                          style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: on ? C.text2 : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
+                          style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: on ? C.text2 : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
                     ),
                 ]),
               ),
@@ -869,7 +879,7 @@ class _StatusLine extends StatelessWidget {
     final started = f.running || f.elapsed > 0;
     final secs = f.stopwatch ? f.elapsed : f.remaining;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 6, 14, 16),
+      padding: const EdgeInsets.fromLTRB(Sp.md - 2 + _PanelRow.padL + _PanelRow.chevronW + _PanelRow.iconW / 2 - 2, 6, 14, 16),
       child: Row(children: [
         AnimatedContainer(
           duration: springMs,
@@ -878,10 +888,9 @@ class _StatusLine extends StatelessWidget {
           decoration: BoxDecoration(
             color: f.running ? C.green : Colors.white.withValues(alpha: .2),
             borderRadius: BorderRadius.circular(2),
-            
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: _PanelRow.iconW / 2 - 2 + 10),
         if (started)
           GestureDetector(
             onTap: () => nav.go(Dest.focus),
