@@ -2525,57 +2525,92 @@ class _SubjectPageState extends State<_SubjectPage> {
             ),
           ],
         ],
-      ]),
+      ),
     );
     final materials = _Box(
       padding: const EdgeInsets.fromLTRB(0, 14, 0, 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-          child: Row(children: [
-            const Expanded(child: Text('Materiales recientes', style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500))),
-            Builder(builder: (b) => Btn('Añadir', icon: Ic.plus, dense: true, ghost: true, onTap: () => _addMenu(_below(b)))),
-          ]),
-        ),
-        if (recent.isEmpty) const _Empty('Sube apuntes, PDFs o enlaces') else for (final i in recent.take(5)) _itemRow(i),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Materiales recientes',
+                    style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
+                  ),
+                ),
+                Builder(
+                  builder: (b) => Btn('Añadir', icon: Ic.plus, dense: true, ghost: true, onTap: () => _addMenu(_below(b))),
+                ),
+              ],
+            ),
+          ),
+          if (recent.isEmpty) const _Empty('Sube apuntes, PDFs o enlaces') else for (final i in recent.take(5)) _itemRow(i),
+        ],
+      ),
     );
     final tasksCard = _Box(
       padding: const EdgeInsets.fromLTRB(0, 14, 0, 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-          child: Row(children: [
-            Expanded(child: Text('Tareas · ${tasks.length}', style: const TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500))),
-            Btn('Ver todas', dense: true, ghost: true, onTap: () => setState(() => _tab = 'tasks')),
-          ]),
-        ),
-        if (tasks.isEmpty)
-          const _Empty('Sin tareas pendientes')
-        else
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Column(children: [for (final t in tasks.take(4)) TaskTile(key: ValueKey(t.id), task: t, dense: true)]),
+            padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Tareas · ${tasks.length}',
+                    style: const TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
+                  ),
+                ),
+                Btn('Ver todas', dense: true, ghost: true, onTap: () => setState(() => _tab = 'tasks')),
+              ],
+            ),
           ),
-      ]),
+          if (tasks.isEmpty)
+            const _Empty('Sin tareas pendientes')
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Column(
+                children: [for (final t in tasks.take(4)) TaskTile(key: ValueKey(t.id), task: t, dense: true)],
+              ),
+            ),
+        ],
+      ),
     );
-    return LayoutBuilder(builder: (context, c) {
-      final wide = c.maxWidth > 900;
-      Widget row(List<Widget> ws) => wide
-          ? IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (var i = 0; i < ws.length; i++) ...[if (i > 0) const SizedBox(width: 14), Expanded(child: ws[i])],
-              ]),
-            )
-          : Column(children: [
-              for (var i = 0; i < ws.length; i++) ...[if (i > 0) const SizedBox(height: 14), ws[i]],
-            ]);
-      return ListView(padding: const EdgeInsets.fromLTRB(22, 4, 22, 40), children: [
-        row([examCard, progress, reviewCard]),
-        const SizedBox(height: 14),
-        row([schedule, materials, tasksCard]),
-      ]);
-    });
+    return LayoutBuilder(
+      builder: (context, c) {
+        final wide = c.maxWidth > 900;
+        Widget row(List<Widget> ws) => wide
+            ? IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < ws.length; i++) ...[if (i > 0) const SizedBox(width: 14), Expanded(child: ws[i])],
+                  ],
+                ),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < ws.length; i++) ...[if (i > 0) const SizedBox(height: 12), ws[i]],
+                ],
+              );
+        return ListView(
+          padding: EdgeInsets.fromLTRB(_px, 4, _px, _pb),
+          children: [
+            row([examCard, progress, reviewCard]),
+            const SizedBox(height: 14),
+            row([schedule, materials, tasksCard]),
+          ],
+        );
+      },
+    );
   }
 
   Offset _below(BuildContext b) {
@@ -2591,7 +2626,11 @@ class _SubjectPageState extends State<_SubjectPage> {
     };
     final topic = i.topicId == null ? null : s.topics.where((t) => t.id == i.topicId).firstOrNull;
     final sub = [
-      switch (i.kind) { 'link' => Uri.tryParse(i.ref)?.host ?? i.ref, 'note' => 'Nota de la bóveda', _ => fmtSize(i.size) },
+      switch (i.kind) {
+        'link' => Uri.tryParse(i.ref)?.host ?? i.ref,
+        'note' => 'Nota de la bóveda',
+        _ => fmtSize(i.size),
+      },
       if (showTopic && topic != null) topic.name,
     ].join(' · ');
     return GestureDetector(
@@ -2600,59 +2639,121 @@ class _SubjectPageState extends State<_SubjectPage> {
         onTap: () => _openItem(i),
         r: 9,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        builder: (h) => Row(children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: sqBox(color: C.s4, r: R.sm, border: C.line),
-            child: Icon(icon, size: 15, color: color),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(i.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kText, fontWeight: FontWeight.w500, fontSize: 13)),
-              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kFaint, fontSize: Fs.xs)),
-            ]),
-          ),
-          Opacity(
-            opacity: h || touchUI(context) ? 1 : 0,
-            child: Builder(
-                builder: (b) => IconBtn(Ic.ellipsis, size: touchUI(b) ? 40 : 26, iconSize: 14, tip: 'Opciones', onTap: () => _itemMenu(i, _below(b)))),
-          ),
-        ]),
+        builder: (h) => Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: sqBox(color: C.s4, r: R.sm, border: C.line),
+              child: Icon(icon, size: 15, color: color),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    i.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: kText, fontWeight: FontWeight.w400, fontSize: Fs.sm),
+                  ),
+                  Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: kFaint, fontSize: Fs.xs),
+                  ),
+                ],
+              ),
+            ),
+            Opacity(
+              opacity: h || touchUI(context) ? 1 : 0,
+              child: Builder(
+                builder: (b) => IconBtn(Ic.ellipsis, size: touchUI(b) ? 40 : 26, iconSize: 14, tip: 'Opciones', onTap: () => _itemMenu(i, _below(b))),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _topics(Color c) => ListView(padding: const EdgeInsets.fromLTRB(22, 0, 22, 40), children: [
-        Row(children: [
-          Expanded(child: Field(controller: _topic, dense: true, hint: 'Añadir temas (pega varios, uno por línea)', icon: Ic.plus, onSubmit: _addTopic)),
-          const SizedBox(width: 14),
-          for (var i = 0; i < 4; i++) ...[
-            Container(width: 8, height: 8, decoration: BoxDecoration(color: i == 0 ? const Color(0x40FFFFFF) : topicColors[i], shape: BoxShape.circle)),
-            const SizedBox(width: 5),
-            Text(topicStates[i], style: const TextStyle(fontSize: 12, color: kMuted)),
-            const SizedBox(width: 12),
+  Widget _topics(Color c) => ListView(
+    padding: EdgeInsets.fromLTRB(_px, 0, _px, _pb),
+    children: [
+      if (touchUI(context)) ...[
+        Field(controller: _topic, focus: _topicFocus, hint: 'Añadir tema', icon: Ic.plus, onSubmit: _addTopic),
+        const SizedBox(height: 4),
+        if (s.topics.isNotEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
+            child: Text('Toca el anillo para avanzar: cada tramo es un paso (visto, repasado) y lleno es dominado.', style: TextStyle(fontSize: Fs.xs, color: kFaint)),
+          ),
+      ] else
+        Row(
+          children: [
+            Expanded(
+              child: Field(controller: _topic, focus: _topicFocus, dense: true, hint: 'Añadir temas (pega varios, uno por línea)', icon: Ic.plus, onSubmit: _addTopic),
+            ),
+            const SizedBox(width: 14),
+            for (var i = 0; i < 4; i++) ...[
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: i == 0 ? const Color(0x40FFFFFF) : topicColors[i], shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 5),
+              Text(topicStates[i], style: const TextStyle(fontSize: Fs.xs, color: kMuted)),
+              const SizedBox(width: 12),
+            ],
           ],
-        ]),
-        const SizedBox(height: 12),
-        if (s.topics.isEmpty)
-          const _Box(child: _Empty('Sin temas todavía: añádelos arriba'))
-        else
-          _Box(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: ReorderableListView(
-              shrinkWrap: true,
-              buildDefaultDragHandles: false,
-              physics: const NeverScrollableScrollPhysics(),
-              onReorder: (a, b) {
-                if (b > a) b--;
-                s.topics.insert(b, s.topics.removeAt(a));
-                _save();
+        ),
+      const SizedBox(height: 12),
+      if (s.topics.isEmpty)
+        _Blank(icon: Ic.listChecks, title: 'Sin temas todavía', text: 'Añade los temas del curso y marca cómo los llevas: visto, repasado o dominado.', action: 'Añadir tema', onAction: () => _topicFocus.requestFocus())
+      else
+        _Box(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: ReorderableListView(
+            shrinkWrap: true,
+            buildDefaultDragHandles: false,
+            physics: const NeverScrollableScrollPhysics(),
+            onReorderStart: (_) => HapticFeedback.selectionClick(),
+            proxyDecorator: (child, i, a) => AnimatedBuilder(
+              animation: a,
+              child: child,
+              builder: (_, child) {
+                final v = Curves.easeOutCubic.transform(a.value);
+                return Transform.scale(
+                  scale: 1 + .03 * v,
+                  child: Material(
+                    color: Color.lerp(M.card, M.card2, v),
+                    borderRadius: BorderRadius.circular(14),
+                    elevation: 0,
+                    shadowColor: Colors.transparent,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .45 * v), blurRadius: 24, offset: const Offset(0, 10), spreadRadius: -6)],
+                      ),
+                      child: child,
+                    ),
+                  ),
+                );
               },
-              children: [
-                for (var i = 0; i < s.topics.length; i++)
-                  Column(key: ValueKey(s.topics[i].id), mainAxisSize: MainAxisSize.min, children: [
+            ),
+            onReorder: (a, b) {
+              if (b > a) b--;
+              s.topics.insert(b, s.topics.removeAt(a));
+              _save();
+            },
+            children: [
+              for (var i = 0; i < s.topics.length; i++)
+                Column(
+                  key: ValueKey(s.topics[i].id),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     _TopicRow(
                       t: s.topics[i],
                       index: i,
@@ -2671,45 +2772,74 @@ class _SubjectPageState extends State<_SubjectPage> {
                       },
                     ),
                     if (_openTopics.contains(s.topics[i].id)) _topicBody(s.topics[i]),
-                  ]),
-              ],
-            ),
+                  ],
+                ),
+            ],
           ),
-      ]);
+        ),
+    ],
+  );
 
   Widget _topicBody(Topic t) {
     final items = s.items.where((x) => x.topicId == t.id).toList();
     return Padding(
       padding: const EdgeInsets.fromLTRB(52, 2, 14, 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        TextFormField(
-          initialValue: t.note,
-          maxLines: null,
-          onChanged: (v) {
-            t.note = v;
-            _save();
-          },
-          style: const TextStyle(fontSize: 13, color: kText2, height: 1.4),
-          decoration: const InputDecoration(
-            hintText: 'Apunte del tema: qué entra, dudas, páginas del libro…',
-            hintStyle: TextStyle(color: kFaint, fontSize: 13),
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            filled: false,
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextFormField(
+            initialValue: t.note,
+            maxLines: null,
+            onChanged: (v) {
+              t.note = v;
+              _save();
+            },
+            style: const TextStyle(fontSize: Fs.sm, color: kText2, height: 1.4),
+            decoration: const InputDecoration(
+              hintText: 'Apunte del tema: qué entra, dudas, páginas del libro…',
+              hintStyle: TextStyle(color: kFaint, fontSize: Fs.sm),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(vertical: 6),
+            ),
           ),
-        ),
-        for (final i in items) _itemRow(i),
-        const SizedBox(height: 6),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          Btn('Archivo', icon: Ic.upload, dense: true, onTap: () => _addFile(topicId: t.id)),
-          Btn('Enlace', icon: Ic.link, dense: true, onTap: () => _addLink(topicId: t.id)),
-          Btn('Nota', icon: Ic.squarePen, dense: true, onTap: () => _newNote(topicId: t.id)),
-          Btn('Explícamelo', icon: Ic.sparkle, dense: true, onTap: () => _ai('Explícame el tema «${t.name}» de forma clara, con un ejemplo y un resumen final de 5 puntos.${t.note.isEmpty ? '' : ' Mis notas del tema: ${t.note}'}')),
-        ]),
-      ]),
+          for (final i in items) _itemRow(i),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              Btn(
+                'Archivo',
+                icon: Ic.upload,
+                dense: true,
+                onTap: () => _addFile(topicId: t.id),
+              ),
+              Btn(
+                'Enlace',
+                icon: Ic.link,
+                dense: true,
+                onTap: () => _addLink(topicId: t.id),
+              ),
+              Btn(
+                'Nota',
+                icon: Ic.squarePen,
+                dense: true,
+                onTap: () => _newNote(topicId: t.id),
+              ),
+              Btn(
+                'Explícamelo',
+                icon: Ic.sparkle,
+                dense: true,
+                onTap: () => _ai('Explícame el tema «${t.name}» de forma clara, con un ejemplo y un resumen final de 5 puntos.${t.note.isEmpty ? '' : ' Mis notas del tema: ${t.note}'}'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -2722,42 +2852,106 @@ class _SubjectPageState extends State<_SubjectPage> {
     for (final i in list) {
       (groups[i.topicId] ?? groups[null]!).add(i);
     }
-    return ListView(padding: const EdgeInsets.fromLTRB(22, 0, 22, 40), children: [
-      Row(children: [
-        Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              for (final (k, l) in [('all', 'Todo'), ('file', 'Archivos'), ('link', 'Enlaces'), ('note', 'Notas')])
-                _PillTab(l, on: _itemFilter == k, count: k == 'all' ? s.items.length : s.items.where((i) => i.kind == k).length, onTap: () => setState(() => _itemFilter = k)),
-            ]),
+    Future<void> noteMenu(BuildContext b) async {
+      final r = await menuAt(b, _below(b), const [MenuOpt('new', 'Nueva nota de apuntes', icon: Ic.squarePen), MenuOpt('link', 'Enlazar nota de la bóveda', icon: Ic.notebook)]);
+      if (r == 'new') _newNote();
+      if (r == 'link') await _linkNote();
+    }
+
+    final pills = [
+      for (final (k, l) in [('all', 'Todo'), ('file', 'Archivos'), ('link', 'Enlaces'), ('note', 'Notas')])
+        _PillTab(l, on: _itemFilter == k, count: k == 'all' ? s.items.length : s.items.where((i) => i.kind == k).length, onTap: () => setState(() => _itemFilter = k)),
+    ];
+    if (touchUI(context)) {
+      Widget tile(IconData ic, String label, void Function(BuildContext) onTap) => Expanded(
+        child: Builder(
+          builder: (b) => MPress(
+            onTap: () => onTap(b),
+            radius: M.radius,
+            haptic: true,
+            child: Container(
+              height: 72,
+              decoration: const BoxDecoration(color: M.card, borderRadius: BorderRadius.all(Radius.circular(M.radius))),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(ic, size: 21, color: Color(s.color)),
+                const SizedBox(height: 7),
+                Text(label, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: kText2)),
+              ]),
+            ),
           ),
         ),
-        const SizedBox(width: 8),
-        Btn('Archivos', icon: Ic.upload, dense: true, onTap: () => _addFile()),
-        const SizedBox(width: 6),
-        Btn('Enlace', icon: Ic.link, dense: true, onTap: () => _addLink()),
-        const SizedBox(width: 6),
-        Builder(builder: (b) => Btn('Nota', icon: Ic.notebook, dense: true, onTap: () async {
-              final r = await menuAt(b, _below(b), const [
-                MenuOpt('new', 'Nueva nota de apuntes', icon: Ic.squarePen),
-                MenuOpt('link', 'Enlazar nota de la bóveda', icon: Ic.notebook),
-              ]);
-              if (r == 'new') _newNote();
-              if (r == 'link') await _linkNote();
-            })),
-      ]),
-      const SizedBox(height: 14),
-      if (s.items.isEmpty)
-        const _Box(child: _Empty('Aquí van tus apuntes, PDFs, diapositivas y enlaces del curso'))
-      else
-        for (final e in groups.entries)
-          if (e.value.isNotEmpty) ...[
-            _Label(e.key == null ? 'General' : s.topics.firstWhere((t) => t.id == e.key).name),
-            _Box(padding: const EdgeInsets.all(6), child: Column(children: [for (final i in e.value) _itemRow(i)])),
-            const SizedBox(height: 16),
+      );
+      return ListView(
+        padding: EdgeInsets.fromLTRB(_px, 4, _px, _pb),
+        children: [
+          Row(children: [
+            tile(Ic.upload, 'Archivo', (_) => _addFile()),
+            const SizedBox(width: 8),
+            tile(Ic.link, 'Enlace', (_) => _addLink()),
+            const SizedBox(width: 8),
+            tile(Ic.notebook, 'Nota', noteMenu),
+          ]),
+          const SizedBox(height: 14),
+          if (s.items.isEmpty)
+            const _Blank(icon: Ic.paperclip, title: 'Aún no hay materiales', text: 'Sube apuntes, PDFs, diapositivas o enlaces del curso y tenlos siempre a mano.')
+          else ...[
+            SizedBox(height: 40, child: ListView(scrollDirection: Axis.horizontal, children: pills)),
+            const SizedBox(height: 12),
+            for (final e in groups.entries)
+              if (e.value.isNotEmpty) ...[
+                _Label(e.key == null ? 'General' : s.topics.firstWhere((t) => t.id == e.key).name),
+                _Box(padding: const EdgeInsets.all(6), child: Column(children: [for (final i in e.value) _itemRow(i)])),
+                const SizedBox(height: 16),
+              ],
           ],
-    ]);
+        ],
+      );
+    }
+    return ListView(
+      padding: EdgeInsets.fromLTRB(_px, 0, _px, _pb),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: pills),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Btn('Archivos', icon: Ic.upload, dense: true, onTap: () => _addFile()),
+            const SizedBox(width: 6),
+            Btn('Enlace', icon: Ic.link, dense: true, onTap: () => _addLink()),
+            const SizedBox(width: 6),
+            Builder(
+              builder: (b) => Btn(
+                'Nota',
+                icon: Ic.notebook,
+                dense: true,
+                onTap: () async {
+                  final r = await menuAt(b, _below(b), const [MenuOpt('new', 'Nueva nota de apuntes', icon: Ic.squarePen), MenuOpt('link', 'Enlazar nota de la bóveda', icon: Ic.notebook)]);
+                  if (r == 'new') _newNote();
+                  if (r == 'link') await _linkNote();
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (s.items.isEmpty)
+          const _Blank(icon: Ic.paperclip, title: 'Aún no hay materiales', text: 'Sube apuntes, PDFs, diapositivas o enlaces del curso y tenlos siempre a mano.')
+        else
+          for (final e in groups.entries)
+            if (e.value.isNotEmpty) ...[
+              _Label(e.key == null ? 'General' : s.topics.firstWhere((t) => t.id == e.key).name),
+              _Box(
+                padding: const EdgeInsets.all(6),
+                child: Column(children: [for (final i in e.value) _itemRow(i)]),
+              ),
+              const SizedBox(height: 16),
+            ],
+      ],
+    );
   }
 
   Future<void> _newExam() async {
@@ -2768,42 +2962,67 @@ class _SubjectPageState extends State<_SubjectPage> {
     final ok = await showSqDialog<bool>(
       context,
       width: 460,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, set) => Padding(
-            padding: const EdgeInsets.all(22),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Nueva prueba', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText)),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Nueva prueba',
+                style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText),
+              ),
               const SizedBox(height: 14),
               Field(controller: title, hint: 'Título', autofocus: true),
               const SizedBox(height: 12),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final k in Exam.kinds) Chip2(k, on: kind == k, color: kText, onTap: () => set(() => kind = k)),
-              ]),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [for (final k in Exam.kinds) Chip2(k, on: kind == k, color: kText, onTap: () => set(() => kind = k))],
+              ),
               const SizedBox(height: 12),
-              Row(children: [
-                Btn(DateFormat("EEE d 'de' MMM y", 'es').format(date), icon: Ic.calendar, onTap: () async {
-                  final d = await pickDateSq(context: ctx, firstDate: addDays(DateTime.now(), -365), lastDate: addDays(DateTime.now(), 730), initialDate: date);
-                  if (d != null) set(() => date = d);
-                }),
-                const SizedBox(width: 10),
-                SizedBox(width: 130, child: Field(controller: weight, hint: 'Peso %', mono: true, dense: true)),
-              ]),
+              Row(
+                children: [
+                  Btn(
+                    DateFormat("EEE d 'de' MMM y", 'es').format(date),
+                    icon: Ic.calendar,
+                    onTap: () async {
+                      final d = await pickDateSq(context: ctx, firstDate: addDays(DateTime.now(), -365), lastDate: addDays(DateTime.now(), 730), initialDate: date);
+                      if (d != null) set(() => date = d);
+                    },
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 130,
+                    child: Field(controller: weight, hint: 'Peso %', mono: true, dense: true),
+                  ),
+                ],
+              ),
               const SizedBox(height: 20),
-              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                Btn('Cancelar', ghost: true, onTap: () => Navigator.pop(ctx, false)),
-                const SizedBox(width: 8),
-                Btn('Añadir', primary: true, onTap: () => Navigator.pop(ctx, true)),
-              ]),
-            ]),
-          )),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Btn('Cancelar', ghost: true, onTap: () => Navigator.pop(ctx, false)),
+                  const SizedBox(width: 8),
+                  Btn('Añadir', primary: true, onTap: () => Navigator.pop(ctx, true)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
     if (ok != true) return;
-    s.exams.add(Exam(
-      id: Vault.instance.newId(),
-      title: title.text.trim().isEmpty ? kind : title.text.trim(),
-      date: date,
-      kind: kind,
-      weight: double.tryParse(weight.text.replaceAll(',', '.').replaceAll('%', '')),
-    ));
+    s.exams.add(
+      Exam(
+        id: Vault.instance.newId(),
+        title: title.text.trim().isEmpty ? kind : title.text.trim(),
+        date: date,
+        kind: kind,
+        weight: double.tryParse(weight.text.replaceAll(',', '.').replaceAll('%', '')),
+      ),
+    );
     _save();
   }
 
@@ -2817,6 +3036,7 @@ class _SubjectPageState extends State<_SubjectPage> {
     final got = done.fold<double>(0, (a, e) => a + e.grade! * e.weight!);
     final need = (s.goal! * total - got) / wl;
     if (need <= 0) return 'Ya tienes el objetivo asegurado';
+    if (need > 10) return 'Con lo que queda ya no llegas al ${s.goal!.toStringAsFixed(1)}: harían falta ${need.toStringAsFixed(1)} sobre 10';
     return 'Necesitas un ${need.toStringAsFixed(1)} de media en lo que queda para el ${s.goal!.toStringAsFixed(1)}';
   }
 
@@ -2824,17 +3044,179 @@ class _SubjectPageState extends State<_SubjectPage> {
     final list = [...s.exams]..sort((a, b) => a.date.compareTo(b.date));
     final need = _needed();
     final totalW = s.exams.fold<double>(0, (a, e) => a + (e.weight ?? 0));
-    return ListView(padding: const EdgeInsets.fromLTRB(22, 0, 22, 40), children: [
-      Row(children: [
-        Expanded(
-          child: Text(
-            [
-              if (s.average != null) 'Media ${s.average!.toStringAsFixed(2)}',
-              if (s.goal != null) 'objetivo ${s.goal!.toStringAsFixed(1)}',
-              if (totalW > 0) 'pesos ${totalW.round()} %',
-              ?need,
-            ].join(' · '),
-            style: const TextStyle(color: kMuted, fontSize: 13),
+    return ListView(
+      padding: EdgeInsets.fromLTRB(_px, 0, _px, _pb),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                [
+                  if (s.average != null) 'Media ${s.average!.toStringAsFixed(2)}',
+                  if (s.goal != null) 'objetivo ${s.goal!.toStringAsFixed(1)}',
+                  if (totalW > 0) 'pesos ${totalW.round()} %',
+                  ?need,
+                ].join(' · '),
+                style: const TextStyle(color: kMuted, fontSize: Fs.sm),
+              ),
+            ),
+            if (list.isNotEmpty) Btn('Nueva prueba', icon: Ic.calendarPlus, dense: true, onTap: _newExam),
+          ],
+        ),
+        if (list.isNotEmpty) const SizedBox(height: 14),
+        if (list.isEmpty) _Blank(icon: Ic.calendarDays, title: 'Sin pruebas apuntadas', text: 'Apunta exámenes, prácticas y trabajos con su peso y verás tu media y lo que necesitas sacar.', action: 'Nueva prueba', onAction: _newExam),
+        for (final e in list)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _Box(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 46,
+                        child: Column(
+                          children: [
+                            Text(
+                              DateFormat('d', 'es').format(e.date),
+                              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: kText, height: 1.1),
+                            ),
+                            Text(
+                              DateFormat('MMM', 'es').format(e.date),
+                              style: const TextStyle(fontWeight: FontWeight.w400, fontSize: Fs.xs, color: kFaint),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            TextFormField(
+                              initialValue: e.title,
+                              onChanged: (t) {
+                                e.title = t;
+                                _save();
+                              },
+                              style: const TextStyle(fontWeight: FontWeight.w400, fontSize: Fs.lg, color: kText),
+                              decoration: const InputDecoration(border: InputBorder.none, filled: false, isDense: true, contentPadding: EdgeInsets.zero),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${DateFormat("EEEE d 'de' MMMM", 'es').format(e.date)} · ${_inDays(_daysTo(e.date))}',
+                              style: const TextStyle(color: kMuted, fontSize: Fs.sm),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Builder(
+                        builder: (b) => Btn(
+                          e.kind,
+                          dense: true,
+                          ghost: true,
+                          onTap: () async {
+                            final k = await menuAt(b, _below(b), [for (final k in Exam.kinds) MenuOpt(k, k, selected: k == e.kind)]);
+                            if (k != null) {
+                              e.kind = k;
+                              _save();
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      _NumBox(
+                        value: e.weight,
+                        hint: 'peso %',
+                        onChanged: (v) {
+                          e.weight = v;
+                          _save();
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                      _NumBox(
+                        value: e.grade,
+                        hint: 'nota',
+                        strong: true,
+                        onChanged: (v) {
+                          e.grade = v;
+                          _save();
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                      Builder(
+                        builder: (b) => IconBtn(
+                          Ic.ellipsis,
+                          size: 30,
+                          iconSize: 15,
+                          onTap: () async {
+                            final r = await menuAt(b, _below(b), const [
+                              MenuOpt('date', 'Cambiar fecha', icon: Ic.calendar),
+                              MenuOpt('plan', 'Plan de estudio hasta el día', icon: Ic.calendarPlus),
+                              MenuOpt('test', 'Test de práctica con IA', icon: Ic.sparkle),
+                              MenuOpt('delete', 'Borrar', icon: Ic.trash2, danger: true, divider: true),
+                            ]);
+                            if (!mounted) return;
+                            switch (r) {
+                              case 'date':
+                                final d = await pickDateSq(context: context, firstDate: addDays(DateTime.now(), -730), lastDate: addDays(DateTime.now(), 730), initialDate: e.date);
+                                if (d != null) {
+                                  e.date = d;
+                                  _save();
+                                }
+                              case 'plan':
+                                _plan(e);
+                              case 'test':
+                                _ai('Hazme un test de 10 preguntas (con soluciones al final) para «${e.title}» (${e.kind}).');
+                              case 'delete':
+                                if (await confirmSq(context, '¿Borrar «${e.title}»?', 'Se borra la prueba y su nota.')) {
+                                  s.exams.remove(e);
+                                  _save();
+                                }
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (s.topics.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        const Text('Entra', style: TextStyle(fontSize: Fs.xs, color: kFaint)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Ticks(value: _ready(s, e), n: 20, height: 6, color: c),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          '${(_ready(s, e) * 100).round()} % listo',
+                          style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: kMuted),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final t in s.topics)
+                          Chip2(
+                            t.name,
+                            color: t.status == 0 ? kMuted : topicColors[t.status],
+                            on: e.topicIds.contains(t.id),
+                            onTap: () {
+                              e.topicIds.contains(t.id) ? e.topicIds.remove(t.id) : e.topicIds.add(t.id);
+                              _save();
+                            },
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
         Btn('Nueva prueba', icon: Ic.calendarPlus, dense: true, onTap: _newExam),
