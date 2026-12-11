@@ -11,6 +11,7 @@ import 'shell.dart' show DragArea;
 import 'sidebar.dart' show destIcons, smartIcons;
 import 'theme.dart';
 import '../ui/kit.dart';
+import '../ui/mascot.dart';
 import 'native/drag_zone.dart';
 
 const kTopH = 42.0;
@@ -35,11 +36,14 @@ class TopBar2 extends StatelessWidget {
       return destIcons[t.dest] ?? (Ic.file, '');
     }
 
-    return SizedBox(
+    final chrome = context.select<AppState, bool>((s) => s.setting('frame', 'cards') == 'flat' && s.setting('layout', 'studio') == 'studio') && !context.watch<Wallpaper>().active;
+    final fill = Tq.of(context).bg;
+    return DragArea(child: SizedBox(
       height: kTopH,
       child: Row(
         children: [
           const SizedBox(width: 4),
+          if (!context.select<AppState, bool>((s) => s.setting('layout', 'studio') == 'studio')) ...[const SizedBox(width: 6), const MascotBadge(size: 34), const SizedBox(width: 2)],
           if (nav.hasSidebar) _Bare(Ic.panelLeft, 'Panel lateral', nav.toggleSidebar),
           _Bare(Ic.chevronLeft, 'Atrás', nav.canBack ? nav.back : null),
           _Bare(
@@ -69,6 +73,8 @@ class TopBar2 extends StatelessWidget {
                               label: info(nav.tabs[i]).$2,
                               on: i == nav.tab,
                               canClose: nav.tabs.length > 1,
+                              chrome: chrome,
+                              fill: fill,
                               onTap: () => nav.switchTab(i),
                               onClose: () => nav.closeTab(i),
                             ),
@@ -113,7 +119,7 @@ class TopBar2 extends StatelessWidget {
             on: nav.right != null || nav.openTask != null,
           ),
           const SizedBox(width: 4),
-          if (isWindowsDesktop) ...[
+          if (hasNativeWindow) ...[
             _Win(Ic.minus, NativeWindow.minimize),
             _Win(Ic.square, NativeWindow.toggleMaximize, small: true),
             _Win(Ic.x, NativeWindow.close, danger: true),
@@ -121,7 +127,7 @@ class TopBar2 extends StatelessWidget {
             const SizedBox(width: 8),
         ],
       ),
-    );
+    ));
   }
 }
 
@@ -185,7 +191,11 @@ class _Tab extends StatefulWidget {
     required this.canClose,
     required this.onTap,
     required this.onClose,
+    this.chrome = false,
+    this.fill = Colors.transparent,
   });
+  final bool chrome;
+  final Color fill;
   final double width;
   final IconData icon;
   final String label;
@@ -209,20 +219,28 @@ class _TabState extends State<_Tab> {
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         onTertiaryTapUp: widget.canClose ? (_) => widget.onClose() : null,
-        child: AnimatedContainer(
+        child: SizedBox(
+          height: widget.chrome ? kTopH : null,
+          child: Align(
+          alignment: widget.chrome ? Alignment.bottomCenter : Alignment.center,
+          child: CustomPaint(
+          painter: widget.chrome && on ? _TabFeet(widget.fill) : null,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: widget.chrome ? 8 : 0),
+            child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           width: widget.width,
-          height: 32,
-          margin: const EdgeInsets.only(right: 2),
+          height: widget.chrome ? 36 : 28,
+          margin: widget.chrome ? const EdgeInsets.only(right: 0) : const EdgeInsets.only(right: 2),
           padding: const EdgeInsets.only(left: 12, right: 4),
           decoration: BoxDecoration(
             color: on
-                ? const Color(0xFF222222)
+                ? (widget.chrome ? widget.fill : const Color(0xFF222222))
                 : (_h
                       ? Colors.white.withValues(alpha: .05)
                       : Colors.transparent),
-            borderRadius: BorderRadius.circular(9),
-            border: on
+            borderRadius: widget.chrome ? const BorderRadius.vertical(top: Radius.circular(10)) : BorderRadius.circular(9),
+            border: on && !widget.chrome
                 ? Border.all(color: Colors.white.withValues(alpha: .07))
                 : null,
           ),
@@ -241,8 +259,8 @@ class _TabState extends State<_Tab> {
                   overflow: TextOverflow.fade,
                   softWrap: false,
                   style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: on ? FontWeight.w500 : FontWeight.w500,
+                    fontSize: Fs.sm,
+                    fontWeight: on ? FontWeight.w400 : FontWeight.w400,
                     color: on ? Colors.white : Colors.white60,
                   ),
                 ),
@@ -256,9 +274,40 @@ class _TabState extends State<_Tab> {
             ],
           ),
         ),
+          ),
+        ),
+          ),
+        ),
       ),
     );
   }
+}
+
+class _TabFeet extends CustomPainter {
+  _TabFeet(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const r = 8.0;
+    final p = Paint()..color = color;
+    final b = size.height;
+    final left = Path()
+      ..moveTo(0, b)
+      ..arcToPoint(Offset(r, b - r), radius: const Radius.circular(r), clockwise: false)
+      ..lineTo(r, b)
+      ..close();
+    final right = Path()
+      ..moveTo(size.width, b)
+      ..arcToPoint(Offset(size.width - r, b - r), radius: const Radius.circular(r))
+      ..lineTo(size.width - r, b)
+      ..close();
+    canvas.drawPath(left, p);
+    canvas.drawPath(right, p);
+  }
+
+  @override
+  bool shouldRepaint(_TabFeet o) => o.color != color;
 }
 
 class _Win extends StatefulWidget {
