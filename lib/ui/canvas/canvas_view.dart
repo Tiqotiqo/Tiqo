@@ -3,10 +3,12 @@ import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:markdraw/markdraw.dart' as md;
 import 'package:provider/provider.dart';
 
+import '../../app/back_layer.dart';
 import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
@@ -59,11 +61,7 @@ class _CanvasViewState extends State<CanvasView> {
       try {
         final text = utf8.decode(f.bytes!);
         jsonDecode(text);
-        Vault.instance.newSketch(
-          scene: text,
-          title: f.name.replaceAll(RegExp(r'\.(excalidraw|json)$'), ''),
-          folder: _folder == null || _folder == '★' ? '' : _folder!,
-        );
+        Vault.instance.newSketch(scene: text, title: f.name.replaceAll(RegExp(r'\.(excalidraw|json)$'), ''), folder: _folder == null || _folder == '★' ? '' : _folder!);
         n++;
       } catch (_) {}
     }
@@ -84,10 +82,7 @@ class _CanvasViewState extends State<CanvasView> {
   }
 
   Future<void> _folderMenu(String f, Offset at) async {
-    final r = await menuAt(context, at, const [
-      MenuOpt('rename', 'Renombrar carpeta', icon: Ic.pencil),
-      MenuOpt('delete', 'Quitar carpeta', icon: Ic.trash2, danger: true, divider: true),
-    ]);
+    final r = await menuAt(context, at, const [MenuOpt('rename', 'Renombrar carpeta', icon: Ic.pencil), MenuOpt('delete', 'Quitar carpeta', icon: Ic.trash2, danger: true, divider: true)]);
     if (!mounted || r == null) return;
     final v = Vault.instance;
     if (r == 'rename') {
@@ -105,7 +100,10 @@ class _CanvasViewState extends State<CanvasView> {
         s.folder = '';
         v.saveSketch(s, notify: false);
       }
-      v.setSketchFolders([for (final x in v.sketchFolders) if (x != f) x]);
+      v.setSketchFolders([
+        for (final x in v.sketchFolders)
+          if (x != f) x,
+      ]);
       setState(() => _folder = null);
     }
   }
@@ -166,7 +164,15 @@ class _CanvasViewState extends State<CanvasView> {
     final v = context.watch<Vault>();
     context.watch<AppState>();
     final sk = _id == null ? null : v.sketches[_id];
-    if (sk != null) return OpenZoom(key: ValueKey(sk.id), child: DrawBoard(sketch: sk, onBack: () => setState(() => _id = null)));
+    if (sk != null) {
+      return OpenZoom(
+        key: ValueKey(sk.id),
+        child: BackLayer(
+          onBack: () => setState(() => _id = null),
+          child: DrawBoard(sketch: sk, onBack: () => setState(() => _id = null)),
+        ),
+      );
+    }
     final folders = v.sketchFolders;
     if (_folder != null && _folder != '★' && !folders.contains(_folder)) _folder = null;
     final all = v.sketches.values.toList();
@@ -182,83 +188,103 @@ class _CanvasViewState extends State<CanvasView> {
     });
     if (_folder != '★') list = [...list.where((s) => s.pinned), ...list.where((s) => !s.pinned)];
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      PageHead(
-        title: 'Lienzo',
-        sub: '${all.length} ${all.length == 1 ? 'dibujo' : 'dibujos'} · formato .excalidraw',
-        onMenu: widget.onMenu,
-        actions: [
-          SizedBox(width: 200, child: Field(hint: 'Buscar dibujo', icon: Ic.search, dense: true, onChanged: (t) => setState(() => _q = t))),
-          const SizedBox(width: 8),
-          Btn('Importar', icon: Ic.upload, onTap: _import),
-          if (!_grid) ...[const SizedBox(width: 8), Btn('Nuevo lienzo', icon: Ic.plus, onTap: _new)],
-        ],
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(Sp.xl + 2, 0, Sp.lg + 2, Sp.lg),
-        child: Row(children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                _Tab('Todos', count: all.length, on: _folder == null, onTap: () => setState(() => _folder = null)),
-                if (all.any((s) => s.pinned)) _Tab('Fijados', icon: Ic.pin, count: all.where((s) => s.pinned).length, on: _folder == '★', onTap: () => setState(() => _folder = '★')),
-                for (final f in folders)
-                  _Tab(f,
-                      icon: Ic.folder,
-                      count: all.where((s) => s.folder == f).length,
-                      on: _folder == f,
-                      onTap: () => setState(() => _folder = f),
-                      onMenu: (at) => _folderMenu(f, at)),
-                Btn('Carpeta', icon: Ic.plus, ghost: true, dense: true, onTap: _newFolder),
-              ]),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FabClaim(onTap: _new),
+        PageHead(
+          title: 'Lienzo',
+          phoneSub: all.isEmpty ? 'Dibujos y esquemas a mano' : '${all.length} ${all.length == 1 ? 'dibujo' : 'dibujos'}',
+          sub: '${all.length} ${all.length == 1 ? 'dibujo' : 'dibujos'} · formato .excalidraw',
+          onMenu: widget.onMenu,
+          actions: [
+            SizedBox(
+              width: 200,
+              child: Field(hint: 'Buscar dibujo', icon: Ic.search, dense: true, onChanged: (t) => setState(() => _q = t)),
+            ),
+            const SizedBox(width: 8),
+            Btn('Importar', icon: Ic.upload, onTap: _import),
+            if (!_grid) ...[const SizedBox(width: 8), Btn('Nuevo lienzo', icon: Ic.plus, onTap: _new)],
+          ],
+        ),
+        if (all.isNotEmpty)
+          Padding(
+            padding: MediaQuery.sizeOf(context).width < 600 ? const EdgeInsets.fromLTRB(16, 0, 10, Sp.md) : const EdgeInsets.fromLTRB(Sp.xl + 2, 0, Sp.lg + 2, Sp.lg),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _Tab('Todos', count: all.length, on: _folder == null, onTap: () => setState(() => _folder = null)),
+                        if (all.any((s) => s.pinned)) _Tab('Fijados', icon: Ic.pin, count: all.where((s) => s.pinned).length, on: _folder == '★', onTap: () => setState(() => _folder = '★')),
+                        for (final f in folders)
+                          _Tab(f, icon: Ic.folder, count: all.where((s) => s.folder == f).length, on: _folder == f, onTap: () => setState(() => _folder = f), onMenu: (at) => _folderMenu(f, at)),
+                        Btn('Carpeta', icon: Ic.plus, ghost: true, dense: true, onTap: _newFolder),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                _SortBtn(value: _sort, onChanged: (v) => _st.setSetting('canvasSort', v)),
+                if (MediaQuery.sizeOf(context).width >= 600) ...[
+                  const SizedBox(width: 4),
+                  IconBtn(Ic.layoutGrid, size: 32, iconSize: 16, tip: 'Cuadrícula', on: _grid, onTap: () => _st.setSetting('canvasGrid', true)),
+                  IconBtn(Ic.list, size: 32, iconSize: 16, tip: 'Lista', on: !_grid, onTap: () => _st.setSetting('canvasGrid', false)),
+                ],
+              ],
             ),
           ),
-          const SizedBox(width: 10),
-          _SortBtn(value: _sort, onChanged: (v) => _st.setSetting('canvasSort', v)),
-          const SizedBox(width: 4),
-          IconBtn(Ic.layoutGrid, size: 32, iconSize: 16, tip: 'Cuadrícula', on: _grid, onTap: () => _st.setSetting('canvasGrid', true)),
-          IconBtn(Ic.list, size: 32, iconSize: 16, tip: 'Lista', on: !_grid, onTap: () => _st.setSetting('canvasGrid', false)),
-        ]),
-      ),
-      Expanded(
-        child: all.isEmpty
-            ? EmptyHero(
-                icon: Ic.pencilLine,
-                title: 'Dibuja para entender',
-                body: 'Esquemas y bocetos a mano alzada.',
-                action: 'Nuevo lienzo',
-                onAction: _new,
-                secondary: 'Importar .excalidraw',
-                onSecondary: _import,
-              )
-            : list.isEmpty
-                ? EmptyState(
-                    icon: _q.isEmpty ? Ic.folderOpen : Ic.search,
-                    title: _q.isEmpty ? 'Esta carpeta está vacía' : 'Nada con «$_q»',
-                    subtitle: _q.isEmpty ? 'Mueve un dibujo aquí desde su menú o crea uno nuevo' : 'Prueba con otra palabra',
-                  )
-                : _grid
-                    ? LayoutBuilder(builder: (context, c) {
-                        final phone = c.maxWidth < 600;
-                        final cols = phone ? 2 : max(1, ((c.maxWidth - 2 * (Sp.xl + 2)) / 250).floor());
-                        final side = phone ? 16.0 : Sp.xl + 2;
-                        return GridView.builder(
-                          padding: EdgeInsets.fromLTRB(side, 0, side, Sp.x3),
-                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: phone ? 10 : Sp.lg, crossAxisSpacing: phone ? 10 : Sp.lg, childAspectRatio: phone ? .92 : 1.12),
-                          itemCount: list.length + 1,
-                          itemBuilder: (_, i) => i == 0
-                              ? NewTile(label: 'Nuevo lienzo', onTap: _new)
-                              : _SketchCard(s: list[i - 1], showFolder: _folder == null, onTap: () => setState(() => _id = list[i - 1].id), onMenu: (at) => _menu(list[i - 1], at)),
-                        );
-                      })
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(Sp.lg + 2, 0, Sp.lg + 2, Sp.x3),
-                        itemCount: list.length,
-                        itemBuilder: (_, i) => _SketchRow(s: list[i], onTap: () => setState(() => _id = list[i].id), onMenu: (at) => _menu(list[i], at)),
+        Expanded(
+          child: all.isEmpty
+              ? EmptyHero(
+                  icon: Ic.pencilLine,
+                  title: 'Dibuja para entender',
+                  body: 'Esquemas y bocetos a mano alzada.',
+                  action: 'Nuevo lienzo',
+                  onAction: _new,
+                  secondary: 'Importar .excalidraw',
+                  onSecondary: _import,
+                )
+              : list.isEmpty
+              ? EmptyState(
+                  icon: _q.isEmpty ? Ic.folderOpen : Ic.search,
+                  title: _q.isEmpty ? 'Esta carpeta está vacía' : 'Nada con «$_q»',
+                  subtitle: _q.isEmpty ? 'Mueve un dibujo aquí desde su menú o crea uno nuevo' : 'Prueba con otra palabra',
+                )
+              : (_grid || MediaQuery.sizeOf(context).width < 600)
+              ? LayoutBuilder(
+                  builder: (context, c) {
+                    final phone = c.maxWidth < 600;
+                    final cols = phone ? 2 : max(1, ((c.maxWidth - 2 * (Sp.xl + 2)) / 250).floor());
+                    final side = phone ? 16.0 : Sp.xl + 2;
+                    return GridView.builder(
+                      padding: EdgeInsets.fromLTRB(side, 0, side, Sp.x3),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: cols,
+                        mainAxisSpacing: phone ? 10 : Sp.lg,
+                        crossAxisSpacing: phone ? 10 : Sp.lg,
+                        childAspectRatio: phone ? .92 : 1.12,
                       ),
-      ),
-    ]);
+                      itemCount: list.length + (!phone || (cols > 1 && list.length.isOdd) ? 1 : 0),
+                      itemBuilder: (_, j) {
+                        final i = phone ? (j == list.length ? 0 : j + 1) : j;
+                        return i == 0
+                            ? NewTile(label: 'Nuevo lienzo', onTap: _new)
+                            : _SketchCard(s: list[i - 1], showFolder: _folder == null, onTap: () => setState(() => _id = list[i - 1].id), onMenu: (at) => _menu(list[i - 1], at));
+                      },
+                    );
+                  },
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(Sp.lg + 2, 0, Sp.lg + 2, Sp.x3),
+                  itemCount: list.length,
+                  itemBuilder: (_, i) => _SketchRow(s: list[i], onTap: () => setState(() => _id = list[i].id), onMenu: (at) => _menu(list[i], at)),
+                ),
+        ),
+      ],
+    );
   }
 }
 
@@ -279,47 +305,57 @@ class _TabState extends State<_Tab> {
   bool _h = false;
   @override
   Widget build(BuildContext context) => MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _h = true),
-        onExit: (_) => setState(() => _h = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          onSecondaryTapUp: widget.onMenu == null ? null : (d) => widget.onMenu!(d.globalPosition),
-          onLongPressStart: widget.onMenu == null ? null : (d) => widget.onMenu!(d.globalPosition),
-          child: AnimatedContainer(
-            duration: Mo.fast,
-            curve: Mo.ease,
-            margin: const EdgeInsets.only(right: Sp.xs),
-            height: touchUI(context) ? 40 : 30,
-            padding: const EdgeInsets.only(left: 10, right: 6),
-            decoration: BoxDecoration(
-              color: widget.on ? C.s7 : (_h ? C.hover : Colors.transparent),
-              borderRadius: BorderRadius.circular(R.sm),
-              border: Border.all(color: widget.on ? C.lineSoft : Colors.transparent),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (widget.icon != null) ...[
-                Icon(widget.on ? (widget.icon == Ic.folder ? IcF.folder : (widget.icon == Ic.pin ? IcF.pin : widget.icon)) : widget.icon, size: 14, color: widget.on ? kText : C.faint),
-                const SizedBox(width: 6),
-              ],
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 160),
-                child: Text(widget.label,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: widget.on || _h ? kText : kMuted)),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                constraints: const BoxConstraints(minWidth: 20),
-                height: 18,
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: widget.on ? C.s4 : C.lineSoft, borderRadius: BorderRadius.circular(R.xs)),
-                child: Text('${widget.count}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: C.muted, height: 1, fontFeatures: [FontFeature.tabularFigures()])),
-              ),
-            ]),
-          ),
+    cursor: SystemMouseCursors.click,
+    onEnter: (_) => setState(() => _h = true),
+    onExit: (_) => setState(() => _h = false),
+    child: GestureDetector(
+      onTap: widget.onTap,
+      onSecondaryTapUp: widget.onMenu == null ? null : (d) => widget.onMenu!(d.globalPosition),
+      onLongPressStart: widget.onMenu == null ? null : (d) => widget.onMenu!(d.globalPosition),
+      child: AnimatedContainer(
+        duration: Mo.fast,
+        curve: Mo.ease,
+        margin: const EdgeInsets.only(right: Sp.xs),
+        height: touchUI(context) ? 40 : 30,
+        padding: const EdgeInsets.only(left: 10, right: 6),
+        decoration: BoxDecoration(
+          color: widget.on ? C.s7 : (_h ? C.hover : Colors.transparent),
+          borderRadius: BorderRadius.circular(R.sm),
+          border: Border.all(color: widget.on ? C.lineSoft : Colors.transparent),
         ),
-      );
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (widget.icon != null) ...[
+              Icon(widget.on ? (widget.icon == Ic.folder ? IcF.folder : (widget.icon == Ic.pin ? IcF.pin : widget.icon)) : widget.icon, size: 14, color: widget.on ? kText : C.faint),
+              const SizedBox(width: 6),
+            ],
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 160),
+              child: Text(
+                widget.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: widget.on || _h ? kText : kMuted),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              constraints: const BoxConstraints(minWidth: 20),
+              height: 18,
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: widget.on ? C.s4 : C.lineSoft, borderRadius: BorderRadius.circular(R.xs)),
+              child: Text(
+                '${widget.count}',
+                style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w400, color: C.muted, height: 1, fontFeatures: [FontFeature.tabularFigures()]),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _SortBtn extends StatelessWidget {
@@ -330,13 +366,19 @@ class _SortBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Builder(
-        builder: (ctx) => Btn(_labels[value] ?? 'Editados', icon: Ic.arrowDownUp, dense: true, ghost: true, onTap: () async {
-          final box = ctx.findRenderObject() as RenderBox;
-          final at = box.localToGlobal(Offset(0, box.size.height + 4));
-          final r = await menuAt(ctx, at, [for (final e in _labels.entries) MenuOpt(e.key, e.value, selected: e.key == value)]);
-          if (r != null) onChanged(r);
-        }),
-      );
+    builder: (ctx) => Btn(
+      _labels[value] ?? 'Editados',
+      icon: Ic.arrowDownUp,
+      dense: true,
+      ghost: true,
+      onTap: () async {
+        final box = ctx.findRenderObject() as RenderBox;
+        final at = box.localToGlobal(Offset(0, box.size.height + 4));
+        final r = await menuAt(ctx, at, [for (final e in _labels.entries) MenuOpt(e.key, e.value, selected: e.key == value)]);
+        if (r != null) onChanged(r);
+      },
+    ),
+  );
 }
 
 class _Thumb extends StatelessWidget {
@@ -365,7 +407,10 @@ class _Thumb extends StatelessWidget {
     }
     return const ColoredBox(
       color: C.s1,
-      child: CustomPaint(painter: _Dots(), child: Center(child: Icon(Ic.pencilLine, size: 20, color: C.dim))),
+      child: CustomPaint(
+        painter: _Dots(),
+        child: Center(child: Icon(Ic.pencilLine, size: 20, color: C.dim)),
+      ),
     );
   }
 }
@@ -374,7 +419,7 @@ class _Dots extends CustomPainter {
   const _Dots();
   @override
   void paint(Canvas canvas, Size size) {
-    final p = Paint()..color = const Color(0x14FFFFFF);
+    final p = Paint()..color = C.active;
     const step = 14.0;
     for (var y = step / 2; y < size.height; y += step) {
       for (var x = step / 2; x < size.width; x += step) {
