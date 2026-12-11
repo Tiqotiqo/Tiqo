@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/back_layer.dart';
 import '../../app/icons.dart';
 import '../../app/native/win_native.dart';
 import '../../data/app_state.dart';
@@ -19,6 +20,8 @@ import '../empty.dart';
 import '../notes/md_blocks.dart';
 import '../kit.dart';
 import '../notes/notes_view.dart' show mdStyle;
+import 'package:solar_icons/solar_icons.dart';
+import 'pdf_marks.dart';
 
 const _img = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'};
 const _doc = {'md', 'markdown', 'txt', 'log', 'csv', 'rtf'};
@@ -31,6 +34,8 @@ String _ext(String n) => n.contains('.') ? n.split('.').last.toLowerCase() : '';
   if (e == 'pdf') return (Ic.pdf, C.red);
   if (_img.contains(e)) return (Ic.imagePlus, C.green);
   if (e == 'md' || e == 'markdown') return (Ic.notebook, C.slate);
+  if (e == 'csv') return (Ic.fileSpreadsheet, C.green);
+  if (e == 'txt' || e == 'log' || e == 'rtf') return (Ic.alignLeft, C.slate);
   if (_text.contains(e)) return (Ic.code, C.blue);
   return (Ic.file, C.muted);
 }
@@ -81,10 +86,10 @@ class _FilesViewState extends State<FilesView> {
       final r = await FilePicker.platform.pickFiles(withData: true);
       final f = r?.files.single;
       if (f == null || f.bytes == null || !mounted) return;
-      Vault.instance.openedFile(f.name, isWindowsDesktop ? f.path : null, f.size);
+      Vault.instance.openedFile(f.name, isDesktop ? f.path : null, f.size);
       setState(() {
         _name = f.name;
-        _path = isWindowsDesktop ? f.path : null;
+        _path = isDesktop ? f.path : null;
         _bytes = f.bytes;
       });
     } catch (e) {
@@ -140,13 +145,13 @@ class _FilesViewState extends State<FilesView> {
   @override
   Widget build(BuildContext context) {
     if (_bytes != null) {
-      return OpenZoom(key: ValueKey(_path ?? _name), child: FileViewer(
+      return OpenZoom(key: ValueKey(_path ?? _name), child: BackLayer(onBack: () => setState(() => _bytes = null), child: FileViewer(
         name: _name!,
         bytes: _bytes!,
         path: _path,
         onBack: () => setState(() => _bytes = null),
         onOpenOther: _pick,
-      ));
+      )));
     }
     final v = context.watch<Vault>();
     final st = context.watch<AppState>();
@@ -155,9 +160,11 @@ class _FilesViewState extends State<FilesView> {
     final list = all.where((e) => (e['name'] as String).toLowerCase().contains(_q.toLowerCase()) && (_kind == 'all' || _kindOf(e['name']) == _kind)).toList();
     int count(String k) => all.where((e) => _kindOf(e['name']) == k).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      FabClaim(onTap: _pick),
       PageHead(
         title: 'Archivos',
         sub: 'PDF, imágenes, Markdown, texto y código · ${all.length} recientes',
+        phoneSub: all.isEmpty ? 'PDF, fotos, texto y código' : '${all.length} ${all.length == 1 ? 'reciente' : 'recientes'}',
         onMenu: widget.onMenu,
         actions: [
           if (all.isNotEmpty) ...[
@@ -172,7 +179,7 @@ class _FilesViewState extends State<FilesView> {
           child: EmptyHero(
             icon: Ic.folderOpen,
             title: 'Tus archivos, a mano',
-            body: 'PDF, imágenes, Markdown y código, sin salir de Tiqo.',
+            body: 'PDF, imágenes, Markdown y código, sin salir de Tiqotiqo.',
             action: 'Abrir archivo',
             actionIcon: Ic.folderOpen,
             onAction: _pick,
@@ -269,7 +276,7 @@ class _FilesViewState extends State<FilesView> {
   }
 }
 
-const _h = TextStyle(fontSize: 12, color: kFaint, fontWeight: FontWeight.w500);
+const _h = TextStyle(fontSize: Fs.xs, color: kFaint, fontWeight: FontWeight.w400);
 
 bool _narrow(BuildContext c) => MediaQuery.sizeOf(c).width < 600;
 
@@ -305,7 +312,7 @@ class _FileRow extends StatelessWidget {
               child: Row(children: [
                 Container(width: 28, height: 28, alignment: Alignment.center, decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.xs + 1)), child: Icon(icon, size: 15, color: c)),
                 const SizedBox(width: Sp.md),
-                Expanded(child: Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.sm))),
+                Expanded(child: Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w400, color: kText, fontSize: Fs.sm))),
               ]),
             ),
             if (!narrow) ...[
@@ -378,7 +385,7 @@ class _FileCardState extends State<_FileCard> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.xs - 1)),
-                      child: Text(_ext(e['name']).toUpperCase(), style: const TextStyle(fontSize: 11, color: kMuted, fontWeight: FontWeight.w500, height: 1.2)),
+                      child: Text(_ext(e['name']).toUpperCase(), style: const TextStyle(fontSize: Fs.xxs, color: kMuted, fontWeight: FontWeight.w400, height: 1.2)),
                     ),
                   ),
                   Positioned(
@@ -401,7 +408,7 @@ class _FileCardState extends State<_FileCard> {
             Padding(
               padding: const EdgeInsets.fromLTRB(Sp.xs + 2, Sp.sm + 2, Sp.xs + 2, Sp.xs),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.sm)),
+                Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w400, color: kText, fontSize: Fs.sm)),
                 const SizedBox(height: 3),
                 Text('${fmtSize((e['size'] as num?)?.toInt() ?? 0)} · ${_when(e['at'])}',
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()])),
@@ -443,7 +450,7 @@ class _PillState extends State<_Pill> {
               borderRadius: BorderRadius.circular(R.sm),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(widget.label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: widget.on || _h ? kText : kMuted)),
+              Text(widget.label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: widget.on || _h ? kText : kMuted)),
               if (widget.count != null) ...[
                 const SizedBox(width: 6),
                 Text('${widget.count}', style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()])),
@@ -478,6 +485,110 @@ class _FileViewerState extends State<FileViewer> {
   bool get _showThumbs => _thumbs ?? MediaQuery.sizeOf(context).width >= 700;
   bool _searching = false;
   bool _wrap = false;
+  String? _tool;
+  Color _ink = markColors[0];
+  Offset? _dragA;
+  Offset? _dragB;
+  bool _saving = false;
+  PdfMark? _sel;
+  PdfPoint? _grab;
+
+  PdfMark? _markAt(Offset o) {
+    final h = _hit(o);
+    if (h == null) return null;
+    for (final m in _marks.reversed) {
+      if (m.page == h.page.pageNumber && m.hit(h.offset)) return m;
+    }
+    return null;
+  }
+
+  void _selectStart(Offset o) {
+    final m = _markAt(o);
+    setState(() {
+      _sel = m;
+      _grab = m == null ? null : _hit(o)?.offset;
+    });
+    if (_pdf.isReady) _pdf.invalidate();
+  }
+
+  void _selectMove(Offset o) {
+    final m = _sel, g = _grab;
+    if (m == null || g == null) return;
+    final h = _hit(o);
+    if (h == null || h.page.pageNumber != m.page) return;
+    m.moveBy(h.offset.x - g.x, h.offset.y - g.y);
+    _grab = h.offset;
+    _repaint();
+  }
+
+  Future<void> _editSel() async {
+    final m = _sel;
+    if (m == null || !m.isNote) return;
+    final t = await askText(context, 'Cambiar texto', initial: m.text ?? '', ok: 'Guardar');
+    if (t == null || t.trim().isEmpty || !mounted) return;
+    m.text = t.trim();
+    _repaint();
+  }
+
+  void _deleteSel() {
+    final m = _sel;
+    if (m == null) return;
+    _marks.remove(m);
+    _sel = null;
+    _repaint();
+  }
+
+  List<PdfMark> get _marks => marksFor('${widget.name}:${widget.bytes.length}');
+
+  void _repaint() {
+    setState(() {});
+    if (_pdf.isReady) _pdf.invalidate();
+  }
+
+  PdfPageHitTestResult? _hit(Offset o) => _pdf.isReady ? _pdf.getPdfPageHitTestResult(o, useDocumentLayoutCoordinates: false) : null;
+
+  void _endBox() {
+    final a = _dragA, b = _dragB;
+    _dragA = _dragB = null;
+    if (a == null || b == null || (a - b).distance < 4) {
+      setState(() {});
+      return;
+    }
+    final ha = _hit(a), hb = _hit(b);
+    if (ha == null || hb == null || ha.page.pageNumber != hb.page.pageNumber) {
+      setState(() {});
+      toast(context, 'Marca dentro de una sola página');
+      return;
+    }
+    final x0 = min(ha.offset.x, hb.offset.x), x1 = max(ha.offset.x, hb.offset.x);
+    final y0 = min(ha.offset.y, hb.offset.y), y1 = max(ha.offset.y, hb.offset.y);
+    _marks.add(PdfMark.box(ha.page.pageNumber, PdfRect(x0, y1, x1, y0), _ink));
+    _repaint();
+  }
+
+  Future<void> _addNote(Offset at) async {
+    final h = _hit(at);
+    if (h == null) return;
+    final t = await askText(context, 'Escribir en el PDF', hint: 'Lo que quieras apuntar aquí', ok: 'Poner texto');
+    if (t == null || t.trim().isEmpty || !mounted) return;
+    _marks.add(PdfMark.note(h.page.pageNumber, h.offset, t.trim(), _ink));
+    _repaint();
+  }
+
+  Future<void> _saveMarked() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final out = await exportMarked(widget.bytes, widget.name, List.of(_marks));
+      final base = widget.name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '');
+      final r = await FilePicker.platform.saveFile(fileName: '$base (marcado).pdf', bytes: out);
+      if (r != null && mounted) toast(context, 'Copia con marcas guardada');
+    } catch (_) {
+      if (mounted) toast(context, 'No se pudo guardar la copia');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   bool get _isPdf => _ext(widget.name) == 'pdf';
 
@@ -539,7 +650,17 @@ class _FileViewerState extends State<FileViewer> {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
           if (_isPdf) setState(() => _searching = true);
         },
+        const SingleActivator(LogicalKeyboardKey.delete): () {
+          if (_tool == 'select') _deleteSel();
+        },
         const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (_tool != null) {
+            setState(() {
+              _tool = null;
+              _sel = null;
+            });
+            return;
+          }
           if (_searching) {
             setState(() => _searching = false);
             _search?.resetTextSearch();
@@ -574,13 +695,33 @@ class _FileViewerState extends State<FileViewer> {
                 const SizedBox(width: Sp.md),
                 if (_isPdf && pages > 0) IconBtn(Ic.panelLeft, iconSize: 16, tip: _showThumbs ? 'Ocultar miniaturas' : 'Ver miniaturas', on: _showThumbs, onTap: () => setState(() => _thumbs = !_showThumbs)),
                 if (_text.contains(e) && e != 'md') IconBtn(Ic.alignLeft, iconSize: 16, tip: 'Ajustar líneas', on: _wrap, onTap: () => setState(() => _wrap = !_wrap)),
+                if (_isPdf && pages > 0) ...[
+                  if (_marks.isNotEmpty) IconBtn(SolarIconsOutline.cursor, iconSize: 16, tip: 'Seleccionar: mover, recolorear o borrar marcas', on: _tool == 'select', onTap: () => setState(() {
+                    _tool = _tool == 'select' ? null : 'select';
+                    _sel = null;
+                  })),
+                  IconBtn(SolarIconsOutline.pen2, iconSize: 16, tip: 'Subrayar: arrastra sobre la página', on: _tool == 'box', onTap: () => setState(() => _tool = _tool == 'box' ? null : 'box')),
+                  IconBtn(SolarIconsOutline.text, iconSize: 16, tip: 'Escribir: pulsa donde quieras el texto', on: _tool == 'text', onTap: () => setState(() => _tool = _tool == 'text' ? null : 'text')),
+                  if (_marks.isNotEmpty) IconBtn(Ic.rotateCcw, iconSize: 16, tip: 'Deshacer la última marca', onTap: () {
+                    _marks.removeLast();
+                    _repaint();
+                  }),
+                  if (_marks.isNotEmpty) ...[
+                    const SizedBox(width: Sp.xs),
+                    Btn(_saving ? 'Guardando…' : 'Guardar copia', icon: Ic.download, dense: true, primary: true, onTap: _saving ? null : _saveMarked),
+                  ],
+                  const SizedBox(width: Sp.xs),
+                ],
                 if (_isPdf) IconBtn(Ic.search, iconSize: 16, tip: 'Buscar (Ctrl+F)', on: _searching, onTap: () => setState(() => _searching = !_searching)),
                 Builder(
                   builder: (b) => IconBtn(Ic.ellipsis, iconSize: 16, tip: 'Más', onTap: () async {
                     final box = b.findRenderObject() as RenderBox;
                     final r = await menuAt(b, box.localToGlobal(Offset(0, box.size.height + 4)), [
                       if (widget.path != null) const MenuOpt('system', 'Abrir con la app del sistema', icon: Ic.appWindow),
-                      const MenuOpt('save', 'Guardar una copia…', icon: Ic.download),
+                      if (_marks.isNotEmpty) const MenuOpt('marked', 'Guardar copia con marcas…', icon: Ic.download),
+                      const MenuOpt('save', 'Guardar una copia sin cambios…', icon: Ic.download),
+                      const MenuOpt('info', 'Ver información del archivo', icon: Ic.info),
+                      if (_marks.isNotEmpty) const MenuOpt('clear', 'Quitar todas las marcas', icon: Ic.x),
                       if (e == 'md' || e == 'markdown') const MenuOpt('vault', 'Pasar a la bóveda', icon: Ic.notebook),
                       if (widget.onOpenOther != null) const MenuOpt('other', 'Abrir otro archivo', icon: Ic.folderOpen, divider: true),
                     ]);
@@ -590,6 +731,13 @@ class _FileViewerState extends State<FileViewer> {
                         await openExternal(widget.path!);
                       case 'save':
                         await FilePicker.platform.saveFile(fileName: widget.name, bytes: widget.bytes);
+                      case 'marked':
+                        await _saveMarked();
+                      case 'info':
+                        if (context.mounted) await showFileInfo(context, name: widget.name, bytes: widget.bytes, path: widget.path, pages: pages, size: fmtSize(widget.bytes.length));
+                      case 'clear':
+                        _marks.clear();
+                        _repaint();
                       case 'vault':
                         Vault.instance.newNote(title: widget.name.replaceAll(RegExp(r'\.(md|markdown)$'), ''), body: utf8.decode(widget.bytes, allowMalformed: true));
                         if (context.mounted) toast(context, 'Nota creada en la bóveda');
@@ -628,7 +776,7 @@ class _FileViewerState extends State<FileViewer> {
                               SizedBox(
                                 width: 50,
                                 child: Text('${(_zoom * 100).round()} %',
-                                    textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xs, color: kText2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+                                    textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xs, color: kText2, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
                               ),
                               IconBtn(Ic.plus, size: 30, iconSize: 15, tip: 'Acercar', onTap: () => _zoomBy(true)),
                               const _BarGap(),
@@ -674,12 +822,12 @@ class _FileViewerState extends State<FileViewer> {
         padding: const EdgeInsets.symmetric(vertical: 16),
         itemCount: lines.length,
         itemBuilder: (_, i) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 56, child: Text('${i + 1}', textAlign: TextAlign.end, style: const TextStyle(fontFamily: 'GeistMono', fontSize: 12, color: C.dim, height: 1.65))),
+          SizedBox(width: 56, child: Text('${i + 1}', textAlign: TextAlign.end, style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: C.dim, height: 1.65))),
           const SizedBox(width: 18),
           if (_wrap)
-            Expanded(child: SelectableText(lines[i], style: const TextStyle(fontFamily: 'GeistMono', fontSize: 13, color: kText2, height: 1.65)))
+            Expanded(child: SelectableText(lines[i], style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, color: kText2, height: 1.65)))
           else
-            SelectableText(lines[i], style: const TextStyle(fontFamily: 'GeistMono', fontSize: 13, color: kText2, height: 1.65)),
+            SelectableText(lines[i], style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, color: kText2, height: 1.65)),
         ]),
       );
       return Scrollbar(
@@ -704,7 +852,11 @@ class _FileViewerState extends State<FileViewer> {
         margin: Sp.xl,
         pageDropShadow: const BoxShadow(color: Color(0x59000000), blurRadius: 24, offset: Offset(0, 8), spreadRadius: -4),
         loadingBannerBuilder: (_, _, _) => const Center(child: BlockLoader()),
-        pagePaintCallbacks: [(c, r, p) => _search?.pageTextMatchPaintCallback(c, r, p)],
+        panEnabled: _tool == null,
+        pagePaintCallbacks: [
+          (c, r, p) => _search?.pageTextMatchPaintCallback(c, r, p),
+          (c, r, p) => paintMarks(c, r, p, _marks, selected: _tool == 'select' ? _sel : null),
+        ],
         onViewerReady: (doc, c) => setState(() {
           _doc = doc;
           _page = c.pageNumber ?? 1;
@@ -727,7 +879,7 @@ class _FileViewerState extends State<FileViewer> {
             thumbBuilder: (context, thumbSize, pageNumber, controller) => Container(
               alignment: Alignment.center,
               decoration: BoxDecoration(color: C.s5, borderRadius: BorderRadius.circular(R.xs), border: Border.all(color: C.line)),
-              child: Text('${pageNumber ?? ''}', style: const TextStyle(fontSize: 11, color: kText2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+              child: Text('${pageNumber ?? ''}', style: const TextStyle(fontSize: Fs.xxs, color: kText2, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
             ),
           ),
         ],
@@ -756,6 +908,75 @@ class _FileViewerState extends State<FileViewer> {
       Expanded(
         child: LayoutBuilder(builder: (context, box) => Stack(children: [
           viewer,
+          if (_tool != null)
+            Positioned.fill(
+              child: MouseRegion(
+                cursor: _tool == 'text' ? SystemMouseCursors.text : SystemMouseCursors.precise,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onPanStart: _tool == 'box' ? (d) => setState(() => _dragA = _dragB = d.localPosition) : (_tool == 'select' ? (d) => _selectStart(d.localPosition) : null),
+                  onPanUpdate: _tool == 'box' ? (d) => setState(() => _dragB = d.localPosition) : (_tool == 'select' ? (d) => _selectMove(d.localPosition) : null),
+                  onPanEnd: _tool == 'box' ? (_) => _endBox() : (_tool == 'select' ? (_) => setState(() => _grab = null) : null),
+                  onTapUp: _tool == 'text' ? (d) => _addNote(d.localPosition) : (_tool == 'select' ? (d) => _selectStart(d.localPosition) : null),
+                  onDoubleTapDown: _tool == 'select'
+                      ? (d) {
+                          _selectStart(d.localPosition);
+                          _editSel();
+                        }
+                      : null,
+                  child: CustomPaint(painter: _DragBox(_dragA, _dragB, _ink)),
+                ),
+              ),
+            ),
+          if (_tool != null)
+            Positioned(
+              top: 12,
+              left: 12,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: C.s5, borderRadius: BorderRadius.circular(999), border: Border.all(color: C.line), boxShadow: kDepth),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(
+                      switch (_tool) {
+                        'box' => 'Arrastra para subrayar',
+                        'text' => 'Pulsa para escribir',
+                        _ => _sel == null ? 'Pulsa una marca para elegirla' : (_sel!.isNote ? (touchUI(context) ? 'Arrastra · toca dos veces para editar' : 'Arrastra · doble clic edita') : 'Arrastra para moverla'),
+                      },
+                      style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w400)),
+                  const SizedBox(width: 10),
+                  if (_tool != 'select' || _sel != null)
+                  for (final c in markColors)
+                    GestureDetector(
+                      onTap: () {
+                        setState(() => _ink = c);
+                        if (_tool == 'select' && _sel != null) {
+                          _sel!.color = c;
+                          _repaint();
+                        }
+                      },
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: Container(
+                          width: 18,
+                          height: 18,
+                          margin: const EdgeInsets.only(left: 4),
+                          decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: _ink == c ? C.text : Colors.transparent, width: 2)),
+                        ),
+                      ),
+                    ),
+                  if (_tool == 'select' && _sel != null) ...[
+                    const SizedBox(width: 6),
+                    if (_sel!.isNote) IconBtn(Ic.pencil, size: 22, iconSize: 12, tip: 'Cambiar texto', onTap: _editSel),
+                    IconBtn(Ic.trash2, size: 22, iconSize: 12, tip: 'Borrar marca (Supr)', onTap: _deleteSel),
+                  ],
+                  const SizedBox(width: 6),
+                  IconBtn(Ic.x, size: 22, iconSize: 12, tip: 'Terminar', onTap: () => setState(() {
+                    _tool = null;
+                    _sel = null;
+                  })),
+                ]),
+              ),
+            ),
           if (_searching)
             Positioned(
               top: 12,
@@ -768,7 +989,7 @@ class _FileViewerState extends State<FileViewer> {
                   color: C.s5,
                   borderRadius: BorderRadius.circular(R.md - 2),
                   border: Border.all(color: C.line),
-                  boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10), spreadRadius: -6)],
+                  boxShadow: Sh.float,
                 ),
                 child: Row(children: [
                   Expanded(
@@ -816,6 +1037,27 @@ class _FileViewerState extends State<FileViewer> {
       ),
     ]);
   }
+}
+
+class _DragBox extends CustomPainter {
+  _DragBox(this.a, this.b, this.color);
+  final Offset? a;
+  final Offset? b;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (a == null || b == null) return;
+    final r = Rect.fromPoints(a!, b!);
+    canvas.drawRect(r, Paint()..color = color.withValues(alpha: .35));
+    canvas.drawRect(r, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_DragBox o) => o.a != a || o.b != b || o.color != color;
 }
 
 class _FloatBar extends StatelessWidget {
@@ -882,7 +1124,7 @@ class _ThumbState extends State<_Thumb> {
               ),
             ),
             const SizedBox(height: Sp.xs + 2),
-            Text('${widget.n}', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: on ? kText : kFaint, fontFeatures: const [FontFeature.tabularFigures()])),
+            Text('${widget.n}', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: on ? kText : kFaint, fontFeatures: const [FontFeature.tabularFigures()])),
           ]),
         ),
       ),
@@ -931,7 +1173,7 @@ class _PageBoxState extends State<_PageBox> {
               _f.unfocus();
             },
             cursorColor: C.text,
-            style: const TextStyle(fontSize: Fs.xs, color: kText, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]),
+            style: const TextStyle(fontSize: Fs.xs, color: kText, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()]),
             decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false, isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 6)),
           ),
         ),
