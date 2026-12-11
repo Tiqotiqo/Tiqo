@@ -163,78 +163,89 @@ class _AiViewState extends State<AiView> {
     final touch = touchUI(context);
     final narrow = MediaQuery.sizeOf(context).width < 600;
     final composer = Container(
-      padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.xs, Sp.sm, Sp.sm),
+      padding: narrow ? const EdgeInsets.fromLTRB(Sp.xs, 2, Sp.xs, Sp.xs) : const EdgeInsets.fromLTRB(Sp.sm, Sp.xs, Sp.sm, Sp.sm),
       decoration: sqBox(
         color: C.s4,
-        r: R.xl,
+        r: narrow ? 22 : R.xl,
         border: C.line,
         shadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 16, offset: Offset(0, 6), spreadRadius: -6)],
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        CallbackShortcuts(
-          bindings: {const SingleActivator(LogicalKeyboardKey.enter): _send},
-          child: TextField(
-            controller: _input,
-            focusNode: _focus,
-            minLines: v.chat.isEmpty && !widget.compact ? 2 : 1,
-            maxLines: 6,
-            keyboardType: TextInputType.multiline,
-            textCapitalization: TextCapitalization.sentences,
-            scrollPadding: const EdgeInsets.only(bottom: 120),
-            style: const TextStyle(color: C.text, fontSize: Fs.md, fontWeight: FontWeight.w500, height: 1.45),
-            cursorColor: C.text,
-            decoration: const InputDecoration(
-              hintText: 'Pregunta o pide algo…',
-              hintStyle: TextStyle(color: C.faint),
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              filled: false,
-              contentPadding: EdgeInsets.fromLTRB(Sp.sm, Sp.md, Sp.sm, Sp.md),
-            ),
-          ),
-        ),
-        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Hover(
-              onTap: () => _accountMenu(context),
-              r: R.sm,
-              padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
-              builder: (h) => SizedBox(
-                height: touch ? 40 : 28,
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Flexible(
-                    child: Text('${activeAiAccount(s) ?? p.name} · ${s.setting<String>('aiModel:${p.id}', p.model)}',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: h ? C.text2 : C.faint, fontWeight: FontWeight.w500)),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(Ic.mExpandMoreRounded, size: 14, color: h ? C.text2 : C.faint),
-                ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CallbackShortcuts(
+            bindings: {const SingleActivator(LogicalKeyboardKey.enter): _send},
+            child: TextField(
+              controller: _input,
+              focusNode: _focus,
+              minLines: v.chat.isEmpty && !widget.compact && !narrow ? 2 : 1,
+              maxLines: 6,
+              keyboardType: TextInputType.multiline,
+              textCapitalization: TextCapitalization.sentences,
+              scrollPadding: const EdgeInsets.only(bottom: 120),
+              style: const TextStyle(color: C.text, fontSize: Fs.md, fontWeight: FontWeight.w400, height: 1.45),
+              cursorColor: C.text,
+              decoration: const InputDecoration(
+                hintText: 'Pregunta o pide algo…',
+                hintStyle: TextStyle(color: C.faint),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                contentPadding: EdgeInsets.fromLTRB(Sp.sm, Sp.md - 2, Sp.sm, Sp.sm),
               ),
             ),
-            ),
           ),
-          Tooltip(
-            message: _busy ? 'Parar la respuesta' : 'Enviar · Mayús + Intro: salto de línea',
-            child: Hover(
-              onTap: _busy ? _stop : _send,
-              r: 999,
-              color: _busy ? C.s7 : C.primary,
-              hoverColor: const Color(0x14000000),
-              builder: (h) => SizedBox.square(
-                dimension: touch ? 40 : 32,
-                child: Center(
-                  child: _busy
-                      ? Icon(Icons.stop_rounded, size: 18, color: h ? C.text : C.text2)
-                      : const Icon(Icons.arrow_upward_rounded, size: 18, color: C.onPrimary),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Hover(
+                    onTap: () => _accountMenu(context),
+                    r: R.sm,
+                    padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+                    builder: (h) => SizedBox(
+                      height: touch ? 34 : 28,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              aiReady(s) ? '${activeAiAccount(s) ?? p.name} · ${modelName(s.setting<String>('aiModel:${p.id}', p.model))}' : 'Sin conectar · Elige tu IA',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: Fs.xs, color: h ? C.text2 : C.faint, fontWeight: FontWeight.w400),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(Ic.mExpandMoreRounded, size: 14, color: h ? C.text2 : C.faint),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              Tooltip(
+                message: _busy ? 'Parar la respuesta' : 'Enviar · Mayús + Intro: salto de línea',
+                child: Hover(
+                  onTap: _busy ? _stop : _send,
+                  r: 999,
+                  color: _busy ? C.s7 : C.primary,
+                  hoverColor: const Color(0x14000000),
+                  builder: (h) => SizedBox.square(
+                    dimension: touch ? 36 : 32,
+                    child: Center(
+                      child: _busy ? Icon(Icons.stop_rounded, size: 18, color: h ? C.text : C.text2) : const Icon(Icons.arrow_upward_rounded, size: 18, color: C.onPrimary),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ]),
-      ]),
+        ],
+      ),
     );
 
     final empty = Center(
@@ -242,173 +253,241 @@ class _AiViewState extends State<AiView> {
         padding: const EdgeInsets.symmetric(horizontal: Sp.xl),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(greeting(DateTime.now()), textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.md, color: C.muted, fontWeight: FontWeight.w500)),
-            const SizedBox(height: Sp.xs + 2),
-            Text('¿En qué te ayudo?',
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (s.setting('mascotChat', false) && s.setting('mascot', true))
+                const Center(child: Padding(padding: EdgeInsets.only(bottom: Sp.sm), child: Mascot(mood: TiqoMood.wave, size: 72))),
+              Text(
+                greeting(DateTime.now()),
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: widget.compact ? Fs.xl : Fs.x3 - 4, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.6)),
-            const SizedBox(height: Sp.xl),
-            if (!widget.compact) composer,
-          ]),
+                style: const TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w400, shadows: [Shadow(color: Colors.black, blurRadius: 16), Shadow(color: Colors.black, blurRadius: 6)]),
+              ),
+              const SizedBox(height: Sp.xs + 2),
+              Text(
+                '¿En qué te ayudo?',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: widget.compact ? Fs.xl : Fs.x3 - 4, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.6, shadows: const [Shadow(color: Colors.black, blurRadius: 24), Shadow(color: Colors.black, blurRadius: 8)]),
+              ),
+              const SizedBox(height: Sp.xl),
+              if (!widget.compact && !narrow) composer,
+            ],
+          ),
         ),
       ),
     );
 
-    final chat = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(
-        child: v.chat.isEmpty
-            ? empty
-            : EdgeFade(
-                top: 12,
-                bottom: 24,
-                child: ListView.builder(
-                  controller: _scroll,
-                  padding: EdgeInsets.fromLTRB(widget.compact ? Sp.md : Sp.xl, Sp.md, widget.compact ? Sp.md : Sp.xl, Sp.xl),
-                  itemCount: v.chat.length + (_busy ? 1 : 0),
-                  itemBuilder: (_, i) {
-                    Widget wrap(Widget child) => Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: child));
-                    if (i == v.chat.length) {
-                      return wrap(ValueListenableBuilder<String>(
-                        valueListenable: _live,
-                        builder: (_, live, _) => live.isEmpty
-                            ? const Padding(
-                                padding: EdgeInsets.symmetric(vertical: Sp.md),
-                                child: Row(children: [
-                                  BlockLoader(color: C.faint),
-                                  SizedBox(width: Sp.sm + 2),
-                                  Text('Pensando…', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
-                                ]),
-                              )
-                            : Align(alignment: Alignment.centerLeft, child: _Answer(text: live, onConfig: () {}, live: true)),
-                      ));
-                    }
-                    final m = v.chat[i];
-                    final me = m.role == 'user';
-                    return Entrance(
-                      offset: 6,
-                      child: wrap(Align(
-                        alignment: me ? Alignment.centerRight : Alignment.centerLeft,
-                        child: me
-                            ? ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 520),
-                                child: Container(
-                                  margin: const EdgeInsets.only(top: Sp.md, bottom: Sp.xs),
-                                  padding: const EdgeInsets.symmetric(horizontal: Sp.lg - 2, vertical: Sp.sm + 2),
-                                  decoration: sqBox(color: C.s7, r: R.xl - 2),
-                                  child: SelectableText(m.text, style: const TextStyle(color: C.text, fontWeight: FontWeight.w500, fontSize: Fs.md, height: 1.45)),
-                                ),
-                              )
-                            : _Answer(text: m.text, onConfig: () => setState(() => _config = true)),
-                      )),
-                    );
-                  },
+    final chat = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: v.chat.isEmpty
+              ? empty
+              : EdgeFade(
+                  top: 12,
+                  bottom: 24,
+                  child: ListView.builder(
+                    controller: _scroll,
+                    padding: EdgeInsets.fromLTRB(widget.compact ? Sp.md : Sp.xl, Sp.md, widget.compact ? Sp.md : Sp.xl, Sp.xl),
+                    itemCount: v.chat.length + (_busy ? 1 : 0),
+                    itemBuilder: (_, i) {
+                      Widget wrap(Widget child) => Center(
+                        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: child),
+                      );
+                      if (i == v.chat.length) {
+                        return wrap(
+                          ValueListenableBuilder<String>(
+                            valueListenable: _live,
+                            builder: (_, live, _) => live.isEmpty
+                                ? Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: Sp.md),
+                                    child: Row(
+                                      children: [
+                                        if (s.setting('mascotChat', false) && s.setting('mascot', true))
+                                          const Padding(padding: EdgeInsets.only(right: Sp.sm), child: Mascot(mood: TiqoMood.think, size: 30))
+                                        else
+                                          const BlockLoader(color: C.faint),
+                                        const SizedBox(width: Sp.sm + 2),
+                                        const Text(
+                                          'Pensando…',
+                                          style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: _Answer(text: live, onConfig: () {}, live: true),
+                                  ),
+                          ),
+                        );
+                      }
+                      final m = v.chat[i];
+                      final me = m.role == 'user';
+                      return Entrance(
+                        offset: 6,
+                        child: wrap(
+                          Align(
+                            alignment: me ? Alignment.centerRight : Alignment.centerLeft,
+                            child: me
+                                ? ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 520),
+                                    child: Container(
+                                      margin: const EdgeInsets.only(top: Sp.md, bottom: Sp.xs),
+                                      padding: const EdgeInsets.symmetric(horizontal: Sp.lg - 2, vertical: Sp.sm + 2),
+                                      decoration: sqBox(color: C.s7, r: R.xl - 2),
+                                      child: SelectableText(
+                                        m.text,
+                                        style: const TextStyle(color: C.text, fontWeight: FontWeight.w400, fontSize: Fs.md, height: 1.45),
+                                      ),
+                                    ),
+                                  )
+                                : (s.setting('mascotChat', false) && s.setting('mascot', true))
+                                    ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                        const Padding(padding: EdgeInsets.only(top: Sp.sm, right: Sp.sm), child: Mascot(mood: TiqoMood.idle, size: 30)),
+                                        Expanded(child: _Answer(text: m.text, onConfig: () => setState(() => _config = true))),
+                                      ])
+                                    : _Answer(text: m.text, onConfig: () => setState(() => _config = true)),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              ),
-      ),
-      if (v.chat.isNotEmpty || widget.compact)
-        Padding(
-          padding: EdgeInsets.fromLTRB(widget.compact ? Sp.sm + 2 : Sp.xl, Sp.xs, widget.compact ? Sp.sm + 2 : Sp.xl, widget.compact ? Sp.sm + 2 : Sp.lg + 2),
-          child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: composer)),
         ),
-    ]);
+        if (v.chat.isNotEmpty || widget.compact || narrow)
+          Padding(
+            padding: narrow && !widget.compact
+                ? EdgeInsets.fromLTRB(Sp.md, Sp.xs, Sp.md, MediaQuery.paddingOf(context).bottom + Sp.sm)
+                : EdgeInsets.fromLTRB(widget.compact ? Sp.sm + 2 : Sp.xl, Sp.xs, widget.compact ? Sp.sm + 2 : Sp.xl, widget.compact ? Sp.sm + 2 : Sp.lg + 2),
+            child: Center(
+              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: composer),
+            ),
+          ),
+      ],
+    );
 
     if (widget.compact) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.sm, Sp.sm),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            const Icon(Ic.chatAi, size: 18, color: C.text2),
-            const SizedBox(width: Sp.sm + 2),
-            const Text('Asistente', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, height: 1.2)),
-            const SizedBox(width: Sp.sm),
-            Expanded(
-              child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500, height: 1.2)),
-            ),
-            if (v.chat.isNotEmpty) IconBtn(Ic.trash2, tip: 'Vaciar chat', size: 30, iconSize: 16, onTap: v.clearChat),
-            IconBtn(Ic.maximize2, tip: 'Abrir a pantalla grande', size: 30, iconSize: 16, onTap: () {
-              Nav.instance.setRight(null);
-              Nav.instance.go(Dest.ai);
-            }),
-            IconBtn(_config ? Ic.x : Ic.slidersHorizontal, tip: _config ? 'Volver al chat' : 'Configurar', size: 30, iconSize: 16, onTap: () => setState(() => _config = !_config)),
-          ]),
-        ),
-        if (webChatSupported) Padding(padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), child: modes),
-        Expanded(
-          child: web != null && !_config
-              ? WebChat(service: web, compact: true)
-              : _config
-              ? const Padding(padding: EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), child: _Config())
-              : LayoutBuilder(
-                  builder: (context, box) => Stack(children: [
-                    Positioned(
-                      top: 0,
-                      left: Sp.sm,
-                      right: Sp.sm,
-                      height: min(box.maxHeight * .5, 340),
-                      child: IgnorePointer(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(R.lg),
-                          child: AnimatedOpacity(opacity: v.chat.isEmpty ? 1 : 0, duration: Mo.slow, child: const AiCover()),
-                        ),
-                      ),
-                    ),
-                    Positioned.fill(child: chat),
-                  ]),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.sm, Sp.sm),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                const Icon(Ic.chatAi, size: 18, color: C.text2),
+                const SizedBox(width: Sp.sm + 2),
+                const Text(
+                  'Asistente',
+                  style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, height: 1.2),
                 ),
-        ),
-      ]);
-    }
-    return LayoutBuilder(builder: (context, box) => Stack(children: [
-      Positioned(
-        top: 0,
-        left: 0,
-        right: 0,
-        height: min(box.maxHeight * .64, 600),
-        child: Padding(padding: EdgeInsets.only(top: box.maxWidth < 600 ? 120 : 0), child: IgnorePointer(
-          child: AnimatedOpacity(opacity: v.chat.isEmpty && web == null ? 1 : 0, duration: Mo.slow, child: const AiCover()),
-        )),
-      ),
-      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      PageHead(
-        title: 'Asistente',
-        sub: null,
-        onMenu: widget.onMenu,
-        actions: [
-          if (webChatSupported && box.maxWidth >= 720) ...[SizedBox(width: 340, child: modes), const SizedBox(width: Sp.sm)],
-          if (v.chat.isNotEmpty && web == null) IconBtn(Ic.trash2, tip: 'Vaciar chat', onTap: v.clearChat),
-          const SizedBox(width: 4),
-          if (web == null) Btn('Configurar', icon: Ic.slidersHorizontal, onTap: () => setState(() => _config = !_config)),
+                const SizedBox(width: Sp.sm),
+                Expanded(
+                  child: Text(
+                    p.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400, height: 1.2),
+                  ),
+                ),
+                if (v.chat.isNotEmpty) IconBtn(Ic.trash2, tip: 'Vaciar chat', size: 30, iconSize: 16, onTap: v.clearChat),
+                IconBtn(
+                  Ic.maximize2,
+                  tip: 'Abrir a pantalla grande',
+                  size: 30,
+                  iconSize: 16,
+                  onTap: () {
+                    Nav.instance.setRight(null);
+                    Nav.instance.go(Dest.ai);
+                  },
+                ),
+                IconBtn(_config ? Ic.x : Ic.slidersHorizontal, tip: _config ? 'Volver al chat' : 'Configurar', size: 30, iconSize: 16, onTap: () => setState(() => _config = !_config)),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _config
+                ? const Padding(padding: EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), child: _Config())
+                : LayoutBuilder(
+                    builder: (context, box) => Stack(
+                      children: [
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          height: min(box.maxHeight * .6, 420),
+                          child: IgnorePointer(
+                            child: AnimatedOpacity(opacity: v.chat.isEmpty && !Wallpaper.instance.hasImage ? 1 : 0, duration: Mo.slow, child: const AiCover(fadeTop: true)),
+                          ),
+                        ),
+                        Positioned.fill(child: chat),
+                      ],
+                    ),
+                  ),
+          ),
         ],
-      ),
-      if (webChatSupported && box.maxWidth < 720) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, Sp.md), child: modes),
-      if (web != null)
-        Expanded(child: WebChat(service: web))
-      else
-      if (box.maxWidth < 720 && web == null)
-        Expanded(
-          child: _config
-              ? const Padding(padding: EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), child: _Config())
-              : chat,
-        )
-      else
-      Expanded(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(child: chat),
-          AnimatedContainer(
-            duration: Mo.panel,
-            curve: Mo.settle,
-            width: _config ? 360 : 0,
-            child: ClipRect(
-              child: OverflowBox(
-                alignment: Alignment.centerLeft,
-                minWidth: 360,
-                maxWidth: 360,
-                child: const Padding(padding: EdgeInsets.fromLTRB(0, 0, Sp.lg, Sp.lg), child: _Config()),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, box) => Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: box.maxWidth < 600 ? box.maxHeight * .62 : min(box.maxHeight * .64, 600),
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: v.chat.isEmpty && !Wallpaper.instance.hasImage ? 1 : 0,
+                duration: Mo.slow,
+                child: AiCover(fadeTop: box.maxWidth < 600),
               ),
             ),
           ),
-        ]),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PageHead(
+                title: 'Asistente',
+                sub: null,
+                onMenu: widget.onMenu,
+                actions: [
+                  if (v.chat.isNotEmpty) IconBtn(Ic.trash2, tip: 'Vaciar chat', onTap: v.clearChat),
+                  const SizedBox(width: 4),
+                  Btn('Configurar', icon: Ic.slidersHorizontal, onTap: () => setState(() => _config = !_config)),
+                ],
+              ),
+              if (box.maxWidth < 720)
+                Expanded(
+                  child: _config ? const Padding(padding: EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), child: _Config()) : chat,
+                )
+              else
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: chat),
+                      AnimatedContainer(
+                        duration: Mo.panel,
+                        curve: Mo.settle,
+                        width: _config ? 360 : 0,
+                        child: ClipRect(
+                          child: OverflowBox(
+                            alignment: Alignment.centerLeft,
+                            minWidth: 360,
+                            maxWidth: 360,
+                            child: const Padding(padding: EdgeInsets.fromLTRB(0, 0, Sp.lg, Sp.lg), child: _Config()),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     ]),
     ]));
