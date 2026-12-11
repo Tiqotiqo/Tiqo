@@ -466,59 +466,101 @@ class _SketchCardState extends State<_SketchCard> {
       child: GestureDetector(
         onTap: widget.onTap,
         onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
-        onLongPressStart: (d) => widget.onMenu(d.globalPosition),
+        onLongPressStart: (d) {
+          HapticFeedback.mediumImpact();
+          widget.onMenu(d.globalPosition);
+        },
         child: AnimatedContainer(
           duration: Mo.fast,
           curve: Mo.ease,
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: _h ? C.s3 : C.s2,
-            borderRadius: BorderRadius.circular(R.lg),
-            border: Border.all(color: _h ? C.lineStrong : C.line),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(
-              child: Stack(fit: StackFit.expand, children: [
-                ClipRRect(borderRadius: BorderRadius.circular(R.lg - 6), child: RepaintBoundary(child: _Thumb(s))),
-                Positioned(
-                  right: 6,
-                  top: 6,
-                  child: AnimatedOpacity(
-                    opacity: _h || touchUI(context) ? 1 : 0,
-                    duration: Mo.fast,
-                    child: Builder(
-                      builder: (ctx) => IconBtn(Ic.ellipsis, size: 28, iconSize: 16, fill: C.s5, color: C.text2, tip: 'Opciones', onTap: () {
-                        final b = ctx.findRenderObject() as RenderBox;
-                        widget.onMenu(b.localToGlobal(Offset(0, b.size.height + 4)));
-                      }),
+          padding: const EdgeInsets.all(Sp.sm),
+          decoration: BoxDecoration(color: _h ? C.hover : C.s3, borderRadius: BorderRadius.circular(R.lg)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(R.md - 2),
+                      child: RepaintBoundary(child: _Thumb(s)),
                     ),
-                  ),
-                ),
-              ]),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.md - 2, Sp.sm, Sp.xs + 2),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  if (s.pinned) ...[const Icon(IcF.pin, size: 13, color: C.amber), const SizedBox(width: 6)],
-                  Expanded(
-                    child: Text(s.title.isEmpty ? 'Sin título' : s.title,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.md, height: 1.3)),
-                  ),
-                ]),
-                const SizedBox(height: 3),
-                Row(children: [
-                  if (widget.showFolder && s.folder.isNotEmpty) ...[
-                    const Icon(Ic.folder, size: 12, color: C.faint),
-                    const SizedBox(width: 4),
-                    Flexible(child: Text(s.folder, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint))),
-                    const Text('  ·  ', style: TextStyle(fontSize: Fs.xs, color: C.dim)),
+                    if (!touchUI(context))
+                      Positioned(
+                        right: 6,
+                        top: 6,
+                        child: AnimatedOpacity(
+                          opacity: _h ? 1 : 0,
+                          duration: Mo.fast,
+                          child: Builder(
+                            builder: (ctx) => IconBtn(
+                              Ic.ellipsis,
+                              size: 28,
+                              iconSize: 16,
+                              fill: C.s5,
+                              color: C.text2,
+                              tip: 'Opciones',
+                              onTap: () {
+                                final b = ctx.findRenderObject() as RenderBox;
+                                widget.onMenu(b.localToGlobal(Offset(0, b.size.height + 4)));
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
-                  Text(_when(s.updated), maxLines: 1, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
-                ]),
-              ]),
-            ),
-          ]),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Sp.xs + 2, Sp.md, Sp.xs, Sp.xs),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        if (s.pinned) ...[const Icon(IcF.pin, size: 13, color: C.amber), const SizedBox(width: 6)],
+                        Expanded(
+                          child: Text(
+                            s.title.isEmpty ? 'Sin título' : s.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        if (widget.showFolder && s.folder.isNotEmpty) ...[
+                          const Icon(Ic.folder, size: 12, color: C.faint),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              s.folder,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: Fs.xs, color: C.faint),
+                            ),
+                          ),
+                          const Text(
+                            '  ·  ',
+                            style: TextStyle(fontSize: Fs.xs, color: C.dim),
+                          ),
+                        ],
+                        Text(
+                          _when(s.updated),
+                          maxLines: 1,
+                          style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -536,33 +578,43 @@ class _NewCardState extends State<_NewCard> {
   bool _h = false;
   @override
   Widget build(BuildContext context) => MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _h = true),
-        onExit: (_) => setState(() => _h = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: Mo.fast,
-            curve: Mo.ease,
-            decoration: BoxDecoration(
-              color: _h ? C.hover : Colors.transparent,
-              borderRadius: BorderRadius.circular(R.lg),
-              border: Border.all(color: _h ? C.lineStrong : C.line),
-            ),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              AnimatedContainer(
-                duration: Mo.fast,
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(color: _h ? C.s7 : C.s4, shape: BoxShape.circle, border: Border.all(color: C.lineSoft)),
-                child: Icon(Ic.plus, size: 18, color: _h ? kText : kMuted),
-              ),
-              const SizedBox(height: Sp.md),
-              Text('Nuevo lienzo', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: _h ? kText : kMuted)),
-            ]),
-          ),
+    cursor: SystemMouseCursors.click,
+    onEnter: (_) => setState(() => _h = true),
+    onExit: (_) => setState(() => _h = false),
+    child: GestureDetector(
+      onTap: widget.onTap,
+      child: AnimatedContainer(
+        duration: Mo.fast,
+        curve: Mo.ease,
+        decoration: BoxDecoration(
+          color: _h ? C.hover : Colors.transparent,
+          borderRadius: BorderRadius.circular(R.lg),
+          border: Border.all(color: _h ? C.lineStrong : C.line),
         ),
-      );
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: Mo.fast,
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: _h ? C.s7 : C.s4,
+                shape: BoxShape.circle,
+                border: Border.all(color: C.lineSoft),
+              ),
+              child: Icon(Ic.plus, size: 18, color: _h ? kText : kMuted),
+            ),
+            const SizedBox(height: Sp.md),
+            Text(
+              'Nuevo lienzo',
+              style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: _h ? kText : kMuted),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _SketchRow extends StatelessWidget {
@@ -576,34 +628,71 @@ class _SketchRow extends StatelessWidget {
     final touch = touchUI(context);
     final narrow = MediaQuery.sizeOf(context).width < 600;
     return GestureDetector(
-        onSecondaryTapUp: (d) => onMenu(d.globalPosition),
-        onLongPressStart: (d) => onMenu(d.globalPosition),
-        child: Hover(
-          onTap: onTap,
-          r: R.md,
-          padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 6),
-          builder: (h) => Row(children: [
-            SizedBox(width: 64, height: 44, child: ClipRRect(borderRadius: BorderRadius.circular(R.xs), child: RepaintBoundary(child: _Thumb(s)))),
+      onSecondaryTapUp: (d) => onMenu(d.globalPosition),
+      onLongPressStart: (d) => onMenu(d.globalPosition),
+      child: Hover(
+        onTap: onTap,
+        r: R.md,
+        padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 6),
+        builder: (h) => Row(
+          children: [
+            SizedBox(
+              width: 64,
+              height: 44,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(R.xs),
+                child: RepaintBoundary(child: _Thumb(s)),
+              ),
+            ),
             const SizedBox(width: Sp.md + 2),
             if (s.pinned) ...[const Icon(IcF.pin, size: 13, color: C.amber), const SizedBox(width: 6)],
-            Expanded(child: Text(s.title.isEmpty ? 'Sin título' : s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.md))),
-            if (!narrow) SizedBox(width: 160, child: Text(s.folder.isEmpty ? '' : s.folder, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: kMuted))),
+            Expanded(
+              child: Text(
+                s.title.isEmpty ? 'Sin título' : s.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w400, color: kText, fontSize: Fs.md),
+              ),
+            ),
+            if (!narrow)
+              SizedBox(
+                width: 160,
+                child: Text(
+                  s.folder.isEmpty ? '' : s.folder,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: Fs.sm, color: kMuted),
+                ),
+              ),
             SizedBox(
-                width: narrow ? 76 : 110,
-                child: Text(_when(s.updated), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]))),
+              width: narrow ? 76 : 110,
+              child: Text(
+                _when(s.updated),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]),
+              ),
+            ),
             const SizedBox(width: 6),
             Opacity(
               opacity: h || touch ? 1 : 0,
               child: Builder(
-                builder: (ctx) => IconBtn(Ic.ellipsis, size: 28, iconSize: 15, onTap: () {
-                  final b = ctx.findRenderObject() as RenderBox;
-                  onMenu(b.localToGlobal(Offset(0, b.size.height + 4)));
-                }),
+                builder: (ctx) => IconBtn(
+                  Ic.ellipsis,
+                  size: 28,
+                  iconSize: 15,
+                  onTap: () {
+                    final b = ctx.findRenderObject() as RenderBox;
+                    onMenu(b.localToGlobal(Offset(0, b.size.height + 4)));
+                  },
+                ),
               ),
             ),
-          ]),
+          ],
         ),
-      );
+      ),
+    );
   }
 }
 
@@ -660,11 +749,12 @@ class _SketchPainter extends CustomPainter {
       _draw(canvas, els[i]);
       if (i == selected) {
         canvas.drawRRect(
-            RRect.fromRectAndRadius(_bounds(els[i]).inflate(8), const Radius.circular(6)),
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.4
-              ..color = accent);
+          RRect.fromRectAndRadius(_bounds(els[i]).inflate(8), const Radius.circular(6)),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4
+            ..color = accent,
+        );
       }
     }
     canvas.restore();
@@ -697,7 +787,10 @@ class _SketchPainter extends CustomPainter {
         c.drawPath(path, p);
       case 'text':
         final tp = TextPainter(
-          text: TextSpan(text: e['v'], style: TextStyle(color: color, fontSize: (e['sz'] as num).toDouble(), fontWeight: FontWeight.w500, fontFamily: appFont, height: 1.3)),
+          text: TextSpan(
+            text: e['v'],
+            style: TextStyle(color: color, fontSize: (e['sz'] as num).toDouble(), fontWeight: FontWeight.w400, fontFamily: appFont, height: 1.3),
+          ),
           textDirection: TextDirection.ltr,
         )..layout();
         tp.paint(c, Offset((e['x'] as num).toDouble(), (e['y'] as num).toDouble()));
@@ -723,9 +816,12 @@ class _SketchPainter extends CustomPainter {
             final b = Offset((e['x2'] as num).toDouble(), (e['y2'] as num).toDouble());
             for (var k = 0; k < 2; k++) {
               final mid = Offset.lerp(a, b, .5)! + Offset(j() * 2, j() * 2);
-              c.drawPath(Path()
-                ..moveTo(a.dx + j(), a.dy + j())
-                ..quadraticBezierTo(mid.dx, mid.dy, b.dx + j(), b.dy + j()), p..strokeWidth = k == 0 ? w : w * .6);
+              c.drawPath(
+                Path()
+                  ..moveTo(a.dx + j(), a.dy + j())
+                  ..quadraticBezierTo(mid.dx, mid.dy, b.dx + j(), b.dy + j()),
+                p..strokeWidth = k == 0 ? w : w * .6,
+              );
             }
             if (e['t'] == 'arrow') {
               final ang = atan2(b.dy - a.dy, b.dx - a.dx);
