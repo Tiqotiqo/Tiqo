@@ -1,5 +1,6 @@
 import 'dart:async';
-import '../../mobile/m_kit.dart' show MenuDots, MRound;
+import '../../mobile/m_kit.dart' show MenuDots, MRound, M, MGroup, MLabel, MPress;
+import '../../mobile/m_sheet.dart' show showMActions, MAction;
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -17,8 +18,10 @@ import '../../app/shell.dart';
 import '../kit.dart';
 import 'dot_matrix.dart';
 import 'focus_faces.dart';
+import 'focus_tasks.dart';
 import '../../app/icons.dart';
 import '../pickers.dart';
+import '../mascot.dart';
 
 enum FocusPhase { work, shortBreak, longBreak }
 
@@ -384,21 +387,36 @@ class FocusView extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Opacity(
             opacity: f.running ? .5 : 1,
-            child: SizedBox(
-              width: 220,
-              child: SegTabs<bool>(
-                dense: true,
-                items: const [(false, 'Pomodoro', null), (true, 'Cronómetro', null)],
-                value: f.stopwatch,
-                onChanged: (v) {
-                  if (!f.running) f.setMode(v);
-                },
-              ),
+            child: PillTabs<bool>(
+              items: const [PillTab(false, 'Pomodoro', Ic.timer, color: C.red), PillTab(true, 'Cronómetro', Ic.clock, color: C.teal)],
+              value: f.stopwatch,
+              onChanged: (v) {
+                if (!f.running) f.setMode(v);
+              },
             ),
           ),
           ),
         ),
         const SizedBox(width: Sp.sm),
+        if (c.maxWidth < 600)
+          MRound(
+            Ic.slidersHorizontal,
+            tip: 'Opciones',
+            fill: focusBg(s).isEmpty ? null : const Color(0x73000000),
+            color: focusBg(s).isEmpty ? null : Colors.white,
+            onTap: () async {
+              final v = await showMActions<String>(context, const [
+                MAction('look', 'Estilo y fondo', icon: Ic.palette),
+                MAction('settings', 'Ajustes y registro', icon: Ic.slidersHorizontal),
+                MAction('zen', 'Modo Zen', icon: Ic.maximize2, group: 1),
+              ]);
+              if (!context.mounted) return;
+              if (v == 'look') editFocusLook(context);
+              if (v == 'settings') _settingsSheet(context);
+              if (v == 'zen') openZen(context);
+            },
+          )
+        else
         AnimatedContainer(
           duration: Mo.base,
           padding: const EdgeInsets.all(2),
@@ -409,20 +427,26 @@ class FocusView extends StatelessWidget {
             IconBtn(Ic.slidersHorizontal, tip: 'Ajustes y registro', color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => _settingsSheet(context)),
             const SizedBox(width: Sp.xs),
             IconBtn(Ic.maximize2, tip: 'Modo Zen', color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => openZen(context)),
+            if (c.maxWidth >= 760) ...[
+              const SizedBox(width: Sp.xs),
+              IconBtn(Ic.listChecks, tip: focusTasksOpen(s) ? 'Ocultar tareas' : 'Ver tus tareas', on: focusTasksOpen(s), color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => s.setSetting('focusTasksPanel', !focusTasksOpen(s))),
+            ],
           ]),
         ),
       ]);
-      return Stack(children: [
-        const Positioned.fill(child: FocusBackdrop()),
+      final panel = focusTasksOpen(s) && c.maxWidth >= 760;
+      final stage = Stack(children: [
+        Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onDoubleTap: () => openZen(context), child: const FocusBackdrop())),
         Positioned(
-          top: Sp.lg,
-          left: Sp.lg + 2,
-          right: Sp.lg,
+          top: c.maxWidth < 600 ? Sp.sm : Sp.lg,
+          left: c.maxWidth < 600 ? 16 : Sp.lg + 2,
+          right: c.maxWidth < 600 ? 16 : Sp.lg,
           child: DragArea(child: bar),
         ),
         Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(Sp.xl, 72, Sp.xl, Sp.x3),
+            hitTestBehavior: HitTestBehavior.deferToChild,
+            padding: EdgeInsets.fromLTRB(Sp.xl, 72, panel ? 360 : Sp.xl, Sp.x3),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(mainAxisSize: MainAxisSize.min, children: [
                 for (var i = 0; i < cycles; i++)
@@ -443,10 +467,17 @@ class FocusView extends StatelessWidget {
                 duration: springMs,
                 child: Text(phaseLabel(f),
                     key: ValueKey(phaseLabel(f)),
-                    style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, letterSpacing: .2, color: tq.muted)),
+                    style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, letterSpacing: .2, color: tq.muted)),
               ),
               const SizedBox(height: Sp.xl),
-              RepaintBoundary(child: _FocusClock(maxWidth: min(c.maxWidth - 48, 620), dots: dots, face: focusFace(s))),
+              GestureDetector(
+                onDoubleTap: () {
+                  if (f.running && f.strict && f.phase == FocusPhase.work && !f.stopwatch) return;
+                  haptic(true);
+                  f.running ? f.pause() : f.start();
+                },
+                child: RepaintBoundary(child: _FocusClock(maxWidth: min(c.maxWidth - 48 - (panel ? 340 : 0), 620), dots: panel ? (dots * .6).round().clamp(12, 56) : dots, face: focusFace(s))),
+              ),
               const SizedBox(height: Sp.x2),
               Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
                 _RoundGlass(icon: Ic.rotateCcw, tip: 'Terminar', visible: started && !(f.strict && f.running), onTap: f.stop),
@@ -475,7 +506,7 @@ class FocusView extends StatelessWidget {
                       child: Text(task?.title ?? 'Vincular tarea',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: task != null ? C.text : C.muted)),
+                          style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: task != null ? C.text : C.muted)),
                     ),
                   ]),
                 ),
@@ -515,14 +546,50 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
             ]),
           ),
         ),
+        Positioned(
+          top: 0,
+          right: 0,
+          bottom: 0,
+          child: IgnorePointer(
+            ignoring: !panel,
+            child: AnimatedSlide(
+              duration: Mo.panel,
+              curve: Mo.settle,
+              offset: panel ? Offset.zero : const Offset(1.05, 0),
+              child: AnimatedOpacity(
+                duration: Mo.base,
+                opacity: panel ? 1 : 0,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 60, Sp.md, Sp.md),
+                  child: Container(
+                    width: 330,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: focusBg(s).isEmpty ? C.s3 : C.s3.withValues(alpha: .86),
+                      borderRadius: BorderRadius.circular(R.lg),
+                      border: Border.all(color: C.line),
+                      boxShadow: kDepth,
+                    ),
+                    child: const FocusTasksPanel(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ]);
+      return stage;
     });
   }
 
   Future<void> _settingsSheet(BuildContext context) {
+    if (MediaQuery.sizeOf(context).width < 600) {
+      return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _FocusSettingsPage(onEdit: _editSession)));
+    }
+    final wide = MediaQuery.sizeOf(context).width >= 860;
     return showSqDialog(
       context,
-      width: 520,
+      width: wide ? 820 : 520,
       builder: (ctx) {
         final s = ctx.watch<AppState>();
         final today = dateOnly(DateTime.now());
@@ -530,68 +597,119 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
         final week = [for (var i = 6; i >= 0; i--) addDays(today, -i)];
         final perDay = [for (final d in week) s.focusMinutesOn(d)];
         final peak = perDay.fold<int>(1, max);
-        return SizedBox(
-          height: MediaQuery.sizeOf(ctx).height * .8,
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
-            _Settings(f: FocusController.instance),
-            const SectionHeader(title: 'Últimos 7 días'),
-            SizedBox(
-              height: 90,
+        final weekTotal = perDay.fold<int>(0, (a, b) => a + b);
+        Widget title(String t, String sub, {Widget? trailing}) => Padding(
+              padding: const EdgeInsets.only(bottom: Sp.md),
               child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                for (var i = 0; i < 7; i++)
-                  Expanded(
-                    child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                      Text('${perDay[i]}', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
-                      const SizedBox(height: 2),
-                      Container(
-                        height: 50 * perDay[i] / peak + 2,
-                        margin: const EdgeInsets.symmetric(horizontal: 6),
-                        decoration: BoxDecoration(color: week[i] == today ? C.amber : C.s7, borderRadius: BorderRadius.circular(R.xs - 2)),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(weekdayShort[week[i].weekday - 1], style: TextStyle(fontSize: Fs.xs, color: week[i] == today ? C.text : C.faint)),
-                    ]),
-                  ),
-              ]),
-            ),
-            SectionHeader(
-              title: 'Registro',
-              trailing: Btn('Añadir sesión', icon: Ic.plus, ghost: true, dense: true, onTap: () => _editSession(ctx, null)),
-            ),
-            for (final x in list)
-              Hover(
-                onTap: () => _editSession(ctx, x),
-                padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
-                builder: (h) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Sp.sm),
-                  child: Row(children: [
-                    const Icon(Ic.hourglass, size: 16, color: C.faint),
-                    const SizedBox(width: Sp.md),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(x.taskId != null ? (s.tasks[x.taskId]?.title ?? 'Tarea borrada') : (x.habitId != null ? (s.habits[x.habitId]?.name ?? 'Hábito') : 'Sin tarea'),
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
-                        const SizedBox(height: 2),
-                        Text('${DateFormat('EEE d, HH:mm', 'es').format(x.start)} · ${x.minutes} min${x.note.isEmpty ? '' : ' · ${x.note}'}',
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
-                      ]),
-                    ),
-                    Opacity(
-                      opacity: h || _touch(ctx) ? 1 : 0,
-                      child: IconBtn(Ic.x, size: _touch(ctx) ? 40 : 28, iconSize: 14, tip: 'Borrar sesión', onTap: () {
-                        s.deleteSession(x);
-                        toast(ctx, 'Sesión borrada', undo: true);
-                      }),
-                    ),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(t, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
+                    const SizedBox(height: 2),
+                    Text(sub, style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
                   ]),
                 ),
+                if (trailing != null) trailing,
+              ]),
+            );
+        final chart = Container(
+          padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.sm),
+          decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
+          child: SizedBox(
+            height: 104,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              for (var i = 0; i < 7; i++)
+                Expanded(
+                  child: Tooltip(
+                    message: '${perDay[i]} min',
+                    child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                      Text(perDay[i] == 0 ? '' : '${perDay[i]}', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                      const SizedBox(height: 3),
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(end: perDay[i] / peak),
+                        duration: const Duration(milliseconds: 500),
+                        curve: Mo.settle,
+                        builder: (_, v, _) => Container(
+                          height: 60 * v + 3,
+                          margin: const EdgeInsets.symmetric(horizontal: 7),
+                          decoration: BoxDecoration(color: week[i] == today ? C.amber : C.s7, borderRadius: BorderRadius.circular(4)),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(weekdayShort[week[i].weekday - 1], style: TextStyle(fontSize: Fs.xs, fontWeight: week[i] == today ? FontWeight.w600 : FontWeight.w400, color: week[i] == today ? C.text : C.faint)),
+                    ]),
+                  ),
+                ),
+            ]),
+          ),
+        );
+        final log = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final x in list)
+            Hover(
+              onTap: () => _editSession(ctx, x),
+              padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+              r: R.sm,
+              builder: (h) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: Sp.sm),
+                child: Row(children: [
+                  const Icon(Ic.hourglass, size: 16, color: C.faint),
+                  const SizedBox(width: Sp.md),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(x.taskId != null ? (s.tasks[x.taskId]?.title ?? 'Tarea borrada') : (x.habitId != null ? (s.habits[x.habitId]?.name ?? 'Hábito') : 'Sin tarea'),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text)),
+                      const SizedBox(height: 2),
+                      Text('${DateFormat('EEE d, HH:mm', 'es').format(x.start)}${x.note.isEmpty ? '' : ' · ${x.note}'}',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                    ]),
+                  ),
+                  Text('${x.minutes} min', style: const TextStyle(fontSize: Fs.sm, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
+                  Opacity(
+                    opacity: h || _touch(ctx) ? 1 : 0,
+                    child: IconBtn(Ic.x, size: _touch(ctx) ? 40 : 28, iconSize: 14, tip: 'Borrar sesión', onTap: () {
+                      s.deleteSession(x);
+                      toast(ctx, 'Sesión borrada', undo: true);
+                    }),
+                  ),
+                ]),
               ),
-            if (list.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: Sp.lg),
-                child: Text('Aún sin sesiones. Empieza un Pomodoro y aparecerá aquí.', style: TextStyle(color: C.muted, fontSize: Fs.sm)),
-              ),
-          ]),
+            ),
+          if (list.isEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: Sp.xl, horizontal: Sp.lg),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
+              child: const Column(children: [
+                Icon(Ic.hourglass, size: 20, color: C.faint),
+                SizedBox(height: Sp.sm),
+                Text('Aún sin sesiones', style: TextStyle(color: C.text2, fontSize: Fs.md, fontWeight: FontWeight.w400)),
+                SizedBox(height: 2),
+                Text('Empieza un Pomodoro y aparecerá aquí.', textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
+              ]),
+            ),
+        ]);
+        final left = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          title('Ajustes', 'Duraciones y cómo se comporta el temporizador.'),
+          _Settings(f: FocusController.instance),
+        ]);
+        final right = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          title('Últimos 7 días', '${weekTotal ~/ 60}h ${(weekTotal % 60).toString().padLeft(2, '0')}m en total'),
+          chart,
+          const SizedBox(height: Sp.xl),
+          title('Registro', '${list.length} ${list.length == 1 ? 'sesión' : 'sesiones'} esta semana',
+              trailing: Btn('Añadir sesión', icon: Ic.plus, ghost: true, dense: true, onTap: () => _editSession(ctx, null))),
+          log,
+        ]);
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .82),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(Sp.xl),
+            child: wide
+                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: left),
+                    const SizedBox(width: Sp.xl),
+                    Expanded(child: right),
+                  ])
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [left, const SizedBox(height: Sp.xl), right]),
+          ),
         );
       },
     );
