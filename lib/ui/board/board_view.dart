@@ -13,21 +13,29 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/icons.dart';
+import '../../app/back_layer.dart';
 import '../../app/nav.dart';
 import '../../app/native/win_native.dart' show openExternal;
 import '../../data/vault.dart';
 import '../common.dart';
+import '../../mobile/m_kit.dart' show M, MPress, MRound, MenuDots;
+import '../../mobile/m_sheet.dart' show showMActions, MAction;
 import '../empty.dart';
 import '../notes/md_blocks.dart';
 import '../kit.dart';
 import '../notes/notes_view.dart' show mdStyle, NoteNav;
 import '../files/files_view.dart' show fileKind;
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:image/image.dart' as img;
+import 'package:pdfrx/pdfrx.dart' show PdfDocument;
+import '../color_picker.dart';
 
 abstract final class BoardNav {
   static String? open;
 }
 
-const _presets = {'1': Color(0xFFFF5A4E), '2': Color(0xFFFF9F0A), '3': Color(0xFFFFCF33), '4': Color(0xFF30D158), '5': Color(0xFF2ED3C6), '6': Color(0xFFA48BFF)};
+const _presets = {'1': C.red, '2': C.sand, '3': C.amber, '4': C.green, '5': C.teal, '6': C.violet};
 
 Color? _color(Object? v) {
   if (v is! String || v.isEmpty) return null;
@@ -74,7 +82,10 @@ class _BoardViewState extends State<BoardView> {
       child: b != null
           ? OpenZoom(
               key: ValueKey(b.id),
-              child: BoardEditor(board: b, onBack: () => setState(() => _open = null)),
+              child: BackLayer(
+                onBack: () => setState(() => _open = null),
+                child: BoardEditor(board: b, onBack: () => setState(() => _open = null)),
+              ),
             )
           : _Gallery(key: const ValueKey('gallery'), onMenu: widget.onMenu, onOpen: (id) => setState(() => _open = id)),
     );
@@ -94,8 +105,10 @@ class _Gallery extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        FabClaim(onTap: create),
         PageHead(
           title: 'Canvas',
+          phoneSub: items.isEmpty ? 'Tablero libre de ideas' : null,
           sub: items.isEmpty ? 'Tarjetas, notas e imágenes unidas en un tablero libre' : '${items.length} ${items.length == 1 ? 'tablero' : 'tableros'}',
           onMenu: onMenu,
         ),
@@ -117,15 +130,20 @@ class _Gallery extends StatelessWidget {
                   ],
                 )
               : GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.sm, Sp.xl, Sp.xl),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 320, mainAxisSpacing: Sp.lg, crossAxisSpacing: Sp.lg, childAspectRatio: 1.15),
-                  itemCount: items.length + 1,
-                  itemBuilder: (context, i) => i == 0
-                      ? NewTile(label: 'Nuevo canvas', sub: 'Doble clic dentro para escribir', onTap: create)
-                      : Entrance(
-                          delay: Duration(milliseconds: min(i, 8) * 30),
-                          child: _BoardCard(board: items[i - 1], onTap: () => onOpen(items[i - 1].id)),
-                        ),
+                  padding: touchUI(context) ? const EdgeInsets.fromLTRB(16, Sp.sm, 16, 120) : const EdgeInsets.fromLTRB(Sp.xl, Sp.sm, Sp.xl, Sp.xl),
+                  gridDelegate: touchUI(context)
+                      ? const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: .92)
+                      : const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 320, mainAxisSpacing: Sp.lg, crossAxisSpacing: Sp.lg, childAspectRatio: 1.15),
+                  itemCount: items.length + (!touchUI(context) || items.length.isOdd ? 1 : 0),
+                  itemBuilder: (context, j) {
+                    final i = touchUI(context) ? (j == items.length ? 0 : j + 1) : j;
+                    return i == 0
+                        ? NewTile(label: 'Nuevo canvas', sub: touchUI(context) ? 'Toca dos veces dentro para escribir' : 'Doble clic dentro para escribir', onTap: create)
+                        : Entrance(
+                            delay: Duration(milliseconds: min(i, 8) * 30),
+                            child: _BoardCard(board: items[i - 1], onTap: () => onOpen(items[i - 1].id)),
+                          );
+                  },
                 ),
         ),
       ],
@@ -141,22 +159,28 @@ class _BoardCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = board.nodes.length;
+    Future<void> menu() async {
+      final box = context.findRenderObject() as RenderBox;
+      final r = await menuAt<String>(context, box.localToGlobal(box.size.center(Offset.zero)), [
+        MenuOpt('pin', board.pinned ? 'Desfijar' : 'Fijar', icon: board.pinned ? IcF.pin : Ic.pin),
+        const MenuOpt('del', 'Borrar', icon: Ic.trash2, danger: true, divider: true),
+      ]);
+      if (r == 'pin') {
+        board.pinned = !board.pinned;
+        Vault.instance.saveBoard(board);
+      } else if (r == 'del' && context.mounted) {
+        if (!await confirmSq(context, 'Borrar «${board.title}»', 'Se borra el lienzo con todas sus tarjetas y uniones. No se puede deshacer.')) return;
+        Vault.instance.deleteBoard(board);
+        if (context.mounted) toast(context, 'Canvas borrado');
+      }
+    }
+
     return Hover(
       onTap: onTap,
-      onSecondaryTap: () async {
-        final box = context.findRenderObject() as RenderBox;
-        final r = await menuAt<String>(context, box.localToGlobal(box.size.center(Offset.zero)), [
-          MenuOpt('pin', board.pinned ? 'Desfijar' : 'Fijar', icon: board.pinned ? IcF.pin : Ic.pin),
-          const MenuOpt('del', 'Borrar', icon: Ic.trash2, danger: true, divider: true),
-        ]);
-        if (r == 'pin') {
-          board.pinned = !board.pinned;
-          Vault.instance.saveBoard(board);
-        } else if (r == 'del' && context.mounted) {
-          if (!await confirmSq(context, 'Borrar «${board.title}»', 'Se borra el lienzo con todas sus tarjetas y uniones. No se puede deshacer.')) return;
-          Vault.instance.deleteBoard(board);
-          if (context.mounted) toast(context, 'Canvas borrado');
-        }
+      onSecondaryTap: menu,
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        menu();
       },
       r: R.lg,
       color: C.s3,
@@ -281,6 +305,7 @@ class BoardEditor extends StatefulWidget {
 }
 
 class _BoardEditorState extends State<BoardEditor> {
+  Offset? _grabAt;
   late final List<Map<String, dynamic>> _nodes = widget.board.nodes;
   late final List<Map<String, dynamic>> _edges = widget.board.edges;
   late final _title = TextEditingController(text: widget.board.title);
@@ -345,7 +370,7 @@ class _BoardEditorState extends State<BoardEditor> {
     _save?.cancel();
     _save = Timer(const Duration(milliseconds: 400), () {
       _flush();
-      if (mounted) setState(() {}); // activa «Deshacer» en la barra
+      if (mounted) setState(() {});
     });
   }
 
@@ -376,6 +401,73 @@ class _BoardEditorState extends State<BoardEditor> {
       _zoom = nz;
       _pan = at - s * nz;
     });
+  }
+
+  final _shot = GlobalKey();
+  bool _exporting = false;
+
+  Future<void> _export(String kind) async {
+    final name = (_title.text.trim().isEmpty ? 'Canvas' : _title.text.trim()).replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
+    if (kind == 'canvas') {
+      final data = utf8.encode(const JsonEncoder.withIndent('  ').convert({'nodes': _nodes, 'edges': _edges}));
+      final r = await FilePicker.platform.saveFile(fileName: '$name.canvas', bytes: Uint8List.fromList(data));
+      if (r != null && mounted) toast(context, 'Canvas exportado');
+      return;
+    }
+    setState(() => _exporting = true);
+    final z = _zoom, p = _pan;
+    final sel = Set.of(_sel), edge = _selEdge, editing = _editing;
+    try {
+      setState(() {
+        _sel.clear();
+        _selEdge = null;
+        _editing = null;
+      });
+      _fit();
+      await WidgetsBinding.instance.endOfFrame;
+      await Future.delayed(const Duration(milliseconds: 60));
+      await WidgetsBinding.instance.endOfFrame;
+      final rb = _shot.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (rb == null) throw StateError('sin vista');
+      const ratio = 2.5;
+      final im = await rb.toImage(pixelRatio: ratio);
+      Uint8List out;
+      String ext;
+      if (kind == 'png') {
+        out = (await im.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+        ext = 'png';
+      } else {
+        final raw = (await im.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+        final jpg = img.encodeJpg(img.Image.fromBytes(width: im.width, height: im.height, bytes: raw.buffer, numChannels: 4, order: img.ChannelOrder.rgba), quality: 92);
+        if (kind == 'jpg') {
+          out = jpg;
+          ext = 'jpg';
+        } else {
+          final doc = await PdfDocument.createFromJpegData(jpg, width: im.width / ratio * .75, height: im.height / ratio * .75, sourceName: 'canvas:${DateTime.now().microsecondsSinceEpoch}');
+          out = await doc.encodePdf();
+          await doc.dispose();
+          ext = 'pdf';
+        }
+      }
+      im.dispose();
+      final r = await FilePicker.platform.saveFile(fileName: '$name.$ext', bytes: out);
+      if (r != null && mounted) toast(context, 'Canvas exportado');
+    } catch (_) {
+      if (mounted) toast(context, 'No se pudo exportar');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _zoom = z;
+          _pan = p;
+          _sel
+            ..clear()
+            ..addAll(sel);
+          _selEdge = edge;
+          _editing = editing;
+          _exporting = false;
+        });
+      }
+    }
   }
 
   void _fit() {
@@ -413,6 +505,26 @@ class _BoardEditorState extends State<BoardEditor> {
       ..add(n['id'] as String);
     _changed();
     return n;
+  }
+
+  void _keepEditingVisible() {
+    final id = _editing;
+    if (id == null || _view == Size.zero) return;
+    final n = _node(id);
+    if (n == null) return;
+    final r = _rectOf(n);
+    const m = 16.0;
+    final bar = touchUI(context) ? 76.0 : m;
+    final top = _pan.dy + r.top * _zoom;
+    final bottom = _pan.dy + r.bottom * _zoom;
+    final left = _pan.dx + r.left * _zoom;
+    final right = _pan.dx + r.right * _zoom;
+    var dx = 0.0, dy = 0.0;
+    if (bottom > _view.height - bar) dy = _view.height - bar - bottom;
+    if (top + dy < m) dy = m - top;
+    if (right > _view.width - m) dx = _view.width - m - right;
+    if (left + dx < m) dx = m - left;
+    if (dx.abs() > .5 || dy.abs() > .5) setState(() => _pan += Offset(dx, dy));
   }
 
   void _addText({Offset? at}) {
@@ -472,7 +584,7 @@ class _BoardEditorState extends State<BoardEditor> {
                                         n.title.isEmpty ? 'Sin título' : n.title,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+                                        style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400),
                                       ),
                                     ),
                                     if (n.folder.isNotEmpty)
@@ -567,7 +679,7 @@ class _BoardEditorState extends State<BoardEditor> {
     void undo() {
       if (!mounted) return;
       _restore(before);
-      _flush(); // queda como un paso más del historial (Ctrl Z lo vuelve a quitar)
+      _flush();
     }
 
     if (_selEdge != null) {
@@ -695,39 +807,109 @@ class _BoardEditorState extends State<BoardEditor> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.sm),
-            child: SizedBox(
-              height: 36,
+          if (MediaQuery.sizeOf(context).width < 600)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(M.side, 8, M.side, 10),
               child: Row(
                 children: [
-                  IconBtn(Ic.chevronLeft, size: 32, iconSize: 17, tip: 'Volver a Canvas (Esc)', onTap: widget.onBack),
-                  const SizedBox(width: Sp.xs),
+                  MRound(Ic.chevronLeft, tip: 'Volver', onTap: widget.onBack),
+                  const SizedBox(width: Sp.md),
                   Expanded(
-                    child: TextField(
-                      controller: _title,
-                      onChanged: (_) => _changed(),
-                      style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
-                      cursorColor: C.text,
-                      decoration: const InputDecoration(
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        filled: false,
-                        isDense: true,
-                        contentPadding: EdgeInsets.symmetric(horizontal: Sp.sm, vertical: Sp.sm),
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextField(
+                          controller: _title,
+                          onChanged: (_) => _changed(),
+                          maxLines: 1,
+                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.5, height: 1.15, color: C.text),
+                          cursorColor: C.text,
+                          decoration: const InputDecoration(
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            filled: false,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text('${_nodes.length} ${_nodes.length == 1 ? 'tarjeta' : 'tarjetas'}', style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+                      ],
                     ),
                   ),
-                  Text(
-                    '${_nodes.length} ${_nodes.length == 1 ? 'tarjeta' : 'tarjetas'}',
-                    style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
-                  ),
                   const SizedBox(width: Sp.sm),
+                  MenuDots(
+                    onTap: _exporting
+                        ? () {}
+                        : () async {
+                            final r = await showMActions<String>(context, const [
+                              MAction('png', 'Exportar como PNG', icon: Ic.imagePlus, group: 0),
+                              MAction('jpg', 'Exportar como JPG', icon: Ic.imagePlus, group: 0),
+                              MAction('pdf', 'Exportar como PDF', icon: Ic.pdf, group: 0),
+                              MAction('canvas', 'Archivo .canvas', icon: Ic.code, group: 1),
+                            ]);
+                            if (r != null) await _export(r);
+                          },
+                  ),
                 ],
               ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.sm),
+              child: SizedBox(
+                height: 36,
+                child: Row(
+                  children: [
+                    IconBtn(Ic.chevronLeft, size: 32, iconSize: 17, tip: 'Volver a Canvas (Esc)', onTap: widget.onBack),
+                    const SizedBox(width: Sp.xs),
+                    Expanded(
+                      child: TextField(
+                        controller: _title,
+                        onChanged: (_) => _changed(),
+                        style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
+                        cursorColor: C.text,
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          filled: false,
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(horizontal: Sp.sm, vertical: Sp.sm),
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${_nodes.length} ${_nodes.length == 1 ? 'tarjeta' : 'tarjetas'}',
+                      style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
+                    ),
+                    const SizedBox(width: Sp.sm),
+                    Builder(
+                      builder: (b) => Btn(
+                        _exporting ? 'Exportando…' : 'Exportar',
+                        icon: Ic.download,
+                        dense: true,
+                        ghost: true,
+                        onTap: _exporting
+                            ? null
+                            : () async {
+                                final box = b.findRenderObject() as RenderBox;
+                                final r = await menuAt<String>(b, box.localToGlobal(Offset(0, box.size.height + 4)), const [
+                                  MenuOpt('png', 'Imagen PNG', icon: Ic.imagePlus),
+                                  MenuOpt('jpg', 'Imagen JPG', icon: Ic.imagePlus),
+                                  MenuOpt('pdf', 'Documento PDF', icon: Ic.pdf),
+                                  MenuOpt('canvas', 'Archivo .canvas (JSON Canvas)', icon: Ic.code, divider: true),
+                                ]);
+                                if (r != null) await _export(r);
+                              },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(Sp.md, 0, Sp.md, Sp.md),
@@ -736,20 +918,31 @@ class _BoardEditorState extends State<BoardEditor> {
                 child: LayoutBuilder(
                   builder: (context, c) {
                     _view = c.biggest;
+                    if (_editing != null) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) _keepEditingVisible();
+                      });
+                    }
                     if (!_fitted) {
                       _fitted = true;
                       WidgetsBinding.instance.addPostFrameCallback((_) => _fit());
                     }
                     return Stack(
                       children: [
-                        Positioned.fill(child: _surface()),
+                        Positioned.fill(
+                          child: RepaintBoundary(key: _shot, child: _surface()),
+                        ),
                         ?_selectionBar(),
-                        Positioned(
-                          left: Sp.sm,
-                          right: Sp.sm,
-                          bottom: Sp.lg,
-                          child: Center(
-                            child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: _toolbar()),
+                        if (MediaQuery.sizeOf(context).width < 600)
+                          Positioned(left: 12, right: 12, bottom: 12 + MediaQuery.viewPaddingOf(context).bottom, child: _phoneToolbar())
+                        else
+                          Positioned(
+                            left: Sp.sm,
+                            right: Sp.sm,
+                            bottom: Sp.lg,
+                            child: Center(
+                              child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: _toolbar()),
+                            ),
                           ),
                         ),
                         if (_nodes.isEmpty)
