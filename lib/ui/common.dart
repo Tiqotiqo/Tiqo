@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
@@ -16,6 +18,8 @@ import 'empty.dart';
 import '../app/island.dart';
 import '../app/nav.dart';
 import 'kit.dart';
+import 'color_picker.dart';
+import 'glyph.dart' show Glyph;
 
 const weekdayShort = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const weekdayNames = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
@@ -58,7 +62,13 @@ String fmtShortDay(DateTime d, DateTime now) {
   return d.year == now.year ? base : '$base ${d.year}';
 }
 
-String greeting(DateTime now) => now.hour < 6 ? 'Buenas noches' : now.hour < 13 ? 'Buenos días' : now.hour < 21 ? 'Buenas tardes' : 'Buenas noches';
+String greeting(DateTime now) => now.hour < 6
+    ? 'Buenas noches'
+    : now.hour < 13
+    ? 'Buenos días'
+    : now.hour < 21
+    ? 'Buenas tardes'
+    : 'Buenas noches';
 
 String fmtDay(DateTime d, DateTime now) {
   final diff = dateOnly(d).difference(dateOnly(now)).inDays;
@@ -72,10 +82,13 @@ final _pendingSaves = <String, (Timer, VoidCallback)>{};
 
 void saveSoon(String key, VoidCallback save) {
   _pendingSaves.remove(key)?.$1.cancel();
-  _pendingSaves[key] = (Timer(const Duration(milliseconds: 350), () {
-    _pendingSaves.remove(key);
-    save();
-  }), save);
+  _pendingSaves[key] = (
+    Timer(const Duration(milliseconds: 350), () {
+      _pendingSaves.remove(key);
+      save();
+    }),
+    save,
+  );
 }
 
 void flushSaves([String? prefix]) {
@@ -117,12 +130,36 @@ void toast(BuildContext context, String text, {bool undo = false, VoidCallback? 
   } catch (_) {}
   overlay ??= Nav.instance.navigatorKey.currentState?.overlay;
   if (overlay == null) return;
+  final live = _Toast.current?.currentState;
+  if (live != null && live.morph(text, undo, onUndo)) return;
   _Toast.current?.dismiss();
   late OverlayEntry e;
   final key = GlobalKey<_ToastState>();
-  e = OverlayEntry(builder: (_) => _Toast(key: key, text: text, undo: undo, onUndo: onUndo, onGone: () => e.remove()));
+  e = OverlayEntry(
+    builder: (_) => _Toast(key: key, text: text, undo: undo, onUndo: onUndo, onGone: () => e.remove()),
+  );
   overlay.insert(e);
   _Toast.current = key;
+}
+
+class _Countdown extends CustomPainter {
+  _Countdown(this.v, this.color);
+  final double v;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = (Offset.zero & size).deflate(1.2);
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(r, 0, pi * 2, false, p..color = color.withValues(alpha: .18));
+    canvas.drawArc(r, -pi / 2, pi * 2 * v, false, p..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_Countdown o) => o.v != v;
 }
 
 class _Toast extends StatefulWidget {
@@ -143,112 +180,255 @@ extension on GlobalKey<_ToastState> {
 }
 
 class _ToastState extends State<_Toast> with TickerProviderStateMixin {
-  late final _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 280), reverseDuration: const Duration(milliseconds: 170))..forward();
-  late final _life = AnimationController(vsync: this, duration: Duration(milliseconds: widget.undo ? 4500 : 2400))
+  static const _squish = SpringDescription(mass: .9, stiffness: 240, damping: 22);
+  static const _morph = SpringDescription(mass: 1.1, stiffness: 170, damping: 30);
+
+  late final _drop = AnimationController.unbounded(vsync: this);
+  late final _open = AnimationController.unbounded(vsync: this);
+  late final _life = AnimationController(vsync: this, duration: _lifeFor(widget.undo))
     ..addStatusListener((st) {
       if (st == AnimationStatus.completed) close();
-    })
-    ..forward();
+    });
+
+  late String _text = widget.text;
+  late bool _undo = widget.undo;
+  late VoidCallback? _onUndo = widget.onUndo;
+  int _gen = 0;
   bool _closing = false;
+
+  static Duration _lifeFor(bool undo) => Duration(milliseconds: undo ? 4500 : 2400);
+
+  void _go(AnimationController c, SpringDescription s, double to) {
+    if (reduceMotion) {
+      c.value = to;
+    } else {
+      c.animateWith(SpringSimulation(s, c.value, to, c.velocity));
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _go(_drop, _squish, 1);
+    Future.delayed(Duration(milliseconds: reduceMotion ? 0 : 110), () {
+      if (mounted && !_closing) _go(_open, _morph, 1);
+    });
+    _life.forward();
+  }
+
+  bool morph(String text, bool undo, VoidCallback? onUndo) {
+    if (_closing || !mounted) return false;
+    setState(() {
+      _text = text;
+      _undo = undo;
+      _onUndo = onUndo;
+      _gen++;
+    });
+    if (!reduceMotion) {
+      _drop.value = .97;
+      _go(_drop, _squish, 1);
+    }
+    _life
+      ..duration = _lifeFor(undo)
+      ..forward(from: 0);
+    return true;
+  }
 
   Future<void> close() async {
     if (_closing || !mounted) return;
     _closing = true;
     _life.stop();
-    await _in.reverse();
+    if (!reduceMotion) {
+      await _open.animateTo(0, duration: const Duration(milliseconds: 160), curve: Curves.easeInCubic);
+      if (!mounted) return;
+      await _drop.animateTo(0, duration: const Duration(milliseconds: 140), curve: Curves.easeIn);
+    }
     widget.onGone();
   }
 
   @override
   void dispose() {
-    _in.dispose();
+    _drop.dispose();
+    _open.dispose();
     _life.dispose();
     super.dispose();
   }
 
+  Widget _undoBtn() => Hover(
+        onTap: () {
+          final f = _onUndo;
+          if (f != null) {
+            f();
+          } else {
+            AppState.instance.undo();
+          }
+          close();
+        },
+        r: 999,
+        color: C.amber.withValues(alpha: .14),
+        hoverColor: C.amber.withValues(alpha: .24),
+        padding: const EdgeInsets.fromLTRB(8, 5, 12, 5),
+        builder: (_) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedBuilder(
+              animation: _life,
+              builder: (_, _) => SizedBox(
+                width: 18,
+                height: 18,
+                child: CustomPaint(
+                  painter: _Countdown(1 - _life.value, C.amber),
+                  child: Center(
+                    child: Text(
+                      '${((1 - _life.value) * _life.duration!.inSeconds).ceil()}',
+                      style: const TextStyle(fontSize: 9, height: 1, fontWeight: FontWeight.w700, color: C.amber, fontFeatures: [FontFeature.tabularFigures()]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Text('Deshacer', style: TextStyle(color: C.amber, fontSize: Fs.sm, fontWeight: FontWeight.w600)),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final narrow = MediaQuery.sizeOf(context).width < 600;
-    final v = CurvedAnimation(parent: _in, curve: Mo.settle, reverseCurve: Curves.easeIn);
-    final tone = widget.undo ? C.amber : C.green;
+    final size = MediaQuery.sizeOf(context);
+    final narrow = size.width < 600;
+    final tone = _undo ? C.amber : C.green;
+    final icon = _undo ? Ic.rotateCcw : IcF.check;
+
+    final body = AnimatedSize(
+      duration: const Duration(milliseconds: 320),
+      curve: Mo.settle,
+      alignment: Alignment.centerLeft,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 260),
+        switchInCurve: Mo.settle,
+        switchOutCurve: Curves.easeIn,
+        layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
+        transitionBuilder: (child, a) => AnimatedBuilder(
+          animation: a,
+          child: child,
+          builder: (_, c) => Opacity(
+            opacity: a.value.clamp(0, 1),
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: (1 - a.value) * 4, sigmaY: (1 - a.value) * 4),
+              child: Transform.translate(offset: Offset(0, (1 - a.value) * 6), child: c),
+            ),
+          ),
+        ),
+        child: Row(
+          key: ValueKey(_gen),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(width: Sp.sm),
+            Flexible(
+              child: Text(_text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
+            ),
+            if (_undo) ...[const SizedBox(width: Sp.md), _undoBtn(), const SizedBox(width: 6)] else const SizedBox(width: Sp.lg - Sp.md),
+          ],
+        ),
+      ),
+    );
+
     return Positioned(
       left: 0,
       right: 0,
-      bottom: (narrow ? 84 : Sp.xl) + MediaQuery.paddingOf(context).bottom,
+      top: narrow ? MediaQuery.viewPaddingOf(context).top + 8 : null,
+      bottom: narrow ? null : Sp.xl + MediaQuery.viewPaddingOf(context).bottom,
       child: Center(
-        child: AnimatedBuilder(
-          animation: v,
-          builder: (_, child) => Opacity(
-            opacity: v.value.clamp(0, 1),
-            child: Transform.translate(offset: Offset(0, 14 * (1 - v.value)), child: Transform.scale(scale: .94 + .06 * v.value, child: child)),
-          ),
-          child: MouseRegion(
-            onEnter: (_) => _life.stop(),
-            onExit: (_) => _closing ? null : _life.forward(),
-            child: GestureDetector(
-              onVerticalDragEnd: (d) => (d.primaryVelocity ?? 0) > 0 ? close() : null,
-              child: Material(
-                color: Colors.transparent,
-                child: Container(
-                  constraints: BoxConstraints(maxWidth: narrow ? MediaQuery.sizeOf(context).width - 32 : 420, minHeight: 44),
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF262626),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: C.line),
-                    boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 28, offset: Offset(0, 12), spreadRadius: -6)],
-                  ),
-                  child: Stack(children: [
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(Sp.md, 6, widget.undo ? 6 : Sp.lg, 6),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Container(
-                          width: 22,
-                          height: 22,
-                          decoration: BoxDecoration(color: tone.withValues(alpha: .16), shape: BoxShape.circle),
-                          child: Icon(widget.undo ? IcF.rotateCcw : IcF.check, size: 12, color: tone),
-                        ),
-                        const SizedBox(width: Sp.sm + 2),
-                        Flexible(
-                          child: Text(widget.text,
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
-                        ),
-                        if (widget.undo) ...[
-                          const SizedBox(width: Sp.md),
-                          Hover(
-                            onTap: () {
-                              final f = widget.onUndo;
-                              if (f != null) {
-                                f();
-                              } else {
-                                AppState.instance.undo();
-                              }
-                              close();
-                            },
-                            r: 999,
-                            color: C.amber.withValues(alpha: .14),
-                            hoverColor: C.amber.withValues(alpha: .24),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            builder: (_) => const Text('Deshacer', style: TextStyle(color: C.amber, fontSize: Fs.sm, fontWeight: FontWeight.w600)),
+        child: MouseRegion(
+          onEnter: (_) => _life.stop(),
+          onExit: (_) => _closing ? null : _life.forward(),
+          child: GestureDetector(
+            onVerticalDragEnd: (d) => (d.primaryVelocity ?? 0) * (narrow ? -1 : 1) > 0 ? close() : null,
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_drop, _open]),
+              builder: (_, _) {
+                final d = _drop.value, o = _open.value.clamp(0.0, 1.0);
+                final squash = 1 + (1 - d).clamp(-.2, 1) * .18;
+                return Opacity(
+                  opacity: d.clamp(0.0, 1.0),
+                  child: Transform.translate(
+                    offset: Offset(0, (narrow ? -22 : 16) * (1 - d)),
+                    child: Transform.scale(
+                      scaleX: (.55 + .45 * d) * (2 - squash),
+                      scaleY: (.55 + .45 * d) * squash,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: Container(
+                          height: 44,
+                          constraints: BoxConstraints(maxWidth: narrow ? size.width - 32 : 420),
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF262626),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: Color.lerp(tone.withValues(alpha: .35), C.line, o)!),
+                            boxShadow: [BoxShadow(color: const Color(0x66000000), blurRadius: 12 + 16 * o, offset: Offset(0, 4 + 8 * o), spreadRadius: -6)],
                           ),
-                        ],
-                      ]),
-                    ),
-                    Positioned(
-                      left: 18,
-                      right: 18,
-                      bottom: 0,
-                      child: AnimatedBuilder(
-                        animation: _life,
-                        builder: (_, _) => Align(
-                          alignment: Alignment.centerLeft,
-                          child: FractionallySizedBox(widthFactor: 1 - _life.value, child: Container(height: 1.5, color: tone.withValues(alpha: .5))),
+                          child: Stack(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(left: Sp.md, right: Sp.md),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: AnimatedSwitcher(
+                                        duration: const Duration(milliseconds: 240),
+                                        transitionBuilder: (c, a) => ScaleTransition(scale: CurvedAnimation(parent: a, curve: Curves.easeOutBack), child: FadeTransition(opacity: a, child: c)),
+                                        child: Transform.rotate(
+                                          key: ValueKey(icon),
+                                          angle: (1 - d) * (_undo ? .9 : -.5),
+                                          child: Icon(icon, size: 16, color: tone),
+                                        ),
+                                      ),
+                                    ),
+                                    Flexible(
+                                      child: ClipRect(
+                                        child: Align(
+                                          alignment: Alignment.centerLeft,
+                                          widthFactor: o,
+                                          child: Opacity(opacity: Curves.easeIn.transform(o), child: body),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Positioned(
+                                left: 20,
+                                right: 20,
+                                bottom: 0,
+                                height: 2,
+                                child: Opacity(
+                                  opacity: o,
+                                  child: AnimatedBuilder(
+                                    animation: _life,
+                                    builder: (_, _) => Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: FractionallySizedBox(
+                                        widthFactor: (1 - _life.value).clamp(0.0, 1.0),
+                                        heightFactor: 1,
+                                        child: DecoratedBox(decoration: BoxDecoration(color: tone.withValues(alpha: .7), borderRadius: BorderRadius.circular(1))),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ]),
-                ),
-              ),
+                  ),
+                );
+              },
             ),
           ),
         ),
@@ -258,17 +438,7 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
 }
 
 class CheckBurst extends StatefulWidget {
-  const CheckBurst({
-    super.key,
-    required this.checked,
-    required this.color,
-    required this.onTap,
-    this.size = 22,
-    this.square = true,
-    this.wontDo = false,
-    this.fill,
-    this.half = false,
-  });
+  const CheckBurst({super.key, required this.checked, required this.color, required this.onTap, this.size = 22, this.square = true, this.wontDo = false, this.fill, this.half = false});
 
   final Color? fill;
   final bool half;
@@ -336,9 +506,7 @@ class _CheckBurstState extends State<CheckBurst> with TickerProviderStateMixin {
             children: [
               AnimatedBuilder(
                 animation: _burst,
-                builder: (_, __) => _burst.isAnimating
-                    ? CustomPaint(size: Size(s * 3, s * 3), painter: _BurstPainter(_parts, _burst.value, c))
-                    : const SizedBox.shrink(),
+                builder: (_, __) => _burst.isAnimating ? CustomPaint(size: Size(s * 3, s * 3), painter: _BurstPainter(_parts, _burst.value, c)) : const SizedBox.shrink(),
               ),
               AnimatedBuilder(
                 animation: _press,
@@ -362,22 +530,30 @@ class _CheckBurstState extends State<CheckBurst> with TickerProviderStateMixin {
                     switchInCurve: springBouncy,
                     transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
                     child: widget.checked
-                        ? Icon(widget.wontDo ? Ic.mCloseRounded : Ic.mCheckRounded,
-                            key: const ValueKey(1), size: s * .72, color: t.dark ? Colors.black : Colors.white)
+                        ? TweenAnimationBuilder<double>(
+                            key: const ValueKey(1),
+                            tween: Tween(begin: AppState.instance.reduceMotion ? 1 : 0, end: 1),
+                            duration: const Duration(milliseconds: 340),
+                            curve: Curves.easeOutCubic,
+                            builder: (_, v, _) => CustomPaint(
+                              size: Size.square(s),
+                              painter: _TickPainter(v, t.dark ? Colors.black : Colors.white, cross: widget.wontDo),
+                            ),
+                          )
                         : widget.half
-                            ? Align(
-                                key: const ValueKey(2),
-                                alignment: Alignment.centerLeft,
-                                child: Container(
-                                  margin: const EdgeInsets.all(2.5),
-                                  width: (s - 8.6) / 2,
-                                  decoration: BoxDecoration(
-                                    color: c,
-                                    borderRadius: BorderRadius.horizontal(left: Radius.circular(s * .2)),
-                                  ),
-                                ),
-                              )
-                            : const SizedBox.shrink(key: ValueKey(0)),
+                        ? Align(
+                            key: const ValueKey(2),
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              margin: const EdgeInsets.all(2.5),
+                              width: (s - 8.6) / 2,
+                              decoration: BoxDecoration(
+                                color: c,
+                                borderRadius: BorderRadius.horizontal(left: Radius.circular(s * .2)),
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(key: ValueKey(0)),
                   ),
                 ),
               ),
@@ -387,6 +563,47 @@ class _CheckBurstState extends State<CheckBurst> with TickerProviderStateMixin {
       ),
     );
   }
+}
+
+class _TickPainter extends CustomPainter {
+  _TickPainter(this.t, this.color, {this.cross = false});
+  final double t;
+  final Color color;
+  final bool cross;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = max(1.6, w * .13);
+    final strokes = cross
+        ? [
+            (Offset(w * .32, w * .32), Offset(w * .68, w * .68)),
+            (Offset(w * .68, w * .32), Offset(w * .32, w * .68)),
+          ]
+        : null;
+    if (strokes != null) {
+      for (final (i, (a, b)) in strokes.indexed) {
+        final k = ((t - i * .35) / .65).clamp(0.0, 1.0);
+        if (k > 0) canvas.drawLine(a, Offset.lerp(a, b, k)!, p);
+      }
+      return;
+    }
+    final path = Path()
+      ..moveTo(w * .29, w * .51)
+      ..lineTo(w * .44, w * .65)
+      ..lineTo(w * .72, w * .36);
+    for (final m in path.computeMetrics()) {
+      canvas.drawPath(m.extractPath(0, m.length * t), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TickPainter o) => o.t != t || o.color != color || o.cross != cross;
 }
 
 class _Particle {
