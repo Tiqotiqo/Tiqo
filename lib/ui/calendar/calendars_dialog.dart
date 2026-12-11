@@ -158,7 +158,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
                         if (context.mounted) toast(context, err ?? 'Sincronizado');
                       }),
                     IconBtn(Ic.trash2, tip: 'Quitar', size: 28, iconSize: 14, onTap: () async {
-                      if (await confirmSq(context, '¿Quitar «${c.name}»?', 'Sus eventos dejan de verse en Tiqo.')) s.deleteSource(c);
+                      if (await confirmSq(context, '¿Quitar «${c.name}»?', 'Sus eventos dejan de verse en Tiqotiqo.')) s.deleteSource(c);
                     }),
                     const SizedBox(width: Sp.sm),
                     Toggle(c.visible, (v) => s.saveSource(c..visible = v)),
@@ -245,8 +245,8 @@ Future<void> showEvent(BuildContext context, CalEvent e) async {
       }),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(toBeginningOfSentenceCase(e.allDay ? DateFormat("EEEE d 'de' MMMM", 'es').format(e.start) : '${f.format(e.start)} - ${fmtTime(e.end)}'),
-            style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500)),
-        if (src != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(src.name, style: TextStyle(fontSize: Fs.xs, color: Color(src.color), fontWeight: FontWeight.w500))),
+            style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w400)),
+        if (src != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(src.name, style: TextStyle(fontSize: Fs.xs, color: Color(src.color), fontWeight: FontWeight.w400))),
         if (e.location.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: Text(e.location, style: const TextStyle(fontSize: Fs.sm, color: C.muted))),
         if (e.notes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: SelectableText(e.notes, style: const TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.45))),
       ]),
@@ -357,7 +357,7 @@ class _EventEditorState extends State<_EventEditor> {
         builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 15, color: h ? C.text : C.muted),
           const SizedBox(width: 8),
-          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w500))),
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w400))),
         ]),
       );
 
@@ -391,19 +391,23 @@ class _EventEditorState extends State<_EventEditor> {
             ]),
           ],
           const SizedBox(height: Sp.md),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final c in calColors)
-              Hover(
-                onTap: () => setState(() => _color = c),
-                r: 20,
-                padding: const EdgeInsets.all(4),
-                builder: (_) => Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: _color == c ? C.text : Colors.transparent, width: 2)),
+          LayoutBuilder(builder: (context, box) {
+            final d = min(32.0, box.maxWidth / calColors.length - 8);
+            return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              for (final c in calColors)
+                Hover(
+                  onTap: () => setState(() => _color = c),
+                  r: 20,
+                  padding: const EdgeInsets.all(3),
+                  builder: (_) => Container(
+                    width: d,
+                    height: d,
+                    decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: _color == c ? C.text : Colors.transparent, width: 2)),
+                    child: _color == c ? Icon(Ic.mCheck, size: d * .5, color: Color(c).computeLuminance() > .45 ? Colors.black : Colors.white) : null,
+                  ),
                 ),
-              ),
-          ]),
+            ]);
+          }),
           const SizedBox(height: Sp.xl),
           dialogActions(context, ok: editing ? 'Guardar' : 'Crear', onOk: _save),
         ]),
