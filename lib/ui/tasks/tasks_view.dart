@@ -3,6 +3,7 @@ import 'dart:math';
 import '../../mobile/m_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
 
 import '../../app/nav.dart';
 import '../../app/theme.dart';
@@ -10,6 +11,7 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
 import '../kit.dart';
+import '../mascot.dart';
 import '../dust.dart';
 import '../lists/list_dialogs.dart';
 import 'due_picker.dart';
@@ -20,6 +22,7 @@ import '../today/today_view.dart';
 import '../../app/icons.dart';
 import 'board.dart';
 import '../lists/filter_dialog.dart';
+import '../timeline/timeline_phone.dart';
 import '../timeline/timeline_simple.dart';
 import '../timeline/timeline_view.dart';
 
@@ -96,6 +99,7 @@ class _TasksViewState extends State<TasksView> {
       TasksHeader(
         sel: sel,
         openCount: openCount,
+        total: all.length,
         query: _q,
         onQuery: (v) => setState(() => _q = v),
         prio: _prio,
@@ -157,7 +161,7 @@ class _TasksViewState extends State<TasksView> {
       AnimatedSize(
         duration: springMs,
         curve: spring,
-        child: nav.selecting ? const _SelectionBar() : const SizedBox(width: double.infinity),
+        child: nav.selecting && nav.wide ? const SelectionBar() : const SizedBox(width: double.infinity),
       ),
       if (!readOnly && !kanban && !timeline && nav.wide)
         Padding(
@@ -173,9 +177,11 @@ class _TasksViewState extends State<TasksView> {
             child: kanban
                 ? Board(sel: sel, filter: _keep)
                 : timeline
-                    ? (s.setting('timelineStyle', 'full') == 'simple'
+                    ? (MediaQuery.sizeOf(context).width < 600
+                        ? TimelinePhone(tasks: all.where((t) => !t.inTrash).toList(), sections: list?.sections ?? const [])
+                        : s.setting('timelineStyle', 'full') == 'simple'
                         ? TimelineSimple(tasks: all.where((t) => !t.inTrash).toList())
-                        : TimelineView(tasks: all.where((t) => !t.inTrash).toList(), sections: list?.sections ?? const [], listId: list?.id))
+                            : TimelineView(tasks: all.where((t) => !t.inTrash).toList(), sections: list?.sections ?? const [], listId: list?.id))
                     : _buildList(context, s, sel, all, tq, nav),
           ),
         ),
@@ -189,7 +195,7 @@ class _TasksViewState extends State<TasksView> {
         SmartList.trash => const EmptyState(icon: Ic.trash2, title: 'Papelera vacía', subtitle: 'Lo borrado se guarda aquí 30 días'),
         SmartList.today => const EmptyState(icon: Ic.sun, title: 'Nada para hoy', subtitle: 'Disfruta, o añade algo arriba'),
         SmartList.completed => const EmptyState(icon: Ic.circleCheck, title: 'Aún nada completado'),
-        _ => const EmptyState(icon: Ic.inbox, title: 'Sin tareas', subtitle: 'Escribe arriba y pulsa Intro'),
+        _ => EmptyState(icon: Ic.inbox, title: 'Sin tareas', subtitle: touchUI(context) ? 'Pulsa + para añadir una' : 'Escribe arriba y pulsa Intro'),
       };
     }
     final groups = <(String key, String title, Color? color, List<Task> tasks)>[];
@@ -201,7 +207,18 @@ class _TasksViewState extends State<TasksView> {
     final list = sel.listId == null ? null : s.lists[sel.listId];
 
     final by = s.groupBy;
-    if (flat) {
+    if (sel.smart == SmartList.completed) {
+      final byDay = <DateTime, List<Task>>{};
+      for (final t in all) {
+        byDay.putIfAbsent(dateOnly(t.completedAt ?? t.updatedAt), () => []).add(t);
+      }
+      final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
+      for (final d in days) {
+        final n = calDays(d, today);
+        final title = n == 0 ? 'Hoy' : (n == 1 ? 'Ayer' : toBeginningOfSentenceCase(DateFormat(d.year == today.year ? 'EEE d MMM' : 'd MMM y', 'es').format(d).replaceAll('.', '')));
+        groups.add(('c-${d.toIso8601String()}', title, null, byDay[d]!..sort((a, b) => (b.completedAt ?? b.updatedAt).compareTo(a.completedAt ?? a.updatedAt))));
+      }
+    } else if (flat) {
       groups.add(('all', '', null, all));
     } else if (by != GroupBy.auto && by != GroupBy.date) {
       for (final (k, title, items) in s.groupTasks(open, by)) {
@@ -221,6 +238,7 @@ class _TasksViewState extends State<TasksView> {
         final d = dateOnly(t.due!);
         if (d.isBefore(today)) return 'overdue';
         if (d == today) return 'today';
+        if (t.start != null && !dateOnly(t.start!).isAfter(today)) return 'running';
         if (d == addDays(today, 1)) return 'tomorrow';
         if (!d.isAfter(addDays(today, 7))) return 'week';
         return 'later';
@@ -232,6 +250,7 @@ class _TasksViewState extends State<TasksView> {
       const titles = {
         'overdue': 'Vencidas',
         'today': 'Hoy',
+        'running': 'En curso',
         'tomorrow': 'Mañana',
         'week': 'Próximos 7 días',
         'later': 'Más adelante',
@@ -254,12 +273,16 @@ class _TasksViewState extends State<TasksView> {
       _seenFor = seenKey;
       _seen.clear();
     }
+    final dayGrouped = {
+      for (final (k, _, _, ts) in groups)
+        if (k == 'today' || k == 'tomorrow') ...ts.map((t) => t.id),
+    };
     Widget tile(Task t, int n) => _Appear(
           key: ValueKey(t.id),
           id: t.id,
           seen: _seen,
           index: n,
-          child: TaskTile(task: t, showList: sel.listId == null, draggable: true, todayLabel: sel.smart != SmartList.today),
+          child: TaskTile(task: t, showList: sel.listId == null, draggable: true, showDate: !dayGrouped.contains(t.id), todayLabel: sel.smart != SmartList.today),
         );
 
     final indent = nav.wide ? 170.0 : 0.0;
@@ -337,9 +360,9 @@ class _TasksViewState extends State<TasksView> {
           child: Row(children: [
             Expanded(
               child: Row(children: [
-                Flexible(child: FitText(title, minScale: .85, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color ?? C.muted))),
+                Flexible(child: FitText(title, minScale: .85, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: color ?? C.muted))),
                 const SizedBox(width: 6),
-                Text('${tasks.length}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
+                Text('${tasks.length}', style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
                 const SizedBox(width: 2),
                 AnimatedRotation(
                   turns: collapsed ? -.25 : 0,
@@ -452,22 +475,33 @@ class _AppearState extends State<_Appear> {
       _play ? Entrance(delay: Duration(milliseconds: widget.index.clamp(0, 12) * 18), child: widget.child) : widget.child;
 }
 
-class _SelectionBar extends StatelessWidget {
-  const _SelectionBar();
+class SelectionBar extends StatelessWidget {
+  const SelectionBar({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final nav = Nav.instance;
+    final nav = context.watch<Nav>();
     final s = AppState.instance;
     final tasks = [for (final id in nav.selected) s.tasks[id]].whereType<Task>().toList();
     return Padding(
       padding: EdgeInsets.fromLTRB(nav.wide ? 24 : 12, 4, nav.wide ? 24 : 12, 4),
       child: Container(
+        height: nav.wide ? null : 60,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         decoration: BoxDecoration(color: nav.wide ? C.s4 : M.card, borderRadius: BorderRadius.circular(nav.wide ? R.md : M.radius), border: nav.wide ? Border.all(color: C.line) : null),
         child: Row(children: [
           IconBtn(Ic.mClose, tip: 'Quitar selección', onTap: nav.clearSelection),
-          Text('${tasks.length} ${tasks.length == 1 ? 'elegida' : 'elegidas'}', style: const TextStyle(fontWeight: FontWeight.w600, color: C.text2, fontSize: Fs.sm)),
+          if (nav.wide)
+            Text('${tasks.length} ${tasks.length == 1 ? 'seleccionada' : 'seleccionadas'}', style: const TextStyle(fontWeight: FontWeight.w600, color: C.text2, fontSize: Fs.sm))
+          else ...[
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              transitionBuilder: (c, a) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: .7, end: 1.0).animate(a), child: c)),
+              child: Text('${tasks.length}', key: ValueKey(tasks.length), style: const TextStyle(fontWeight: FontWeight.w700, color: C.text, fontSize: 17, fontFeatures: [FontFeature.tabularFigures()])),
+            ),
+            const SizedBox(width: 12),
+            Container(width: 1, height: 22, color: C.line),
+          ],
           const Spacer(),
           IconBtn(
             Ic.mCheckCircleOutline, tip: 'Completar',
@@ -475,6 +509,7 @@ class _SelectionBar extends StatelessWidget {
               for (final t in tasks) {
                 if (t.isOpen) s.complete(t);
               }
+              MascotCheer.fire();
               nav.clearSelection();
             },
           ),
@@ -512,7 +547,7 @@ class _SelectionBar extends StatelessWidget {
               nav.clearSelection();
             },
           ),
-          IconBtn(
+          if (nav.wide) IconBtn(
             Ic.hash, tip: 'Etiqueta',
             onTap: () async {
               final tag = await askText(context, 'Añadir etiqueta', hint: 'nombre o padre/hija', ok: 'Añadir');
@@ -524,7 +559,7 @@ class _SelectionBar extends StatelessWidget {
               nav.clearSelection();
             },
           ),
-          IconBtn(
+          if (nav.wide) IconBtn(
             Ic.pin, tip: 'Fijar arriba',
             onTap: () {
               final pin = tasks.any((t) => !t.pinned);
