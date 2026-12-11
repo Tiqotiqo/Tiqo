@@ -639,9 +639,7 @@ class _BurstPainter extends CustomPainter {
         canvas.save();
         canvas.translate(o.dx, o.dy);
         canvas.rotate(p.angle + t * 3);
-        canvas.drawRRect(
-            RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: p.size * 2.4, height: p.size), const Radius.circular(1)),
-            paint);
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: p.size * 2.4, height: p.size), const Radius.circular(1)), paint);
         canvas.restore();
       }
     }
@@ -729,11 +727,7 @@ class _PressableState extends State<Pressable> {
       onTapCancel: widget.onTap == null ? null : () => _set(false),
       onTap: widget.onTap,
       onLongPress: widget.onLongPress,
-      child: AnimatedOpacity(
-        opacity: _down ? .85 : 1,
-        duration: const Duration(milliseconds: 90),
-        child: widget.child,
-      ),
+      child: AnimatedOpacity(opacity: _down ? .85 : 1, duration: const Duration(milliseconds: 90), child: widget.child),
     );
   }
 }
@@ -749,35 +743,50 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final big = MediaQuery.sizeOf(context).width >= 900;
-    return LayoutBuilder(builder: (context, box) {
-      final room = box.maxHeight.isFinite ? box.maxHeight - Sp.x2 * 2 - (subtitle != null ? 70 : 40) - (action != null ? 56 : 0) : double.infinity;
-      final art = min(big ? 300.0 : 180.0, max(72.0, room));
-      final pad = box.maxHeight.isFinite && box.maxHeight < 320 ? Sp.md : Sp.x2;
-      return Center(
-      child: Entrance(
-        child: Padding(
-          padding: EdgeInsets.all(pad),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: big ? 400 : 320),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              EmptyArt(icon: icon, size: art),
-              Text(title, style: TextStyle(fontSize: big ? Fs.xl : Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3), textAlign: TextAlign.center),
-              if (subtitle != null) ...[
-                const SizedBox(height: Sp.xs + 2),
-                Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.faint, fontSize: big ? Fs.md : Fs.sm, height: 1.45), textAlign: TextAlign.center),
-              ],
-              if (action != null) ...[const SizedBox(height: Sp.lg), action!],
-            ]),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final room = box.maxHeight.isFinite ? box.maxHeight - Sp.x2 * 2 - (subtitle != null ? 70 : 40) - (action != null ? 56 : 0) : double.infinity;
+        final art = min(big ? 300.0 : 180.0, max(72.0, room));
+        final pad = box.maxHeight.isFinite && box.maxHeight < 320 ? Sp.md : Sp.x2;
+        return Center(
+          child: Entrance(
+            child: Padding(
+              padding: EdgeInsets.all(pad),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: big ? 400 : 320),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    EmptyArt(icon: icon, size: art),
+                    Text(
+                      title,
+                      style: TextStyle(fontSize: big ? Fs.xl : Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3),
+                      textAlign: TextAlign.center,
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: Sp.xs + 2),
+                      Text(
+                        subtitle!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: C.faint, fontSize: big ? Fs.md : Fs.sm, height: 1.45),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                    if (action != null) ...[const SizedBox(height: Sp.lg), action!],
+                  ],
+                ),
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
-    });
   }
 }
 
 class SectionHeader extends StatelessWidget {
-  const SectionHeader({super.key, required this.title, this.count, this.color, this.trailing, this.onTap, this.collapsed});
+  const SectionHeader({super.key, required this.title, this.count, this.color, this.trailing, this.onTap, this.collapsed, this.icon});
 
   final String title;
   final int? count;
@@ -785,46 +794,76 @@ class SectionHeader extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool? collapsed;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
+    if (icon != null && MediaQuery.sizeOf(context).width < 600) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(4, trailing == null ? 14 : 6, 0, trailing == null ? 6 : 0),
+        child: Row(children: [
+          Icon(icon, size: 16, color: C.faint),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Row(children: [
+              Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted))),
+              if (count != null) ...[const SizedBox(width: 6), Text('$count', style: const TextStyle(fontSize: Fs.sm, color: C.dim))],
+            ]),
+          ),
+          ?trailing,
+        ]),
+      );
+    }
     final row = Padding(
       padding: const EdgeInsets.fromLTRB(6, Sp.lg, 6, Sp.sm - 2),
-      child: Row(children: [
-        if (collapsed != null)
-          AnimatedRotation(
-            turns: collapsed! ? -.25 : 0,
-            duration: Mo.base,
-            curve: Mo.ease,
-            child: const Icon(Ic.mExpandMoreRounded, size: 16, color: C.faint),
-          ),
-        const SizedBox(width: 2),
-        Expanded(
-          child: Row(children: [
-            Flexible(
-              child: FitText(title,
-                  minScale: .85,
-                  style: TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.xs, color: color ?? C.faint, letterSpacing: .1)),
+      child: Row(
+        children: [
+          if (collapsed != null)
+            AnimatedRotation(
+              turns: collapsed! ? -.25 : 0,
+              duration: Mo.base,
+              curve: Mo.ease,
+              child: const Icon(Ic.mExpandMoreRounded, size: 16, color: C.faint),
             ),
-            if (count != null) ...[
-              const SizedBox(width: 6),
-              Text('$count', style: const TextStyle(color: C.dim, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()])),
-            ],
-          ]),
-        ),
-        if (trailing != null) ConstrainedBox(constraints: const BoxConstraints(maxWidth: 240), child: trailing!),
-      ]),
+          const SizedBox(width: 2),
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: FitText(
+                    title,
+                    minScale: .85,
+                    style: TextStyle(fontWeight: FontWeight.w400, fontSize: Fs.xs, color: color ?? C.faint, letterSpacing: .1),
+                  ),
+                ),
+                if (count != null) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    '$count',
+                    style: const TextStyle(color: C.dim, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()]),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (trailing != null) ConstrainedBox(constraints: const BoxConstraints(maxWidth: 240), child: trailing!),
+        ],
+      ),
     );
     if (onTap == null) return row;
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: row));
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: row),
+    );
   }
 }
 
 class Pill extends StatefulWidget {
-  const Pill({super.key, required this.label, this.icon, this.color, this.onTap, this.selected = false});
+  const Pill({super.key, required this.label, this.icon, this.color, this.onTap, this.selected = false, this.glyph});
 
   final String label;
   final IconData? icon;
+  final String? glyph;
   final Color? color;
   final VoidCallback? onTap;
   final bool selected;
@@ -840,8 +879,9 @@ class _PillState extends State<Pill> {
   Widget build(BuildContext context) {
     final w = widget;
     final c = w.color ?? C.muted;
+    final plain = w.color == null && w.selected;
     final neutral = c.computeLuminance() > .7;
-    final bg = w.selected ? (neutral ? C.s7 : c.withValues(alpha: .14)) : (_h ? C.s6 : C.s4);
+    final bg = plain ? C.text : w.selected ? (neutral ? C.s7 : c.withValues(alpha: .14)) : (_h ? C.s6 : C.s4);
     return MouseRegion(
       cursor: w.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
       onEnter: (_) => setState(() => _h = true),
@@ -855,17 +895,28 @@ class _PillState extends State<Pill> {
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(R.sm),
-            border: Border.all(color: w.selected ? (neutral ? C.line : c.withValues(alpha: .3)) : C.lineSoft),
+            border: Border.all(color: plain ? C.text : w.selected ? (neutral ? C.line : c.withValues(alpha: .3)) : C.lineSoft),
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (w.icon != null) ...[Icon(w.icon, size: 14, color: w.selected ? (neutral ? C.text : c) : C.faint), const SizedBox(width: 6)],
-            Flexible(
-              child: Text(w.label,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (w.glyph != null) ...[Glyph(w.glyph!, size: 14, color: plain ? C.bg : w.selected ? (neutral ? C.text : c) : C.faint), const SizedBox(width: 6)] else if (w.icon != null) ...[Icon(w.icon, size: 14, color: plain ? C.bg : w.selected ? (neutral ? C.text : c) : C.faint), const SizedBox(width: 6)],
+              Flexible(
+                child: Text(
+                  w.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: w.selected ? (neutral ? C.text : tagInk(c, true)) : C.text2, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
-            ),
-          ]),
+                  style: TextStyle(
+                    fontSize: Fs.sm,
+                    fontWeight: plain ? FontWeight.w600 : FontWeight.w400,
+                    color: plain ? C.bg : w.selected ? (neutral ? C.text : tagInk(c, true)) : C.text2,
+                    height: 1.25,
+                    leadingDistribution: TextLeadingDistribution.even,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -875,63 +926,140 @@ class _PillState extends State<Pill> {
 const listColors = C.palette;
 
 class ColorDots extends StatelessWidget {
-  const ColorDots({super.key, required this.value, required this.onChanged, this.colors = listColors, this.size = 26});
+  const ColorDots({super.key, required this.value, required this.onChanged, this.colors = listColors, this.size = 26, this.custom = true});
 
+  final bool custom;
   final int value;
   final ValueChanged<int> onChanged;
   final List<int> colors;
   final double size;
 
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
-      for (final c in colors)
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: Pressable(
-            onTap: () => onChanged(c),
-            child: AnimatedContainer(
-              duration: Mo.fast,
-              width: size + 6,
-              height: size + 6,
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: c == value ? C.text2 : Colors.transparent, width: 1.5),
-              ),
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle),
-                child: c == value ? Icon(Ic.mCheckRounded, size: size * .5, color: onAccent(Color(c))) : null,
-              ),
+  Widget _dot(int c, double size) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Pressable(
+          onTap: () => onChanged(c),
+          child: AnimatedContainer(
+            duration: Mo.fast,
+            width: size + 6,
+            height: size + 6,
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: c == value ? C.text2 : Colors.transparent, width: 1.5),
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle),
+              child: c == value ? Icon(Ic.mCheckRounded, size: size * .5, color: onAccent(Color(c))) : null,
             ),
           ),
         ),
-    ]);
-  }
-}
-
-class EdgeFade extends StatelessWidget {
-  const EdgeFade({super.key, required this.child, this.top = 18, this.bottom = 64});
-  final Widget child;
-  final double top;
-  final double bottom;
+      );
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, c) {
-      final h = c.maxHeight.isFinite && c.maxHeight > 0 ? c.maxHeight : 800.0;
-      final t = (top / h).clamp(0.0, .3);
-      final b = (bottom / h).clamp(0.0, .4);
-      return ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (r) => LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: const [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
-          stops: [0, t, 1 - b, 1],
-        ).createShader(r),
-        child: child,
-      );
-    });
+    if (MediaQuery.sizeOf(context).width < 600) {
+      final list = identical(colors, listColors) ? [for (final c in colors) if (c != 0xFF98A2B3 && c != 0xFFA3A3A3) c] : colors;
+      return LayoutBuilder(builder: (context, box) {
+        final cells = <Widget Function(double)>[
+          for (final c in list) (d) => _dot(c, d),
+          if (custom) (d) => CustomColorDot(value: value, selected: !list.contains(value), onChanged: onChanged, size: d),
+        ];
+        final n = cells.length;
+        final w = box.maxWidth.isFinite ? box.maxWidth : 320.0;
+        const gap = 10.0;
+        final fit = max(1, ((w + gap) / (36 + gap)).floor());
+        final rows = (n / fit).ceil();
+        final cols = (n / rows).ceil();
+        final d = min(34.0, (w - (cols - 1) * gap) / cols - 6);
+        return Column(mainAxisSize: MainAxisSize.min, children: [
+          for (var r = 0; r < rows; r++) ...[
+            if (r > 0) const SizedBox(height: gap),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              for (var i = r * cols; i < (r + 1) * cols; i++) i < n ? cells[i](d) : SizedBox(width: d + 6, height: d + 6),
+            ]),
+          ],
+        ]);
+      });
+    }
+    return Wrap(
+      spacing: Sp.sm,
+      runSpacing: Sp.sm,
+      children: [
+        for (final c in colors) _dot(c, size),
+        if (custom) CustomColorDot(value: value, selected: !colors.contains(value), onChanged: onChanged, size: size),
+      ],
+    );
+  }
+}
+
+class EdgeFade extends StatefulWidget {
+  const EdgeFade({super.key, required this.child, this.top = 36, this.bottom = 64, this.horizontal = false});
+  final Widget child;
+  final double top;
+  final double bottom;
+  final bool horizontal;
+
+  @override
+  State<EdgeFade> createState() => _EdgeFadeState();
+}
+
+class _EdgeFadeState extends State<EdgeFade> {
+  double _a = 0, _z = 1;
+  bool _phone = false;
+
+  double get _top => _phone && !widget.horizontal && widget.top > 0 ? 84 : widget.top;
+
+  bool _on(ScrollMetrics m) {
+    if ((m.axis == Axis.horizontal) != widget.horizontal) return false;
+    final a = _top <= 0 ? 0.0 : (m.extentBefore / _top).clamp(0.0, 1.0);
+    final z = widget.bottom <= 0 ? 0.0 : (m.extentAfter / widget.bottom).clamp(0.0, 1.0);
+    if ((a - _a).abs() > .01 || (z - _z).abs() > .01 || (a == 0) != (_a == 0) || (z == 0) != (_z == 0)) {
+      setState(() {
+        _a = a;
+        _z = z;
+      });
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _phone = MediaQuery.sizeOf(context).width < 600;
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (n) => n.depth == 0 && _on(n.metrics),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) => n.depth == 0 && _on(n.metrics),
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final m = widget.horizontal ? c.maxWidth : c.maxHeight;
+            final h = m.isFinite && m > 0 ? m : 800.0;
+            final t = (_top * _a / h).clamp(0.0, .3);
+            final b = (widget.bottom * _z / h).clamp(0.0, .4);
+            const f = [0.0, .16, .36, .58, .8, 1.0];
+            const k = [0.0, .17, .38, .62, .83, 1.0];
+            return ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (r) => LinearGradient(
+                begin: widget.horizontal ? Alignment.centerLeft : Alignment.topCenter,
+                end: widget.horizontal ? Alignment.centerRight : Alignment.bottomCenter,
+                colors: [
+                  if (t > 0) Colors.transparent,
+                  for (final a in k) Colors.black.withValues(alpha: t > 0 ? a : 1),
+                  for (final a in k.reversed) Colors.black.withValues(alpha: b > 0 ? a : 1),
+                  if (b > 0) Colors.transparent,
+                ],
+                stops: [
+                  if (t > 0) 0,
+                  for (final x in f) t > 0 ? 3 / h + t * x : t * x,
+                  for (final x in f) b > 0 ? 1 - 3 / h - b + b * x : 1 - b + b * x,
+                  if (b > 0) 1,
+                ],
+              ).createShader(r),
+              child: widget.horizontal ? widget.child : Padding(padding: const EdgeInsets.only(top: 1), child: widget.child),
+            );
+          },
+        ),
+      ),
+    );
   }
 }
