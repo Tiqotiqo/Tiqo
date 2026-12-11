@@ -1611,6 +1611,7 @@ class _SubjectPageState extends State<_SubjectPage> {
     }
     _topic.clear();
     _save();
+    _topicFocus.requestFocus();
   }
 
   void _log(int min) {
@@ -1671,37 +1672,57 @@ class _SubjectPageState extends State<_SubjectPage> {
     final picked = await showSqDialog<Note>(
       context,
       width: 440,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-        final list = v.notes.values.where((n) => n.title.toLowerCase().contains(q.toLowerCase())).toList()..sort((a, b) => b.updated.compareTo(a.updated));
-        return Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Enlazar una nota', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText)),
-            const SizedBox(height: 12),
-            Field(hint: 'Buscar nota', icon: Ic.search, autofocus: true, onChanged: (t) => set(() => q = t)),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 300,
-              child: list.isEmpty
-                  ? const _Empty('Ninguna nota')
-                  : ListView(children: [
-                      for (final n in list.take(60))
-                        Hover(
-                          onTap: () => Navigator.pop(ctx, n),
-                          r: 8,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          builder: (h) => Row(children: [
-                            const Icon(Ic.notebook, size: 14, color: kMuted),
-                            const SizedBox(width: 10),
-                            Expanded(child: Text(n.title.isEmpty ? 'Sin título' : n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kText, fontSize: Fs.md))),
-                            Text(n.folder, style: const TextStyle(color: kFaint, fontSize: 12)),
-                          ]),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) {
+          final list = v.notes.values.where((n) => n.title.toLowerCase().contains(q.toLowerCase())).toList()..sort((a, b) => b.updated.compareTo(a.updated));
+          return Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Enlazar una nota',
+                  style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText),
+                ),
+                const SizedBox(height: 12),
+                Field(hint: 'Buscar nota', icon: Ic.search, autofocus: true, onChanged: (t) => set(() => q = t)),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 300,
+                  child: list.isEmpty
+                      ? const _Empty('Ninguna nota')
+                      : ListView(
+                          children: [
+                            for (final n in list.take(60))
+                              Hover(
+                                onTap: () => Navigator.pop(ctx, n),
+                                r: 8,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                builder: (h) => Row(
+                                  children: [
+                                    const Icon(Ic.notebook, size: 14, color: kMuted),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        n.title.isEmpty ? 'Sin título' : n.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: kText, fontSize: Fs.md),
+                                      ),
+                                    ),
+                                    Text(n.folder, style: const TextStyle(color: kFaint, fontSize: Fs.xs)),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
-                    ]),
+                ),
+              ],
             ),
-          ]),
-        );
-      }),
+          );
+        },
+      ),
     );
     if (picked == null) return;
     s.items.add(StudyItem(id: v.newId(), kind: 'note', title: picked.title, ref: picked.id, topicId: topicId));
@@ -1767,10 +1788,7 @@ class _SubjectPageState extends State<_SubjectPage> {
           _save();
         }
       case 'move':
-        final t = await menuAt(context, at, [
-          const MenuOpt('', 'General (sin tema)', icon: Ic.layers),
-          for (final t in s.topics) MenuOpt(t.id, t.name, icon: Ic.listChecks),
-        ]);
+        final t = await menuAt(context, at, [const MenuOpt('', 'General (sin tema)', icon: Ic.layers), for (final t in s.topics) MenuOpt(t.id, t.name, icon: Ic.listChecks)]);
         if (t == null) return;
         i.topicId = t.isEmpty ? null : t;
         _save();
@@ -1778,7 +1796,7 @@ class _SubjectPageState extends State<_SubjectPage> {
         final b = Vault.instance.blob(i.ref);
         if (b != null) await FilePicker.platform.saveFile(fileName: i.title, bytes: base64Decode(b));
       case 'delete':
-        if (!await confirmSq(context, 'Quitar «${i.title}»', i.kind == 'file' ? 'El archivo se borra de Tiqo.' : 'Se quita de la asignatura (la nota o el enlace no se borran).', ok: 'Quitar')) {
+        if (!await confirmSq(context, 'Quitar «${i.title}»', i.kind == 'file' ? 'El archivo se borra de Tiqotiqo.' : 'Se quita de la asignatura (la nota o el enlace no se borran).', ok: 'Quitar')) {
           return;
         }
         if (i.kind == 'file') Vault.instance.setBlob(i.ref, null);
@@ -1800,7 +1818,10 @@ class _SubjectPageState extends State<_SubjectPage> {
 
   String _notesText({int limit = 6000}) {
     final v = Vault.instance;
-    final ids = {for (final i in s.items) if (i.kind == 'note') i.ref};
+    final ids = {
+      for (final i in s.items)
+        if (i.kind == 'note') i.ref,
+    };
     final notes = [...v.notes.values.where((n) => ids.contains(n.id) || n.folder == 'Estudios/${s.name}')];
     final b = StringBuffer();
     for (final n in notes) {
@@ -1832,207 +1853,677 @@ class _SubjectPageState extends State<_SubjectPage> {
     context.watch<AppState>();
     final c = Color(s.color);
     final cls = s.nextClass(DateTime.now());
-    final meta = [
-      if (s.teacher.isNotEmpty) s.teacher,
-      if (s.room.isNotEmpty) s.room,
-      if (cls != null) 'próxima clase ${_days[cls.$2.day - 1].toLowerCase()} ${_hm(cls.$2.start)}',
-    ].join(' · ');
-    const tabs = [
-      ('home', 'Resumen'),
-      ('topics', 'Temas'),
-      ('items', 'Materiales'),
-      ('exams', 'Evaluación'),
-      ('tasks', 'Tareas'),
-      ('ai', 'Estudiar con IA'),
-      ('time', 'Tiempo'),
-    ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-        child: Stack(children: [
-          SubjectCover(s: s, height: 132, radius: 14, shade: true),
-          Positioned(left: 10, top: 10, child: _GlassPill(icon: Ic.chevronLeft, label: 'Estudios', onTap: widget.onBack)),
-          Positioned(
-            right: 8,
-            top: 8,
-            child: Builder(
-                builder: (bctx) => _GlassPill(icon: Ic.ellipsis, onTap: () async {
-                  final b = bctx.findRenderObject() as RenderBox;
-                  final r = await menuAt(bctx, b.localToGlobal(Offset(0, b.size.height + 4)), const [
-                    MenuOpt('focus', 'Estudiar ahora (Focus)', icon: Ic.timer),
-                    MenuOpt(15, 'Registrar 15 min', icon: Ic.clock),
-                    MenuOpt(25, 'Registrar 25 min', icon: Ic.clock),
-                    MenuOpt(50, 'Registrar 50 min', icon: Ic.clock),
-                    MenuOpt(90, 'Registrar 1 h 30 min', icon: Ic.clock),
-                    MenuOpt('edit', 'Editar asignatura', icon: Ic.pencil),
-                    MenuOpt('delete', 'Borrar asignatura', icon: Ic.trash2, danger: true),
-                  ]);
-                  if (!mounted || r == null) return;
-                  if (r is int) _log(r);
-                  if (r == 'focus') _focus();
-                  if (r == 'edit') editSubject(this.context, s);
-                  if (r == 'delete' && await confirmSq(this.context, '¿Borrar ${s.name}?', 'Se borran sus temas, exámenes, materiales y registro de tiempo.')) {
-                    if (!mounted) return;
-                    widget.onBack();
-                    _deleteSubject(this.context, s);
-                  }
-                }),
-            ),
-          ),
-          Positioned(
-            left: 18,
-            right: 18,
-            bottom: 14,
-            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              _IconBadge(s, size: 44),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: Colors.white, letterSpacing: -.4)),
-                  if (meta.isNotEmpty) Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Color(0xCCFFFFFF))),
-                ]),
+    final meta = [if (s.teacher.isNotEmpty) s.teacher, if (s.room.isNotEmpty) s.room, if (cls != null) 'próxima clase ${_days[cls.$2.day - 1].toLowerCase()} ${_hm(cls.$2.start)}'].join(' · ');
+    const tabs = [('home', 'Resumen'), ('topics', 'Temas'), ('items', 'Materiales'), ('exams', 'Evaluación'), ('tasks', 'Tareas'), ('ai', 'Estudiar con IA'), ('time', 'Tiempo')];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FabClaim(onTap: _fab),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          child: Stack(
+            children: [
+              SubjectCover(s: s, height: _coverH(s), radius: 14, shade: true),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 18,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.resizeUpDown,
+                  onEnter: (_) => setState(() => _gripHover = true),
+                  onExit: (_) => setState(() => _gripHover = false),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onVerticalDragStart: (_) => setState(() => _dragH = _coverH(s)),
+                    onVerticalDragUpdate: (d) => setState(() => _dragH = (_dragH! + d.delta.dy).clamp(64.0, 360.0)),
+                    onVerticalDragEnd: (_) {
+                      AppState.instance.setSetting('studyBannerH:${s.id}', _dragH!.roundToDouble());
+                      setState(() => _dragH = null);
+                    },
+                    onDoubleTap: () => AppState.instance.setSetting('studyBannerH:${s.id}', 112.0),
+                    child: Center(
+                      child: AnimatedOpacity(
+                        duration: Mo.fast,
+                        opacity: _gripHover || _dragH != null ? 1 : 0,
+                        child: Container(
+                          width: 44,
+                          height: 5,
+                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: .75), borderRadius: BorderRadius.circular(3)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ]),
-          ),
-        ]),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(22, 12, 22, 10),
-        child: Wrap(runSpacing: 6, children: [
-          for (final (k, l) in tabs) _PillTab(l, on: _tab == k, onTap: () => setState(() => _tab = k)),
-        ]),
-      ),
-      Expanded(
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 180),
-          child: KeyedSubtree(
-            key: ValueKey(_tab),
-            child: switch (_tab) {
-              'topics' => _topics(c),
-              'items' => _items(),
-              'exams' => _exams(c),
-              'tasks' => _tasks(),
-              'ai' => _aiTab(),
-              'time' => _time(c),
-              _ => _home(c),
-            },
+              Positioned(
+                left: 10,
+                top: 10,
+                child: _GlassPill(icon: Ic.chevronLeft, label: 'Estudios', onTap: widget.onBack),
+              ),
+              Positioned(
+                right: 8,
+                top: 8,
+                child: Builder(
+                  builder: (bctx) => _GlassPill(
+                    icon: Ic.ellipsis,
+                    onTap: () async {
+                      final b = bctx.findRenderObject() as RenderBox;
+                      final r = await menuAt(bctx, b.localToGlobal(Offset(0, b.size.height + 4)), const [
+                        MenuOpt('focus', 'Estudiar ahora (Focus)', icon: Ic.timer),
+                        MenuOpt(15, 'Registrar 15 min', icon: Ic.clock),
+                        MenuOpt(25, 'Registrar 25 min', icon: Ic.clock),
+                        MenuOpt(50, 'Registrar 50 min', icon: Ic.clock),
+                        MenuOpt(90, 'Registrar 1 h 30 min', icon: Ic.clock),
+                        MenuOpt('edit', 'Editar asignatura', icon: Ic.pencil),
+                        MenuOpt('delete', 'Borrar asignatura', icon: Ic.trash2, danger: true, divider: true),
+                      ]);
+                      if (!mounted || r == null) return;
+                      if (r is int) _log(r);
+                      if (r == 'focus') _focus();
+                      if (r == 'edit') editSubject(this.context, s);
+                      if (r == 'delete' && await confirmSq(this.context, '¿Borrar ${s.name}?', 'Se borran sus temas, exámenes, materiales y registro de tiempo.')) {
+                        if (!mounted) return;
+                        widget.onBack();
+                        _deleteSubject(this.context, s);
+                      }
+                    },
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 18,
+                right: 18,
+                bottom: 14,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    _IconBadge(s, size: 44),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            s.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, color: Colors.white, letterSpacing: -.4),
+                          ),
+                          if (meta.isNotEmpty)
+                            Text(
+                              meta,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: Fs.sm, color: Color(0xCCFFFFFF)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-      ),
-    ]);
+        if (touchUI(context))
+          SizedBox(
+            height: 52,
+            child: EdgeFade(
+              horizontal: true,
+              top: 32,
+              bottom: 48,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                children: [for (final (k, l) in tabs) _PillTab(k == 'ai' ? 'IA' : l, on: _tab == k, onTap: () => setState(() => _tab = k))],
+              ),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 12, 22, 10),
+            child: Wrap(
+              runSpacing: 6,
+              children: [for (final (k, l) in tabs) _PillTab(l, on: _tab == k, onTap: () => setState(() => _tab = k))],
+            ),
+          ),
+        Expanded(
+          child: EdgeFade(
+            bottom: 0,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              child: KeyedSubtree(
+                key: ValueKey(_tab),
+                child: switch (_tab) {
+                  'topics' => _topics(c),
+                  'items' => _items(),
+                  'exams' => _exams(c),
+                  'tasks' => _tasks(),
+                  'ai' => _aiTab(),
+                  'time' => _time(c),
+                  _ => _home(c),
+                },
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
-  Widget _home(Color c) {
+  Widget _homePhone(Color c) {
     final ex = s.nextExam;
     final review = s.dueForReview(DateTime.now());
     final recent = [...s.items]..sort((a, b) => b.added.compareTo(a.added));
     final slug = _slug(s);
-    final tasks = AppState.instance.tasks.values.where((t) => t.isOpen && t.tags.contains(slug)).toList()
-      ..sort((a, b) => (a.due ?? DateTime(9999)).compareTo(b.due ?? DateTime(9999)));
-    final examCard = _Box(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Próximo examen', style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500)),
-        const SizedBox(height: 12),
-        if (ex == null) ...[
-          const Text('Ninguno a la vista', style: TextStyle(fontSize: Fs.xl, color: kText, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 12),
-          Btn('Añadir examen', icon: Ic.calendarPlus, dense: true, onTap: () => _newExam()),
-        ] else ...[
-          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('${max(0, _daysTo(ex.date))}', style: TextStyle(fontSize: 40, height: 1, fontWeight: FontWeight.w600, color: _daysTo(ex.date) <= 7 ? _warn : kText)),
-            const SizedBox(width: 8),
-            Padding(padding: const EdgeInsets.only(bottom: 5), child: Text(_daysTo(ex.date) == 1 ? 'día' : 'días', style: const TextStyle(color: kMuted))),
+    final tasks = AppState.instance.tasks.values.where((t) => t.isOpen && t.tags.contains(slug)).toList()..sort((a, b) => (a.due ?? DateTime(9999)).compareTo(b.due ?? DateTime(9999)));
+    final today = dateOnly(DateTime.now());
+    final week = [for (var i = 6; i >= 0; i--) s.log[dayKey(addDays(today, -i))] ?? 0];
+    final weekMin = week.fold<int>(0, (a, b) => a + b);
+    final topMin = week.reduce(max);
+    var streak = 0;
+    for (var i = 0; i < 365; i++) {
+      if ((s.log[dayKey(addDays(today, -i))] ?? 0) > 0) {
+        streak++;
+      } else if (i > 0) {
+        break;
+      }
+    }
+    final counts = [for (var i = 0; i < 4; i++) s.topics.where((t) => t.status == i).length];
+    final n = s.topics.length;
+    const card = BoxDecoration(color: M.card, borderRadius: BorderRadius.all(Radius.circular(M.radius)));
+    Widget title(String t, {Widget? trailing}) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(children: [
+            Expanded(child: Text(t, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: kText))),
+            ?trailing,
           ]),
-          const SizedBox(height: 8),
-          Text('${ex.title} · ${ex.kind}', style: const TextStyle(color: kText, fontWeight: FontWeight.w500)),
-          Text(DateFormat("EEEE d 'de' MMMM", 'es').format(ex.date), style: const TextStyle(color: kMuted, fontSize: Fs.sm)),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: Ticks(value: _ready(s, ex), n: 14, height: 8, color: c)),
-            const SizedBox(width: 10),
-            Text('${(_ready(s, ex) * 100).round()} % listo', style: const TextStyle(fontFamily: 'GeistMono', fontSize: 11.5, color: kMuted)),
-          ]),
-          const SizedBox(height: 12),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            Btn('Plan de estudio', icon: Ic.calendarPlus, dense: true, onTap: () => _plan(ex)),
-            Btn('Test con IA', icon: Ic.sparkle, dense: true, onTap: () => _ai('Hazme un test de 10 preguntas tipo test (con la solución al final) para preparar «${ex.title}», centrado en los temas menos dominados.')),
-          ]),
-        ],
-      ]),
-    );
-    final progress = _Box(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Progreso', style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500)),
-        const SizedBox(height: 12),
-        Row(children: [
-          Ring(
-            value: s.progress,
-            size: 76,
-            stroke: 7,
-            color: c,
-            child: Text('${(s.progress * 100).round()}%', style: const TextStyle(fontFamily: 'GeistMono', fontSize: 14, color: kText, fontWeight: FontWeight.w600)),
+        );
+    Widget action(IconData ic, String label, VoidCallback onTap) => Expanded(
+          child: MPress(
+            onTap: onTap,
+            radius: M.radius,
+            haptic: true,
+            child: Container(
+              height: 76,
+              decoration: card,
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(ic, size: 22, color: c),
+                const SizedBox(height: 8),
+                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: kText2)),
+              ]),
+            ),
           ),
-          const SizedBox(width: 18),
-          Expanded(
-            child: Column(children: [
+        );
+    final days = ex == null ? 0 : max(0, _daysTo(ex.date));
+    final ready = ex == null ? 0.0 : _ready(s, ex);
+    final children = <Widget>[
+      Row(children: [
+        action(Ic.timer, 'Estudiar', _focus),
+        const SizedBox(width: 8),
+        action(Ic.plus, '+15 min', () => _log(15)),
+        const SizedBox(width: 8),
+        Builder(builder: (b) => action(Ic.paperclip, 'Material', () => _addMenu(_below(b)))),
+        const SizedBox(width: 8),
+        action(Ic.calendarPlus, 'Examen', _newExam),
+      ]),
+      const SizedBox(height: 10),
+      Container(
+        padding: const EdgeInsets.all(18),
+        decoration: card,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Ring(
+              value: s.progress,
+              size: 88,
+              stroke: 8,
+              color: c,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: s.progress * 100),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.easeOutCubic,
+                builder: (_, v, _) => Text('${v.round()}%', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: kText, letterSpacing: -.5)),
+              ),
+            ),
+            const SizedBox(width: 18),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(n == 0 ? 'Aún sin temas' : '${counts[3]} de $n temas dominados', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kText, height: 1.2)),
+                const SizedBox(height: 6),
+                Text(
+                  n == 0
+                      ? 'Añade los temas del curso y ve marcando cómo los llevas.'
+                      : counts[3] == n
+                          ? '¡Lo tienes todo dominado!'
+                          : counts[0] > 0
+                              ? 'Te quedan ${counts[0]} por empezar.'
+                              : 'Todo visto: ahora toca repasar.',
+                  style: const TextStyle(fontSize: Fs.sm, color: kMuted, height: 1.35),
+                ),
+              ]),
+            ),
+          ]),
+          if (n > 0) ...[
+            const SizedBox(height: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(5),
+              child: SizedBox(
+                height: 10,
+                child: Row(children: [
+                  for (var i = 3; i >= 0; i--)
+                    if (counts[i] > 0) Expanded(flex: counts[i], child: Container(margin: const EdgeInsets.only(right: 2), color: i == 0 ? const Color(0x24FFFFFF) : topicColors[i])),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(spacing: 14, runSpacing: 6, children: [
               for (var i = 3; i >= 0; i--)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Row(children: [
-                    Container(width: 8, height: 8, decoration: BoxDecoration(color: i == 0 ? const Color(0x40FFFFFF) : topicColors[i], shape: BoxShape.circle)),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(topicStates[i], style: const TextStyle(fontSize: Fs.sm, color: kText2))),
-                    Text('${s.topics.where((t) => t.status == i).length}', style: const TextStyle(fontFamily: 'GeistMono', fontSize: 12, color: kMuted)),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(width: 8, height: 8, decoration: BoxDecoration(color: i == 0 ? const Color(0x40FFFFFF) : topicColors[i], shape: BoxShape.circle)),
+                  const SizedBox(width: 6),
+                  Text('${topicStates[i]} ${counts[i]}', style: const TextStyle(fontSize: Fs.xs, color: kMuted)),
+                ]),
+            ]),
+          ],
+        ]),
+      ),
+      const SizedBox(height: 10),
+      Container(
+        padding: const EdgeInsets.all(18),
+        decoration: card,
+        child: ex == null
+            ? Row(children: [
+                const Icon(Ic.calendarDays, size: 26, color: kFaint),
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Sin exámenes a la vista', style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: kText)),
+                    SizedBox(height: 3),
+                    Text('Ponlo y verás la cuenta atrás y lo preparado que vas.', style: TextStyle(fontSize: Fs.sm, color: kMuted, height: 1.35)),
                   ]),
+                ),
+                const SizedBox(width: 8),
+                MRound(Ic.plus, size: 38, tip: 'Añadir examen', onTap: _newExam),
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text('$days', style: TextStyle(fontSize: 44, height: 1, fontWeight: FontWeight.w800, letterSpacing: -1.5, color: days <= 7 ? _warn : c)),
+                  const SizedBox(width: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: Text(days == 0 ? '¡es hoy!' : (days == 1 ? 'día para el examen' : 'días para el examen'), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: kText2)),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                Text(ex.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: kText)),
+                const SizedBox(height: 2),
+                Text('${ex.kind} · ${DateFormat("EEEE d 'de' MMMM", 'es').format(ex.date)}', style: const TextStyle(fontSize: Fs.sm, color: kMuted)),
+                const SizedBox(height: 14),
+                Row(children: [
+                  Expanded(child: Ticks(value: ready, n: 14, height: 8, color: c)),
+                  const SizedBox(width: 10),
+                  Text('${(ready * 100).round()} % listo', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: kMuted)),
+                ]),
+                const SizedBox(height: 14),
+                Row(children: [
+                  Expanded(child: Btn('Plan de estudio', icon: Ic.calendarPlus, onTap: () => _plan(ex))),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Btn('Test con IA', icon: Ic.sparkle, onTap: () => _ai('Hazme un test de 10 preguntas tipo test (con la solución al final) para preparar «${ex.title}», centrado en los temas menos dominados.')),
+                  ),
+                ]),
+              ]),
+      ),
+      const SizedBox(height: 10),
+      Container(
+        padding: const EdgeInsets.all(18),
+        decoration: card,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          title('Esta semana', trailing: Text(weekMin == 0 ? 'nada aún' : studyTime(weekMin), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: kMuted))),
+          SizedBox(
+            height: 96,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              for (var i = 0; i < 7; i++)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: topMin == 0 ? 0 : week[i] / topMin),
+                        duration: Duration(milliseconds: 600 + i * 50),
+                        curve: Curves.easeOutCubic,
+                        builder: (_, v, _) => Container(
+                          height: max(6, 64 * v),
+                          decoration: BoxDecoration(color: week[i] == 0 ? const Color(0x12FFFFFF) : (i == 6 ? c : c.withValues(alpha: .45)), borderRadius: BorderRadius.circular(6)),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(_days[addDays(today, i - 6).weekday - 1].substring(0, 1), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: i == 6 ? kText : kFaint)),
+                    ]),
+                  ),
                 ),
             ]),
           ),
+          const SizedBox(height: 10),
+          Text(
+            streak > 1 ? '$streak días seguidos estudiando. ¡Bien!' : (weekMin == 0 ? 'Pulsa «Estudiar» o «+15 min» para apuntar lo que estudias.' : '${studyTime(s.minutes)} en total con esta asignatura.'),
+            style: const TextStyle(fontSize: Fs.sm, color: kMuted, height: 1.35),
+          ),
         ]),
-        const SizedBox(height: 12),
-        Text(
-          [
-            '${(s.minutes / 60).toStringAsFixed(1)} h estudiadas',
-            if (s.average != null) 'media ${s.average!.toStringAsFixed(1)}',
-            if (s.goal != null) 'objetivo ${s.goal!.toStringAsFixed(1)}',
-          ].join(' · '),
-          style: const TextStyle(fontSize: Fs.sm, color: kMuted),
+      ),
+      if (n > 0) ...[
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: card,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            title('Temas', trailing: MLink('Ver todos', onTap: () => setState(() => _tab = 'topics'))),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final t in s.topics.take(14))
+                MPress(
+                  onTap: () {
+                    t.status = (t.status + 1) % 4;
+                    t.last = DateTime.now();
+                    _save();
+                  },
+                  radius: 999,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.fromLTRB(8, 7, 12, 7),
+                    decoration: BoxDecoration(
+                      color: t.status == 0 ? C.hover : topicColors[t.status].withValues(alpha: .16),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      TopicRing(status: t.status, size: 16),
+                      const SizedBox(width: 7),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 220),
+                        child: Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: t.status == 0 ? kText2 : kText)),
+                      ),
+                    ]),
+                  ),
+                ),
+              if (s.topics.length > 14) Padding(padding: const EdgeInsets.all(7), child: Text('+${s.topics.length - 14}', style: const TextStyle(fontSize: Fs.sm, color: kFaint))),
+            ]),
+            const SizedBox(height: 10),
+            const Text('Toca un tema para avanzar su estado.', style: TextStyle(fontSize: Fs.xs, color: kFaint)),
+          ]),
         ),
-      ]),
+      ],
+      if (review.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.fromLTRB(0, 18, 0, 8),
+          decoration: card,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: title('Para repasar hoy · ${review.length}')),
+            for (final t in review.take(5)) _ReviewRow(s: s, t: t),
+          ]),
+        ),
+      ],
+      if (s.slots.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: card,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            title('Clases', trailing: MLink('Editar', onTap: () => editSubject(context, s))),
+            for (final sl in [...s.slots]..sort((a, b) => a.day * 2000 + a.start - b.day * 2000 - b.start))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(children: [
+                  SizedBox(width: 52, child: Text(_days[sl.day - 1], style: const TextStyle(color: kText, fontWeight: FontWeight.w600, fontSize: Fs.md))),
+                  Text('${_hm(sl.start)} – ${_hm(sl.end)}', style: const TextStyle(fontSize: Fs.md, color: kText2, fontFeatures: [FontFeature.tabularFigures()])),
+                  const Spacer(),
+                  if (s.room.isNotEmpty) Text(s.room, style: const TextStyle(fontSize: Fs.sm, color: kMuted)),
+                ]),
+              ),
+          ]),
+        ),
+      ],
+      if (recent.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.fromLTRB(0, 18, 0, 8),
+          decoration: card,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: title('Materiales recientes', trailing: MLink('Ver todos', onTap: () => setState(() => _tab = 'items')))),
+            for (final i in recent.take(4)) _itemRow(i),
+          ]),
+        ),
+      ],
+      if (tasks.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.fromLTRB(0, 18, 0, 8),
+          decoration: card,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: title('Tareas · ${tasks.length}', trailing: MLink('Ver todas', onTap: () => setState(() => _tab = 'tasks')))),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Column(children: [for (final t in tasks.take(4)) TaskTile(key: ValueKey(t.id), task: t, dense: true)]),
+            ),
+          ]),
+        ),
+      ],
+    ];
+    return ListView(
+      padding: EdgeInsets.fromLTRB(_px, 4, _px, _pb),
+      children: [for (var i = 0; i < children.length; i++) children[i] is SizedBox ? children[i] : Entrance(delay: Duration(milliseconds: min(i, 10) * 40), child: children[i])],
+    );
+  }
+
+  Widget _home(Color c) {
+    if (touchUI(context)) return _homePhone(c);
+    final ex = s.nextExam;
+    final review = s.dueForReview(DateTime.now());
+    final recent = [...s.items]..sort((a, b) => b.added.compareTo(a.added));
+    final slug = _slug(s);
+    final tasks = AppState.instance.tasks.values.where((t) => t.isOpen && t.tags.contains(slug)).toList()..sort((a, b) => (a.due ?? DateTime(9999)).compareTo(b.due ?? DateTime(9999)));
+    final examCard = _Box(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Próximo examen',
+            style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
+          ),
+          const SizedBox(height: 12),
+          if (ex == null) ...[
+            const Text(
+              'Ninguno a la vista',
+              style: TextStyle(fontSize: Fs.xl, color: kText, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 12),
+            Btn('Añadir examen', icon: Ic.calendarPlus, dense: true, onTap: () => _newExam()),
+          ] else ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '${max(0, _daysTo(ex.date))}',
+                  style: TextStyle(fontSize: 40, height: 1, fontWeight: FontWeight.w600, color: _daysTo(ex.date) <= 7 ? _warn : kText),
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 5),
+                  child: Text(_daysTo(ex.date) == 1 ? 'día' : 'días', style: const TextStyle(color: kMuted)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${ex.title} · ${ex.kind}',
+              style: const TextStyle(color: kText, fontWeight: FontWeight.w400),
+            ),
+            Text(
+              DateFormat("EEEE d 'de' MMMM", 'es').format(ex.date),
+              style: const TextStyle(color: kMuted, fontSize: Fs.sm),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Ticks(value: _ready(s, ex), n: 14, height: 8, color: c),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  '${(_ready(s, ex) * 100).round()} % listo',
+                  style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: kMuted),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                Btn('Plan de estudio', icon: Ic.calendarPlus, dense: true, onTap: () => _plan(ex)),
+                Btn(
+                  'Test con IA',
+                  icon: Ic.sparkle,
+                  dense: true,
+                  onTap: () => _ai('Hazme un test de 10 preguntas tipo test (con la solución al final) para preparar «${ex.title}», centrado en los temas menos dominados.'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+    final progress = _Box(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Progreso',
+            style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Ring(
+                value: s.progress,
+                size: 76,
+                stroke: 7,
+                color: c,
+                child: Text(
+                  '${(s.progress * 100).round()}%',
+                  style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.md, color: kText, fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  children: [
+                    for (var i = 3; i >= 0; i--)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(color: i == 0 ? const Color(0x40FFFFFF) : topicColors[i], shape: BoxShape.circle),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                topicStates[i],
+                                style: const TextStyle(fontSize: Fs.sm, color: kText2),
+                              ),
+                            ),
+                            Text(
+                              '${s.topics.where((t) => t.status == i).length}',
+                              style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: kMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            [
+              '${studyTime(s.minutes)} estudiadas',
+              if (s.average != null) 'media ${s.average!.toStringAsFixed(1)}',
+              if (s.goal != null) 'objetivo ${s.goal!.toStringAsFixed(1)}',
+            ].join(' · '),
+            style: const TextStyle(fontSize: Fs.sm, color: kMuted),
+          ),
+        ],
+      ),
     );
     final reviewCard = _Box(
       padding: const EdgeInsets.fromLTRB(0, 14, 0, 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text('Para repasar hoy · ${review.length}', style: const TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500)),
-        ),
-        const SizedBox(height: 4),
-        if (review.isEmpty) const _Empty('Al día con los repasos') else for (final t in review.take(5)) _ReviewRow(s: s, t: t),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              'Para repasar hoy · ${review.length}',
+              style: const TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
+            ),
+          ),
+          const SizedBox(height: 4),
+          if (review.isEmpty) const _Empty('Al día con los repasos') else for (final t in review.take(5)) _ReviewRow(s: s, t: t),
+        ],
+      ),
     );
     final schedule = _Box(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Expanded(child: Text('Horario', style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500))),
-          Btn('Editar', dense: true, ghost: true, onTap: () => editSubject(context, s)),
-        ]),
-        const SizedBox(height: 6),
-        if (s.slots.isEmpty)
-          const Text('Sin clases puestas', style: TextStyle(color: kFaint, fontSize: 13))
-        else
-          for (final sl in [...s.slots]..sort((a, b) => a.day * 2000 + a.start - b.day * 2000 - b.start))
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(children: [
-                SizedBox(width: 44, child: Text(_days[sl.day - 1], style: const TextStyle(color: kText, fontWeight: FontWeight.w500, fontSize: 13))),
-                Text('${_hm(sl.start)} – ${_hm(sl.end)}', style: const TextStyle(fontFamily: 'GeistMono', fontSize: 12.5, color: kText2)),
-                const Spacer(),
-                if (s.room.isNotEmpty) Text(s.room, style: const TextStyle(fontSize: 12, color: kMuted)),
-              ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Horario',
+                  style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
+                ),
+              ),
+              Btn('Editar', dense: true, ghost: true, onTap: () => editSubject(context, s)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (s.slots.isEmpty)
+            const Text('Sin clases puestas', style: TextStyle(color: kFaint, fontSize: Fs.sm))
+          else
+            for (final sl in [...s.slots]..sort((a, b) => a.day * 2000 + a.start - b.day * 2000 - b.start))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 44,
+                      child: Text(
+                        _days[sl.day - 1],
+                        style: const TextStyle(color: kText, fontWeight: FontWeight.w400, fontSize: Fs.sm),
+                      ),
+                    ),
+                    Text(
+                      '${_hm(sl.start)} – ${_hm(sl.end)}',
+                      style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: kText2),
+                    ),
+                    const Spacer(),
+                    if (s.room.isNotEmpty) Text(s.room, style: const TextStyle(fontSize: Fs.xs, color: kMuted)),
+                  ],
+                ),
+              ),
+          if (s.about.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              s.about,
+              style: const TextStyle(color: kMuted, fontSize: Fs.sm, height: 1.4),
             ),
-        if (s.about.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text(s.about, style: const TextStyle(color: kMuted, fontSize: Fs.sm, height: 1.4)),
+          ],
         ],
       ]),
     );
