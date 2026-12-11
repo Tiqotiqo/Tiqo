@@ -1,7 +1,9 @@
+import '../voice/voice_ui.dart' show SttSettings;
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../app/wallpaper.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
@@ -18,7 +20,8 @@ import '../kit.dart';
 import '../../app/native/win_native.dart' show openExternal, connectClaudeDesktop;
 import '../notes/notes_view.dart' show mdStyle;
 import 'ai_cover.dart';
-import 'web_chat.dart';
+import '../mascot.dart';
+import '../../logic/chatgpt_auth.dart';
 
 class AiView extends StatefulWidget {
   const AiView({super.key, this.onMenu, this.compact = false});
@@ -87,21 +90,21 @@ class _AiViewState extends State<AiView> {
     _live.value = '';
     final cancel = _cancel = NetCancel();
     var lastLen = 0;
-    final (reply, done) = await askAssistant(v.chat, cancel: cancel, onDelta: (t) {
-      if (!mounted) return;
-      _live.value = t;
-      if (t.length - lastLen > 80) {
-        lastLen = t.length;
-        _down(animate: false);
-      }
-    });
+    final (reply, done) = await askAssistant(
+      v.chat,
+      cancel: cancel,
+      onDelta: (t) {
+        if (!mounted) return;
+        _live.value = t;
+        if (t.length - lastLen > 80) {
+          lastLen = t.length;
+          _down(animate: false);
+        }
+      },
+    );
     _cancel = null;
     final cut = cancel.cancelled;
-    final out = [
-      if (reply.isNotEmpty && reply != 'Cancelado') reply,
-      for (final d in done) '> ✓ $d',
-      if (cut && reply.isNotEmpty && reply != 'Cancelado') '_(respuesta cortada)_',
-    ].join('\n\n');
+    final out = [if (reply.isNotEmpty && reply != 'Cancelado') reply, for (final d in done) d.startsWith('✗ ') ? '> $d' : '> ✓ $d', if (cut && reply.isNotEmpty && reply != 'Cancelado') '_(respuesta cortada)_'].join('\n\n');
     if (out.isNotEmpty) v.chat.add(ChatMsg('assistant', out));
     v.saveChat();
     _live.value = '';
@@ -114,45 +117,51 @@ class _AiViewState extends State<AiView> {
   Future<void> _accountMenu(BuildContext context) async {
     final s = AppState.instance;
     final list = aiAccounts(s);
-    if (list.isEmpty) {
-      setState(() => _config = !_config);
+    if (!aiReady(s) && list.isEmpty) {
+      setState(() => _config = true);
       return;
     }
+    final p = providerById(s.setting('aiProvider', 'anthropic'));
+    final cur = s.setting<String>('aiModel:${p.id}', p.model);
     final box = context.findRenderObject() as RenderBox?;
     final at = box == null ? Offset.zero : box.localToGlobal(Offset(Sp.lg, box.size.height - 40));
     final active = activeAiAccount(s);
-    final r = await menuAt<int>(context, at, [
-      for (var i = 0; i < list.length; i++) MenuOpt(i, '${list[i].name} · ${providerById(list[i].provider).name}', icon: Ic.sparkle, selected: list[i].name == active),
-      const MenuOpt(-1, 'Configurar…', icon: Ic.settings, divider: true),
-    ], title: 'Cuenta de IA');
+    var models = <String>[...?knownModels[p.id]];
+    if (aiReady(s)) {
+      final (fetched, _) = await listModels().timeout(const Duration(seconds: 4), onTimeout: () => (<String>[], null));
+      if (fetched.isNotEmpty) models = fetched;
+    }
+    if (cur.isNotEmpty && !models.contains(cur)) models = [cur, ...models];
+    if (!context.mounted) return;
+    final r = await menuAt<String>(context, at, [
+      for (final m in models.take(16)) MenuOpt('m:$m', modelName(m), icon: Ic.sparkle, selected: m == cur),
+      for (var i = 0; i < list.length; i++) MenuOpt('a:$i', '${list[i].name} · ${providerById(list[i].provider).name}', icon: Ic.lock, selected: list[i].name == active, divider: i == 0),
+      const MenuOpt('cfg', 'Configurar…', icon: Ic.settings, divider: true),
+    ], title: '${p.name} · modelo');
     if (r == null) return;
-    if (r < 0) {
+    if (r == 'cfg') {
       setState(() => _config = true);
-    } else {
-      useAiAccount(s, list[r]);
+    } else if (r.startsWith('m:')) {
+      s.setSetting('aiModel:${p.id}', r.substring(2));
+    } else if (r.startsWith('a:')) {
+      useAiAccount(s, list[int.parse(r.substring(2))]);
     }
   }
 
   void _down({bool animate = true}) => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !_scroll.hasClients) return;
-        final end = _scroll.position.maxScrollExtent;
-        if (!animate && end - _scroll.position.pixels > 320) return;
-        animate ? _scroll.animateTo(end, duration: Mo.slow, curve: Mo.ease) : _scroll.jumpTo(end);
-      });
+    if (!mounted || !_scroll.hasClients) return;
+    final end = _scroll.position.maxScrollExtent;
+    if (!animate && end - _scroll.position.pixels > 320) return;
+    animate ? _scroll.animateTo(end, duration: Mo.slow, curve: Mo.ease) : _scroll.jumpTo(end);
+  });
 
   @override
   Widget build(BuildContext context) {
     final v = context.watch<Vault>();
     final s = context.watch<AppState>();
     final p = providerById(s.setting('aiProvider', 'anthropic'));
-    final web = webChatSupported ? webChatById(s.setting<String>('aiWebChat', '')) : null;
-    final modes = SegTabs<String>(
-      dense: !touchUI(context),
-      items: [('', 'Tiqo', null), for (final w in webChats) (w.id, w.name, null)],
-      value: web?.id ?? '',
-      onChanged: (v) => s.setSetting('aiWebChat', v),
-    );
     final touch = touchUI(context);
+    final narrow = MediaQuery.sizeOf(context).width < 600;
     final composer = Container(
       padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.xs, Sp.sm, Sp.sm),
       decoration: sqBox(
