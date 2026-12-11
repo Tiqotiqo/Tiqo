@@ -1,11 +1,14 @@
 import '../pickers.dart';
 import '../../mobile/m_kit.dart';
+import '../../app/back_layer.dart';
 import '../../app/dock.dart' show dockTabs;
 import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
+import '../../mobile/m_widgets.dart' show HomeWidgets, WidgetGallery;
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -20,7 +23,7 @@ import '../../app/nav.dart';
 import '../../app/sidebar.dart' show destIcons;
 import '../../data/vault.dart';
 import '../../app/native/drag_zone.dart' show NativeWindow;
-import '../../app/native/win_native.dart' show isWindowsDesktop;
+import '../../app/native/win_native.dart' show desktopName, hasNativeWindow, isDesktop, isLinuxDesktop, openExternal;
 import '../../logic/backups.dart';
 import '../../logic/system_notifications.dart';
 import '../../app/desk/host.dart' show DeskIslandHost;
@@ -32,6 +35,7 @@ import '../shortcuts_help.dart';
 import '../kit.dart';
 import '../lock.dart';
 import '../tasks/task_extras.dart' show pickReminder;
+import 'about.dart';
 import 'managers.dart';
 import 'sync_panel.dart';
 
@@ -43,19 +47,74 @@ class _Sec {
   final String sub;
 }
 
+const _secTint = {
+  'apariencia': M.violet,
+  'secciones': M.blue,
+  'tareas': M.green,
+  'avisos': M.orange,
+  'asistente': M.pink,
+  'organizar': M.teal,
+  'seguridad': M.amber,
+  'datos': M.sky,
+  'widgets': M.green,
+  'acerca': M.slate,
+};
+
+class _MSecGroup extends StatelessWidget {
+  const _MSecGroup({required this.secs, required this.onOpen});
+  final List<_Sec> secs;
+  final void Function(_Sec) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    if (secs.isEmpty) return const SizedBox.shrink();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(M.radius),
+      child: ColoredBox(
+        color: M.card,
+        child: Column(children: [
+          for (final (i, x) in secs.indexed) ...[
+            if (i > 0) const Padding(padding: EdgeInsets.only(left: 60, right: 16), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))),
+            MPress(
+              onTap: () => onOpen(x),
+              scale: 1,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(children: [
+                  SizedBox(width: 30, child: Icon(x.icon, size: 21, color: _secTint[x.id] ?? M.slate)),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
+                      const SizedBox(height: 2),
+                      Text(x.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+                    ]),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(Ic.chevronRight, size: 17, color: C.dim),
+                ]),
+              ),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
 const _secs = [
   _Sec('apariencia', 'Apariencia', Ic.palette, 'Letra, color, tamaño y movimiento'),
   _Sec('fondo', 'Fondo', Ic.appWindow, 'Liso, invisible o con imagen'),
   _Sec('barra', 'Barra lateral', Ic.panelLeft, 'Lado, ancho y accesos fijos'),
   _Sec('secciones', 'Secciones', Ic.squaresFour, 'Enciende solo lo que usas'),
   _Sec('tareas', 'Tareas y calendario', Ic.listChecks, 'Cómo se ven tus tareas y tu semana'),
-  _Sec('avisos', 'Recordatorios', Ic.bell, 'Cuándo y cómo te avisa Tiqo'),
+  _Sec('avisos', 'Recordatorios', Ic.bell, 'Cuándo y cómo te avisa Tiqotiqo'),
   _Sec('asistente', 'Asistente', Ic.sparkle, 'Portada del chat y cuentas de IA'),
   _Sec('organizar', 'Organización', Ic.hash, 'Etiquetas, plantillas y calendarios'),
-  _Sec('seguridad', 'Seguridad', Ic.lockKey, 'Bloqueo con PIN'),
-  _Sec('datos', 'Tus datos', Ic.archive, 'Copias, importar y exportar'),
+  _Sec('datos', 'Privacidad y datos', Ic.lockKey, 'PIN, sincronizar y copias'),
+  _Sec('widgets', 'Widgets', Ic.listPlus, 'Tu día en la pantalla de inicio'),
   _Sec('atajos', 'Atajos', Ic.lightning, 'Todo se puede hacer con teclado'),
-  _Sec('acerca', 'Acerca de', Ic.shieldCheck, 'Tiqo, privado y sin conexión'),
+  _Sec('acerca', 'Acerca de', Ic.shieldCheck, 'Tiqotiqo, privado y sin conexión'),
 ];
 
 class _It {
@@ -111,12 +170,12 @@ class _SettingsViewState extends State<SettingsView> {
   late bool _mHome = SettingsView.debugSec == null && widget.initial.isEmpty;
 
   static const _pcSecs = {'fondo', 'barra', 'atajos'};
-  static const _pcOnly = {'Copia automática cada día', 'Última copia', 'Esquinas', 'Animar iconos', 'Isla de escritorio', 'Tarjetas', 'Contadores en la barra', 'Resumen en Hoy', 'Caja para apuntar en el Inicio', 'Abrir al encender el ordenador', 'Seguir en segundo plano al cerrar', 'Avisos de Windows'};
+  static const _pcOnly = {'Copia automática cada día', 'Última copia', 'Esquinas', 'Animar iconos', 'Isla de escritorio', 'Tarjetas', 'Contadores en la barra', 'Resumen en Hoy', 'Caja para apuntar en el Inicio', 'Abrir al encender el ordenador', 'Seguir en segundo plano al cerrar', 'Avisos de Windows', 'Avisos de Linux'};
 
   _It _dockItem(AppState s) {
     final tabs = dockTabs(s);
     final choices = [Dest.today, Dest.calendar, Dest.habits, Dest.notes, Dest.focus, Dest.upcoming, Dest.tasks, Dest.countdowns, Dest.matrix, Dest.stats, Dest.study, Dest.files, Dest.canvas, Dest.board, Dest.ai].where(destOn).toList();
-    return _It('apariencia', 'Barra de abajo', sub: 'Las 4 secciones a un toque. El resto está en el menú ⋯.', block: true, control: Wrap(spacing: 6, runSpacing: 6, children: [
+    return _It('apariencia', 'Barra de abajo', sub: 'Las 4 secciones a un toque. El resto, en «Más».', block: true, control: Wrap(spacing: 6, runSpacing: 6, children: [
       for (final d in choices)
         Pill(
           label: destShort(d),
@@ -139,8 +198,10 @@ class _SettingsViewState extends State<SettingsView> {
   Widget _mobile(BuildContext context, List<_It> items, List<_It> shown, bool searching, _Sec sec) {
     final secs = [for (final x in _secs) if (!onPhone || !_pcSecs.contains(x.id)) if (items.any((i) => i.sec == x.id)) x];
     final home = _mHome && !searching;
+    final titleText = home ? 'Ajustes' : (searching ? 'Resultados' : sec.name);
+    final subText = home ? null : (searching ? '${shown.length} con «${_q.text.trim()}»' : sec.sub);
     final head = Padding(
-      padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, 0),
+      padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),
       child: Row(children: [
         if (_mHome && !searching)
           MenuDots(onTap: widget.onMenu)
@@ -149,7 +210,25 @@ class _SettingsViewState extends State<SettingsView> {
                 _mHome = true;
                 _q.clear();
               })),
-        const Spacer(),
+        const SizedBox(width: Sp.md),
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
+            child: Column(
+              key: ValueKey('t_$titleText'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(titleText, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
+                if (subText != null) ...[
+                  const SizedBox(height: 2),
+                  Text(subText, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+                ],
+              ],
+            ),
+          ),
+        ),
       ]),
     );
     final search = Container(
@@ -163,8 +242,8 @@ class _SettingsViewState extends State<SettingsView> {
           child: TextField(
             controller: _q,
             onChanged: (_) => setState(() {}),
-            style: const TextStyle(fontSize: 15.5, color: C.text),
-            decoration: const InputDecoration(isCollapsed: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, hintText: 'Buscar ajustes', hintStyle: TextStyle(fontSize: 15.5, color: C.faint)),
+            style: const TextStyle(fontSize: Fs.base, color: C.text),
+            decoration: const InputDecoration(isCollapsed: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, hintText: 'Buscar ajustes', hintStyle: TextStyle(fontSize: Fs.base, color: C.faint)),
           ),
         ),
       ]),
@@ -173,23 +252,26 @@ class _SettingsViewState extends State<SettingsView> {
     final body = <Widget>[];
     if (home) {
       body.addAll([
-        const MTitle('Ajustes'),
-        const SizedBox(height: Sp.lg),
         search,
         const SizedBox(height: Sp.lg),
-        for (final (i, x) in secs.indexed) ...[
-          if (i > 0) const SizedBox(height: 10),
-          MBubble(icon: x.icon, color: mIcon, title: x.name, onTap: () {
-            _go(x.id);
-            setState(() => _mHome = false);
-          }),
+        for (final (gi, g) in const [
+          ['apariencia', 'secciones', 'tareas', 'avisos'],
+          ['asistente', 'organizar', 'datos'],
+          ['widgets', 'acerca'],
+        ].indexed) ...[
+          if (gi > 0) const SizedBox(height: Sp.lg),
+          _MSecGroup(
+            secs: [for (final id in g) ...secs.where((x) => x.id == id)],
+            onOpen: (x) {
+              _go(x.id);
+              setState(() => _mHome = false);
+            },
+          ),
         ],
       ]);
     } else {
       body.addAll([
-        MTitle(searching ? 'Resultados' : sec.name, sub: searching ? '${shown.length} con «${_q.text.trim()}»' : sec.sub),
-        if (searching) ...[const SizedBox(height: Sp.lg), search],
-        const SizedBox(height: Sp.sm),
+        if (searching) search,
         ..._mGroups(shown, searching),
         if (shown.isEmpty)
           const Padding(
@@ -201,9 +283,21 @@ class _SettingsViewState extends State<SettingsView> {
     return ColoredBox(
       color: M.bg,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (!home)
+          BackLayer(
+            hideDock: false,
+            onBack: () => setState(() {
+              _mHome = true;
+              _q.clear();
+            }),
+            child: const SizedBox.shrink(),
+          ),
         head,
         Expanded(
-          child: AnimatedSwitcher(
+          child: EdgeFade(
+            top: 28,
+            bottom: 40,
+            child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 260),
             switchInCurve: const Cubic(0.23, 1, 0.32, 1),
             transitionBuilder: (child, a) => FadeTransition(
@@ -213,9 +307,10 @@ class _SettingsViewState extends State<SettingsView> {
             child: ListView(
               key: ValueKey(home ? '_home' : _sec),
               controller: home ? null : _scroll,
-              padding: EdgeInsets.fromLTRB(M.side, Sp.lg, M.side, pad.bottom + Sp.xl),
+              padding: EdgeInsets.fromLTRB(M.side, home ? Sp.md : Sp.sm, M.side, pad.bottom + Sp.xl),
               children: body,
             ),
+          ),
           ),
         ),
       ]),
@@ -228,7 +323,18 @@ class _SettingsViewState extends State<SettingsView> {
     String? label;
     void flush() {
       if (cur.isEmpty) return;
-      out.add(label != null ? MLabel(label) : const SizedBox(height: Sp.md));
+      if (out.isEmpty || (out.length == 1 && out.first is Padding && label == null)) {
+        if (label != null) {
+          out.add(Padding(
+            padding: const EdgeInsets.fromLTRB(Sp.xs, 0, Sp.xs, Sp.sm),
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.muted)),
+          ));
+        } else if (out.isNotEmpty) {
+          out.add(const SizedBox(height: Sp.md));
+        }
+      } else {
+        out.add(label != null ? MLabel(label) : const SizedBox(height: Sp.md));
+      }
       final rows = <Widget>[];
       for (var i = 0; i < cur.length; i++) {
         if (i > 0) rows.add(const Padding(padding: EdgeInsets.only(left: Sp.lg), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))));
@@ -246,7 +352,7 @@ class _SettingsViewState extends State<SettingsView> {
         flush();
         if (head.length > 40) {
           label = null;
-          out.add(Padding(padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.lg, Sp.xs, 0), child: Text(head, style: const TextStyle(fontSize: 13.5, color: C.faint, height: 1.4))));
+          out.add(Padding(padding: EdgeInsets.fromLTRB(Sp.xs, out.isEmpty ? 0 : Sp.lg, Sp.xs, 0), child: Text(head, style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.4))));
         } else {
           label = head;
         }
@@ -293,7 +399,10 @@ class _SettingsViewState extends State<SettingsView> {
 
     return LayoutBuilder(builder: (context, c) {
       final two = c.maxWidth >= 760;
-      if (!two) return _mobile(context, items, shown, searching, sec);
+      if (!two) {
+        bool pc(_It i) => !onPhone && (_pcSecs.contains(i.sec) || _pcOnly.contains(i.title));
+        return _mobile(context, items.where((i) => !pc(i)).toList(), shown.where((i) => !pc(i)).toList(), searching, sec);
+      }
       final page = _Page(
         scroll: _scroll,
         title: searching ? 'Resultados' : sec.name,
@@ -349,7 +458,7 @@ class _SettingsViewState extends State<SettingsView> {
                                 child: Text(x.name,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: on ? C.text : C.text2)),
+                                    style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: on ? C.text : C.text2)),
                               ),
                             ]),
                           );
@@ -397,10 +506,15 @@ class _SettingsViewState extends State<SettingsView> {
           control: _Slide(value: s.setting('cornerRadius', 20.0), min: 6, max: 30, divisions: 12, fmt: (v) => '${v.round()}', onChanged: (v) => s.setSetting('cornerRadius', v))),
       _It('apariencia', 'Reducir movimiento', sub: 'Sin partículas ni desplazamientos; los fundidos duran lo mínimo.',
           control: _Switch(s.reduceMotion, (v) => s.setSetting('reduceMotion', v))),
+      _It('apariencia', 'Mascota', sub: 'Tiqo vive arriba a la izquierda y celebra cada tarea que completas.',
+          control: _Switch(s.setting('mascot', true), (v) => s.setSetting('mascot', v))),
+      _It('apariencia', 'Mascota paseando', sub: Nav.instance.wide ? 'Camina por abajo. Arrástralo y se sienta donde lo sueltes; doble clic y vuelve a pasear.' : 'Camina por abajo. Arrástralo y se sienta donde lo sueltes; toca dos veces y vuelve a pasear.',
+          control: _Switch(s.setting('mascotWalk', true), (v) => s.setSetting('mascotWalk', v))),
+      _It('apariencia', 'Tiqo en el chat', sub: 'La mascota pone cara a tu asistente de IA: saluda, piensa y te responde.', control: _Switch(s.setting('mascotChat', false), (v) => s.setSetting('mascotChat', v))),
       _It('apariencia', 'Animar iconos', sub: 'Cada icono del riel hace un gesto pequeño al pasar el ratón.',
           control: _Switch(s.setting('iconMotion', true), (v) => s.setSetting('iconMotion', v))),
       if (DeskIslandHost.supported)
-        _It('apariencia', 'Isla de escritorio', sub: 'Una barra fina arriba de la pantalla con el Focus y la siguiente tarea, aunque Tiqo esté detrás.',
+        _It('apariencia', 'Isla de escritorio', sub: 'Una barra fina arriba de la pantalla con el Focus y la siguiente tarea, aunque Tiqotiqo esté detrás.',
             control: _Switch(s.setting('deskIsland', false), (v) => s.setSetting('deskIsland', v))),
 
       for (final (i, e) in optionalDests.entries.where((e) => !onPhone || e.key != Dest.home).indexed)
@@ -432,7 +546,7 @@ class _SettingsViewState extends State<SettingsView> {
               : const Center(child: Icon(Ic.imagePlus, size: 20, color: C.faint)),
         ),
       ])),
-      _It('asistente', 'Portada', sub: 'Arriba del chat vacío, fundida hacia abajo. «ASCII vivo» respira y sigue al ratón.', block: true, control: _Thumbs(children: [
+      _It('asistente', 'Portada', sub: Nav.instance.wide ? 'Arriba del chat vacío, fundida hacia abajo. «ASCII vivo» respira y sigue al ratón.' : 'Arriba del chat vacío, fundida hacia abajo. «ASCII vivo» respira y sigue tu dedo.', block: true, control: _Thumbs(children: [
         _Thumb(label: 'Ninguna', on: aiCoverKind(s) == 'none', onTap: () => s.setSetting('aiCover', 'none'), child: const ColoredBox(color: C.s1)),
         _Thumb(label: 'ASCII vivo', on: aiCoverKind(s) == 'ascii', onTap: () => s.setSetting('aiCover', 'ascii'), child: const ColoredBox(color: C.s1, child: AiCover(kind: 'ascii'))),
         _Thumb(label: 'Suave', on: aiCoverKind(s) == 'soft', onTap: () => s.setSetting('aiCover', 'soft'), child: const ColoredBox(color: C.s1, child: AiCover(kind: 'soft'))),
@@ -474,7 +588,7 @@ class _SettingsViewState extends State<SettingsView> {
           : '${aiAccounts(s).length} guardadas${activeAiAccount(s) == null ? '' : ' · en uso: ${activeAiAccount(s)}'}',
           control: Btn('Abrir asistente', icon: Ic.sparkle, dense: true, onTap: () => Nav.instance.go(Dest.ai))),
 
-      _It('apariencia', 'Tarjetas', sub: 'Paneles separados con esquinas, o una sola superficie como Obsidian.', block: true, control: _Thumbs(children: [
+      _It('apariencia', 'Tarjetas', sub: 'Paneles separados con esquinas, o una sola superficie continua.', block: true, control: _Thumbs(children: [
         _Thumb(label: 'Con tarjetas', on: s.setting('frame', 'cards') == 'cards', onTap: () => s.setSetting('frame', 'cards'), child: const _MiniLayout(flat: false)),
         _Thumb(label: 'Sin tarjetas', on: s.setting('frame', 'cards') == 'flat', onTap: () => s.setSetting('frame', 'flat'), child: const _MiniLayout(flat: true)),
       ])),
@@ -542,15 +656,17 @@ class _SettingsViewState extends State<SettingsView> {
       ])),
 
       if (SystemNotifications.supported)
-        _It('avisos', 'Avisos del sistema', group: 'En este móvil', sub: 'Llegan aunque Tiqo esté cerrado. Si no llegan, mira que Tiqo pueda notificar y no tenga la batería restringida (en Xiaomi, también «Inicio automático»).',
+        _It('avisos', 'Avisos del sistema', group: 'En este móvil', sub: 'Llegan aunque Tiqotiqo esté cerrado. Si fallan, quita la restricción de batería.',
             control: _Switch(s.setting('systemNotify', true), (v) {
               s.setSetting('systemNotify', v);
               SystemNotifications.schedule();
             })),
-      if (isWindowsDesktop) ...[
-        _It('avisos', 'Avisos de Windows', group: 'En este ordenador', sub: 'Si Tiqo está detrás, minimizado o en la bandeja, el aviso sale también en Windows.',
+      if (hasNativeWindow) ...[
+        _It('avisos', 'Avisos de $desktopName', group: 'En este ordenador', sub: 'Si Tiqotiqo está detrás, minimizado o en la bandeja, el aviso sale también en $desktopName.',
             control: _Switch(s.setting('systemNotify', true), (v) => s.setSetting('systemNotify', v))),
-        _It('avisos', 'Seguir en segundo plano al cerrar', sub: 'La ✕ deja Tiqo en la bandeja y los avisos siguen saltando. Para salir: clic derecho en su icono › Salir.',
+        _It('avisos', 'Seguir en segundo plano al cerrar', sub: isLinuxDesktop
+                ? 'Cerrar la ventana esconde Tiqotiqo y los avisos siguen saltando. Vuelve a abrirlo desde el menú de aplicaciones o desde su icono en la bandeja (si tu escritorio la tiene). Para salir: icono › Salir, o Ctrl Q.'
+                : 'Cerrar la ventana deja Tiqotiqo en la bandeja y los avisos siguen saltando. Para salir: clic derecho en su icono › Salir.',
             control: _Switch(s.setting('keepTray', true), (v) {
               s.setSetting('keepTray', v);
               NativeWindow.keepInTray(v);
@@ -559,16 +675,18 @@ class _SettingsViewState extends State<SettingsView> {
             control: _Autostart()),
       ],
       _It('avisos', 'Recordatorio por defecto', sub: 'En las tareas con hora. Puedes elegir varios.', control: Row(mainAxisSize: MainAxisSize.min, children: [
-        Btn(s.defaultReminders.isEmpty ? 'Ninguno' : s.defaultReminders.map((m) => describeReminder(m)).join(', '), dense: true, onTap: () async {
-          final m = await pickReminder(context, allDay: false);
-          if (m == null) return;
-          final cur = [...s.defaultReminders];
-          cur.contains(m) ? cur.remove(m) : cur.add(m);
-          s.setSetting('defaultReminders', cur..sort());
-        }),
+        Flexible(
+          child: Btn(s.defaultReminders.isEmpty ? 'Ninguno' : s.defaultReminders.map((m) => describeReminder(m)).join(', '), dense: true, onTap: () async {
+            final m = await pickReminder(context, allDay: false);
+            if (m == null) return;
+            final cur = [...s.defaultReminders];
+            cur.contains(m) ? cur.remove(m) : cur.add(m);
+            s.setSetting('defaultReminders', cur..sort());
+          }),
+        ),
         if (s.defaultReminders.isNotEmpty) ...[const SizedBox(width: 4), IconBtn(Ic.x, size: 28, iconSize: 14, tip: 'Quitar', onTap: () => s.setSetting('defaultReminders', <int>[]))],
       ])),
-      _It('avisos', 'Hora de aviso de tareas sin hora', sub: 'Para las tareas de todo el día.', control: Btn(_hm(s.setting('allDayReminder', 9 * 60)), dense: true, onTap: () async {
+      _It('avisos', 'Hora del aviso', sub: 'Para las tareas sin hora, de todo el día.', control: Btn(_hm(s.setting('allDayReminder', 9 * 60)), dense: true, onTap: () async {
         final v = s.setting('allDayReminder', 9 * 60);
         final t = await pickTimeSq(context: context, initialTime: TimeOfDay(hour: v ~/ 60, minute: v % 60));
         if (t != null) s.setSetting('allDayReminder', t.hour * 60 + t.minute);
@@ -592,9 +710,9 @@ class _SettingsViewState extends State<SettingsView> {
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TemplatesManager()))),
       _It('organizar', 'Calendarios externos', sub: '${s.sources.length} conectados · Google, Outlook, iCloud por .ics', control: const _Chevron(), onTap: () => showCalendars(context)),
 
-      _It('apariencia', 'Abrir donde lo dejé', group: 'Al abrir', sub: 'Las pestañas y la sección de la última vez. La ventana recuerda su tamaño y su sitio.',
+      _It('apariencia', 'Abrir donde lo dejé', group: 'Al abrir', sub: Nav.instance.wide ? 'Las pestañas y la sección de la última vez. La ventana recuerda su tamaño y su sitio.' : 'Vuelves a la sección de la última vez.',
           control: _Switch(s.setting('restoreNav', true), (v) => s.setSetting('restoreNav', v))),
-      _It('seguridad', 'Bloquear con PIN', sub: 'Al abrir y tras un rato fuera.', control: _Switch(AppLock.instance.enabled, (v) async {
+      _It('datos', 'Bloquear con PIN', group: 'Bloqueo', sub: 'Al abrir y tras un rato fuera.', control: _Switch(AppLock.instance.enabled, (v) async {
         if (!v) {
           AppLock.instance.setPin(null);
           setState(() {});
@@ -605,7 +723,7 @@ class _SettingsViewState extends State<SettingsView> {
         if (mounted) setState(() {});
       })),
       if (AppLock.instance.enabled)
-        _It('seguridad', 'Bloquear tras', control: _Select<int>(
+        _It('datos', 'Bloquear tras', control: _Select<int>(
           value: s.setting('lockAfter', 5),
           items: const [(0, 'Al salir'), (1, '1 min'), (5, '5 min'), (15, '15 min'), (60, '1 hora')],
           onChanged: (v) => s.setSetting('lockAfter', v),
@@ -614,7 +732,7 @@ class _SettingsViewState extends State<SettingsView> {
       _It('datos', 'Sincronizar entre dispositivos', group: 'Sincronizar', sub: 'Lo mismo en el móvil, la tablet y el ordenador, por tu propia nube.', block: true, control: const SyncPanel()),
       if (AutoBackup.folder != null) ...[
         _It('datos', 'Copia automática cada día', group: 'Copias automáticas',
-            sub: 'Al abrir Tiqo, una vez al día. Se guardan las ${AutoBackup.keep} últimas en tu ordenador. Para recuperar una: «Importar copia».',
+            sub: 'Al abrir Tiqotiqo, una vez al día. Se guardan las ${AutoBackup.keep} últimas en tu ordenador. Para recuperar una: «Importar copia».',
             control: _Switch(s.setting('autoBackup', true), (v) => s.setSetting('autoBackup', v))),
         _It('datos', 'Última copia', sub: s.setting<String>('lastBackup', '').isEmpty ? 'Aún ninguna' : s.setting<String>('lastBackup', ''),
             control: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -623,7 +741,7 @@ class _SettingsViewState extends State<SettingsView> {
                 if (context.mounted) toast(context, r == null ? 'No se pudo hacer la copia' : 'Copia hecha');
                 if (mounted) setState(() {});
               }),
-              if (isWindowsDesktop) ...[
+              if (isDesktop) ...[
                 const SizedBox(width: Sp.sm),
                 Btn('Abrir carpeta', icon: Ic.folder, dense: true, ghost: true, onTap: AutoBackup.openFolder),
               ],
@@ -647,14 +765,14 @@ class _SettingsViewState extends State<SettingsView> {
         toast(context, 'Resumen copiado');
       })),
 
-      for (final g in shortcutGroups)
-        for (final (k, d) in g.$2)
-          _It('atajos', d, group: g.$1, control: Row(mainAxisSize: MainAxisSize.min, children: [
-            for (final (i, part) in k.split(' ').where((x) => x.isNotEmpty).indexed) ...[if (i > 0) const SizedBox(width: 4), Kbd(part)],
-          ])),
+      for (final g in shortcutGroups) _It('atajos', g.$1, block: true, control: _KeyGrid(rows: g.$2)),
 
-      const _It('acerca', 'Privado y sin conexión', sub: 'Sin anuncios ni rastreo. Todo se guarda en este dispositivo.'),
-      const _It('acerca', 'Versión', control: Text('1.0.0', style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: C.muted))),
+      if (HomeWidgets.supported) const _It('widgets', 'Elige y añade', sub: 'Así se verán en tu pantalla de inicio. Se actualizan solos al usar la app.', block: true, control: Padding(padding: EdgeInsets.only(top: 14), child: WidgetGallery())),
+      const _It('acerca', '', block: true, control: AboutHero()),
+      const _It('acerca', 'Privado y sin conexión', sub: 'Todo se guarda en este dispositivo. Lo exportas cuando quieras desde «Privacidad y datos».'),
+      const _It('acerca', 'Es una beta', sub: 'Puede haber fallos: haz copia de tus datos de vez en cuando.'),
+      _It('acerca', 'Licencia', sub: 'Software libre GPL-3.0: úsalo, estúdialo, cámbialo y compártelo.', control: const _Chevron(), onTap: () => openExternal('https://www.gnu.org/licenses/gpl-3.0.html')),
+      _It('acerca', 'Licencias de terceros', control: const _Chevron(), onTap: () => showThirdParty(context)),
     ];
   }
 
@@ -777,7 +895,7 @@ class _Page extends StatelessWidget {
       if (head != null) {
         rows.add(Padding(
           padding: EdgeInsets.only(top: rows.isEmpty ? 0 : Sp.x2, bottom: Sp.xs),
-          child: Text(head, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+          child: Text(head, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.faint)),
         ));
       } else if (rows.isNotEmpty) {
         rows.add(const Divider(height: 1, thickness: 1, color: C.lineSoft));
@@ -790,32 +908,33 @@ class _Page extends StatelessWidget {
         child: EmptyState(icon: Ic.search, title: 'Nada por aquí', subtitle: 'Prueba con otra palabra: «fondo», «PIN», «semana»…'),
       ));
     }
-    return EdgeFade(
-      top: 0,
-      bottom: 40,
-      child: ListView(
-        controller: scroll,
-        padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xl + 4, Sp.xl, Sp.x3 * 2),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 820),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(children: [
-                  if (onMenu != null) ...[MenuDots(onTap: onMenu), const SizedBox(width: 6)],
-                  Expanded(child: Text(title, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.5))),
-                ]),
-                const SizedBox(height: Sp.xs),
-                Text(sub, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
-                const SizedBox(height: Sp.xl),
-                ?top,
-                ...rows,
-              ]),
-            ),
-          ),
-        ],
+    Widget box(Widget child) => Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 820), child: child));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xl + 4, Sp.xl, Sp.sm),
+        child: box(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            if (onMenu != null) ...[MenuDots(onTap: onMenu), const SizedBox(width: 6)],
+            Expanded(child: Text(title, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.5))),
+          ]),
+          const SizedBox(height: Sp.xs),
+          Text(sub, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
+        ])),
       ),
-    );
+      Expanded(
+        child: EdgeFade(
+          top: 28,
+          bottom: 40,
+          child: ListView(
+            controller: scroll,
+            padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.lg, Sp.xl, Sp.x3 * 2),
+            children: [
+              box(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [?top, ...rows])),
+            ],
+          ),
+        ),
+      ),
+    ]);
   }
 }
 
@@ -832,7 +951,7 @@ class _RowState extends State<_Row> {
 
   static bool _fitsBeside(BuildContext context, String title, double w) {
     final tp = TextPainter(
-      text: TextSpan(text: title, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500)),
+      text: TextSpan(text: title, style: DefaultTextStyle.of(context).style.merge(const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400))),
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
@@ -848,7 +967,7 @@ class _RowState extends State<_Row> {
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       AnimatedDefaultTextStyle(
         duration: Mo.fast,
-        style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: _h ? Colors.white : C.text, height: 1.3),
+        style: TextStyle(fontFamily: appFont, fontSize: Fs.md, fontWeight: FontWeight.w400, color: _h ? Colors.white : C.text, height: 1.3),
         child: it.title.split(' ').length <= 3 ? FitText(it.title, minScale: .85) : Text(it.title, maxLines: 2, overflow: TextOverflow.ellipsis),
       ),
       if (it.sub != null) ...[
@@ -860,6 +979,7 @@ class _RowState extends State<_Row> {
       final wide = c.maxWidth >= 600;
       final labelW = (c.maxWidth * .38).clamp(200.0, 280.0);
       Widget? control = it.control;
+      if (it.title.isEmpty && control != null) return Padding(padding: const EdgeInsets.symmetric(vertical: Sp.lg), child: control);
       if (!wide || control == null) {
         final stack = control is _Slide || control is _Seg;
         if (stack && control is _Slide) control = control.stretched();
@@ -872,13 +992,23 @@ class _RowState extends State<_Row> {
                   text,
                   if (control != null) ...[const SizedBox(height: Sp.md), Align(alignment: Alignment.centerLeft, child: control)],
                 ])
-              : _fitsBeside(context, it.title, c.maxWidth)
-              ? Row(children: [Expanded(child: text), const SizedBox(width: Sp.lg), control])
+              : _fitsBeside(context, it.title, c.maxWidth * 1.4)
+              ? Row(children: [
+                  Expanded(child: text),
+                  const SizedBox(width: Sp.md),
+                  ConstrainedBox(constraints: BoxConstraints(maxWidth: c.maxWidth * .46), child: control),
+                ])
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   text,
                   const SizedBox(height: Sp.sm),
                   Align(alignment: Alignment.centerLeft, child: control),
                 ]),
+        );
+      }
+      if (control is _KeyGrid) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: Sp.lg),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [text, const SizedBox(height: Sp.md), control]),
         );
       }
       final link = control is _Chevron;
@@ -987,7 +1117,7 @@ class _Select<T> extends StatelessWidget {
         builder: (h) => SizedBox(
           height: 30,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(label, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text)),
+            Text(label, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.text)),
             const SizedBox(width: 6),
             Icon(Ic.mExpandMoreRounded, size: 16, color: h ? C.text : C.faint),
           ]),
@@ -1059,7 +1189,7 @@ class _ThumbState extends State<_Thumb> {
               ]),
             ),
             const SizedBox(height: Sp.sm),
-            Text(w.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: w.on ? C.text : C.muted)),
+            Text(w.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: w.on ? C.text : C.muted)),
           ]),
         ),
       ),
@@ -1154,7 +1284,7 @@ class _MiniLayout extends StatelessWidget {
     BoxDecoration box(Color c) => BoxDecoration(
           color: c,
           borderRadius: BorderRadius.circular(r),
-          border: flat ? null : Border.all(color: const Color(0x14FFFFFF)),
+          border: flat ? null : Border.all(color: C.active),
         );
     return Container(
       color: kBackdrop,
@@ -1194,5 +1324,35 @@ class _AutostartState extends State<_Autostart> {
         setState(() => _on = v);
         final real = await NativeWindow.autostart(v);
         if (mounted) setState(() => _on = real);
+      });
+}
+
+class _KeyGrid extends StatelessWidget {
+  const _KeyGrid({required this.rows});
+  final List<(String, String)> rows;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final cols = c.maxWidth >= 560 ? 2 : 1;
+        final per = (rows.length / cols).ceil();
+        Widget cell((String, String) r, bool top) => Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: Sp.md),
+              decoration: BoxDecoration(border: top ? null : const Border(top: BorderSide(color: C.lineSoft))),
+              child: Row(children: [
+                Expanded(child: Text(r.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
+                for (final (i, part) in r.$1.split(' ').where((x) => x.isNotEmpty).indexed) ...[if (i > 0) const SizedBox(width: 4), Kbd(part)],
+              ]),
+            );
+        Widget column(List<(String, String)> xs) => Container(
+              decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
+              child: Column(children: [for (var i = 0; i < xs.length; i++) cell(xs[i], i == 0)]),
+            );
+        if (cols == 1) return column(rows);
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: column(rows.sublist(0, per))),
+          const SizedBox(width: Sp.md),
+          Expanded(child: rows.length > per ? column(rows.sublist(per)) : const SizedBox()),
+        ]);
       });
 }
