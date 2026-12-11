@@ -3,6 +3,7 @@ library;
 import 'package:flutter/material.dart' hide Element, SelectionOverlay;
 
 import 'package:markdraw/markdraw.dart' hide TextAlign;
+import 'excalidraw_look.dart';
 
 /// A full-featured drawing editor widget.
 ///
@@ -179,17 +180,19 @@ class _MarkdrawEditorState extends State<MarkdrawEditor> {
                 },
               ),
             ),
-            if (showChrome &&
-                !isCompact &&
-                _controller.showLibraryPanel &&
-                widget.config.showLibraryPanel)
-              LibraryPanel(
-                controller: _controller,
-                onImportLibrary: widget.onImportLibrary,
-                onExportLibrary: widget.onExportLibrary,
-              ),
           ],
         ),
+        if (showChrome && !isCompact && _controller.showLibraryPanel && widget.config.showLibraryPanel)
+          Positioned(
+            top: 64,
+            right: 12,
+            bottom: 12,
+            child: LibraryPanel(
+              controller: _controller,
+              onImportLibrary: widget.onImportLibrary,
+              onExportLibrary: widget.onExportLibrary,
+            ),
+          ),
         // Toolbar
         if (showEditChrome && widget.config.showToolbar) ...[
           if (isCompact)
@@ -316,7 +319,8 @@ class _MarkdrawEditorState extends State<MarkdrawEditor> {
             right: 12,
             child: _modePill(
               context,
-              label: 'Exit view mode',
+              label: 'Salir del modo lectura',
+              icon: Icons.visibility_off,
               onTap: _controller.toggleViewMode,
             ),
           ),
@@ -327,7 +331,8 @@ class _MarkdrawEditorState extends State<MarkdrawEditor> {
             right: 12,
             child: _modePill(
               context,
-              label: 'Exit zen mode',
+              label: 'Salir del modo zen',
+              icon: Icons.self_improvement,
               onTap: _controller.toggleZenMode,
             ),
           ),
@@ -366,24 +371,24 @@ class _MarkdrawEditorState extends State<MarkdrawEditor> {
   Widget _modePill(
     BuildContext context, {
     required String label,
+    required IconData icon,
     required VoidCallback onTap,
   }) {
-    final theme = Theme.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: theme.colorScheme.onPrimaryContainer,
-              fontSize: 13,
+    return ExIsland(
+      flat: true,
+      child: Tooltip(
+        message: label.contains('zen') ? 'También con Alt Z' : 'También con Alt R',
+        child: ExHover(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: SizedBox(
+              height: 36,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                XIcon(icon, size: 16, color: ExColors.onSurface),
+                const SizedBox(width: 8),
+                Text(label, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: ExColors.onSurface, fontFamily: 'packages/markdraw/Assistant')),
+              ]),
             ),
           ),
         ),
