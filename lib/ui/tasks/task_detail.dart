@@ -614,44 +614,64 @@ class _CheckRowState extends State<_CheckRow> {
   Widget build(BuildContext context) {
     final s = AppState.instance;
     final tq = Tq.of(context);
-    return Row(children: [
-      ReorderableDragStartListener(index: widget.index, child: Icon(Ic.mDragIndicator, size: 16, color: tq.muted)),
-      CheckBurst(
-        checked: widget.item.done,
-        color: widget.color,
-        size: 18,
-        square: true,
-        onTap: () => _edit((c) => c.done = !c.done),
-      ),
-      Expanded(
-        child: TextField(
-          controller: _c,
-          focusNode: _focus,
-          style: TextStyle(color: widget.item.done ? tq.muted : tq.text, decoration: widget.item.done ? TextDecoration.lineThrough : null),
-          decoration: const InputDecoration(filled: false, border: InputBorder.none, isDense: true),
-          onChanged: (v) => saveSoon('t:${widget.task.id}:c${widget.item.id}', () => _edit((c) => c.title = v)),
+    final touch = touchUI(context);
+    final row = Row(
+      children: [
+        if (touch)
+          SizedBox(
+            width: 28,
+            height: 40,
+            child: OverflowBox(
+              maxWidth: 80,
+              maxHeight: 80,
+              child: Transform.translate(offset: const Offset(-2, 0), child: CheckBurst(checked: widget.item.done, color: widget.color, size: 18, square: true, onTap: () => _edit((c) => c.done = !c.done))),
+            ),
+          )
+        else ...[
+          ReorderableDragStartListener(index: widget.index, child: Icon(Ic.mDragIndicator, size: 16, color: tq.muted)),
+          CheckBurst(checked: widget.item.done, color: widget.color, size: 18, square: true, onTap: () => _edit((c) => c.done = !c.done)),
+        ],
+        Expanded(
+          child: TextField(
+            controller: _c,
+            focusNode: _focus,
+            style: TextStyle(color: widget.item.done ? tq.muted : tq.text, decoration: widget.item.done ? TextDecoration.lineThrough : null),
+            decoration: InputDecoration(filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: touch ? 0 : 8, vertical: 10)),
+            onChanged: (v) => saveSoon('t:${widget.task.id}:c${widget.item.id}', () => _edit((c) => c.title = v)),
+          ),
         ),
-      ),
-      IconBtn(Ic.mClose, size: 30, iconSize: 15, tip: 'Quitar', onTap: () {
-        final id = widget.item.id;
-        s.update(widget.task, (t) => t.checklist.removeWhere((c) => c.id == id));
-      }),
-    ]);
+        IconBtn(
+          Ic.mClose,
+          size: 30,
+          iconSize: 15,
+          tip: 'Quitar',
+          onTap: () {
+            final id = widget.item.id;
+            s.update(widget.task, (t) => t.checklist.removeWhere((c) => c.id == id));
+          },
+        ),
+      ],
+    );
+    if (!touch) return row;
+    return ReorderableDelayedDragStartListener(
+      index: widget.index,
+      child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: row),
+    );
   }
 }
 
 InputDecoration _addField(String hint) => InputDecoration(
-      filled: false,
-      hintText: hint,
-      hintStyle: const TextStyle(color: C.faint, fontSize: Fs.md),
-      border: InputBorder.none,
-      enabledBorder: InputBorder.none,
-      focusedBorder: InputBorder.none,
-      isDense: true,
-      contentPadding: const EdgeInsets.symmetric(vertical: Sp.sm + 2),
-      prefixIcon: const Icon(Ic.plus, size: 15, color: C.faint),
-      prefixIconConstraints: const BoxConstraints(minWidth: 26, minHeight: 20),
-    );
+  filled: false,
+  hintText: hint,
+  hintStyle: const TextStyle(color: C.faint, fontSize: Fs.md),
+  border: InputBorder.none,
+  enabledBorder: InputBorder.none,
+  focusedBorder: InputBorder.none,
+  isDense: true,
+  contentPadding: const EdgeInsets.symmetric(vertical: Sp.sm + 2),
+  prefixIcon: const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Ic.plus, size: 16, color: C.faint)),
+  prefixIconConstraints: const BoxConstraints(minWidth: 24, maxWidth: 24, minHeight: 20),
+);
 
 class _Props extends StatelessWidget {
   const _Props({required this.phone, required this.children});
@@ -683,88 +703,121 @@ class _Prop extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 54),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(Sp.lg, 10, Sp.md, 10),
-            child: Row(children: [
-              SizedBox(width: 22, child: Icon(icon, size: 19, color: C.muted)),
-              const SizedBox(width: 14),
-              Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: C.text)),
-              const SizedBox(width: Sp.md),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: child ??
-                      Row(mainAxisSize: MainAxisSize.min, children: [
-                        if (dot != null) ...[
-                          Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(dot!), shape: BoxShape.circle)),
-                          const SizedBox(width: Sp.sm),
-                        ],
-                        Flexible(
-                          child: Text(value ?? empty,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.right,
-                              style: TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w500,
-                                color: value == null ? C.dim : (valueColor ?? C.muted),
-                                fontFeatures: const [FontFeature.tabularFigures()],
-                              )),
-                        ),
-                      ]),
+            child: Row(
+              children: [
+                SizedBox(width: 22, child: Icon(icon, size: 19, color: C.muted)),
+                const SizedBox(width: 14),
+                Text(
+                  label,
+                  style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text),
                 ),
-              ),
-              const SizedBox(width: 6),
-              const Icon(Ic.chevronRight, size: 16, color: C.dim),
-            ]),
+                const SizedBox(width: Sp.md),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child:
+                        child ??
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (dot != null) ...[
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(color: Color(dot!), shape: BoxShape.circle),
+                              ),
+                              const SizedBox(width: Sp.sm),
+                            ],
+                            Flexible(
+                              child: Text(
+                                value ?? empty,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.right,
+                                style: TextStyle(
+                                  fontSize: Fs.md,
+                                  fontWeight: FontWeight.w400,
+                                  color: value == null ? C.dim : (valueColor ?? C.muted),
+                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const Icon(Ic.chevronRight, size: 16, color: C.dim),
+              ],
+            ),
           ),
         ),
       );
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(
-          width: 112,
-          height: 32,
-          child: Row(children: [
-            Icon(icon, size: 15, color: C.faint),
-            const SizedBox(width: Sp.sm + 2),
-            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint))),
-          ]),
-        ),
-        Expanded(
-          child: Hover(
-            onTap: onTap,
-            padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
-            builder: (h) => ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 32),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: child != null
-                    ? Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: child)
-                    : Row(children: [
-                        if (dot != null) ...[
-                          Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(dot!), shape: BoxShape.circle)),
-                          const SizedBox(width: Sp.sm),
-                        ],
-                        Expanded(
-                          child: Text(
-                            value ?? empty,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: Fs.sm,
-                              fontWeight: FontWeight.w500,
-                              color: value == null ? (h ? C.muted : C.dim) : (valueColor ?? C.text2),
-                              fontFeatures: const [FontFeature.tabularFigures()],
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 112,
+            height: 32,
+            child: Row(
+              children: [
+                Icon(icon, size: 15, color: C.faint),
+                const SizedBox(width: Sp.sm + 2),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: Fs.sm, color: C.faint),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Hover(
+              onTap: onTap,
+              padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+              builder: (h) => ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 32),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: child != null
+                      ? Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: child)
+                      : Row(
+                          children: [
+                            if (dot != null) ...[
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(color: Color(dot!), shape: BoxShape.circle),
+                              ),
+                              const SizedBox(width: Sp.sm),
+                            ],
+                            Expanded(
+                              child: Text(
+                                value ?? empty,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: Fs.sm,
+                                  fontWeight: FontWeight.w400,
+                                  color: value == null ? (h ? C.muted : C.dim) : (valueColor ?? C.text2),
+                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      ]),
+                ),
               ),
             ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }
