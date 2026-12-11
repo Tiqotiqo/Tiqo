@@ -3218,107 +3218,8 @@ class _SubjectPageState extends State<_SubjectPage> {
               ),
             ),
           ),
-        ),
-        Btn('Nueva prueba', icon: Ic.calendarPlus, dense: true, onTap: _newExam),
-      ]),
-      const SizedBox(height: 14),
-      if (list.isEmpty) const _Box(child: _Empty('Apunta exámenes, prácticas y trabajos con su peso')),
-      for (final e in list)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: _Box(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                SizedBox(
-                  width: 46,
-                  child: Column(children: [
-                    Text(DateFormat('d', 'es').format(e.date), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: kText, height: 1.1)),
-                    Text(DateFormat('MMM', 'es').format(e.date), style: const TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.xs, color: kFaint)),
-                  ]),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    TextFormField(
-                      initialValue: e.title,
-                      onChanged: (t) {
-                        e.title = t;
-                        _save();
-                      },
-                      style: const TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.lg, color: kText),
-                      decoration: const InputDecoration(border: InputBorder.none, filled: false, isDense: true, contentPadding: EdgeInsets.zero),
-                    ),
-                    const SizedBox(height: 2),
-                    Text('${DateFormat("EEEE d 'de' MMMM", 'es').format(e.date)} · ${_inDays(_daysTo(e.date))}', style: const TextStyle(color: kMuted, fontSize: Fs.sm)),
-                  ]),
-                ),
-                Builder(builder: (b) => Btn(e.kind, dense: true, ghost: true, onTap: () async {
-                      final k = await menuAt(b, _below(b), [for (final k in Exam.kinds) MenuOpt(k, k, selected: k == e.kind)]);
-                      if (k != null) {
-                        e.kind = k;
-                        _save();
-                      }
-                    })),
-                const SizedBox(width: 6),
-                _NumBox(value: e.weight, hint: 'peso %', onChanged: (v) {
-                  e.weight = v;
-                  _save();
-                }),
-                const SizedBox(width: 6),
-                _NumBox(value: e.grade, hint: 'nota', strong: true, onChanged: (v) {
-                  e.grade = v;
-                  _save();
-                }),
-                const SizedBox(width: 6),
-                Builder(builder: (b) => IconBtn(Ic.ellipsis, size: 30, iconSize: 15, onTap: () async {
-                      final r = await menuAt(b, _below(b), const [
-                        MenuOpt('date', 'Cambiar fecha', icon: Ic.calendar),
-                        MenuOpt('plan', 'Plan de estudio hasta el día', icon: Ic.calendarPlus),
-                        MenuOpt('test', 'Test de práctica con IA', icon: Ic.sparkle),
-                        MenuOpt('delete', 'Borrar', icon: Ic.trash2, danger: true, divider: true),
-                      ]);
-                      if (!mounted) return;
-                      switch (r) {
-                        case 'date':
-                          final d = await pickDateSq(context: context, firstDate: addDays(DateTime.now(), -730), lastDate: addDays(DateTime.now(), 730), initialDate: e.date);
-                          if (d != null) {
-                            e.date = d;
-                            _save();
-                          }
-                        case 'plan':
-                          _plan(e);
-                        case 'test':
-                          _ai('Hazme un test de 10 preguntas (con soluciones al final) para «${e.title}» (${e.kind}).');
-                        case 'delete':
-                          if (await confirmSq(context, '¿Borrar «${e.title}»?', 'Se borra la prueba y su nota.')) {
-                            s.exams.remove(e);
-                            _save();
-                          }
-                      }
-                    })),
-              ]),
-              if (s.topics.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Row(children: [
-                  const Text('Entra', style: TextStyle(fontSize: 12, color: kFaint)),
-                  const SizedBox(width: 10),
-                  Expanded(child: Ticks(value: _ready(s, e), n: 20, height: 6, color: c)),
-                  const SizedBox(width: 10),
-                  Text('${(_ready(s, e) * 100).round()} % listo', style: const TextStyle(fontFamily: 'GeistMono', fontSize: 11, color: kMuted)),
-                ]),
-                const SizedBox(height: 8),
-                Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (final t in s.topics)
-                    Chip2(t.name, color: t.status == 0 ? kMuted : topicColors[t.status], on: e.topicIds.contains(t.id), onTap: () {
-                      e.topicIds.contains(t.id) ? e.topicIds.remove(t.id) : e.topicIds.add(t.id);
-                      _save();
-                    }),
-                ]),
-              ],
-            ]),
-          ),
-        ),
-    ]);
+      ],
+    );
   }
 
   void _plan(Exam e) {
@@ -3335,9 +3236,9 @@ class _SubjectPageState extends State<_SubjectPage> {
     final plan = <Task>[
       for (var i = 0; i < pending.length; i++)
         Task(
-        id: newId(),
-        title: '${pending[i].status == 0 ? 'Estudiar' : 'Repasar'} ${pending[i].name}',
-        notes: '${s.name} · ${e.title}',
+          id: newId(),
+          title: '${pending[i].status == 0 ? 'Estudiar' : 'Repasar'} ${pending[i].name}',
+          notes: '${s.name} · ${e.title}',
           due: addDays(today, (i * days / pending.length).floor()),
           tags: [_slug(s)],
           estimate: pending[i].status == 0 ? 2 : 1,
@@ -3355,91 +3256,141 @@ class _SubjectPageState extends State<_SubjectPage> {
     final all = AppState.instance.tasks.values.where((t) => t.tags.contains(slug) && !t.template).toList();
     final open = all.where((t) => t.isOpen).toList()..sort((a, b) => (a.due ?? DateTime(9999)).compareTo(b.due ?? DateTime(9999)));
     final done = all.where((t) => !t.isOpen).length;
-    return ListView(padding: const EdgeInsets.fromLTRB(22, 0, 22, 40), children: [
-      Field(
-        controller: _task,
-        dense: true,
-        hint: 'Nueva tarea de ${s.name} (entregas, ejercicios, lecturas…)',
-        icon: Ic.plus,
-        onSubmit: (t) {
-          if (t.trim().isEmpty) return;
-          final now = DateTime.now();
-          AppState.instance.addTask(Task(id: newId(), title: t.trim(), tags: [slug], createdAt: now, updatedAt: now));
-          _task.clear();
-        },
-      ),
-      const SizedBox(height: 6),
-      Padding(
-        padding: const EdgeInsets.only(left: 2, bottom: 10, top: 4),
-        child: Text('Llevan la etiqueta #$slug · ${open.length} pendientes · $done hechas', style: const TextStyle(color: kFaint, fontSize: 12)),
-      ),
-      if (open.isEmpty)
-        const _Box(child: _Empty('Sin tareas pendientes'))
-      else
-        _Box(padding: const EdgeInsets.all(6), child: Column(children: [for (final t in open) TaskTile(key: ValueKey(t.id), task: t)])),
-    ]);
+    return ListView(
+      padding: EdgeInsets.fromLTRB(_px, 0, _px, _pb),
+      children: [
+        Field(
+          controller: _task,
+          dense: true,
+          hint: touchUI(context) ? 'Nueva tarea de ${s.name}' : 'Nueva tarea de ${s.name} (entregas, ejercicios, lecturas…)',
+          icon: Ic.plus,
+          onSubmit: (t) {
+            if (t.trim().isEmpty) return;
+            final now = DateTime.now();
+            AppState.instance.addTask(Task(id: newId(), title: t.trim(), tags: [slug], createdAt: now, updatedAt: now));
+            _task.clear();
+          },
+        ),
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 10, top: 4),
+          child: Text('Llevan la etiqueta #$slug · ${open.length} pendientes · $done hechas', style: const TextStyle(color: kFaint, fontSize: Fs.xs)),
+        ),
+        if (open.isEmpty)
+          const _Blank(icon: Ic.circleCheck, title: 'Sin tareas pendientes', text: 'Escribe arriba entregas, ejercicios o lo que tengas que hacer para esta asignatura.')
+        else
+          _Box(
+            padding: const EdgeInsets.all(6),
+            child: Column(
+              children: [for (final t in open) TaskTile(key: ValueKey(t.id), task: t)],
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _aiTab() {
     final pending = s.topics.where((t) => t.status < 3).map((t) => t.name).take(12).join(', ');
     final actions = <(IconData, String, String, Future<void> Function(Offset))>[
-      (Ic.sparkle, 'Explícame un tema', 'Con un ejemplo y un resumen', (at) async {
-        final t = await _pickTopic(at);
-        if (t != null) _ai('Explícame el tema «${t.name}» de forma clara, con un ejemplo y un resumen final de 5 puntos.');
-      }),
-      (Ic.listChecks, 'Hazme un test', '10 preguntas con soluciones', (at) async {
-        _ai('Hazme un test de 10 preguntas tipo test, con las soluciones explicadas al final, sobre: ${pending.isEmpty ? 'toda la asignatura' : pending}.');
-      }),
-      (Ic.cards, 'Tarjetas de repaso', 'Pregunta y respuesta para memorizar', (at) async {
-        _ai('Crea 15 tarjetas de repaso (pregunta / respuesta cortas) sobre: ${pending.isEmpty ? 'toda la asignatura' : pending}.');
-      }),
-      (Ic.notebook, 'Resume mis apuntes', 'Usa las notas enlazadas', (at) async {
-        final notes = _notesText();
-        if (notes.trim().isEmpty) {
-          toast(context, 'Enlaza o crea notas en Materiales primero');
-          return;
-        }
-        _ai('Resume estos apuntes en un esquema claro, con lo más importante para el examen:$notes');
-      }),
-      (Ic.calendarPlus, 'Plan hasta el examen', 'Sesiones repartidas por días', (at) async {
-        _ai('Hazme un plan de estudio día a día hasta el próximo examen, priorizando los temas menos dominados, con sesiones de 25 a 50 minutos.');
-      }),
-      (Ic.pencilLine, 'Corrige un ejercicio', 'Pega el enunciado y tu solución', (at) async {
-        final t = await askText(context, 'Ejercicio a corregir', hint: 'Enunciado y tu solución', ok: 'Enviar');
-        if (t != null) _ai('Corrige este ejercicio, explica los errores paso a paso y da la solución correcta:\n$t');
-      }),
-    ];
-    return ListView(padding: const EdgeInsets.fromLTRB(22, 0, 22, 40), children: [
-      LayoutBuilder(builder: (context, c) {
-        final cols = c.maxWidth > 900 ? 3 : 2;
-        final w = (c.maxWidth - (cols - 1) * 12) / cols;
-        return Wrap(spacing: 12, runSpacing: 12, children: [
-          for (final (icon, title, sub, run) in actions)
-            SizedBox(
-              width: w,
-              child: Builder(
-                builder: (b) => _ActionCard(icon: icon, title: title, sub: sub, onTap: () => run(_below(b))),
-              ),
-            ),
-        ]);
-      }),
-      const SizedBox(height: 18),
-      Field(
-        controller: _ask,
-        dense: true,
-        hint: 'Pregunta lo que quieras sobre ${s.name}',
-        icon: Ic.chatAi,
-        onSubmit: (t) {
-          if (t.trim().isEmpty) return;
-          _ai(t.trim());
-          _ask.clear();
+      (
+        Ic.sparkle,
+        'Explícame un tema',
+        'Con un ejemplo y un resumen',
+        (at) async {
+          final t = await _pickTopic(at);
+          if (t != null) _ai('Explícame el tema «${t.name}» de forma clara, con un ejemplo y un resumen final de 5 puntos.');
         },
       ),
-      const Padding(
-        padding: EdgeInsets.only(top: 10, left: 2),
-        child: Text('La respuesta aparece en el panel de IA de la derecha, con el contexto de la asignatura (temas, estado y examen).', style: TextStyle(color: kFaint, fontSize: 12)),
+      (
+        Ic.listChecks,
+        'Hazme un test',
+        '10 preguntas con soluciones',
+        (at) async {
+          _ai('Hazme un test de 10 preguntas tipo test, con las soluciones explicadas al final, sobre: ${pending.isEmpty ? 'toda la asignatura' : pending}.');
+        },
       ),
-    ]);
+      (
+        Ic.cards,
+        'Tarjetas de repaso',
+        'Pregunta y respuesta para memorizar',
+        (at) async {
+          _ai('Crea 15 tarjetas de repaso (pregunta / respuesta cortas) sobre: ${pending.isEmpty ? 'toda la asignatura' : pending}.');
+        },
+      ),
+      (
+        Ic.notebook,
+        'Resume mis apuntes',
+        'Usa las notas enlazadas',
+        (at) async {
+          final notes = _notesText();
+          if (notes.trim().isEmpty) {
+            toast(context, 'Enlaza o crea notas en Materiales primero');
+            return;
+          }
+          _ai('Resume estos apuntes en un esquema claro, con lo más importante para el examen:$notes');
+        },
+      ),
+      (
+        Ic.calendarPlus,
+        'Plan hasta el examen',
+        'Sesiones repartidas por días',
+        (at) async {
+          _ai('Hazme un plan de estudio día a día hasta el próximo examen, priorizando los temas menos dominados, con sesiones de 25 a 50 minutos.');
+        },
+      ),
+      (
+        Ic.pencilLine,
+        'Corrige un ejercicio',
+        'Pega el enunciado y tu solución',
+        (at) async {
+          final t = await askText(context, 'Ejercicio a corregir', hint: 'Enunciado y tu solución', ok: 'Enviar');
+          if (t != null) _ai('Corrige este ejercicio, explica los errores paso a paso y da la solución correcta:\n$t');
+        },
+      ),
+    ];
+    return ListView(
+      padding: EdgeInsets.fromLTRB(_px, 0, _px, _pb),
+      children: [
+        LayoutBuilder(
+          builder: (context, c) {
+            final cols = c.maxWidth > 900 ? 3 : (c.maxWidth < 500 ? 1 : 2);
+            final w = (c.maxWidth - (cols - 1) * 12) / cols;
+            return Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final (icon, title, sub, run) in actions)
+                  SizedBox(
+                    width: w,
+                    child: Builder(
+                      builder: (b) => _ActionCard(icon: icon, title: title, sub: sub, onTap: () => run(_below(b))),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 18),
+        Field(
+          controller: _ask,
+          dense: true,
+          hint: 'Pregunta lo que quieras sobre ${s.name}',
+          icon: Ic.chatAi,
+          onSubmit: (t) {
+            if (t.trim().isEmpty) return;
+            _ai(t.trim());
+            _ask.clear();
+          },
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 10, left: 2),
+          child: Text(
+            touchUI(context) ? 'La IA ya sabe tus temas, cómo los llevas y cuándo es el examen.' : 'La respuesta aparece en el panel de IA de la derecha, con el contexto de la asignatura (temas, estado y examen).',
+            style: const TextStyle(color: kFaint, fontSize: Fs.xs),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _time(Color c) {
@@ -3447,47 +3398,163 @@ class _SubjectPageState extends State<_SubjectPage> {
     final days = [for (var i = 13; i >= 0; i--) addDays(today, -i)];
     final maxM = max(1, days.map((d) => s.log[dayKey(d)] ?? 0).fold(0, max));
     final ex = s.topics.fold<int>(0, (a, t) => a + t.exercises), ok = s.topics.fold<int>(0, (a, t) => a + t.exercisesOk);
-    return ListView(padding: const EdgeInsets.fromLTRB(22, 0, 22, 40), children: [
-      Row(children: [
-        Expanded(child: StatTile(label: 'Total', value: s.minutes / 60, suffix: ' h', color: c, icon: Ic.clock)),
-        const SizedBox(width: 12),
-        Expanded(child: StatTile(label: 'Ejercicios', value: ex, detail: '$ok bien', color: c, icon: Ic.target)),
-        const SizedBox(width: 12),
-        Expanded(child: StatTile(label: 'Acierto', value: ex == 0 ? 0 : (ok * 100 / ex).round(), suffix: ' %', color: c, icon: Ic.trophy)),
-      ]),
-      const SizedBox(height: 14),
-      _Box(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Últimos 14 días', style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500)),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 150,
-            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              for (final d in days)
-                Expanded(
-                  child: Tooltip(
-                    message: '${s.log[dayKey(d)] ?? 0} min',
-                    child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                      TweenAnimationBuilder<double>(
-                        tween: Tween(end: (s.log[dayKey(d)] ?? 0) / maxM),
-                        duration: const Duration(milliseconds: 520),
-                        curve: Curves.easeOutCubic,
-                        builder: (_, v, _) => Container(
-                          height: max(3, 120 * v),
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          decoration: BoxDecoration(color: d == today ? c : c.withValues(alpha: .4), borderRadius: BorderRadius.circular(4)),
-                        ),
+    final mins = [for (final d in days) s.log[dayKey(d)] ?? 0];
+    final week = mins.skip(7).fold<int>(0, (a, b) => a + b);
+    final studied = mins.where((m) => m > 0).length;
+    var run = 0;
+    for (var i = 0; i < 365; i++) {
+      final m = s.log[dayKey(addDays(today, -i))] ?? 0;
+      if (m > 0) {
+        run++;
+      } else if (i > 0) {
+        break;
+      }
+    }
+    final bestI = mins.isEmpty ? 0 : mins.indexOf(mins.reduce(max));
+    final avg = studied == 0 ? 0 : (mins.fold<int>(0, (a, b) => a + b) / studied).round();
+    final byStatus = [for (var k = 0; k < 4; k++) s.topics.where((t) => t.status == k).length];
+    final statusNames = topicStates;
+    final statusColors = [const Color(0x40FFFFFF), topicColors[1], topicColors[2], topicColors[3]];
+    Widget row(List<Widget> xs) => IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < xs.length; i++) ...[if (i > 0) const SizedBox(width: 12), Expanded(child: xs[i])],
+        ],
+      ),
+    );
+    final hours = s.minutes >= 60;
+    final tiles = [
+      StatTile(label: 'Total', value: hours ? s.minutes / 60 : s.minutes, suffix: hours ? ' h' : ' min', detail: '${studyTime(week)} esta semana', color: c, icon: Ic.clock),
+      StatTile(label: 'Ejercicios', value: ex, detail: '$ok bien', color: c, icon: Ic.target),
+      StatTile(label: 'Acierto', value: ex == 0 ? 0 : (ok * 100 / ex).round(), suffix: ' %', detail: ex == 0 ? 'sin ejercicios aún' : '${ex - ok} por mejorar', color: c, icon: Ic.trophy),
+      StatTile(label: 'Días seguidos', value: run, detail: run == 0 ? 'estudia hoy para empezar' : 'estudiando', color: c, icon: IcF.flame),
+      StatTile(label: 'Media por día', value: avg, suffix: ' min', detail: '$studied de 14 días con estudio', color: c, icon: Ic.chartPie),
+      StatTile(
+        label: 'Mejor día',
+        value: mins.isEmpty ? 0 : mins[bestI],
+        suffix: ' min',
+        detail: mins.isEmpty || mins[bestI] == 0 ? 'aún nada' : DateFormat('EEEE d', 'es').format(days[bestI]),
+        color: c,
+        icon: Ic.calendar,
+      ),
+    ];
+    return ListView(
+      padding: EdgeInsets.fromLTRB(_px, 0, _px, _pb),
+      children: [
+        for (final (i, r) in (touchUI(context) ? [tiles.sublist(0, 2), tiles.sublist(2, 4), tiles.sublist(4, 6)] : [tiles.sublist(0, 3), tiles.sublist(3, 6)]).indexed) ...[
+          if (i > 0) const SizedBox(height: 12),
+          row(r),
+        ],
+        const SizedBox(height: 14),
+        if (s.topics.isNotEmpty) ...[
+          _Box(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Cómo van los temas',
+                        style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
                       ),
-                      const SizedBox(height: 6),
-                      Text(weekdayShort[d.weekday - 1], style: const TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.xs, color: kFaint)),
-                    ]),
+                    ),
+                    Text(
+                      '${s.topics.length} ${s.topics.length == 1 ? 'tema' : 'temas'}',
+                      style: const TextStyle(fontSize: Fs.xs, color: kFaint),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(5),
+                  child: SizedBox(
+                    height: 10,
+                    child: Row(
+                      children: [
+                        for (var k = 3; k >= 0; k--)
+                          if (byStatus[k] > 0) Expanded(flex: byStatus[k], child: Container(margin: const EdgeInsets.only(right: 2), color: k == 0 ? const Color(0x24FFFFFF) : statusColors[k])),
+                      ],
+                    ),
                   ),
                 ),
-            ]),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 6,
+                  children: [
+                    for (var k = 0; k < 4; k++)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(color: statusColors[k], shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${statusNames[k]} · ${byStatus[k]}',
+                            style: const TextStyle(fontSize: Fs.xs, color: kText2),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ]),
-      ),
-    ]);
+          const SizedBox(height: 14),
+        ],
+        _Box(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Últimos 14 días',
+                style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 150,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final d in days)
+                      Expanded(
+                        child: Tooltip(
+                          message: '${s.log[dayKey(d)] ?? 0} min',
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              TweenAnimationBuilder<double>(
+                                tween: Tween(end: (s.log[dayKey(d)] ?? 0) / maxM),
+                                duration: const Duration(milliseconds: 520),
+                                curve: Curves.easeOutCubic,
+                                builder: (_, v, _) => Container(
+                                  height: max(3, 120 * v),
+                                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                                  decoration: BoxDecoration(color: (s.log[dayKey(d)] ?? 0) == 0 ? const Color(0x12FFFFFF) : (d == today ? c : c.withValues(alpha: .4)), borderRadius: BorderRadius.circular(4)),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                weekdayShort[d.weekday - 1],
+                                style: const TextStyle(fontWeight: FontWeight.w400, fontSize: Fs.xs, color: kFaint),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -3505,34 +3572,42 @@ class _ActionCardState extends State<_ActionCard> {
   bool _h = false;
   @override
   Widget build(BuildContext context) => MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _h = true),
-        onExit: (_) => setState(() => _h = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: C.s2,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _h ? C.lineStrong : C.line),
-            ),
-            child: Row(children: [
-              Icon(widget.icon, size: 18, color: _h ? kText : kMuted),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(widget.title, style: const TextStyle(color: kText, fontWeight: FontWeight.w500, fontSize: Fs.md)),
-                  const SizedBox(height: 2),
-                  Text(widget.sub, style: const TextStyle(color: kFaint, fontSize: 12)),
-                ]),
-              ),
-              Icon(Ic.chevronRight, size: 14, color: _h ? kText : kFaint),
-            ]),
-          ),
+    cursor: SystemMouseCursors.click,
+    onEnter: (_) => setState(() => _h = true),
+    onExit: (_) => setState(() => _h = false),
+    child: GestureDetector(
+      onTap: widget.onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: C.s2,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _h ? C.lineStrong : C.line),
         ),
-      );
+        child: Row(
+          children: [
+            Icon(widget.icon, size: 18, color: _h ? kText : kMuted),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.title,
+                    style: const TextStyle(color: kText, fontWeight: FontWeight.w400, fontSize: Fs.md),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(widget.sub, style: const TextStyle(color: kFaint, fontSize: Fs.xs)),
+                ],
+              ),
+            ),
+            Icon(Ic.chevronRight, size: 14, color: _h ? kText : kFaint),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _PillTab extends StatefulWidget {
@@ -3549,31 +3624,40 @@ class _PillTabState extends State<_PillTab> {
   bool _h = false;
   @override
   Widget build(BuildContext context) => MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _h = true),
-        onExit: (_) => setState(() => _h = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            margin: const EdgeInsets.only(right: 4),
-            height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: widget.on ? C.active : (_h ? C.hover : Colors.transparent),
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: Colors.transparent),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(widget.label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: widget.on || _h ? kText : kMuted)),
-              if (widget.count != null) ...[
-                const SizedBox(width: 6),
-                Text('${widget.count}', style: const TextStyle(fontFamily: 'GeistMono', fontSize: 11, color: kFaint)),
-              ],
-            ]),
-          ),
+    cursor: SystemMouseCursors.click,
+    onEnter: (_) => setState(() => _h = true),
+    onExit: (_) => setState(() => _h = false),
+    child: GestureDetector(
+      onTap: widget.onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        margin: const EdgeInsets.only(right: 4),
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: widget.on ? C.active : (_h ? C.hover : Colors.transparent),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: Colors.transparent),
         ),
-      );
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              widget.label,
+              style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: widget.on || _h ? kText : kMuted),
+            ),
+            if (widget.count != null) ...[
+              const SizedBox(width: 6),
+              Text(
+                '${widget.count}',
+                style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: kFaint),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _NumBox extends StatelessWidget {
@@ -3584,27 +3668,30 @@ class _NumBox extends StatelessWidget {
   final bool strong;
   @override
   Widget build(BuildContext context) => Container(
-        width: 66,
-        height: 30,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: C.line)),
-        alignment: Alignment.center,
-        child: TextFormField(
-          initialValue: value == null ? '' : value!.toString().replaceAll(RegExp(r'\.0$'), ''),
-          onChanged: (t) => onChanged(double.tryParse(t.replaceAll(',', '.').replaceAll('%', ''))),
-          textAlign: TextAlign.center,
-          style: TextStyle(fontFamily: 'GeistMono', fontSize: 13, color: kText, fontWeight: strong ? FontWeight.w600 : FontWeight.w400),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: const TextStyle(color: kFaint, fontSize: Fs.xs),
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            filled: false,
-            isDense: true,
-            contentPadding: const EdgeInsets.symmetric(vertical: 6),
-          ),
-        ),
-      );
+    width: 66,
+    height: 30,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: C.line),
+    ),
+    alignment: Alignment.center,
+    child: TextFormField(
+      initialValue: value == null ? '' : value!.toString().replaceAll(RegExp(r'\.0$'), ''),
+      onChanged: (t) => onChanged(double.tryParse(t.replaceAll(',', '.').replaceAll('%', ''))),
+      textAlign: TextAlign.center,
+      style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, color: kText, fontWeight: strong ? FontWeight.w600 : FontWeight.w400),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: kFaint, fontSize: Fs.xs),
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        filled: false,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 6),
+      ),
+    ),
+  );
 }
 
 class _TopicRow extends StatelessWidget {
@@ -3622,119 +3709,349 @@ class _TopicRow extends StatelessWidget {
     final touch = touchUI(context);
     final narrow = MediaQuery.sizeOf(context).width < 600;
     final bs = touch ? 40.0 : 24.0;
+    if (narrow) return _phone(context);
     return Hover(
       r: 10,
       onTap: onToggle,
       cursor: SystemMouseCursors.basic,
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-      builder: (h) => Row(children: [
-        ReorderableDragStartListener(index: index, child: Icon(Ic.mDragIndicator, size: 16, color: h || touch ? kMuted : Colors.transparent)),
-        AnimatedRotation(
-          turns: open ? .25 : 0,
-          duration: const Duration(milliseconds: 160),
-          child: const Icon(Ic.chevronRight, size: 13, color: kFaint),
-        ),
-        const SizedBox(width: 8),
-        for (var i = 1; i <= 3; i++)
-          GestureDetector(
-            onTap: () {
-              t.status = t.status == i ? i - 1 : i;
-              t.last = DateTime.now();
-              onChanged();
-            },
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                width: 16,
-                height: 16,
-                margin: const EdgeInsets.only(right: 4),
-                decoration: BoxDecoration(
-                  color: t.status >= i ? topicColors[t.status] : Colors.transparent,
-                  borderRadius: BorderRadius.circular(5),
-                  border: t.status >= i ? null : Border.all(color: C.lineStrong),
+      builder: (h) => Row(
+        children: [
+          ReorderableDragStartListener(
+            index: index,
+            child: Icon(Ic.mDragIndicator, size: 16, color: h || touch ? kMuted : Colors.transparent),
+          ),
+          AnimatedRotation(
+            turns: open ? .25 : 0,
+            duration: const Duration(milliseconds: 160),
+            child: const Icon(Ic.chevronRight, size: 13, color: kFaint),
+          ),
+          const SizedBox(width: 8),
+          for (var i = 1; i <= 3; i++)
+            GestureDetector(
+              onTap: () {
+                t.status = t.status == i ? i - 1 : i;
+                t.last = DateTime.now();
+                onChanged();
+              },
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  width: 16,
+                  height: 16,
+                  margin: const EdgeInsets.only(right: 4),
+                  decoration: BoxDecoration(
+                    color: t.status >= i ? topicColors[t.status] : Colors.transparent,
+                    borderRadius: BorderRadius.circular(5),
+                    border: t.status >= i ? null : Border.all(color: C.lineStrong),
+                  ),
                 ),
               ),
             ),
-          ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(t.name,
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14, color: t.status == 0 ? kText.withValues(alpha: .8) : kText)),
-        ),
-        if (items > 0) ...[
-          const Icon(Ic.paperclip, size: 12, color: kFaint),
-          const SizedBox(width: 3),
-          Text('$items', style: const TextStyle(fontFamily: 'GeistMono', fontSize: 11, color: kFaint)),
-          const SizedBox(width: 12),
-        ],
-        if (t.note.isNotEmpty) ...[const Icon(Ic.stickyNote, size: 12, color: kFaint), const SizedBox(width: 12)],
-        if (!narrow) ...[
-          SizedBox(
-            width: 70,
-            child: Text(topicStates[t.status], textAlign: TextAlign.end, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: t.status == 0 ? kFaint : topicColors[t.status])),
-          ),
           const SizedBox(width: 10),
-        ],
-        Tooltip(
-          message: 'Ejercicios: bien / hechos',
-          child: Row(children: [
-            if (!narrow)
-              IconBtn(Ic.minus, size: bs, iconSize: 12, onTap: t.exercises == 0
-                  ? null
-                  : () {
-                      t.exercises--;
-                      t.exercisesOk = min(t.exercisesOk, t.exercises);
-                      onChanged();
-                    }),
-            SizedBox(
-              width: narrow ? 34 : 40,
-              child: Text('${t.exercisesOk}/${t.exercises}', textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'GeistMono', fontSize: 11.5, color: kMuted)),
+          Expanded(
+            child: Text(
+              t.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontWeight: FontWeight.w400, fontSize: Fs.md, color: t.status == 0 ? kText.withValues(alpha: .8) : kText),
             ),
-            if (!narrow)
-              IconBtn(Ic.plus, size: bs, iconSize: 12, tip: 'Ejercicio fallado', onTap: () {
-                t.exercises++;
-                onChanged();
-              }),
-            IconBtn(Ic.check, size: bs, iconSize: 12, tip: 'Ejercicio bien', onTap: () {
-              t.exercises++;
-              t.exercisesOk++;
-              onChanged();
-            }),
-          ]),
-        ),
-        if (!narrow)
-          SizedBox(
-            width: 52,
-            child: Text(t.last == null ? '' : DateFormat('d MMM', 'es').format(t.last!), textAlign: TextAlign.end, style: const TextStyle(fontFamily: 'GeistMono', fontSize: 11, color: kFaint)),
           ),
-        Opacity(
-          opacity: h || touch ? 1 : 0,
-          child: Builder(
-            builder: (b) => IconBtn(Ic.ellipsis, size: bs, iconSize: 13, tip: 'Opciones del tema', onTap: () async {
-              final box = b.findRenderObject() as RenderBox;
-              final r = await menuAt(b, box.localToGlobal(Offset(0, box.size.height + 4)), const [
-                MenuOpt('rename', 'Renombrar', icon: Ic.pencil),
-                MenuOpt('delete', 'Quitar tema', icon: Ic.trash2, danger: true, divider: true),
-              ]);
-              if (!b.mounted) return;
-              if (r == 'rename') {
-                final v = await askText(b, 'Renombrar tema', initial: t.name);
-                if (v != null) {
-                  t.name = v;
+          if (items > 0) ...[
+            const Icon(Ic.paperclip, size: 12, color: kFaint),
+            const SizedBox(width: 3),
+            Text(
+              '$items',
+              style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: kFaint),
+            ),
+            const SizedBox(width: 12),
+          ],
+          if (t.note.isNotEmpty) ...[const Icon(Ic.stickyNote, size: 12, color: kFaint), const SizedBox(width: 12)],
+          if (!narrow) ...[
+            SizedBox(
+              width: 70,
+              child: Text(
+                topicStates[t.status],
+                textAlign: TextAlign.end,
+                style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: t.status == 0 ? kFaint : topicColors[t.status]),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Tooltip(
+            message: 'Ejercicios: bien / hechos',
+            child: Row(
+              children: [
+                if (!narrow)
+                  IconBtn(
+                    Ic.minus,
+                    size: bs,
+                    iconSize: 12,
+                    onTap: t.exercises == 0
+                        ? null
+                        : () {
+                            t.exercises--;
+                            t.exercisesOk = min(t.exercisesOk, t.exercises);
+                            onChanged();
+                          },
+                  ),
+                SizedBox(
+                  width: narrow ? 34 : 40,
+                  child: Text(
+                    '${t.exercisesOk}/${t.exercises}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: kMuted),
+                  ),
+                ),
+                if (!narrow)
+                  IconBtn(
+                    Ic.plus,
+                    size: bs,
+                    iconSize: 12,
+                    tip: 'Ejercicio fallado',
+                    onTap: () {
+                      t.exercises++;
+                      onChanged();
+                    },
+                  ),
+                IconBtn(
+                  Ic.check,
+                  size: bs,
+                  iconSize: 12,
+                  tip: 'Ejercicio bien',
+                  onTap: () {
+                    t.exercises++;
+                    t.exercisesOk++;
+                    onChanged();
+                  },
+                ),
+              ],
+            ),
+          ),
+          if (!narrow)
+            SizedBox(
+              width: 52,
+              child: Text(
+                t.last == null ? '' : DateFormat('d MMM', 'es').format(t.last!),
+                textAlign: TextAlign.end,
+                style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: kFaint),
+              ),
+            ),
+          Opacity(
+            opacity: h || touch ? 1 : 0,
+            child: Builder(
+              builder: (b) => IconBtn(
+                Ic.ellipsis,
+                size: bs,
+                iconSize: 13,
+                tip: 'Opciones del tema',
+                onTap: () async {
+                  final box = b.findRenderObject() as RenderBox;
+                  final r = await menuAt(b, box.localToGlobal(Offset(0, box.size.height + 4)), const [
+                    MenuOpt('rename', 'Renombrar', icon: Ic.pencil),
+                    MenuOpt('delete', 'Quitar tema', icon: Ic.trash2, danger: true, divider: true),
+                  ]);
+                  if (!b.mounted) return;
+                  if (r == 'rename') {
+                    final v = await askText(b, 'Renombrar tema', initial: t.name);
+                    if (v != null) {
+                      t.name = v;
+                      onChanged();
+                    }
+                  } else if (r == 'delete') {
+                    onDelete();
+                  }
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+extension on _TopicRow {
+  Widget _phone(BuildContext context) {
+    final col = t.status == 0 ? C.dim : topicColors[t.status];
+    final sub = [topicStates[t.status], if (t.exercises > 0) '${t.exercisesOk}/${t.exercises} ejercicios', if (items > 0) '$items ${items == 1 ? 'material' : 'materiales'}'].join(' · ');
+    Future<void> menu(BuildContext b) async {
+      final box = b.findRenderObject() as RenderBox;
+      final r = await menuAt(b, box.localToGlobal(Offset(0, box.size.height + 4)), [
+        for (var i = 0; i < 4; i++) MenuOpt('s$i', topicStates[i], icon: i == 3 ? Ic.circleCheck : Ic.circleDashed, color: i == 0 ? null : topicColors[i], selected: t.status == i),
+        const MenuOpt('ok', 'Ejercicio bien', icon: Ic.check, divider: true),
+        const MenuOpt('ko', 'Ejercicio fallado', icon: Ic.close),
+        const MenuOpt('rename', 'Renombrar', icon: Ic.pencil, divider: true),
+        const MenuOpt('delete', 'Quitar tema', icon: Ic.trash2, danger: true),
+      ]);
+      if (!b.mounted || r == null) return;
+      if (r.startsWith('s')) {
+        t.status = int.parse(r.substring(1));
+        t.last = DateTime.now();
+        onChanged();
+      } else if (r == 'ok' || r == 'ko') {
+        t.exercises++;
+        if (r == 'ok') t.exercisesOk++;
+        onChanged();
+      } else if (r == 'rename') {
+        final v = await askText(b, 'Renombrar tema', initial: t.name);
+        if (v != null) {
+          t.name = v;
+          onChanged();
+        }
+      } else if (r == 'delete') {
+        onDelete();
+      }
+    }
+
+    return ReorderableDelayedDragStartListener(
+      index: index,
+      child: MPress(
+        onTap: onToggle,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+          child: Row(
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  t.status = (t.status + 1) % 4;
+                  t.last = DateTime.now();
                   onChanged();
-                }
-              } else if (r == 'delete') {
-                onDelete();
-              }
-            }),
+                },
+                child: SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: Center(child: TopicRing(status: t.status, size: 24)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      t.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: Fs.lg, color: kText),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: Fs.xs, color: t.status == 0 ? kFaint : col),
+                    ),
+                  ],
+                ),
+              ),
+              Builder(
+                builder: (b) => Semantics(
+                  label: 'Opciones del tema',
+                  button: true,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      menu(b);
+                    },
+                    child: const SizedBox(width: 40, height: 40, child: Icon(Ic.ellipsis, size: 18, color: C.faint)),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-      ]),
+      ),
     );
   }
 }
 
 extension _IfEmpty on String {
   String ifEmpty(String o) => isEmpty ? o : this;
+}
+
+class TopicRing extends StatelessWidget {
+  const TopicRing({super.key, required this.status, this.size = 24});
+  final int status;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: status.toDouble()),
+    duration: const Duration(milliseconds: 260),
+    curve: Curves.easeOutCubic,
+    builder: (_, v, __) => SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _RingPainter(v, topicColors[status.clamp(1, 3)]),
+        child: status == 3
+            ? Center(
+                child: Icon(Ic.mCheck, size: size * .55, color: Colors.black),
+              )
+            : null,
+      ),
+    ),
+  );
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.v, this.color);
+  final double v;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width * .11;
+    final r = (Offset.zero & size).deflate(w / 2);
+    if (v >= 2.99) {
+      canvas.drawOval(Offset.zero & size, Paint()..color = color);
+      return;
+    }
+    const gap = .32;
+    const seg = 3.14159265 * 2 / 3;
+    for (var i = 0; i < 3; i++) {
+      final fill = (v - i).clamp(0.0, 1.0);
+      final start = -3.14159265 / 2 + i * seg + gap / 2;
+      final sweep = seg - gap;
+      canvas.drawArc(
+        r,
+        start,
+        sweep,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w
+          ..strokeCap = StrokeCap.round
+          ..color = Colors.white.withValues(alpha: .16),
+      );
+      if (fill > 0) {
+        canvas.drawArc(
+          r,
+          start,
+          sweep * fill,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = w
+            ..strokeCap = StrokeCap.round
+            ..color = color,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter o) => o.v != v || o.color != color;
+}
+
+String studyTime(int min) {
+  if (min <= 0) return '0 min';
+  if (min < 60) return '$min min';
+  final h = min ~/ 60, m = min % 60;
+  return m == 0 ? '$h h' : '$h h $m min';
 }
