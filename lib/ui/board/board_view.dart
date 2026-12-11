@@ -944,17 +944,16 @@ class _BoardEditorState extends State<BoardEditor> {
                               child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: _toolbar()),
                             ),
                           ),
-                        ),
                         if (_nodes.isEmpty)
-                          const Positioned.fill(
+                          Positioned.fill(
                             child: IgnorePointer(
                               child: Center(
                                 child: Padding(
                                   padding: EdgeInsets.symmetric(horizontal: Sp.xl),
                                   child: Text(
-                                    'Doble clic para escribir una tarjeta, o usa la barra de abajo',
+                                    touchUI(context) ? 'Toca dos veces para escribir una tarjeta, o usa la barra de abajo' : 'Doble clic para escribir una tarjeta, o usa la barra de abajo',
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+                                    style: TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w400),
                                   ),
                                 ),
                               ),
@@ -1100,7 +1099,7 @@ class _BoardEditorState extends State<BoardEditor> {
                     ),
                     child: Text(
                       label,
-                      style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500),
+                      style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w400),
                     ),
                   ),
           ),
@@ -1151,6 +1150,57 @@ class _BoardEditorState extends State<BoardEditor> {
     final on = _sel.contains(id);
     final group = n['type'] == 'group';
     final hover = _hover == id;
+    final touch = touchUI(context);
+    void select() {
+      _focus.requestFocus();
+      setState(() {
+        _selEdge = null;
+        if (HardwareKeyboard.instance.isShiftPressed) {
+          on ? _sel.remove(id) : _sel.add(id);
+        } else if (!on) {
+          _sel
+            ..clear()
+            ..add(id);
+        }
+        if (_editing != id) _editing = null;
+      });
+    }
+
+    void grab() {
+      if (!_sel.contains(id)) {
+        setState(
+          () => _sel
+            ..clear()
+            ..add(id),
+        );
+      }
+    }
+
+    void move(Offset delta) {
+      final moving = {..._sel};
+      if (group) {
+        for (final x in _nodes) {
+          if (x['type'] != 'group' && r.contains(_rectOf(x).center)) moving.add(x['id'] as String);
+        }
+      }
+      for (final x in _nodes) {
+        if (moving.contains(x['id'])) {
+          x['x'] = (x['x'] as num) + delta.dx;
+          x['y'] = (x['y'] as num) + delta.dy;
+        }
+      }
+      setState(() {});
+    }
+
+    void drop() {
+      _grabAt = null;
+      for (final x in _nodes) {
+        x['x'] = (x['x'] as num).round();
+        x['y'] = (x['y'] as num).round();
+      }
+      _changed();
+    }
+
     return Positioned(
       key: ValueKey(id),
       left: _o + r.left - _hit,
@@ -1168,53 +1218,41 @@ class _BoardEditorState extends State<BoardEditor> {
               top: _hit,
               right: _hit,
               bottom: _hit,
-              child: GestureDetector(
+              child: RawGestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTapDown: (_) {
-                  _focus.requestFocus();
-                  setState(() {
-                    _selEdge = null;
-                    if (HardwareKeyboard.instance.isShiftPressed) {
-                      on ? _sel.remove(id) : _sel.add(id);
-                    } else if (!on) {
-                      _sel
-                        ..clear()
-                        ..add(id);
-                    }
-                    if (_editing != id) _editing = null;
-                  });
-                },
-                onDoubleTap: () => _open(n),
-                onPanStart: (_) {
-                  if (!_sel.contains(id)) {
-                    setState(
-                      () => _sel
-                        ..clear()
-                        ..add(id),
-                    );
-                  }
-                },
-                onPanUpdate: (d) {
-                  final moving = {..._sel};
-                  if (group) {
-                    for (final x in _nodes) {
-                      if (x['type'] != 'group' && r.contains(_rectOf(x).center)) moving.add(x['id'] as String);
-                    }
-                  }
-                  for (final x in _nodes) {
-                    if (moving.contains(x['id'])) {
-                      x['x'] = (x['x'] as num) + d.delta.dx;
-                      x['y'] = (x['y'] as num) + d.delta.dy;
-                    }
-                  }
-                  setState(() {});
-                },
-                onPanEnd: (_) {
-                  for (final x in _nodes) {
-                    x['x'] = (x['x'] as num).round();
-                    x['y'] = (x['y'] as num).round();
-                  }
-                  _changed();
+                gestures: {
+                  TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(TapGestureRecognizer.new, (r) {
+                    r.onTapDown = touch ? null : (_) => select();
+                    r.onTap = touch ? select : null;
+                  }),
+                  DoubleTapGestureRecognizer: GestureRecognizerFactoryWithHandlers<DoubleTapGestureRecognizer>(DoubleTapGestureRecognizer.new, (r) {
+                    r.onDoubleTap = () => _open(n);
+                  }),
+                  if (!touch)
+                    PanGestureRecognizer: GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
+                      PanGestureRecognizer.new,
+                      (r) => r
+                        ..onStart = ((_) => grab())
+                        ..onUpdate = ((d) => move(d.delta))
+                        ..onEnd = ((_) => drop()),
+                    ),
+                  if (touch)
+                    LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+                      () => LongPressGestureRecognizer(duration: const Duration(milliseconds: 550)),
+                      (r) => r
+                        ..onLongPressStart = (d) {
+                          HapticFeedback.mediumImpact();
+                          select();
+                          _grabAt = d.localPosition;
+                          grab();
+                        }
+                        ..onLongPressMoveUpdate = (d) {
+                          final last = _grabAt ?? d.localPosition;
+                          _grabAt = d.localPosition;
+                          move(d.localPosition - last);
+                        }
+                        ..onLongPressEnd = (_) => drop(),
+                    ),
                 },
                 child: group
                     ? _GroupFrame(node: n, on: on)
@@ -1409,7 +1447,32 @@ class _BoardEditorState extends State<BoardEditor> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final e in _presets.entries) _Swatch(color: e.value, onTap: () => _setColor(e.key)),
-                _Swatch(color: null, onTap: () => _setColor(null)),
+                Tooltip(
+                  message: 'Otro color',
+                  child: Hover(
+                    onTap: () async {
+                      final cur = sel.isNotEmpty ? _color(sel.first['color']) : null;
+                      final v = await pickColorSq(context, (cur ?? const Color(0xFFA8B4F5)).toARGB32());
+                      if (v != null) _setColor(hexOf(v));
+                    },
+                    r: 999,
+                    scale: .85,
+                    builder: (h) => SizedBox.square(
+                      dimension: 26,
+                      child: Center(
+                        child: Container(
+                          width: 14,
+                          height: 14,
+                          decoration: const BoxDecoration(shape: BoxShape.circle, gradient: rainbow),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Tooltip(
+                  message: 'Sin color',
+                  child: _Swatch(color: null, onTap: () => _setColor(null)),
+                ),
                 if (sel.isNotEmpty) ...[
                   Container(width: 1, height: 16, margin: const EdgeInsets.symmetric(horizontal: 4), color: C.line),
                   if (text) tool(Ic.pencilLine, 'Escribir (doble clic)', () => setState(() => _editing = sel.first['id'] as String)),
@@ -1449,6 +1512,47 @@ class _BoardEditorState extends State<BoardEditor> {
     _changed();
   }
 
+  Widget _phoneToolbar() {
+    Widget tool(IconData i, String tip, VoidCallback? f) => Semantics(
+      label: tip,
+      button: true,
+      child: MPress(
+        onTap: f,
+        haptic: true,
+        scale: .88,
+        child: SizedBox(
+          height: 54,
+          child: Center(child: Icon(i, size: 21, color: f == null ? C.ghost : C.text2)),
+        ),
+      ),
+    );
+    return Container(
+      height: 54,
+      decoration: BoxDecoration(
+        color: M.card2,
+        borderRadius: BorderRadius.circular(27),
+        border: Border.all(color: C.line),
+        boxShadow: Sh.float,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Row(
+        children: [
+          for (final w in [
+            tool(Ic.alignLeft, 'Tarjeta de texto', () => _addText()),
+            tool(Ic.notebook, 'Nota de la bóveda', _addNote),
+            tool(Ic.imagePlus, 'Imagen', _addImage),
+            tool(Ic.file, 'Archivo', _addFile),
+            tool(Ic.link, 'Enlace', _addLink),
+            tool(Ic.layers, 'Grupo', _addGroup),
+            tool(Ic.undo2, 'Deshacer', _undo.length > 1 ? _undoStep : null),
+            tool(Ic.maximize2, 'Ver todo', _fit),
+          ])
+            Expanded(child: w),
+        ],
+      ),
+    );
+  }
+
   Widget _toolbar() {
     Widget tool(IconData i, String tip, VoidCallback f) => IconBtn(i, size: 34, iconSize: 17, tip: tip, onTap: f);
     Widget gap() => Container(
@@ -1463,7 +1567,7 @@ class _BoardEditorState extends State<BoardEditor> {
         color: C.s5,
         r: R.md + 2,
         border: C.line,
-        shadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10), spreadRadius: -6)],
+        shadow: Sh.float,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1478,16 +1582,18 @@ class _BoardEditorState extends State<BoardEditor> {
           IconBtn(Ic.undo2, size: 34, iconSize: 17, tip: 'Deshacer (Ctrl Z)', onTap: _undo.length > 1 ? _undoStep : null),
           IconBtn(Ic.redo2, size: 34, iconSize: 17, tip: 'Rehacer (Ctrl Mayús Z)', onTap: _redo.isNotEmpty ? _redoStep : null),
           gap(),
-          tool(Ic.minus, 'Alejar', () => _zoomAt(_zoom * .85, Offset(_view.width / 2, _view.height / 2))),
-          SizedBox(
-            width: 48,
-            child: Text(
-              '${(_zoom * 100).round()} %',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]),
+          if (!touchUI(context)) ...[
+            tool(Ic.minus, 'Alejar', () => _zoomAt(_zoom * .85, Offset(_view.width / 2, _view.height / 2))),
+            SizedBox(
+              width: 48,
+              child: Text(
+                '${(_zoom * 100).round()} %',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()]),
+              ),
             ),
-          ),
-          tool(Ic.plus, 'Acercar', () => _zoomAt(_zoom * 1.15, Offset(_view.width / 2, _view.height / 2))),
+            tool(Ic.plus, 'Acercar', () => _zoomAt(_zoom * 1.15, Offset(_view.width / 2, _view.height / 2))),
+          ],
           tool(Ic.maximize2, 'Ver todo (Ctrl 0)', _fit),
         ],
       ),
@@ -1582,10 +1688,17 @@ class _CardState extends State<_Card> {
       duration: Mo.fast,
       curve: Mo.ease,
       decoration: BoxDecoration(
-        color: color == null ? C.s3 : Color.alphaBlend(color.withValues(alpha: .08), C.s3),
-        borderRadius: BorderRadius.circular(R.md),
-        border: Border.all(color: widget.on ? C.text.withValues(alpha: .7) : (color?.withValues(alpha: .45) ?? C.line), width: widget.on ? 1.5 : 1),
-        boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 14, offset: Offset(0, 6), spreadRadius: -6)],
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: color == null ? const [C.s6, C.s4] : [Color.alphaBlend(color.withValues(alpha: .16), C.s5), Color.alphaBlend(color.withValues(alpha: .07), C.s3)],
+        ),
+        borderRadius: BorderRadius.circular(R.lg),
+        border: Border.all(color: widget.on ? C.text.withValues(alpha: .75) : (color?.withValues(alpha: .38) ?? C.active), width: widget.on ? 1.5 : 1),
+        boxShadow: const [
+          BoxShadow(color: Color(0x59000000), blurRadius: 28, offset: Offset(0, 14), spreadRadius: -10),
+          BoxShadow(color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1)),
+        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: switch (type) {
@@ -1609,7 +1722,7 @@ class _CardState extends State<_Card> {
           expands: true,
           onChanged: widget.onText,
           textAlignVertical: TextAlignVertical.top,
-          style: const TextStyle(fontSize: Fs.md, height: 1.5, color: C.text, fontWeight: FontWeight.w500),
+          style: const TextStyle(fontSize: Fs.md, height: 1.5, color: C.text, fontWeight: FontWeight.w400),
           cursorColor: C.text,
           cursorWidth: 1.6,
           decoration: const InputDecoration(
@@ -1626,9 +1739,9 @@ class _CardState extends State<_Card> {
     }
     final t = widget.node['text'] as String? ?? '';
     if (t.trim().isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          'Doble clic para escribir',
+          touchUI(context) ? 'Toca dos veces para escribir' : 'Doble clic para escribir',
           style: TextStyle(color: C.faint, fontSize: Fs.sm),
         ),
       );
@@ -1636,7 +1749,15 @@ class _CardState extends State<_Card> {
     return SingleChildScrollView(
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, Sp.md),
-      child: MarkdownBody(data: prepRich(t), builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder()}, inlineSyntaxes: [InlineMathSyntax()], styleSheet: mdStyle(context)),
+      child: MarkdownBody(
+        data: prepRich(t),
+        builders: {
+          'pre': RichBlockBuilder(styleSheet: mdStyle(context)),
+          'math': InlineMathBuilder(),
+        },
+        inlineSyntaxes: [InlineMathSyntax()],
+        styleSheet: mdStyle(context),
+      ),
     );
   }
 
@@ -1684,7 +1805,15 @@ class _CardState extends State<_Card> {
                   child: SingleChildScrollView(
                     physics: const NeverScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, Sp.md),
-                    child: MarkdownBody(data: prepRich(_wiki(note.body.length > 1400 ? note.body.substring(0, 1400) : note.body)), builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder()}, inlineSyntaxes: [InlineMathSyntax()], styleSheet: mdStyle(context)),
+                    child: MarkdownBody(
+                      data: prepRich(_wiki(note.body.length > 1400 ? note.body.substring(0, 1400) : note.body)),
+                      builders: {
+                        'pre': RichBlockBuilder(styleSheet: mdStyle(context)),
+                        'math': InlineMathBuilder(),
+                      },
+                      inlineSyntaxes: [InlineMathSyntax()],
+                      styleSheet: mdStyle(context),
+                    ),
                   ),
                 ),
         ),
@@ -1706,7 +1835,7 @@ class _CardState extends State<_Card> {
             path.split(RegExp(r'[\\/]')).last,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500),
+            style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400),
           ),
         ),
       ],
@@ -1743,7 +1872,7 @@ class _CardState extends State<_Card> {
                 Text(
                   size == null
                       ? 'No se encuentra el archivo'
-                      : '${path.split('.').last.toUpperCase()} · ${size < 1024 * 1024 ? '${(size / 1024).ceil()} KB' : '${(size / 1048576).toStringAsFixed(1)} MB'} · doble clic para abrir',
+                      : '${path.split('.').last.toUpperCase()} · ${size < 1024 * 1024 ? '${(size / 1024).ceil()} KB' : '${(size / 1048576).toStringAsFixed(1)} MB'} · ${touchUI(context) ? 'toca dos veces' : 'doble clic'} para abrir',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: Fs.xs, color: C.faint),
@@ -1812,9 +1941,9 @@ class _GroupFrame extends StatelessWidget {
           child: AnimatedContainer(
             duration: Mo.fast,
             decoration: BoxDecoration(
-              color: (color ?? Colors.white).withValues(alpha: color == null ? .025 : .06),
-              borderRadius: BorderRadius.circular(R.lg + 2),
-              border: Border.all(color: on ? C.text.withValues(alpha: .6) : (color?.withValues(alpha: .4) ?? C.line), width: on ? 1.5 : 1),
+              color: (color ?? Colors.white).withValues(alpha: color == null ? .02 : .045),
+              borderRadius: BorderRadius.circular(R.lg + 6),
+              border: Border.all(color: on ? C.text.withValues(alpha: .6) : (color?.withValues(alpha: .22) ?? C.line), width: on ? 1.5 : 1),
             ),
           ),
         ),
@@ -1847,8 +1976,13 @@ class _Dots extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = C.bg);
-    var g = 24.0 * zoom;
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..color = C.bg);
+    canvas.drawRect(
+      rect,
+      Paint()..shader = RadialGradient(center: const Alignment(0, -.35), radius: 1.1, colors: [Colors.white.withValues(alpha: .035), Colors.white.withValues(alpha: 0)]).createShader(rect),
+    );
+    var g = 28.0 * zoom;
     while (g < 16) {
       g *= 2;
     }
@@ -1863,8 +1997,8 @@ class _Dots extends CustomPainter {
       PointMode.points,
       pts,
       Paint()
-        ..color = const Color(0xFF333333)
-        ..strokeWidth = 1.8
+        ..color = C.s6
+        ..strokeWidth = 1.6
         ..strokeCap = StrokeCap.round,
     );
   }
