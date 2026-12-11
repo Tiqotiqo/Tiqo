@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'color_picker.dart' as cp;
 import 'color_utils.dart' show canvasBackgroundPresets;
 import 'markdraw_controller.dart';
+import 'theme_buttons.dart' show exMenuLabel;
 
 /// Canvas background color picker row.
 class CanvasBackgroundPicker extends StatelessWidget {
@@ -21,44 +22,36 @@ class CanvasBackgroundPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final bgPresets = presets ?? canvasBackgroundPresets;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Row(
-        children: [
-          Text('Background', style: TextStyle(color: cs.onSurface)),
-          const Spacer(),
-          for (final c in bgPresets)
-            Padding(
-              padding: const EdgeInsets.only(left: 4),
-              child: cp.ColorSwatch(
-                color: c,
-                isSelected: controller.canvasBackgroundColor == c,
-                onTap: () {
-                  controller.canvasBackgroundColor = c;
-                  if (dismissOnTap) Navigator.of(context).pop();
-                },
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        exMenuLabel('Color del fondo'),
+        Row(
+          children: [
+            for (final c in bgPresets)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: cp.ColorSwatch(
+                  color: c,
+                  isSelected: controller.canvasBackgroundColor == c,
+                  onTap: () {
+                    controller.canvasBackgroundColor = c;
+                    if (dismissOnTap) Navigator.of(context).pop();
+                  },
+                ),
               ),
+            const Spacer(),
+            cp.ColorPickerButton(
+              color: controller.canvasBackgroundColor,
+              isActive: !bgPresets.contains(controller.canvasBackgroundColor),
+              onColorSelected: (c) {
+                controller.canvasBackgroundColor = c;
+              },
             ),
-          Padding(
-            padding: const EdgeInsets.only(left: 4),
-            child: Container(
-              width: 1,
-              height: 20,
-              margin: const EdgeInsets.symmetric(horizontal: 2),
-              color: Theme.of(context).dividerColor,
-            ),
-          ),
-          cp.ColorPickerButton(
-            color: controller.canvasBackgroundColor,
-            isActive: !bgPresets.contains(controller.canvasBackgroundColor),
-            onColorSelected: (c) {
-              controller.canvasBackgroundColor = c;
-            },
-          ),
-        ],
-      ),
+          ],
+        ),
+      ]),
     );
   }
 }
