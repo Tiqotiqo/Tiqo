@@ -47,7 +47,7 @@ const smartNames = {
   SmartList.today: 'Hoy',
   SmartList.tomorrow: 'Mañana',
   SmartList.week: 'Próximos 7 días',
-  SmartList.all: 'Todo',
+  SmartList.all: 'Todas',
   SmartList.notes: 'Notas',
   SmartList.completed: 'Completadas',
   SmartList.wontDo: 'No las haré',
@@ -218,7 +218,7 @@ class AppState extends ChangeNotifier {
     lists[work.id] = work;
     final desktop = !kIsWeb && (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.linux);
     final samples = [
-      'Bienvenido a Tiqo: escribe "Llamar a Ana mañana a las 17 #trabajo !alta"',
+      'Bienvenido a Tiqotiqo: escribe "Llamar a Ana mañana a las 17 #trabajo !alta"',
       if (desktop) 'Pulsa N para crear una tarea y Ctrl+K para buscar o hacer cualquier cosa' else 'Desliza a la derecha para completar, a la izquierda para borrar',
       if (desktop) 'Ctrl+/ enseña todos los atajos de teclado' else 'Mantén pulsada una tarea para moverla o elegir varias',
     ];
@@ -328,6 +328,8 @@ class AppState extends ChangeNotifier {
 
   String? get redoLabel => _redo.isEmpty ? null : _redo.last.label;
   bool get canUndo => _undo.isNotEmpty;
+
+  int get undoDepth => _undo.length;
   bool get canRedo => _redo.isNotEmpty;
 
   _Undo _apply(_Undo u) {

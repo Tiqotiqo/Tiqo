@@ -30,7 +30,7 @@ extension ImportExport on AppState {
 
   int importJson(String raw) {
     final j = jsonDecode(raw) as Map;
-    if (j['app'] != 'tiqo') throw const FormatException('No es una copia de Tiqo');
+    if (j['app'] != 'tiqo') throw const FormatException('No es una copia de Tiqotiqo');
     var n = 0;
     _action('Importar', () {
       void each(String key, Map<String, dynamic> Function(Map) norm) {

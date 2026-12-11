@@ -26,7 +26,7 @@ extension HabitFocusOps on AppState {
         if (h.quit) {
           v = set != null ? (set >= g ? 0 : set) : (c > h.limit ? 0 : h.limit + 1);
         } else {
-          v = set ?? (g <= 1 ? (c >= 1 ? 0 : 1) : (c >= g ? 0 : c + 1));
+          v = set ?? (g <= 1 ? (c >= 1 ? 0 : 1) : (c >= g ? 0 : (c + habitStep(g)).clamp(0, g)));
         }
         v <= 0 ? h.log.remove(k) : h.log[k] = v;
         _saveHabit(h);
