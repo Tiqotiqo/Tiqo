@@ -2,7 +2,7 @@ import '../../mobile/m_kit.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import '../common.dart' show fmtTime;
+import '../common.dart' show fmtTime, listColors;
 import 'package:provider/provider.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -11,7 +11,8 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../glyph.dart';
-import '../kit.dart' show SegTabs, reduceMotion, KMenu, MenuOpt;
+import '../kit.dart' show SegTabs, PillTabs, PillTab, reduceMotion, KMenu, MenuOpt, askText;
+import '../color_picker.dart';
 import '../lists/list_dialogs.dart';
 import 'quick_add.dart';
 import 'task_detail.dart';
@@ -37,9 +38,11 @@ class TasksHeader extends StatelessWidget {
     required this.onPrio,
     this.onMenu,
     this.extra = const [],
+    this.total = 0,
   });
   final Sel sel;
   final int openCount;
+  final int total;
   final String query;
   final ValueChanged<String> onQuery;
   final Priority? prio;
@@ -57,6 +60,7 @@ class TasksHeader extends StatelessWidget {
 
     Widget tab(String label, IconData icon, bool on, VoidCallback onTap) => _Tab(label: label, icon: icon, on: on, onTap: onTap);
     final phone = MediaQuery.sizeOf(context).width < 600;
+    final archive = sel.smart == SmartList.completed || sel.smart == SmartList.trash || sel.smart == SmartList.wontDo;
     final double l = phone ? 16 : 28;
     final double r = phone ? 12 : 20;
 
@@ -69,11 +73,11 @@ class TasksHeader extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(l, phone ? 12 : 18, r, 0),
         child: Row(children: [
           if (onMenu != null) ...[MenuDots(onTap: onMenu), const SizedBox(width: 4)],
-          Text(crumb, style: const TextStyle(color: bMuted, fontSize: 13, fontWeight: FontWeight.w500)),
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Text('/', style: TextStyle(color: bFaint, fontSize: 13))),
+          Text(crumb, style: const TextStyle(color: bMuted, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Text('/', style: TextStyle(color: bFaint, fontSize: Fs.sm))),
           Flexible(
             child: Text(s.titleOf(sel),
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: bText, fontSize: 13, fontWeight: FontWeight.w500)),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: bText, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
           ),
         ]),
       ),
@@ -90,18 +94,20 @@ class TasksHeader extends StatelessWidget {
             child: Text(s.titleOf(sel),
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: bText, fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.4)),
           ),
+          if (!archive || total > 0) ...[
           const SizedBox(width: 12),
           Container(
             height: 24,
             padding: const EdgeInsets.symmetric(horizontal: 9),
             decoration: BoxDecoration(color: C.hover, borderRadius: BorderRadius.circular(R.xs), border: Border.all(color: C.line)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Container(width: 6, height: 6, decoration: BoxDecoration(color: openCount == 0 ? C.green : C.blue, shape: BoxShape.circle)),
+              Container(width: 6, height: 6, decoration: BoxDecoration(color: archive ? C.faint : (openCount == 0 ? C.green : C.blue), shape: BoxShape.circle)),
               const SizedBox(width: 7),
-              Text(openCount == 0 ? 'Al día' : (phone ? '$openCount' : '$openCount abiertas'),
-                  style: const TextStyle(color: C.text2, fontSize: Fs.xs, height: 1, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+              Text(archive ? '$total ${total == 1 ? 'tarea' : 'tareas'}' : (openCount == 0 ? 'Al día' : '$openCount abiertas'),
+                  style: const TextStyle(color: C.text2, fontSize: Fs.xs, height: 1, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
             ]),
           ),
+          ],
             ]),
           ),
           ...extra,
@@ -133,9 +139,9 @@ class TasksHeader extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 260),
             child: ShadInput(
               initialValue: query,
-              placeholder: Text(phone ? 'Buscar' : 'Buscar tareas', maxLines: 1, style: const TextStyle(fontSize: 13)),
+              placeholder: Text(phone ? 'Buscar' : 'Buscar tareas', maxLines: 1, style: const TextStyle(fontSize: Fs.sm)),
               leading: const Padding(padding: EdgeInsets.only(right: 6), child: Icon(Ic.search, size: 14, color: bMuted)),
-              style: const TextStyle(fontSize: 13, color: bText),
+              style: const TextStyle(fontSize: Fs.sm, color: bText),
               onChanged: onQuery,
             ),
           ),
@@ -183,7 +189,7 @@ class _TabState extends State<_Tab> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(widget.on ? widget.icon : widget.icon, size: 15, color: c),
             const SizedBox(width: 6),
-            Text(widget.label, style: TextStyle(color: c, fontSize: Fs.sm, height: 1, fontWeight: widget.on ? FontWeight.w600 : FontWeight.w500)),
+            Text(widget.label, style: TextStyle(color: c, fontSize: Fs.sm, height: 1, fontWeight: widget.on ? FontWeight.w600 : FontWeight.w400)),
           ]),
         ),
       ),
@@ -215,7 +221,7 @@ class _FilterButton extends StatelessWidget {
           size: ShadButtonSize.sm,
           leading: Icon(Ic.slidersHorizontal, size: 14, color: prio == null ? bMuted : bText),
           onPressed: () {},
-          child: Text(prio == null ? 'Filtro' : priorityNames[prio]!, style: TextStyle(fontSize: 13, color: prio == null ? bMuted : bText, fontWeight: FontWeight.w500)),
+          child: Text(prio == null ? 'Filtro' : priorityNames[prio]!, style: TextStyle(fontSize: Fs.sm, color: prio == null ? bMuted : bText, fontWeight: FontWeight.w400)),
         ),
       ),
     );
@@ -229,13 +235,13 @@ class _SortButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    const opts = [(SortBy.smart, 'Inteligente'), (SortBy.date, 'Fecha'), (SortBy.priority, 'Prioridad'), (SortBy.title, 'Título'), (SortBy.created, 'Creación')];
+    const opts = [(SortBy.smart, 'Inteligente', Ic.sparkle), (SortBy.date, 'Fecha', Ic.calendar), (SortBy.priority, 'Prioridad', Ic.flag), (SortBy.title, 'Título', Ic.alignLeft), (SortBy.created, 'Creación', Ic.clock)];
     final cur = opts.firstWhere((o) => o.$1 == s.sortBy, orElse: () => opts.first).$2;
     return KMenu<SortBy>(
       tip: 'Ordenar',
       title: 'Ordenar',
       onSelected: (v) => s.setSetting('sortBy', v.index),
-      items: () => [for (final (by, label) in opts) MenuOpt(by, label, selected: s.sortBy == by)],
+      items: () => [for (final (by, label, icon) in opts) MenuOpt(by, label, icon: icon, selected: s.sortBy == by)],
       child: IgnorePointer(
         child: short
             ? const MRound(Ic.arrowDownUp, tip: 'Ordenar')
@@ -243,7 +249,7 @@ class _SortButton extends StatelessWidget {
           size: ShadButtonSize.sm,
           leading: const Icon(Ic.arrowDownUp, size: 14, color: bMuted),
           onPressed: () {},
-          child: short ? const SizedBox.shrink() : Flexible(child: Text('Orden: $cur', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: bMuted, fontWeight: FontWeight.w500))),
+          child: short ? const SizedBox.shrink() : Flexible(child: Text('Orden: $cur', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: bMuted, fontWeight: FontWeight.w400))),
         ),
       ),
     );
@@ -260,7 +266,7 @@ class Board extends StatelessWidget {
     final s = context.watch<AppState>();
     final list = sel.listId == null ? null : s.lists[sel.listId];
     final bySection = list != null && list.sections.isNotEmpty && s.setting('boardBy', 'status') == 'section';
-    final cols = bySection ? _sectionCols(s, list) : _statusCols(s);
+    final cols = bySection ? _sectionCols(s, list) : _statusCols(s, context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (list != null && list.sections.isNotEmpty)
         Padding(
@@ -284,29 +290,73 @@ class Board extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(28, 8, 20, 20),
           children: [
             ...cols,
-            if (bySection)
-              Align(
-                alignment: Alignment.topLeft,
-                child: ShadButton.ghost(
+            Align(
+              alignment: Alignment.topLeft,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                ShadButton.ghost(
                   size: ShadButtonSize.sm,
                   leading: const Icon(Ic.plus, size: 14, color: bMuted),
-                  onPressed: () => addSectionDialog(context, list),
-                  child: const Text('Añadir columna', style: TextStyle(fontSize: 13, color: bMuted)),
+                  onPressed: () => bySection ? addSectionDialog(context, list) : _newCol(context, s),
+                  child: const Text('Añadir columna', style: TextStyle(fontSize: Fs.sm, color: bMuted)),
                 ),
-              ),
+                if (!bySection)
+                  for (final k in _hidden(s))
+                    ShadButton.ghost(
+                      size: ShadButtonSize.sm,
+                      leading: const Icon(Ic.eye, size: 14, color: bFaint),
+                      onPressed: () => s.setSetting('boardHidden', [for (final x in _hidden(s)) if (x != k) x]),
+                      child: Text('Mostrar «${_builtinName[k]}»', style: const TextStyle(fontSize: Fs.xs, color: bFaint)),
+                    ),
+              ]),
+            ),
           ],
         ),
       ),
     ]);
   }
 
-  List<Widget> _statusCols(AppState s) {
+  static const _builtinName = {'todo': 'Por hacer', 'doing': 'En curso', 'done': 'Hecho'};
+
+  static List<String> _hidden(AppState s) => [for (final x in s.setting<List>('boardHidden', const [])) x as String];
+
+  static List<Map<String, dynamic>> _custom(AppState s) => [for (final x in s.setting<List>('boardCols', const [])) Map<String, dynamic>.from(x as Map)];
+
+  Future<void> _newCol(BuildContext context, AppState s, {Map<String, dynamic>? edit}) async {
+    final name = await askText(context, edit == null ? 'Nueva columna' : 'Cambiar nombre', initial: edit?['name'] as String? ?? '', hint: 'Revisión, Esperando, SEO…', ok: edit == null ? 'Crear columna' : 'Guardar');
+    if (name == null || name.trim().isEmpty) return;
+    final cols = _custom(s);
+    if (edit == null) {
+      cols.add({'id': newId(), 'name': name.trim(), 'color': listColors[cols.length % listColors.length]});
+    } else {
+      for (final c in cols) {
+        if (c['id'] == edit['id']) c['name'] = name.trim();
+      }
+    }
+    s.setSetting('boardCols', cols);
+  }
+
+  List<Widget> _statusCols(AppState s, BuildContext context) {
     final all = s.tasksFor(sel).where((t) => !t.inTrash && t.parentId == null).where(filter).toList();
-    final open = all.where((t) => t.isOpen);
+    final custom = _custom(s);
+    final ids = {for (final c in custom) c['id'] as String};
+    final hidden = _hidden(s);
+    final open = all.where((t) => t.isOpen && (t.column == null || !ids.contains(t.column)));
     final since = addDays(DateTime.now(), -14);
     final done = all.where((t) => t.isDone && (t.completedAt?.isAfter(since) ?? false)).toList()
       ..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
+    void toStage(Task t, int st) {
+      if (t.column != null) s.update(t, (x) => x.column = null, label: 'Mover columna');
+      s.setStage(t, st);
+    }
+
+    void toCustom(Task t, String id) {
+      if (!t.isOpen) s.setStage(t, 0);
+      s.update(t, (x) => x.column = id, label: 'Mover columna');
+    }
+
+    VoidCallback hide(String k) => () => s.setSetting('boardHidden', [...hidden, k]);
     return [
+      if (!hidden.contains('todo'))
       _Column(
         sel: sel,
         title: 'Por hacer',
@@ -314,8 +364,10 @@ class Board extends StatelessWidget {
         icon: Ic.circleDashed,
         color: bMuted,
         tasks: open.where((t) => t.stage == 0).toList(),
-        accept: (t) => s.setStage(t, 0),
+        accept: (t) => toStage(t, 0),
+        onHide: hide('todo'),
       ),
+      if (!hidden.contains('doing'))
       _Column(
         sel: sel,
         title: 'En curso',
@@ -323,9 +375,29 @@ class Board extends StatelessWidget {
         icon: Ic.timer,
         color: C.amber,
         tasks: open.where((t) => t.stage == 1).toList(),
-        accept: (t) => s.setStage(t, 1),
+        accept: (t) => toStage(t, 1),
         onAdded: (t) => s.setStage(t, 1),
+        onHide: hide('doing'),
       ),
+      for (final c in custom)
+        _Column(
+          sel: sel,
+          title: c['name'] as String? ?? 'Columna',
+          icon: Ic.mRadioButtonUnchecked,
+          color: Color((c['color'] as num?)?.toInt() ?? 0xFF8A8A90),
+          tasks: all.where((t) => t.isOpen && t.column == c['id']).toList(),
+          accept: (t) => toCustom(t, c['id'] as String),
+          onAdded: (t) => s.update(t, (x) => x.column = c['id'] as String, label: 'Mover columna'),
+          onRename: () => _newCol(context, s, edit: c),
+          onColor: (v) => s.setSetting('boardCols', [for (final x in custom) x['id'] == c['id'] ? {...x, 'color': v} : x]),
+          onDelete: () {
+            for (final t in all.where((t) => t.column == c['id'])) {
+              s.update(t, (x) => x.column = null, label: 'Borrar columna');
+            }
+            s.setSetting('boardCols', [for (final x in custom) if (x['id'] != c['id']) x]);
+          },
+        ),
+      if (!hidden.contains('done'))
       _Column(
         sel: sel,
         title: 'Hecho',
@@ -333,8 +405,9 @@ class Board extends StatelessWidget {
         icon: Ic.circleCheck,
         color: C.green,
         tasks: done,
-        accept: (t) => s.setStage(t, 2),
+        accept: (t) => toStage(t, 2),
         canAdd: false,
+        onHide: hide('done'),
       ),
     ];
   }
@@ -377,8 +450,14 @@ class _Column extends StatefulWidget {
     this.sectionId,
     this.onAdded,
     this.onDelete,
+    this.onHide,
+    this.onRename,
+    this.onColor,
     this.canAdd = true,
   });
+  final VoidCallback? onHide;
+  final VoidCallback? onRename;
+  final ValueChanged<int>? onColor;
   final Sel sel;
   final String title;
   final String? hint;
@@ -437,18 +516,29 @@ class _ColumnState extends State<_Column> {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(color: C.active, borderRadius: BorderRadius.circular(R.xs)),
                     child: Text('${widget.tasks.length}',
-                        style: const TextStyle(color: C.muted, fontSize: 11, height: 1, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+                        style: const TextStyle(color: C.muted, fontSize: Fs.xxs, height: 1, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
                   ),
                 ]),
               ),
               if (widget.canAdd) _Mini(Ic.plus, () => setState(() => _adding = true)),
-              if (widget.onDelete != null)
+              if (widget.onDelete != null || widget.onHide != null)
                 KMenu<String>(
                   tip: 'Columna',
-                  onSelected: (v) {
+                  onSelected: (v) async {
                     if (v == 'delete') widget.onDelete!();
+                    if (v == 'hide') widget.onHide!();
+                    if (v == 'rename') widget.onRename!();
+                    if (v == 'color') {
+                      final c = await pickColorSq(context, widget.color.toARGB32());
+                      if (c != null) widget.onColor!(c);
+                    }
                   },
-                  items: () => [const MenuOpt('delete', 'Borrar columna', icon: Ic.trash2, danger: true)],
+                  items: () => [
+                    if (widget.onRename != null) const MenuOpt('rename', 'Cambiar nombre', icon: Ic.pencil),
+                    if (widget.onColor != null) const MenuOpt('color', 'Cambiar color', icon: Ic.palette),
+                    if (widget.onHide != null) const MenuOpt('hide', 'Ocultar columna', icon: Ic.eyeOff),
+                    if (widget.onDelete != null) const MenuOpt('delete', 'Borrar columna', icon: Ic.trash2, danger: true, divider: true),
+                  ],
                   child: const _Mini(Ic.ellipsis, null),
                 ),
             ]),
@@ -518,7 +608,7 @@ class _AddRowState extends State<_AddRow> {
             child: Row(children: [
               Icon(Ic.plus, size: 14, color: _h ? bText : bMuted),
               const SizedBox(width: 8),
-              Text('Añadir tarea', style: TextStyle(color: _h ? bText : bMuted, fontSize: 13, fontWeight: FontWeight.w500)),
+              Text('Añadir tarea', style: TextStyle(color: _h ? bText : bMuted, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
             ]),
           ),
         ),
@@ -651,7 +741,7 @@ class _BoardCardState extends State<BoardCard> {
             color: _h || widget.lifted ? bCardHover : bCard,
             borderRadius: BorderRadius.circular(R.sm + 2),
             border: Border.all(color: _h || widget.lifted ? C.lineStrong : bLine),
-            boxShadow: widget.lifted ? const [BoxShadow(color: Color(0x99000000), blurRadius: 28, offset: Offset(0, 14), spreadRadius: -6)] : null,
+            boxShadow: widget.lifted ? Sh.lifted : null,
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (t.tags.isNotEmpty) ...[
@@ -663,7 +753,7 @@ class _BoardCardState extends State<BoardCard> {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Container(width: 6, height: 6, decoration: BoxDecoration(color: tagColor(tag), shape: BoxShape.circle)),
                       const SizedBox(width: 5),
-                      Text(tag, style: const TextStyle(color: C.text2, fontSize: 11.5, fontWeight: FontWeight.w500)),
+                      Text(tag, style: const TextStyle(color: C.text2, fontSize: Fs.xxs, fontWeight: FontWeight.w400)),
                     ]),
                   ),
               ]),
@@ -707,7 +797,7 @@ class _BoardCardState extends State<BoardCard> {
                       decoration: t.isDone ? TextDecoration.lineThrough : null,
                       decorationColor: bFaint,
                       fontSize: Fs.sm + .5,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w400,
                       height: 1.4,
                     )),
               ),
@@ -729,14 +819,14 @@ class _BoardCardState extends State<BoardCard> {
             ],
             const SizedBox(height: 10),
             Row(children: [
-              Text(shortId(t), style: const TextStyle(fontFamily: 'GeistMono', color: bFaint, fontSize: 11.5)),
+              Text(shortId(t), style: const TextStyle(fontFamily: 'GeistMono', color: bFaint, fontSize: Fs.xxs)),
               const SizedBox(width: 10),
               _PrioBars(t.priority),
               if (due != null && !t.isDone) ...[
                 const SizedBox(width: 10),
                 Icon(Ic.calendar, size: 12.5, color: dueColor),
                 const SizedBox(width: 5),
-                Text(t.hasTime ? '$due, ${fmtTime(t.due!)}' : due, style: TextStyle(color: dueColor, fontSize: 12, fontWeight: FontWeight.w500)),
+                Text(t.hasTime ? '$due, ${fmtTime(t.due!)}' : due, style: TextStyle(color: dueColor, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
               ],
               if (t.recurrence != null) ...[const SizedBox(width: 8), const Icon(Ic.repeat, size: 12.5, color: bMuted)],
             ]),
@@ -851,31 +941,30 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(
-          height: 40,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
           child: Row(children: [
-            if (w.onMenu != null) MenuDots(onTap: w.onMenu),
-            const Spacer(),
-            ...w.extra,
+            if (w.onMenu != null) ...[MenuDots(onTap: w.onMenu), const SizedBox(width: Sp.md)],
+            if (list != null && list.emoji.isNotEmpty) ...[Glyph(list.emoji, color: list.colorValue, size: 22), const SizedBox(width: 10)],
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(s.titleOf(sel), maxLines: 1, softWrap: false, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
+                ),
+                const SizedBox(height: 2),
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
+              ]),
+            ),
+            const SizedBox(width: 6),
+            MRound(_search ? Ic.mClose : Ic.search, tip: _search ? 'Cerrar búsqueda' : 'Buscar', fill: _search ? M.card2 : null, onTap: () {
+              setState(() => _search = !_search);
+              if (!_search) w.onQuery('');
+            }),
+            for (final e in w.extra) ...[const SizedBox(width: 6), e],
           ]),
         ),
-        const SizedBox(height: Sp.xl),
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          if (list != null && list.emoji.isNotEmpty) ...[
-            Padding(padding: const EdgeInsets.only(bottom: 22), child: Glyph(list.emoji, color: list.colorValue, size: 26)),
-            const SizedBox(width: Sp.md),
-          ],
-          Expanded(child: MTitle(s.titleOf(sel), sub: sub)),
-          const SizedBox(width: Sp.sm),
-          MRound(_search ? Ic.mClose : Ic.search, tip: _search ? 'Cerrar búsqueda' : 'Buscar', fill: _search ? M.card2 : null, onTap: () {
-            setState(() => _search = !_search);
-            if (!_search) w.onQuery('');
-          }),
-          const SizedBox(width: 6),
-          _FilterButton(prio: w.prio, onPrio: w.onPrio, round: true),
-          const SizedBox(width: 6),
-          const _SortButton(short: true),
-        ]),
         AnimatedSize(
           duration: MMo.enter,
           curve: MMo.ease,
@@ -896,8 +985,8 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
                           initialValue: w.query,
                           autofocus: w.query.isEmpty,
                           onChanged: w.onQuery,
-                          style: const TextStyle(fontSize: 15, color: C.text),
-                          decoration: const InputDecoration(isCollapsed: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, hintText: 'Buscar en la lista', hintStyle: TextStyle(fontSize: 15, color: C.faint)),
+                          style: const TextStyle(fontSize: Fs.base, color: C.text),
+                          decoration: const InputDecoration(isCollapsed: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, hintText: 'Buscar en la lista', hintStyle: TextStyle(fontSize: Fs.base, color: C.faint)),
                         ),
                       ),
                     ]),
@@ -907,16 +996,24 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
         const SizedBox(height: Sp.md),
         Row(children: [
           Expanded(
-            child: SegTabs<String>(
-              items: const [('list', 'Lista', null), ('kanban', 'Tablero', null), ('timeline', 'Cronograma', null)],
-              value: view == 'kanban' || view == 'timeline' ? view : 'list',
-              onChanged: (v) => s.setView(sel, v),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: PillTabs<String>(
+                height: 44,
+                items: const [
+                  PillTab('list', 'Lista', Ic.list, color: C.blue),
+                  PillTab('kanban', 'Tablero', Ic.columns3, color: C.sand),
+                  PillTab('timeline', 'Cronograma', Ic.timeline, color: C.violet),
+                ],
+                value: view == 'kanban' || view == 'timeline' ? view : 'list',
+                onChanged: (v) => s.setView(sel, v),
+              ),
             ),
           ),
-          if (list != null) ...[
-            const SizedBox(width: 6),
-            MRound(Ic.plus, tip: 'Nueva sección', size: 44, onTap: () => addSectionDialog(context, list)),
-          ],
+          const SizedBox(width: 6),
+          _FilterButton(prio: w.prio, onPrio: w.onPrio, round: true),
+          const SizedBox(width: 6),
+          const _SortButton(short: true),
         ]),
       ]),
     );
