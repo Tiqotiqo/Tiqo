@@ -1464,7 +1464,7 @@ Future<T?> showSqDialog<T>(BuildContext context, {required Widget Function(Build
 Future<T?> _sqDialog<T>(BuildContext context, {required Widget Function(BuildContext) builder, double width = 460, bool scroll = false}) => showGeneralDialog<T>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: 'cerrar',
+      barrierLabel: tr('close', 'cerrar'),
       barrierColor: Colors.transparent,
       transitionDuration: Mo.slow,
       pageBuilder: (ctx, _, __) => AnimatedPadding(

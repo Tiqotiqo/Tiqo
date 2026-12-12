@@ -126,7 +126,7 @@ List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool 
     }
     if (!showDate) day = '';
     final span = t.start != null && dateOnly(t.start!) != d;
-    if (span && showDate) day = '${calDays(today, dateOnly(t.start!)) == 0 ? tr('Today', 'Hoy') : fmtShortDay(t.start!, now)} → ${diff == 0 ? 'hoy' : fmtShortDay(t.due!, now)}';
+    if (span && showDate) day = '${calDays(today, dateOnly(t.start!)) == 0 ? tr('Today', 'Hoy') : fmtShortDay(t.start!, now)} → ${diff == 0 ? tr('today', 'hoy') : fmtShortDay(t.due!, now)}';
     out.add(Row(mainAxisSize: MainAxisSize.min, children: [
       if (day.isNotEmpty) Flexible(child: Text(day, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: t.isOverdue(now) && !t.hasTime ? C.red : tq.muted))),
       if (day.isNotEmpty && t.hasTime) const SizedBox(width: 5),

@@ -145,7 +145,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
                         Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text)),
                         const SizedBox(height: 1),
                         Text(
-                          '${s.events.values.where((e) => e.calendar == c.id).length} eventos'
+                          '${tr('${s.events.values.where((e) => e.calendar == c.id).length} events', '${s.events.values.where((e) => e.calendar == c.id).length} eventos')}'
                           '${c.synced == null ? '' : ' · ${fmt.format(c.synced!)}'}${c.url.isEmpty ? tr(' · file', ' · archivo') : ''}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

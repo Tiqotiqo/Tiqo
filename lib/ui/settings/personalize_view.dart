@@ -89,9 +89,9 @@ class _Preview extends StatelessWidget {
           ]),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Padding(
+      Padding(
         padding: EdgeInsets.only(left: 4, bottom: 8),
-        child: Text('VISTA PREVIA', style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, letterSpacing: 1.4, color: kFaint)),
+        child: Text(tr('PREVIEW', 'VISTA PREVIA'), style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, letterSpacing: 1.4, color: kFaint)),
       ),
       Expanded(
         child: SqClip(

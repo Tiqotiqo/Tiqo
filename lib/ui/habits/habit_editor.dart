@@ -14,7 +14,7 @@ final _templates = [
   (tr('Quit smoking', 'Dejar de fumar'), 'fire', 0xFFFF5A4E, 1, 'cigarros', true, 0),
 ];
 
-final _units = ['veces', 'vasos', 'min', tr('pages', 'páginas'), 'km', 'pasos'];
+final _units = [tr('times', 'veces'), tr('glasses', 'vasos'), 'min', tr('pages', 'páginas'), 'km', tr('steps', 'pasos')];
 
 Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
   final s = AppState.instance;

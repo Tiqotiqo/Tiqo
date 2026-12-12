@@ -245,8 +245,8 @@ class _RecSheetState extends State<_RecSheet> {
               const SizedBox(width: 12),
               Text(style: const TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w400), switch (_r.freq) {
                 RepeatFreq.daily => _r.interval == 1 ? tr('day', 'día') : tr('days', 'días'),
-                RepeatFreq.weekly => _r.interval == 1 ? 'semana' : 'semanas',
-                RepeatFreq.monthly => _r.interval == 1 ? 'mes' : 'meses',
+                RepeatFreq.weekly => _r.interval == 1 ? tr('week', 'semana') : tr('weeks', 'semanas'),
+                RepeatFreq.monthly => _r.interval == 1 ? tr('month', 'mes') : tr('months', 'meses'),
                 _ => _r.interval == 1 ? tr('year', 'año') : tr('years', 'años'),
               }),
             ]),

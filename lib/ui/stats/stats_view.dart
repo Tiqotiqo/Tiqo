@@ -139,9 +139,9 @@ class _StatsViewState extends State<StatsView> {
                             const SizedBox(height: Sp.xs),
                             _KeyRow(icon: Ic.clockCheck, label: tr('On time', 'A tiempo'), value: onTime == null ? tr('No data', 'Sin datos') : '$onTime %'),
                             _KeyRow(icon: Ic.timer, label: 'Focus', value: _hm(st.focusTotal)),
-                            _KeyRow(icon: Ic.lightning, label: tr('Streak', 'Racha'), value: '${st.streak} ${st.streak == 1 ? tr('day', 'día') : tr('days', 'días')}', hint: 'Mejor: ${st.bestStreak}'),
+                            _KeyRow(icon: Ic.lightning, label: tr('Streak', 'Racha'), value: '${st.streak} ${st.streak == 1 ? tr('day', 'día') : tr('days', 'días')}', hint: tr('Best: ${st.bestStreak}', 'Mejor: ${st.bestStreak}')),
                             _KeyRow(icon: Ic.flame, label: tr('Habits done', 'Hábitos cumplidos'), value: '${(st.habitRate * 100).round()} %'),
-                            _KeyRow(icon: Ic.trophy, label: 'Nivel ${st.level}', value: '${st.score} pts', last: true),
+                            _KeyRow(icon: Ic.trophy, label: tr('Level ${st.level}', 'Nivel ${st.level}'), value: '${st.score} pts', last: true),
                           ]),
                         ),
                         fa: 3,
@@ -205,9 +205,9 @@ class _StatsViewState extends State<StatsView> {
                               _WeekPairs(done: done, made: made, today: st.today),
                               const SizedBox(height: Sp.md),
                               Row(children: [
-                                _Legend(color: C.green, label: 'Hechas ${totalDone.round()}'),
+                                _Legend(color: C.green, label: tr('Done ${totalDone.round()}', 'Hechas ${totalDone.round()}')),
                                 const SizedBox(width: Sp.lg),
-                                _Legend(color: C.faint, label: 'Creadas ${totalMade.round()}'),
+                                _Legend(color: C.faint, label: tr('Created ${totalMade.round()}', 'Creadas ${totalMade.round()}')),
                               ]),
                             ]);
                           }),
@@ -267,7 +267,7 @@ class _StatsViewState extends State<StatsView> {
 
                       _Card(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          _Head(tr('Last year', 'Último año'), trailing: '${memo.yearTotal} completadas'),
+                          _Head(tr('Last year', 'Último año'), trailing: tr('${memo.yearTotal} completed', '${memo.yearTotal} completadas')),
                           const SizedBox(height: Sp.lg),
                           _YearHeat(data: st.year, today: st.today, color: C.green, empty: C.s4),
                         ]),
@@ -750,7 +750,7 @@ class _YearHeat extends StatelessWidget {
                       if (day.isAfter(today)) return SizedBox(width: col, height: col);
                       final n = data[day] ?? 0;
                       return Tooltip(
-                        message: '${DateFormat(Lang.es ? 'd MMM y' : 'MMM d, y', Lang.code).format(day)} · $n ${n == 1 ? 'completada' : 'completadas'}',
+                        message: '${DateFormat(Lang.es ? 'd MMM y' : 'MMM d, y', Lang.code).format(day)} · $n ${n == 1 ? tr('completed', 'completada') : tr('completed', 'completadas')}',
                         child: Container(
                           width: cell,
                           height: cell,

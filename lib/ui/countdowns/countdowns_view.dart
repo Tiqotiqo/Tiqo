@@ -36,7 +36,7 @@ class CountdownsView extends StatelessWidget {
       FabClaim(onTap: () => _edit(context, null)),
       PageHead(
         title: tr('Countdowns', 'Cuentas atrás'),
-        sub: items.isEmpty ? tr('The dates that matter', 'Las fechas que importan') : '${items.length} ${items.length == 1 ? 'fecha' : 'fechas'}',
+        sub: items.isEmpty ? tr('The dates that matter', 'Las fechas que importan') : '${items.length} ${items.length == 1 ? tr('date', 'fecha') : tr('dates', 'fechas')}',
         onMenu: onMenu,
       ),
       Expanded(

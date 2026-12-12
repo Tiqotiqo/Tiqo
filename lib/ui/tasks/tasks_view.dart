@@ -29,10 +29,10 @@ import '../../app/lang.dart';
 
 final groupNames = {
   GroupBy.auto: tr('automatic', 'automático'),
-  GroupBy.list: 'lista',
-  GroupBy.date: 'fecha',
-  GroupBy.priority: 'prioridad',
-  GroupBy.tag: 'etiqueta',
+  GroupBy.list: tr('list', 'lista'),
+  GroupBy.date: tr('date', 'fecha'),
+  GroupBy.priority: tr('priority', 'prioridad'),
+  GroupBy.tag: tr('tag', 'etiqueta'),
   GroupBy.none: tr('no groups', 'sin grupos'),
 };
 
@@ -144,7 +144,7 @@ class _TasksViewState extends State<TasksView> {
               MenuOpt('completed', tr('Show completed', 'Mostrar completadas'), icon: Ic.mCheckCircleOutline, selected: s.showCompleted),
               MenuOpt('details', tr('Show details', 'Mostrar detalles'), icon: Ic.list, selected: s.showDetails),
               for (final (i, g) in GroupBy.values.indexed)
-                MenuOpt('group:${g.index}', 'Agrupar: ${groupNames[g]}', icon: i == 0 ? Ic.columns3 : null, selected: s.groupBy == g, divider: i == 0),
+                MenuOpt('group:${g.index}', tr('Group: ${groupNames[g]}', 'Agrupar: ${groupNames[g]}'), icon: i == 0 ? Ic.columns3 : null, selected: s.groupBy == g, divider: i == 0),
               MenuOpt('select', tr('Select all', 'Seleccionar todo'), icon: Ic.squareCheck, divider: true),
               if (!readOnly) MenuOpt('template', tr('Add from template', 'Añadir desde plantilla'), icon: Ic.bookmark),
               if (filter != null) MenuOpt('filter', tr('Edit filter', 'Editar filtro'), icon: Ic.slidersHorizontal),
@@ -346,7 +346,7 @@ class _TasksViewState extends State<TasksView> {
             ]),
             Padding(
               padding: const EdgeInsets.only(left: 22, top: 2),
-              child: Text('${tasks.length} ${tasks.length == 1 ? 'tarea' : 'tareas'}',
+              child: Text('${tasks.length} ${tasks.length == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}',
                   style: const TextStyle(color: C.faint, fontSize: Fs.sm, fontFeatures: [FontFeature.tabularFigures()])),
             ),
             if (trailing != null) Padding(padding: const EdgeInsets.only(left: 14, top: Sp.sm), child: trailing),

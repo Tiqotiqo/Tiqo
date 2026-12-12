@@ -242,10 +242,10 @@ extension TaskOps on AppState {
         }
       });
 
-  Task duplicate(Task t, {String suffix = ' (copia)'}) {
+  Task duplicate(Task t, {String? suffix}) {
     final now = DateTime.now();
     final c = _clone(t, now);
-    c.title = '${t.title}$suffix';
+    c.title = '${t.title}${suffix ?? tr(' (copy)', ' (copia)')}';
     c.order = t.order + 0.01;
     _action(tr('Duplicate', 'Duplicar'), () {
       _saveTask(c);

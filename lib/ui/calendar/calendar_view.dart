@@ -166,7 +166,7 @@ class _CalendarViewState extends State<CalendarView> {
             final away = _selected != today || _focus.year != today.year || _focus.month != today.month;
             final sub = switch (_mode) {
               CalMode.day => toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(_focus)),
-              CalMode.week || CalMode.threeDays => 'Semana ${isoWeek(_selected)}',
+              CalMode.week || CalMode.threeDays => tr('Week ${isoWeek(_selected)}', 'Semana ${isoWeek(_selected)}'),
               CalMode.year => tr('Tap a month to open it', 'Toca un mes para abrirlo'),
               _ => '${_focus.year}',
             };

@@ -602,7 +602,7 @@ class _ListsPanelState extends State<ListsPanel> {
             label: tr('Done', 'Hechas'),
             on: nav.dest == Dest.tasks && nav.sel == const Sel.smart(SmartList.completed),
             onTap: () => pick(() => nav.select(const Sel.smart(SmartList.completed))),
-            hint: doneToday > 0 ? '$doneToday hoy' : null,
+            hint: doneToday > 0 ? tr('$doneToday today', '$doneToday hoy') : null,
           ),
         ),
         const _StatusLine(),

@@ -267,7 +267,7 @@ class _ShellState extends State<Shell> {
     }
     if (ctrl && k == LogicalKeyboardKey.keyZ) {
       final label = s.undoLabel;
-      if (s.undo()) toast(context, 'Deshecho: $label');
+      if (s.undo()) toast(context, tr('Undone: $label', 'Deshecho: $label'));
       return KeyEventResult.handled;
     }
     if (!ctrl && k == LogicalKeyboardKey.keyN) {

@@ -195,7 +195,7 @@ class _CanvasViewState extends State<CanvasView> {
         FabClaim(onTap: _new),
         PageHead(
           title: tr('Sketch', 'Lienzo'),
-          phoneSub: all.isEmpty ? tr('Hand-drawn sketches and diagrams', 'Dibujos y esquemas a mano') : '${all.length} ${all.length == 1 ? 'dibujo' : 'dibujos'}',
+          phoneSub: all.isEmpty ? tr('Hand-drawn sketches and diagrams', 'Dibujos y esquemas a mano') : '${all.length} ${all.length == 1 ? tr('drawing', 'dibujo') : tr('drawings', 'dibujos')}',
           sub: tr('${all.length} ${all.length == 1 ? 'drawing' : 'drawings'} · .excalidraw format', '${all.length} ${all.length == 1 ? 'dibujo' : 'dibujos'} · formato .excalidraw'),
           onMenu: widget.onMenu,
           actions: [
@@ -436,10 +436,10 @@ class _Dots extends CustomPainter {
 String _when(DateTime d) {
   final now = DateTime.now();
   final diff = now.difference(d);
-  if (diff.inMinutes < 1) return 'ahora';
+  if (diff.inMinutes < 1) return tr('now', 'ahora');
   if (diff.inHours < 1) return tr('${diff.inMinutes} min ago', 'hace ${diff.inMinutes} min');
-  if (dateOnly(d) == dateOnly(now)) return 'hoy, ${DateFormat('HH:mm').format(d)}';
-  if (dateOnly(d) == DateTime(now.year, now.month, now.day - 1)) return 'ayer';
+  if (dateOnly(d) == dateOnly(now)) return tr('today, ${DateFormat('HH:mm').format(d)}', 'hoy, ${DateFormat('HH:mm').format(d)}');
+  if (dateOnly(d) == DateTime(now.year, now.month, now.day - 1)) return tr('yesterday', 'ayer');
   return DateFormat(d.year == now.year ? 'd MMM' : 'd MMM y', Lang.code).format(d);
 }
 

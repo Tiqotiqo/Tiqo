@@ -56,7 +56,7 @@ class _DayReviewState extends State<_DayReview> {
       final total = overdue.length + _seen;
       body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Text('${_seen + 1} de $total', style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
+          Text(tr('${_seen + 1} of $total', '${_seen + 1} de $total'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
           const SizedBox(width: Sp.md),
           Expanded(
             child: ClipRRect(
@@ -107,7 +107,7 @@ class _DayReviewState extends State<_DayReview> {
       ]);
     } else if (_step <= 1) {
       body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Hoy: ${todays.length} ${todays.length == 1 ? 'tarea' : 'tareas'}${doneToday > 0 ? tr(' · $doneToday done', ' · $doneToday hechas') : ''}',
+        Text('Hoy: ${todays.length} ${todays.length == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}${doneToday > 0 ? tr(' · $doneToday done', ' · $doneToday hechas') : ''}',
             style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
         const SizedBox(height: 4),
         Text(

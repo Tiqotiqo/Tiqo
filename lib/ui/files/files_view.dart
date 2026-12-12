@@ -165,7 +165,7 @@ class _FilesViewState extends State<FilesView> {
       PageHead(
         title: tr('Files', 'Archivos'),
         sub: tr('PDF, images, Markdown, text and code · ${all.length} recent', 'PDF, imágenes, Markdown, texto y código · ${all.length} recientes'),
-        phoneSub: all.isEmpty ? tr('PDF, photos, text and code', 'PDF, fotos, texto y código') : '${all.length} ${all.length == 1 ? 'reciente' : 'recientes'}',
+        phoneSub: all.isEmpty ? tr('PDF, photos, text and code', 'PDF, fotos, texto y código') : '${all.length} ${all.length == 1 ? tr('recent', 'reciente') : tr('recent', 'recientes')}',
         onMenu: widget.onMenu,
         actions: [
           if (all.isNotEmpty) ...[
@@ -284,7 +284,7 @@ bool _narrow(BuildContext c) => MediaQuery.sizeOf(c).width < 600;
 String _when(String? iso) {
   final d = DateTime.tryParse(iso ?? '') ?? DateTime.now();
   final now = DateTime.now();
-  if (d.year == now.year && d.month == now.month && d.day == now.day) return 'hoy, ${DateFormat('HH:mm').format(d)}';
+  if (d.year == now.year && d.month == now.month && d.day == now.day) return '${tr('today', 'hoy')}, ${DateFormat('HH:mm').format(d)}';
   return DateFormat(d.year == now.year ? 'd MMM, HH:mm' : 'd MMM y', Lang.code).format(d);
 }
 

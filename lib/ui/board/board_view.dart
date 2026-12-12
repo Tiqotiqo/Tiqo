@@ -110,7 +110,7 @@ class _Gallery extends StatelessWidget {
         PageHead(
           title: 'Canvas',
           phoneSub: items.isEmpty ? tr('Free-form idea board', 'Tablero libre de ideas') : null,
-          sub: items.isEmpty ? tr('Cards, notes and images connected on a free-form board', 'Tarjetas, notas e imágenes unidas en un tablero libre') : '${items.length} ${items.length == 1 ? 'tablero' : 'tableros'}',
+          sub: items.isEmpty ? tr('Cards, notes and images connected on a free-form board', 'Tarjetas, notas e imágenes unidas en un tablero libre') : '${items.length} ${items.length == 1 ? tr('board', 'tablero') : tr('boards', 'tableros')}',
           onMenu: onMenu,
         ),
         Expanded(
@@ -222,7 +222,7 @@ class _BoardCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '$n ${n == 1 ? 'tarjeta' : 'tarjetas'} · ${DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(board.updated)}',
+                  '$n ${n == 1 ? tr('card', 'tarjeta') : tr('cards', 'tarjetas')} · ${DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(board.updated)}',
                   style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
                 ),
               ],
@@ -836,7 +836,7 @@ class _BoardEditorState extends State<BoardEditor> {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Text('${_nodes.length} ${_nodes.length == 1 ? 'tarjeta' : 'tarjetas'}', style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+                        Text('${_nodes.length} ${_nodes.length == 1 ? tr('card', 'tarjeta') : tr('cards', 'tarjetas')}', style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
                       ],
                     ),
                   ),
@@ -864,7 +864,7 @@ class _BoardEditorState extends State<BoardEditor> {
                 height: 36,
                 child: Row(
                   children: [
-                    IconBtn(Ic.chevronLeft, size: 32, iconSize: 17, tip: tr('Back to Canvas (Esc)', tr('Back to Canvas (Esc)', 'Volver a Canvas (Esc)')), onTap: widget.onBack),
+                    IconBtn(Ic.chevronLeft, size: 32, iconSize: 17, tip: tr('Back to Canvas (Esc)', 'Volver a Canvas (Esc)'), onTap: widget.onBack),
                     const SizedBox(width: Sp.xs),
                     Expanded(
                       child: TextField(
@@ -883,7 +883,7 @@ class _BoardEditorState extends State<BoardEditor> {
                       ),
                     ),
                     Text(
-                      '${_nodes.length} ${_nodes.length == 1 ? 'tarjeta' : 'tarjetas'}',
+                      '${_nodes.length} ${_nodes.length == 1 ? tr('card', 'tarjeta') : tr('cards', 'tarjetas')}',
                       style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
                     ),
                     const SizedBox(width: Sp.sm),
@@ -901,7 +901,7 @@ class _BoardEditorState extends State<BoardEditor> {
                                   MenuOpt('png', tr('PNG image', 'Imagen PNG'), icon: Ic.imagePlus),
                                   MenuOpt('jpg', tr('JPG image', 'Imagen JPG'), icon: Ic.imagePlus),
                                   MenuOpt('pdf', tr('PDF document', 'Documento PDF'), icon: Ic.pdf),
-                                  MenuOpt('canvas', tr('.canvas file (JSON Canvas)', tr('.canvas file (JSON Canvas)', 'Archivo .canvas (JSON Canvas)')), icon: Ic.code, divider: true),
+                                  MenuOpt('canvas', tr('.canvas file (JSON Canvas)', 'Archivo .canvas (JSON Canvas)'), icon: Ic.code, divider: true),
                                 ]);
                                 if (r != null) await _export(r);
                               },
@@ -1476,12 +1476,12 @@ class _BoardEditorState extends State<BoardEditor> {
                 ),
                 if (sel.isNotEmpty) ...[
                   Container(width: 1, height: 16, margin: const EdgeInsets.symmetric(horizontal: 4), color: C.line),
-                  if (text) tool(Ic.pencilLine, tr('Write (double-click)', tr('Write (double-click)', 'Escribir (doble clic)')), () => setState(() => _editing = sel.first['id'] as String)),
-                  tool(Ic.copy, tr('Duplicate (Ctrl D)', tr('Duplicate (Ctrl D)', 'Duplicar (Ctrl D)')), _duplicate),
+                  if (text) tool(Ic.pencilLine, tr('Write (double-click)', 'Escribir (doble clic)'), () => setState(() => _editing = sel.first['id'] as String)),
+                  tool(Ic.copy, tr('Duplicate (Ctrl D)', 'Duplicar (Ctrl D)'), _duplicate),
                   tool(Ic.layers, tr('Bring to front', 'Traer al frente'), _toFront),
                 ],
                 if (_selEdge != null) tool(Ic.pencilLine, tr('Tag', 'Etiqueta'), () => _editLabel(_edges.firstWhere((e) => e['id'] == _selEdge))),
-                tool(Ic.trash2, tr('Delete (Del)', tr('Delete (Del)', 'Borrar (Supr)')), _delete),
+                tool(Ic.trash2, tr('Delete (Del)', 'Borrar (Supr)'), _delete),
               ],
             ),
           ),
@@ -1573,15 +1573,15 @@ class _BoardEditorState extends State<BoardEditor> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          tool(Ic.alignLeft, tr('Text card (double-click the board)', tr('Text card (double-click the board)', 'Tarjeta de texto (doble clic en el tablero)')), () => _addText()),
+          tool(Ic.alignLeft, tr('Text card (double-click the board)', 'Tarjeta de texto (doble clic en el tablero)'), () => _addText()),
           tool(Ic.notebook, tr('Vault note', 'Nota de la bóveda'), _addNote),
           tool(Ic.imagePlus, tr('Image', 'Imagen'), _addImage),
-          tool(Ic.file, tr('File (PDF, audio, document…)', tr('File (PDF, audio, document…)', 'Archivo (PDF, audio, documento…)')), _addFile),
+          tool(Ic.file, tr('File (PDF, audio, document…)', 'Archivo (PDF, audio, documento…)'), _addFile),
           tool(Ic.link, tr('Link', 'Enlace'), _addLink),
-          tool(Ic.layers, tr('Group (wraps the selection)', tr('Group (wraps the selection)', 'Grupo (rodea lo elegido)')), _addGroup),
+          tool(Ic.layers, tr('Group (wraps the selection)', 'Grupo (rodea lo elegido)'), _addGroup),
           gap(),
-          IconBtn(Ic.undo2, size: 34, iconSize: 17, tip: tr('Undo (Ctrl Z)', tr('Undo (Ctrl Z)', 'Deshacer (Ctrl Z)')), onTap: _undo.length > 1 ? _undoStep : null),
-          IconBtn(Ic.redo2, size: 34, iconSize: 17, tip: tr('Redo (Ctrl Shift Z)', tr('Redo (Ctrl Shift Z)', 'Rehacer (Ctrl Mayús Z)')), onTap: _redo.isNotEmpty ? _redoStep : null),
+          IconBtn(Ic.undo2, size: 34, iconSize: 17, tip: tr('Undo (Ctrl Z)', 'Deshacer (Ctrl Z)'), onTap: _undo.length > 1 ? _undoStep : null),
+          IconBtn(Ic.redo2, size: 34, iconSize: 17, tip: tr('Redo (Ctrl Shift Z)', 'Rehacer (Ctrl Mayús Z)'), onTap: _redo.isNotEmpty ? _redoStep : null),
           gap(),
           if (!touchUI(context)) ...[
             tool(Ic.minus, tr('Zoom out', 'Alejar'), () => _zoomAt(_zoom * .85, Offset(_view.width / 2, _view.height / 2))),
@@ -1595,7 +1595,7 @@ class _BoardEditorState extends State<BoardEditor> {
             ),
             tool(Ic.plus, tr('Zoom in', 'Acercar'), () => _zoomAt(_zoom * 1.15, Offset(_view.width / 2, _view.height / 2))),
           ],
-          tool(Ic.maximize2, tr('Fit all (Ctrl 0)', tr('Fit all (Ctrl 0)', 'Ver todo (Ctrl 0)')), _fit),
+          tool(Ic.maximize2, tr('Fit all (Ctrl 0)', 'Ver todo (Ctrl 0)'), _fit),
         ],
       ),
     );
@@ -1727,7 +1727,7 @@ class _CardState extends State<_Card> {
           cursorColor: C.text,
           cursorWidth: 1.6,
           decoration: InputDecoration(
-            hintText: tr('Write… (Markdown)', tr('Write… (Markdown)', 'Escribe… (Markdown)')),
+            hintText: tr('Write… (Markdown)', 'Escribe… (Markdown)'),
             hintStyle: TextStyle(color: C.faint),
             border: InputBorder.none,
             enabledBorder: InputBorder.none,

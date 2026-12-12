@@ -35,7 +35,7 @@ final _spots = [
   _Spot(tr('Notes', 'Notas'), Ic.notebook, mIcon, Dest.notes),
   _Spot('Focus', Ic.timer, mIcon, Dest.focus),
   _Spot(tr('All', 'Todas'), Ic.squareCheck, mIcon, Dest.tasks, sel: Sel.smart(SmartList.all)),
-  _Spot('Cuentas', Ic.hourglass, mIcon, Dest.countdowns),
+  _Spot(tr('Countdowns', 'Cuentas'), Ic.hourglass, mIcon, Dest.countdowns),
 ];
 
 const _more = [Dest.matrix, Dest.countdowns, Dest.stats, Dest.study, Dest.files, Dest.canvas, Dest.board, Dest.ai];

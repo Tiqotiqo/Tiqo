@@ -560,7 +560,7 @@ class _TodayW extends StatelessWidget {
                         Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(12.5, c: w.cardFg))),
                         if (late.contains(t))
                           Text(
-                            calDays(dateOnly(t.due!), day) == 1 ? 'ayer' : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.due!).replaceAll('.', ''),
+                            calDays(dateOnly(t.due!), day) == 1 ? tr('yesterday', 'ayer') : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.due!).replaceAll('.', ''),
                             style: w.t(11, w: FontWeight.w900, c: w.dark ? const Color(0xFFFFC9C6) : const Color(0xFFD93A40)),
                           )
                         else if (t.hasTime)
@@ -695,7 +695,7 @@ class _WeekW extends StatelessWidget {
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text(toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(day)), style: w.big(20)),
               const SizedBox(width: 6),
-              Padding(padding: const EdgeInsets.only(bottom: 2), child: Text('semana ${isoWeek(day)}', style: w.t(11, c: w.soft))),
+              Padding(padding: const EdgeInsets.only(bottom: 2), child: Text(tr('week ${isoWeek(day)}', 'semana ${isoWeek(day)}'), style: w.t(11, c: w.soft))),
             ]),
             const SizedBox(height: 8),
             Row(children: [

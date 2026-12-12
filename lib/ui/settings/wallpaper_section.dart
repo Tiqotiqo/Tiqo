@@ -124,7 +124,7 @@ class PersonalizeSection extends StatelessWidget {
       label(tr('LAYOUT', 'DISEÑO')),
       chips<String>([('studio', tr('Studio', 'Estudio')), ('glass', 'Invisible')], s.setting('layout', 'studio'),
           (v) => s.setSetting('layout', v)),
-      label('FONDO'),
+      label(tr('BACKGROUND', 'FONDO')),
       SizedBox(
         height: 106,
         child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
@@ -163,7 +163,7 @@ class PersonalizeSection extends StatelessWidget {
         ]),
       ),
       if (w.hasImage) ...[
-        label('TEXTURA'),
+        label(tr('TEXTURE', 'TEXTURA')),
         chips<int>([for (var i = 0; i < textureNames.length; i++) (i, textureNames[i])], w.texture, (v) => w.set('bdTexture:${w.kind}', v)),
         const SizedBox(height: 6),
         if (w.texture != 4) ...[
@@ -172,7 +172,7 @@ class PersonalizeSection extends StatelessWidget {
           slider(tr('Intensity', 'Intensidad'), 'bdMix', w.mix, 0, 1),
           toggle(tr('Texture on the whole background', 'Textura en todo el fondo'), tr('Also behind the sidebar', 'También detrás de la barra lateral'), w.rootTexture, (v) => w.set('bdRootTexture', v)),
         ],
-        label('LUZ'),
+        label(tr('LIGHT', 'LUZ')),
         slider(tr('Darken background', 'Oscurecer fondo'), 'bdBackDim', w.rawBackDim, 0, .8),
         slider(tr('Darken panels', 'Oscurecer paneles'), 'bdPanelDim', w.rawPanelDim, 0, .9),
         slider(tr('Blur', 'Desenfoque'), 'bdBlur', w.blur, 0, 30, fmt: (v) => v.round().toString()),
@@ -202,7 +202,7 @@ class PersonalizeSection extends StatelessWidget {
           ),
         ),
       ),
-      label('BARRA LATERAL'),
+      label(tr('SIDEBAR', 'BARRA LATERAL')),
       chips<String>([('left', tr('Left', 'Izquierda')), ('right', tr('Right', 'Derecha'))], s.setting('sideSide', 'left'), (v) => s.setSetting('sideSide', v)),
       const SizedBox(height: 6),
       slider(tr('Width', 'Ancho'), 'sideWidth', s.setting('sideWidth', 264.0), 210, 340, divisions: 13, fmt: (v) => v.round().toString()),
@@ -237,7 +237,7 @@ class PersonalizeSection extends StatelessWidget {
       ),
       toggle(tr('Counters', 'Contadores'), null, s.setting('sideCounts', true), (v) => s.setSetting('sideCounts', v)),
       if (systemGlassSupported) toggle(tr('Hide the Windows title bar', 'Ocultar barra de título de Windows'), tr('Tiqotiqo\'s own buttons at the top left', 'Botones propios arriba a la izquierda'), w.hideTitle, (v) => w.set('hideTitle', v)),
-      label('TEXTO'),
+      label(tr('TEXT', 'TEXTO')),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18),
         child: Row(children: [
@@ -265,7 +265,7 @@ class PersonalizeSection extends StatelessWidget {
       ),
       const SizedBox(height: 6),
       slider(tr('Text size', 'Tamaño de texto'), 'textScale', textScale, .85, 1.3, divisions: 9, fmt: (v) => '${(v * 100).round()}%'),
-      label('FORMA'),
+      label(tr('SHAPE', 'FORMA')),
       slider(tr('Corners', 'Esquinas'), 'cornerRadius', s.setting('cornerRadius', 20.0), 6, 30, divisions: 12, fmt: (v) => v.round().toString()),
       const SizedBox(height: 10),
     ]);

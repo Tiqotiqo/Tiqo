@@ -864,7 +864,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                       }, forces: true),
                       accent,
                     ),
-                    if (_s.local) _slider('Profundidad: ${_s.depth}', _s.depth.toDouble(), 1, 5, (v) => _set(() => _s.depth = v.round(), forces: true), accent),
+                    if (_s.local) _slider(tr('Depth: ${_s.depth}', 'Profundidad: ${_s.depth}'), _s.depth.toDouble(), 1, 5, (v) => _set(() => _s.depth = v.round(), forces: true), accent),
                   ]),
                   _section('groups', tr('Groups', 'Grupos'), [
                     for (var i = 0; i < _s.groups.length; i++)

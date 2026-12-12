@@ -256,7 +256,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
     final label = AppState.instance.undoLabel;
     AppState.instance.undo();
     _made--;
-    _say('Deshecho: ${label!.toLowerCase()}');
+    _say(tr('Undone: ${label!.toLowerCase()}', 'Deshecho: ${label.toLowerCase()}'));
   }
 
   void _reset() {
@@ -479,7 +479,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
               padding: const EdgeInsets.fromLTRB(Sp.lg, 0, Sp.md, 8),
               child: Align(
                 alignment: Alignment.bottomLeft,
-                child: Text('${all.where((t) => t.begin != null || t.isOpen).length} tareas',
+                child: Text(tr('${all.where((t) => t.begin != null || t.isOpen).length} tasks', '${all.where((t) => t.begin != null || t.isOpen).length} tareas'),
                     style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
               ),
             ),

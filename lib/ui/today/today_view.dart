@@ -331,7 +331,7 @@ class _TodayViewState extends State<TodayView> {
       MenuOpt('g:list', tr('By list${mark(g == 'list')}', 'Por lista${mark(g == 'list')}'), icon: Ic.list),
       MenuOpt('g:priority', tr('By priority${mark(g == 'priority')}', 'Por prioridad${mark(g == 'priority')}'), icon: Ic.flag),
       MenuOpt('habits', tr('${s.setting('todayHabits', true) ? 'Hide' : 'Show'} habits', '${s.setting('todayHabits', true) ? 'Ocultar' : 'Mostrar'} hábitos'), icon: Ic.flame, divider: true),
-      MenuOpt('done', '${s.showCompleted ? tr('Hide', 'Ocultar') : tr('Show', 'Mostrar')} hechas', icon: Ic.circleCheck),
+      MenuOpt('done', tr('${s.showCompleted ? 'Hide' : 'Show'} completed', '${s.showCompleted ? tr('Hide', 'Ocultar') : tr('Show', 'Mostrar')} hechas'), icon: Ic.circleCheck),
       MenuOpt('plan', tr('Fit tasks into free slots', 'Colocar tareas en huecos libres'), icon: Ic.magic, divider: true),
       if (overdue.isNotEmpty) MenuOpt('overdue', tr('Move overdue to today', 'Pasar vencidas a hoy'), icon: Ic.rotateCcw),
       MenuOpt('review', tr('Daily review', 'Repaso del día'), icon: Ic.listChecks),

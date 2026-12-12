@@ -81,7 +81,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
           width: _leftW,
           child: Row(children: [
             const SizedBox(width: 12),
-            Expanded(child: Text('${rows.length} tareas', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: tq.muted, fontSize: Fs.xs))),
+            Expanded(child: Text(tr('${rows.length} tasks', '${rows.length} tareas'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: tq.muted, fontSize: Fs.xs))),
             IconBtn(Ic.minus, tip: tr('Zoom out', 'Alejar'), size: 30, iconSize: 15, onTap: _dw > 16 ? () => setState(() => _dw = (_dw * .75).clamp(16, 120)) : null),
             IconBtn(Ic.plus, tip: tr('Zoom in', 'Acercar'), size: 30, iconSize: 15, onTap: _dw < 120 ? () => setState(() => _dw = (_dw / .75).clamp(16, 120)) : null),
             IconBtn(Ic.layers, tip: tr('Detailed view (phases, dependencies, conflicts)', 'Vista detallada (fases, dependencias, conflictos)'), size: 30, iconSize: 15, onTap: () => AppState.instance.setSetting('timelineStyle', 'full')),

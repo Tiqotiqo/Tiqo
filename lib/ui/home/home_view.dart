@@ -1140,7 +1140,7 @@ class _CalendarState extends State<_Calendar> {
             ),
             const SizedBox(width: 8),
             Text(
-              '${dayTasks.where((t) => t.isOpen).length} pendientes',
+              tr('${dayTasks.where((t) => t.isOpen).length} pending', '${dayTasks.where((t) => t.isOpen).length} pendientes'),
               style: const TextStyle(color: _faint, fontSize: Fs.sm),
             ),
           ],

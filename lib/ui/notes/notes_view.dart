@@ -488,7 +488,7 @@ class _MNotesState extends State<_MNotes> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
                 const SizedBox(height: 2),
-                MCount(list.length == 1 ? tr('1 note', '1 nota') : '${list.length} notas', style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
+                MCount(list.length == 1 ? tr('1 note', '1 nota') : tr('${list.length} notes', '${list.length} notas'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
               ]),
             ),
             MRound(_search ? Ic.x : Ic.search, tip: tr('Search', 'Buscar'), onTap: () => setState(() {
@@ -911,7 +911,7 @@ class _TopBar extends StatelessWidget {
             if (note!.remindAt != null)
               Builder(
                 builder: (bc) => IconBtn(IcF.bell,
-                    tip: 'Aviso: ${DateFormat(Lang.es ? "EEE d MMM, HH:mm" : "EEE, MMM d, HH:mm", Lang.code).format(note!.remindAt!)}', color: C.amber, onTap: () => _noteReminder(bc, note!)),
+                    tip: tr('Reminder: ${DateFormat(Lang.es ? "EEE d MMM, HH:mm" : "EEE, MMM d, HH:mm", Lang.code).format(note!.remindAt!)}', 'Aviso: ${DateFormat(Lang.es ? "EEE d MMM, HH:mm" : "EEE, MMM d, HH:mm", Lang.code).format(note!.remindAt!)}'), color: C.amber, onTap: () => _noteReminder(bc, note!)),
               ),
             Builder(builder: (bc) => IconBtn(Ic.ellipsis, tip: tr('Pin, reminder, task, cover, export…', 'Fijar, aviso, tarea, portada, exportar…'), onTap: () => _more(bc, note!))),
           ],
@@ -1228,7 +1228,7 @@ class _NoteBodyState extends State<_NoteBody> {
           children: [
             _Meta(Ic.folder, n.folder.isEmpty ? tr('No folder', 'Sin carpeta') : n.folder, onTap: () => _pickFolder(context)),
             _Meta(Ic.clock, DateFormat(Lang.es ? "d MMM, HH:mm" : "MMM d, HH:mm", Lang.code).format(n.updated)),
-            _Meta(Ic.alignLeft, '${n.words} palabras'),
+            _Meta(Ic.alignLeft, tr('${n.words} words', '${n.words} palabras')),
           ],
         ),
         const SizedBox(height: 24),
@@ -2298,7 +2298,7 @@ class _CoverEditState extends State<_CoverEdit> {
 
 Future<void> noteToTask(BuildContext context, Note n) async {
   final title = n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title;
-  final c = TextEditingController(text: 'Repasar $title ');
+  final c = TextEditingController(text: tr('Review $title ', 'Repasar $title '));
   final text = await showSqDialog<String>(
     context,
     width: 440,

@@ -639,7 +639,7 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
   String newId() => _uuid.v4();
 
   Sketch newSketch({String folder = '', String? scene, String? title}) {
-    final s = Sketch(id: _uuid.v4(), title: title ?? 'Lienzo ${sketches.length + 1}', folder: folder, scene: scene);
+    final s = Sketch(id: _uuid.v4(), title: title ?? tr('Sketch ${sketches.length + 1}', 'Lienzo ${sketches.length + 1}'), folder: folder, scene: scene);
     sketches[s.id] = s;
     saveSketch(s);
     return s;
@@ -652,7 +652,7 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
   }
 
   Sketch duplicateSketch(Sketch o) {
-    final s = Sketch(id: _uuid.v4(), title: '${o.title} (copia)', folder: o.folder, scene: o.scene, thumb: o.thumb, elements: [...o.elements]);
+    final s = Sketch(id: _uuid.v4(), title: tr('${o.title} (copy)', '${o.title} (copia)'), folder: o.folder, scene: o.scene, thumb: o.thumb, elements: [...o.elements]);
     sketches[s.id] = s;
     saveSketch(s);
     return s;

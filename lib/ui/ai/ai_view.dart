@@ -691,7 +691,7 @@ class _ConfigState extends State<_Config> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Btn(
-                    p.kind == 'chatgpt' ? tr('See how much usage I have left', 'Ver cuánto uso me queda') : (p.local ? 'Descargar ${p.name}' : tr('Get my ${p.name} key', 'Conseguir mi clave de ${p.name}')),
+                    p.kind == 'chatgpt' ? tr('See how much usage I have left', 'Ver cuánto uso me queda') : (p.local ? tr('Download ${p.name}', 'Descargar ${p.name}') : tr('Get my ${p.name} key', 'Conseguir mi clave de ${p.name}')),
                     icon: Ic.link,
                     ghost: true,
                     dense: true,

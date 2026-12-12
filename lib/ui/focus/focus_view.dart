@@ -539,9 +539,9 @@ class FocusView extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: Sp.sm),
                 builder: (_) => 
 FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  _Stat(value: '${todayMin ~/ 60}h ${(todayMin % 60).toString().padLeft(2, '0')}m', label: 'hoy'),
-                  _Stat(value: '${todaySessions.length}', label: 'sesiones'),
-                  _Stat(value: '${(todayMin / max(1, goal) * 100).round()} %', label: 'objetivo'),
+                  _Stat(value: '${todayMin ~/ 60}h ${(todayMin % 60).toString().padLeft(2, '0')}m', label: tr('today', 'hoy')),
+                  _Stat(value: '${todaySessions.length}', label: tr('sessions', 'sesiones')),
+                  _Stat(value: '${(todayMin / max(1, goal) * 100).round()} %', label: tr('goal', 'objetivo')),
                 ])),
               ),
             ]),

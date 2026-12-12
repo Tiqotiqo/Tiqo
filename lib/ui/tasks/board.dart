@@ -104,7 +104,7 @@ class TasksHeader extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Container(width: 6, height: 6, decoration: BoxDecoration(color: archive ? C.faint : (openCount == 0 ? C.green : C.blue), shape: BoxShape.circle)),
               const SizedBox(width: 7),
-              Text(archive ? '$total ${total == 1 ? 'tarea' : 'tareas'}' : (openCount == 0 ? tr('All caught up', 'Al día') : '$openCount abiertas'),
+              Text(archive ? '$total ${total == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}' : (openCount == 0 ? tr('All caught up', 'Al día') : tr('$openCount open', '$openCount abiertas')),
                   style: const TextStyle(color: C.text2, fontSize: Fs.xs, height: 1, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
             ]),
           ),
@@ -250,7 +250,7 @@ class _SortButton extends StatelessWidget {
           size: ShadButtonSize.sm,
           leading: const Icon(Ic.arrowDownUp, size: 14, color: bMuted),
           onPressed: () {},
-          child: short ? const SizedBox.shrink() : Flexible(child: Text('Orden: $cur', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: bMuted, fontWeight: FontWeight.w400))),
+          child: short ? const SizedBox.shrink() : Flexible(child: Text(tr('Order: $cur', 'Orden: $cur'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: bMuted, fontWeight: FontWeight.w400))),
         ),
       ),
     );
@@ -937,7 +937,7 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
     final view = s.viewOf(sel);
     final sub = [
       if (w.crumb != 'Tareas') w.crumb,
-      w.openCount == 0 ? tr('All caught up', 'Al día') : (w.openCount == 1 ? tr('1 pending', '1 pendiente') : '${w.openCount} pendientes'),
+      w.openCount == 0 ? tr('All caught up', 'Al día') : (w.openCount == 1 ? tr('1 pending', '1 pendiente') : tr('${w.openCount} pending', '${w.openCount} pendientes')),
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),

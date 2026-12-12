@@ -159,7 +159,7 @@ String _hm(int m) => '${m ~/ 60}:${(m % 60).toString().padLeft(2, '0')}';
 final _days = [tr('Mon', 'Lun'), tr('Tue', 'Mar'), tr('Wed', 'Mié'), tr('Thu', 'Jue'), tr('Fri', 'Vie'), tr('Sat', 'Sáb'), tr('Sun', 'Dom')];
 int _dayDiff(DateTime a, DateTime b) => DateTime.utc(a.year, a.month, a.day).difference(DateTime.utc(b.year, b.month, b.day)).inDays;
 int _daysTo(DateTime d) => _dayDiff(d, DateTime.now());
-String _inDays(int d) => d == 0 ? 'hoy' : (d == 1 ? tr('tomorrow', 'mañana') : (d < 0 ? tr('${-d} d ago', 'hace ${-d} d') : tr('in $d days', 'en $d días')));
+String _inDays(int d) => d == 0 ? tr('today', 'hoy') : (d == 1 ? tr('tomorrow', 'mañana') : (d < 0 ? tr('${-d} d ago', 'hace ${-d} d') : tr('in $d days', 'en $d días')));
 const _warn = C.red;
 
 abstract final class StudyNav {
@@ -375,7 +375,7 @@ class _StudyViewState extends State<StudyView> {
         PageHead(
           title: tr('Studies', 'Estudios'),
           sub: tr('${subs.length} ${subs.length == 1 ? 'subject' : 'subjects'} · ${exams.length} upcoming ${exams.length == 1 ? 'exam' : 'exams'}', '${subs.length} ${subs.length == 1 ? 'asignatura' : 'asignaturas'} · ${exams.length} ${exams.length == 1 ? 'examen' : 'exámenes'} por venir'),
-          phoneSub: '${subs.length} ${subs.length == 1 ? 'asignatura' : 'asignaturas'}',
+          phoneSub: '${subs.length} ${subs.length == 1 ? tr('subject', 'asignatura') : tr('subjects', 'asignaturas')}',
           onMenu: widget.onMenu,
           actions: [
             if (!phone)
@@ -919,7 +919,7 @@ class _SubjectCardState extends State<_SubjectCard> {
               ),
               const SizedBox(height: 2),
               Text(
-                meta.isEmpty ? '${s.topics.length} ${s.topics.length == 1 ? 'tema' : 'temas'} · ${s.items.length} ${s.items.length == 1 ? 'material' : 'materiales'}' : meta,
+                meta.isEmpty ? '${s.topics.length} ${s.topics.length == 1 ? tr('topic', 'tema') : tr('topics', 'temas')} · ${s.items.length} ${s.items.length == 1 ? 'material' : tr('materials', 'materiales')}' : meta,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: Fs.sm, color: kMuted),
@@ -963,7 +963,7 @@ class _SubjectCardState extends State<_SubjectCard> {
                           padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 3),
                           decoration: BoxDecoration(color: const Color(0xE6161616), borderRadius: BorderRadius.circular(R.xs)),
                           child: Text(
-                            days == 0 ? tr('Exam today', 'Examen hoy') : 'Examen ${_inDays(days)}',
+                            days == 0 ? tr('Exam today', 'Examen hoy') : tr('Exam ${_inDays(days)}', 'Examen ${_inDays(days)}'),
                             style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: days <= 7 ? _warn : C.text2),
                           ),
                         ),
@@ -1092,7 +1092,7 @@ class _SubjectRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 1),
                   Text(
-                    [if (s.teacher.isNotEmpty) s.teacher, '${s.topics.length} ${s.topics.length == 1 ? 'tema' : 'temas'}'].join(' · '),
+                    [if (s.teacher.isNotEmpty) s.teacher, '${s.topics.length} ${s.topics.length == 1 ? tr('topic', 'tema') : tr('topics', 'temas')}'].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: kMuted, fontSize: Fs.xs),
@@ -1259,7 +1259,7 @@ void _deleteSubject(BuildContext context, Subject s) {
   }
   v.setBlob('subject:${s.id}', null);
   v.deleteSubject(s);
-  toast(context, '${s.name} borrada');
+  toast(context, tr('${s.name} deleted', '${s.name} borrada'));
 }
 
 Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetName, String? icon}) async {
@@ -2454,7 +2454,7 @@ class _SubjectPageState extends State<_SubjectPage> {
             [
               '${studyTime(s.minutes)} estudiadas',
               if (s.average != null) 'media ${s.average!.toStringAsFixed(1)}',
-              if (s.goal != null) 'objetivo ${s.goal!.toStringAsFixed(1)}',
+              if (s.goal != null) tr('goal ${s.goal!.toStringAsFixed(1)}', 'objetivo ${s.goal!.toStringAsFixed(1)}'),
             ].join(' · '),
             style: const TextStyle(fontSize: Fs.sm, color: kMuted),
           ),
@@ -3054,7 +3054,7 @@ class _SubjectPageState extends State<_SubjectPage> {
               child: Text(
                 [
                   if (s.average != null) 'Media ${s.average!.toStringAsFixed(2)}',
-                  if (s.goal != null) 'objetivo ${s.goal!.toStringAsFixed(1)}',
+                  if (s.goal != null) tr('goal ${s.goal!.toStringAsFixed(1)}', 'objetivo ${s.goal!.toStringAsFixed(1)}'),
                   if (totalW > 0) tr('weights ${totalW.round()}%', 'pesos ${totalW.round()} %'),
                   ?need,
                 ].join(' · '),
@@ -3138,7 +3138,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                       const SizedBox(width: 6),
                       _NumBox(
                         value: e.grade,
-                        hint: 'nota',
+                        hint: tr('grade', 'nota'),
                         strong: true,
                         onChanged: (v) {
                           e.grade = v;
@@ -3246,7 +3246,7 @@ class _SubjectPageState extends State<_SubjectPage> {
           createdAt: now,
           updatedAt: now,
         ),
-      Task(id: newId(), title: '${e.title} de ${s.name}', due: dateOnly(e.date), priority: Priority.high, tags: [_slug(s)], createdAt: now, updatedAt: now),
+      Task(id: newId(), title: tr('${s.name} ${e.title}', '${e.title} de ${s.name}'), due: dateOnly(e.date), priority: Priority.high, tags: [_slug(s)], createdAt: now, updatedAt: now),
     ];
     st.batch(tr('Plan exam', 'Planificar examen'), plan, (_) {});
     toast(context, tr('${pending.length} sessions planned until the exam', '${pending.length} sesiones planificadas hasta el examen'), undo: true);
@@ -3427,9 +3427,9 @@ class _SubjectPageState extends State<_SubjectPage> {
     final hours = s.minutes >= 60;
     final tiles = [
       StatTile(label: 'Total', value: hours ? s.minutes / 60 : s.minutes, suffix: hours ? ' h' : ' min', detail: tr('${studyTime(week)} this week', '${studyTime(week)} esta semana'), color: c, icon: Ic.clock),
-      StatTile(label: tr('Exercises', 'Ejercicios'), value: ex, detail: '$ok bien', color: c, icon: Ic.target),
+      StatTile(label: tr('Exercises', 'Ejercicios'), value: ex, detail: tr('$ok right', '$ok bien'), color: c, icon: Ic.target),
       StatTile(label: tr('Accuracy', 'Acierto'), value: ex == 0 ? 0 : (ok * 100 / ex).round(), suffix: ' %', detail: ex == 0 ? tr('no exercises yet', 'sin ejercicios aún') : tr('${ex - ok} to improve', '${ex - ok} por mejorar'), color: c, icon: Ic.trophy),
-      StatTile(label: tr('Days in a row', 'Días seguidos'), value: run, detail: run == 0 ? tr('study today to start', 'estudia hoy para empezar') : 'estudiando', color: c, icon: IcF.flame),
+      StatTile(label: tr('Days in a row', 'Días seguidos'), value: run, detail: run == 0 ? tr('study today to start', 'estudia hoy para empezar') : tr('studying', 'estudiando'), color: c, icon: IcF.flame),
       StatTile(label: tr('Daily average', 'Media por día'), value: avg, suffix: ' min', detail: tr('$studied of 14 days with study', '$studied de 14 días con estudio'), color: c, icon: Ic.chartPie),
       StatTile(
         label: tr('Best day', 'Mejor día'),
@@ -3462,7 +3462,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                       ),
                     ),
                     Text(
-                      '${s.topics.length} ${s.topics.length == 1 ? 'tema' : 'temas'}',
+                      '${s.topics.length} ${s.topics.length == 1 ? tr('topic', 'tema') : tr('topics', 'temas')}',
                       style: const TextStyle(fontSize: Fs.xs, color: kFaint),
                     ),
                   ],
@@ -3876,7 +3876,7 @@ class _TopicRow extends StatelessWidget {
 extension on _TopicRow {
   Widget _phone(BuildContext context) {
     final col = t.status == 0 ? C.dim : topicColors[t.status];
-    final sub = [topicStates[t.status], if (t.exercises > 0) tr('${t.exercisesOk}/${t.exercises} exercises', '${t.exercisesOk}/${t.exercises} ejercicios'), if (items > 0) '$items ${items == 1 ? 'material' : 'materiales'}'].join(' · ');
+    final sub = [topicStates[t.status], if (t.exercises > 0) tr('${t.exercisesOk}/${t.exercises} exercises', '${t.exercisesOk}/${t.exercises} ejercicios'), if (items > 0) '$items ${items == 1 ? 'material' : tr('materials', 'materiales')}'].join(' · ');
     Future<void> menu(BuildContext b) async {
       final box = b.findRenderObject() as RenderBox;
       final r = await menuAt(b, box.localToGlobal(Offset(0, box.size.height + 4)), [

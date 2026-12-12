@@ -56,8 +56,8 @@ class MatrixView extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHead(
         title: tr('Matrix', 'Matriz'),
-        sub: '$total ${total == 1 ? 'tarea' : 'tareas'} · $rule',
-        phoneSub: '$total ${total == 1 ? 'tarea' : 'tareas'}',
+        sub: '$total ${total == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')} · $rule',
+        phoneSub: '$total ${total == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}',
         onMenu: onMenu,
         actions: [Btn(tr('Set up', 'Configurar'), icon: Ic.slidersHorizontal, onTap: () => _configure(context))],
       ),

@@ -100,11 +100,11 @@ class _PaletteState extends State<_Palette> {
     }
     if (q.isNotEmpty) {
       final p = parseQuick(q, DateTime.now(), listNames: [for (final l in s.activeLists) l.name]);
-      out.add(_Cmd(tr('Create', 'Crear'), Ic.plus, 'Tarea: ${p.title}', (c) {
+      out.add(_Cmd(tr('Create', 'Crear'), Ic.plus, tr('Task: ${p.title}', 'Tarea: ${p.title}'), (c) {
         s.addParsed(p, context: nav.sel);
         toast(c, tr('Task created', 'Tarea creada'), undo: true);
       }, hint: nav.wide ? tr('Enter', 'Intro') : null));
-      out.add(_Cmd(tr('Create', 'Crear'), Ic.notebook, 'Nota: $q', (_) {
+      out.add(_Cmd(tr('Create', 'Crear'), Ic.notebook, tr('Note: $q', 'Nota: $q'), (_) {
         final n = v.byTitle(q) ?? v.newNote(title: q);
         NoteNav.instance.openNote(n.id);
         nav.go(Dest.notes);
@@ -118,9 +118,9 @@ class _PaletteState extends State<_Palette> {
     final base = <_Cmd>[
       for (final sm in SmartList.values)
         if (sm != SmartList.today) _Cmd('Ir a', smartIcons[sm]!, smartNames[sm]!, (_) => nav.select(Sel.smart(sm))),
-      for (final l in s.activeLists) _Cmd('Ir a', Ic.list, 'Lista: ${l.name}', (_) => nav.select(Sel.list(l.id)), color: l.colorValue),
-      for (final f in s.filterList) _Cmd('Ir a', Ic.funnel, 'Filtro: ${f.name}', (_) => nav.select(Sel.filter(f.id))),
-      for (final t in s.allTags) _Cmd('Ir a', Ic.hash, 'Etiqueta: $t', (_) => nav.select(Sel.tag(t)), color: tagColor(t)),
+      for (final l in s.activeLists) _Cmd('Ir a', Ic.list, tr('List: ${l.name}', 'Lista: ${l.name}'), (_) => nav.select(Sel.list(l.id)), color: l.colorValue),
+      for (final f in s.filterList) _Cmd('Ir a', Ic.funnel, tr('Filter: ${f.name}', 'Filtro: ${f.name}'), (_) => nav.select(Sel.filter(f.id))),
+      for (final t in s.allTags) _Cmd('Ir a', Ic.hash, tr('Tag: $t', 'Etiqueta: $t'), (_) => nav.select(Sel.tag(t)), color: tagColor(t)),
       _Cmd(tr('Actions', 'Acciones'), Ic.listPlus, tr('New list', 'Nueva lista'), (c) => newListDialog(c)),
       _Cmd(tr('Actions', 'Acciones'), Ic.funnel, tr('New filter', 'Nuevo filtro'), (c) => filterDialog(c)),
       _Cmd(tr('Actions', 'Acciones'), Ic.bookmark, tr('Add from template', 'Añadir desde plantilla'), (c) => insertTemplate(c, nav.sel)),

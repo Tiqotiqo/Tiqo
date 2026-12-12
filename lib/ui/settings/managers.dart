@@ -133,7 +133,7 @@ class TagsManager extends StatelessWidget {
               ),
             ),
             title: '#$t',
-            sub: '${s.tasks.values.where((x) => x.deletedAt == null && x.tags.contains(t)).length} tareas',
+            sub: tr('${s.tasks.values.where((x) => x.deletedAt == null && x.tags.contains(t)).length} tasks', '${s.tasks.values.where((x) => x.deletedAt == null && x.tags.contains(t)).length} tareas'),
             actions: [
               IconBtn(Ic.pencil, tip: tr('Rename or merge', 'Renombrar o unir'), size: 30, iconSize: 15, onTap: () async {
                 final v = await askText(context, tr('Rename tag', 'Renombrar etiqueta'), initial: t, hint: tr('If the name already exists, they merge', 'Si el nombre ya existe, se unen'));

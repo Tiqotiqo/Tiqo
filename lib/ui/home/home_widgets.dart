@@ -84,9 +84,9 @@ Color _linkColor(Map link) {
             final n = s.tasks.values.where((t) => t.isOpen && !t.isNote && t.parentId == null && t.due != null && !dateOnly(t.due!).isBefore(today) && dateOnly(t.due!).isBefore(end)).length;
             return n == 0 ? tr('Free week', 'Semana libre') : tr('$n this week', '$n esta semana');
           }(),
-        'notes' => '${v.notes.length} notas',
-        'study' => '${v.subjects.length} asignaturas',
-        'board' => '${v.boards.length} ${v.boards.length == 1 ? 'lienzo' : 'lienzos'}',
+        'notes' => tr('${v.notes.length} notes', '${v.notes.length} notas'),
+        'study' => tr('${v.subjects.length} subjects', '${v.subjects.length} asignaturas'),
+        'board' => '${v.boards.length} ${v.boards.length == 1 ? tr('sketch', 'lienzo') : tr('sketches', 'lienzos')}',
         'habits' => () {
             final now = DateTime.now();
             final hs = s.habits.values.where((h) => !h.archived && h.scheduledOn(now)).toList();
@@ -99,7 +99,7 @@ Color _linkColor(Map link) {
       return (info.$1, info.$2, tr('Subject', 'Asignatura'));
     case 'list':
       final n = s.tasks.values.where((t) => t.isOpen && t.listId == id).length;
-      return (info.$1, info.$2, n == 0 ? tr('All caught up', 'Al día') : '$n abiertas');
+      return (info.$1, info.$2, n == 0 ? tr('All caught up', 'Al día') : tr('$n open', '$n abiertas'));
     case 'note':
       return (info.$1, info.$2, tr('Note', 'Nota'));
     case 'task':

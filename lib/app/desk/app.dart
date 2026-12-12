@@ -434,7 +434,7 @@ class _Pill extends StatelessWidget {
           Expanded(
             child: Text.rich(
               TextSpan(children: [
-                TextSpan(text: n.due!.difference(now).inMinutes < 1 ? 'Ahora  ' : tr('In ${n.due!.difference(now).inMinutes} min  ', 'En ${n.due!.difference(now).inMinutes} min  '), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                TextSpan(text: n.due!.difference(now).inMinutes < 1 ? tr('Now  ', 'Ahora  ') : tr('In ${n.due!.difference(now).inMinutes} min  ', 'En ${n.due!.difference(now).inMinutes} min  '), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                 TextSpan(text: n.title),
               ]),
               maxLines: 1,
@@ -642,7 +642,7 @@ class _TodayTab extends StatelessWidget {
                 ? const MTick(size: 30, color: _K.green)
                 : Column(mainAxisSize: MainAxisSize.min, children: [
                     Text('$done', style: const TextStyle(color: Colors.white, fontSize: Fs.x2, fontWeight: FontWeight.w700, height: 1, fontFeatures: _K.fig)),
-                    Text('de $total', style: const TextStyle(color: _K.muted, fontSize: Fs.xxs, fontWeight: FontWeight.w600)),
+                    Text(tr('of $total', 'de $total'), style: const TextStyle(color: _K.muted, fontSize: Fs.xxs, fontWeight: FontWeight.w600)),
                   ]),
           ),
           const SizedBox(height: 10),
@@ -877,7 +877,7 @@ class _TasksTabState extends State<_TasksTab> {
           Row(children: [
             _Stat(n: tasks.length - late, label: tr('for today', 'para hoy')),
             const SizedBox(width: 18),
-            _Stat(n: late, label: 'vencidas', color: late > 0 ? _K.red : null),
+            _Stat(n: late, label: tr('overdue', 'vencidas'), color: late > 0 ? _K.red : null),
           ]),
         ]),
       ),

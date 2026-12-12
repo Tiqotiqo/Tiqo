@@ -526,7 +526,7 @@ class _TodayTile extends StatelessWidget {
     final total = open.length + doneToday;
     return _Tile(
       id: 'today',
-      meta: total == 0 ? null : '$doneToday de $total',
+      meta: total == 0 ? null : tr('$doneToday of $total', '$doneToday de $total'),
       action: _TileLink(tr('View', 'Ver'), () => Nav.instance.go(Dest.today)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -803,7 +803,7 @@ class _FocusTile extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 3),
                 child: Text(
-                  'de ${_mins(goal)}',
+                  tr('of ${_mins(goal)}', 'de ${_mins(goal)}'),
                   style: const TextStyle(color: C.faint, fontSize: Fs.sm),
                 ),
               ),
@@ -1092,7 +1092,7 @@ class _DatesTile extends StatelessWidget {
                         ),
                         Text(() {
                           final n = calDays(today, d);
-                          return n == 0 ? 'hoy' : (n == 1 ? tr('tomorrow', 'mañana') : tr('in $n days', 'en $n días'));
+                          return n == 0 ? tr('today', 'hoy') : (n == 1 ? tr('tomorrow', 'mañana') : tr('in $n days', 'en $n días'));
                         }(), style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: [ui.FontFeature.tabularFigures()])),
                       ],
                     ),
@@ -1112,7 +1112,7 @@ class _NotesTile extends StatelessWidget {
     final notes = v.notes.values.toList()..sort((a, b) => b.updated.compareTo(a.updated));
     String ago(DateTime d) {
       final m = DateTime.now().difference(d).inMinutes;
-      if (m < 2) return 'ahora';
+      if (m < 2) return tr('now', 'ahora');
       if (m < 60) return tr('$m min ago', 'hace $m min');
       if (m < 60 * 24) return tr('${m ~/ 60} h ago', 'hace ${m ~/ 60} h');
       return DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d).replaceAll('.', '');
@@ -1159,7 +1159,7 @@ class _NotesTile extends StatelessWidget {
                                   style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400),
                                 ),
                                 Text(
-                                  [if (n.folder.isNotEmpty) n.folder, '${n.words} palabras'].join(' · '),
+                                  [if (n.folder.isNotEmpty) n.folder, tr('${n.words} words', '${n.words} palabras')].join(' · '),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(color: C.faint, fontSize: Fs.xxs),
