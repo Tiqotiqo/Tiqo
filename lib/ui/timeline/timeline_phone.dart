@@ -34,7 +34,7 @@ const _scales = {'week': 46.0, 'month': 18.0, 'quarter': 7.0};
 
 int _days(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 DateTime _plus(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
-String _d(DateTime d) => DateFormat('d MMM', 'es').format(d).replaceAll('.', '');
+String _d(DateTime d) => DateFormat('d MMM', Lang.code).format(d).replaceAll('.', '');
 
 class _Line {
   _Line.group(this.key, this.label, this.color, this.count, this.done) : task = null;
@@ -596,7 +596,7 @@ class _Head extends CustomPainter {
     final months = <(double, String)>[];
     for (var i = 0; i < days; i++) {
       final d = _plus(first, i);
-      if (i == 0 || d.day == 1) months.add((i * dw, DateFormat(dw >= 12 ? 'MMMM' : (d.month == 1 || i == 0 ? 'MMM yyyy' : 'MMM'), 'es').format(d).replaceAll('.', '')));
+      if (i == 0 || d.day == 1) months.add((i * dw, DateFormat(dw >= 12 ? 'MMMM' : (d.month == 1 || i == 0 ? 'MMM yyyy' : 'MMM'), Lang.code).format(d).replaceAll('.', '')));
     }
     for (var k = 0; k < months.length; k++) {
       final (x, label) = months[k];

@@ -216,7 +216,7 @@ class _TasksViewState extends State<TasksView> {
       final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
       for (final d in days) {
         final n = calDays(d, today);
-        final title = n == 0 ? tr('Today', 'Hoy') : (n == 1 ? tr('Yesterday', 'Ayer') : toBeginningOfSentenceCase(DateFormat(d.year == today.year ? 'EEE d MMM' : 'd MMM y', 'es').format(d).replaceAll('.', '')));
+        final title = n == 0 ? tr('Today', 'Hoy') : (n == 1 ? tr('Yesterday', 'Ayer') : toBeginningOfSentenceCase(DateFormat(d.year == today.year ? 'EEE d MMM' : 'd MMM y', Lang.code).format(d).replaceAll('.', '')));
         groups.add(('c-${d.toIso8601String()}', title, null, byDay[d]!..sort((a, b) => (b.completedAt ?? b.updatedAt).compareTo(a.completedAt ?? a.updatedAt))));
       }
     } else if (flat) {

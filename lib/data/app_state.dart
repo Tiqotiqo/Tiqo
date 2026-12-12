@@ -15,6 +15,7 @@ import '../logic/recurrence.dart';
 import '../app/theme.dart' show accents, defaultAccent;
 import 'models.dart';
 import 'vault.dart';
+import '../app/lang.dart';
 
 part 'state/query.dart';
 part 'state/tasks.dart';
@@ -42,16 +43,16 @@ Future<Box<T>> openBoxSafe<T>(String name) async {
 
 enum SmartList { inbox, today, tomorrow, week, all, notes, completed, wontDo, trash }
 
-const smartNames = {
-  SmartList.inbox: 'Bandeja de entrada',
-  SmartList.today: 'Hoy',
-  SmartList.tomorrow: 'Mañana',
-  SmartList.week: 'Próximos 7 días',
-  SmartList.all: 'Todas',
-  SmartList.notes: 'Notas',
-  SmartList.completed: 'Completadas',
-  SmartList.wontDo: 'No las haré',
-  SmartList.trash: 'Papelera',
+final smartNames = {
+  SmartList.inbox: tr('Inbox', 'Bandeja de entrada'),
+  SmartList.today: tr('Today', 'Hoy'),
+  SmartList.tomorrow: tr('Tomorrow', 'Mañana'),
+  SmartList.week: tr('Next 7 days', 'Próximos 7 días'),
+  SmartList.all: tr('All', 'Todas'),
+  SmartList.notes: tr('Notes', 'Notas'),
+  SmartList.completed: tr('Completed', 'Completadas'),
+  SmartList.wontDo: tr('Won\'t do', 'No las haré'),
+  SmartList.trash: tr('Trash', 'Papelera'),
 };
 
 class Sel {
@@ -206,11 +207,11 @@ class AppState extends ChangeNotifier {
     final personal = TaskList(id: newId(), name: 'Personal', color: 0xFF3D8BFF, emoji: 'house', order: 0);
     final work = TaskList(
       id: newId(),
-      name: 'Trabajo',
+      name: tr('Work', 'Trabajo'),
       color: 0xFFFF5A4E,
       emoji: 'briefcase',
       order: 1,
-      sections: [Section(id: newId(), name: 'Por hacer'), Section(id: newId(), name: 'En curso'), Section(id: newId(), name: 'Revisión')],
+      sections: [Section(id: newId(), name: tr('To do', 'Por hacer')), Section(id: newId(), name: tr('In progress', 'En curso')), Section(id: newId(), name: tr('Review', 'Revisión'))],
     );
     _put(_listsBox, personal.id, personal.toJson());
     _put(_listsBox, work.id, work.toJson());
@@ -218,9 +219,9 @@ class AppState extends ChangeNotifier {
     lists[work.id] = work;
     final desktop = !kIsWeb && (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.linux);
     final samples = [
-      'Bienvenido a Tiqotiqo: escribe "Llamar a Ana mañana a las 17 #trabajo !alta"',
-      if (desktop) 'Pulsa N para crear una tarea y Ctrl+K para buscar o hacer cualquier cosa' else 'Desliza a la derecha para completar, a la izquierda para borrar',
-      if (desktop) 'Ctrl+/ enseña todos los atajos de teclado' else 'Mantén pulsada una tarea para moverla o elegir varias',
+      tr('Welcome to Tiqotiqo: type "Call Ana tomorrow 5pm #work !high"', 'Bienvenido a Tiqotiqo: escribe "Llamar a Ana mañana a las 17 #trabajo !alta"'),
+      if (desktop) tr('Press N to create a task and Ctrl+K to search or do anything', 'Pulsa N para crear una tarea y Ctrl+K para buscar o hacer cualquier cosa') else tr('Swipe right to complete, left to delete', 'Desliza a la derecha para completar, a la izquierda para borrar'),
+      if (desktop) tr('Ctrl+/ shows all keyboard shortcuts', 'Ctrl+/ enseña todos los atajos de teclado') else tr('Long-press a task to move it or select several', 'Mantén pulsada una tarea para moverla o elegir varias'),
     ];
     for (var i = 0; i < samples.length; i++) {
       final t = Task(
@@ -235,7 +236,7 @@ class AppState extends ChangeNotifier {
       tasks[t.id] = t;
       _put(_tasksBox, t.id, t.toJson());
     }
-    final h = Habit(id: newId(), name: 'Beber agua', emoji: 'drop', color: 0xFF3D8BFF, goal: 8, unit: 'vasos', createdAt: now);
+    final h = Habit(id: newId(), name: tr('Drink water', 'Beber agua'), emoji: 'drop', color: 0xFF3D8BFF, goal: 8, unit: 'vasos', createdAt: now);
     habits[h.id] = h;
     _put(_habitsBox, h.id, h.toJson());
     _settings.put('seeded', true);
@@ -458,8 +459,8 @@ class AppState extends ChangeNotifier {
 
   String titleOf(Sel s) {
     if (s.smart != null) return smartNames[s.smart]!;
-    if (s.listId != null) return lists[s.listId]?.name ?? 'Lista';
-    if (s.filter != null) return filters[s.filter]?.name ?? 'Filtro';
+    if (s.listId != null) return lists[s.listId]?.name ?? tr('List', 'Lista');
+    if (s.filter != null) return filters[s.filter]?.name ?? tr('Filter', 'Filtro');
     return '#${s.tag}';
   }
 }

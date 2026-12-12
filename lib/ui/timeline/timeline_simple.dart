@@ -255,7 +255,7 @@ class _BarState extends State<_Bar> {
           _commit(move: n);
         },
         child: Tooltip(
-          message: '${t.title}\n${t.begin == null ? '' : DateFormat('d MMM', 'es').format(t.begin!)} - ${t.due == null ? '' : DateFormat('d MMM', 'es').format(t.due!)}',
+          message: '${t.title}\n${t.begin == null ? '' : DateFormat('d MMM', Lang.code).format(t.begin!)} - ${t.due == null ? '' : DateFormat('d MMM', Lang.code).format(t.due!)}',
           waitDuration: const Duration(milliseconds: 600),
           child: Container(
             decoration: BoxDecoration(
@@ -333,7 +333,7 @@ class _HeadPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final month = DateFormat('MMM y', 'es');
+    final month = DateFormat('MMM y', Lang.code);
     final step = dw < 24 ? 7 : 1;
     for (var i = 0; i < days; i++) {
       final d = _plus(first, i);

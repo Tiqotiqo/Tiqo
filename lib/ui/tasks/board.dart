@@ -724,7 +724,7 @@ class _BoardCardState extends State<BoardCard> {
               ? tr('Tomorrow', 'Mañana')
               : diff == -1
                   ? tr('Yesterday', 'Ayer')
-                  : DateFormat('d MMM', 'es').format(t.due!);
+                  : DateFormat('d MMM', Lang.code).format(t.due!);
       dueColor = diff < 0 ? C.red : (diff == 0 ? C.amber : bMuted);
     }
     return Opacity(

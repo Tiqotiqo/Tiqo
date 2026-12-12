@@ -30,9 +30,9 @@ extension ImportExport on AppState {
 
   int importJson(String raw) {
     final j = jsonDecode(raw) as Map;
-    if (j['app'] != 'tiqo') throw const FormatException('No es una copia de Tiqotiqo');
+    if (j['app'] != 'tiqo') throw FormatException(tr('This isn\'t a Tiqotiqo backup', 'No es una copia de Tiqotiqo'));
     var n = 0;
-    _action('Importar', () {
+    _action(tr('Import', 'Importar'), () {
       void each(String key, Map<String, dynamic> Function(Map) norm) {
         for (final e in (j[key] is List ? j[key] as List : const [])) {
           try {
@@ -134,7 +134,7 @@ extension ImportExport on AppState {
     var n = 0;
     final now = DateTime.now();
     final todoistIndent = <int, String>{};
-    _action('Importar CSV', () {
+    _action(tr('Import CSV', 'Importar CSV'), () {
       for (final r in recs) {
         final type = pick(r, ['type', 'kind']).toLowerCase();
         if (type == 'section' || type == 'note' && r.containsKey('content') && r.containsKey('indent')) continue;
@@ -210,7 +210,7 @@ extension ImportExport on AppState {
           todoistIndent[indent] = t.id;
           if (indent > 1 && todoistIndent[indent - 1] != null) t.parentId = todoistIndent[indent - 1];
         }
-        _log(t, 'Importada');
+        _log(t, tr('Imported', 'Importada'));
         _saveTask(t);
         n++;
       }
@@ -232,12 +232,12 @@ extension ImportExport on AppState {
         .toList()
       ..sort((a, b) => a.completedAt!.compareTo(b.completedAt!));
     final pending = tasks.values.where((t) => t.isOpen && !t.isNote && !t.template && t.due != null && t.due!.isBefore(to)).toList();
-    final b = StringBuffer('# Resumen ${from.day}/${from.month} - ${addDays(to, -1).day}/${addDays(to, -1).month}\n\n');
+    final b = StringBuffer(tr('# Summary ${from.month}/${from.day} - ${addDays(to, -1).month}/${addDays(to, -1).day}\n\n', '# Resumen ${from.day}/${from.month} - ${addDays(to, -1).day}/${addDays(to, -1).month}\n\n'));
     final byList = <String, List<Task>>{};
     for (final t in done) {
-      byList.putIfAbsent(listOf(t)?.name ?? 'Bandeja de entrada', () => []).add(t);
+      byList.putIfAbsent(listOf(t)?.name ?? tr('Inbox', 'Bandeja de entrada'), () => []).add(t);
     }
-    b.writeln('## Hecho (${done.length})');
+    b.writeln(tr('## Done (${done.length})', '## Hecho (${done.length})'));
     for (final e in byList.entries) {
       b.writeln('\n### ${e.key}');
       for (final t in e.value) {
@@ -245,7 +245,7 @@ extension ImportExport on AppState {
       }
     }
     if (pending.isNotEmpty) {
-      b.writeln('\n## Pendiente (${pending.length})');
+      b.writeln(tr('\n## Pending (${pending.length})', '\n## Pendiente (${pending.length})'));
       for (final t in pending) {
         b.writeln('- [ ] ${t.title}');
       }

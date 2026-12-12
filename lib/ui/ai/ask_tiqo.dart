@@ -127,7 +127,7 @@ class _AskTiqoState extends State<_AskTiqo> {
     final p = parseQuick(t, DateTime.now(), listNames: [for (final l in s.activeLists) l.name]);
     if (p.title.trim().isEmpty) return;
     final task = s.addParsed(p);
-    final when = task.due == null ? '' : ' · ${DateFormat(task.hasTime ? "EEE d MMM, HH:mm" : "EEE d MMM", 'es').format(task.due!)}';
+    final when = task.due == null ? '' : ' · ${DateFormat(task.hasTime ? "EEE d MMM, HH:mm" : "EEE d MMM", Lang.code).format(task.due!)}';
     setState(() {
       _reply = '';
       _done = ['Apuntado: ${task.title}$when'];
@@ -152,7 +152,7 @@ class _AskTiqoState extends State<_AskTiqo> {
       return;
     }
     final v = Vault.instance;
-    final title = tr('Voice note · ${DateFormat("d MMM, HH:mm", 'en').format(DateTime.now())}', 'Nota de voz · ${DateFormat("d MMM, HH:mm", 'es').format(DateTime.now())}');
+    final title = tr('Voice note · ${DateFormat("d MMM, HH:mm", 'en').format(DateTime.now())}', 'Nota de voz · ${DateFormat("d MMM, HH:mm", Lang.code).format(DateTime.now())}');
     final n = v.newNote(title: title, folder: tr('Voice notes', 'Notas de voz'), body: voiceBlock(saveVoice(r.clip), r.clip));
     setState(() {
       _noteId = n.id;

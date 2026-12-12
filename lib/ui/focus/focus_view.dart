@@ -659,7 +659,7 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
                       Text(x.taskId != null ? (s.tasks[x.taskId]?.title ?? tr('Task deleted', 'Tarea borrada')) : (x.habitId != null ? (s.habits[x.habitId]?.name ?? tr('Habit', 'Hábito')) : tr('No task', 'Sin tarea')),
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text)),
                       const SizedBox(height: 2),
-                      Text('${DateFormat('EEE d, HH:mm', 'es').format(x.start)}${x.note.isEmpty ? '' : ' · ${x.note}'}',
+                      Text('${DateFormat('EEE d, HH:mm', Lang.code).format(x.start)}${x.note.isEmpty ? '' : ' · ${x.note}'}',
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
                     ]),
                   ),
@@ -795,7 +795,7 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
             const SizedBox(height: Sp.lg),
             Align(
               alignment: Alignment.centerLeft,
-              child: Btn(DateFormat("EEE d MMM, HH:mm", 'es').format(start), icon: Ic.calendar, onTap: () async {
+              child: Btn(DateFormat("EEE d MMM, HH:mm", Lang.code).format(start), icon: Ic.calendar, onTap: () async {
                 final d = await pickDateSq(context: ctx, firstDate: DateTime(2000), lastDate: DateTime.now(), initialDate: start);
                 if (d == null || !ctx.mounted) return;
                 final t = await pickTimeSq(context: ctx, initialTime: TimeOfDay.fromDateTime(start));
@@ -1378,7 +1378,7 @@ class _FocusSettingsPage extends StatelessWidget {
                               Text(x.taskId != null ? (s.tasks[x.taskId]?.title ?? tr('Task deleted', 'Tarea borrada')) : (x.habitId != null ? (s.habits[x.habitId]?.name ?? tr('Habit', 'Hábito')) : tr('Free session', 'Sesión libre')),
                                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
                               const SizedBox(height: 2),
-                              Text('${DateFormat('EEE d, HH:mm', 'es').format(x.start)}${x.note.isEmpty ? '' : ' · ${x.note}'}',
+                              Text('${DateFormat('EEE d, HH:mm', Lang.code).format(x.start)}${x.note.isEmpty ? '' : ' · ${x.note}'}',
                                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
                             ]),
                           ),

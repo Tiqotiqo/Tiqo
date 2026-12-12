@@ -7,16 +7,16 @@ extension Organize on AppState {
       if (l.order >= m) m = l.order + 1;
     }
     final l = TaskList(id: newId(), name: name, color: color, emoji: emoji, folder: folder, order: m, view: view);
-    _action('Crear lista', () => _saveList(l));
+    _action(tr('Create list', 'Crear lista'), () => _saveList(l));
     return l;
   }
 
-  void updateList(TaskList l, void Function(TaskList l) change) => _action('Editar lista', () {
+  void updateList(TaskList l, void Function(TaskList l) change) => _action(tr('Edit list', 'Editar lista'), () {
         change(l);
         _saveList(l);
       });
 
-  void deleteList(TaskList l) => _action('Borrar lista', () {
+  void deleteList(TaskList l) => _action(tr('Delete list', 'Borrar lista'), () {
         final now = DateTime.now();
         for (final t in tasks.values.where((t) => t.listId == l.id && t.deletedAt == null).toList()) {
           t.deletedAt = now;
@@ -26,7 +26,7 @@ extension Organize on AppState {
         _drop('lists', l.id);
       });
 
-  void reorderLists(List<TaskList> ordered) => _action('Ordenar listas', () {
+  void reorderLists(List<TaskList> ordered) => _action(tr('Reorder lists', 'Ordenar listas'), () {
         for (var i = 0; i < ordered.length; i++) {
           ordered[i].order = i.toDouble();
           _saveList(ordered[i]);
@@ -35,7 +35,7 @@ extension Organize on AppState {
 
   List<String> get listFolders => {for (final l in activeLists) l.folder ?? ''}.where((f) => f.isNotEmpty).toList()..sort();
 
-  void renameFolder(String from, String to) => _action('Renombrar carpeta', () {
+  void renameFolder(String from, String to) => _action(tr('Rename folder', 'Renombrar carpeta'), () {
         for (final l in lists.values.where((l) => l.folder == from || (l.folder ?? '').startsWith('$from/')).toList()) {
           l.folder = to.isEmpty ? null : '$to${l.folder!.substring(from.length)}';
           _saveList(l);
@@ -66,7 +66,7 @@ extension Organize on AppState {
         }
       });
 
-  void deleteSection(TaskList l, String id) => _action('Borrar sección', () {
+  void deleteSection(TaskList l, String id) => _action(tr('Delete section', 'Borrar sección'), () {
         l.sections.removeWhere((s) => s.id == id);
         _saveList(l);
         for (final t in tasks.values.where((t) => t.sectionId == id).toList()) {
@@ -86,7 +86,7 @@ extension Organize on AppState {
     tpl.sections = [
       for (final s in l.sections) Section(id: secMap.putIfAbsent(s.id, newId), name: s.name),
     ];
-    _action('Guardar plantilla de lista', () {
+    _action(tr('Save list template', 'Guardar plantilla de lista'), () {
       _saveList(tpl);
       final now = DateTime.now();
       for (final t in tasks.values.where((t) => t.listId == l.id && t.parentId == null && t.deletedAt == null && t.isOpen).toList()) {
@@ -113,7 +113,7 @@ extension Organize on AppState {
       if (x.order >= m) m = x.order + 1;
     }
     l.order = m;
-    _action('Lista desde plantilla', () {
+    _action(tr('List from template', 'Lista desde plantilla'), () {
       _saveList(l);
       final now = DateTime.now();
       for (final t in tasks.values.where((t) => t.listId == tpl.id && t.parentId == null && t.deletedAt == null).toList()) {
@@ -127,7 +127,7 @@ extension Organize on AppState {
     return l;
   }
 
-  void deleteListTemplate(TaskList tpl) => _action('Borrar plantilla', () {
+  void deleteListTemplate(TaskList tpl) => _action(tr('Delete template', 'Borrar plantilla'), () {
         for (final t in tasks.values.where((t) => t.listId == tpl.id).toList()) {
           _removeTask(t.id);
         }
@@ -138,28 +138,28 @@ extension Organize on AppState {
   void renameTag(String from, String to) {
     final clean = to.trim().replaceAll('#', '').replaceAll(' ', '-');
     if (clean.isEmpty || clean == from) return;
-    batch('Renombrar etiqueta', tasks.values.where((t) => t.tags.any((x) => x == from || x.startsWith('$from/'))), (t) {
+    batch(tr('Rename tag', 'Renombrar etiqueta'), tasks.values.where((t) => t.tags.any((x) => x == from || x.startsWith('$from/'))), (t) {
       t.tags = {for (final x in t.tags) x == from ? clean : (x.startsWith('$from/') ? '$clean${x.substring(from.length)}' : x)}.toList();
     });
     final c = setting<int?>('tagColor:${from.split('/').first.toLowerCase()}', null);
     if (c != null && !from.contains('/')) setSetting('tagColor:${clean.toLowerCase()}', c);
   }
 
-  void deleteTag(String tag) => batch('Borrar etiqueta', tasks.values.where((t) => t.tags.any((x) => x == tag || x.startsWith('$tag/'))), (t) {
+  void deleteTag(String tag) => batch(tr('Delete tag', 'Borrar etiqueta'), tasks.values.where((t) => t.tags.any((x) => x == tag || x.startsWith('$tag/'))), (t) {
         t.tags = t.tags.where((x) => x != tag && !x.startsWith('$tag/')).toList();
       });
 
   void mergeTags(String from, String into) => renameTag(from, into);
 
   SavedFilter saveFilter(SavedFilter f) {
-    _action('Guardar filtro', () {
+    _action(tr('Save filter', 'Guardar filtro'), () {
       filters[f.id] = f;
       _store('filters', f.id, f.toJson());
     });
     return f;
   }
 
-  void deleteFilter(SavedFilter f) => _action('Borrar filtro', () {
+  void deleteFilter(SavedFilter f) => _action(tr('Delete filter', 'Borrar filtro'), () {
         filters.remove(f.id);
         _drop('filters', f.id);
       });

@@ -205,12 +205,12 @@ extension Queries on AppState {
       switch (by) {
         case GroupBy.list:
           final l = listOf(t);
-          add('l:${l?.id ?? ''}', l?.name ?? 'Bandeja de entrada', t);
+          add('l:${l?.id ?? ''}', l?.name ?? tr('Inbox', 'Bandeja de entrada'), t);
         case GroupBy.priority:
-          add('p:${3 - t.priority.index}', const ['Sin prioridad', 'Baja', 'Media', 'Alta'][t.priority.index], t);
+          add('p:${3 - t.priority.index}', [tr('No priority', 'Sin prioridad'), tr('Low', 'Baja'), tr('Medium', 'Media'), tr('High', 'Alta')][t.priority.index], t);
         case GroupBy.tag:
           if (t.tags.isEmpty) {
-            add('t:~', 'Sin etiqueta', t);
+            add('t:~', tr('No tag', 'Sin etiqueta'), t);
           } else {
             add('t:${t.tags.first}', '#${t.tags.first}', t);
           }
@@ -220,19 +220,19 @@ extension Queries on AppState {
         case GroupBy.auto:
           final d = t.due == null ? null : dateOnly(t.due!);
           if (d == null) {
-            add('d:9', 'Sin fecha', t);
+            add('d:9', tr('No date', 'Sin fecha'), t);
           } else if (d.isBefore(today)) {
-            add('d:0', 'Vencidas', t);
+            add('d:0', tr('Overdue', 'Vencidas'), t);
           } else if (d == today) {
-            add('d:1', 'Hoy', t);
+            add('d:1', tr('Today', 'Hoy'), t);
           } else if (t.start != null && !dateOnly(t.start!).isAfter(today)) {
-            add('d:15', 'En curso', t);
+            add('d:15', tr('In progress', 'En curso'), t);
           } else if (d == addDays(today, 1)) {
-            add('d:2', 'Mañana', t);
+            add('d:2', tr('Tomorrow', 'Mañana'), t);
           } else if (!d.isAfter(addDays(today, 7))) {
-            add('d:3', 'Próximos 7 días', t);
+            add('d:3', tr('Next 7 days', 'Próximos 7 días'), t);
           } else {
-            add('d:4', 'Más adelante', t);
+            add('d:4', tr('Later', 'Más adelante'), t);
           }
       }
     }

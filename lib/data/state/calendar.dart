@@ -2,7 +2,7 @@ part of '../app_state.dart';
 
 extension CalendarOps on AppState {
   CalSource saveSource(CalSource c) {
-    _action('Guardar calendario', () {
+    _action(tr('Save calendar', 'Guardar calendario'), () {
       sources[c.id] = c;
       _store('calsources', c.id, c.toJson());
       for (final e in events.values.where((e) => e.calendar == c.id).toList()) {
@@ -13,7 +13,7 @@ extension CalendarOps on AppState {
     return c;
   }
 
-  void deleteSource(CalSource c) => _action('Quitar calendario', () {
+  void deleteSource(CalSource c) => _action(tr('Remove calendar', 'Quitar calendario'), () {
         sources.remove(c.id);
         _drop('calsources', c.id);
         for (final e in events.values.where((e) => e.calendar == c.id).toList()) {
@@ -38,14 +38,14 @@ extension CalendarOps on AppState {
   }
 
   CalEvent saveEvent(CalEvent e) {
-    _action('Guardar evento', () {
+    _action(tr('Save event', 'Guardar evento'), () {
       events[e.id] = e;
       _store('calevents', e.id, e.toJson());
     });
     return e;
   }
 
-  void deleteEvent(CalEvent e) => _action('Borrar evento', () {
+  void deleteEvent(CalEvent e) => _action(tr('Delete event', 'Borrar evento'), () {
         events.remove(e.id);
         _drop('calevents', e.id);
       });
@@ -119,7 +119,7 @@ extension CalendarOps on AppState {
     if (pending.isEmpty) return 0;
     final slots = freeSlots(d, from: from, to: to).map((s) => [s.$1, s.$2]).toList();
     var placed = 0;
-    _action('Planificar el día', () {
+    _action(tr('Plan the day', 'Planificar el día'), () {
       for (final t in pending) {
         final need = Duration(minutes: t.duration ?? (t.estimate > 0 ? t.estimate * 25 : 30));
         for (final s in slots) {
@@ -127,7 +127,7 @@ extension CalendarOps on AppState {
             t.due = s[0];
             t.hasTime = true;
             t.duration = need.inMinutes;
-            _log(t, 'Planificada');
+            _log(t, tr('Planned', 'Planificada'));
             _saveTask(t);
             s[0] = s[0].add(need);
             placed++;

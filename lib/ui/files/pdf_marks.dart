@@ -205,7 +205,7 @@ Future<void> showFileInfo(BuildContext context, {required String name, required 
   final info = isPdf ? _info(bytes) : <String, String>{};
   final st = path == null ? null : await statFile(path);
   if (!context.mounted) return;
-  final f = DateFormat("d MMM y, HH:mm", 'es');
+  final f = DateFormat("d MMM y, HH:mm", Lang.code);
   String? d(DateTime? x) => x == null ? null : f.format(x);
   final rows = <(String, String?)>[
     (tr('Name', 'Nombre'), name),

@@ -315,7 +315,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
     }
   }
 
-  static String _d(DateTime d) => DateFormat('d MMM', 'es').format(d).replaceAll('.', '');
+  static String _d(DateTime d) => DateFormat('d MMM', Lang.code).format(d).replaceAll('.', '');
 
   @override
   Widget build(BuildContext context) {
@@ -1181,7 +1181,7 @@ class _HeadPainter extends CustomPainter {
         label = 'T${q + 1} ${d.year}';
       } else {
         next = DateTime(d.year, d.month + 1, 1);
-        label = _cap(DateFormat(d.month == 1 || spans.isEmpty ? 'MMMM y' : 'MMMM', 'es').format(d));
+        label = _cap(DateFormat(d.month == 1 || spans.isEmpty ? 'MMMM y' : 'MMMM', Lang.code).format(d));
       }
       final j = math.max(i + 1, math.min(days, _days(first, next)));
       spans.add((i * dw, j * dw, label));
@@ -1200,7 +1200,7 @@ class _HeadPainter extends CustomPainter {
     if (month) {
       for (var k = 0; k < days; k++) {
         final d = _plus(first, k);
-        if (d.day == 1) _text(canvas, _cap(DateFormat('MMM', 'es').format(d).replaceAll('.', '')), Offset(k * dw + 6, 30));
+        if (d.day == 1) _text(canvas, _cap(DateFormat('MMM', Lang.code).format(d).replaceAll('.', '')), Offset(k * dw + 6, 30));
       }
     }
     if (!month) {

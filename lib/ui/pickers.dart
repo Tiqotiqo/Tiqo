@@ -62,7 +62,7 @@ class _DateBodyState extends State<_DateBody> {
       (tr('Monday', 'Lunes'), addDays(today, (8 - today.weekday) % 7 == 0 ? 7 : (8 - today.weekday) % 7)),
       (tr('In a week', 'En una semana'), addDays(today, 7)),
     ].where((e) => _ok(e.$2)).toList();
-    final title = DateFormat('MMMM y', 'es').format(_month);
+    final title = DateFormat('MMMM y', Lang.code).format(_month);
     return Padding(
       padding: const EdgeInsets.fromLTRB(Sp.lg + 2, Sp.lg, Sp.lg + 2, Sp.lg + 2),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

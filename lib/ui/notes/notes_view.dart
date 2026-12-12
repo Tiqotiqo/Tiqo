@@ -459,7 +459,7 @@ class _MNotesState extends State<_MNotes> {
       if (day == today.subtract(const Duration(days: 1))) return tr('Yesterday', 'Ayer');
       if (today.difference(day).inDays < 7) return tr('This week', 'Esta semana');
       if (d.year == now.year && d.month == now.month) return tr('This month', 'Este mes');
-      return d.year == now.year ? toBeginningOfSentenceCase(DateFormat('MMMM', 'es').format(d)) : '${d.year}';
+      return d.year == now.year ? toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(d)) : '${d.year}';
     }
 
     final groups = <String, List<Note>>{};
@@ -607,7 +607,7 @@ class _MNoteRow extends StatelessWidget {
     final now = DateTime.now();
     final u = note.updated;
     final sameDay = u.year == now.year && u.month == now.month && u.day == now.day;
-    final when = sameDay ? DateFormat('HH:mm').format(u) : DateFormat('d MMM', 'es').format(u);
+    final when = sameDay ? DateFormat('HH:mm').format(u) : DateFormat('d MMM', Lang.code).format(u);
     final snip = _snippet(note);
     final meta = [if (note.folder.isNotEmpty && NoteNav.instance.folder == null) note.folder, snip.isEmpty ? tr('Empty', 'Vacía') : snip].join(' · ');
     return GestureDetector(
@@ -730,7 +730,7 @@ class _NoteCard extends StatelessWidget {
                       const SizedBox(width: 10),
                     ],
                     Text(
-                      DateFormat('d MMM', 'es').format(note.updated),
+                      DateFormat('d MMM', Lang.code).format(note.updated),
                       style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]),
                     ),
                     const Spacer(),
@@ -911,7 +911,7 @@ class _TopBar extends StatelessWidget {
             if (note!.remindAt != null)
               Builder(
                 builder: (bc) => IconBtn(IcF.bell,
-                    tip: 'Aviso: ${DateFormat("EEE d MMM, HH:mm", 'es').format(note!.remindAt!)}', color: C.amber, onTap: () => _noteReminder(bc, note!)),
+                    tip: 'Aviso: ${DateFormat("EEE d MMM, HH:mm", Lang.code).format(note!.remindAt!)}', color: C.amber, onTap: () => _noteReminder(bc, note!)),
               ),
             Builder(builder: (bc) => IconBtn(Ic.ellipsis, tip: tr('Pin, reminder, task, cover, export…', 'Fijar, aviso, tarea, portada, exportar…'), onTap: () => _more(bc, note!))),
           ],
@@ -993,7 +993,7 @@ Future<void> _noteReminder(BuildContext context, Note n) async {
       return;
   }
   Vault.instance.setNoteReminder(n, at);
-  if (context.mounted) toast(context, tr('I\'ll remind you ${DateFormat("EEEE d 'at' HH:mm", 'en').format(at!)}', 'Te aviso ${DateFormat("EEEE d 'a las' HH:mm", 'es').format(at)}'));
+  if (context.mounted) toast(context, tr('I\'ll remind you ${DateFormat("EEEE d 'at' HH:mm", 'en').format(at!)}', 'Te aviso ${DateFormat(Lang.es ? "EEEE d 'a las' HH:mm" : "EEEE d 'at' HH:mm", Lang.code).format(at)}'));
 }
 
 class _NoteBody extends StatefulWidget {
@@ -1227,7 +1227,7 @@ class _NoteBodyState extends State<_NoteBody> {
           runSpacing: 4,
           children: [
             _Meta(Ic.folder, n.folder.isEmpty ? tr('No folder', 'Sin carpeta') : n.folder, onTap: () => _pickFolder(context)),
-            _Meta(Ic.clock, DateFormat("d MMM, HH:mm", 'es').format(n.updated)),
+            _Meta(Ic.clock, DateFormat("d MMM, HH:mm", Lang.code).format(n.updated)),
             _Meta(Ic.alignLeft, '${n.words} palabras'),
           ],
         ),
@@ -2325,7 +2325,7 @@ Future<void> noteToTask(BuildContext context, Note n) async {
   final p = parseQuick(text.trim(), DateTime.now(), listNames: [for (final l in s.activeLists) l.name]);
   final t = s.addParsed(p, context: const Sel.smart(SmartList.inbox));
   s.update(t, (x) => x.notes = [if (x.notes.isNotEmpty) x.notes, tr('Note: [[$title]]', 'Nota: [[$title]]')].join('\n\n'), label: tr('Link note', 'Enlazar nota'));
-  if (context.mounted) toast(context, p.due == null ? tr('Task created in the inbox', 'Tarea creada en la bandeja') : tr('Task created for ${DateFormat("EEEE d", 'en').format(p.due!)}', 'Tarea creada para ${DateFormat("EEEE d", 'es').format(p.due!)}'));
+  if (context.mounted) toast(context, p.due == null ? tr('Task created in the inbox', 'Tarea creada en la bandeja') : tr('Task created for ${DateFormat("EEEE d", 'en').format(p.due!)}', 'Tarea creada para ${DateFormat("EEEE d", Lang.code).format(p.due!)}'));
 }
 
 void deleteNoteUndo(BuildContext context, Note n) {

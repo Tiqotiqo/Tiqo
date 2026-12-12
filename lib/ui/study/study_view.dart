@@ -983,7 +983,7 @@ class _SubjectCardState extends State<_SubjectCard> {
                       Ic.exam,
                       ex == null
                           ? tr('No exams in sight', 'Sin exámenes a la vista')
-                          : '${ex.title.toLowerCase().contains(ex.kind.toLowerCase()) ? ex.title : '${Exam.label(ex.kind)} · ${ex.title}'} · ${DateFormat('d MMM', 'es').format(ex.date)}',
+                          : '${ex.title.toLowerCase().contains(ex.kind.toLowerCase()) ? ex.title : '${Exam.label(ex.kind)} · ${ex.title}'} · ${DateFormat('d MMM', Lang.code).format(ex.date)}',
                       trailing: days == null ? null : _inDays(days),
                       color: days != null && days <= 7 ? _warn : null,
                     ),
@@ -1141,11 +1141,11 @@ class _ExamRow extends StatelessWidget {
             child: Column(
               children: [
                 Text(
-                  DateFormat('d', 'es').format(e.date),
+                  DateFormat('d', Lang.code).format(e.date),
                   style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: kText, height: 1.1, fontFeatures: [FontFeature.tabularFigures()]),
                 ),
                 Text(
-                  DateFormat('MMM', 'es').format(e.date),
+                  DateFormat('MMM', Lang.code).format(e.date),
                   style: const TextStyle(fontWeight: FontWeight.w400, fontSize: Fs.xs, color: kFaint),
                 ),
               ],
@@ -1224,7 +1224,7 @@ class _ReviewRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: kText, fontWeight: FontWeight.w400, fontSize: Fs.sm),
               ),
-              Text(tr('${s.name} · ${topicStates[t.status].toLowerCase()} on ${DateFormat('d MMM', 'en').format(t.last!)}', '${s.name} · ${topicStates[t.status].toLowerCase()} el ${DateFormat('d MMM', 'es').format(t.last!)}'), style: const TextStyle(color: kMuted, fontSize: Fs.xs)),
+              Text(tr('${s.name} · ${topicStates[t.status].toLowerCase()} on ${DateFormat('d MMM', 'en').format(t.last!)}', '${s.name} · ${topicStates[t.status].toLowerCase()} el ${DateFormat('d MMM', Lang.code).format(t.last!)}'), style: const TextStyle(color: kMuted, fontSize: Fs.xs)),
             ],
           ),
         ),
@@ -1812,7 +1812,7 @@ class _SubjectPageState extends State<_SubjectPage> {
     if (s.teacher.isNotEmpty) b.write(tr(' Teacher: ${s.teacher}.', ' Profesor: ${s.teacher}.'));
     if (s.about.isNotEmpty) b.write(tr(' Description: ${s.about}.', ' Descripción: ${s.about}.'));
     if (s.topics.isNotEmpty) b.write(tr(' Topics (status): ${s.topics.map((t) => '${t.name} (${topicStates[t.status].toLowerCase()})').join('; ')}.', ' Temas (estado): ${s.topics.map((t) => '${t.name} (${topicStates[t.status].toLowerCase()})').join('; ')}.'));
-    if (ex != null) b.write(tr(' Next exam: ${ex.title} (${Exam.label(ex.kind)}) on ${DateFormat('d MMM y', 'en').format(ex.date)}.', ' Próximo examen: ${ex.title} (${Exam.label(ex.kind)}) el ${DateFormat('d MMM y', 'es').format(ex.date)}.'));
+    if (ex != null) b.write(tr(' Next exam: ${ex.title} (${Exam.label(ex.kind)}) on ${DateFormat('d MMM y', 'en').format(ex.date)}.', ' Próximo examen: ${ex.title} (${Exam.label(ex.kind)}) el ${DateFormat('d MMM y', Lang.code).format(ex.date)}.'));
     if (s.goal != null) b.write(tr(' I want to get a ${s.goal}.', ' Quiero sacar un ${s.goal}.'));
     return b.toString();
   }
@@ -2160,7 +2160,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                 const SizedBox(height: 10),
                 Text(ex.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: kText)),
                 const SizedBox(height: 2),
-                Text('${Exam.label(ex.kind)} · ${DateFormat("EEEE d 'de' MMMM", 'es').format(ex.date)}', style: const TextStyle(fontSize: Fs.sm, color: kMuted)),
+                Text('${Exam.label(ex.kind)} · ${DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE d MMMM", Lang.code).format(ex.date)}', style: const TextStyle(fontSize: Fs.sm, color: kMuted)),
                 const SizedBox(height: 14),
                 Row(children: [
                   Expanded(child: Ticks(value: ready, n: 14, height: 8, color: c)),
@@ -2361,7 +2361,7 @@ class _SubjectPageState extends State<_SubjectPage> {
               style: const TextStyle(color: kText, fontWeight: FontWeight.w400),
             ),
             Text(
-              DateFormat("EEEE d 'de' MMMM", 'es').format(ex.date),
+              DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE d MMMM", Lang.code).format(ex.date),
               style: const TextStyle(color: kMuted, fontSize: Fs.sm),
             ),
             const SizedBox(height: 12),
@@ -2986,7 +2986,7 @@ class _SubjectPageState extends State<_SubjectPage> {
               Row(
                 children: [
                   Btn(
-                    DateFormat("EEE d 'de' MMM y", 'es').format(date),
+                    DateFormat(Lang.es ? "EEE d 'de' MMM y" : "EEE d MMM y", Lang.code).format(date),
                     icon: Ic.calendar,
                     onTap: () async {
                       final d = await pickDateSq(context: ctx, firstDate: addDays(DateTime.now(), -365), lastDate: addDays(DateTime.now(), 730), initialDate: date);
@@ -3080,11 +3080,11 @@ class _SubjectPageState extends State<_SubjectPage> {
                         child: Column(
                           children: [
                             Text(
-                              DateFormat('d', 'es').format(e.date),
+                              DateFormat('d', Lang.code).format(e.date),
                               style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: kText, height: 1.1),
                             ),
                             Text(
-                              DateFormat('MMM', 'es').format(e.date),
+                              DateFormat('MMM', Lang.code).format(e.date),
                               style: const TextStyle(fontWeight: FontWeight.w400, fontSize: Fs.xs, color: kFaint),
                             ),
                           ],
@@ -3106,7 +3106,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${DateFormat("EEEE d 'de' MMMM", 'es').format(e.date)} · ${_inDays(_daysTo(e.date))}',
+                              '${DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE d MMMM", Lang.code).format(e.date)} · ${_inDays(_daysTo(e.date))}',
                               style: const TextStyle(color: kMuted, fontSize: Fs.sm),
                             ),
                           ],
@@ -3435,7 +3435,7 @@ class _SubjectPageState extends State<_SubjectPage> {
         label: tr('Best day', 'Mejor día'),
         value: mins.isEmpty ? 0 : mins[bestI],
         suffix: ' min',
-        detail: mins.isEmpty || mins[bestI] == 0 ? tr('nothing yet', 'aún nada') : DateFormat('EEEE d', 'es').format(days[bestI]),
+        detail: mins.isEmpty || mins[bestI] == 0 ? tr('nothing yet', 'aún nada') : DateFormat('EEEE d', Lang.code).format(days[bestI]),
         color: c,
         icon: Ic.calendar,
       ),
@@ -3834,7 +3834,7 @@ class _TopicRow extends StatelessWidget {
             SizedBox(
               width: 52,
               child: Text(
-                t.last == null ? '' : DateFormat('d MMM', 'es').format(t.last!),
+                t.last == null ? '' : DateFormat('d MMM', Lang.code).format(t.last!),
                 textAlign: TextAlign.end,
                 style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: kFaint),
               ),

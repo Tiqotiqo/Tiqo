@@ -49,7 +49,7 @@ extension TaskOps on AppState {
     }
     final t = Task(
       id: newId(),
-      title: p.title.isEmpty ? 'Sin título' : p.title,
+      title: p.title.isEmpty ? tr('Untitled', 'Sin título') : p.title,
       due: due,
       hasTime: p.hasTime,
       priority: prio ?? Priority.none,
@@ -65,23 +65,23 @@ extension TaskOps on AppState {
       order: _nextOrder(),
       reminders: p.reminders.isNotEmpty ? [...p.reminders] : (p.hasTime ? [...defaultReminders] : []),
     );
-    _log(t, 'Creada');
-    _action('Crear tarea', () => _saveTask(t));
+    _log(t, tr('Created', 'Creada'));
+    _action(tr('Create task', 'Crear tarea'), () => _saveTask(t));
     return t;
   }
 
   List<int> get defaultReminders => [for (final v in setting<List>('defaultReminders', const [0])) (v as num).toInt()];
 
   Task addTask(Task t) {
-    if (t.history.isEmpty) _log(t, 'Creada');
-    _action('Crear tarea', () => _saveTask(t));
+    if (t.history.isEmpty) _log(t, tr('Created', 'Creada'));
+    _action(tr('Create task', 'Crear tarea'), () => _saveTask(t));
     return t;
   }
 
-  void update(Task t, void Function(Task t) change, {String label = 'Editar tarea'}) {
-    _action(label, () {
+  void update(Task t, void Function(Task t) change, {String? label}) {
+    _action((label ?? tr('Edit task', 'Editar tarea')), () {
       change(t);
-      _log(t, label == 'Editar tarea' ? 'Editada' : label);
+      _log(t, label == null || label == tr('Edit task', 'Editar tarea') ? tr('Edited', 'Editada') : label);
       _saveTask(t);
     });
   }
@@ -91,12 +91,12 @@ extension TaskOps on AppState {
       complete(t);
       return true;
     }
-    _action('Reabrir tarea', () {
+    _action(tr('Reopen task', 'Reabrir tarea'), () {
       final day = t.completedAt ?? DateTime.now();
       final wasDone = t.status == TaskStatus.done;
       t.status = TaskStatus.open;
       t.completedAt = null;
-      _log(t, 'Reabierta');
+      _log(t, tr('Reopened', 'Reabierta'));
       _saveTask(t);
       if (wasDone) _habitStep(t, -1, day);
     });
@@ -114,7 +114,7 @@ extension TaskOps on AppState {
 
   void complete(Task t) {
     if (!t.isOpen) return;
-    _action('Completar tarea', () {
+    _action(tr('Complete task', 'Completar tarea'), () {
       final now = DateTime.now();
       final r = t.recurrence;
       if (r != null && t.due != null && r.monthDay == null && r.setPos == null && (r.freq == RepeatFreq.monthly || r.freq == RepeatFreq.yearly)) {
@@ -125,7 +125,7 @@ extension TaskOps on AppState {
         final copy = Task.fromJson({...t.toJson(), 'id': newId(), 'recurrence': null, 'reminders': <int>[], 'attachments': <Map>[]});
         copy.status = TaskStatus.done;
         copy.completedAt = now;
-        _log(copy, 'Completada');
+        _log(copy, tr('Completed', 'Completada'));
         _saveTask(copy);
         _moveTo(t, next);
         t.repeatDone += 1;
@@ -140,11 +140,11 @@ extension TaskOps on AppState {
             _saveTask(sub);
           }
         }
-        _log(t, 'Repetición completada');
+        _log(t, tr('Repeat completed', 'Repetición completada'));
       } else {
         t.status = TaskStatus.done;
         t.completedAt = now;
-        _log(t, 'Completada');
+        _log(t, tr('Completed', 'Completada'));
         for (final s in subtasksOf(t.id)) {
           if (s.isOpen) {
             s.status = TaskStatus.done;
@@ -165,7 +165,7 @@ extension TaskOps on AppState {
       complete(t);
       return;
     }
-    _action(stage == 1 ? 'Empezar' : 'Por hacer', () {
+    _action(stage == 1 ? tr('Start', 'Empezar') : tr('To do', 'Por hacer'), () {
       if (t.status != TaskStatus.open) {
         final day = t.completedAt ?? DateTime.now();
         final wasDone = t.status == TaskStatus.done;
@@ -174,7 +174,7 @@ extension TaskOps on AppState {
         if (wasDone) _habitStep(t, -1, day);
       }
       t.started = stage == 1;
-      _log(t, stage == 1 ? 'En curso' : 'Por hacer');
+      _log(t, stage == 1 ? tr('In progress', 'En curso') : tr('To do', 'Por hacer'));
       _saveTask(t);
     });
   }
@@ -189,7 +189,7 @@ extension TaskOps on AppState {
     final next = advance(t, DateTime.now(), done: t.repeatDone);
     update(t, (t) {
       if (next != null) _moveTo(t, next);
-    }, label: 'Saltar repetición');
+    }, label: tr('Skip repeat', 'Saltar repetición'));
   }
 
   void wontDo(Task t) {
@@ -200,15 +200,15 @@ extension TaskOps on AppState {
     update(t, (t) {
       t.status = TaskStatus.wontDo;
       t.completedAt = DateTime.now();
-    }, label: 'No la haré');
+    }, label: tr('Won\'t do', 'No la haré'));
   }
 
   void trash(Iterable<Task> list) {
-    _action('Mover a la papelera', () {
+    _action(tr('Move to trash', 'Mover a la papelera'), () {
       final now = DateTime.now();
       for (final t in list.toList()) {
         t.deletedAt = now;
-        _log(t, 'A la papelera');
+        _log(t, tr('Moved to trash', 'A la papelera'));
         _saveTask(t);
         for (final s in subtasksOf(t.id)) {
           s.deletedAt = now;
@@ -218,10 +218,10 @@ extension TaskOps on AppState {
     });
   }
 
-  void restore(Task t) => _action('Restaurar', () {
+  void restore(Task t) => _action(tr('Restore', 'Restaurar'), () {
         t.deletedAt = null;
         if (t.listId != null && !lists.containsKey(t.listId)) t.listId = null;
-        _log(t, 'Restaurada');
+        _log(t, tr('Restored', 'Restaurada'));
         _saveTask(t);
         for (final s in tasks.values.where((x) => x.parentId == t.id).toList()) {
           s.deletedAt = null;
@@ -229,14 +229,14 @@ extension TaskOps on AppState {
         }
       });
 
-  void purge(Task t) => _action('Borrar para siempre', () {
+  void purge(Task t) => _action(tr('Delete forever', 'Borrar para siempre'), () {
         for (final s in tasks.values.where((x) => x.parentId == t.id).toList()) {
           _removeTask(s.id);
         }
         _removeTask(t.id);
       });
 
-  void emptyTrash() => _action('Vaciar papelera', () {
+  void emptyTrash() => _action(tr('Empty trash', 'Vaciar papelera'), () {
         for (final t in tasks.values.where((t) => t.deletedAt != null).toList()) {
           _removeTask(t.id);
         }
@@ -247,7 +247,7 @@ extension TaskOps on AppState {
     final c = _clone(t, now);
     c.title = '${t.title}$suffix';
     c.order = t.order + 0.01;
-    _action('Duplicar', () {
+    _action(tr('Duplicate', 'Duplicar'), () {
       _saveTask(c);
       _cloneSubtasks(t.id, c.id, now);
     });
@@ -272,7 +272,7 @@ extension TaskOps on AppState {
     for (final i in c.checklist) {
       i.done = false;
     }
-    _log(c, 'Creada');
+    _log(c, tr('Created', 'Creada'));
     return c;
   }
 
@@ -294,7 +294,7 @@ extension TaskOps on AppState {
     });
   }
 
-  void checklistToSubtasks(Task t) => _action('Convertir en subtareas', () {
+  void checklistToSubtasks(Task t) => _action(tr('Convert to subtasks', 'Convertir en subtareas'), () {
         final now = DateTime.now();
         var o = 0.0;
         for (final c in t.checklist) {
@@ -314,7 +314,7 @@ extension TaskOps on AppState {
         _saveTask(t);
       });
 
-  void subtasksToChecklist(Task t) => _action('Convertir en checklist', () {
+  void subtasksToChecklist(Task t) => _action(tr('Convert to checklist', 'Convertir en checklist'), () {
         for (final s in subtasksOf(t.id)) {
           t.checklist.add(ChecklistItem(id: newId(), title: s.title, done: s.isDone));
           _removeTask(s.id);
@@ -322,7 +322,7 @@ extension TaskOps on AppState {
         _saveTask(t);
       });
 
-  void reorderTask(Task t, double order) => update(t, (t) => t.order = order, label: 'Mover tarea');
+  void reorderTask(Task t, double order) => update(t, (t) => t.order = order, label: tr('Move task', 'Mover tarea'));
 
   void moveBefore(Task t, Task? before, List<Task> siblings) {
     final rest = siblings.where((x) => x.id != t.id).toList();
@@ -350,25 +350,25 @@ extension TaskOps on AppState {
     update(child, (t) {
       t.parentId = parent?.id;
       if (parent != null) t.listId = parent.listId;
-    }, label: parent == null ? 'Sacar de la tarea' : 'Convertir en subtarea');
+    }, label: parent == null ? tr('Remove from task', 'Sacar de la tarea') : tr('Convert to subtask', 'Convertir en subtarea'));
   }
 
   void addComment(Task t, String text) {
     if (text.trim().isEmpty) return;
-    update(t, (t) => t.comments.add(TaskComment(id: newId(), text: text.trim(), at: DateTime.now())), label: 'Comentario');
+    update(t, (t) => t.comments.add(TaskComment(id: newId(), text: text.trim(), at: DateTime.now())), label: tr('Comment', 'Comentario'));
   }
 
-  void deleteComment(Task t, String id) => update(t, (t) => t.comments.removeWhere((c) => c.id == id), label: 'Borrar comentario');
+  void deleteComment(Task t, String id) => update(t, (t) => t.comments.removeWhere((c) => c.id == id), label: tr('Delete comment', 'Borrar comentario'));
 
   void attach(Task t, String name, Uint8List bytes) {
     final a = Attachment(id: newId(), name: name, size: bytes.length, added: DateTime.now());
     _filesBox.put(a.id, bytes);
-    update(t, (t) => t.attachments.add(a), label: 'Adjuntar');
+    update(t, (t) => t.attachments.add(a), label: tr('Attach', 'Adjuntar'));
   }
 
   Uint8List? fileBytes(String id) => _filesBox.get(id);
 
-  void detach(Task t, Attachment a) => update(t, (t) => t.attachments.removeWhere((x) => x.id == a.id), label: 'Quitar adjunto');
+  void detach(Task t, Attachment a) => update(t, (t) => t.attachments.removeWhere((x) => x.id == a.id), label: tr('Remove attachment', 'Quitar adjunto'));
 
   int cleanOrphanFiles() {
     final used = {for (final t in tasks.values) for (final a in t.attachments) a.id};
@@ -384,7 +384,7 @@ extension TaskOps on AppState {
       ..due = null
       ..start = null
       ..parentId = null;
-    _action('Guardar plantilla', () {
+    _action(tr('Save template', 'Guardar plantilla'), () {
       _saveTask(c);
       _cloneSubtasks(t.id, c.id, now);
     });
@@ -398,7 +398,7 @@ extension TaskOps on AppState {
       ..hasTime = false;
     if (listId != null) c.listId = listId;
     c.order = _nextOrder();
-    _action('Usar plantilla', () {
+    _action(tr('Use template', 'Usar plantilla'), () {
       _saveTask(c);
       _cloneSubtasks(tpl.id, c.id, now);
     });
@@ -414,5 +414,5 @@ extension TaskOps on AppState {
           t.recurrence = null;
           t.reminders = [];
         }
-      }, label: t.isNote ? 'Convertir en tarea' : 'Convertir en nota');
+      }, label: t.isNote ? tr('Convert to task', 'Convertir en tarea') : tr('Convert to note', 'Convertir en nota'));
 }

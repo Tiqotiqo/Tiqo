@@ -49,9 +49,9 @@ class MUpcoming extends StatelessWidget {
       final String key;
       if (d.isBefore(monthStart)) {
         final mon = addDays(d, -(d.weekday - 1));
-        key = tr('Week of ${DateFormat('d MMM', 'en').format(mon)}', 'Semana del ${DateFormat('d MMM', 'es').format(mon)}');
+        key = tr('Week of ${DateFormat('d MMM', 'en').format(mon)}', 'Semana del ${DateFormat('d MMM', Lang.code).format(mon)}');
       } else {
-        key = toBeginningOfSentenceCase(DateFormat('MMMM', 'es').format(d));
+        key = toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(d));
       }
       if (!later.containsKey(key)) laterKeys.add(key);
       later.putIfAbsent(key, () => []).addAll(by[d]!);
@@ -130,8 +130,8 @@ class _Day extends StatelessWidget {
     final accent = Tq.of(context).accent;
     final tomorrow = day == addDays(today, 1);
     final free = tasks.isEmpty;
-    final name = tomorrow ? tr('Tomorrow', 'Mañana') : toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(day));
-    final date = tomorrow ? DateFormat('EEE d MMM', 'es').format(day).replaceAll('.', '') : DateFormat('d MMM', 'es').format(day).replaceAll('.', '');
+    final name = tomorrow ? tr('Tomorrow', 'Mañana') : toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(day));
+    final date = tomorrow ? DateFormat('EEE d MMM', Lang.code).format(day).replaceAll('.', '') : DateFormat('d MMM', Lang.code).format(day).replaceAll('.', '');
     void add() => showMQuickAdd(context, const Sel.smart(SmartList.inbox), day: day);
 
     final Widget node = tomorrow

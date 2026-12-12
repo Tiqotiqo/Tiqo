@@ -245,7 +245,7 @@ class _WeekFlow extends StatelessWidget {
                     borderRadius: BorderRadius.horizontal(left: joinL ? Radius.zero : r, right: joinR ? Radius.zero : r),
                     border: isToday && !on ? Border.all(color: Colors.white.withValues(alpha: .28)) : null,
                   ),
-                  child: Text(DateFormat('EEEEE', 'es').format(d).toUpperCase(),
+                  child: Text(DateFormat('EEEEE', Lang.code).format(d).toUpperCase(),
                       textScaler: TextScaler.noScaling,
                       style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w700, color: on ? onAccent(c).withValues(alpha: .85) : (future || off ? C.ghost : C.dim))),
                 ),

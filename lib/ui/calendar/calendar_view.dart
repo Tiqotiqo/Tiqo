@@ -91,10 +91,10 @@ class _CalendarViewState extends State<CalendarView> {
     final tq = Tq.of(context);
     final wide = Nav.instance.wide;
     final title = switch (_mode) {
-      CalMode.month => toBeginningOfSentenceCase(DateFormat('MMMM y', 'es').format(_focus)),
+      CalMode.month => toBeginningOfSentenceCase(DateFormat('MMMM y', Lang.code).format(_focus)),
       CalMode.day => fmtDay(_focus, DateTime.now()),
       CalMode.year => '${_focus.year}',
-      _ => toBeginningOfSentenceCase(DateFormat('MMMM y', 'es').format(_focus)),
+      _ => toBeginningOfSentenceCase(DateFormat('MMMM y', Lang.code).format(_focus)),
     };
     final views = PillTabs<CalMode>(
       items: [
@@ -159,18 +159,18 @@ class _CalendarViewState extends State<CalendarView> {
           final one = c.maxWidth >= 920;
           final phone = c.maxWidth < 520;
           final shown = phone && (_mode != CalMode.day && _mode != CalMode.year)
-              ? toBeginningOfSentenceCase(DateFormat(_focus.year == DateTime.now().year ? 'MMMM' : 'MMM y', 'es').format(_focus))
+              ? toBeginningOfSentenceCase(DateFormat(_focus.year == DateTime.now().year ? 'MMMM' : 'MMM y', Lang.code).format(_focus))
               : title;
           if (phone) {
             final today = dateOnly(DateTime.now());
             final away = _selected != today || _focus.year != today.year || _focus.month != today.month;
             final sub = switch (_mode) {
-              CalMode.day => toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(_focus)),
+              CalMode.day => toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(_focus)),
               CalMode.week || CalMode.threeDays => 'Semana ${isoWeek(_selected)}',
               CalMode.year => tr('Tap a month to open it', 'Toca un mes para abrirlo'),
               _ => '${_focus.year}',
             };
-            final big = _mode == CalMode.day ? DateFormat("d 'de' MMMM", 'es').format(_focus) : shown;
+            final big = _mode == CalMode.day ? DateFormat(Lang.es ? "d 'de' MMMM" : "d MMMM", Lang.code).format(_focus) : shown;
             final views4 = PillTabs<CalMode>(
               items: [
                 PillTab(CalMode.day, tr('Day', 'Día'), Ic.sun, color: C.amber),
@@ -329,7 +329,7 @@ class _CalendarViewState extends State<CalendarView> {
     String? lastMonth;
     final rows = <Widget>[];
     for (final (i, d) in shown.indexed) {
-      final m = toBeginningOfSentenceCase(DateFormat('MMMM', 'es').format(d));
+      final m = toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(d));
       if (m != lastMonth && i > 0) rows.add(MLabel(m));
       lastMonth = m;
       final evs = s.eventsOn(d);
@@ -349,7 +349,7 @@ class _CalendarViewState extends State<CalendarView> {
                   Text('${d.day}',
                       textScaler: TextScaler.noScaling,
                       style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.8, height: 1.05, color: isToday ? C.text : C.text2, fontFeatures: const [FontFeature.tabularFigures()])),
-                  Text(isToday ? tr('Today', 'Hoy') : toBeginningOfSentenceCase(DateFormat('EEE', 'es').format(d).replaceAll('.', '')),
+                  Text(isToday ? tr('Today', 'Hoy') : toBeginningOfSentenceCase(DateFormat('EEE', Lang.code).format(d).replaceAll('.', '')),
                       textScaler: TextScaler.noScaling,
                       style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w600, color: isToday ? C.text2 : C.faint)),
                 ]),
@@ -415,7 +415,7 @@ class _CalendarViewState extends State<CalendarView> {
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(color: Nav.instance.wide ? Colors.transparent : M.card, borderRadius: BorderRadius.circular(18)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(toBeginningOfSentenceCase(DateFormat('MMMM', 'es').format(DateTime(_focus.year, m)))!,
+                  Text(toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(DateTime(_focus.year, m)))!,
                       style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: today.year == _focus.year && today.month == m ? C.text : C.text2)),
                   const SizedBox(height: 6),
                   Row(children: [

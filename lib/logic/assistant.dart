@@ -782,7 +782,7 @@ String humanAction(String out) {
   t = t.replaceAllMapped(RegExp(r'fecha (\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?'), (m) {
     final d = DateTime.tryParse(m[1]!);
     if (d == null) return m[0]!;
-    final day = DateFormat(d.year == DateTime.now().year ? 'EEE d MMM' : 'EEE d MMM y', 'es').format(d);
+    final day = DateFormat(d.year == DateTime.now().year ? 'EEE d MMM' : 'EEE d MMM y', Lang.code).format(d);
     return m[2] == null ? day : '$day, ${m[2]}';
   });
   return t.replaceAll('prioridad high', 'prioridad alta').replaceAll('prioridad medium', 'prioridad media').replaceAll('prioridad low', 'prioridad baja');

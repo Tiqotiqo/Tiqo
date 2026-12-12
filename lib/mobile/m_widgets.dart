@@ -522,7 +522,7 @@ class _TodayW extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 120, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(toBeginningOfSentenceCase(DateFormat("EEEE d 'de' MMMM", 'es').format(day)), maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(11.5, c: w.soft)),
+            Text(toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE d MMMM", Lang.code).format(day)), maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(11.5, c: w.soft)),
             const SizedBox(height: 2),
             Text(head, maxLines: 2, overflow: TextOverflow.ellipsis, style: w.big(22)),
             const SizedBox(height: 6),
@@ -560,7 +560,7 @@ class _TodayW extends StatelessWidget {
                         Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(12.5, c: w.cardFg))),
                         if (late.contains(t))
                           Text(
-                            calDays(dateOnly(t.due!), day) == 1 ? 'ayer' : DateFormat('d MMM', 'es').format(t.due!).replaceAll('.', ''),
+                            calDays(dateOnly(t.due!), day) == 1 ? 'ayer' : DateFormat('d MMM', Lang.code).format(t.due!).replaceAll('.', ''),
                             style: w.t(11, w: FontWeight.w900, c: w.dark ? const Color(0xFFFFC9C6) : const Color(0xFFD93A40)),
                           )
                         else if (t.hasTime)
@@ -693,7 +693,7 @@ class _WeekW extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(toBeginningOfSentenceCase(DateFormat('MMMM', 'es').format(day)), style: w.big(20)),
+              Text(toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(day)), style: w.big(20)),
               const SizedBox(width: 6),
               Padding(padding: const EdgeInsets.only(bottom: 2), child: Text('semana ${isoWeek(day)}', style: w.t(11, c: w.soft))),
             ]),
@@ -711,7 +711,7 @@ class _WeekW extends StatelessWidget {
                         borderRadius: BorderRadius.circular(13),
                                               ),
                       child: Column(children: [
-                        Text(DateFormat('EEEEE', 'es').format(week[i]).toUpperCase(), style: on ? _t(9.5, w: FontWeight.w900, c: w.dark ? w.accent : Colors.white70) : w.t(9.5, w: FontWeight.w900, c: w.soft)),
+                        Text(DateFormat('EEEEE', Lang.code).format(week[i]).toUpperCase(), style: on ? _t(9.5, w: FontWeight.w900, c: w.dark ? w.accent : Colors.white70) : w.t(9.5, w: FontWeight.w900, c: w.soft)),
                         Text('${week[i].day}', style: on ? _t(15.5, w: FontWeight.w900, c: w.dark ? _ink : Colors.white, h: 1.15) : w.t(15.5, w: FontWeight.w900, c: ink, h: 1.15)),
                         const SizedBox(height: 3),
                         Row(mainAxisSize: MainAxisSize.min, children: [
@@ -738,7 +738,7 @@ class _WeekW extends StatelessWidget {
                             Container(width: 4, height: 15, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2))),
                             const SizedBox(width: 8),
                             Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(12.5, c: w.cardFg))),
-                            Text(dateOnly(at) == day ? _hm(at) : '${DateFormat('EEE', 'es').format(at).replaceAll('.', '')} ${_hm(at)}', style: w.t(11, c: w.cardSoft)),
+                            Text(dateOnly(at) == day ? _hm(at) : '${DateFormat('EEE', Lang.code).format(at).replaceAll('.', '')} ${_hm(at)}', style: w.t(11, c: w.cardSoft)),
                           ]),
                         ),
                     ]),

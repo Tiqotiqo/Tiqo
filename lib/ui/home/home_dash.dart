@@ -135,7 +135,7 @@ class _HeroTextState extends State<_HeroText> {
               ),
               const SizedBox(height: 4),
               Text(
-                toBeginningOfSentenceCase(DateFormat("EEEE, d 'de' MMMM", 'es').format(_now)),
+                toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE, d 'de' MMMM" : "EEEE, d MMMM", Lang.code).format(_now)),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: Fs.md, fontWeight: FontWeight.w400, shadows: shadow),
@@ -572,7 +572,7 @@ class _CheckRowState extends State<_CheckRow> {
   Widget build(BuildContext context) {
     final t = widget.t;
     final late = dateOnly(t.due!).isBefore(widget.today);
-    final when = late ? DateFormat('d MMM', 'es').format(t.due!).replaceAll('.', '') : (t.hasTime ? fmtTime(t.due!) : '');
+    final when = late ? DateFormat('d MMM', Lang.code).format(t.due!).replaceAll('.', '') : (t.hasTime ? fmtTime(t.due!) : '');
     final pc = t.priority == Priority.none ? C.faint : priorityColor(t.priority, C.faint);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -671,7 +671,7 @@ class _HabitsTile extends StatelessWidget {
                       SizedBox(
                         width: 20,
                         child: Text(
-                          DateFormat('E', 'es').format(d).substring(0, 1).toUpperCase(),
+                          DateFormat('E', Lang.code).format(d).substring(0, 1).toUpperCase(),
                           textAlign: TextAlign.center,
                           style: TextStyle(color: d == today ? C.text : C.dim, fontSize: Fs.micro, fontWeight: FontWeight.w600),
                         ),
@@ -729,7 +729,7 @@ class _HabitRow extends StatelessWidget {
               width: 20,
               child: Center(
                 child: Tooltip(
-                  message: DateFormat('EEE d', 'es').format(d),
+                  message: DateFormat('EEE d', Lang.code).format(d),
                   waitDuration: const Duration(milliseconds: 500),
                   child: Container(
                     width: 13,
@@ -827,7 +827,7 @@ class _FocusTile extends StatelessWidget {
                   if (i > 0) const SizedBox(width: 6),
                   Expanded(
                     child: Tooltip(
-                      message: '${DateFormat('EEE d', 'es').format(week[i])}: ${_mins(per[i])}',
+                      message: '${DateFormat('EEE d', Lang.code).format(week[i])}: ${_mins(per[i])}',
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
@@ -842,7 +842,7 @@ class _FocusTile extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            DateFormat('E', 'es').format(week[i]).substring(0, 1).toUpperCase(),
+                            DateFormat('E', Lang.code).format(week[i]).substring(0, 1).toUpperCase(),
                             style: TextStyle(color: i == 6 ? C.text : C.dim, fontSize: Fs.micro, fontWeight: FontWeight.w600),
                           ),
                         ],
@@ -965,7 +965,7 @@ class _WeekTile extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          DateFormat('E', 'es').format(days[i]).substring(0, 1).toUpperCase(),
+                          DateFormat('E', Lang.code).format(days[i]).substring(0, 1).toUpperCase(),
                           style: TextStyle(color: days[i] == today ? C.text : C.dim, fontSize: Fs.micro, fontWeight: FontWeight.w600),
                         ),
                       ],
@@ -1032,7 +1032,7 @@ class _ProgressTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           row('${now.year}', p(y0, y1), tr('$leftYear days left', 'quedan $leftYear días')),
-          row(toBeginningOfSentenceCase(DateFormat('MMMM', 'es').format(now)), p(m0, m1), leftMonth == 1 ? tr('last day', 'último día') : tr('$leftMonth days left', 'quedan $leftMonth días')),
+          row(toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(now)), p(m0, m1), leftMonth == 1 ? tr('last day', 'último día') : tr('$leftMonth days left', 'quedan $leftMonth días')),
           row(tr('Week', 'Semana'), p(w0, w1), now.weekday == 7 ? tr('last day', 'último día') : tr('${7 - now.weekday} days left', 'quedan ${7 - now.weekday} días')),
           row(tr('Today', 'Hoy'), p(d0, d1), hoursLeft <= 1 ? tr('almost over', 'casi acabado') : tr('$hoursLeft h left', 'quedan $hoursLeft h')),
         ],
@@ -1070,7 +1070,7 @@ class _DatesTile extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Text(
-                                DateFormat('MMM', 'es').format(d).replaceAll('.', '').toUpperCase(),
+                                DateFormat('MMM', Lang.code).format(d).replaceAll('.', '').toUpperCase(),
                                 style: TextStyle(color: Color(c.color), fontSize: 8, fontWeight: FontWeight.w700, height: 1),
                               ),
                               const SizedBox(height: 2),
@@ -1115,7 +1115,7 @@ class _NotesTile extends StatelessWidget {
       if (m < 2) return 'ahora';
       if (m < 60) return tr('$m min ago', 'hace $m min');
       if (m < 60 * 24) return tr('${m ~/ 60} h ago', 'hace ${m ~/ 60} h');
-      return DateFormat('d MMM', 'es').format(d).replaceAll('.', '');
+      return DateFormat('d MMM', Lang.code).format(d).replaceAll('.', '');
     }
 
     return _Tile(

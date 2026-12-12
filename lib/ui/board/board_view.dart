@@ -222,7 +222,7 @@ class _BoardCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '$n ${n == 1 ? 'tarjeta' : 'tarjetas'} · ${DateFormat('d MMM', 'es').format(board.updated)}',
+                  '$n ${n == 1 ? 'tarjeta' : 'tarjetas'} · ${DateFormat('d MMM', Lang.code).format(board.updated)}',
                   style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
                 ),
               ],

@@ -65,7 +65,7 @@ List<Widget> taskExtraPills(BuildContext context, Task task) {
   return [
     Pill(
       icon: Ic.calendarPlus,
-      label: task.start == null ? tr('Home', 'Inicio') : 'Desde ${DateFormat('d MMM', 'es').format(task.start!)}',
+      label: task.start == null ? tr('Home', 'Inicio') : 'Desde ${DateFormat('d MMM', Lang.code).format(task.start!)}',
       selected: task.start != null,
       color: tq.accent,
       onTap: () async {
@@ -313,7 +313,7 @@ class AttachmentsSection extends StatelessWidget {
                         style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text2),
                       ),
                       Text(
-                        '${fmtSize(a.size)} · ${DateFormat('d MMM', 'es').format(a.added)}',
+                        '${fmtSize(a.size)} · ${DateFormat('d MMM', Lang.code).format(a.added)}',
                         style: const TextStyle(color: C.faint, fontSize: Fs.xs),
                       ),
                     ],
@@ -369,7 +369,7 @@ class _CommentsSectionState extends State<CommentsSection> {
   Widget build(BuildContext context) {
     final tq = Tq.of(context);
     final t = widget.task;
-    final fmt = DateFormat('d MMM, HH:mm', 'es');
+    final fmt = DateFormat('d MMM, HH:mm', Lang.code);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -552,7 +552,7 @@ class _Heat extends StatelessWidget {
     final months = <(int, String)>[];
     for (var w = 0; w < weeks; w++) {
       final d = addDays(start, w * 7);
-      if (w == 0 || d.day <= 7) months.add((w, DateFormat('MMM', 'es').format(d).replaceAll('.', '')));
+      if (w == 0 || d.day <= 7) months.add((w, DateFormat('MMM', Lang.code).format(d).replaceAll('.', '')));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -751,7 +751,7 @@ class _Months extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      DateFormat('MMMMM', 'es').format(DateTime(today.year, today.month - 11 + i)).toUpperCase(),
+                      DateFormat('MMMMM', Lang.code).format(DateTime(today.year, today.month - 11 + i)).toUpperCase(),
                       style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w600, color: i == 11 ? C.text : C.faint),
                     ),
                   ],

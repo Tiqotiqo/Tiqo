@@ -60,7 +60,7 @@ class _UpcomingViewState extends State<UpcomingView> {
   String _dayName(DateTime d, DateTime today) {
     if (d == today) return tr('Today', 'Hoy');
     if (d == addDays(today, 1)) return tr('Tomorrow', 'Mañana');
-    return toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(d));
+    return toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(d));
   }
 
   @override
@@ -82,7 +82,7 @@ class _UpcomingViewState extends State<UpcomingView> {
       PageHeader(
         title: tr('Upcoming', 'Próximos'),
         subtitle: columns
-            ? '${DateFormat('d MMM', 'es').format(_start)} – ${DateFormat('d MMM', 'es').format(end)}'
+            ? '${DateFormat('d MMM', Lang.code).format(_start)} – ${DateFormat('d MMM', Lang.code).format(end)}'
             : tr('The next 30 days', 'Los próximos 30 días'),
         onMenu: widget.onMenu,
         actions: [
@@ -135,7 +135,7 @@ class _UpcomingViewState extends State<UpcomingView> {
                                     style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
                               ),
                               const SizedBox(width: Sp.sm),
-                              Text(DateFormat('d MMM', 'es').format(d),
+                              Text(DateFormat('d MMM', Lang.code).format(d),
                                   style: const TextStyle(color: C.muted, fontSize: Fs.sm, fontFeatures: [FontFeature.tabularFigures()])),
                               if (total > 0) ...[
                                 const SizedBox(width: 8),
@@ -175,14 +175,14 @@ class _UpcomingViewState extends State<UpcomingView> {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
                               const SizedBox(height: 2),
-                              Text(DateFormat('d MMM', 'es').format(d),
+                              Text(DateFormat('d MMM', Lang.code).format(d),
                                   maxLines: 1, style: const TextStyle(color: C.muted, fontSize: Fs.sm, fontFeatures: [FontFeature.tabularFigures()])),
                             ]);
                             if (!nav.wide) {
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: Sp.sm),
                                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                  MLabel(_dayName(d, today), count: items.isEmpty ? null : items.length, trailing: Text(DateFormat('d MMM', 'es').format(d), style: const TextStyle(fontSize: Fs.sm, color: C.faint))),
+                                  MLabel(_dayName(d, today), count: items.isEmpty ? null : items.length, trailing: Text(DateFormat('d MMM', Lang.code).format(d), style: const TextStyle(fontSize: Fs.sm, color: C.faint))),
                                   AnimatedContainer(
                                     duration: MMo.base,
                                     decoration: BoxDecoration(color: cand.isNotEmpty ? M.card2 : M.card, borderRadius: BorderRadius.circular(M.radius)),

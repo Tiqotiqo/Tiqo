@@ -1,5 +1,6 @@
 import '../app/tokens.dart';
 import 'package:flutter/material.dart';
+import '../app/lang.dart';
 
 enum Priority { none, low, medium, high }
 
@@ -775,7 +776,7 @@ class SavedFilter {
 
   factory SavedFilter.fromJson(Map j) => SavedFilter(
         id: j['id'] as String,
-        name: j['name'] as String? ?? 'Filtro',
+        name: j['name'] as String? ?? tr('Filter', 'Filtro'),
         lists: [for (final x in (j['lists'] as List? ?? const [])) x as String],
         tags: [for (final x in (j['tags'] as List? ?? const [])) x as String],
         priorities: [for (final x in (j['priorities'] as List? ?? const [])) (x as num).toInt()],
@@ -849,7 +850,7 @@ class CalSource {
 
   factory CalSource.fromJson(Map j) => CalSource(
         id: j['id'] as String,
-        name: j['name'] as String? ?? 'Calendario',
+        name: j['name'] as String? ?? tr('Calendar', 'Calendario'),
         url: j['url'] as String? ?? '',
         color: upColor((j['color'] as num?)?.toInt() ?? 0xFF3D8BFF),
         visible: j['visible'] != false,

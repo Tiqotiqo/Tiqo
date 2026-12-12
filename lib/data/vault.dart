@@ -283,8 +283,9 @@ class Subject {
 }
 
 class Sketch {
-  Sketch({required this.id, this.title = 'Lienzo', List<Map<String, dynamic>>? elements, DateTime? updated, DateTime? created, this.scene, this.thumb, this.folder = '', this.pinned = false})
-      : elements = elements ?? [],
+  Sketch({required this.id, String? title, List<Map<String, dynamic>>? elements, DateTime? updated, DateTime? created, this.scene, this.thumb, this.folder = '', this.pinned = false})
+      : title = title ?? tr('Sketch', 'Lienzo'),
+        elements = elements ?? [],
         updated = updated ?? DateTime.now(),
         created = created ?? updated ?? DateTime.now();
   final String id;
@@ -314,7 +315,7 @@ class Sketch {
       };
   factory Sketch.fromJson(Map m) => Sketch(
       id: m['id'],
-      title: m['title'] ?? 'Lienzo',
+      title: m['title'] ?? tr('Sketch', 'Lienzo'),
       elements: [for (final e in (m['el'] as List? ?? const [])) Map<String, dynamic>.from(e)],
       scene: m['scene'] as String?,
       thumb: m['thumb'] as String?,
@@ -432,7 +433,17 @@ class Vault extends ChangeNotifier {
   }
 
   void _seed() {
-    final a = newNote(title: 'Bienvenida', folder: 'Tiqotiqo', body: '''# Bienvenida a tu bóveda
+    final a = newNote(title: tr('Welcome', 'Bienvenida'), folder: 'Tiqotiqo', body: tr('''# Welcome to your vault
+
+This is real Markdown: **bold**, *italic*, `code`, lists and more.
+
+- [ ] A checkbox inside a note
+- [x] Link notes with [[Ideas]]
+
+Type `[[` to link another note. Linked notes show up in the **graph**.
+
+> Tags count too: #tiqo #start
+''', '''# Bienvenida a tu bóveda
 
 Esto es Markdown de verdad: **negrita**, *cursiva*, `código`, listas y más.
 
@@ -442,8 +453,8 @@ Esto es Markdown de verdad: **negrita**, *cursiva*, `código`, listas y más.
 Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo**.
 
 > Las etiquetas también cuentan: #tiqo #empezar
-''', silent: true);
-    newNote(title: 'Ideas', folder: 'Tiqotiqo', body: '# Ideas\n\nVuelve a [[Bienvenida]].\n\n- Notas con portada\n- Lienzo para esquemas\n', silent: true);
+'''), silent: true);
+    newNote(title: 'Ideas', folder: 'Tiqotiqo', body: tr('# Ideas\n\nGo back to [[Welcome]].\n\n- Notes with a cover\n- A canvas for diagrams\n', '# Ideas\n\nVuelve a [[Bienvenida]].\n\n- Notas con portada\n- Lienzo para esquemas\n'), silent: true);
     a.pinned = true;
     _saveNote(a);
   }

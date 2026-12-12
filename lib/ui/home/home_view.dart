@@ -1000,7 +1000,7 @@ class _CalendarState extends State<_Calendar> {
       final first = DateTime(_anchor.year, _anchor.month, 1);
       final start = DateTime(first.year, first.month, first.day - (first.weekday - 1));
       title = toBeginningOfSentenceCase(
-        DateFormat('MMMM y', 'es').format(first),
+        DateFormat('MMMM y', Lang.code).format(first),
       );
       grid = Column(
         children: [
@@ -1049,8 +1049,8 @@ class _CalendarState extends State<_Calendar> {
       final start = addDays(_anchor, -(_anchor.weekday - 1));
       final end = addDays(start, 6);
       title = start.month == end.month
-          ? '${start.day} – ${end.day} ${DateFormat('MMMM', 'es').format(end)}'
-          : '${start.day} ${DateFormat('MMM', 'es').format(start)} – ${end.day} ${DateFormat('MMM', 'es').format(end)}';
+          ? '${start.day} – ${end.day} ${DateFormat('MMMM', Lang.code).format(end)}'
+          : '${start.day} ${DateFormat('MMM', Lang.code).format(start)} – ${end.day} ${DateFormat('MMM', Lang.code).format(end)}';
       grid = _Agenda(
         byDay: byDay,
         onDay: (d) {

@@ -198,13 +198,13 @@ class _TodayViewState extends State<TodayView> {
         ? tr('Today', 'Hoy')
         : _day == addDays(today, 1)
             ? tr('Tomorrow', 'Mañana')
-            : toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(_day));
+            : toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(_day));
 
     final studio = nav.wide && s.setting('layout', 'studio') == 'studio';
     final topBlock = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHeader(
         title: title,
-        subtitle: toBeginningOfSentenceCase(DateFormat("EEEE, d 'de' MMMM", 'es').format(_day)),
+        subtitle: toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE, d 'de' MMMM" : "EEEE, d MMMM", Lang.code).format(_day)),
         onMenu: widget.onMenu,
         actions: [
           Builder(
@@ -534,7 +534,7 @@ class _DayCellState extends State<_DayCell> {
             ),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Text(
-                toBeginningOfSentenceCase(DateFormat('E', 'es').format(d).replaceAll('.', '')),
+                toBeginningOfSentenceCase(DateFormat('E', Lang.code).format(d).replaceAll('.', '')),
                 maxLines: 1,
                 overflow: TextOverflow.clip,
                 style: TextStyle(fontSize: Fs.xs - 1, fontWeight: FontWeight.w400, color: on ? C.muted : (weekend ? C.dim : C.faint)),

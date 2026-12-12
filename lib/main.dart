@@ -66,6 +66,7 @@ Future<void> main([List<String> args = const []]) async {
     ));
   }
   final dataArg = kDebugMode ? args.where((a) => a.startsWith('--data=')).firstOrNull : null;
+  await Lang.apply('');
   final state = await AppState.load(path: dataArg?.substring(7));
   await Lang.apply(state.setting<String>('lang', ''));
   if (dataArg != null) logErrorsTo('${dataArg.substring(7)}/errors.log');

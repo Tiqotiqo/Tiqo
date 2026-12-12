@@ -285,7 +285,7 @@ String _when(String? iso) {
   final d = DateTime.tryParse(iso ?? '') ?? DateTime.now();
   final now = DateTime.now();
   if (d.year == now.year && d.month == now.month && d.day == now.day) return 'hoy, ${DateFormat('HH:mm').format(d)}';
-  return DateFormat(d.year == now.year ? 'd MMM, HH:mm' : 'd MMM y', 'es').format(d);
+  return DateFormat(d.year == now.year ? 'd MMM, HH:mm' : 'd MMM y', Lang.code).format(d);
 }
 
 class _FileRow extends StatelessWidget {

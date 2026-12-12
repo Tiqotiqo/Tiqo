@@ -349,7 +349,7 @@ Future<void> habitMenu(BuildContext context, Habit h, Offset at) async {
       final r = await showDateRangePicker(context: context, firstDate: today, lastDate: DateTime(today.year + 2), initialDateRange: DateTimeRange(start: today, end: addDays(today, 6)));
       if (r == null || !context.mounted) return;
       s.habitPause(h, r.start, r.end);
-      toast(context, tr('Paused from ${DateFormat('d MMM', 'en').format(r.start)} to ${DateFormat('d MMM', 'en').format(r.end)}', tr('Paused from ${DateFormat('d MMM', 'en').format(r.start)} to ${DateFormat('d MMM', 'en').format(r.end)}', 'En pausa del ${DateFormat('d MMM', 'es').format(r.start)} al ${DateFormat('d MMM', 'es').format(r.end)}')), undo: true);
+      toast(context, tr('Paused from ${DateFormat('d MMM', 'en').format(r.start)} to ${DateFormat('d MMM', 'en').format(r.end)}', tr('Paused from ${DateFormat('d MMM', 'en').format(r.start)} to ${DateFormat('d MMM', 'en').format(r.end)}', 'En pausa del ${DateFormat('d MMM', Lang.code).format(r.start)} al ${DateFormat('d MMM', Lang.code).format(r.end)}')), undo: true);
     case 'archive':
       s.saveHabit(h..archived = !h.archived, label: h.archived ? tr('Archive habit', 'Archivar hábito') : tr('Restore habit', 'Recuperar hábito'));
   }
@@ -574,7 +574,7 @@ class _WeekStrip extends StatelessWidget {
                               ? 'saltado'
                               : (sched ? tr('not done', 'sin hacer') : 'descanso');
           return Tooltip(
-            message: '${toBeginningOfSentenceCase(DateFormat('EEEE d', 'es').format(d))} · $what',
+            message: '${toBeginningOfSentenceCase(DateFormat('EEEE d', Lang.code).format(d))} · $what',
             child: MouseRegion(
               cursor: SystemMouseCursors.click,
               child: GestureDetector(
@@ -786,7 +786,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     final calendar = card(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         title(
-          toBeginningOfSentenceCase(DateFormat('MMMM y', 'es').format(_month)),
+          toBeginningOfSentenceCase(DateFormat('MMMM y', Lang.code).format(_month)),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             IconBtn(Ic.chevronLeft, size: 28, iconSize: 14, tip: tr('Previous month', 'Mes anterior'), onTap: () => setState(() => _month = DateTime(_month.year, _month.month - 1))),
             IconBtn(Ic.chevronRight, size: 28, iconSize: 14, tip: tr('Next month', 'Mes siguiente'), onTap: () => setState(() => _month = DateTime(_month.year, _month.month + 1))),
@@ -925,7 +925,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(toBeginningOfSentenceCase(DateFormat("EEEE d 'de' MMMM", 'es').format(DateTime.parse(k))), style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400)),
+                        Text(toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE d MMMM", Lang.code).format(DateTime.parse(k))), style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400)),
                         const SizedBox(height: 3),
                         Text(h.notes[k]!, style: const TextStyle(fontSize: Fs.md, color: C.text2, height: 1.45)),
                       ]),
@@ -1032,7 +1032,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                 const Icon(Ic.pause, size: 13, color: C.faint),
                 const SizedBox(width: Sp.sm),
                 Expanded(
-                  child: Text('${DateFormat('d MMM', 'es').format(DateTime.parse(p[0]))} – ${DateFormat('d MMM y', 'es').format(DateTime.parse(p[1]))}',
+                  child: Text('${DateFormat('d MMM', Lang.code).format(DateTime.parse(p[0]))} – ${DateFormat('d MMM y', Lang.code).format(DateTime.parse(p[1]))}',
                       style: const TextStyle(fontSize: Fs.sm, color: C.text2)),
                 ),
                 IconBtn(Ic.x, size: 26, iconSize: 13, tip: tr('Remove pause', 'Quitar pausa'), onTap: () => s.habitUnpause(h, p)),
@@ -1147,7 +1147,7 @@ Future<void> _editDay(BuildContext context, Habit h, DateTime d) async {
       builder: (ctx, set) => Padding(
         padding: const EdgeInsets.all(Sp.xl),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(toBeginningOfSentenceCase(DateFormat("EEEE d 'de' MMMM", 'es').format(d)), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+          Text(toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE d MMMM", Lang.code).format(d)), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
           const SizedBox(height: Sp.xs),
           Text(h.name, style: const TextStyle(color: C.muted, fontSize: Fs.sm)),
           const SizedBox(height: Sp.xl),
@@ -1394,7 +1394,7 @@ Future<void> showHabitStats(BuildContext context) => showSqDialog<void>(
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 3),
                               child: Tooltip(
-                                message: '${DateFormat('EEE d MMM', 'es').format(days[i])} · ${v < 0 ? tr('nothing scheduled', 'nada programado') : '${(v * 100).round()} %'}',
+                                message: '${DateFormat('EEE d MMM', Lang.code).format(days[i])} · ${v < 0 ? tr('nothing scheduled', 'nada programado') : '${(v * 100).round()} %'}',
                                 child: Container(
                                   width: cell,
                                   height: cell,

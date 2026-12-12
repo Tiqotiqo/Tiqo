@@ -444,7 +444,7 @@ class _Pill extends StatelessWidget {
           ),
         ] else
           Expanded(
-            child: Text(toBeginningOfSentenceCase(DateFormat('EEE d', 'es').format(now)), maxLines: 1, style: const TextStyle(color: Colors.white54, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
+            child: Text(toBeginningOfSentenceCase(DateFormat('EEE d', Lang.code).format(now)), maxLines: 1, style: const TextStyle(color: Colors.white54, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
           ),
       ],
       const SizedBox(width: 10),
@@ -527,7 +527,7 @@ class _Panel extends StatelessWidget {
             Text(switch (tab) { _Tab.today => tr('Today', 'Hoy'), _Tab.tasks => tr('Tasks', 'Tareas'), _Tab.agenda => 'Agenda', _Tab.focus => 'Focus' },
                 style: const TextStyle(color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w700)),
             const Spacer(),
-            Text(toBeginningOfSentenceCase(DateFormat('EEE d MMM', 'es').format(now)), style: const TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
+            Text(toBeginningOfSentenceCase(DateFormat('EEE d MMM', Lang.code).format(now)), style: const TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
             const SizedBox(width: 10),
             Text(fmtTime(now), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w700)),
             const SizedBox(width: 8),
@@ -1009,7 +1009,7 @@ class _AgendaTab extends StatelessWidget {
         width: 240,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text.rich(TextSpan(children: [
-            TextSpan(text: toBeginningOfSentenceCase(DateFormat('MMMM', 'es').format(now)), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            TextSpan(text: toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(now)), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
             TextSpan(text: '  ${now.year}', style: const TextStyle(color: _K.muted, fontWeight: FontWeight.w400)),
           ]), style: const TextStyle(fontSize: 18)),
           const Spacer(),
@@ -1024,7 +1024,7 @@ class _AgendaTab extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   decoration: BoxDecoration(color: on ? Colors.white.withValues(alpha: .12) : Colors.transparent, borderRadius: BorderRadius.circular(10)),
                   child: Column(children: [
-                    Text(DateFormat('EEEEE', 'es').format(d).toUpperCase(), style: TextStyle(color: on ? Colors.white : _K.faint, fontSize: Fs.micro, fontWeight: FontWeight.w700)),
+                    Text(DateFormat('EEEEE', Lang.code).format(d).toUpperCase(), style: TextStyle(color: on ? Colors.white : _K.faint, fontSize: Fs.micro, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 4),
                     Text('${d.day}', style: TextStyle(color: on ? Colors.white : _K.muted, fontSize: Fs.md, fontWeight: on ? FontWeight.w800 : FontWeight.w400, fontFeatures: _K.fig)),
                     const SizedBox(height: 4),

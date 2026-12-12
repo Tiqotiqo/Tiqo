@@ -122,7 +122,7 @@ class CountdownsView extends StatelessWidget {
                 child: ColoredBox(
                   color: M.card2,
                   child: Column(children: [
-                    MRow(icon: Ic.calendar, color: C.text2, title: tr('Date', 'Fecha'), value: DateFormat('d MMM y', 'es').format(date), onTap: () async {
+                    MRow(icon: Ic.calendar, color: C.text2, title: tr('Date', 'Fecha'), value: DateFormat('d MMM y', Lang.code).format(date), onTap: () async {
                       final d = await pickDateSq(context: ctx, firstDate: DateTime(1900), lastDate: DateTime(2200), initialDate: date);
                       if (d != null) set(() => date = DateTime(d.year, d.month, d.day, date.hour, date.minute));
                     }),
@@ -146,7 +146,7 @@ class CountdownsView extends StatelessWidget {
               ),
             ] else
             Row(children: [
-              Btn(DateFormat('d MMMM y', 'es').format(date), icon: Ic.calendar, onTap: () async {
+              Btn(DateFormat('d MMMM y', Lang.code).format(date), icon: Ic.calendar, onTap: () async {
                 final d = await pickDateSq(context: ctx, firstDate: DateTime(1900), lastDate: DateTime(2200), initialDate: date);
                 if (d != null) set(() => date = DateTime(d.year, d.month, d.day, date.hour, date.minute));
               }),
@@ -281,7 +281,7 @@ String _left(Countdown c, DateTime now) {
   final d = c.nextDate(now);
   final at = DateTime(d.year, d.month, d.day, c.date.hour, c.date.minute);
   final hm = DateFormat('HH:mm').format(at);
-  if (!c0HasTime(c.date)) return dateOnly(at) == dateOnly(now) ? tr('Today', 'Hoy') : DateFormat('EEEE', 'es').format(at);
+  if (!c0HasTime(c.date)) return dateOnly(at) == dateOnly(now) ? tr('Today', 'Hoy') : DateFormat('EEEE', Lang.code).format(at);
   if (dateOnly(at) != dateOnly(now)) return hm;
   final diff = at.difference(now);
   if (diff.isNegative) return tr('It was at $hm', 'Era a las $hm');
@@ -304,7 +304,7 @@ class _Page extends StatelessWidget {
             height: 18,
             alignment: Alignment.center,
             color: color.withValues(alpha: .22),
-            child: Text(DateFormat('MMM', 'es').format(date).replaceAll('.', '').toUpperCase(),
+            child: Text(DateFormat('MMM', Lang.code).format(date).replaceAll('.', '').toUpperCase(),
                 style: TextStyle(fontSize: Fs.micro, fontWeight: FontWeight.w700, color: color, letterSpacing: .6, height: 1)),
           ),
           Padding(

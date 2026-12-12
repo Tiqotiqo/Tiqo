@@ -96,9 +96,9 @@ class _MTodayState extends State<MToday> {
             ? tr('Tomorrow', 'Mañana')
             : _day == addDays(today, -1)
                 ? tr('Yesterday', 'Ayer')
-                : toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(_day));
+                : toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(_day));
     final weekday = title != 'Hoy' && title != 'Mañana' && title != 'Ayer';
-    final sub = weekday ? DateFormat("d 'de' MMMM", 'es').format(_day) : toBeginningOfSentenceCase(DateFormat("EEEE, d 'de' MMMM", 'es').format(_day));
+    final sub = weekday ? DateFormat(Lang.es ? "d 'de' MMMM" : "d MMMM", Lang.code).format(_day) : toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE, d 'de' MMMM" : "EEEE, d MMMM", Lang.code).format(_day));
     final pad = MediaQuery.paddingOf(context);
 
     final timed = open.where((t) => t.hasTime).toList()..sort((a, b) => a.due!.compareTo(b.due!));
@@ -333,7 +333,7 @@ class _DayCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final sel = day == selected;
     final isToday = day == today;
-    final letter = DateFormat('EEEEE', 'es').format(day).toUpperCase();
+    final letter = DateFormat('EEEEE', Lang.code).format(day).toUpperCase();
     final strong = sel || isToday;
     return MPress(
       onTap: () => onTap(day),
