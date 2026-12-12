@@ -79,7 +79,7 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
               Text(t, style: TextStyle(color: on ? C.text : (hv ? C.text : C.muted), fontSize: Fs.sm, fontWeight: FontWeight.w400)),
             ]),
           );
-      final date = DateFormat('d MMM y', Lang.code);
+      final date = DateFormat(Lang.es ? 'd MMM y' : 'MMM d, y', Lang.code);
 
       return ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .86),

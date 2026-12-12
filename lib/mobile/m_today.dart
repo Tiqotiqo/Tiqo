@@ -98,7 +98,7 @@ class _MTodayState extends State<MToday> {
                 ? tr('Yesterday', 'Ayer')
                 : toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(_day));
     final weekday = title != 'Hoy' && title != 'Mañana' && title != 'Ayer';
-    final sub = weekday ? DateFormat(Lang.es ? "d 'de' MMMM" : "d MMMM", Lang.code).format(_day) : toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE, d 'de' MMMM" : "EEEE, d MMMM", Lang.code).format(_day));
+    final sub = weekday ? DateFormat(Lang.es ? "d 'de' MMMM" : "MMMM d", Lang.code).format(_day) : toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE, d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(_day));
     final pad = MediaQuery.paddingOf(context);
 
     final timed = open.where((t) => t.hasTime).toList()..sort((a, b) => a.due!.compareTo(b.due!));

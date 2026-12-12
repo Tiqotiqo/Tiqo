@@ -527,7 +527,7 @@ class _Panel extends StatelessWidget {
             Text(switch (tab) { _Tab.today => tr('Today', 'Hoy'), _Tab.tasks => tr('Tasks', 'Tareas'), _Tab.agenda => 'Agenda', _Tab.focus => 'Focus' },
                 style: const TextStyle(color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w700)),
             const Spacer(),
-            Text(toBeginningOfSentenceCase(DateFormat('EEE d MMM', Lang.code).format(now)), style: const TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
+            Text(toBeginningOfSentenceCase(DateFormat(Lang.es ? 'EEE d MMM' : 'EEE, MMM d', Lang.code).format(now)), style: const TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
             const SizedBox(width: 10),
             Text(fmtTime(now), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w700)),
             const SizedBox(width: 8),

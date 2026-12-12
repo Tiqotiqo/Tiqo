@@ -346,7 +346,7 @@ class _Agenda extends StatelessWidget {
       final cap = i == 0 ? 6 : 3;
       rows.add(head(
         i == 0 ? tr('Today', 'Hoy') : (i == 1 ? tr('Tomorrow', 'Mañana') : toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(d))),
-        i < 2 ? f.format(d).replaceAll('.', '') : DateFormat('d MMM', Lang.code).format(d).replaceAll('.', ''),
+        i < 2 ? f.format(d).replaceAll('.', '') : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d).replaceAll('.', ''),
         onTap: () => onDay(d),
       ));
       if (ts.isEmpty) {
@@ -385,7 +385,7 @@ class _AgendaRowState extends State<_AgendaRow> {
     final late = t.isOpen && (dateOnly(t.due!).isBefore(widget.today) || t.isOverdue(DateTime.now()));
     final ago = calDays(dateOnly(t.due!), widget.today);
     final when = dateOnly(t.due!).isBefore(widget.today)
-        ? (ago <= 1 ? tr('Yesterday', 'Ayer') : DateFormat('d MMM', Lang.code).format(t.due!).replaceAll('.', ''))
+        ? (ago <= 1 ? tr('Yesterday', 'Ayer') : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.due!).replaceAll('.', ''))
         : (t.hasTime ? fmtTime(t.due!) : '');
     return MouseRegion(
       cursor: SystemMouseCursors.click,

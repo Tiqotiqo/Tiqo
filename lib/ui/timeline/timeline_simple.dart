@@ -255,7 +255,7 @@ class _BarState extends State<_Bar> {
           _commit(move: n);
         },
         child: Tooltip(
-          message: '${t.title}\n${t.begin == null ? '' : DateFormat('d MMM', Lang.code).format(t.begin!)} - ${t.due == null ? '' : DateFormat('d MMM', Lang.code).format(t.due!)}',
+          message: '${t.title}\n${t.begin == null ? '' : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.begin!)} - ${t.due == null ? '' : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.due!)}',
           waitDuration: const Duration(milliseconds: 600),
           child: Container(
             decoration: BoxDecoration(

@@ -519,8 +519,8 @@ class _TaskDetailState extends State<TaskDetail> {
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: phone ? 4 : 0),
                 child: Text(
-                tr('Created ${DateFormat('d MMM y, HH:mm', 'en').format(task.createdAt)} · Edited ${DateFormat('d MMM, HH:mm', 'en').format(task.updatedAt)}', 'Creada ${DateFormat('d MMM y, HH:mm', Lang.code).format(task.createdAt)} · Editada ${DateFormat('d MMM, HH:mm', Lang.code).format(task.updatedAt)}') +
-                (task.completedAt != null ? tr(' · Done ${DateFormat('d MMM, HH:mm', 'en').format(task.completedAt!)}', ' · Hecha ${DateFormat('d MMM, HH:mm', Lang.code).format(task.completedAt!)}') : ''),
+                tr('Created ${DateFormat('MMM d, y, HH:mm', 'en').format(task.createdAt)} · Edited ${DateFormat('MMM d, HH:mm', 'en').format(task.updatedAt)}', 'Creada ${DateFormat(Lang.es ? 'd MMM y, HH:mm' : 'MMM d, y, HH:mm', Lang.code).format(task.createdAt)} · Editada ${DateFormat(Lang.es ? 'd MMM, HH:mm' : 'MMM d, HH:mm', Lang.code).format(task.updatedAt)}') +
+                (task.completedAt != null ? tr(' · Done ${DateFormat('MMM d, HH:mm', 'en').format(task.completedAt!)}', ' · Hecha ${DateFormat(Lang.es ? 'd MMM, HH:mm' : 'MMM d, HH:mm', Lang.code).format(task.completedAt!)}') : ''),
                 textAlign: phone ? TextAlign.center : TextAlign.start,
                 style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()]),
               ),

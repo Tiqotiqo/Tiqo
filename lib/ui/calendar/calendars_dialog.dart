@@ -89,7 +89,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final fmt = DateFormat('d MMM, HH:mm', Lang.code);
+    final fmt = DateFormat(Lang.es ? 'd MMM, HH:mm' : 'MMM d, HH:mm', Lang.code);
     return Padding(
       padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.lg, Sp.lg, Sp.lg),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -222,7 +222,7 @@ Future<void> showEvent(BuildContext context, CalEvent e) async {
   final s = AppState.instance;
   final src = s.sources[e.calendar];
   if (src == null && !e.id.startsWith('exam:')) return editEvent(context, e: e);
-  final f = DateFormat(Lang.es ? "EEEE d 'de' MMMM, HH:mm" : "EEEE d MMMM, HH:mm", Lang.code);
+  final f = DateFormat(Lang.es ? "EEEE d 'de' MMMM, HH:mm" : "EEEE, MMMM d, HH:mm", Lang.code);
   return showSqDialog(
     context,
     width: 440,
@@ -245,7 +245,7 @@ Future<void> showEvent(BuildContext context, CalEvent e) async {
         toast(context, tr('Task created', 'Tarea creada'));
       }),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(toBeginningOfSentenceCase(e.allDay ? DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE d MMMM", Lang.code).format(e.start) : '${f.format(e.start)} - ${fmtTime(e.end)}'),
+        Text(toBeginningOfSentenceCase(e.allDay ? DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(e.start) : '${f.format(e.start)} - ${fmtTime(e.end)}'),
             style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w400)),
         if (src != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(src.name, style: TextStyle(fontSize: Fs.xs, color: Color(src.color), fontWeight: FontWeight.w400))),
         if (e.location.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: Text(e.location, style: const TextStyle(fontSize: Fs.sm, color: C.muted))),
@@ -365,7 +365,7 @@ class _EventEditorState extends State<_EventEditor> {
   @override
   Widget build(BuildContext context) {
     final editing = widget.event != null;
-    final dayLabel = toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEE d 'de' MMM y" : "EEE d MMM y", Lang.code).format(_day));
+    final dayLabel = toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEE d 'de' MMM y" : "EEE, MMM d, y", Lang.code).format(_day));
     return Padding(
       padding: const EdgeInsets.all(Sp.xl),
       child: SingleChildScrollView(

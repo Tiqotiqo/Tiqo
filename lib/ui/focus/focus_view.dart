@@ -795,7 +795,7 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
             const SizedBox(height: Sp.lg),
             Align(
               alignment: Alignment.centerLeft,
-              child: Btn(DateFormat("EEE d MMM, HH:mm", Lang.code).format(start), icon: Ic.calendar, onTap: () async {
+              child: Btn(DateFormat(Lang.es ? "EEE d MMM, HH:mm" : "EEE, MMM d, HH:mm", Lang.code).format(start), icon: Ic.calendar, onTap: () async {
                 final d = await pickDateSq(context: ctx, firstDate: DateTime(2000), lastDate: DateTime.now(), initialDate: start);
                 if (d == null || !ctx.mounted) return;
                 final t = await pickTimeSq(context: ctx, initialTime: TimeOfDay.fromDateTime(start));

@@ -170,7 +170,7 @@ class _CalendarViewState extends State<CalendarView> {
               CalMode.year => tr('Tap a month to open it', 'Toca un mes para abrirlo'),
               _ => '${_focus.year}',
             };
-            final big = _mode == CalMode.day ? DateFormat(Lang.es ? "d 'de' MMMM" : "d MMMM", Lang.code).format(_focus) : shown;
+            final big = _mode == CalMode.day ? DateFormat(Lang.es ? "d 'de' MMMM" : "MMMM d", Lang.code).format(_focus) : shown;
             final views4 = PillTabs<CalMode>(
               items: [
                 PillTab(CalMode.day, tr('Day', 'Día'), Ic.sun, color: C.amber),

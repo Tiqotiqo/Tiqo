@@ -340,7 +340,7 @@ class _StatsViewState extends State<StatsView> {
                                   const SizedBox(width: Sp.md),
                                   Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
                                   const SizedBox(width: Sp.md),
-                                  Text(DateFormat('d MMM', Lang.code).format(t.completedAt!), style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: _tab)),
+                                  Text(DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.completedAt!), style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: _tab)),
                                 ]),
                               ),
                             ),
@@ -592,7 +592,7 @@ class _WeekPairs extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = max(1.0, [...done, ...made].reduce(max));
     final monday = addDays(today, -(today.weekday - 1));
-    final fmt = DateFormat('d MMM', Lang.code);
+    final fmt = DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code);
     const plot = 120.0;
     return SizedBox(
       height: plot + 22,
@@ -750,7 +750,7 @@ class _YearHeat extends StatelessWidget {
                       if (day.isAfter(today)) return SizedBox(width: col, height: col);
                       final n = data[day] ?? 0;
                       return Tooltip(
-                        message: '${DateFormat('d MMM y', Lang.code).format(day)} · $n ${n == 1 ? 'completada' : 'completadas'}',
+                        message: '${DateFormat(Lang.es ? 'd MMM y' : 'MMM d, y', Lang.code).format(day)} · $n ${n == 1 ? 'completada' : 'completadas'}',
                         child: Container(
                           width: cell,
                           height: cell,

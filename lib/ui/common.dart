@@ -48,9 +48,9 @@ String fmtDue(Task t, DateTime now) {
   } else if (diff > 1 && diff < 7) {
     label = weekdayNames[d.weekday - 1];
   } else if (d.year == now.year) {
-    label = DateFormat('d MMM', Lang.code).format(d);
+    label = DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d);
   } else {
-    label = DateFormat('d MMM y', Lang.code).format(d);
+    label = DateFormat(Lang.es ? 'd MMM y' : 'MMM d, y', Lang.code).format(d);
   }
   if (t.hasTime) label += ', ${fmtTime(d)}';
   return label;
@@ -59,7 +59,7 @@ String fmtDue(Task t, DateTime now) {
 final _wdAbbr = Lang.es ? ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 String fmtShortDay(DateTime d, DateTime now) {
-  final base = '${_wdAbbr[d.weekday - 1]}, ${DateFormat('d MMM', Lang.code).format(d).replaceAll('.', '')}';
+  final base = '${_wdAbbr[d.weekday - 1]}, ${DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d).replaceAll('.', '')}';
   return d.year == now.year ? base : '$base ${d.year}';
 }
 
@@ -76,7 +76,7 @@ String fmtDay(DateTime d, DateTime now) {
   if (diff == 0) return tr('Today', 'Hoy');
   if (diff == 1) return tr('Tomorrow', 'Mañana');
   if (diff == -1) return tr('Yesterday', 'Ayer');
-  return toBeginningOfSentenceCase(DateFormat('EEEE d MMM', Lang.code).format(d));
+  return toBeginningOfSentenceCase(DateFormat(Lang.es ? 'EEEE d MMM' : 'EEEE, MMM d', Lang.code).format(d));
 }
 
 final _pendingSaves = <String, (Timer, VoidCallback)>{};

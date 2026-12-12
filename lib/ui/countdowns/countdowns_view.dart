@@ -122,7 +122,7 @@ class CountdownsView extends StatelessWidget {
                 child: ColoredBox(
                   color: M.card2,
                   child: Column(children: [
-                    MRow(icon: Ic.calendar, color: C.text2, title: tr('Date', 'Fecha'), value: DateFormat('d MMM y', Lang.code).format(date), onTap: () async {
+                    MRow(icon: Ic.calendar, color: C.text2, title: tr('Date', 'Fecha'), value: DateFormat(Lang.es ? 'd MMM y' : 'MMM d, y', Lang.code).format(date), onTap: () async {
                       final d = await pickDateSq(context: ctx, firstDate: DateTime(1900), lastDate: DateTime(2200), initialDate: date);
                       if (d != null) set(() => date = DateTime(d.year, d.month, d.day, date.hour, date.minute));
                     }),
@@ -146,7 +146,7 @@ class CountdownsView extends StatelessWidget {
               ),
             ] else
             Row(children: [
-              Btn(DateFormat('d MMMM y', Lang.code).format(date), icon: Ic.calendar, onTap: () async {
+              Btn(DateFormat(Lang.es ? 'd MMMM y' : 'MMMM d, y', Lang.code).format(date), icon: Ic.calendar, onTap: () async {
                 final d = await pickDateSq(context: ctx, firstDate: DateTime(1900), lastDate: DateTime(2200), initialDate: date);
                 if (d != null) set(() => date = DateTime(d.year, d.month, d.day, date.hour, date.minute));
               }),

@@ -135,7 +135,7 @@ class _HeroTextState extends State<_HeroText> {
               ),
               const SizedBox(height: 4),
               Text(
-                toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE, d 'de' MMMM" : "EEEE, d MMMM", Lang.code).format(_now)),
+                toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE, d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(_now)),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: Fs.md, fontWeight: FontWeight.w400, shadows: shadow),
@@ -572,7 +572,7 @@ class _CheckRowState extends State<_CheckRow> {
   Widget build(BuildContext context) {
     final t = widget.t;
     final late = dateOnly(t.due!).isBefore(widget.today);
-    final when = late ? DateFormat('d MMM', Lang.code).format(t.due!).replaceAll('.', '') : (t.hasTime ? fmtTime(t.due!) : '');
+    final when = late ? DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.due!).replaceAll('.', '') : (t.hasTime ? fmtTime(t.due!) : '');
     final pc = t.priority == Priority.none ? C.faint : priorityColor(t.priority, C.faint);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -1115,7 +1115,7 @@ class _NotesTile extends StatelessWidget {
       if (m < 2) return 'ahora';
       if (m < 60) return tr('$m min ago', 'hace $m min');
       if (m < 60 * 24) return tr('${m ~/ 60} h ago', 'hace ${m ~/ 60} h');
-      return DateFormat('d MMM', Lang.code).format(d).replaceAll('.', '');
+      return DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d).replaceAll('.', '');
     }
 
     return _Tile(

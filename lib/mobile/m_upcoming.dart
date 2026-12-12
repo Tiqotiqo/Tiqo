@@ -49,7 +49,7 @@ class MUpcoming extends StatelessWidget {
       final String key;
       if (d.isBefore(monthStart)) {
         final mon = addDays(d, -(d.weekday - 1));
-        key = tr('Week of ${DateFormat('d MMM', 'en').format(mon)}', 'Semana del ${DateFormat('d MMM', Lang.code).format(mon)}');
+        key = tr('Week of ${DateFormat('MMM d', 'en').format(mon)}', 'Semana del ${DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(mon)}');
       } else {
         key = toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(d));
       }
@@ -131,7 +131,7 @@ class _Day extends StatelessWidget {
     final tomorrow = day == addDays(today, 1);
     final free = tasks.isEmpty;
     final name = tomorrow ? tr('Tomorrow', 'Mañana') : toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(day));
-    final date = tomorrow ? DateFormat('EEE d MMM', Lang.code).format(day).replaceAll('.', '') : DateFormat('d MMM', Lang.code).format(day).replaceAll('.', '');
+    final date = tomorrow ? DateFormat(Lang.es ? 'EEE d MMM' : 'EEE, MMM d', Lang.code).format(day).replaceAll('.', '') : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(day).replaceAll('.', '');
     void add() => showMQuickAdd(context, const Sel.smart(SmartList.inbox), day: day);
 
     final Widget node = tomorrow

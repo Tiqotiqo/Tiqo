@@ -152,7 +152,7 @@ class _AskTiqoState extends State<_AskTiqo> {
       return;
     }
     final v = Vault.instance;
-    final title = tr('Voice note · ${DateFormat("d MMM, HH:mm", 'en').format(DateTime.now())}', 'Nota de voz · ${DateFormat("d MMM, HH:mm", Lang.code).format(DateTime.now())}');
+    final title = tr('Voice note · ${DateFormat("MMM d, HH:mm", 'en').format(DateTime.now())}', 'Nota de voz · ${DateFormat(Lang.es ? "d MMM, HH:mm" : "MMM d, HH:mm", Lang.code).format(DateTime.now())}');
     final n = v.newNote(title: title, folder: tr('Voice notes', 'Notas de voz'), body: voiceBlock(saveVoice(r.clip), r.clip));
     setState(() {
       _noteId = n.id;

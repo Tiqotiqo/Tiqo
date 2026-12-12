@@ -315,7 +315,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
     }
   }
 
-  static String _d(DateTime d) => DateFormat('d MMM', Lang.code).format(d).replaceAll('.', '');
+  static String _d(DateTime d) => DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d).replaceAll('.', '');
 
   @override
   Widget build(BuildContext context) {

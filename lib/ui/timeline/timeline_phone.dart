@@ -34,7 +34,7 @@ const _scales = {'week': 46.0, 'month': 18.0, 'quarter': 7.0};
 
 int _days(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 DateTime _plus(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
-String _d(DateTime d) => DateFormat('d MMM', Lang.code).format(d).replaceAll('.', '');
+String _d(DateTime d) => DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d).replaceAll('.', '');
 
 class _Line {
   _Line.group(this.key, this.label, this.color, this.count, this.done) : task = null;

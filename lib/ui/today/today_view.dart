@@ -204,7 +204,7 @@ class _TodayViewState extends State<TodayView> {
     final topBlock = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHeader(
         title: title,
-        subtitle: toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE, d 'de' MMMM" : "EEEE, d MMMM", Lang.code).format(_day)),
+        subtitle: toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE, d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(_day)),
         onMenu: widget.onMenu,
         actions: [
           Builder(
