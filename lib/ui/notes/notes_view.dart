@@ -821,7 +821,7 @@ class _TopBar extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: Row(
+            child: LayoutBuilder(builder: (context, box) => box.maxWidth < 48 ? const SizedBox.shrink() : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (note == null || nn.mode == 'graph')
@@ -874,7 +874,7 @@ class _TopBar extends StatelessWidget {
                   ),
                 ],
               ],
-            ),
+            )),
           ),
           SizedBox(width: narrow ? 6 : 12),
           PillTabs<String>(

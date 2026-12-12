@@ -232,7 +232,7 @@ class _Card extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           if (days != 0)
-            Flexible(
+            Expanded(
               flex: 2,
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 5),
@@ -240,7 +240,7 @@ class _Card extends StatelessWidget {
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
               ),
             ),
-          const Spacer(),
+          if (days == 0) const Spacer(),
           if (c.yearly) Padding(padding: EdgeInsets.only(bottom: 6), child: Tooltip(message: tr('Every year', 'Cada año'), child: Icon(Ic.repeat, size: 13, color: C.faint))),
         ]),
         const SizedBox(height: Sp.sm),
