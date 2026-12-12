@@ -131,7 +131,7 @@ class Reminders extends ChangeNotifier {
             if (left != 7 && left != 1) continue;
             out.add(Alert(
               key: 'e|${sub.id}|${x.id}|$left|${dayKey(x.date)}',
-              title: '${x.kind} · ${sub.name}${x.title.isNotEmpty && x.title != x.kind ? ': ${x.title}' : ''}',
+              title: '${Exam.label(x.kind)} · ${sub.name}${x.title.isNotEmpty && x.title != x.kind ? ': ${x.title}' : ''}',
               body: left == 1 ? tr('Tomorrow', 'Mañana') : tr('In 7 days', 'Dentro de 7 días'),
               at: dayAt,
               subjectId: sub.id,
@@ -191,7 +191,7 @@ class Reminders extends ChangeNotifier {
               if (left != 7 && left != 1) continue;
               out.add(Alert(
                 key: 'e|${sub.id}|${x.id}|$left|${dayKey(x.date)}',
-                title: '${x.kind} · ${sub.name}${x.title.isNotEmpty && x.title != x.kind ? ': ${x.title}' : ''}',
+                title: '${Exam.label(x.kind)} · ${sub.name}${x.title.isNotEmpty && x.title != x.kind ? ': ${x.title}' : ''}',
                 body: left == 1 ? tr('Tomorrow', 'Mañana') : tr('In 7 days', 'Dentro de 7 días'),
                 at: dayAt,
                 subjectId: sub.id,

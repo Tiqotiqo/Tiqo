@@ -59,7 +59,7 @@ extension CalendarOps on AppState {
           if (dateOnly(x.date) == d0)
             CalEvent(
               id: 'exam:${sub.id}:${x.id}',
-              title: '${x.kind} · ${sub.name}${x.title.isNotEmpty && x.title != x.kind ? ': ${x.title}' : ''}',
+              title: '${Exam.label(x.kind)} · ${sub.name}${x.title.isNotEmpty && x.title != x.kind ? ': ${x.title}' : ''}',
               start: d0,
               end: addDays(d0, 1),
               allDay: true,

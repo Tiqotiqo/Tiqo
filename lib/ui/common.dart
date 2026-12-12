@@ -22,7 +22,7 @@ import 'color_picker.dart';
 import 'glyph.dart' show Glyph;
 import '../app/lang.dart';
 
-const weekdayShort = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+final weekdayShort = Lang.es ? const ['L', 'M', 'X', 'J', 'V', 'S', 'D'] : const ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 final weekdayNames = [tr('Monday', 'Lunes'), tr('Tuesday', 'Martes'), tr('Wednesday', 'Miércoles'), tr('Thursday', 'Jueves'), tr('Friday', 'Viernes'), tr('Saturday', 'Sábado'), tr('Sunday', 'Domingo')];
 
 String fmtTime(DateTime d) => AppState.instance.use24h ? DateFormat('HH:mm').format(d) : DateFormat('h:mm a', Lang.code).format(d);
