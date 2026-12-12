@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_today_desc">Lo que te queda hoy, con un botón para apuntar</string>
-    <string name="widget_habits_desc">Tus hábitos de hoy y sus rachas</string>
-    <string name="widget_week_desc">La semana y lo próximo con hora</string>
-    <string name="widget_focus_desc">Tu tiempo de Focus de hoy</string>
-    <string name="widget_countdown_desc">Los días que faltan para lo próximo</string>
+    <string name="widget_today_desc">What\'s left today, with a button to jot things down</string>
+    <string name="widget_habits_desc">Today\'s habits and their streaks</string>
+    <string name="widget_week_desc">The week and what\'s coming up next</string>
+    <string name="widget_focus_desc">Your Focus time today</string>
+    <string name="widget_countdown_desc">Days left until what\'s next</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_habits">Habits</string>
+    <string name="widget_week">Week</string>
+    <string name="widget_focus">Focus</string>
+    <string name="widget_countdown">Countdown</string>
+    <string name="widget_loading">Open Tiqotiqo to load the widget</string>
 </resources>

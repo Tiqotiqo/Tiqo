@@ -18,7 +18,7 @@
         android:layout_height="match_parent"
         android:background="@drawable/tiqo_widget_bg"
         android:gravity="center"
-        android:text="Abre Tiqotiqo para cargar el widget"
+        android:text="@string/widget_loading"
         android:textColor="#A3A3A3"
         android:textSize="13sp"
         android:visibility="gone" />
