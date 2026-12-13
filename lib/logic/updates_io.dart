@@ -11,7 +11,8 @@ Future<UpdateInfo?> fetchLatest() async {
     req.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
     req.headers.set(HttpHeaders.userAgentHeader, 'tiqotiqo');
     final res = await req.close().timeout(const Duration(seconds: 10));
-    if (res.statusCode != 200) return null;
+    if (res.statusCode == 404) return null;
+    if (res.statusCode != 200) throw HttpException('status ${res.statusCode}');
     final m = jsonDecode(await res.transform(utf8.decoder).join()) as Map<String, dynamic>;
     final tag = (m['tag_name'] ?? m['version'] ?? '') as String;
     if (tag.isEmpty) return null;

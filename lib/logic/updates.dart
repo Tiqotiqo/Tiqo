@@ -2,7 +2,12 @@ export 'updates_stub.dart' if (dart.library.io) 'updates_io.dart';
 
 const appVersion = '0.1.0';
 const appChannel = 'beta';
-const updateFeed = '';
+const updateFeed = 'https://api.github.com/repos/Tiqotiqo/Tiqo/releases/latest';
+const websiteUrl = 'https://tiqotiqo.github.io';
+const repoUrl = 'https://github.com/Tiqotiqo/Tiqo';
+const issuesUrl = 'https://github.com/Tiqotiqo/Tiqo/issues/new/choose';
+const contactEmail = 'inlitx@proton.me';
+const supportUrl = 'https://ko-fi.com/inlitx';
 
 class UpdateInfo {
   const UpdateInfo(this.version, {this.notes = '', this.url = ''});
