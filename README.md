@@ -27,15 +27,28 @@
 
 ## Why Tiqotiqo exists
 
-I'm the developer of [Streak](https://github.com/InlitX/streak), a habit tracker. Over time I got a lot of emails and requests, and I noticed something: many people were using Streak to study, and they wanted to take it further. I couldn't do that without breaking what Streak is. A habit app should stay a habit app.
+I'm a big fan of Obsidian. I love the freedom it gives you: a huge community, thousands of plugins, and the option to write your own code to shape it exactly how you want. As a student, I also built a small desktop app and companion to manage my studies. It solved a few of my problems, but it wasn't much more than that.
 
-But I'm a student too, and I had the same need. So I built the app I was missing.
+Then I launched [Streak](https://github.com/InlitX/streak), and a community of students and people who use it every day grew around it. Talking to them, I saw that many had the same needs I had. So I thought: why not take that little app to the next level? That's how Tiqotiqo was born.
 
-Tiqotiqo puts everything a student needs in one place. A canvas to draw and think on. Your subjects organized like your university or school portal, each one with its files, notes, assignments and exams, but arranged your way. Tasks, calendar, habits, Focus, notes and a lot more, with more on the way. The idea is simple: you shouldn't have to keep searching for the perfect app that has everything, and you shouldn't have to pay with your data to get the basics.
+Tiqotiqo brings everything together in one place. Tasks, calendar, habits, Focus, notes, a canvas to draw and think on, and your subjects organized like your school or university portal, each with its files, notes, assignments and exams, arranged your way. It's made with students in mind, but anyone who wants to plan their day or take notes can use it. You shouldn't have to keep searching for the perfect app that has everything, and you shouldn't have to pay with your data to get the basics.
 
-It's also not meant to be an app that just sits there. It's meant to give you real results when you use it. We've all been there: you find a new app, you want to start, and then you get lost in it and nothing changes. Tiqotiqo tries to get past that point and actually pull you in, so you get your tasks done and keep improving.
+It's also not meant to be an app that just sits there. We've all been there: you find a new app, you want to start, and then you get lost in it and nothing changes. Tiqotiqo tries to get past that point and actually pull you in, so you get your things done and keep improving.
 
-I built it from my own point of view, around what I needed as a student, and it will keep getting better. But this isn't the end, it's the beginning. I hope the community that has grown around Streak and my other projects keeps sharing its ideas, so that together we can build something that really fits our needs. Not a product from a company that ran a marketing study and decided what users want. Here, the users decide. There's no company behind this, just people.
+This isn't the end, it's the beginning. I hope the community around Streak and my other projects keeps sharing its ideas, so that together we build something that really fits our needs. Not a product from a company that ran a marketing study and decided what users want. Here, the users decide. There's no company behind this, just people.
+
+## Roadmap
+
+Tiqotiqo already covers tasks, calendar, habits, Focus, notes, canvas, boards and studies on Android, Windows and Linux. Coming next:
+
+- A calmer, faster interface, consistent across every section
+- Type `/` in a note to insert tables, callouts, toggles and more
+- Databases and collections, starting with books: cover, progress, status and notes
+- A lecture player for class videos, with timestamped notes
+- Split view: any two sections side by side, like vault and canvas
+- Flashcards, grade tracker, spaces, and import from Obsidian and Notion
+
+See the full [roadmap](ROADMAP.md), and [suggest an idea](https://github.com/Tiqotiqo/Tiqo/issues/new/choose) if something is missing.
 
 ## Thank you
 
