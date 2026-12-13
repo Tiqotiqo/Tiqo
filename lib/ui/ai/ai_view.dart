@@ -489,8 +489,7 @@ class _AiViewState extends State<AiView> {
           ),
         ],
       ),
-    ]),
-    ]));
+    );
   }
 }
 
@@ -501,7 +500,7 @@ class _Config extends StatefulWidget {
 }
 
 class _ConfigState extends State<_Config> {
-  bool _testing = false, _ok = false;
+  bool _testing = false, _ok = false, _adv = false;
   String? _status;
   List<String> _models = const [];
 
@@ -509,7 +508,12 @@ class _ConfigState extends State<_Config> {
 
   void _syncCtrls(AppState s, AiProvider p) {
     void set(TextEditingController c, String v) {
-      if (c.text != v) c.value = TextEditingValue(text: v, selection: TextSelection.collapsed(offset: v.length));
+      if (c.text != v) {
+        c.value = TextEditingValue(
+          text: v,
+          selection: TextSelection.collapsed(offset: v.length),
+        );
+      }
     }
 
     set(_key, s.setting<String>('aiKey:${p.id}', ''));
@@ -524,6 +528,8 @@ class _ConfigState extends State<_Config> {
     _base.dispose();
     super.dispose();
   }
+
+  bool _signing = false;
 
   void _pick(AppState s, String id) {
     s.setSetting('aiProvider', id);
@@ -557,209 +563,451 @@ class _ConfigState extends State<_Config> {
     _syncCtrls(s, p);
     final desktop = netSupported && !kIsWeb && (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.linux);
     Widget label(String t) => Padding(
-          padding: const EdgeInsets.fromLTRB(2, Sp.lg + 2, 0, Sp.sm),
-          child: Text(t, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
-        );
+      padding: const EdgeInsets.fromLTRB(2, Sp.lg + 2, 0, Sp.sm),
+      child: Text(
+        t,
+        style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.faint),
+      ),
+    );
     return Panel(
-      padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xs, Sp.lg, Sp.lg),
-      child: ListView(children: [
-        label('Cuentas'),
-        for (final a in aiAccounts(s))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Hover(
-              onTap: () => useAiAccount(s, a),
-              on: activeAiAccount(s) == a.name,
-              r: R.sm,
-              padding: const EdgeInsets.only(left: Sp.md, right: 2),
-              builder: (h) => SizedBox(
-                height: 36,
-                child: Row(children: [
-                  Icon(activeAiAccount(s) == a.name ? Ic.check : Ic.sparkle, size: 14, color: activeAiAccount(s) == a.name ? C.text : C.faint),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text))),
-                  Text(providerById(a.provider).name, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
-                  IconBtn(Ic.trash2, tip: 'Quitar cuenta', size: 28, iconSize: 13, onTap: () => saveAiAccounts(s, aiAccounts(s)..removeWhere((x) => x.name == a.name))),
-                ]),
+      padding: const EdgeInsets.fromLTRB(Sp.md, Sp.xs, Sp.md, 0),
+      child: EdgeFade(
+        top: 24,
+        bottom: 32,
+        child: ListView(
+          padding: EdgeInsets.only(bottom: MediaQuery.sizeOf(context).width < 600 ? 130 + MediaQuery.viewPaddingOf(context).bottom : Sp.xl),
+          children: [
+            _cfgCard('1 · Elige tu IA', [
+              if (ChatgptAuth.supported) ...[
+                label('Con tu plan · sin claves'),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [for (final x in availableProviders.where((x) => x.kind == 'chatgpt')) Pill(label: x.name, selected: x.id == p.id, onTap: () => _pick(s, x.id))],
+                ),
+              ],
+              label('En la nube · con tu clave de API'),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [for (final x in availableProviders.where((x) => !x.local && x.kind != 'chatgpt')) Pill(label: x.name, selected: x.id == p.id, onTap: () => _pick(s, x.id))],
               ),
-            ),
-          ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Btn('Guardar esta configuración', icon: Ic.plus, dense: true, onTap: () async {
-            final name = await _askName(context, '${p.name} ${aiAccounts(s).length + 1}');
-            if (name == null || name.isEmpty) return;
-            saveAiAccounts(s, [...aiAccounts(s)..removeWhere((x) => x.name == name), currentAiAccount(s, name)]);
-            s.setSetting('aiAccount', name);
-          }),
-        ),
-        label('En la nube · con tu clave de API'),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final x in providers.where((x) => !x.local)) Pill(label: x.name, selected: x.id == p.id, onTap: () => _pick(s, x.id)),
-        ]),
-        label('En tu equipo · gratis y sin internet'),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final x in providers.where((x) => x.local)) Pill(label: x.name, selected: x.id == p.id, onTap: () => _pick(s, x.id)),
-        ]),
-        const SizedBox(height: Sp.md),
-        Container(
-          padding: const EdgeInsets.all(Sp.md),
-          decoration: sqBox(color: C.s4, r: R.md, border: C.lineSoft),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(p.local ? Ic.lock : Ic.info, size: 14, color: p.local ? C.green : C.blue),
-            const SizedBox(width: Sp.sm),
-            Expanded(
-              child: Text(
-                p.local
-                    ? '${p.name} corre en tu ordenador: nada sale de él. Instálalo, descarga un modelo y pulsa «Probar».'
-                    : 'Con tu suscripción de Claude, ChatGPT o Gemini: elígelo arriba y se abre su web oficial dentro de Tiqo. '
-                        'En «Tiqo», el asistente usa una clave de API de ${p.name} (pagas lo que uses, se guarda solo en este equipo) y puede tocar tus tareas y notas.',
-                style: const TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.45),
+              label('En tu equipo · gratis y sin internet'),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [for (final x in availableProviders.where((x) => x.local)) Pill(label: x.name, selected: x.id == p.id, onTap: () => _pick(s, x.id))],
               ),
-            ),
-          ]),
-        ),
-        if (p.needsKey || p.id == 'custom') ...[
-          label('Clave de API'),
-          Field(
-            key: ValueKey('k${p.id}'),
-            controller: _key,
-            hint: 'Se guarda solo en este equipo',
-            icon: Ic.lock,
-            obscure: true,
-            mono: true,
-            onChanged: (t) => s.setSetting('aiKey:${p.id}', t.trim()),
-          ),
-        ],
-        if (p.keyUrl != null) ...[
-          const SizedBox(height: Sp.sm),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Btn(p.local ? 'Descargar ${p.name}' : 'Conseguir mi clave de ${p.name}', icon: Ic.link, ghost: true, dense: true, onTap: () => openExternal(p.keyUrl!)),
-          ),
-        ],
-        const SizedBox(height: Sp.sm),
-        Row(children: [
-          Btn(_testing ? 'Probando…' : 'Probar conexión', icon: Ic.refreshCw, dense: true, onTap: _testing ? null : () => _test()),
-          const SizedBox(width: Sp.sm),
-          if (_status != null)
-            Expanded(
-              child: Text(_status!,
-                  maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: _ok ? C.green : C.red, fontWeight: FontWeight.w500)),
-            ),
-        ]),
-        label('Modelo'),
-        if (_models.isNotEmpty) ...[
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final m in _models.take(24))
-              Pill(label: m, selected: s.setting<String>('aiModel:${p.id}', p.model) == m, onTap: () => s.setSetting('aiModel:${p.id}', m)),
-          ]),
-          const SizedBox(height: Sp.sm),
-        ],
-        Field(
-          key: ValueKey('m${p.id}'),
-          controller: _model,
-          mono: true,
-          icon: Ic.sparkle,
-          onChanged: (t) => s.setSetting('aiModel:${p.id}', t.trim()),
-        ),
-        label('Dirección'),
-        Field(
-          key: ValueKey('b${p.id}'),
-          controller: _base,
-          mono: true,
-          icon: Ic.link,
-          onChanged: (t) => s.setSetting('aiBase:${p.id}', t.trim()),
-        ),
-        const SizedBox(height: Sp.sm),
-        const Text('El asistente puede crear y completar tareas, leer y crear notas y ver tus estudios.', style: TextStyle(color: C.faint, fontSize: Fs.xs, height: 1.45)),
-        if (desktop) ...[
-        label('¿Tienes Claude Pro, Max o Team?'),
-        Container(
-          padding: const EdgeInsets.all(Sp.md),
-          decoration: sqBox(color: C.s4, r: R.md, border: C.lineSoft),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text(
-              'Usa tu suscripción desde la app oficial de Claude: Tiqo se conecta a Claude Desktop y Claude podrá ver, crear y completar tus tareas y notas. Sin claves y sin riesgo para tu cuenta.',
-              style: TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.45),
-            ),
-            const SizedBox(height: Sp.md),
-            Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
-              Btn('Conectar Claude Desktop', icon: Ic.link, primary: true, dense: true, onTap: !netSupported
-                  ? null
-                  : () async {
-                      if (!McpHost.running) {
-                        _mcpError = await startMcp();
-                        s.setSetting('mcpOn', _mcpError == null);
-                      }
-                      final err = _mcpError ?? await connectClaudeDesktop(McpHost.port);
-                      if (!context.mounted) return;
-                      setState(() {});
-                      toast(context, err ?? 'Listo: cierra y vuelve a abrir Claude Desktop');
-                    }),
-              Btn('Copiar para Claude Code', icon: Ic.copy, dense: true, onTap: () {
-                Clipboard.setData(ClipboardData(text: 'claude mcp add --transport http tiqo http://127.0.0.1:${McpHost.running ? McpHost.port : s.setting('mcpPort', 7341)}/mcp'));
-                toast(context, 'Comando copiado: pégalo en la terminal');
-              }),
+              const SizedBox(height: Sp.md),
+              Container(
+                padding: const EdgeInsets.all(Sp.md),
+                decoration: sqBox(color: C.s4, r: R.md, border: C.lineSoft),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(p.local ? Ic.lock : Ic.info, size: 14, color: p.local ? C.green : C.blue),
+                    const SizedBox(width: Sp.sm),
+                    Expanded(
+                      child: Text(
+                        p.kind == 'chatgpt'
+                            ? 'Entra con tu cuenta de ChatGPT (Go, Plus o Pro) en la web oficial de OpenAI. Tiqotiqo usa tu plan sin claves ni pagos aparte, '
+                                  'no ve tus chats ni tu memoria y la sesión se guarda solo en este equipo. Claude no permite esto: con Claude hace falta una clave.'
+                            : p.local
+                            ? '${p.name} corre en tu ordenador: nada sale de él. Instálalo, descarga un modelo y pulsa «Probar».'
+                            : 'Tiqotiqo no entra en tu cuenta de Claude.ai o ChatGPT. Usa una clave de API de ${p.name}: pagas solo lo que uses, '
+                                  'se guarda solo en este equipo y el asistente puede tocar tus tareas y notas. Sin pagar nada: un modelo local (Ollama, LM Studio).',
+                        style: const TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.45),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ]),
-          ]),
-        ),
-        label('Servidor MCP'),
-        Text(
-          netSupported
-              ? 'Deja que otras herramientas (Claude, Cursor…) lean y creen tareas en Tiqo. Solo escucha en este equipo.'
-              : 'Disponible en la app de escritorio.',
-          style: const TextStyle(color: C.faint, fontSize: Fs.xs, height: 1.45),
-        ),
-        const SizedBox(height: Sp.md),
-        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: McpHost.running ? C.green : C.ghost, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: Sp.sm + 2),
-          Expanded(
-            child: Text(McpHost.running ? 'Activo en el puerto ${McpHost.port}' : 'Apagado',
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text)),
-          ),
-          Btn(McpHost.running ? 'Parar' : 'Encender', dense: true, primary: !McpHost.running, onTap: !netSupported
-              ? null
-              : () async {
-                  if (McpHost.running) {
-                    await McpHost.stop();
-                    s.setSetting('mcpOn', false);
-                  } else {
-                    _mcpError = await startMcp();
-                    s.setSetting('mcpOn', _mcpError == null);
-                  }
-                  if (mounted) setState(() {});
-                }),
-        ]),
-        if (_mcpError != null) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: Text(_mcpError!, style: const TextStyle(color: C.red, fontSize: Fs.xs))),
-        if (McpHost.running) ...[
-          const SizedBox(height: Sp.md),
-          Hover(
-            onTap: () {
-              Clipboard.setData(ClipboardData(text: '{"mcpServers": {"tiqo": {"type": "http", "url": "http://127.0.0.1:${McpHost.port}/mcp"}}}'));
-              toast(context, 'Configuración copiada');
-            },
-            r: R.sm,
-            color: C.s4,
-            padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm + 2),
-            builder: (h) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Expanded(
-                child: Text('http://127.0.0.1:${McpHost.port}/mcp', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: C.text2)),
+            _cfgCard('2 · Conéctala', [
+              if (p.kind == 'chatgpt') ...[
+                const SizedBox(height: Sp.md),
+                if (ChatgptAuth.signedIn)
+                  Row(
+                    children: [
+                      const Icon(Ic.check, size: 15, color: C.green),
+                      const SizedBox(width: Sp.sm),
+                      Expanded(
+                        child: Text(
+                          'Dentro como ${ChatgptAuth.email ?? 'tu cuenta'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w400),
+                        ),
+                      ),
+                      Btn(
+                        'Salir',
+                        dense: true,
+                        ghost: true,
+                        onTap: () {
+                          ChatgptAuth.signOut();
+                          setState(() {
+                            _status = null;
+                            _models = const [];
+                          });
+                        },
+                      ),
+                    ],
+                  )
+                else
+                  SizedBox(
+                    width: double.infinity,
+                    child: Btn(
+                      _signing ? 'Esperando al navegador…' : 'Continuar con ChatGPT',
+                      pill: true,
+                      primary: true,
+                      onTap: _signing
+                          ? null
+                          : () async {
+                              setState(() => _signing = true);
+                              final err = await ChatgptAuth.signIn();
+                              if (!mounted) return;
+                              setState(() => _signing = false);
+                              if (context.mounted) toast(context, err ?? 'Listo: ya puedes hablar con tu plan de ChatGPT');
+                              if (err == null) _test();
+                            },
+                    ),
+                  ),
+              ],
+              if (p.needsKey || p.id == 'custom') ...[
+                label('Clave de API'),
+                Field(
+                  key: ValueKey('k${p.id}'),
+                  controller: _key,
+                  hint: 'Se guarda solo en este equipo',
+                  icon: Ic.lock,
+                  obscure: true,
+                  mono: true,
+                  onChanged: (t) => s.setSetting('aiKey:${p.id}', t.trim()),
+                ),
+              ],
+              if (p.keyUrl != null) ...[
+                const SizedBox(height: Sp.sm),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Btn(
+                    p.kind == 'chatgpt' ? 'Ver cuánto uso me queda' : (p.local ? 'Descargar ${p.name}' : 'Conseguir mi clave de ${p.name}'),
+                    icon: Ic.link,
+                    ghost: true,
+                    dense: true,
+                    onTap: () => openExternal(p.keyUrl!),
+                  ),
+                ),
+              ],
+              const SizedBox(height: Sp.sm),
+              Row(
+                children: [
+                  Btn(_testing ? 'Probando…' : 'Probar conexión', icon: Ic.refreshCw, dense: true, onTap: _testing ? null : () => _test()),
+                  const SizedBox(width: Sp.sm),
+                  if (_status != null)
+                    Expanded(
+                      child: Text(
+                        _status!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: Fs.xs, color: _ok ? C.green : C.red, fontWeight: FontWeight.w400),
+                      ),
+                    ),
+                ],
               ),
-              const SizedBox(width: Sp.sm),
-              Icon(Ic.copy, size: 15, color: h ? C.text : C.faint),
             ]),
-          ),
-        ],
-        ],
-      ]),
+            _cfgCard('3 · Modelo', [
+              Builder(
+                builder: (bc) {
+                  final cur = s.setting<String>('aiModel:${p.id}', p.model);
+                  final options = <String>{if (cur.isNotEmpty) cur, ...?knownModels[p.id], ..._models}.toList();
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: Hover(
+                          onTap: () async {
+                            final box = bc.findRenderObject() as RenderBox;
+                            final r = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height + 4)), [
+                              for (final m in options.take(30)) MenuOpt(m, modelName(m), icon: Ic.sparkle, selected: m == cur),
+                              const MenuOpt('', 'Escribir otro…', icon: Ic.pencil, divider: true),
+                            ], title: options.isEmpty ? 'Pulsa «Probar conexión» para ver los modelos' : null);
+                            if (r == null || !mounted) return;
+                            if (r.isEmpty) {
+                              final t = await askText(this.context, 'Modelo', initial: cur, hint: 'El nombre exacto que da ${p.name}', ok: 'Usar');
+                              if (t != null && t.trim().isNotEmpty) s.setSetting('aiModel:${p.id}', t.trim());
+                            } else {
+                              s.setSetting('aiModel:${p.id}', r);
+                            }
+                          },
+                          r: R.sm,
+                          color: C.s4,
+                          padding: const EdgeInsets.symmetric(horizontal: Sp.md),
+                          builder: (h) => SizedBox(
+                            height: 36,
+                            child: Row(
+                              children: [
+                                const Icon(Ic.sparkle, size: 15, color: C.faint),
+                                const SizedBox(width: Sp.sm),
+                                Expanded(
+                                  child: Text(
+                                    modelName(cur),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w400),
+                                  ),
+                                ),
+                                const SizedBox(width: Sp.xs),
+                                Icon(Ic.mExpandMoreRounded, size: 16, color: h ? C.text : C.faint),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+              if (_models.isEmpty && (knownModels[p.id] == null))
+                const Padding(
+                  padding: EdgeInsets.only(top: 6, left: 2),
+                  child: Text(
+                    'Pulsa «Probar conexión» y aquí saldrán los modelos que tienes de verdad.',
+                    style: TextStyle(fontSize: Fs.xs, color: C.faint),
+                  ),
+                ),
+            ]),
+            _cfgCard('Voz a texto', const [SttSettings()]),
+            _cfgCard('Cuentas guardadas', [
+              for (final a in aiAccounts(s))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Hover(
+                    onTap: () => useAiAccount(s, a),
+                    on: activeAiAccount(s) == a.name,
+                    r: R.sm,
+                    padding: const EdgeInsets.only(left: Sp.md, right: 2),
+                    builder: (h) => SizedBox(
+                      height: 36,
+                      child: Row(
+                        children: [
+                          Icon(activeAiAccount(s) == a.name ? Ic.check : Ic.sparkle, size: 14, color: activeAiAccount(s) == a.name ? C.text : C.faint),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              a.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.text),
+                            ),
+                          ),
+                          Text(
+                            providerById(a.provider).name,
+                            style: const TextStyle(fontSize: Fs.xs, color: C.faint),
+                          ),
+                          IconBtn(Ic.trash2, tip: 'Quitar cuenta', size: 28, iconSize: 13, onTap: () => saveAiAccounts(s, aiAccounts(s)..removeWhere((x) => x.name == a.name))),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Btn(
+                  'Guardar esta configuración',
+                  icon: Ic.plus,
+                  dense: true,
+                  onTap: () async {
+                    final name = await _askName(context, '${p.name} ${aiAccounts(s).length + 1}');
+                    if (name == null || name.isEmpty) return;
+                    saveAiAccounts(s, [...aiAccounts(s)..removeWhere((x) => x.name == name), currentAiAccount(s, name)]);
+                    s.setSetting('aiAccount', name);
+                  },
+                ),
+              ),
+            ]),
+            Padding(
+              padding: const EdgeInsets.only(top: Sp.md),
+              child: Hover(
+                onTap: () => setState(() => _adv = !_adv),
+                r: R.sm,
+                padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: Sp.sm),
+                builder: (h) => Row(
+                  children: [
+                    Text(
+                      'Avanzado',
+                      style: TextStyle(fontSize: Fs.sm, color: h ? C.text : C.text2, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(width: 4),
+                    AnimatedRotation(
+                      turns: _adv ? .5 : 0,
+                      duration: Mo.fast,
+                      child: Icon(Ic.mExpandMoreRounded, size: 16, color: h ? C.text : C.faint),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_adv)
+              _cfgCard(null, [
+                label('Dirección'),
+                Field(key: ValueKey('b${p.id}'), controller: _base, mono: true, icon: Ic.link, onChanged: (t) => s.setSetting('aiBase:${p.id}', t.trim())),
+                const SizedBox(height: Sp.sm),
+                const Text(
+                  'El asistente puede crear y completar tareas, leer y crear notas y ver tus estudios.',
+                  style: TextStyle(color: C.faint, fontSize: Fs.xs, height: 1.45),
+                ),
+              ]),
+            if (desktop) ...[
+              label('¿Tienes Claude Pro, Max o Team?'),
+              Container(
+                padding: const EdgeInsets.all(Sp.md),
+                decoration: sqBox(color: C.s4, r: R.md, border: C.lineSoft),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Usa tu suscripción desde la app oficial de Claude: Tiqotiqo se conecta a Claude Desktop y Claude podrá ver, crear y completar tus tareas y notas. Sin claves y sin riesgo para tu cuenta.',
+                      style: TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.45),
+                    ),
+                    const SizedBox(height: Sp.md),
+                    Wrap(
+                      spacing: Sp.sm,
+                      runSpacing: Sp.sm,
+                      children: [
+                        Btn(
+                          'Conectar Claude Desktop',
+                          icon: Ic.link,
+                          primary: true,
+                          dense: true,
+                          onTap: !netSupported
+                              ? null
+                              : () async {
+                                  if (!McpHost.running) {
+                                    _mcpError = await startMcp();
+                                    s.setSetting('mcpOn', _mcpError == null);
+                                  }
+                                  final err = _mcpError ?? await connectClaudeDesktop(McpHost.port);
+                                  if (!context.mounted) return;
+                                  setState(() {});
+                                  toast(context, err ?? 'Listo: cierra y vuelve a abrir Claude Desktop');
+                                },
+                        ),
+                        Btn(
+                          'Copiar para Claude Code',
+                          icon: Ic.copy,
+                          dense: true,
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: 'claude mcp add --transport http tiqo http://127.0.0.1:${McpHost.running ? McpHost.port : s.setting('mcpPort', 7341)}/mcp'));
+                            toast(context, 'Comando copiado: pégalo en la terminal');
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              label('Servidor MCP'),
+              Text(
+                netSupported ? 'Deja que otras herramientas (Claude, Cursor…) lean y creen tareas en Tiqotiqo. Solo escucha en este equipo.' : 'Disponible en la app de escritorio.',
+                style: const TextStyle(color: C.faint, fontSize: Fs.xs, height: 1.45),
+              ),
+              const SizedBox(height: Sp.md),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(color: McpHost.running ? C.green : C.ghost, shape: BoxShape.circle),
+                  ),
+                  const SizedBox(width: Sp.sm + 2),
+                  Expanded(
+                    child: Text(
+                      McpHost.running ? 'Activo en el puerto ${McpHost.port}' : 'Apagado',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.text),
+                    ),
+                  ),
+                  Btn(
+                    McpHost.running ? 'Parar' : 'Encender',
+                    dense: true,
+                    primary: !McpHost.running,
+                    onTap: !netSupported
+                        ? null
+                        : () async {
+                            if (McpHost.running) {
+                              await McpHost.stop();
+                              s.setSetting('mcpOn', false);
+                            } else {
+                              _mcpError = await startMcp();
+                              s.setSetting('mcpOn', _mcpError == null);
+                            }
+                            if (mounted) setState(() {});
+                          },
+                  ),
+                ],
+              ),
+              if (_mcpError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: Sp.sm),
+                  child: Text(
+                    _mcpError!,
+                    style: const TextStyle(color: C.red, fontSize: Fs.xs),
+                  ),
+                ),
+              if (McpHost.running) ...[
+                const SizedBox(height: Sp.md),
+                Hover(
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: '{"mcpServers": {"tiqo": {"type": "http", "url": "http://127.0.0.1:${McpHost.port}/mcp"}}}'));
+                    toast(context, 'Configuración copiada');
+                  },
+                  r: R.sm,
+                  color: C.s4,
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm + 2),
+                  builder: (h) => Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'http://127.0.0.1:${McpHost.port}/mcp',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: C.text2),
+                        ),
+                      ),
+                      const SizedBox(width: Sp.sm),
+                      Icon(Ic.copy, size: 15, color: h ? C.text : C.faint),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
     );
   }
+
+  Widget _cfgCard(String? title, List<Widget> children) => Container(
+    margin: const EdgeInsets.only(top: Sp.md),
+    padding: const EdgeInsets.fromLTRB(Sp.md, Sp.xs, Sp.md, Sp.md),
+    decoration: sqBox(color: C.s3, r: R.lg, border: C.lineSoft),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title != null)
+          Padding(
+            padding: const EdgeInsets.only(top: Sp.sm, bottom: 2),
+            child: Text(
+              title,
+              style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2),
+            ),
+          ),
+        ...children,
+      ],
+    ),
+  );
 }
 
 class _Answer extends StatelessWidget {
@@ -775,30 +1023,52 @@ class _Answer extends StatelessWidget {
     final error = !live && (noKey || text.startsWith('Error') || text.startsWith('Respuesta rara'));
     return Padding(
       padding: const EdgeInsets.only(top: Sp.md, bottom: Sp.sm),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Row(children: [
-          Icon(Ic.sparkle, size: 14, color: C.text2),
-          SizedBox(width: 6),
-          Text('Tiqo', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2)),
-        ]),
-        const SizedBox(height: Sp.sm),
-        if (!error)
-          MarkdownBody(data: live ? text : prepRich(text), selectable: !live, builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder()}, inlineSyntaxes: [InlineMathSyntax()], styleSheet: mdStyle(context))
-        else
-          Container(
-            padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.md),
-            decoration: sqBox(color: C.s4, r: R.md, border: C.line),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Icon(noKey ? Ic.lock : Ic.triangleAlert, size: 16, color: noKey ? C.text2 : C.red),
-              const SizedBox(width: Sp.md - 2),
-              Expanded(
-                child: Text(noKey ? 'Falta tu clave para usar el asistente.' : text,
-                    style: const TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w500, height: 1.4)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Ic.sparkle, size: 14, color: C.text2),
+              SizedBox(width: 6),
+              Text(
+                'Tiqo',
+                style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2),
               ),
-              if (noKey) ...[const SizedBox(width: Sp.sm), Btn('Añadir clave', dense: true, primary: true, onTap: onConfig)],
-            ]),
+            ],
           ),
-      ]),
+          const SizedBox(height: Sp.sm),
+          if (!error)
+            MarkdownBody(
+              data: live ? text : prepRich(text),
+              selectable: !live,
+              builders: {
+                'pre': RichBlockBuilder(styleSheet: mdStyle(context)),
+                'math': InlineMathBuilder(),
+              },
+              inlineSyntaxes: [InlineMathSyntax()],
+              styleSheet: mdStyle(context),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.md),
+              decoration: sqBox(color: C.s4, r: R.md, border: C.line),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Icon(noKey ? Ic.lock : Ic.triangleAlert, size: 16, color: noKey ? C.text2 : C.red),
+                  const SizedBox(width: Sp.md - 2),
+                  Expanded(
+                    child: Text(
+                      noKey ? 'Falta tu clave para usar el asistente.' : text,
+                      style: const TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w400, height: 1.4),
+                    ),
+                  ),
+                  if (noKey) ...[const SizedBox(width: Sp.sm), Btn('Añadir clave', dense: true, primary: true, onTap: onConfig)],
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -810,19 +1080,32 @@ Future<String?> _askName(BuildContext context, String initial) {
     width: 380,
     builder: (ctx) => Padding(
       padding: const EdgeInsets.all(Sp.lg + 2),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Nombre de la cuenta', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
-        const SizedBox(height: Sp.xs),
-        const Text('Por ejemplo «Trabajo» o «Personal». Guarda proveedor, clave y modelo.', style: TextStyle(fontSize: Fs.xs, color: C.faint)),
-        const SizedBox(height: Sp.md),
-        Field(controller: ctrl, autofocus: true, onSubmit: (v) => Navigator.pop(ctx, v.trim())),
-        const SizedBox(height: Sp.lg),
-        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          Btn('Cancelar', dense: true, onTap: () => Navigator.pop(ctx)),
-          const SizedBox(width: Sp.sm),
-          Btn('Guardar', dense: true, primary: true, onTap: () => Navigator.pop(ctx, ctrl.text.trim())),
-        ]),
-      ]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Nombre de la cuenta',
+            style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
+          ),
+          const SizedBox(height: Sp.xs),
+          const Text(
+            'Por ejemplo «Trabajo» o «Personal». Guarda proveedor, clave y modelo.',
+            style: TextStyle(fontSize: Fs.xs, color: C.faint),
+          ),
+          const SizedBox(height: Sp.md),
+          Field(controller: ctrl, autofocus: true, onSubmit: (v) => Navigator.pop(ctx, v.trim())),
+          const SizedBox(height: Sp.lg),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Btn('Cancelar', dense: true, onTap: () => Navigator.pop(ctx)),
+              const SizedBox(width: Sp.sm),
+              Btn('Guardar', dense: true, primary: true, onTap: () => Navigator.pop(ctx, ctrl.text.trim())),
+            ],
+          ),
+        ],
+      ),
     ),
   );
 }
