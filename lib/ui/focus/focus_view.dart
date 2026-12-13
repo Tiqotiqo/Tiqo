@@ -725,6 +725,12 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
   }
 
   static Future<String?> _pickFrom(BuildContext context, String title, List<(String, String, Color?)> items) {
+    if (touchUI(context)) {
+      return showMActions<String>(context, [
+        for (final (id, name, color) in items)
+          MAction(id, name, icon: id.isEmpty ? Ic.ban : Ic.circleDashed, color: id.isEmpty ? null : color, group: id.isEmpty ? 0 : 1),
+      ], title: title);
+    }
     return showSqDialog<String>(
       context,
       width: 420,
@@ -755,7 +761,7 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
                       ),
                       const SizedBox(width: Sp.md),
                       Expanded(
-                        child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: h ? C.text : C.text2)),
+                        child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: h ? C.text : C.text2)),
                       ),
                     ]),
                   ),
@@ -772,7 +778,7 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
     if (r != null) FocusController.instance.noteLast(r);
   }
 
-  Future<void> _editSession(BuildContext context, FocusSession? x) async {
+  static Future<void> _editSession(BuildContext context, FocusSession? x) async {
     final s = AppState.instance;
     final minutes = TextEditingController(text: '${x?.minutes ?? 25}');
     final note = TextEditingController(text: x?.note ?? '');
@@ -827,16 +833,19 @@ FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, chil
 }
 
 class _FocusClock extends StatelessWidget {
-  const _FocusClock({required this.maxWidth, required this.dots, required this.face});
+  const _FocusClock({required this.maxWidth, required this.dots, required this.face, this.zen = false, this.fg});
   final double maxWidth;
   final int dots;
   final String face;
+  final bool zen;
+  final Color? fg;
 
   @override
   Widget build(BuildContext context) {
     final f = context.watch<FocusController>();
     final tq = Tq.of(context);
     final color = phaseColor(f, tq);
+    final on = fg ?? tq.text;
     final text = _clock(f.stopwatch ? f.elapsed : f.remaining);
     return Column(mainAxisSize: MainAxisSize.min, children: [
       ConstrainedBox(
@@ -846,15 +855,15 @@ class _FocusClock extends StatelessWidget {
           child: KeyedSubtree(
             key: ValueKey(face),
             child: switch (face) {
-              'ring' => RingFace(text: text, progress: f.progress, color: color, running: f.running),
-              'cards' => CardsFace(text: text, color: color),
+              'ring' => RingFace(text: text, progress: f.progress, color: color, running: f.running, limit: zen ? 520 : 340),
+              'cards' => CardsFace(text: text, color: color, limit: maxWidth),
               'plain' => PlainFace(text: text),
-              _ => DotMatrixText(text: text, on: tq.text, off: C.text.withValues(alpha: .06), glow: f.running ? color : null),
+              _ => DotMatrixText(text: text, on: on, off: on.withValues(alpha: zen ? .08 : .06), glow: f.running ? color : null, maxPitch: zen ? 34 : 22),
             },
           ),
         ),
       ),
-      const SizedBox(height: Sp.xl),
+      SizedBox(height: zen ? 20 : Sp.xl),
       if (face != 'ring') DotProgress(value: f.progress, color: color, count: dots, running: f.running),
     ]);
   }
@@ -877,7 +886,7 @@ class _Stat extends StatelessWidget {
       child: Column(children: [
         Text(value, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
         const SizedBox(height: 2),
-        Text(label, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+        Text(label, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.faint)),
       ]),
     );
   }
@@ -937,7 +946,7 @@ class _PlayButton extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: color,
-          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10), spreadRadius: -6)],
+          boxShadow: Sh.float,
         ),
         child: AnimatedSwitcher(
           duration: Mo.fast,
@@ -977,6 +986,59 @@ class _ZenState extends State<_Zen> {
   bool _ui = true;
 
   @override
+  void initState() {
+    super.initState();
+    MascotStage.zen.value = true;
+  }
+
+  @override
+  void dispose() {
+    MascotStage.zen.value = false;
+    super.dispose();
+  }
+
+  Widget _tasks(FocusController f) {
+    final s = context.watch<AppState>();
+    final linked = f.taskId == null ? null : s.tasks[f.taskId];
+    final today = s.tasksFor(const Sel.smart(SmartList.today)).where((t) => t.isOpen && t.id != linked?.id).take(linked == null ? 6 : 5).toList();
+    final list = [?linked, ...today];
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: 300,
+      padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.sm),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: .35),
+        borderRadius: BorderRadius.circular(R.lg),
+        border: Border.all(color: Colors.white.withValues(alpha: .08)),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 4),
+          child: Text(linked != null ? 'Ahora' : 'Para hoy', style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+        ),
+        for (final t in list)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 1),
+            child: Row(children: [
+              CheckBurst(checked: !t.isOpen, size: 18, color: t.id == linked?.id ? phaseColor(f, Tq.of(context)) : C.muted, onTap: () {
+                final was = t.isOpen;
+                s.toggle(t);
+                if (was) MascotCheer.fire();
+              }),
+              const SizedBox(width: 2),
+              Expanded(
+                child: Text(t.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: Fs.sm, color: t.id == linked?.id ? C.text : C.text2, fontWeight: t.id == linked?.id ? FontWeight.w600 : FontWeight.w400)),
+              ),
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final f = context.watch<FocusController>();
     final tq = Tq.of(context);
@@ -997,6 +1059,7 @@ class _ZenState extends State<_Zen> {
             onTap: () => setState(() => _ui = !_ui),
             child: LayoutBuilder(builder: (context, c) {
               return Stack(children: [
+                const Positioned.fill(child: FocusBackdrop()),
                 if (glass)
                   Positioned.fill(
                     child: DecoratedBox(
@@ -1007,17 +1070,27 @@ class _ZenState extends State<_Zen> {
                   ),
                 Center(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(phaseLabel(f), style: TextStyle(fontSize: Fs.sm, letterSpacing: .2, fontWeight: FontWeight.w500, color: fg.withValues(alpha: .7))),
+                    Text(phaseLabel(f), style: TextStyle(fontSize: Fs.sm, letterSpacing: .2, fontWeight: FontWeight.w400, color: fg.withValues(alpha: .7))),
                     const SizedBox(height: 24),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: min(c.maxWidth * .8, 900)),
-                      child: RepaintBoundary(
-                        child: DotMatrixText(text: _clock(f.stopwatch ? f.elapsed : f.remaining), on: fg, off: fg.withValues(alpha: .08), glow: f.running ? color : null, maxPitch: 34),
+                    RepaintBoundary(
+                      child: _FocusClock(
+                        maxWidth: min(c.maxWidth * .8, 900),
+                        dots: ((c.maxWidth * .8) / 12).floor().clamp(12, 60),
+                        face: focusFace(context.watch<AppState>()),
+                        zen: true,
+                        fg: fg,
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    DotProgress(value: f.progress, color: color, count: ((c.maxWidth * .8) / 12).floor().clamp(12, 60), running: f.running),
                   ]),
+                ),
+                Positioned(
+                  left: Sp.xl,
+                  bottom: 48,
+                  child: AnimatedOpacity(
+                    opacity: _ui && c.maxWidth >= 760 ? 1 : 0,
+                    duration: springMs,
+                    child: IgnorePointer(ignoring: !_ui || c.maxWidth < 760, child: _tasks(f)),
+                  ),
                 ),
                 Positioned(
                   left: 0,
@@ -1029,11 +1102,18 @@ class _ZenState extends State<_Zen> {
                     child: IgnorePointer(
                       ignoring: !_ui,
                       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        MRound(Ic.minimize2, tip: 'Salir', size: 48, color: fg.withValues(alpha: .8), fill: Colors.white.withValues(alpha: .08), onTap: () => Navigator.of(context).maybePop()),
-                        const SizedBox(width: 18),
-                        MRound(f.running ? Ic.pause : Ic.play, tip: f.running ? 'Pausa' : 'Empezar', size: 64, color: C.onPrimary, fill: C.primary, onTap: () => f.running ? f.pause() : f.start()),
-                        const SizedBox(width: 18),
-                        MRound(Ic.skipForward, tip: 'Saltar', size: 48, color: fg.withValues(alpha: f.stopwatch ? .3 : .8), fill: Colors.white.withValues(alpha: .08), onTap: f.stopwatch ? null : f.skip),
+                        _RoundGlass(icon: Ic.minimize2, tip: 'Salir', visible: true, onTap: () => Navigator.of(context).maybePop()),
+                        const SizedBox(width: Sp.xl),
+                        Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
+                          _PlayButton(f: f, color: color),
+                          if (context.select<AppState, bool>((s) => s.setting('mascot', true)))
+                            Positioned(
+                              top: -40,
+                              child: IgnorePointer(child: Mascot(mood: f.running ? TiqoMood.focus : TiqoMood.idle, size: 46)),
+                            ),
+                        ]),
+                        const SizedBox(width: Sp.xl),
+                        _RoundGlass(icon: Ic.skipForward, tip: 'Saltar', visible: !f.stopwatch && !(f.strict && f.running), onTap: f.skip),
                       ]),
                     ),
                   ),
@@ -1054,14 +1134,14 @@ class _Settings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppState.instance;
-    Widget stepper(String label, String key, int value, int minV, int maxV, int step) => SizedBox(
+    Widget stepper(String label, String key, int value, int minV, int maxV, int step, [String unit = 'min']) => SizedBox(
           height: 40,
           child: Row(children: [
             Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.text))),
             IconBtn(Ic.minus, size: _touch(context) ? 40 : 28, iconSize: 14, tip: 'Menos', onTap: value > minV && !f.running ? () => s.setSetting(key, value - step) : null),
             SizedBox(
-              width: 44,
-              child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+              width: 62,
+              child: Text(unit.isEmpty ? '$value' : '$value $unit', textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
             ),
             IconBtn(Ic.plus, size: _touch(context) ? 40 : 28, iconSize: 14, tip: 'Más', onTap: value < maxV && !f.running ? () => s.setSetting(key, value + step) : null),
           ]),
@@ -1077,15 +1157,239 @@ class _Settings extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xs, Sp.sm, Sp.xs),
       decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
       child: Column(children: [
-        stepper('Concentración (min)', 'pomoWork', f.workMin, 5, 180, 5),
+        if (f.running)
+          const Padding(
+            padding: EdgeInsets.only(top: Sp.sm, bottom: Sp.xs, right: Sp.sm),
+            child: Row(children: [
+              Icon(Ic.info, size: 15, color: C.faint),
+              SizedBox(width: Sp.sm),
+              Expanded(child: Text('Para el temporizador para cambiar los tiempos.', style: TextStyle(fontSize: Fs.sm, color: C.faint))),
+            ]),
+          ),
+        stepper('Concentración', 'pomoWork', f.workMin, 5, 180, 5),
         stepper('Descanso corto', 'pomoShort', f.shortMin, 1, 30, 1),
         stepper('Descanso largo', 'pomoLong', f.longMin, 5, 60, 5),
-        stepper('Largo cada', 'pomoLongEvery', f.longEvery, 2, 8, 1),
-        stepper('Objetivo diario (min)', 'focusGoal', s.setting('focusGoal', 120), 15, 600, 15),
-        toggle('Modo estricto (no se puede pausar)', f.strict, (v) => s.setSetting('pomoStrict', v)),
+        stepper('Pomodoros hasta el largo', 'pomoLongEvery', f.longEvery, 2, 8, 1, ''),
+        stepper('Objetivo diario', 'focusGoal', s.setting('focusGoal', 120), 15, 600, 15),
+        toggle('Sin pausas (modo estricto)', f.strict, (v) => s.setSetting('pomoStrict', v)),
         toggle('Empezar lo siguiente solo', f.autoNext, (v) => s.setSetting('pomoAuto', v)),
         toggle('Pantalla siempre encendida', f.keepAwake, (v) => s.setSetting('pomoAwake', v)),
       ]),
+    );
+  }
+}
+
+class _FocusSettingsPage extends StatelessWidget {
+  const _FocusSettingsPage({required this.onEdit});
+  final Future<void> Function(BuildContext, FocusSession?) onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final f = context.watch<FocusController>();
+    final pad = MediaQuery.paddingOf(context);
+    final today = dateOnly(DateTime.now());
+    final list = s.sessions.values.where((x) => !x.start.isBefore(addDays(today, -6))).toList()..sort((a, b) => b.start.compareTo(a.start));
+    final week = [for (var i = 6; i >= 0; i--) addDays(today, -i)];
+    final perDay = [for (final d in week) s.focusMinutesOn(d)];
+    final peak = perDay.fold<int>(1, max);
+    final weekTotal = perDay.fold<int>(0, (a, b) => a + b);
+    final goal = s.setting('focusGoal', 120);
+
+    Widget step(IconData icon, Color color, String label, String key, int value, int minV, int maxV, int by, [String unit = 'min']) {
+      Widget btn(IconData i, bool on, int to) => MPress(
+            onTap: on ? () => s.setSetting(key, to) : null,
+            haptic: true,
+            radius: 17,
+            scale: .88,
+            child: SizedBox(width: 34, height: 34, child: Icon(i, size: 16, color: on ? C.text2 : C.ghost)),
+          );
+      return SizedBox(
+        height: 58,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.lg, 0, 10, 0),
+          child: Row(children: [
+            SizedBox(width: 26, child: Icon(icon, size: 21, color: color)),
+            const SizedBox(width: 14),
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text))),
+            Container(
+              height: 38,
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              decoration: BoxDecoration(color: M.card2, borderRadius: BorderRadius.circular(19)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                btn(Ic.minus, value > minV && !f.running, value - by),
+                SizedBox(
+                  width: 64,
+                  child: Text(unit.isEmpty ? '$value' : '$value $unit', maxLines: 1, softWrap: false, textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                ),
+                btn(Ic.plus, value < maxV && !f.running, value + by),
+              ]),
+            ),
+          ]),
+        ),
+      );
+    }
+
+    Widget sw(IconData icon, Color color, String label, String sub, bool v, ValueChanged<bool> on) => MPress(
+          onTap: () => on(!v),
+          scale: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 62),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.lg, 10, Sp.md, 10),
+              child: Row(children: [
+                SizedBox(width: 26, child: Icon(icon, size: 21, color: color)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(label, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
+                    const SizedBox(height: 2),
+                    Text(sub, style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.3)),
+                  ]),
+                ),
+                const SizedBox(width: Sp.sm),
+                Toggle(v, on),
+              ]),
+            ),
+          ),
+        );
+
+    return Scaffold(
+      backgroundColor: M.bg,
+      body: Padding(
+        padding: EdgeInsets.only(top: pad.top),
+        child: EdgeFade(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, pad.bottom + Sp.x2),
+            children: [
+              Row(children: [
+                MRound(Ic.chevronLeft, tip: 'Atrás', onTap: () => Navigator.of(context).maybePop()),
+                const SizedBox(width: Sp.md),
+                const Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text('Pomodoro', maxLines: 1, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
+                    SizedBox(height: 2),
+                    Text('Tiempos y registro', style: TextStyle(fontSize: Fs.sm, color: C.faint)),
+                  ]),
+                ),
+              ]),
+              const SizedBox(height: Sp.lg),
+              Container(
+                padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.lg, Sp.lg, Sp.md),
+                decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(M.radius)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Text('${weekTotal ~/ 60}h ${(weekTotal % 60).toString().padLeft(2, '0')}m',
+                        style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -.8, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                    const SizedBox(width: 8),
+                    const Padding(padding: EdgeInsets.only(bottom: 5), child: Text('en 7 días', style: TextStyle(fontSize: Fs.sm, color: C.faint))),
+                  ]),
+                  const SizedBox(height: Sp.lg),
+                  SizedBox(
+                    height: 96,
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      for (var i = 0; i < 7; i++)
+                        Expanded(
+                          child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                            TweenAnimationBuilder<double>(
+                              tween: Tween(end: perDay[i] / peak),
+                              duration: const Duration(milliseconds: 500),
+                              curve: Mo.settle,
+                              builder: (_, v, _) => Container(
+                                height: 62 * v + 6,
+                                margin: const EdgeInsets.symmetric(horizontal: 9),
+                                decoration: BoxDecoration(color: week[i] == today ? C.red : M.card2, borderRadius: BorderRadius.circular(6)),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(weekdayShort[week[i].weekday - 1].substring(0, 1).toUpperCase(),
+                                style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: week[i] == today ? C.text : C.faint)),
+                          ]),
+                        ),
+                    ]),
+                  ),
+                ]),
+              ),
+              const MLabel('Tiempos'),
+              if (f.running)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(4, 0, 4, Sp.sm),
+                  child: Text('Pausa el temporizador para cambiarlos.', style: TextStyle(fontSize: Fs.sm, color: C.faint)),
+                ),
+              MGroup(children: [
+                step(Ic.timer, C.red, 'Concentración', 'pomoWork', f.workMin, 5, 180, 5),
+                step(Ic.coffee, C.green, 'Descanso corto', 'pomoShort', f.shortMin, 1, 30, 1),
+                step(Ic.moon, C.blue, 'Descanso largo', 'pomoLong', f.longMin, 5, 60, 5),
+                step(Ic.repeat, C.violet, 'Largo cada', 'pomoLongEvery', f.longEvery, 2, 8, 1, ''),
+                step(Ic.target, C.amber, 'Objetivo diario', 'focusGoal', goal, 15, 600, 15),
+              ]),
+              const MLabel('Comportamiento'),
+              MGroup(children: [
+                sw(Ic.lock, C.red, 'Modo estricto', 'Sin pausar mientras te concentras', f.strict, (v) => s.setSetting('pomoStrict', v)),
+                sw(Ic.skipForward, C.teal, 'Seguir solo', 'Empieza lo siguiente sin tocar nada', f.autoNext, (v) => s.setSetting('pomoAuto', v)),
+                sw(Ic.sun, C.amber, 'Pantalla encendida', 'No se apaga mientras corre', f.keepAwake, (v) => s.setSetting('pomoAwake', v)),
+              ]),
+              MLabel('Registro', count: list.length, trailing: MPress(
+                onTap: () => onEdit(context, null),
+                haptic: true,
+                radius: 15,
+                child: Container(
+                  height: 30,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(15)),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Ic.plus, size: 14, color: C.text2),
+                    SizedBox(width: 6),
+                    Text('Añadir', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2)),
+                  ]),
+                ),
+              )),
+              if (list.isEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: Sp.xl, horizontal: Sp.lg),
+                  decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(M.radius)),
+                  child: const Column(children: [
+                    Icon(Ic.hourglass, size: 22, color: C.faint),
+                    SizedBox(height: Sp.sm),
+                    Text('Aún sin sesiones', style: TextStyle(color: C.text2, fontSize: Fs.base, fontWeight: FontWeight.w600)),
+                    SizedBox(height: 2),
+                    Text('Empieza un Pomodoro y aparecerá aquí.', textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
+                  ]),
+                )
+              else
+                MGroup(children: [
+                  for (final x in list)
+                    MPress(
+                      onTap: () => onEdit(context, x),
+                      onLongPress: () {
+                        s.deleteSession(x);
+                        toast(context, 'Sesión borrada', undo: true);
+                      },
+                      scale: 1,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(Sp.lg, 12, Sp.lg, 12),
+                        child: Row(children: [
+                          SizedBox(width: 26, child: Icon(x.taskId != null ? Ic.squareCheck : (x.habitId != null ? Ic.flame : Ic.timer), size: 20, color: C.faint)),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(x.taskId != null ? (s.tasks[x.taskId]?.title ?? 'Tarea borrada') : (x.habitId != null ? (s.habits[x.habitId]?.name ?? 'Hábito') : 'Sesión libre'),
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
+                              const SizedBox(height: 2),
+                              Text('${DateFormat('EEE d, HH:mm', 'es').format(x.start)}${x.note.isEmpty ? '' : ' · ${x.note}'}',
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+                            ]),
+                          ),
+                          Text('${x.minutes} min', style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
+                        ]),
+                      ),
+                    ),
+                ]),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
