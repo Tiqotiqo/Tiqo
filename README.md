@@ -39,7 +39,7 @@ This isn't the end, it's the beginning. I hope the community around Streak and m
 
 ## Roadmap
 
-Tiqotiqo already covers tasks, calendar, habits, Focus, notes, canvas, boards and studies on Android, Windows and Linux. Coming next:
+Tiqotiqo already covers tasks, calendar, habits, Focus, notes, canvas, boards and studies on Android, Windows and Linux, in English and Spanish. Coming next:
 
 - A calmer, faster interface, consistent across every section
 - Type `/` in a note to insert tables, callouts, toggles and more
