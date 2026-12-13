@@ -1,5 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+
+import '../motion/motion.dart' show StrikeText;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 
@@ -14,6 +16,7 @@ import 'task_detail.dart';
 import '../../app/icons.dart';
 import '../glyph.dart';
 import '../kit.dart';
+import '../mascot.dart';
 import '../focus/focus_view.dart';
 
 class TagPill extends StatelessWidget {
@@ -35,7 +38,7 @@ class TagPill extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 6, height: 6, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
           const SizedBox(width: 5),
-          Flexible(child: Text(tag, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, height: 1, fontWeight: FontWeight.w500, color: tq.dark ? C.text2 : tq.text))),
+          Flexible(child: Text(tag, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xxs, height: 1, fontWeight: FontWeight.w400, color: tq.dark ? C.text2 : tq.text))),
         ]),
       ),
     );
@@ -60,7 +63,7 @@ class MetaPill extends StatelessWidget {
       decoration: bg == null ? null : BoxDecoration(color: bg, borderRadius: BorderRadius.circular(R.xs)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[Icon(icon, size: 12, color: c), const SizedBox(width: 4)],
-        Text(text, style: TextStyle(fontSize: 11.5, height: 1, fontWeight: FontWeight.w500, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
+        Text(text, style: TextStyle(fontSize: Fs.xxs, height: 1, fontWeight: FontWeight.w400, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
       ]),
     );
   }
@@ -121,13 +124,15 @@ List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool 
       day = fmtShortDay(t.due!, now);
     }
     if (!showDate) day = '';
+    final span = t.start != null && dateOnly(t.start!) != d;
+    if (span && showDate) day = '${calDays(today, dateOnly(t.start!)) == 0 ? 'Hoy' : fmtShortDay(t.start!, now)} → ${diff == 0 ? 'hoy' : fmtShortDay(t.due!, now)}';
     out.add(Row(mainAxisSize: MainAxisSize.min, children: [
-      if (day.isNotEmpty) Text(day, style: TextStyle(fontSize: 12, color: t.isOverdue(now) && !t.hasTime ? C.red : tq.muted)),
+      if (day.isNotEmpty) Flexible(child: Text(day, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: t.isOverdue(now) && !t.hasTime ? C.red : tq.muted))),
       if (day.isNotEmpty && t.hasTime) const SizedBox(width: 5),
       if (t.hasTime)
         Text(fmtTime(t.due!),
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: !t.isOpen ? C.muted : (t.isOverdue(now) ? C.red : (hot ? C.amber : C.muted)), fontFeatures: const [FontFeature.tabularFigures()])),
-      if (showDate && todayLabel && day.isEmpty && !t.hasTime) const Text('Hoy', style: TextStyle(fontSize: 12, color: C.amber, fontWeight: FontWeight.w500)),
+            style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: !t.isOpen ? C.muted : (t.isOverdue(now) ? C.red : (hot ? C.amber : C.muted)), fontFeatures: const [FontFeature.tabularFigures()])),
+      if (showDate && todayLabel && day.isEmpty && !t.hasTime) const Text('Hoy', style: TextStyle(fontSize: Fs.xs, color: C.amber, fontWeight: FontWeight.w400)),
     ]));
   }
   final left = leftLabel(t, now);
@@ -144,7 +149,7 @@ List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool 
   if (t.reminders.isNotEmpty && t.due != null && t.isOpen) out.add(Icon(Ic.bell, size: 12, color: tq.muted));
   if (t.attachments.isNotEmpty) out.add(MetaPill(icon: Ic.paperclip, text: '${t.attachments.length}'));
   if (t.comments.isNotEmpty) out.add(MetaPill(icon: Ic.chatText, text: '${t.comments.length}'));
-  if (t.start != null && t.due != null && dateOnly(t.start!) != dateOnly(t.due!)) {
+  if (!showDate && t.start != null && t.due != null && dateOnly(t.start!) != dateOnly(t.due!)) {
     out.add(MetaPill(icon: Ic.calendarPlus, text: '${t.start!.day}/${t.start!.month} - ${t.due!.day}/${t.due!.month}'));
   }
   final list = s.listOf(t);
@@ -165,6 +170,7 @@ class TaskTile extends StatefulWidget {
     this.todayLabel = true,
     this.dense = false,
     this.draggable = false,
+    this.reorder = true,
     this.card = false,
   });
 
@@ -175,6 +181,7 @@ class TaskTile extends StatefulWidget {
   final bool todayLabel;
   final bool dense;
   final bool draggable;
+  final bool reorder;
   final bool card;
 
   @override
@@ -185,6 +192,7 @@ bool _lastTouch = false;
 
 class _TaskTileState extends State<TaskTile> {
   bool _pending = false;
+  bool _leaving = false;
   bool _expanded = true;
   bool _hover = false;
   final _dustKey = GlobalKey();
@@ -221,10 +229,20 @@ class _TaskTileState extends State<TaskTile> {
     }
     final task = t;
     setState(() => _pending = true);
-    Future.delayed(Duration(milliseconds: s.reduceMotion ? 0 : 480), () {
+    final leaves = !s.showCompleted && task.recurrence == null && !s.reduceMotion;
+    if (leaves) {
+      Future.delayed(const Duration(milliseconds: 300), () {
+        if (mounted && _pending) setState(() => _leaving = true);
+      });
+    }
+    Future.delayed(Duration(milliseconds: s.reduceMotion ? 0 : (leaves ? 560 : 480)), () {
       s.complete(task);
+      MascotCheer.fire();
       if (!mounted) return;
-      setState(() => _pending = false);
+      setState(() {
+        _pending = false;
+        _leaving = false;
+      });
       final next = task.isOpen && task.recurrence != null && task.due != null;
       if (context.mounted) toast(context, next ? 'Hecha. Siguiente: ${fmtDue(task, DateTime.now())}' : 'Tarea completada', undo: true);
     });
@@ -245,7 +263,7 @@ class _TaskTileState extends State<TaskTile> {
     final meta = taskMeta(context, t, showList: widget.showList, showDate: widget.showDate, todayLabel: widget.todayLabel);
     final phone = !nav.wide;
 
-    final body = RepaintBoundary(key: _dustKey, child: Listener(
+    Widget buildBody(Key? key) => RepaintBoundary(key: key, child: Listener(
       onPointerDown: (e) {
         final touch = e.kind == PointerDeviceKind.touch;
         if (touch != _lastTouch) {
@@ -258,14 +276,16 @@ class _TaskTileState extends State<TaskTile> {
       onExit: (_) => setState(() => _hover = false),
       child: AnimatedContainer(
         duration: Mo.fast,
-        margin: EdgeInsets.only(left: widget.depth * 26.0, bottom: widget.card ? 8 : 2),
+        margin: EdgeInsets.only(left: widget.depth * 26.0, bottom: widget.card ? 8 : (phone ? 0 : 2)),
         decoration: BoxDecoration(
-          color: selected || isOpenInPanel
+          color: selected && phone
+              ? const Color(0xFF2A2A2A)
+              : selected || isOpenInPanel
               ? C.active
               : widget.card
                   ? (_hover ? C.s6 : C.s4)
                   : (_hover ? C.hover : Colors.transparent),
-          borderRadius: BorderRadius.circular(R.sm),
+          borderRadius: BorderRadius.circular(phone && !widget.card ? 0 : R.sm),
           border: Border.all(color: widget.card ? C.line : Colors.transparent),
         ),
         child: Material(
@@ -296,11 +316,11 @@ class _TaskTileState extends State<TaskTile> {
                       width: 18,
                       height: 18,
                       decoration: BoxDecoration(
-                        color: selected ? tq.accent : Colors.transparent,
+                        color: selected ? (phone ? C.text : tq.accent) : Colors.transparent,
                         shape: BoxShape.circle,
-                        border: Border.all(color: selected ? tq.accent : C.dim, width: 1.5),
+                        border: Border.all(color: selected ? (phone ? C.text : tq.accent) : C.dim, width: 1.5),
                       ),
-                      child: selected ? Icon(Ic.mCheck, size: 12, color: onAccent(tq.accent)) : null,
+                      child: selected ? Icon(Ic.mCheck, size: 12, color: phone ? const Color(0xFF141414) : onAccent(tq.accent)) : null,
                     ),
                     ),
                   )
@@ -316,18 +336,15 @@ class _TaskTileState extends State<TaskTile> {
                         duration: Mo.base,
                         style: TextStyle(
                           fontFamily: appFont,
-                          fontSize: phone ? 15.5 : 14,
+                          fontSize: phone ? Fs.base : Fs.md,
                           height: 1.3,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w400,
                           letterSpacing: -.1,
                           color: done ? C.faint : tq.text,
-                          decoration: done ? TextDecoration.lineThrough : TextDecoration.none,
-                          decorationColor: C.faint,
-                          decorationThickness: 1.2,
                         ),
                         child: Row(children: [
                           if (t.pinned) const Padding(padding: EdgeInsets.only(right: 5), child: Icon(IcF.pin, size: 12, color: C.amber)),
-                          Flexible(child: Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                          Flexible(child: StrikeText(t.title, struck: done, color: C.faint)),
                         ]),
                       ),
                       if (meta.isNotEmpty && !done && s.showDetails)
@@ -361,6 +378,7 @@ class _TaskTileState extends State<TaskTile> {
         ),
       ),
     )));
+    final body = buildBody(_dustKey);
 
     Future<void> trash() async {
       final messenger = ScaffoldMessenger.of(context);
@@ -384,7 +402,8 @@ class _TaskTileState extends State<TaskTile> {
                 child: body,
               )
             : ClipRRect(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(selected ? 0 : 14),
+          clipBehavior: selected ? Clip.hardEdge : Clip.antiAlias,
           child: Dismissible(
             key: ValueKey('d-${t.id}'),
             background: _SwipeBg(color: C.green, icon: Ic.mCheckRounded, left: true),
@@ -403,7 +422,7 @@ class _TaskTileState extends State<TaskTile> {
           ),
         );
 
-    if (widget.draggable && !t.inTrash) {
+    if (widget.draggable && widget.reorder && !t.inTrash) {
       final inner = tile;
       tile = DragTarget<String>(
         onWillAcceptWithDetails: (d) => d.data != t.id && s.tasks[d.data]?.parentId == t.parentId,
@@ -440,18 +459,45 @@ class _TaskTileState extends State<TaskTile> {
     }
 
     if (widget.draggable) {
-      tile = LongPressDraggable<String>(
-        data: t.id,
-        delay: const Duration(milliseconds: 220),
-        onDragStarted: () => haptic(true),
-        feedback: _DragFeedback(child: SizedBox(width: 300, child: Container(decoration: BoxDecoration(color: tq.bg, borderRadius: BorderRadius.circular(14)), child: body))),
-        childWhenDragging: Opacity(opacity: .3, child: body),
-        child: tile,
-      );
+      final feedback = _DragFeedback(child: SizedBox(width: 300, child: Container(clipBehavior: Clip.antiAlias, decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.lineStrong)), child: buildBody(null))));
+      final ghost = Opacity(opacity: .3, child: buildBody(null));
+      tile = nav.wide && !_lastTouch
+          ? Draggable<String>(
+              data: t.id,
+              onDragStarted: () => haptic(true),
+              feedback: feedback,
+              childWhenDragging: ghost,
+              child: tile,
+            )
+          : LongPressDraggable<String>(
+              data: t.id,
+              delay: const Duration(milliseconds: 220),
+              onDragStarted: () => haptic(true),
+              feedback: feedback,
+              childWhenDragging: ghost,
+              child: tile,
+            );
     }
 
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      tile,
+      ClipRect(
+        child: AnimatedAlign(
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          heightFactor: _leaving ? 0 : 1,
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 180),
+            opacity: _leaving ? 0 : 1,
+            child: AnimatedSlide(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              offset: _leaving ? const Offset(.03, 0) : Offset.zero,
+              child: tile,
+            ),
+          ),
+        ),
+      ),
       AnimatedSize(
         duration: springMs,
         curve: spring,
@@ -494,10 +540,13 @@ class _DragFeedbackState extends State<_DragFeedback> with SingleTickerProviderS
       },
       child: Material(
         color: Colors.transparent,
-        elevation: 18,
-        shadowColor: Colors.black45,
-        borderRadius: BorderRadius.circular(R.sm),
-        child: widget.child,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: Sh.lifted,
+          ),
+          child: widget.child,
+        ),
       ),
     );
   }
@@ -511,9 +560,10 @@ class _SwipeBg extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return Container(
-      margin: const EdgeInsets.only(bottom: 2),
-      decoration: BoxDecoration(color: color.withValues(alpha: .14), borderRadius: BorderRadius.circular(R.sm)),
+      margin: EdgeInsets.only(bottom: phone ? 0 : 2),
+      decoration: BoxDecoration(color: color.withValues(alpha: phone ? .18 : .14), borderRadius: BorderRadius.circular(phone ? 14 : R.sm)),
       alignment: left ? Alignment.centerLeft : Alignment.centerRight,
       padding: const EdgeInsets.symmetric(horizontal: Sp.xl),
       child: Icon(icon, size: 18, color: color),
@@ -578,6 +628,6 @@ class _ListPill extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 12, color: color),
         const SizedBox(width: 4),
-        Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted))),
+        Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.muted))),
       ]);
 }
