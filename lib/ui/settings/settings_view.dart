@@ -35,6 +35,7 @@ import '../shortcuts_help.dart';
 import '../kit.dart';
 import '../lock.dart';
 import '../tasks/task_extras.dart' show pickReminder;
+import '../../logic/updates.dart';
 import 'about.dart';
 import 'managers.dart';
 import 'sync_panel.dart';
@@ -769,8 +770,12 @@ class _SettingsViewState extends State<SettingsView> {
 
       if (HomeWidgets.supported) const _It('widgets', 'Elige y añade', sub: 'Así se verán en tu pantalla de inicio. Se actualizan solos al usar la app.', block: true, control: Padding(padding: EdgeInsets.only(top: 14), child: WidgetGallery())),
       const _It('acerca', '', block: true, control: AboutHero()),
-      const _It('acerca', 'Privado y sin conexión', sub: 'Todo se guarda en este dispositivo. Lo exportas cuando quieras desde «Privacidad y datos».'),
-      const _It('acerca', 'Es una beta', sub: 'Puede haber fallos: haz copia de tus datos de vez en cuando.'),
+      _It('acerca', 'Página web', group: 'Tiqotiqo', sub: 'tiqotiqo.github.io', control: const _Chevron(), onTap: () => openExternal(websiteUrl)),
+      _It('acerca', 'Código en GitHub', sub: 'Tiqotiqo/Tiqo', control: const _Chevron(), onTap: () => openExternal(repoUrl)),
+      _It('acerca', 'Avisar de un fallo o pedir una mejora', sub: 'Es una beta: cada aviso ayuda.', control: const _Chevron(), onTap: () => openExternal(issuesUrl)),
+      _It('acerca', 'Escríbeme', sub: contactEmail, control: const _Chevron(), onTap: () => openExternal('mailto:$contactEmail')),
+      _It('acerca', 'Invítame a un café', sub: 'Ko-fi', control: const _Chevron(), onTap: () => openExternal(supportUrl)),
+      const _It('acerca', 'Privado y sin conexión', group: 'Privacidad y licencia', sub: 'Todo se guarda en este dispositivo. Sin cuentas, sin anuncios y sin rastreo.'),
       _It('acerca', 'Licencia', sub: 'Software libre GPL-3.0: úsalo, estúdialo, cámbialo y compártelo.', control: const _Chevron(), onTap: () => openExternal('https://www.gnu.org/licenses/gpl-3.0.html')),
       _It('acerca', 'Licencias de terceros', control: const _Chevron(), onTap: () => showThirdParty(context)),
     ];

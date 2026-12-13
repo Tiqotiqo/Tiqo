@@ -185,7 +185,7 @@ Future<String?> connectClaudeDesktop(int port) async {
 
 Future<bool> openExternal(String target) async {
   if (Platform.isAndroid || Platform.isIOS) {
-    final uri = target.contains('://') ? Uri.tryParse(target) : Uri.file(target);
+    final uri = target.contains('://') || target.startsWith('mailto:') ? Uri.tryParse(target) : Uri.file(target);
     if (uri == null) return false;
     try {
       return await launchUrl(uri, mode: LaunchMode.externalApplication);
