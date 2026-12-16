@@ -70,6 +70,13 @@ class _MTodayState extends State<MToday> {
     setState(() => _day = dateOnly(d));
   }
 
+  /// Cada bloque del día entra un poco después que el anterior, subiendo con un muelle.
+  Widget _rise(int k, List<Widget> children) => Entrance(
+        delay: Duration(milliseconds: 140 + 60 * k),
+        offset: 22,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children),
+      );
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
@@ -119,7 +126,7 @@ class _MTodayState extends State<MToday> {
           padding: EdgeInsets.fromLTRB(M.side, barH + 6 + Sp.xl, M.side, pad.bottom + Sp.xl),
           children: [
             Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Expanded(child: _DayHead(day: _day, isToday: isToday, title: title)),
+              Expanded(child: Entrance(offset: 14, child: _DayHead(day: _day, isToday: isToday, title: title))),
               if (!isToday) ...[const SizedBox(width: Sp.sm), MLink(tr('Today', 'Hoy'), onTap: () => _setDay(today))],
               const SizedBox(width: Sp.sm),
               Semantics(
@@ -143,8 +150,18 @@ class _MTodayState extends State<MToday> {
             ListenableBuilder(
               listenable: _scroll,
               builder: (_, child) {
-                final k = _scroll.hasClients ? (1 - _scroll.offset / 160).clamp(0.0, 1.0) : 1.0;
-                return Opacity(opacity: k, child: Transform.translate(offset: Offset(0, (1 - k) * -12), child: child));
+                // Al bajar, la frase se queda atrás y se pliega mientras la lista le pasa por encima.
+                final y = _scroll.hasClients ? _scroll.offset.clamp(0.0, 180.0) : 0.0;
+                final k = 1 - y / 180;
+                // Se apaga antes de que el rótulo de debajo le llegue, para no pisar texto con texto.
+                final fade = (1 - y / 80).clamp(0.0, 1.0);
+                return Opacity(
+                  opacity: fade * fade,
+                  child: Transform.translate(
+                    offset: Offset(0, y * .4),
+                    child: Transform.scale(scale: .92 + .08 * k, alignment: Alignment.topLeft, child: child),
+                  ),
+                );
               },
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.lg, Sp.xs, Sp.xs),
@@ -163,23 +180,27 @@ class _MTodayState extends State<MToday> {
                 ),
               ),
             ),
-            if (overdue.isNotEmpty) ...[
-              MLabel(tr('Overdue', 'Vencidas'), count: overdue.length, trailing: MLink(tr('Move to today', 'Pasar a hoy'), onTap: () => _moveOverdue(overdue, today))),
-              _TaskCard(tasks: overdue, showDate: true, limit: 3, onMore: () => Nav.instance.select(const Sel.smart(SmartList.all))),
-            ],
-            if (timed.isNotEmpty) ...[
-              MLabel('Agenda', count: timed.length),
-              _Agenda(tasks: timed.take(6).toList(), now: isToday ? now : null),
-              if (timed.length > 6) Padding(padding: const EdgeInsets.only(left: 78), child: MLink(tr('See all ${timed.length} in the calendar', 'Ver las ${timed.length} en el calendario'), onTap: () => Nav.instance.go(Dest.calendar))),
-            ],
-            if (loose.isNotEmpty) ...[
-              MLabel(timed.isEmpty ? (isToday ? tr('For today', 'Para hoy') : tr('This day', 'Este día')) : tr('Whenever you want', 'Cuando quieras'), count: loose.length),
-              _TaskCard(tasks: loose, onMore: () => Nav.instance.select(const Sel.smart(SmartList.all))),
-            ],
-            if (habits.isNotEmpty) ...[
-              MLabel(tr('Habits', 'Hábitos'), count: habits.length, trailing: MLink(tr('See all', 'Ver todos'), onTap: () => Nav.instance.go(Dest.habits))),
-              _HabitRing(habits: habits, day: _day),
-            ],
+            if (overdue.isNotEmpty)
+              _rise(0, [
+                MLabel(tr('Overdue', 'Vencidas'), count: overdue.length, trailing: MLink(tr('Move to today', 'Pasar a hoy'), onTap: () => _moveOverdue(overdue, today))),
+                _TaskCard(tasks: overdue, showDate: true, limit: 3, onMore: () => Nav.instance.select(const Sel.smart(SmartList.all))),
+              ]),
+            if (timed.isNotEmpty)
+              _rise(1, [
+                MLabel('Agenda', count: timed.length),
+                _Agenda(tasks: timed.take(6).toList(), now: isToday ? now : null),
+                if (timed.length > 6) Padding(padding: const EdgeInsets.only(left: 78), child: MLink(tr('See all ${timed.length} in the calendar', 'Ver las ${timed.length} en el calendario'), onTap: () => Nav.instance.go(Dest.calendar))),
+              ]),
+            if (loose.isNotEmpty)
+              _rise(2, [
+                MLabel(timed.isEmpty ? (isToday ? tr('For today', 'Para hoy') : tr('This day', 'Este día')) : tr('Whenever you want', 'Cuando quieras'), count: loose.length),
+                _TaskCard(tasks: loose, onMore: () => Nav.instance.select(const Sel.smart(SmartList.all))),
+              ]),
+            if (habits.isNotEmpty)
+              _rise(3, [
+                MLabel(tr('Habits', 'Hábitos'), count: habits.length, trailing: MLink(tr('See all', 'Ver todos'), onTap: () => Nav.instance.go(Dest.habits))),
+                _HabitRing(habits: habits, day: _day),
+              ]),
             if (done.isNotEmpty) ...[
               const SizedBox(height: Sp.sm),
               MPress(
