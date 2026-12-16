@@ -198,7 +198,7 @@ class _CalendarViewState extends State<CalendarView> {
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
-                            child: Text(big, maxLines: 1, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
+                            child: Text(big, maxLines: 1, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
                           ),
                         ),
                         const SizedBox(width: 4),

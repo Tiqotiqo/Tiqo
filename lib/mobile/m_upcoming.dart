@@ -75,7 +75,7 @@ class MUpcoming extends StatelessWidget {
                     Text(
                       tr('Upcoming', 'Próximos'),
                       maxLines: 1,
-                      style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text),
+                      style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text),
                     ),
                     const SizedBox(height: 2),
                     MCount(

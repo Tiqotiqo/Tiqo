@@ -122,7 +122,7 @@ class _StatsViewState extends State<StatsView> {
                             _Label(tr('Tasks completed', 'Tareas completadas')),
                             const SizedBox(height: Sp.sm),
                             Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                              Text('${st.done.length}', style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -1, height: 1, fontFeatures: _tab)),
+                              Text('${st.done.length}', style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1, fontFeatures: _tab)),
                               const SizedBox(width: Sp.sm),
                               Flexible(
                                 child: Text(tr('${st.avgPerDay.toStringAsFixed(1)} per day · ${st.created} created', '${st.avgPerDay.toStringAsFixed(1)} al día · ${st.created} creadas'),

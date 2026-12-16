@@ -379,7 +379,7 @@ class PageHead extends StatelessWidget {
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
-                      child: Text(title, maxLines: 1, softWrap: false, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
+                      child: Text(title, maxLines: 1, softWrap: false, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
                     ),
                     if (s != null && s.isNotEmpty) ...[
                       const SizedBox(height: 2),
@@ -421,7 +421,7 @@ class PageHead extends StatelessWidget {
             Text(title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, letterSpacing: -.5, color: C.text, height: 1.15)),
+                style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, color: C.text, height: 1.15)),
             if (sub != null)
               Padding(
                 padding: const EdgeInsets.only(top: 3),

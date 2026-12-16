@@ -1257,7 +1257,7 @@ class _FocusSettingsPage extends StatelessWidget {
                 const SizedBox(width: Sp.md),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text('Pomodoro', maxLines: 1, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
+                    Text('Pomodoro', maxLines: 1, style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
                     SizedBox(height: 2),
                     Text(tr('Durations and log', 'Tiempos y registro'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
                   ]),
