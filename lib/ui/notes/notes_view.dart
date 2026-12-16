@@ -27,6 +27,7 @@ import 'md_blocks.dart';
 import 'md_extras.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../app/native/win_native.dart' show openExternal;
+import '../masonry.dart';
 import '../kit.dart';
 import 'graph_view.dart';
 import '../../app/lang.dart';
@@ -394,8 +395,27 @@ class _NotesViewState extends State<NotesView> {
                 : LayoutBuilder(
                     builder: (context, c) {
                       final cols = max(1, (c.maxWidth / 290).floor());
-                      final side = c.maxWidth < 480 ? 14.0 : 22.0;
+                      final side = c.maxWidth < 480 ? 14.0 : Sp.xl + 2;
                       final covers = list.any((n) => n.cover >= 0 || coverImage(n) != null);
+                      // Mosaico: cada tarjeta mide lo que su nota, así una nota corta no deja un hueco vacío.
+                      // Con bóvedas enormes se vuelve a la rejilla perezosa para no montar miles de tarjetas a la vez.
+                      if (list.length <= 300) {
+                        return SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(side, 6, side, 40),
+                          child: Masonry(
+                            cols: cols,
+                            gap: 14,
+                            children: [
+                              for (var i = 0; i < list.length; i++)
+                                Entrance(
+                                  key: ValueKey(list[i].id),
+                                  delay: Duration(milliseconds: min(i, 12) * 30),
+                                  child: _NoteCard(note: list[i], flow: true),
+                                ),
+                            ],
+                          ),
+                        );
+                      }
                       return GridView.builder(
                         padding: EdgeInsets.fromLTRB(side, 6, side, 40),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -671,13 +691,17 @@ class _MPinned extends StatelessWidget {
 }
 
 class _NoteCard extends StatelessWidget {
-  const _NoteCard({required this.note});
+  const _NoteCard({required this.note, this.flow = false});
   final Note note;
+
+  /// En el mosaico la tarjeta toma la altura de su contenido; en la rejilla, la de la celda.
+  final bool flow;
 
   @override
   Widget build(BuildContext context) {
     final snippet = noteSnippet(note.body);
     final links = note.links.length;
+    Widget grow(Widget w) => flow ? w : Expanded(child: w);
     return GestureDetector(
       onSecondaryTapUp: (d) => _menu(context, d.globalPosition),
       onLongPressStart: (d) => _menu(context, d.globalPosition),
@@ -688,6 +712,7 @@ class _NoteCard extends StatelessWidget {
       hoverColor: C.hover,
       padding: const EdgeInsets.all(Sp.sm),
       builder: (h) => Column(
+        mainAxisSize: flow ? MainAxisSize.min : MainAxisSize.max,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Stack(
@@ -697,10 +722,10 @@ class _NoteCard extends StatelessWidget {
               if (note.pinned) const Positioned(top: Sp.sm, right: Sp.sm, child: Icon(IcF.pin, size: 14, color: C.text)),
             ],
           ),
-          Expanded(
-            child: Padding(
+          grow(Padding(
             padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.md, Sp.xs, Sp.xs),
             child: Column(
+              mainAxisSize: flow ? MainAxisSize.min : MainAxisSize.max,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
@@ -710,13 +735,18 @@ class _NoteCard extends StatelessWidget {
                   style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: kText),
                 ),
                 const SizedBox(height: 4),
+                if (flow) ...[
+                  if (snippet.isNotEmpty)
+                    Text(snippet, maxLines: coverImage(note) == null && note.cover < 0 ? 7 : 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: kMuted, height: 1.4)),
+                  const SizedBox(height: Sp.md),
+                ] else
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, c) {
                       const st = TextStyle(fontSize: Fs.sm, color: kMuted, height: 1.4);
                       final lineH = MediaQuery.textScalerOf(context).scale(Fs.sm) * 1.4;
                       final fit = (c.maxHeight / lineH).floor().clamp(1, coverImage(note) == null && note.cover < 0 ? 6 : 2);
-                      return Align(alignment: Alignment.topLeft, child: SizedBox(width: c.maxWidth, child: Text(snippet.isEmpty ? tr('Empty', 'Vacía') : snippet, maxLines: fit, overflow: TextOverflow.ellipsis, style: st)));
+                      return Align(alignment: Alignment.topLeft, child: SizedBox(width: c.maxWidth, child: Text(snippet.isEmpty ? tr('Empty', 'Vacía') : snippet, maxLines: fit, overflow: TextOverflow.ellipsis, style: snippet.isEmpty ? st.copyWith(color: C.dim) : st)));
                     },
                   ),
                 ),
@@ -1835,7 +1865,8 @@ class _VaultPanelState extends State<VaultPanel> {
         (g) => _TreeRow(
           guide: g,
           depth: depth,
-          icon: on ? Ic.notebook : Ic.stickyNote,
+          // Una hoja con líneas: se lee como «documento» a la primera, y la abierta va rellena.
+          icon: on ? IcF.fileText : Ic.fileText,
           label: n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title,
           on: on,
           onSecondary: (at) => _noteMenu(context, n, at),
