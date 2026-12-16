@@ -112,12 +112,12 @@ class TopBar2 extends StatelessWidget {
             () {
               if (nav.openTask != null) {
                 nav.open(null);
-                if (nav.right != null) nav.setRight(nav.right);
+                if (nav.right != null) nav.closeRight();
                 return;
               }
               nav.setRight(nav.right ?? 'inbox');
             },
-            on: nav.right != null || nav.openTask != null,
+            on: nav.rightShown || nav.openTask != null,
           ),
           const SizedBox(width: 4),
           if (hasNativeWindow) ...[

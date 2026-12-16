@@ -109,7 +109,35 @@ class Nav extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// La Bandeja solo acompaña a las pantallas de tareas. En las demás sale solo si se abre a mano.
+  static const inboxDests = {Dest.home, Dest.today, Dest.upcoming, Dest.tasks, Dest.calendar, Dest.matrix};
+  final _inboxAlso = <Dest>{};
+
+  /// Si el panel derecho se ve en esta pantalla.
+  bool get rightShown => right != null && (right != 'inbox' || inboxDests.contains(dest) || _inboxAlso.contains(dest));
+
+  bool _inboxElsewhere() {
+    if (inboxDests.contains(dest)) return false;
+    if (rightShown) {
+      _inboxAlso.remove(dest);
+    } else {
+      right = 'inbox';
+      sidePanel = true;
+      _inboxAlso.add(dest);
+    }
+    notifyListeners();
+    return true;
+  }
+
+  void closeRight() {
+    right = null;
+    sidePanel = false;
+    _inboxAlso.remove(dest);
+    notifyListeners();
+  }
+
   void setRight(String? r) {
+    if (r == 'inbox' && (right == null || right == 'inbox') && _inboxElsewhere()) return;
     right = right == r ? null : r;
     sidePanel = right != null;
     notifyListeners();
@@ -252,6 +280,7 @@ class Nav extends ChangeNotifier {
   }
 
   void togglePanel() {
+    if ((right == null || right == 'inbox') && _inboxElsewhere()) return;
     sidePanel = !sidePanel;
     right = sidePanel ? (right ?? 'inbox') : null;
     notifyListeners();

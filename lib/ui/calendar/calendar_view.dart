@@ -619,13 +619,9 @@ class _CalendarViewState extends State<CalendarView> {
                                   return Flexible(child: ClipRect(child: SizedBox(
                                     height: 8,
                                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                      for (final (j, c) in colors.take(4).indexed) ...[
-                                        if (j > 0) const SizedBox(width: 2.5),
+                                      for (final (j, c) in colors.take(3).indexed) ...[
+                                        if (j > 0) const SizedBox(width: 3),
                                         Container(width: 5, height: 5, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
-                                      ],
-                                      if (colors.length > 4) ...[
-                                        const SizedBox(width: 1.5),
-                                        const Icon(Ic.mAddRounded, size: 8, color: C.faint),
                                       ],
                                     ]),
                                   )));

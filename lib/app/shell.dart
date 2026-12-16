@@ -456,7 +456,7 @@ class _ShellState extends State<Shell> {
             final panelW = ai
                 ? (c.maxWidth > 1500 ? 420.0 : 380.0)
                 : (c.maxWidth > 1400 ? 360.0 : 330.0);
-            final panelOn = (detail || nav.right != null) && c.maxWidth >= 1000;
+            final panelOn = (detail || nav.rightShown) && c.maxWidth >= 1000;
             final listW = (c.maxWidth > 1300 ? 260.0 : 240.0) * (c.maxWidth >= 1300 ? textScale.clamp(1.0, 1.2) : 1.0);
             final sideOn = nav.sidebar && nav.hasSidebar;
             final wp = context.watch<Wallpaper>();
@@ -584,7 +584,7 @@ class _ShellState extends State<Shell> {
           if (wide) {
             final panelW = c.maxWidth > 1400 ? 400.0 : 360.0;
             final detail = nav.openTask != null;
-            final panelOn = (detail || nav.sidePanel) && c.maxWidth >= 1100;
+            final panelOn = (detail || (nav.sidePanel && nav.rightShown)) && c.maxWidth >= 1100;
             final sideW = context.select<AppState, dynamic>((s) => s.setting('sideWidth', 264.0));
             final right =
                 context.select<AppState, dynamic>((s) => s.setting('sideSide', 'left')) ==
@@ -1171,7 +1171,7 @@ class TopBar extends StatelessWidget {
             Ic.panelRight,
             tr('Right panel', 'Panel derecho'),
             nav.togglePanel,
-            on: nav.sidePanel,
+            on: nav.sidePanel && nav.rightShown,
           ),
           const SizedBox(width: 6),
         ],

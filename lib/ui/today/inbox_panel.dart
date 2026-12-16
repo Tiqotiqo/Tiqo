@@ -86,7 +86,7 @@ class _InboxPanelState extends State<InboxPanel> {
           top: 12,
           child: ListView(padding: const EdgeInsets.fromLTRB(Sp.sm + 2, Sp.xs, Sp.sm + 2, Sp.x3 + 12), children: [
             if (overdue.isNotEmpty) ...[
-              _H(tr('Overdue', 'Vencidas'), overdue.length, color: C.red),
+              _H(tr('Overdue', 'Vencidas'), overdue.length),
               for (final t in overdue) TaskTile(key: ValueKey('io${t.id}'), task: t, dense: true, showList: false, draggable: true),
             ],
             if (overdue.isNotEmpty || notes.isNotEmpty || todayT.isNotEmpty) _H(tr('Inbox', 'Bandeja'), inbox.length),
@@ -237,17 +237,16 @@ class _InboxAddState extends State<_InboxAdd> {
 }
 
 class _H extends StatelessWidget {
-  const _H(this.title, this.count, {this.color});
+  const _H(this.title, this.count);
   final String title;
   final int count;
-  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(_inset - Sp.sm - 2, Sp.lg + 4, Sp.md, Sp.xs + 2),
       child: Row(children: [
-        Text(title, style: TextStyle(color: color ?? C.muted, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
+        Text(title, style: const TextStyle(color: C.muted, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
         if (count > 0) ...[
           const SizedBox(width: 6),
           Text('$count', style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
