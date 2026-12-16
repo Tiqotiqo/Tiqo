@@ -623,55 +623,69 @@ class _DayRing extends StatelessWidget {
   }
 }
 
+/// Agenda del día como línea de tiempo: un raíl continuo une las citas; el tramo ya vivido es más claro
+/// que el que queda, el nodo de cada cita cae a la altura de su hora y de su título, y «ahora» se
+/// marca encima del mismo raíl.
 class _Agenda extends StatelessWidget {
   const _Agenda({required this.tasks, required this.now});
   final List<Task> tasks;
 
   final DateTime? now;
 
+  static const _timeW = 46.0;
+  static const _railW = 26.0;
+
+  /// Altura, desde arriba de la fila, de la primera línea del título de la tarjeta.
+  static const _y = 23.0;
+
+  static const _lived = Color(0x47FFFFFF);
+  static const _ahead = Color(0x1AFFFFFF);
+
   @override
   Widget build(BuildContext context) {
-    final s = AppState.instance;
     final rows = <Widget>[];
+    final n = tasks.length + (now == null ? 0 : 1);
+    var k = 0;
     var marked = now == null;
+    final next = now == null ? null : tasks.where((t) => t.due!.isAfter(now!)).firstOrNull;
     String hm(DateTime d) => fmtTime(d);
+    void addNow() {
+      rows.add(_NowMark(label: hm(now!), first: k == 0, last: k == n - 1));
+      k++;
+      marked = true;
+    }
+
     for (var i = 0; i < tasks.length; i++) {
       final t = tasks[i];
-      if (!marked && t.due!.isAfter(now!)) {
-        marked = true;
-        rows.add(_NowMark(label: hm(now!)));
-      }
-      final past = now != null && t.due!.isBefore(now!);
+      if (!marked && t.due!.isAfter(now!)) addNow();
+      final past = now != null && !t.due!.isAfter(now!);
+      final first = k == 0, last = k == n - 1;
+      k++;
+      final node = past
+          ? Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: C.dim))
+          : t == next
+              ? Container(width: 10, height: 10, decoration: const BoxDecoration(shape: BoxShape.circle, color: C.text))
+              : Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: M.bg, border: Border.all(color: C.muted, width: 1.5)));
       rows.add(Entrance(
         key: ValueKey('a${t.id}'),
         delay: MMo.stagger(i),
         child: IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SizedBox(
-              width: 50,
+              width: _timeW,
               child: Padding(
-                padding: const EdgeInsets.only(top: 14),
-                child: Align(alignment: Alignment.topRight, child: Text(hm(t.due!), textAlign: TextAlign.right, maxLines: 1, textScaler: TextScaler.noScaling,
-                    style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: past ? C.dim : C.text2, fontFeatures: const [FontFeature.tabularFigures()]))),
+                padding: const EdgeInsets.only(top: _y - 9),
+                child: Align(
+                  alignment: Alignment.topRight,
+                  child: Text(hm(t.due!), textAlign: TextAlign.right, maxLines: 1, textScaler: TextScaler.noScaling,
+                      style: TextStyle(fontSize: Fs.sm, height: 18 / Fs.sm, fontWeight: FontWeight.w600, color: past ? C.dim : (t == next ? C.text : C.text2), fontFeatures: const [FontFeature.tabularFigures()])),
+                ),
               ),
             ),
-            SizedBox(
-              width: 28,
-              child: Stack(alignment: Alignment.topCenter, children: [
-                Positioned(top: i == 0 ? 18 : 0, bottom: i == tasks.length - 1 ? null : 0, height: i == tasks.length - 1 ? 18 : null, child: Container(width: 1.5, color: Colors.white.withValues(alpha: .08))),
-                Padding(
-                  padding: const EdgeInsets.only(top: 15),
-                  child: Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: past ? C.ghost : s.colorOf(t), border: Border.all(color: M.bg, width: 2)),
-                  ),
-                ),
-              ]),
-            ),
+            _Rail(y: _y, first: first, last: last, above: past ? _lived : _ahead, below: past && !last ? _lived : _ahead, node: node),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(bottom: Sp.sm),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(18),
                   child: ColoredBox(color: M.card, child: TaskTile(task: t, showDate: false, showTime: false)),
@@ -682,25 +696,60 @@ class _Agenda extends StatelessWidget {
         ),
       ));
     }
-    if (!marked) rows.add(_NowMark(label: hm(now!)));
+    if (!marked) addNow();
     return Column(children: rows);
   }
 }
 
-class _NowMark extends StatelessWidget {
-  const _NowMark({required this.label});
-  final String label;
+/// Tramo del raíl de la agenda con su nodo a la altura [y]. Arriba y abajo del nodo el raíl puede
+/// tener tono distinto (vivido o por vivir); en la primera fila no sube y en la última no baja.
+class _Rail extends StatelessWidget {
+  const _Rail({required this.y, required this.first, required this.last, required this.above, required this.below, required this.node});
+  final double y;
+  final bool first, last;
+  final Color above, below;
+  final Widget node;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Row(children: [
+  Widget build(BuildContext context) => SizedBox(
+        width: _Agenda._railW,
+        child: Stack(alignment: Alignment.topCenter, children: [
+          if (!first) Positioned(top: 0, height: y, child: Container(width: 2, color: above)),
+          if (!last) Positioned(top: y, bottom: 0, child: Container(width: 2, color: below)),
+          Positioned(top: y - 7, child: SizedBox(width: 14, height: 14, child: Center(child: node))),
+        ]),
+      );
+}
+
+class _NowMark extends StatelessWidget {
+  const _NowMark({required this.label, required this.first, required this.last});
+  final String label;
+  final bool first, last;
+
+  static const _h = 36.0;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: _h,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SizedBox(
-            width: 50,
-            child: Text(label, textAlign: TextAlign.right, textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+            width: _Agenda._timeW,
+            child: Center(
+              child: SizedBox(
+                width: double.infinity,
+                child: Text(label, textAlign: TextAlign.right, textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w700, color: C.red, fontFeatures: [FontFeature.tabularFigures()])),
+              ),
+            ),
           ),
-          SizedBox(width: 28, child: Center(child: Container(width: 7, height: 7, decoration: const BoxDecoration(shape: BoxShape.circle, color: C.text)))),
-          Expanded(child: Container(height: 1, color: Colors.white.withValues(alpha: .35))),
+          _Rail(
+            y: _h / 2,
+            first: first,
+            last: last,
+            above: _Agenda._lived,
+            below: _Agenda._ahead,
+            node: Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: C.red, border: Border.all(color: M.bg, width: 2))),
+          ),
+          Expanded(child: Center(child: Container(height: 1.5, decoration: BoxDecoration(color: C.red.withValues(alpha: .55), borderRadius: BorderRadius.circular(1))))),
         ]),
       );
 }
