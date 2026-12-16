@@ -464,3 +464,52 @@ ParsedTask parseQuick(String input, DateTime now, {List<String> listNames = cons
   out.tokens.sort((a, b) => a.start.compareTo(b.start));
   return out;
 }
+
+/// Lo contrario de [parseQuick]: palabras que el analizador vuelve a entender.
+/// Sirve para reescribir una ficha del texto tras tocarla y elegir otro valor (diseño.md 1.38).
+String dueWords(DateTime due, bool hasTime, DateTime now, {required bool es}) {
+  final today = DateTime.utc(now.year, now.month, now.day);
+  final d = DateTime.utc(due.year, due.month, due.day);
+  final diff = d.difference(today).inDays;
+  const wdEs = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+  const wdEn = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+  const mEs = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const mEn = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  final String day;
+  if (diff == 0) {
+    day = es ? 'hoy' : 'today';
+  } else if (diff == 1) {
+    day = es ? 'mañana' : 'tomorrow';
+  } else if (diff == 2) {
+    day = es ? 'pasado mañana' : 'the day after tomorrow';
+  } else if (diff > 2 && diff < 7) {
+    day = (es ? wdEs : wdEn)[d.weekday - 1];
+  } else {
+    var y = today.year;
+    while (y < today.year + 5) {
+      final c = DateTime.utc(y, d.month, d.day);
+      if (c.month == d.month && !c.isBefore(today)) break;
+      y++;
+    }
+    final needYear = y != d.year;
+    day = es
+        ? '${d.day} de ${mEs[d.month - 1]}${needYear ? ' de ${d.year}' : ''}'
+        : '${mEn[d.month - 1]} ${d.day}${needYear ? ', ${d.year}' : ''}';
+  }
+  if (!hasTime) return day;
+  return '$day ${due.hour}:${due.minute.toString().padLeft(2, '0')}';
+}
+
+/// La prioridad escrita como la entiende el analizador.
+String priorityWord(Priority p, {required bool es}) => switch (p) {
+      Priority.high => es ? '!alta' : '!high',
+      Priority.medium => es ? '!media' : '!medium',
+      Priority.low => es ? '!baja' : '!low',
+      Priority.none => '',
+    };
+
+/// La lista escrita como la entiende el analizador, o null si su nombre no cabe en una ficha.
+String? listWord(String name) {
+  final w = name.replaceAll(RegExp(r'\s+'), '');
+  return RegExp(r'^[\p{L}\p{N}_\-]+$', unicode: true).hasMatch(w) ? '~$w' : null;
+}
