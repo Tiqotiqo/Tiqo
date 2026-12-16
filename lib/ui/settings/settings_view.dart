@@ -63,14 +63,21 @@ class _MSecGroup extends StatelessWidget {
         color: M.card,
         child: Column(children: [
           for (final (i, x) in secs.indexed) ...[
-            if (i > 0) const Padding(padding: EdgeInsets.only(left: 60, right: 16), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))),
+            if (i > 0) const Padding(padding: EdgeInsets.only(left: 66, right: 16), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))),
             MPress(
               onTap: () => onOpen(x),
               scale: 1,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Row(children: [
-                  SizedBox(width: 30, child: Icon(x.icon, size: 21, color: C.muted)),
+                  // Icono en un círculo, como las filas de ajustes de Revolut: da peso a la fila y alinea la columna.
+                  Container(
+                    width: 36,
+                    height: 36,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(color: C.s6, shape: BoxShape.circle),
+                    child: Icon(x.icon, size: 18, color: C.text2),
+                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
