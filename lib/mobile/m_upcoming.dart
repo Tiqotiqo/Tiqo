@@ -199,11 +199,12 @@ class _Day extends StatelessWidget {
     return Stack(
       children: [
         Positioned(
-          left: _rail / 2 - .75,
+          left: _rail / 2 - 1,
           top: first ? _head / 2 : 0,
           bottom: last ? null : 0,
           height: last ? _head / 2 : null,
-          child: Container(width: 1.5, color: const Color(0x24FFFFFF)),
+          // Raíl de 2 px, el mismo grosor que la agenda de Hoy.
+          child: Container(width: 2, color: const Color(0x24FFFFFF)),
         ),
         Padding(
           padding: EdgeInsets.only(bottom: free ? 6 : 14),

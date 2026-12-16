@@ -586,29 +586,38 @@ class _CalendarViewState extends State<CalendarView> {
                               SizedBox(height: wide ? 3 : 2),
                               if (wide)
                                 Expanded(
-                                  child: ClipRect(
-                                    child: OverflowBox(
-                                    alignment: Alignment.topCenter,
-                                    maxHeight: double.infinity,
-                                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                      for (final e in evs.take(2)) GestureDetector(onTap: () => showEvent(context, e), child: _EventChip(event: e)),
-                                      for (final t in items.take(4 - evs.take(2).length))
+                                  child: Builder(builder: (_) {
+                                    // Caben las que caben: eventos, luego pendientes y al final las hechas. Si sobran,
+                                    // la última línea dice cuántas faltan en vez de dejar una tarjeta cortada a la mitad.
+                                    final cap = max(0, ((box.maxHeight - dot - 3) / 23).floor());
+                                    final ordered = [...items.where((t) => t.isOpen), ...items.where((t) => !t.isOpen)];
+                                    final total = evs.length + ordered.length;
+                                    final show = total > cap ? max(0, cap - 1) : total;
+                                    final chips = <Widget>[
+                                      for (final e in evs) GestureDetector(onTap: () => showEvent(context, e), child: _EventChip(event: e)),
+                                      for (final t in ordered)
                                         Draggable<String>(
                                           data: t.id,
-                                          feedback: Material(
-                                            color: Colors.transparent,
-                                            child: _CalChip(task: t, width: 140),
-                                          ),
+                                          feedback: Material(color: Colors.transparent, child: _CalChip(task: t, width: 140)),
                                           child: GestureDetector(onTap: () => openTask(context, t), child: _CalChip(task: t)),
                                         ),
-                                      if (items.length + evs.take(2).length > 4)
-                                        Padding(
-                                          padding: const EdgeInsets.only(left: 4, top: 1),
-                                          child: Text(tr('+${items.length + evs.take(2).length - 4} more', '+${items.length + evs.take(2).length - 4} más'), style: const TextStyle(fontSize: Fs.xxs, color: C.faint)),
+                                    ];
+                                    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                      ...chips.take(show),
+                                      if (total > show)
+                                        GestureDetector(
+                                          onTap: () => setState(() {
+                                            _selected = d;
+                                            _focus = d;
+                                            _mode = CalMode.day;
+                                          }),
+                                          child: Padding(
+                                            padding: const EdgeInsets.only(left: 6, top: 2),
+                                            child: Text(tr('+${total - show} more', '+${total - show} más'), maxLines: 1, style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w600, color: C.muted)),
+                                          ),
                                         ),
-                                    ]),
-                                    ),
-                                  ),
+                                    ]);
+                                  }),
                                 )
                               else
                                 Builder(builder: (_) {
