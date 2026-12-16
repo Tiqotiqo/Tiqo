@@ -210,7 +210,6 @@ class _AudioBlockState extends State<AudioBlock> with TickerProviderStateMixin {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: _missing ? C.s6 : accent,
-                      boxShadow: [if (_on) BoxShadow(color: accent.withValues(alpha: .35), blurRadius: 14)],
                     ),
                     child: Center(
                       child: _missing ? const Icon(Ic.x, size: 16, color: C.faint) : AnimatedIcon(icon: AnimatedIcons.play_pause, progress: _icon, size: 20, color: onAccent(accent)),

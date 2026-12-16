@@ -574,7 +574,6 @@ class _CalendarViewState extends State<CalendarView> {
                                 decoration: BoxDecoration(
                                   color: isToday ? tq.accent : (!wide && isSel ? const Color(0xFF2E2E2E) : Colors.transparent),
                                   borderRadius: BorderRadius.circular(wide ? 7 : dot / 2),
-                                  boxShadow: isToday && wide ? [BoxShadow(color: tq.accent.withValues(alpha: .35), blurRadius: 10, offset: const Offset(0, 2))] : null,
                                 ),
                                 child: Text('${d.day}',
                                     style: TextStyle(

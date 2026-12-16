@@ -860,7 +860,6 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
               color: t.isDone ? color.withValues(alpha: .45) : Color.lerp(color, Colors.white, .22),
               borderRadius: BorderRadius.circular(2),
               border: conflict ? Border.all(color: _clash, width: 1.4) : null,
-              boxShadow: hot ? [BoxShadow(color: color.withValues(alpha: .35), blurRadius: 8)] : null,
             ),
           ),
         ),

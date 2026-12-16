@@ -245,7 +245,6 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
             border: Border.all(color: Colors.white.withValues(alpha: .08)),
             boxShadow: [
               BoxShadow(color: Colors.black.withValues(alpha: .5), blurRadius: _open ? 40 : 16, offset: const Offset(0, 6)),
-              BoxShadow(color: C.green.withValues(alpha: focusOn && f.running ? .12 : 0), blurRadius: 24),
             ],
           ),
           clipBehavior: Clip.antiAlias,
