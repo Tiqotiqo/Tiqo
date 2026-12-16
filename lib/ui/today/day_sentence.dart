@@ -46,6 +46,7 @@ class DaySentence extends StatelessWidget {
   const DaySentence({
     super.key,
     this.greet = true,
+    this.focus = 0,
     required this.day,
     required this.today,
     required this.now,
@@ -70,6 +71,9 @@ class DaySentence extends StatelessWidget {
   final VoidCallback onOverdue;
   final VoidCallback onHabits;
   final bool greet;
+
+  /// Minutos de foco de ese día; se dicen solo si hay alguno.
+  final int focus;
 
   static const _grey = TextStyle(color: C.faint, fontWeight: FontWeight.w500);
   static const _white = TextStyle(color: C.text, fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.3, height: 1.2);
@@ -134,6 +138,12 @@ class DaySentence extends StatelessWidget {
       } else if (done > 0 && !past) {
         grey(tr('$done already done.', 'Ya llevas $done.'));
       }
+    }
+    if (focus > 0 && !day.isAfter(today)) {
+      final f = focus < 60 ? '$focus min' : (focus % 60 == 0 ? '${focus ~/ 60} h' : '${focus ~/ 60} h ${focus % 60} min');
+      grey(tr(' Focused for ', past ? ' Hiciste ' : ' Llevas '));
+      chip(Ic.timer, f, onTap: () => Nav.instance.go(Dest.focus));
+      grey(tr('.', ' de foco.'));
     }
     if (overdue.isNotEmpty) {
       final o = overdue.length;

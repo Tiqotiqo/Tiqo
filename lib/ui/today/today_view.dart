@@ -4,7 +4,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../motion/motion.dart' show FlowText;
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -18,6 +17,7 @@ import '../kit.dart';
 import '../../app/theme.dart' show priorityColor;
 import '../tasks/quick_add.dart';
 import '../tasks/task_tile.dart';
+import 'day_sentence.dart';
 import '../../app/icons.dart';
 import '../review/day_review.dart';
 import '../review/week_review.dart';
@@ -250,7 +250,7 @@ class _TodayViewState extends State<TodayView> {
     final listBlock = EdgeFade(
       child: ListView(shrinkWrap: studio, padding: EdgeInsets.fromLTRB(side, Sp.lg, side, studio ? Sp.xl : 120), children: [
         if (s.setting('todaySummary', true)) ...[
-          _Summary(day: _day, open: [...overdue, ...open], done: done, habits: habits, isToday: isToday),
+          _Summary(day: _day, open: open, overdue: overdue, done: done, habits: habits),
           const SizedBox(height: Sp.md),
         ],
         QuickAdd(sel: const Sel.smart(SmartList.inbox), day: _day, focusNode: nav.quickAddFocus),
@@ -392,96 +392,42 @@ class _TodayViewState extends State<TodayView> {
 }
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.day, required this.open, required this.done, required this.habits, required this.isToday});
+  const _Summary({required this.day, required this.open, required this.overdue, required this.done, required this.habits});
   final DateTime day;
-  final List<Task> open, done;
+  final List<Task> open, overdue, done;
   final List<Habit> habits;
-  final bool isToday;
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final now = DateTime.now();
-    final total = open.length + done.length;
-    final next = (open.where((t) => t.hasTime && (!isToday || t.due!.isAfter(now))).toList()..sort((a, b) => a.due!.compareTo(b.due!))).firstOrNull;
-    final hDone = habits.where((h) => h.doneOn(day)).length;
+    final today = dateOnly(now);
+    final label = day == today
+        ? tr('Today', 'Hoy')
+        : day == addDays(today, 1)
+            ? tr('Tomorrow', 'Mañana')
+            : day == addDays(today, -1)
+                ? tr('Yesterday', 'Ayer')
+                : toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(day));
     final focus = s.sessions.values.where((x) => dateOnly(x.start) == day).fold<int>(0, (a, x) => a + x.minutes);
-    final cards = [
-      _Stat(color: C.green, icon: Ic.circleCheck, label: tr('Done', 'Hechas'), value: '${done.length}/$total', progress: total == 0 ? 0 : done.length / total),
-      _Stat(
-        color: C.blue,
-        icon: Ic.clock,
-        label: tr('Next', 'Siguiente'),
-        value: next == null ? tr('Free', 'Libre') : DateFormat('HH:mm').format(next.due!),
-        sub: next?.title ?? tr('No more events today', 'Sin más citas hoy'),
-        onTap: next == null ? null : () => Nav.instance.open(next.id),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Sp.xs),
+      child: DaySentence(
+        day: day,
+        today: today,
+        now: now,
+        label: label,
+        open: open,
+        done: done.length,
+        overdue: day == today ? overdue : const [],
+        habits: habits,
+        habitsDone: habits.where((h) => h.doneOn(day)).length,
+        focus: focus,
+        onOverdue: () => Nav.instance.select(const Sel.smart(SmartList.all)),
+        onHabits: () => Nav.instance.go(Dest.habits),
       ),
-      _Stat(color: C.sand, icon: Ic.flame, label: tr('Habits', 'Hábitos'), value: '$hDone/${habits.length}', progress: habits.isEmpty ? 0 : hDone / habits.length),
-      _Stat(color: C.amber, icon: Ic.timer, label: 'Focus', value: focus < 60 ? '$focus min' : (focus % 60 == 0 ? '${focus ~/ 60} h' : '${focus ~/ 60} h ${focus % 60} min'), progress: focus / max(1, s.setting('focusGoal', 120)), onTap: () => Nav.instance.go(Dest.focus)),
-    ];
-    return LayoutBuilder(builder: (context, c) {
-      final cols = c.maxWidth >= 460 ? 4 : 2;
-      final w = (c.maxWidth - Sp.sm * (cols - 1)) / cols;
-      return Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [for (final x in cards) SizedBox(width: w, child: x)]);
-    });
+    );
   }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.color, required this.icon, required this.label, required this.value, this.sub, this.progress, this.onTap});
-  final Color color;
-  final IconData icon;
-  final String label, value;
-  final String? sub;
-  final double? progress;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => Hover(
-        onTap: onTap,
-        r: R.md,
-        color: C.s3,
-        cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
-        padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md - 2, Sp.md, Sp.md - 2),
-        builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(icon, size: 15, color: color),
-            const SizedBox(width: Sp.sm),
-            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400))),
-          ]),
-          const SizedBox(height: Sp.sm),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: FlowText(value, style: const TextStyle(fontSize: Fs.lg + 2, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.4, height: 1.1)),
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            height: 14,
-            child: progress != null
-                ? Align(
-                    alignment: Alignment.centerLeft,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
-                      child: SizedBox(
-                        height: 4,
-                        width: double.infinity,
-                        child: Stack(children: [
-                          const Positioned.fill(child: ColoredBox(color: C.active)),
-                          TweenAnimationBuilder<double>(
-                            tween: Tween(begin: 0, end: progress!.clamp(0, 1)),
-                            duration: const Duration(milliseconds: 600),
-                            curve: Mo.settle,
-                            builder: (_, v, _) => FractionallySizedBox(widthFactor: v, heightFactor: 1, alignment: Alignment.centerLeft, child: ColoredBox(color: color)),
-                          ),
-                        ]),
-                      ),
-                    ),
-                  )
-                : Text(sub ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
-          ),
-        ]),
-      );
 }
 
 class _DayCell extends StatefulWidget {
