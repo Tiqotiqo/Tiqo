@@ -49,19 +49,6 @@ class _Sec {
   final String sub;
 }
 
-const _secTint = {
-  'apariencia': M.violet,
-  'secciones': M.blue,
-  'tareas': M.green,
-  'avisos': M.orange,
-  'asistente': M.pink,
-  'organizar': M.teal,
-  'seguridad': M.amber,
-  'datos': M.sky,
-  'widgets': M.green,
-  'acerca': M.slate,
-};
-
 class _MSecGroup extends StatelessWidget {
   const _MSecGroup({required this.secs, required this.onOpen});
   final List<_Sec> secs;
@@ -83,7 +70,7 @@ class _MSecGroup extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Row(children: [
-                  SizedBox(width: 30, child: Icon(x.icon, size: 21, color: _secTint[x.id] ?? M.slate)),
+                  SizedBox(width: 30, child: Icon(x.icon, size: 21, color: C.muted)),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
