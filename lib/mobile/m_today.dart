@@ -23,6 +23,7 @@ import '../ui/review/day_review.dart';
 import '../ui/review/week_review.dart';
 import '../ui/search/command_palette.dart';
 import '../ui/tasks/task_tile.dart';
+import '../ui/today/day_sentence.dart';
 import 'm_kit.dart';
 import '../app/lang.dart';
 
@@ -147,7 +148,7 @@ class _MTodayState extends State<MToday> {
               },
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.lg, Sp.xs, Sp.xs),
-                child: _DaySentence(
+                child: DaySentence(
                   day: _day,
                   today: today,
                   now: now,
@@ -744,134 +745,5 @@ class _DayHead extends StatelessWidget {
         ]),
       ),
     );
-  }
-}
-
-/// El día contado en una frase (diseño.md 1.37): relleno en gris, datos en blanco con su icono.
-class _DaySentence extends StatelessWidget {
-  const _DaySentence({
-    required this.day,
-    required this.today,
-    required this.now,
-    required this.label,
-    required this.open,
-    required this.done,
-    required this.overdue,
-    required this.habits,
-    required this.habitsDone,
-    required this.onOverdue,
-    required this.onHabits,
-  });
-  final DateTime day;
-  final DateTime today;
-  final DateTime now;
-  final String label;
-  final List<Task> open;
-  final int done;
-  final List<Task> overdue;
-  final List<Habit> habits;
-  final int habitsDone;
-  final VoidCallback onOverdue;
-  final VoidCallback onHabits;
-
-  static const _grey = TextStyle(color: C.faint, fontWeight: FontWeight.w500);
-  static const _white = TextStyle(color: C.text, fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.3, height: 1.2);
-
-  String _hm(DateTime d) => DateFormat.Hm(Lang.code).format(d);
-
-  String get _hello {
-    final h = now.hour;
-    if (h >= 6 && h < 13) return tr('Good morning.', 'Buenos días.');
-    if (h >= 13 && h < 21) return tr('Good afternoon.', 'Buenas tardes.');
-    return tr('Good evening.', 'Buenas noches.');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isToday = day == today;
-    final past = day.isBefore(today);
-    final n = open.length;
-    final hLeft = habits.length - habitsDone;
-    final spans = <InlineSpan>[];
-    void grey(String t) => spans.add(TextSpan(text: t, style: _grey));
-    void chip(IconData icon, String t, {Color tint = C.text2, VoidCallback? onTap}) => spans.add(WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: _Fact(icon: icon, text: t, tint: tint, onTap: onTap),
-        ));
-    String and(int i, int len) => i == 0 ? '' : (i == len - 1 ? tr(' and ', ' y ') : ', ');
-
-    if (isToday) grey('$_hello ');
-    final facts = <void Function()>[
-      if (n > 0) () => chip(Ic.circleCheck, Lang.es ? '$n ${n == 1 ? 'tarea' : 'tareas'}' : '$n ${n == 1 ? 'task' : 'tasks'}'),
-      if (hLeft > 0) () => chip(Ic.flame, Lang.es ? '$hLeft ${hLeft == 1 ? 'hábito' : 'hábitos'}' : '$hLeft ${hLeft == 1 ? 'habit' : 'habits'}', onTap: onHabits),
-    ];
-    if (facts.isEmpty) {
-      if (past) {
-        grey(done > 0 ? tr('You got through ', 'Ese día cerraste ') : tr('Nothing was planned that day.', 'Ese día no había nada apuntado.'));
-        if (done > 0) {
-          chip(Ic.circleCheck, Lang.es ? '$done ${done == 1 ? 'tarea' : 'tareas'}' : '$done ${done == 1 ? 'task' : 'tasks'}');
-          grey('.');
-        }
-      } else if (done > 0 || habitsDone > 0) {
-        grey(isToday ? tr('Everything is done. Enjoy the rest of the day.', 'Lo tienes todo hecho. Disfruta del resto del día.') : tr('Everything is done for that day.', 'Ese día ya está hecho.'));
-      } else {
-        grey(isToday ? tr('Your day is clear. Jot something down with + or take a break.', 'Tienes el día libre. Apunta algo con + o descansa.') : tr('Nothing planned yet. Tap + to add something.', 'Aún no hay nada. Toca + para apuntar algo.'));
-      }
-    } else {
-      final weekday = DateFormat('EEEE', Lang.code).format(day);
-      final when = label.toLowerCase() == weekday.toLowerCase() ? tr('On $weekday', 'El $weekday') : label;
-      grey(isToday ? tr('You have ', 'Tienes ') : (past ? tr('$when you had ', '$when tenías ') : tr('$when you have ', '$when tienes ')));
-      for (final (i, f) in facts.indexed) {
-        grey(and(i, facts.length));
-        f();
-      }
-      grey('. ');
-      final timed = open.where((t) => t.hasTime && t.due != null).toList()..sort((a, b) => a.due!.compareTo(b.due!));
-      final next = isToday ? timed.where((t) => t.due!.isAfter(now)).firstOrNull : timed.firstOrNull;
-      if (next != null) {
-        grey(tr('Next up at ', 'Lo siguiente, a las '));
-        chip(Ic.clock, _hm(next.due!));
-        grey('. ');
-        final end = timed.map((t) => t.due!.add(Duration(minutes: t.duration ?? 60))).reduce((a, b) => a.isAfter(b) ? a : b);
-        if (dateOnly(end) == day && end.hour < 22) grey(tr('Free from ${_hm(end)}.', 'Libre a partir de las ${_hm(end)}.'));
-      } else if (done > 0 && !past) {
-        grey(tr('$done already done.', 'Ya llevas $done.'));
-      }
-    }
-    if (overdue.isNotEmpty) {
-      final o = overdue.length;
-      grey(tr(' Plus ', ' Arrastras '));
-      chip(Ic.clockAlert, Lang.es ? '$o ${o == 1 ? 'vencida' : 'vencidas'}' : '$o overdue', tint: C.amber, onTap: onOverdue);
-      grey(tr(' from before.', '.'));
-    }
-
-    return Text.rich(
-      TextSpan(children: spans),
-      style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, height: 1.45, letterSpacing: -.3),
-    );
-  }
-}
-
-class _Fact extends StatelessWidget {
-  const _Fact({required this.icon, required this.text, required this.tint, this.onTap});
-  final IconData icon;
-  final String text;
-  final Color tint;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final body = Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(
-        width: 22,
-        height: 22,
-        margin: const EdgeInsets.only(right: 5),
-        decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(R.xs)),
-        child: Icon(icon, size: 14, color: tint),
-      ),
-      Text(text, style: _DaySentence._white),
-    ]);
-    if (onTap == null) return body;
-    return MPress(onTap: onTap!, radius: R.sm, child: body);
   }
 }

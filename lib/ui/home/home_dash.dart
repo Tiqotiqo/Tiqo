@@ -30,7 +30,7 @@ List<String> homeOrder(AppState s) {
   return [...saved, ...homeTiles.keys.where((k) => !saved.contains(k))];
 }
 
-Set<String> homeHidden(AppState s) => s.setting<String>('homeHidden', '').split(',').where((x) => x.isNotEmpty).toSet();
+Set<String> homeHidden(AppState s) => s.setting<String>('homeHidden', 'links').split(',').where((x) => x.isNotEmpty).toSet();
 
 void setHomeHidden(AppState s, String id, bool hide) {
   final h = homeHidden(s);

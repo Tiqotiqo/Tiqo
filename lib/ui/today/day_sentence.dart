@@ -1,0 +1,174 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import '../../app/icons.dart';
+import '../../app/lang.dart';
+import '../../app/nav.dart';
+import '../../app/tokens.dart';
+import '../../data/app_state.dart';
+import '../../data/models.dart';
+import '../../mobile/m_kit.dart' show MPress;
+
+/// La frase de hoy, calculada sola. Para pantallas que no tienen ya las listas del día.
+class TodaySentence extends StatelessWidget {
+  const TodaySentence({super.key, this.greet = true});
+  final bool greet;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final now = DateTime.now();
+    final today = dateOnly(now);
+    final all = s.tasks.values.where((t) => t.deletedAt == null && !t.isNote && !t.template && (t.parentId == null || !s.tasks.containsKey(t.parentId)));
+    final day = all.where((t) => t.due != null && dateOnly(t.due!) == today).toList();
+    final overdue = all.where((t) => t.shownOpen && (t.isOverdue(now) || !t.isOpen && dateOnly(t.due!).isBefore(today)) && dateOnly(t.due!) != today).toList();
+    final habits = destOn(Dest.habits) ? s.habits.values.where((h) => !h.archived && h.scheduledOn(today)).toList() : <Habit>[];
+    return DaySentence(
+      greet: greet,
+      day: today,
+      today: today,
+      now: now,
+      label: tr('Today', 'Hoy'),
+      open: day.where((t) => t.shownOpen).toList(),
+      done: day.where((t) => !t.shownOpen).length,
+      overdue: overdue,
+      habits: habits,
+      habitsDone: habits.where((h) => h.doneOn(today)).length,
+      onOverdue: () => Nav.instance.select(const Sel.smart(SmartList.all)),
+      onHabits: () => Nav.instance.go(Dest.habits),
+    );
+  }
+}
+
+/// El día contado en una frase (diseño.md 1.37): relleno en gris, datos en blanco con su icono.
+class DaySentence extends StatelessWidget {
+  const DaySentence({
+    super.key,
+    this.greet = true,
+    required this.day,
+    required this.today,
+    required this.now,
+    required this.label,
+    required this.open,
+    required this.done,
+    required this.overdue,
+    required this.habits,
+    required this.habitsDone,
+    required this.onOverdue,
+    required this.onHabits,
+  });
+  final DateTime day;
+  final DateTime today;
+  final DateTime now;
+  final String label;
+  final List<Task> open;
+  final int done;
+  final List<Task> overdue;
+  final List<Habit> habits;
+  final int habitsDone;
+  final VoidCallback onOverdue;
+  final VoidCallback onHabits;
+  final bool greet;
+
+  static const _grey = TextStyle(color: C.faint, fontWeight: FontWeight.w500);
+  static const _white = TextStyle(color: C.text, fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.3, height: 1.2);
+
+  String _hm(DateTime d) => DateFormat.Hm(Lang.code).format(d);
+
+  String get _hello {
+    final h = now.hour;
+    if (h >= 6 && h < 13) return tr('Good morning.', 'Buenos días.');
+    if (h >= 13 && h < 21) return tr('Good afternoon.', 'Buenas tardes.');
+    return tr('Good evening.', 'Buenas noches.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isToday = day == today;
+    final past = day.isBefore(today);
+    final n = open.length;
+    final hLeft = habits.length - habitsDone;
+    final spans = <InlineSpan>[];
+    void grey(String t) => spans.add(TextSpan(text: t, style: _grey));
+    void chip(IconData icon, String t, {Color tint = C.text2, VoidCallback? onTap}) => spans.add(WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: _Fact(icon: icon, text: t, tint: tint, onTap: onTap),
+        ));
+    String and(int i, int len) => i == 0 ? '' : (i == len - 1 ? tr(' and ', ' y ') : ', ');
+
+    if (isToday && greet) grey('$_hello ');
+    final facts = <void Function()>[
+      if (n > 0) () => chip(Ic.circleCheck, Lang.es ? '$n ${n == 1 ? 'tarea' : 'tareas'}' : '$n ${n == 1 ? 'task' : 'tasks'}'),
+      if (hLeft > 0) () => chip(Ic.flame, Lang.es ? '$hLeft ${hLeft == 1 ? 'hábito' : 'hábitos'}' : '$hLeft ${hLeft == 1 ? 'habit' : 'habits'}', onTap: onHabits),
+    ];
+    if (facts.isEmpty) {
+      if (past) {
+        grey(done > 0 ? tr('You got through ', 'Ese día cerraste ') : tr('Nothing was planned that day.', 'Ese día no había nada apuntado.'));
+        if (done > 0) {
+          chip(Ic.circleCheck, Lang.es ? '$done ${done == 1 ? 'tarea' : 'tareas'}' : '$done ${done == 1 ? 'task' : 'tasks'}');
+          grey('.');
+        }
+      } else if (done > 0 || habitsDone > 0) {
+        grey(isToday ? tr('Everything is done. Enjoy the rest of the day.', 'Lo tienes todo hecho. Disfruta del resto del día.') : tr('Everything is done for that day.', 'Ese día ya está hecho.'));
+      } else {
+        grey(isToday ? tr('Your day is clear. Jot something down with + or take a break.', 'Tienes el día libre. Apunta algo con + o descansa.') : tr('Nothing planned yet. Tap + to add something.', 'Aún no hay nada. Toca + para apuntar algo.'));
+      }
+    } else {
+      final weekday = DateFormat('EEEE', Lang.code).format(day);
+      final when = label.toLowerCase() == weekday.toLowerCase() ? tr('On $weekday', 'El $weekday') : label;
+      grey(isToday ? tr('You have ', 'Tienes ') : (past ? tr('$when you had ', '$when tenías ') : tr('$when you have ', '$when tienes ')));
+      for (final (i, f) in facts.indexed) {
+        grey(and(i, facts.length));
+        f();
+      }
+      grey('. ');
+      final timed = open.where((t) => t.hasTime && t.due != null).toList()..sort((a, b) => a.due!.compareTo(b.due!));
+      final next = isToday ? timed.where((t) => t.due!.isAfter(now)).firstOrNull : timed.firstOrNull;
+      if (next != null) {
+        grey(tr('Next up at ', 'Lo siguiente, a las '));
+        chip(Ic.clock, _hm(next.due!));
+        grey('. ');
+        final end = timed.map((t) => t.due!.add(Duration(minutes: t.duration ?? 60))).reduce((a, b) => a.isAfter(b) ? a : b);
+        if (dateOnly(end) == day && end.hour < 22) grey(tr('Free from ${_hm(end)}.', 'Libre a partir de las ${_hm(end)}.'));
+      } else if (done > 0 && !past) {
+        grey(tr('$done already done.', 'Ya llevas $done.'));
+      }
+    }
+    if (overdue.isNotEmpty) {
+      final o = overdue.length;
+      grey(tr(' Plus ', ' Arrastras '));
+      chip(Ic.clockAlert, Lang.es ? '$o ${o == 1 ? 'vencida' : 'vencidas'}' : '$o overdue', tint: C.amber, onTap: onOverdue);
+      grey(tr(' from before.', '.'));
+    }
+
+    return Text.rich(
+      TextSpan(children: spans),
+      style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, height: 1.45, letterSpacing: -.3),
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact({required this.icon, required this.text, required this.tint, this.onTap});
+  final IconData icon;
+  final String text;
+  final Color tint;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final body = Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(
+        width: 22,
+        height: 22,
+        margin: const EdgeInsets.only(right: 5),
+        decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(R.xs)),
+        child: Icon(icon, size: 14, color: tint),
+      ),
+      Text(text, style: DaySentence._white),
+    ]);
+    if (onTap == null) return body;
+    return MPress(onTap: onTap!, radius: R.sm, child: body);
+  }
+}

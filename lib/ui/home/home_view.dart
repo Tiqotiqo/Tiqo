@@ -22,6 +22,7 @@ import '../../data/vault.dart';
 import '../common.dart';
 import '../focus/focus_view.dart';
 import '../tasks/quick_add.dart';
+import '../today/day_sentence.dart';
 import '../ascii/ascii_field.dart';
 import '../empty.dart';
 import '../kit.dart';
@@ -202,6 +203,10 @@ class _HomeViewState extends State<HomeView> {
                   _Header(onMenu: widget.onMenu),
                   const SizedBox(height: 16),
                   const _Hero(),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(Sp.xs, Sp.lg, Sp.xs, Sp.xs),
+                    child: TodaySentence(greet: false),
+                  ),
                   const SizedBox(height: 14),
                   if (quickAdd) ...[
                     QuickAdd(sel: const Sel.smart(SmartList.inbox), hint: tr('Jot something down: "Call Ana tomorrow 5pm #work"', 'Apunta algo: «Llamar a Ana mañana 17:00 #trabajo»')),
