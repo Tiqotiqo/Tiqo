@@ -585,7 +585,7 @@ class _BoardEditorState extends State<BoardEditor> {
                                         n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400),
+                                        style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500),
                                       ),
                                     ),
                                     if (n.folder.isNotEmpty)
@@ -954,7 +954,7 @@ class _BoardEditorState extends State<BoardEditor> {
                                   child: Text(
                                     touchUI(context) ? tr('Double-tap to write a card, or use the bar below', 'Toca dos veces para escribir una tarjeta, o usa la barra de abajo') : tr('Double-click to write a card, or use the bar below', 'Doble clic para escribir una tarjeta, o usa la barra de abajo'),
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w400),
+                                    style: TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500),
                                   ),
                                 ),
                               ),
@@ -1100,7 +1100,7 @@ class _BoardEditorState extends State<BoardEditor> {
                     ),
                     child: Text(
                       label,
-                      style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w400),
+                      style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500),
                     ),
                   ),
           ),
@@ -1590,7 +1590,7 @@ class _BoardEditorState extends State<BoardEditor> {
               child: Text(
                 '${(_zoom * 100).round()} %',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()]),
+                style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]),
               ),
             ),
             tool(Ic.plus, tr('Zoom in', 'Acercar'), () => _zoomAt(_zoom * 1.15, Offset(_view.width / 2, _view.height / 2))),
@@ -1723,7 +1723,7 @@ class _CardState extends State<_Card> {
           expands: true,
           onChanged: widget.onText,
           textAlignVertical: TextAlignVertical.top,
-          style: const TextStyle(fontSize: Fs.md, height: 1.5, color: C.text, fontWeight: FontWeight.w400),
+          style: const TextStyle(fontSize: Fs.md, height: 1.5, color: C.text, fontWeight: FontWeight.w500),
           cursorColor: C.text,
           cursorWidth: 1.6,
           decoration: InputDecoration(
@@ -1836,7 +1836,7 @@ class _CardState extends State<_Card> {
             path.split(RegExp(r'[\\/]')).last,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400),
+            style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500),
           ),
         ),
       ],

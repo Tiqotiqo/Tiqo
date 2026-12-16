@@ -277,7 +277,7 @@ class _FilesViewState extends State<FilesView> {
   }
 }
 
-const _h = TextStyle(fontSize: Fs.xs, color: kFaint, fontWeight: FontWeight.w400);
+const _h = TextStyle(fontSize: Fs.xs, color: kFaint, fontWeight: FontWeight.w500);
 
 bool _narrow(BuildContext c) => MediaQuery.sizeOf(c).width < 600;
 
@@ -313,7 +313,7 @@ class _FileRow extends StatelessWidget {
               child: Row(children: [
                 Container(width: 28, height: 28, alignment: Alignment.center, decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.xs + 1)), child: Icon(icon, size: 15, color: c)),
                 const SizedBox(width: Sp.md),
-                Expanded(child: Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w400, color: kText, fontSize: Fs.sm))),
+                Expanded(child: Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.sm))),
               ]),
             ),
             if (!narrow) ...[
@@ -386,7 +386,7 @@ class _FileCardState extends State<_FileCard> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.xs - 1)),
-                      child: Text(_ext(e['name']).toUpperCase(), style: const TextStyle(fontSize: Fs.xxs, color: kMuted, fontWeight: FontWeight.w400, height: 1.2)),
+                      child: Text(_ext(e['name']).toUpperCase(), style: const TextStyle(fontSize: Fs.xxs, color: kMuted, fontWeight: FontWeight.w500, height: 1.2)),
                     ),
                   ),
                   Positioned(
@@ -409,7 +409,7 @@ class _FileCardState extends State<_FileCard> {
             Padding(
               padding: const EdgeInsets.fromLTRB(Sp.xs + 2, Sp.sm + 2, Sp.xs + 2, Sp.xs),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w400, color: kText, fontSize: Fs.sm)),
+                Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.sm)),
                 const SizedBox(height: 3),
                 Text('${fmtSize((e['size'] as num?)?.toInt() ?? 0)} · ${_when(e['at'])}',
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()])),
@@ -451,7 +451,7 @@ class _PillState extends State<_Pill> {
               borderRadius: BorderRadius.circular(R.sm),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(widget.label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: widget.on || _h ? kText : kMuted)),
+              Text(widget.label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: widget.on || _h ? kText : kMuted)),
               if (widget.count != null) ...[
                 const SizedBox(width: 6),
                 Text('${widget.count}', style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()])),
@@ -777,7 +777,7 @@ class _FileViewerState extends State<FileViewer> {
                               SizedBox(
                                 width: 50,
                                 child: Text('${(_zoom * 100).round()} %',
-                                    textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xs, color: kText2, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
+                                    textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xs, color: kText2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
                               ),
                               IconBtn(Ic.plus, size: 30, iconSize: 15, tip: tr('Zoom in', 'Acercar'), onTap: () => _zoomBy(true)),
                               const _BarGap(),
@@ -880,7 +880,7 @@ class _FileViewerState extends State<FileViewer> {
             thumbBuilder: (context, thumbSize, pageNumber, controller) => Container(
               alignment: Alignment.center,
               decoration: BoxDecoration(color: C.s5, borderRadius: BorderRadius.circular(R.xs), border: Border.all(color: C.line)),
-              child: Text('${pageNumber ?? ''}', style: const TextStyle(fontSize: Fs.xxs, color: kText2, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
+              child: Text('${pageNumber ?? ''}', style: const TextStyle(fontSize: Fs.xxs, color: kText2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
             ),
           ),
         ],
@@ -943,7 +943,7 @@ class _FileViewerState extends State<FileViewer> {
                         'text' => tr('Click to write', 'Pulsa para escribir'),
                         _ => _sel == null ? tr('Click a mark to select it', 'Pulsa una marca para elegirla') : (_sel!.isNote ? (touchUI(context) ? tr('Drag · double-tap to edit', 'Arrastra · toca dos veces para editar') : tr('Drag · double-click to edit', 'Arrastra · doble clic edita')) : tr('Drag to move it', 'Arrastra para moverla')),
                       },
-                      style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w400)),
+                      style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500)),
                   const SizedBox(width: 10),
                   if (_tool != 'select' || _sel != null)
                   for (final c in markColors)
@@ -1125,7 +1125,7 @@ class _ThumbState extends State<_Thumb> {
               ),
             ),
             const SizedBox(height: Sp.xs + 2),
-            Text('${widget.n}', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: on ? kText : kFaint, fontFeatures: const [FontFeature.tabularFigures()])),
+            Text('${widget.n}', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: on ? kText : kFaint, fontFeatures: const [FontFeature.tabularFigures()])),
           ]),
         ),
       ),
@@ -1174,7 +1174,7 @@ class _PageBoxState extends State<_PageBox> {
               _f.unfocus();
             },
             cursorColor: C.text,
-            style: const TextStyle(fontSize: Fs.xs, color: kText, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()]),
+            style: const TextStyle(fontSize: Fs.xs, color: kText, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]),
             decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false, isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 6)),
           ),
         ),

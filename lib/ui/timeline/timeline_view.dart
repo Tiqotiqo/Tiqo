@@ -480,7 +480,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
               child: Align(
                 alignment: Alignment.bottomLeft,
                 child: Text(tr('${all.where((t) => t.begin != null || t.isOpen).length} tasks', '${all.where((t) => t.begin != null || t.isOpen).length} tareas'),
-                    style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
+                    style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
               ),
             ),
           ),
@@ -648,7 +648,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
           child: count == 0
               ? const SizedBox()
               : Text(tr('$pct% done', '$pct % hecho'),
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
         ),
         SegTabs<String>(
           dense: true,
@@ -766,7 +766,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
           child: Row(children: [
             Icon(Ic.plus, size: 14, color: h ? C.text : C.faint),
             const SizedBox(width: Sp.sm + 2),
-            Text(tr('New task', 'Nueva tarea'), style: TextStyle(color: h ? C.text : C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
+            Text(tr('New task', 'Nueva tarea'), style: TextStyle(color: h ? C.text : C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
           ]),
         ),
       );
@@ -889,7 +889,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                       child: Text(label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: Fs.xs + .5, fontWeight: FontWeight.w400, color: t.isDone ? C.muted : C.text, height: 1.2)),
+                          style: TextStyle(fontSize: Fs.xs + .5, fontWeight: FontWeight.w500, color: t.isDone ? C.muted : C.text, height: 1.2)),
                     ),
                     if (measured) Text('${(p * 100).round()} %', style: const TextStyle(fontSize: Fs.xxs, color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
                   ]),
@@ -1054,7 +1054,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                 key: ValueKey(text),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: bad ? _clash : C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400, fontFeatures: const [FontFeature.tabularFigures()])),
+                style: TextStyle(color: bad ? _clash : C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
           ),
         ),
         if (MediaQuery.sizeOf(context).width < 600) ...[
@@ -1156,7 +1156,7 @@ class _HeadPainter extends CustomPainter {
   final String zoom;
   final ScrollController scroll;
 
-  void _text(Canvas canvas, String s, Offset at, {Color color = C.faint, FontWeight w = FontWeight.w400, double size = Fs.xs, bool center = false}) {
+  void _text(Canvas canvas, String s, Offset at, {Color color = C.faint, FontWeight w = FontWeight.w500, double size = Fs.xs, bool center = false}) {
     final tp = TextPainter(
       text: TextSpan(text: s, style: TextStyle(color: color, fontSize: size, fontWeight: w, fontFeatures: const [FontFeature.tabularFigures()])),
       textDirection: TextDirection.ltr,

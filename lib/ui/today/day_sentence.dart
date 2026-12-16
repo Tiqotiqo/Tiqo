@@ -75,7 +75,7 @@ class DaySentence extends StatelessWidget {
   /// Minutos de foco de ese día; se dicen solo si hay alguno.
   final int focus;
 
-  static const _grey = TextStyle(color: C.faint, fontWeight: FontWeight.w500);
+  static const _grey = TextStyle(color: C.faint, fontWeight: FontWeight.w600);
   static const _white = TextStyle(color: C.text, fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.3, height: 1.2);
 
   String _hm(DateTime d) => DateFormat.Hm(Lang.code).format(d);

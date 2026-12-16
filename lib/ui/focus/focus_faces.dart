@@ -104,7 +104,7 @@ class RingFace extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(text,
-                    style: TextStyle(fontSize: d * .2, fontWeight: FontWeight.w400, color: C.text, letterSpacing: -2, fontFeatures: const [FontFeature.tabularFigures()])),
+                    style: TextStyle(fontSize: d * .2, fontWeight: FontWeight.w500, color: C.text, letterSpacing: -2, fontFeatures: const [FontFeature.tabularFigures()])),
               ),
             ),
           ]),
@@ -337,7 +337,7 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(label, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: on ? C.text : C.faint, fontWeight: FontWeight.w400)),
+                Text(label, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: on ? C.text : C.faint, fontWeight: FontWeight.w500)),
               ]),
             );
         final tiles = <Widget>[
@@ -391,7 +391,7 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
                           child: IgnorePointer(child: FittedBox(child: SizedBox(width: 300, height: focusFaces[i].$1 == 'ring' ? 200 : 140, child: Center(child: focusFacePreview(focusFaces[i].$1, accent))))),
                         ),
                         const SizedBox(height: 6),
-                        Text(focusFaces[i].$2, style: TextStyle(fontSize: Fs.xs, color: on ? C.text : C.faint, fontWeight: FontWeight.w400)),
+                        Text(focusFaces[i].$2, style: TextStyle(fontSize: Fs.xs, color: on ? C.text : C.faint, fontWeight: FontWeight.w500)),
                       ]);
                     },
                   ),
@@ -409,7 +409,7 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
             if (bg.isNotEmpty) ...[
               const SizedBox(height: Sp.lg),
               Row(children: [
-                SizedBox(width: 70, child: Text(tr('Veil', 'Velo'), style: TextStyle(fontSize: Fs.sm, color: C.muted, fontWeight: FontWeight.w400))),
+                SizedBox(width: 70, child: Text(tr('Veil', 'Velo'), style: TextStyle(fontSize: Fs.sm, color: C.muted, fontWeight: FontWeight.w500))),
                 Expanded(
                   child: SliderTheme(
                     data: SliderTheme.of(ctx).copyWith(overlayShape: SliderComponentShape.noOverlay),

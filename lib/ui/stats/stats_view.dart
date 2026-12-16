@@ -122,7 +122,7 @@ class _StatsViewState extends State<StatsView> {
                             _Label(tr('Tasks completed', 'Tareas completadas')),
                             const SizedBox(height: Sp.sm),
                             Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                              Text('${st.done.length}', style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -1, height: 1, fontFeatures: _tab)),
+                              Text('${st.done.length}', style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1, fontFeatures: _tab)),
                               const SizedBox(width: Sp.sm),
                               Flexible(
                                 child: Text(tr('${st.avgPerDay.toStringAsFixed(1)} per day · ${st.created} created', '${st.avgPerDay.toStringAsFixed(1)} al día · ${st.created} creadas'),
@@ -508,7 +508,7 @@ class _Bars extends StatelessWidget {
     if (peak == 0) {
       return SizedBox(
         height: height,
-        child: Center(child: Text(tr('Nothing in this period yet', 'Aún no hay nada en este periodo'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400))),
+        child: Center(child: Text(tr('Nothing in this period yet', 'Aún no hay nada en este periodo'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500))),
       );
     }
     final gap = shown.length > 20 ? 2.0 : (shown.length > 10 ? 4.0 : 8.0);
@@ -569,7 +569,7 @@ class _Bars extends StatelessWidget {
                                   child: Text(labels![i],
                                       maxLines: 1,
                                       softWrap: false,
-                                      style: TextStyle(fontSize: Fs.xxs, color: i == hi ? C.text2 : C.faint, fontWeight: i == hi ? FontWeight.w600 : FontWeight.w400)),
+                                      style: TextStyle(fontSize: Fs.xxs, color: i == hi ? C.text2 : C.faint, fontWeight: i == hi ? FontWeight.w600 : FontWeight.w500)),
                                 ),
                         ),
                     ]),
@@ -631,7 +631,7 @@ class _WeekPairs extends StatelessWidget {
                             maxWidth: 80,
                             alignment: Alignment.bottomCenter,
                             child: Text(i == 11 ? tr('This', 'Esta') : fmt.format(addDays(monday, -7 * (11 - i))).replaceAll('.', ''),
-                                maxLines: 1, softWrap: false, style: TextStyle(fontSize: Fs.xxs, color: i == 11 ? C.text2 : C.faint, fontWeight: i == 11 ? FontWeight.w600 : FontWeight.w400)),
+                                maxLines: 1, softWrap: false, style: TextStyle(fontSize: Fs.xxs, color: i == 11 ? C.text2 : C.faint, fontWeight: i == 11 ? FontWeight.w600 : FontWeight.w500)),
                           ),
                   ),
                 ]),

@@ -103,12 +103,12 @@ Color priorityColor(Priority p, Color muted) => switch (p) {
       Priority.none => muted,
     };
 
-const appFonts = ['Geist', 'NunitoHeavy', 'Inter'];
+const appFonts = ['Inter', 'Geist', 'NunitoHeavy'];
 
 String get appFont {
-  final f = AppState.instance.setting('font', 'Geist');
+  final f = AppState.instance.setting('font', 'Inter');
   if (f == 'Nunito') return 'NunitoHeavy';
-  return appFonts.contains(f) ? f : 'Geist';
+  return appFonts.contains(f) ? f : 'Inter';
 }
 
 double get textScale => AppState.instance.setting('textScale', 1.0);
@@ -186,7 +186,7 @@ ThemeData buildTheme(Brightness b, Color accent, AppStyle style, {bool glass = f
     outlineVariant: tq.line,
     error: C.red,
   );
-  const w = FontWeight.w400;
+  const w = FontWeight.w500;
   const wStrong = FontWeight.w600;
   final base = ThemeData(useMaterial3: true, brightness: b, colorScheme: scheme, fontFamily: appFont);
   final btnText = TextStyle(fontFamily: appFont, fontWeight: wStrong, fontSize: Fs.sm);
@@ -319,8 +319,8 @@ ThemeData buildTheme(Brightness b, Color accent, AppStyle style, {bool glass = f
       color: C.s5,
       elevation: 0,
       menuPadding: const EdgeInsets.all(Sp.xs),
-      labelTextStyle: WidgetStatePropertyAll(TextStyle(color: C.text2, fontSize: Fs.sm, fontFamily: appFont, fontWeight: FontWeight.w400)),
-      textStyle: TextStyle(color: C.text2, fontSize: Fs.sm, fontFamily: appFont, fontWeight: FontWeight.w400),
+      labelTextStyle: WidgetStatePropertyAll(TextStyle(color: C.text2, fontSize: Fs.sm, fontFamily: appFont, fontWeight: FontWeight.w500)),
+      textStyle: TextStyle(color: C.text2, fontSize: Fs.sm, fontFamily: appFont, fontWeight: FontWeight.w500),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm + 2), side: const BorderSide(color: C.line)),
     ),
     snackBarTheme: SnackBarThemeData(

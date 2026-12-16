@@ -198,7 +198,7 @@ class _CalendarViewState extends State<CalendarView> {
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
-                            child: Text(big, maxLines: 1, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
+                            child: Text(big, maxLines: 1, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -210,7 +210,7 @@ class _CalendarViewState extends State<CalendarView> {
                         ),
                       ]),
                       const SizedBox(height: 2),
-                      Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
+                      Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
                     ]),
                   ),
                 ),
@@ -456,7 +456,7 @@ class _CalendarViewState extends State<CalendarView> {
                                   child: Text('$d',
                                       style: TextStyle(
                                           fontSize: Fs.micro,
-                                          fontWeight: day == today ? FontWeight.w700 : FontWeight.w400,
+                                          fontWeight: day == today ? FontWeight.w700 : FontWeight.w500,
                                           color: day == today ? C.onPrimary : (k > 0 ? C.text : C.faint))),
                                 ),
                               );
@@ -495,7 +495,7 @@ class _CalendarViewState extends State<CalendarView> {
           for (var i = 0; i < 7; i++)
             Expanded(
               child: Center(
-                child: Text(weekdayShort[(ws - 1 + i) % 7], style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
+                child: Text(weekdayShort[(ws - 1 + i) % 7], style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
               ),
             ),
         ]),
@@ -578,7 +578,7 @@ class _CalendarViewState extends State<CalendarView> {
                                 child: Text('${d.day}',
                                     style: TextStyle(
                                         fontSize: wide ? Fs.xs : 15,
-                                        fontWeight: isToday || isSel ? FontWeight.w700 : FontWeight.w400,
+                                        fontWeight: isToday || isSel ? FontWeight.w700 : FontWeight.w500,
                                         fontFeatures: const [FontFeature.tabularFigures()],
                                         color: isToday ? onAccent(tq.accent) : (isSel ? C.text : (inMonth ? C.muted : C.dim)))),
                               ),
@@ -801,7 +801,7 @@ class _Pill extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: Fs.xxs,
-                fontWeight: FontWeight.w400,
+                fontWeight: FontWeight.w500,
                 height: 1.1,
                 color: done ? C.faint : C.text2,
                 decoration: done ? TextDecoration.lineThrough : null,
@@ -824,7 +824,7 @@ class _EventRow extends StatelessWidget {
         builder: (_) => Row(children: [
           Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(event.color), shape: BoxShape.circle)),
           const SizedBox(width: Sp.md),
-          Expanded(child: Text(event.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text))),
+          Expanded(child: Text(event.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text))),
           const SizedBox(width: Sp.sm),
           Text(event.allDay ? tr('All day', 'Todo el día') : '${fmtTime(event.start)} – ${fmtTime(event.end)}',
               style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
@@ -874,7 +874,7 @@ class _MFree extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: 12),
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: C.active, width: 1.2)),
           child: Row(children: [
-            Expanded(child: Text(label ?? tr('Free', 'Libre'), style: const TextStyle(fontSize: Fs.md, color: C.dim, fontWeight: FontWeight.w400))),
+            Expanded(child: Text(label ?? tr('Free', 'Libre'), style: const TextStyle(fontSize: Fs.md, color: C.dim, fontWeight: FontWeight.w500))),
             const Icon(Ic.plus, size: 17, color: C.dim),
           ]),
         ),
@@ -895,7 +895,7 @@ class _EventBlock extends StatelessWidget {
         Row(children: [
           Container(width: 6, height: 6, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
           const SizedBox(width: 5),
-          Expanded(child: Text(event.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.text))),
+          Expanded(child: Text(event.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.text))),
         ]),
         Flexible(
           child: Text('${fmtTime(event.start)} – ${fmtTime(event.end)}',
@@ -1058,7 +1058,7 @@ class _TimeGridState extends State<_TimeGrid> {
                       child: Text(weekdayShort[d.weekday - 1],
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: isToday ? C.text : C.muted, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
+                          style: TextStyle(color: isToday ? C.text : C.muted, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
                     ),
                     const SizedBox(width: 6),
                     Container(
@@ -1068,7 +1068,7 @@ class _TimeGridState extends State<_TimeGrid> {
                       child: Text('${d.day}',
                           style: TextStyle(
                             fontSize: Fs.md,
-                            fontWeight: isToday ? FontWeight.w800 : FontWeight.w400,
+                            fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
                             height: 1,
                             color: isToday ? C.text : C.muted,
                             fontFeatures: const [FontFeature.tabularFigures()],
@@ -1268,7 +1268,7 @@ class _BlockState extends State<_Block> {
         builder: (_, c) => Text.rich(
           TextSpan(children: [
             TextSpan(text: t.title, style: TextStyle(fontWeight: FontWeight.w600, color: t.isOpen ? tq.text : tq.muted, decoration: t.isOpen ? null : TextDecoration.lineThrough)),
-            TextSpan(text: '  ${fmtTime(t.due!)}', style: TextStyle(color: tq.muted, fontWeight: FontWeight.w400)),
+            TextSpan(text: '  ${fmtTime(t.due!)}', style: TextStyle(color: tq.muted, fontWeight: FontWeight.w500)),
           ]),
           maxLines: max(1, (c.maxHeight / 14).floor()),
           overflow: TextOverflow.ellipsis,

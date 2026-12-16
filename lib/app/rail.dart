@@ -373,7 +373,7 @@ class _ListsPanelState extends State<ListsPanel> {
                 child: MouseRegion(
                 cursor: SystemMouseCursors.click,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(title, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.faint)),
+                  Text(title, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
                   const SizedBox(width: 3),
                   AnimatedRotation(
                     turns: _closed.contains(key) ? -.25 : 0,
@@ -638,7 +638,7 @@ class _PanelSearchState extends State<_PanelSearch> {
             child: Row(children: [
               Icon(Ic.search, size: 15, color: kMuted),
               SizedBox(width: 10),
-              Expanded(child: Text(tr('Search', 'Buscar'), style: TextStyle(color: kMuted, fontSize: Fs.sm, fontWeight: FontWeight.w400))),
+              Expanded(child: Text(tr('Search', 'Buscar'), style: TextStyle(color: kMuted, fontSize: Fs.sm, fontWeight: FontWeight.w500))),
               Text('Ctrl K', style: TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()])),
             ]),
           ),
@@ -685,7 +685,7 @@ class _PanelSwitch extends StatelessWidget {
                         style: TextStyle(
                           fontFamily: appFont,
                           fontSize: Fs.sm,
-                          fontWeight: FontWeight.w400,
+                          fontWeight: FontWeight.w500,
                           color: k == value ? Colors.white : kMuted,
                         ),
                         child: Text(label),
@@ -805,7 +805,7 @@ class _PanelRowState extends State<_PanelRow> {
                         style: TextStyle(
                           fontSize: Fs.sm,
                           height: 1.2,
-                          fontWeight: FontWeight.w400,
+                          fontWeight: FontWeight.w500,
                           color: on || _h ? C.text : C.text2,
                         )),
                   ),
@@ -815,7 +815,7 @@ class _PanelRowState extends State<_PanelRow> {
                       width: 24,
                       child: Text('${widget.count}',
                           textAlign: TextAlign.end,
-                          style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: on ? C.text2 : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
+                          style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: on ? C.text2 : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
                     ),
                 ]),
               ),

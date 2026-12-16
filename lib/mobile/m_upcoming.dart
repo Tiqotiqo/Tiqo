@@ -75,12 +75,12 @@ class MUpcoming extends StatelessWidget {
                     Text(
                       tr('Upcoming', 'Próximos'),
                       maxLines: 1,
-                      style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text),
+                      style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text),
                     ),
                     const SizedBox(height: 2),
                     MCount(
                       weekCount == 0 ? tr('Free week', 'Semana libre') : (weekCount == 1 ? tr('1 task this week', '1 tarea esta semana') : tr('$weekCount tasks this week', '$weekCount tareas esta semana')),
-                      style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400),
+                      style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500),
                     ),
                   ],
                 ),
@@ -168,7 +168,7 @@ class _Day extends StatelessWidget {
           Text(
             date,
             maxLines: 1,
-            style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400),
+            style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500),
           ),
           const Spacer(),
           MPress(
@@ -184,7 +184,7 @@ class _Day extends StatelessWidget {
                 children: [
                   Text(
                     free ? tr('Free', 'Libre') : '${tasks.length}',
-                    style: TextStyle(fontSize: Fs.sm, color: free ? C.dim : C.faint, fontWeight: free ? FontWeight.w400 : FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
+                    style: TextStyle(fontSize: Fs.sm, color: free ? C.dim : C.faint, fontWeight: free ? FontWeight.w500 : FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
                   ),
                   const SizedBox(width: 6),
                   const Icon(Ic.plus, size: 15, color: C.dim),

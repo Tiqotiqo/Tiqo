@@ -278,9 +278,9 @@ class _LinkTileState extends State<_LinkTile> {
             const SizedBox(width: 10),
             Expanded(
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                FitText(label, style: const TextStyle(color: kText, fontSize: Fs.md, fontWeight: FontWeight.w400)),
+                FitText(label, style: const TextStyle(color: kText, fontSize: Fs.md, fontWeight: FontWeight.w500)),
                 const SizedBox(height: 2),
-                FitText(sub, minScale: .7, style: const TextStyle(color: _faint, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
+                FitText(sub, minScale: .7, style: const TextStyle(color: _faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
               ]),
             ),
           ]),
@@ -312,7 +312,7 @@ class _Agenda extends StatelessWidget {
             onTap: onTap,
             child: Text.rich(TextSpan(children: [
               TextSpan(text: a, style: const TextStyle(color: kText, fontWeight: FontWeight.w600)),
-              TextSpan(text: '  $b', style: const TextStyle(color: _faint, fontWeight: FontWeight.w400)),
+              TextSpan(text: '  $b', style: const TextStyle(color: _faint, fontWeight: FontWeight.w500)),
             ]), style: const TextStyle(fontSize: Fs.sm)),
           ),
         );
@@ -325,7 +325,7 @@ class _Agenda extends StatelessWidget {
           free.length == 1
               ? tr('${toBeginningOfSentenceCase(f.format(free.first).replaceAll('.', ''))} · free', '${toBeginningOfSentenceCase(f.format(free.first).replaceAll('.', ''))} · libre')
               : tr('${toBeginningOfSentenceCase(f.format(free.first).replaceAll('.', ''))} to ${f.format(free.last).replaceAll('.', '')} · free', '${toBeginningOfSentenceCase(f.format(free.first).replaceAll('.', ''))} a ${f.format(free.last).replaceAll('.', '')} · libres'),
-          style: const TextStyle(color: _faint, fontSize: Fs.sm, fontWeight: FontWeight.w400),
+          style: const TextStyle(color: _faint, fontSize: Fs.sm, fontWeight: FontWeight.w500),
         ),
       ));
       free.clear();
@@ -406,7 +406,7 @@ class _AgendaRowState extends State<_AgendaRow> {
                   maxLines: 1,
                   overflow: TextOverflow.fade,
                   softWrap: false,
-                  style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: late ? C.red : _faint, fontFeatures: const [ui.FontFeature.tabularFigures()])),
+                  style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: late ? C.red : _faint, fontFeatures: const [ui.FontFeature.tabularFigures()])),
             ),
             const SizedBox(width: 6),
             Expanded(
@@ -416,7 +416,7 @@ class _AgendaRowState extends State<_AgendaRow> {
                   style: TextStyle(
                     color: t.isOpen ? kText : _faint,
                     fontSize: Fs.md,
-                    fontWeight: FontWeight.w400,
+                    fontWeight: FontWeight.w500,
                     decoration: t.isOpen ? null : TextDecoration.lineThrough,
                     decorationColor: _faint,
                   )),

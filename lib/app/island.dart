@@ -116,7 +116,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
         const SizedBox(width: 14),
         Icon(bus.icon ?? IcF.circleCheck, size: 17, color: bus.color ?? tq.accent),
         const SizedBox(width: 10),
-        Expanded(child: Text(bus.text!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w400, fontSize: Fs.sm))),
+        Expanded(child: Text(bus.text!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: Fs.sm))),
         if (bus.undo)
           GestureDetector(
             onTap: () {
@@ -127,7 +127,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
               margin: const EdgeInsets.only(right: 6),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(color: Colors.white.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)),
-              child: Text(tr('Undo', 'Deshacer'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w400, fontSize: Fs.xs)),
+              child: Text(tr('Undo', 'Deshacer'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: Fs.xs)),
             ),
           )
         else
@@ -143,7 +143,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
           Row(children: [
             Text(fmtTime(now), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 22, fontWeight: FontWeight.w600)),
             const SizedBox(width: 10),
-            Expanded(child: Text(fmtShortDay(now, now), style: TextStyle(color: Colors.white.withValues(alpha: .5), fontWeight: FontWeight.w400))),
+            Expanded(child: Text(fmtShortDay(now, now), style: TextStyle(color: Colors.white.withValues(alpha: .5), fontWeight: FontWeight.w500))),
             _IBtn(Ic.plus, () => Nav.instance.quickAddFocus.requestFocus(), tr('New task', 'Nueva tarea')),
           ]),
           const SizedBox(height: 10),
@@ -169,7 +169,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
             const SizedBox(width: 10),
             Expanded(
               child: Text(next == null ? tr('Nothing pending today', 'Nada pendiente hoy') : next.title,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w400, fontSize: Fs.md)),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: Fs.md)),
             ),
             if (next != null && next.hasTime)
               Text(fmtTime(next.due!), style: TextStyle(fontFamily: 'GeistMono', color: Colors.white.withValues(alpha: .5), fontSize: Fs.xs)),
@@ -218,7 +218,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
         if (soon)
           Expanded(
             child: Text(due <= 0 ? tr('Now · ${next!.title}', 'Ahora · ${next.title}') : tr('In $due min · ${next!.title}', 'En $due min · ${next.title}'),
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w400, fontSize: Fs.xs)),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: Fs.xs)),
           )
         else ...[
           Text(fmtTime(now), style: TextStyle(fontFamily: 'GeistMono', color: Colors.white.withValues(alpha: .85), fontSize: Fs.xs)),

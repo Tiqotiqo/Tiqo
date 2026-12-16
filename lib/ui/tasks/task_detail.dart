@@ -208,7 +208,7 @@ class _TaskDetailState extends State<TaskDetail> {
                             parent.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: h ? C.text2 : C.faint),
+                            style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text2 : C.faint),
                           ),
                         ),
                       ],
@@ -737,7 +737,7 @@ class _Prop extends StatelessWidget {
                                 textAlign: TextAlign.right,
                                 style: TextStyle(
                                   fontSize: Fs.md,
-                                  fontWeight: FontWeight.w400,
+                                  fontWeight: FontWeight.w500,
                                   color: value == null ? C.dim : (valueColor ?? C.muted),
                                   fontFeatures: const [FontFeature.tabularFigures()],
                                 ),
@@ -805,7 +805,7 @@ class _Prop extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: Fs.sm,
-                                  fontWeight: FontWeight.w400,
+                                  fontWeight: FontWeight.w500,
                                   color: value == null ? (h ? C.muted : C.dim) : (valueColor ?? C.text2),
                                   fontFeatures: const [FontFeature.tabularFigures()],
                                 ),

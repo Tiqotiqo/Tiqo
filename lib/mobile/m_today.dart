@@ -373,7 +373,7 @@ class _DayCell extends StatelessWidget {
           const SizedBox(height: 2),
           Text('${day.day}',
               textScaler: TextScaler.noScaling,
-              style: TextStyle(fontSize: Fs.base, fontWeight: strong ? FontWeight.w700 : FontWeight.w400, color: strong ? C.text : C.muted, fontFeatures: const [FontFeature.tabularFigures()])),
+              style: TextStyle(fontSize: Fs.base, fontWeight: strong ? FontWeight.w700 : FontWeight.w500, color: strong ? C.text : C.muted, fontFeatures: const [FontFeature.tabularFigures()])),
           const SizedBox(height: 2),
           Container(width: 3, height: 3, decoration: BoxDecoration(shape: BoxShape.circle, color: has && !sel ? C.dim : Colors.transparent)),
         ]),

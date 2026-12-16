@@ -55,7 +55,7 @@ class PageHeader extends StatelessWidget {
               if (subtitle != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
-                  child: Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
+                  child: Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
                 ),
             ]),
           ),
@@ -106,7 +106,7 @@ class SoftButton extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
             if (icon != null) Icon(icon, size: 16, color: on || h ? C.text : C.muted),
             if (icon != null && label != null) const SizedBox(width: 6),
-            if (label != null) Text(label!, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: on || h ? C.text : C.text2)),
+            if (label != null) Text(label!, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: on || h ? C.text : C.text2)),
           ]),
         ),
       ),
@@ -482,7 +482,7 @@ class _DayCellState extends State<_DayCell> {
                 toBeginningOfSentenceCase(DateFormat('E', Lang.code).format(d).replaceAll('.', '')),
                 maxLines: 1,
                 overflow: TextOverflow.clip,
-                style: TextStyle(fontSize: Fs.xs - 1, fontWeight: FontWeight.w400, color: on ? C.muted : (weekend ? C.dim : C.faint)),
+                style: TextStyle(fontSize: Fs.xs - 1, fontWeight: FontWeight.w500, color: on ? C.muted : (weekend ? C.dim : C.faint)),
               ),
               const SizedBox(height: 2),
               Text('${d.day}',
@@ -547,7 +547,7 @@ class HabitRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     fontSize: Fs.md,
-                    fontWeight: FontWeight.w400,
+                    fontWeight: FontWeight.w500,
                     color: done ? C.faint : C.text,
                     decoration: done ? TextDecoration.lineThrough : null,
                     decorationColor: C.faint)),

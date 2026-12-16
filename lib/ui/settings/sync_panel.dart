@@ -79,7 +79,7 @@ class _SyncPanelState extends State<SyncPanel> {
         Row(children: [
           Expanded(
             child: Text(dir.isEmpty ? tr('Choose the shared folder', 'Elige la carpeta compartida') : dir,
-                maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: dir.isEmpty ? C.faint : C.text2, fontWeight: FontWeight.w400)),
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: dir.isEmpty ? C.faint : C.text2, fontWeight: FontWeight.w500)),
           ),
           const SizedBox(width: Sp.sm),
           Btn(dir.isEmpty ? tr('Choose folder', 'Elegir carpeta') : tr('Change', 'Cambiar'), icon: Ic.folder, dense: true, onTap: _pickFolder),
@@ -110,7 +110,7 @@ class _SyncPanelState extends State<SyncPanel> {
                 st.isNotEmpty ? st : (last == null ? tr('Not synced yet', 'Aún sin sincronizar') : tr('Last time: ${fmtDay(last, DateTime.now())} ${fmtTime(last)}', 'Última vez: ${fmtDay(last, DateTime.now())} ${fmtTime(last)}')),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: Fs.xs, color: st.startsWith('Error') || st.startsWith('Sin conexión') || st.startsWith('No ') ? C.red : C.faint, fontWeight: FontWeight.w400),
+                style: TextStyle(fontSize: Fs.xs, color: st.startsWith('Error') || st.startsWith('Sin conexión') || st.startsWith('No ') ? C.red : C.faint, fontWeight: FontWeight.w500),
               ),
             ),
           ),

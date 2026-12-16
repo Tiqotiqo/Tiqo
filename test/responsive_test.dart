@@ -28,6 +28,11 @@ Future<AppState> _load() async {
     geist.addFont(File('fonts/Geist-$w.ttf').readAsBytes().then((b) => ByteData.view(b.buffer)));
   }
   await geist.load();
+  final inter = FontLoader('Inter');
+  for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+    inter.addFont(File('fonts/Inter-$w.ttf').readAsBytes().then((b) => ByteData.view(b.buffer)));
+  }
+  await inter.load();
   final heavy = FontLoader('NunitoHeavy');
   for (final w in ['600', '700', '800', '900']) {
     heavy.addFont(File('fonts/Nunito-$w.ttf').readAsBytes().then((b) => ByteData.view(b.buffer)));

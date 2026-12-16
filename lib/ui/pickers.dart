@@ -150,7 +150,7 @@ class _DateBodyState extends State<_DateBody> {
                     child: Text('$n',
                         style: TextStyle(
                           fontSize: Fs.md,
-                          fontWeight: on || isToday ? FontWeight.w700 : FontWeight.w400,
+                          fontWeight: on || isToday ? FontWeight.w700 : FontWeight.w500,
                           color: on ? C.onPrimary : (!ok ? C.ghost : (isToday ? C.text : C.text2)),
                           fontFeatures: const [FontFeature.tabularFigures()],
                         )),

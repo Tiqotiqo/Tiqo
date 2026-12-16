@@ -379,11 +379,11 @@ class PageHead extends StatelessWidget {
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
-                      child: Text(title, maxLines: 1, softWrap: false, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
+                      child: Text(title, maxLines: 1, softWrap: false, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
                     ),
                     if (s != null && s.isNotEmpty) ...[
                       const SizedBox(height: 2),
-                      Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
+                      Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
                     ],
                   ]),
                 ),
@@ -421,11 +421,11 @@ class PageHead extends StatelessWidget {
             Text(title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, letterSpacing: -.5, color: C.text, height: 1.15)),
+                style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, color: C.text, height: 1.15)),
             if (sub != null)
               Padding(
                 padding: const EdgeInsets.only(top: 3),
-                child: Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
+                child: Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
               ),
           ]),
         ),
@@ -447,7 +447,7 @@ class SegTabs<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final bool dense;
 
-  TextStyle _style(bool on) => TextStyle(fontSize: dense ? Fs.xs : Fs.sm, fontWeight: FontWeight.w400, color: on ? C.text : C.muted, height: 1.25, leadingDistribution: TextLeadingDistribution.even);
+  TextStyle _style(bool on) => TextStyle(fontSize: dense ? Fs.xs : Fs.sm, fontWeight: FontWeight.w500, color: on ? C.text : C.muted, height: 1.25, leadingDistribution: TextLeadingDistribution.even);
 
   @override
   Widget build(BuildContext context) {
@@ -799,7 +799,7 @@ class StatTile extends StatelessWidget {
         Row(children: [
           if (icon != null) ...[Icon(icon, size: 14, color: color ?? C.faint), const SizedBox(width: 6)],
           Expanded(
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w400)),
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w500)),
           ),
         ]),
         const SizedBox(height: Sp.sm),
@@ -808,7 +808,7 @@ class StatTile extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: Rolling(value, suffix: suffix, style: const TextStyle(fontSize: Fs.x2 + 4, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.8)),
         ),
-        if (detail != null) Text(detail!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400)),
+        if (detail != null) Text(detail!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
       ]),
     );
   }
@@ -864,7 +864,7 @@ class _HoldButtonState extends State<HoldButton> with SingleTickerProviderStateM
                   Center(
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (widget.icon != null) ...[Icon(widget.icon, size: 16, color: widget.color), const SizedBox(width: 8)],
-                      Text(widget.label, style: TextStyle(fontWeight: FontWeight.w400, color: widget.color, fontSize: Fs.sm, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
+                      Text(widget.label, style: TextStyle(fontWeight: FontWeight.w500, color: widget.color, fontSize: Fs.sm, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
                     ]),
                   ),
                 ]),
@@ -898,7 +898,7 @@ class Chip2 extends StatelessWidget {
       builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[Icon(icon, size: 13, color: c), const SizedBox(width: 6)],
         Flexible(
-          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: on || h ? C.text : C.text2, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
+          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: on || h ? C.text : C.text2, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
         ),
       ]),
     );
@@ -1052,7 +1052,7 @@ Future<T?> menuAt<T>(BuildContext context, Offset at, List<MenuOpt<T>> opts, {St
               child: Text(o.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: o.danger ? C.red : C.text2, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
+                  style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: o.danger ? C.red : C.text2, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
             ),
             if (o.selected) ...[const SizedBox(width: 10), const Icon(Ic.check, size: 14, color: C.text)],
           ]),
@@ -1094,7 +1094,7 @@ class SqAlert extends StatelessWidget {
 
 Widget dialogLabel(String t) => Padding(
       padding: const EdgeInsets.only(top: Sp.lg, bottom: Sp.sm),
-      child: Text(t, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
+      child: Text(t, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
     );
 
 class PickOpt<T> {
@@ -1167,7 +1167,7 @@ class _PickRow<T> extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(o.label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: big ? Fs.base : Fs.sm, fontWeight: big ? FontWeight.w600 : FontWeight.w400, color: h || o.selected ? C.text : C.text2)),
+                  style: TextStyle(fontSize: big ? Fs.base : Fs.sm, fontWeight: big ? FontWeight.w600 : FontWeight.w500, color: h || o.selected ? C.text : C.text2)),
               if (o.sub != null) Text(o.sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
             ]),
           ),
@@ -1192,7 +1192,7 @@ Future<T?> pickSq<T>(BuildContext context, String title, List<(T, String)> opts,
               padding: const EdgeInsets.symmetric(horizontal: Sp.sm + 2, vertical: Sp.sm + 2),
               builder: (h) => Row(children: [
                 if (icon != null) ...[Icon(icon, size: 15, color: h ? C.text : C.faint), const SizedBox(width: Sp.sm + 2)],
-                Expanded(child: Text(o.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: h ? C.text : C.text2))),
+                Expanded(child: Text(o.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text : C.text2))),
               ]),
             ),
         ]),
@@ -1319,12 +1319,12 @@ class _FieldState extends State<Field> {
             maxLines: w.obscure ? 1 : w.maxLines,
             onSubmitted: w.onSubmit,
             onChanged: w.onChanged,
-            style: TextStyle(color: C.text, fontSize: w.dense ? Fs.sm : Fs.md, fontWeight: FontWeight.w400, height: 1.35, leadingDistribution: TextLeadingDistribution.even, fontFamily: w.mono ? 'GeistMono' : null),
+            style: TextStyle(color: C.text, fontSize: w.dense ? Fs.sm : Fs.md, fontWeight: FontWeight.w500, height: 1.35, leadingDistribution: TextLeadingDistribution.even, fontFamily: w.mono ? 'GeistMono' : null),
             cursorColor: C.text,
             cursorWidth: 1.5,
             decoration: InputDecoration(
               hintText: w.hint,
-              hintStyle: const TextStyle(color: C.faint, fontWeight: FontWeight.w400),
+              hintStyle: const TextStyle(color: C.faint, fontWeight: FontWeight.w500),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
@@ -1711,7 +1711,7 @@ class Kbd extends StatelessWidget {
           border: Border.all(color: C.line),
           boxShadow: const [BoxShadow(color: C.lineStrong, offset: Offset(0, 1.5))],
         ),
-        child: Text(label, style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w400, color: C.muted, height: 1.2, leadingDistribution: TextLeadingDistribution.even)),
+        child: Text(label, style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, color: C.muted, height: 1.2, leadingDistribution: TextLeadingDistribution.even)),
       );
 }
 
@@ -1833,7 +1833,7 @@ class _NewTileState extends State<NewTile> {
                         child: Text(widget.label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: h ? C.text : C.muted)),
+                            style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: h ? C.text : C.muted)),
                       ),
                     ]),
                   )

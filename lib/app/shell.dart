@@ -1144,7 +1144,7 @@ class TopBar extends StatelessWidget {
                             style: TextStyle(
                               color: tq.chromeMuted,
                               fontSize: Fs.xxs,
-                              fontWeight: FontWeight.w400,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ),

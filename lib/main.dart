@@ -284,7 +284,7 @@ class TiqoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     context.select<AppState, (Color, AppStyle, String, String, double)>(
-        (s) => (s.accent, s.style, s.setting<String>('layout', 'studio'), s.setting<String>('font', 'Geist'), s.setting<double>('textScale', 1.0)));
+        (s) => (s.accent, s.style, s.setting<String>('layout', 'studio'), s.setting<String>('font', 'Inter'), s.setting<double>('textScale', 1.0)));
     final s = context.read<AppState>();
     final wp = context.watch<Wallpaper>();
     final glass = wp.active;

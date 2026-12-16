@@ -42,7 +42,7 @@ class MHabits extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(tr('Habits', 'Hábitos'), maxLines: 1, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
                 const SizedBox(height: 2),
-                MCount(todays.isEmpty ? tr('All resting today', 'Hoy todos descansan') : tr('$done of ${todays.length} today', '$done de ${todays.length} hoy'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
+                MCount(todays.isEmpty ? tr('All resting today', 'Hoy todos descansan') : tr('$done of ${todays.length} today', '$done de ${todays.length} hoy'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
               ]),
             ),
             if (habits.isNotEmpty) MRound(Ic.chartColumn, tip: tr('Stats', 'Estadísticas'), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MHabitStats()))),

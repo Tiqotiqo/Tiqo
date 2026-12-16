@@ -65,7 +65,7 @@ class _InboxPanelState extends State<InboxPanel> {
                   height: 28,
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Text(_filters.firstWhere((f) => f.$1 == _filter).$2,
-                        style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: h ? C.text : C.muted)),
+                        style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text : C.muted)),
                     const SizedBox(width: 2),
                     Icon(Ic.mExpandMoreRounded, size: 16, color: h ? C.text : C.faint),
                   ]),
@@ -101,7 +101,7 @@ class _InboxPanelState extends State<InboxPanel> {
                 child: Column(children: [
                   EmptyArt(icon: Ic.inbox, size: 120),
                   SizedBox(height: Sp.xs),
-                  Text(tr('Inbox is empty', 'Bandeja vacía'), style: TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
+                  Text(tr('Inbox is empty', 'Bandeja vacía'), style: TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
                 ]),
               ),
             for (final t in inbox) TaskTile(key: ValueKey('ii${t.id}'), task: t, dense: true, showList: false, draggable: true),
@@ -195,14 +195,14 @@ class _InboxAddState extends State<_InboxAdd> {
                 focusNode: _f,
                 onSubmitted: (_) => _submit(),
                 textAlignVertical: TextAlignVertical.center,
-                style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.text, height: 1.2, leadingDistribution: TextLeadingDistribution.even),
+                style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text, height: 1.2, leadingDistribution: TextLeadingDistribution.even),
                 strutStyle: const StrutStyle(fontSize: Fs.sm, height: 1.2, leadingDistribution: TextLeadingDistribution.even, forceStrutHeight: true),
                 cursorColor: C.text,
                 cursorWidth: 1.5,
                 cursorHeight: 16,
                 decoration: InputDecoration(
                   hintText: tr('Add to inbox', 'Apuntar en la bandeja'),
-                  hintStyle: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.faint, height: 1.2, leadingDistribution: TextLeadingDistribution.even),
+                  hintStyle: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint, height: 1.2, leadingDistribution: TextLeadingDistribution.even),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -246,10 +246,10 @@ class _H extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(_inset - Sp.sm - 2, Sp.lg + 4, Sp.md, Sp.xs + 2),
       child: Row(children: [
-        Text(title, style: const TextStyle(color: C.muted, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
+        Text(title, style: const TextStyle(color: C.muted, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
         if (count > 0) ...[
           const SizedBox(width: 6),
-          Text('$count', style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
+          Text('$count', style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
         ],
       ]),
     );

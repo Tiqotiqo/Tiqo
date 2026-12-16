@@ -310,7 +310,7 @@ class AttachmentsSection extends StatelessWidget {
                         a.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text2),
+                        style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2),
                       ),
                       Text(
                         '${fmtSize(a.size)} · ${DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(a.added)}',
