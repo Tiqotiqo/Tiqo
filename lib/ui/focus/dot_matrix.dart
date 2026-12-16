@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../app/tokens.dart';
+
 const _glyphs = {
   '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
   '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
@@ -111,7 +113,7 @@ class _MatrixPainter extends CustomPainter {
         } else {
           final delay = (x / cols) * .45 + (y / 7) * .12;
           final k = ((t - delay) / .4).clamp(0.0, 1.0);
-          final e = Curves.easeOutCubic.transform(k);
+          final e = Mo.enter.transform(k);
           v = b ? e : 1 - e;
           s = 1 + sin(k * pi) * .35;
         }

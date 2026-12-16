@@ -251,7 +251,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
           clipBehavior: Clip.antiAlias,
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 260),
-            switchInCurve: Curves.easeOutCubic,
+            switchInCurve: Mo.enter,
             transitionBuilder: (c, a) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: .92, end: 1.0).animate(a), child: c)),
             layoutBuilder: (cur, prev) => Stack(alignment: Alignment.center, children: [...prev, if (cur != null) cur]),
             child: OverflowBox(

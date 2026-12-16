@@ -94,7 +94,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
       if (_v.hasClients && _v.offset != _left.offset) _v.jumpTo(_left.offset);
     });
     _zoomAnim.addListener(_keepAnchor);
-    _settle.addListener(() => setState(() => _dragPx = lerpDouble(_settleFrom, _settleTo, Curves.easeOut.transform(_settle.value))!));
+    _settle.addListener(() => setState(() => _dragPx = lerpDouble(_settleFrom, _settleTo, Mo.enter.transform(_settle.value))!));
   }
 
   @override
@@ -108,7 +108,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
     super.dispose();
   }
 
-  double get _dw => lerpDouble(_zoomFrom, _zoomTo, Curves.easeInOutCubic.transform(_zoomAnim.isAnimating ? _zoomAnim.value : 1))!;
+  double get _dw => lerpDouble(_zoomFrom, _zoomTo, Mo.move.transform(_zoomAnim.isAnimating ? _zoomAnim.value : 1))!;
 
   String get _zoomKey => _zooms.entries.firstWhere((e) => e.value == _zoomTo, orElse: () => _zooms.entries.elementAt(1)).key;
 

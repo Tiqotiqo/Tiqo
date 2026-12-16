@@ -484,7 +484,7 @@ class _TaskTileState extends State<TaskTile> {
       ClipRect(
         child: AnimatedAlign(
           duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
+          curve: Mo.enter,
           alignment: Alignment.topCenter,
           heightFactor: _leaving ? 0 : 1,
           child: AnimatedOpacity(
@@ -492,7 +492,7 @@ class _TaskTileState extends State<TaskTile> {
             opacity: _leaving ? 0 : 1,
             child: AnimatedSlide(
               duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
+              curve: Mo.enter,
               offset: _leaving ? const Offset(.03, 0) : Offset.zero,
               child: tile,
             ),

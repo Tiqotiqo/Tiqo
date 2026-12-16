@@ -343,7 +343,7 @@ class _Reveal extends StatelessWidget {
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(begin: 0, end: 1),
     duration: Duration(milliseconds: 420 + index * 60),
-    curve: Interval(math.min(.6, index * .08), 1, curve: Curves.easeOutCubic),
+    curve: Interval(math.min(.6, index * .08), 1, curve: Mo.enter),
     builder: (_, v, c) => Opacity(
       opacity: v,
       child: Transform.translate(offset: Offset(0, 14 * (1 - v)), child: c),
@@ -403,7 +403,7 @@ class _Hero extends StatelessWidget {
         TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: goal == 0 ? 0 : (current / goal).clamp(0.0, 1.0)),
           duration: const Duration(milliseconds: 900),
-          curve: Curves.easeOutCubic,
+          curve: Mo.enter,
           builder: (_, v, _) => Ring(value: v, size: 84, stroke: 7, color: color, child: Icon(Ic.flame, size: 32, color: current > 0 ? color : C.faint)),
         ),
         const SizedBox(width: 18),
@@ -413,7 +413,7 @@ class _Hero extends StatelessWidget {
               TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: current.toDouble()),
                 duration: const Duration(milliseconds: 900),
-                curve: Curves.easeOutCubic,
+                curve: Mo.enter,
                 builder: (_, v, _) => Text('${v.round()}', style: const TextStyle(fontSize: 40, height: 1, fontWeight: FontWeight.w800, color: C.text, letterSpacing: -1.2, fontFeatures: [FontFeature.tabularFigures()])),
               ),
               const SizedBox(width: 8),
@@ -522,7 +522,7 @@ class _Bar extends StatelessWidget {
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: value.clamp(0.0, 1.0)),
             duration: const Duration(milliseconds: 800),
-            curve: Curves.easeOutCubic,
+            curve: Mo.enter,
             builder: (_, v, _) => FractionallySizedBox(
               widthFactor: v,
               heightFactor: 1,
@@ -673,7 +673,7 @@ class _Weekdays extends StatelessWidget {
                         TweenAnimationBuilder<double>(
                           tween: Tween(begin: 0, end: top > 0 ? values[i] / top : 0),
                           duration: Duration(milliseconds: 600 + i * 60),
-                          curve: Curves.easeOutCubic,
+                          curve: Mo.enter,
                           builder: (_, v, _) => Container(
                             height: math.max(6, 92 * v),
                             decoration: BoxDecoration(
@@ -740,7 +740,7 @@ class _Months extends StatelessWidget {
                     TweenAnimationBuilder<double>(
                       tween: Tween(begin: 0, end: values[i] / top),
                       duration: Duration(milliseconds: 600 + i * 40),
-                      curve: Curves.easeOutCubic,
+                      curve: Mo.enter,
                       builder: (_, v, _) => Container(
                         height: math.max(4, 86 * v),
                         decoration: BoxDecoration(

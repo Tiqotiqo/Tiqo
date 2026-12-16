@@ -401,8 +401,8 @@ class _ShellState extends State<Shell> {
           final content = AnimatedSwitcher(
             duration: wide ? Mo.page : const Duration(milliseconds: 380),
             reverseDuration: wide ? Mo.page : const Duration(milliseconds: 380),
-            switchInCurve: wide ? Curves.linear : const Interval(.3, 1, curve: Curves.easeOutCubic),
-            switchOutCurve: wide ? Curves.linear : const Interval(.7, 1, curve: Curves.easeInCubic),
+            switchInCurve: wide ? Curves.linear : const Interval(.3, 1, curve: Mo.enter),
+            switchOutCurve: wide ? Curves.linear : const Interval(.7, 1, curve: Mo.exit),
             layoutBuilder: (cur, prev) => Stack(fit: StackFit.expand, children: [...prev, ?cur]),
             transitionBuilder: (child, a) {
               final incoming = child.key == current;
@@ -425,7 +425,7 @@ class _ShellState extends State<Shell> {
                 );
               }
               if (!incoming) {
-                return FadeTransition(opacity: CurvedAnimation(parent: a, curve: const Interval(.55, 1, curve: Curves.easeOut)), child: child);
+                return FadeTransition(opacity: CurvedAnimation(parent: a, curve: const Interval(.55, 1, curve: Mo.enter)), child: child);
               }
               final c = CurvedAnimation(parent: a, curve: Interval(.25, 1, curve: wide ? Mo.ease : MMo.ease));
               return FadeTransition(
@@ -489,7 +489,7 @@ class _ShellState extends State<Shell> {
                             children: [
                               AnimatedContainer(
                                 duration: const Duration(milliseconds: 240),
-                                curve: Curves.easeOutCubic,
+                                curve: Mo.enter,
                                 width: sideOn ? listW : 0,
                                 child: ClipRect(
                                   child: OverflowBox(
@@ -534,7 +534,7 @@ class _ShellState extends State<Shell> {
                               ),
                               AnimatedContainer(
                                 duration: const Duration(milliseconds: 240),
-                                curve: Curves.easeOutCubic,
+                                curve: Mo.enter,
                                 width: panelOn ? panelW + gap : 0,
                                 child: ClipRect(
                                   child: OverflowBox(
@@ -935,7 +935,7 @@ class _WindowControlsState extends State<WindowControls> {
           child: AnimatedOpacity(
             opacity: _near ? 1 : 0,
             duration: Duration(milliseconds: _near ? 160 : 420),
-            curve: Curves.easeOutCubic,
+            curve: Mo.enter,
             child: AnimatedSlide(
               offset: _near ? Offset.zero : const Offset(0, -.25),
               duration: const Duration(milliseconds: 420),

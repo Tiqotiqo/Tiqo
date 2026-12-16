@@ -58,7 +58,7 @@ Future<void> _openPalette(BuildContext context) {
     barrierColor: Colors.black.withValues(alpha: .4),
     transitionDuration: Mo.slow,
     transitionBuilder: (ctx, a, _, child) {
-      final v = CurvedAnimation(parent: a, curve: Mo.settle, reverseCurve: Curves.easeIn);
+      final v = CurvedAnimation(parent: a, curve: Mo.settle, reverseCurve: Mo.exit);
       return FadeTransition(
         opacity: a,
         child: ScaleTransition(scale: Tween(begin: .97, end: 1.0).animate(v), alignment: Nav.instance.wide ? Alignment.topCenter : Alignment.bottomCenter, child: child),

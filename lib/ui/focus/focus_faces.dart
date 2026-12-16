@@ -229,7 +229,7 @@ class _FlipGroupState extends State<_FlipGroup> {
           initialValue: widget.value,
           flipDirection: AxisDirection.down,
           flipDuration: Duration(milliseconds: AppState.instance.reduceMotion ? 1 : 450),
-          flipCurve: Curves.easeInOut,
+          flipCurve: Mo.move,
           perspectiveEffect: _flipDepth / widget.height,
           itemBuilder: (_, v) => Padding(padding: bleed, child: _FlipFace(value: v ?? widget.value, width: widget.width, height: widget.height)),
         ),

@@ -123,7 +123,7 @@ class _MPressState extends State<MPress> with SingleTickerProviderStateMixin {
         child: AnimatedBuilder(
           animation: _a,
           builder: (_, child) {
-            final v = Curves.easeOut.transform(_a.value);
+            final v = Mo.enter.transform(_a.value);
             return Transform.scale(
               scale: 1 - (1 - widget.scale) * v,
               child: widget.wash && v > 0 ? CustomPaint(foregroundPainter: _Wash(v, widget.radius), child: child) : child,
@@ -422,7 +422,7 @@ class MIconSwap extends StatelessWidget {
         duration: MMo.base,
         reverseDuration: MMo.exit,
         switchInCurve: MMo.ease,
-        switchOutCurve: Curves.easeOut,
+        switchOutCurve: Mo.enter,
         layoutBuilder: (cur, prev) => Stack(alignment: Alignment.center, children: [...prev, ?cur]),
         transitionBuilder: (child, a) => AnimatedBuilder(
           animation: a,
@@ -454,7 +454,7 @@ class MCount extends StatelessWidget {
           duration: MMo.enter,
           reverseDuration: MMo.exit,
           switchInCurve: MMo.ease,
-          switchOutCurve: Curves.easeOut,
+          switchOutCurve: Mo.enter,
           layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
           transitionBuilder: (child, a) {
             final incoming = child.key == ValueKey(text);

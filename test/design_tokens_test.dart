@@ -45,4 +45,13 @@ void main() {
     ];
     expect(bad, isEmpty, reason: bad.join('\n'));
   });
+
+  test('las curvas y los muelles salen de Mo y Spr', () {
+    final bad = [
+      for (final f in files)
+        for (final (i, l) in f.readAsLinesSync().indexed)
+          if (RegExp(r'Curves\.(?!linear\b)\w+|SpringDescription\(').hasMatch(l)) '${f.path}:${i + 1}  ${l.trim()}',
+    ];
+    expect(bad, isEmpty, reason: 'Usa Mo.enter/exit/move/pop o un muelle Spr (lib/app/tokens.dart):\n${bad.join('\n')}');
+  });
 }

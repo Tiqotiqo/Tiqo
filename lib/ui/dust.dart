@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../app/tokens.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
 
@@ -148,11 +149,11 @@ class _DustPainter extends CustomPainter {
     var c = 0;
     for (final g in grains) {
       final local = ((t - g.delay) / .55).clamp(0.0, 1.0);
-      final e = Curves.easeOutCubic.transform(local);
+      final e = Mo.enter.transform(local);
       final x = g.x + g.vx * e + g.spin * 6 * e * e;
       final y = g.y + g.vy * e - 14 * e * e;
       final s = size * (1 - local * .6);
-      final alpha = ((g.color >> 24) & 0xFF) * (1 - Curves.easeInQuad.transform(local));
+      final alpha = ((g.color >> 24) & 0xFF) * (1 - Mo.exit.transform(local));
       if (alpha <= 1) continue;
       final col = (alpha.round() << 24) | (g.color & 0xFFFFFF);
       pos[k++] = x;

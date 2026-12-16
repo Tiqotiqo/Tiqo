@@ -268,7 +268,7 @@ class RollingText extends StatelessWidget {
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 420),
             switchInCurve: spring,
-            switchOutCurve: Curves.easeInCubic,
+            switchOutCurve: Mo.exit,
             transitionBuilder: (child, a) {
               final incoming = child.key == ValueKey('$i${text[i]}');
               return SlideTransition(

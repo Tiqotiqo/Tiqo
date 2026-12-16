@@ -127,7 +127,7 @@ Future<void> showUpdateResult(BuildContext context, UpdateInfo? info, {bool fail
         TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
           duration: const Duration(milliseconds: 520),
-          curve: Curves.easeOutBack,
+          curve: Mo.pop,
           builder: (_, v, child) => Transform.scale(scale: .6 + .4 * v, child: Opacity(opacity: v.clamp(0, 1), child: child)),
           child: Icon(icon, size: 52, color: color),
         ),
