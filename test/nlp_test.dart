@@ -85,4 +85,37 @@ void main() {
     const wd = Recurrence(freq: RepeatFreq.weekdays);
     expect(nextOccurrence(wd, DateTime(2026, 11, 27)), DateTime(2026, 11, 30));
   });
+
+  group('dueWords se vuelve a entender', () {
+    for (final es in [true, false]) {
+      for (final (due, time) in [
+        (DateTime(2026, 11, 22), false),
+        (DateTime(2026, 11, 23, 17), true),
+        (DateTime(2026, 11, 24, 9, 30), true),
+        (DateTime(2026, 11, 27), false),
+        (DateTime(2026, 12, 25, 18, 5), true),
+        (DateTime(2027, 3, 1), false),
+        (DateTime(2028, 1, 15), false),
+        (DateTime(2026, 11, 10), false),
+      ]) {
+        test('${es ? 'es' : 'en'} $due', () {
+          final w = dueWords(due, time, now, es: es);
+          final p = parseQuick('Algo $w', now);
+          expect(p.due, due, reason: w);
+          expect(p.hasTime, time, reason: w);
+          expect(p.title, 'Algo', reason: w);
+        });
+      }
+    }
+  });
+
+  test('prioridad y lista escritas se vuelven a entender', () {
+    for (final pr in [Priority.high, Priority.medium, Priority.low]) {
+      expect(parseQuick('Algo ${priorityWord(pr, es: true)}', now).priority, pr);
+      expect(parseQuick('Algo ${priorityWord(pr, es: false)}', now).priority, pr);
+    }
+    expect(parseQuick('Algo ${listWord('Rediseño web')}', now, listNames: ['Rediseño web']).listName, 'Rediseño web');
+    expect(listWord('Café ☕'), isNull);
+  });
 }
+
