@@ -161,7 +161,8 @@ final _days = [tr('Mon', 'Lun'), tr('Tue', 'Mar'), tr('Wed', 'Mié'), tr('Thu', 
 int _dayDiff(DateTime a, DateTime b) => DateTime.utc(a.year, a.month, a.day).difference(DateTime.utc(b.year, b.month, b.day)).inDays;
 int _daysTo(DateTime d) => _dayDiff(d, DateTime.now());
 String _inDays(int d) => d == 0 ? tr('today', 'hoy') : (d == 1 ? tr('tomorrow', 'mañana') : (d < 0 ? tr('${-d} d ago', 'hace ${-d} d') : tr('in $d days', 'en $d días')));
-const _warn = C.red;
+/// El examen cerca avisa en ámbar, como en la frase de arriba: sin gritar.
+const _warn = C.amber;
 
 abstract final class StudyNav {
   static String? open;
@@ -829,7 +830,7 @@ class _SubjectCardState extends State<_SubjectCard> {
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    SubjectCover(s: s, height: 96, radius: 0),
+                    SubjectCover(s: s, height: MediaQuery.sizeOf(context).width < 600 ? 68 : 96, radius: 0),
                     Positioned(
                       left: Sp.lg - 3,
                       bottom: -21,
@@ -929,7 +930,7 @@ class _TopicBar extends StatelessWidget {
                         if (s.topics.any((t) => t.status == i))
                           Expanded(
                             flex: s.topics.where((t) => t.status == i).length,
-                            child: ColoredBox(color: i == 0 ? C.active : topicColors[i]),
+                            child: ColoredBox(color: const [C.active, C.ghost, C.muted, C.text][i]),
                           ),
                     ],
                   ),
