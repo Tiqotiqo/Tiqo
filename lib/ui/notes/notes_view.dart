@@ -1658,9 +1658,9 @@ class _Links extends StatelessWidget {
             children: [
               for (final t in tags)
                 Chip2(
-                  '#$t',
+                  t,
+                  icon: Ic.hash,
                   color: tagColor(t),
-                  on: true,
                   onTap: () => NoteNav.instance.filter(tag: t),
                 ),
             ],
