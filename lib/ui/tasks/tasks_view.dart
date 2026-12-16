@@ -259,7 +259,7 @@ class _TasksViewState extends State<TasksView> {
       };
       for (final k in titles.keys) {
         if (buckets[k]?.isNotEmpty ?? false) {
-          groups.add((k, titles[k]!, k == 'overdue' ? C.red : null, buckets[k]!));
+          groups.add((k, titles[k]!, null, buckets[k]!));
         }
       }
     }

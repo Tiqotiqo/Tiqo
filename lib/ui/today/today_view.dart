@@ -259,7 +259,6 @@ class _TodayViewState extends State<TodayView> {
           SectionHeader(
             title: tr('Overdue', 'Vencidas'),
             count: overdue.length,
-            color: C.red,
             trailing: Btn(tr('Move to today', 'Pasar a hoy'), ghost: true, dense: true, onTap: () => _moveOverdue(overdue, today)),
           ),
           for (final t in overdue) TaskTile(key: ValueKey('o${t.id}'), task: t, draggable: nav.wide),
