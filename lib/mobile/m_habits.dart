@@ -76,7 +76,6 @@ class _HabitCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = habit;
     final c = h.colorValue;
-    final done = h.doneOn(today);
     final streak = h.currentStreak(today);
     final count = h.countOn(today);
     final meta = <String>[
@@ -98,7 +97,7 @@ class _HabitCard extends StatelessWidget {
         curve: MMo.ease,
         padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
         decoration: BoxDecoration(
-          color: done ? Color.alphaBlend(c.withValues(alpha: .07), M.card) : M.card,
+          color: M.card,
           borderRadius: BorderRadius.circular(M.radius),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -241,13 +240,13 @@ class _WeekFlow extends StatelessWidget {
                   curve: MMo.ease,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: on ? c : (future || off ? Colors.transparent : Colors.white.withValues(alpha: .05)),
+                    color: on ? c.withValues(alpha: .2) : (future || off ? Colors.transparent : Colors.white.withValues(alpha: .05)),
                     borderRadius: BorderRadius.horizontal(left: joinL ? Radius.zero : r, right: joinR ? Radius.zero : r),
                     border: isToday && !on ? Border.all(color: Colors.white.withValues(alpha: .28)) : null,
                   ),
                   child: Text(DateFormat('EEEEE', Lang.code).format(d).toUpperCase(),
                       textScaler: TextScaler.noScaling,
-                      style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w700, color: on ? onAccent(c).withValues(alpha: .85) : (future || off ? C.ghost : C.dim))),
+                      style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w700, color: on ? c : (future || off ? C.ghost : C.dim))),
                 ),
               );
             }),
