@@ -215,7 +215,7 @@ class _NotesEditorState extends State<NotesEditor> {
           TextField(
             controller: widget.controller,
             maxLines: null,
-            minLines: 3,
+            minLines: 1,
             scrollPadding: const EdgeInsets.only(bottom: 160),
             decoration: InputDecoration(
               filled: false,
