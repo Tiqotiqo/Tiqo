@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' show ImageFilter;
 
 import '../../mobile/m_kit.dart';
 import '../../mobile/m_quick.dart' show showMQuickAdd;
@@ -535,7 +536,17 @@ class _CalendarViewState extends State<CalendarView> {
                           }, label: tr('Change date', 'Cambiar fecha'));
                         },
                         builder: (ctx, cand, _) => GestureDetector(
-                          onTap: () => setState(() => _selected = d),
+                          onTap: wide ? () => setState(() => _selected = d) : null,
+                          // En el móvil, tocar un día abre su carta desde la propia casilla.
+                          onTapUp: wide
+                              ? null
+                              : (det) {
+                                  setState(() => _selected = d);
+                                  showDayCard(context, day: d, from: det.globalPosition, tasks: () => _on(AppState.instance, d), onOpenDay: () => setState(() {
+                                    _focus = d;
+                                    _mode = CalMode.day;
+                                  }));
+                                },
                           onDoubleTap: () => setState(() {
                             _selected = d;
                             _focus = d;
@@ -1315,5 +1326,149 @@ class _BlockState extends State<_Block> {
         ),
       ),
     ]);
+  }
+}
+
+/// Carta de un día: sale desde la casilla tocada con un pequeño rebote, sobre el calendario desenfocado,
+/// con lo que hay ese día (eventos y tareas) y dos salidas: apuntar algo o abrir el día entero.
+Future<void> showDayCard(BuildContext context, {required DateTime day, required Offset from, required List<Task> Function() tasks, required VoidCallback onOpenDay}) {
+  final size = MediaQuery.sizeOf(context);
+  final origin = Alignment((from.dx / size.width) * 2 - 1, (from.dy / size.height) * 2 - 1);
+  final calm = AppState.instance.reduceMotion;
+  haptic(false);
+  return showGeneralDialog(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: tr('Close', 'Cerrar'),
+    barrierColor: Colors.transparent,
+    transitionDuration: calm ? Duration.zero : const Duration(milliseconds: 420),
+    pageBuilder: (ctx, _, _) => _DayCard(day: day, tasks: tasks, onOpenDay: onOpenDay),
+    transitionBuilder: (ctx, a, _, child) {
+      final grow = CurvedAnimation(parent: a, curve: Mo.pop, reverseCurve: Mo.exit);
+      final fade = CurvedAnimation(parent: a, curve: const Interval(0, .45, curve: Mo.ease), reverseCurve: Mo.exit);
+      return Stack(children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: fade,
+              builder: (_, _) => BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 10 * fade.value, sigmaY: 10 * fade.value),
+                child: ColoredBox(color: Colors.black.withValues(alpha: .45 * fade.value)),
+              ),
+            ),
+          ),
+        ),
+        FadeTransition(
+          opacity: fade,
+          child: ScaleTransition(scale: Tween(begin: .35, end: 1.0).animate(grow), alignment: origin, child: child),
+        ),
+      ]);
+    },
+  );
+}
+
+class _DayCard extends StatelessWidget {
+  const _DayCard({required this.day, required this.tasks, required this.onOpenDay});
+  final DateTime day;
+  final List<Task> Function() tasks;
+  final VoidCallback onOpenDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final today = dateOnly(DateTime.now());
+    final name = day == today
+        ? tr('Today', 'Hoy')
+        : day == addDays(today, 1)
+            ? tr('Tomorrow', 'Mañana')
+            : toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(day));
+    final named = day == today || day == addDays(today, 1);
+    // Si el título ya es el día de la semana, debajo solo la fecha; si es «Hoy» o «Mañana», también el día.
+    final date = DateFormat(named ? (Lang.es ? "EEEE d 'de' MMMM" : 'EEEE, MMMM d') : (Lang.es ? "d 'de' MMMM" : 'MMMM d'), Lang.code).format(day);
+    void add() {
+      Navigator.of(context).pop();
+      showMQuickAdd(context, const Sel.smart(SmartList.inbox), day: day);
+    }
+
+    return SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Sp.lg),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 440, maxHeight: size.height * .74),
+            child: Material(
+              color: M.card,
+              borderRadius: BorderRadius.circular(28),
+              clipBehavior: Clip.antiAlias,
+              child: AnimatedBuilder(
+                animation: AppState.instance,
+                builder: (context, _) {
+                  final s = AppState.instance;
+                  final evs = s.eventsOn(day);
+                  final ts = tasks();
+                  final open = ts.where((t) => t.isOpen).length;
+                  final parts = [
+                    if (open > 0) open == 1 ? tr('1 task', '1 tarea') : tr('$open tasks', '$open tareas'),
+                    if (ts.length > open) tr('${ts.length - open} done', '${ts.length - open} hechas'),
+                    if (evs.isNotEmpty) evs.length == 1 ? tr('1 event', '1 evento') : tr('${evs.length} events', '${evs.length} eventos'),
+                  ];
+                  final rows = <Widget>[
+                    for (final e in evs) _MEventRow(event: e),
+                    for (final t in ts) TaskTile(key: ValueKey('dc${t.id}'), task: t, showDate: false),
+                  ];
+                  return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 22, 16, 6),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(name, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
+                            const SizedBox(height: 2),
+                            Text(date, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
+                          ]),
+                        ),
+                        Container(
+                          margin: const EdgeInsets.only(top: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(99)),
+                          child: Text(parts.isEmpty ? tr('Free', 'Libre') : '${ts.length + evs.length}',
+                              style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
+                        ),
+                      ]),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 0, 22, 10),
+                      child: Text(parts.isEmpty ? tr('Nothing planned. A good day to get ahead.', 'Nada apuntado. Un buen día para adelantar.') : parts.join(' · '),
+                          style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+                    ),
+                    if (rows.isNotEmpty)
+                      Flexible(
+                        child: ListView(
+                          shrinkWrap: true,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          children: [for (final (i, r) in rows.indexed) Entrance(delay: Duration(milliseconds: 120 + min(i, 8) * 45), offset: 16, child: r)],
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                      child: Row(children: [
+                        Expanded(
+                          child: Btn(tr('Open day', 'Ver el día'), icon: Ic.calendarDays, onTap: () {
+                            Navigator.of(context).pop();
+                            onOpenDay();
+                          }),
+                        ),
+                        const SizedBox(width: Sp.sm),
+                        Expanded(child: Btn(tr('Add', 'Apuntar'), icon: Ic.plus, primary: true, onTap: add)),
+                      ]),
+                    ),
+                  ]);
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

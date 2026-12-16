@@ -105,7 +105,7 @@ final _secs = [
   _Sec('secciones', tr('Sections', 'Secciones'), Ic.squaresFour, tr('Turn on only what you use', 'Enciende solo lo que usas')),
   _Sec('tareas', tr('Tasks and calendar', 'Tareas y calendario'), Ic.listChecks, tr('How your tasks and week look', 'Cómo se ven tus tareas y tu semana')),
   _Sec('avisos', tr('Reminders', 'Recordatorios'), Ic.bell, tr('When and how Tiqotiqo reminds you', 'Cuándo y cómo te avisa Tiqotiqo')),
-  _Sec('asistente', tr('Assistant', 'Asistente'), Ic.sparkle, tr('Chat cover and AI accounts', 'Portada del chat y cuentas de IA')),
+  _Sec('asistente', 'Tiqo', Ic.sparkle, tr('Chat cover and AI accounts', 'Portada del chat y cuentas de IA')),
   _Sec('organizar', tr('Organization', 'Organización'), Ic.hash, tr('Tags, templates and calendars', 'Etiquetas, plantillas y calendarios')),
   _Sec('datos', tr('Privacy and data', 'Privacidad y datos'), Ic.lockKey, tr('PIN, sync and backups', 'PIN, sincronizar y copias')),
   _Sec('widgets', 'Widgets', Ic.listPlus, tr('Your day on the home screen', 'Tu día en la pantalla de inicio')),
@@ -591,7 +591,7 @@ class _SettingsViewState extends State<SettingsView> {
       _It('asistente', tr('Accounts', 'Cuentas'), sub: aiAccounts(s).isEmpty
           ? tr('Save several (provider, key and model) and switch between them from the message box.', 'Guarda varias (proveedor, clave y modelo) y cambia entre ellas desde la caja de escribir.')
           : tr('${aiAccounts(s).length} saved${activeAiAccount(s) == null ? '' : ' · in use: ${activeAiAccount(s)}'}', '${aiAccounts(s).length} guardadas${activeAiAccount(s) == null ? '' : ' · en uso: ${activeAiAccount(s)}'}'),
-          control: Btn(tr('Open assistant', 'Abrir asistente'), icon: Ic.sparkle, dense: true, onTap: () => Nav.instance.go(Dest.ai))),
+          control: Btn(tr('Open Tiqo', 'Abrir Tiqo'), icon: Ic.sparkle, dense: true, onTap: () => Nav.instance.go(Dest.ai))),
 
       _It('apariencia', tr('Cards', 'Tarjetas'), sub: tr('Separate panels with corners, or one continuous surface.', 'Paneles separados con esquinas, o una sola superficie continua.'), block: true, control: _Thumbs(children: [
         _Thumb(label: tr('With cards', 'Con tarjetas'), on: s.setting('frame', 'cards') == 'cards', onTap: () => s.setSetting('frame', 'cards'), child: const _MiniLayout(flat: false)),

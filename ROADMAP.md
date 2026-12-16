@@ -46,6 +46,7 @@ The goal is an app that feels quiet and effortless, where every screen follows t
 - [ ] Embed a canvas, a board, a database or another note inside a note
 - [ ] Drag blocks to reorder them
 - [ ] Daily notes: one page per day for thoughts and tasks
+- [ ] Publish a note: export its Markdown as clean, basic HTML to paste into your blog or website
 
 ### 3. Databases and collections
 Tables that work as databases, for anything you want to track.

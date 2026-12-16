@@ -66,7 +66,7 @@ final _names = {
   Dest.settings: tr('Settings', 'Ajustes'),
   Dest.personalize: tr('Appearance', 'Apariencia'),
   Dest.files: tr('Files', 'Archivos'),
-  Dest.ai: tr('Assistant', 'Asistente'),
+  Dest.ai: 'Tiqo',
 };
 
 class MPress extends StatefulWidget {

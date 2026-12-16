@@ -1734,7 +1734,7 @@ class _SubjectPageState extends State<_SubjectPage> {
 
   void _ai(String prompt) {
     AiView.ask('${_context()}\n\n$prompt');
-    toast(context, tr('Sent to the assistant in the right panel', 'Enviado al asistente del panel derecho'));
+    toast(context, tr('Sent to Tiqo in the right panel', 'Enviado a Tiqo, en el panel derecho'));
   }
 
   @override

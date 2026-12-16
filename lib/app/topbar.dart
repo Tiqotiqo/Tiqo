@@ -102,7 +102,7 @@ class TopBar2 extends StatelessWidget {
           ),
           if (nav.dest != Dest.ai && destOn(Dest.ai)) _Bare(
             nav.right == 'ai' ? IcF.sparkle : Ic.sparkle,
-            tr('Assistant', 'Asistente'),
+            'Tiqo',
             () => nav.setRight('ai'),
             on: nav.right == 'ai',
           ),

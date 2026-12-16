@@ -45,7 +45,7 @@ final destIcons = {
   Dest.canvas: (Ic.pencilLine, tr('Sketch', 'Lienzo')),
   Dest.study: (Ic.student, tr('Studies', 'Estudios')),
   Dest.files: (Ic.file, tr('Files', 'Archivos')),
-  Dest.ai: (Ic.sparkle, tr('Assistant', 'Asistente')),
+  Dest.ai: (Ic.sparkle, 'Tiqo'),
 };
 
 class Essential {

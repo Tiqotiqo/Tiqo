@@ -11,7 +11,7 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../glyph.dart';
-import '../kit.dart' show SegTabs, PillTabs, PillTab, reduceMotion, KMenu, MenuOpt, askText;
+import '../kit.dart' show SegTabs, PillTabs, PillTab, reduceMotion, KMenu, MenuOpt, askText, touchUI;
 import '../color_picker.dart';
 import '../lists/list_dialogs.dart';
 import 'quick_add.dart';
@@ -818,19 +818,25 @@ class _BoardCardState extends State<BoardCard> {
                 ),
               ]),
             ],
-            const SizedBox(height: 10),
-            Row(children: [
-              Text(shortId(t), style: const TextStyle(fontFamily: 'GeistMono', color: bFaint, fontSize: Fs.xxs)),
-              const SizedBox(width: 10),
-              _PrioBars(t.priority),
-              if (due != null && !t.isDone) ...[
-                const SizedBox(width: 10),
-                Icon(Ic.calendar, size: 12.5, color: dueColor),
-                const SizedBox(width: 5),
-                Text(t.hasTime ? '$due, ${fmtTime(t.due!)}' : due, style: TextStyle(color: dueColor, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
-              ],
-              if (t.recurrence != null) ...[const SizedBox(width: 8), const Icon(Ic.repeat, size: 12.5, color: bMuted)],
-            ]),
+            // Pie: solo lo que dice algo. Sin prioridad no se pintan barras vacías, y en el móvil el código TQ-… sobra.
+            Builder(builder: (context) {
+              final bits = <Widget>[
+                if (!touchUI(context)) Text(shortId(t), style: const TextStyle(fontFamily: 'GeistMono', color: bFaint, fontSize: Fs.xxs)),
+                if (t.priority != Priority.none) _PrioBars(t.priority),
+                if (due != null && !t.isDone)
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Ic.calendar, size: 13, color: dueColor),
+                    const SizedBox(width: 5),
+                    Text(t.hasTime ? '$due, ${fmtTime(t.due!)}' : due, style: TextStyle(color: dueColor, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
+                  ]),
+                if (t.recurrence != null) const Icon(Ic.repeat, size: 13, color: bMuted),
+              ];
+              if (bits.isEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Row(children: [for (final (i, b) in bits.indexed) ...[if (i > 0) const SizedBox(width: 10), b]]),
+              );
+            }),
           ]),
         ),
       ),
