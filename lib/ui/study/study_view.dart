@@ -30,6 +30,7 @@ import '../kit.dart';
 import 'week_schedule.dart';
 import '../notes/notes_view.dart' show NoteNav;
 import '../tasks/task_tile.dart';
+import '../today/day_sentence.dart' show SentenceFact, SentenceText;
 import '../../app/lang.dart';
 
 final topicStates = [tr('Not seen', 'Sin ver'), tr('Seen', 'Visto'), tr('Reviewed', 'Repasado'), tr('Mastered', 'Dominado')];
@@ -436,36 +437,33 @@ class _StudyViewState extends State<StudyView> {
                       Builder(
                         builder: (context) {
                           final next = exams.isEmpty ? null : exams.first;
-                          final tiles = [
-                            _Stat(Ic.circleCheck, '$mastered / $topics', tr('topics mastered', 'temas dominados'), progress: topics == 0 ? null : mastered / topics),
-                            _Stat(Ic.rotateCcw, '${review.length}', tr('to review today', 'para repasar hoy'), color: review.isEmpty ? null : C.amber),
-                            _Stat(Ic.clock, studyTime(week), tr('this week', 'esta semana')),
-                            _Stat(
-                              Ic.exam,
-                              next == null ? '—' : _inDays(_daysTo(next.$2.date)),
-                              next == null ? tr('no exams', 'sin exámenes') : tr('${next.$1.name} exam', 'examen de ${next.$1.name}'),
-                              color: next != null && _daysTo(next.$2.date) <= 7 ? _warn : null,
-                            ),
-                          ];
-                          return LayoutBuilder(
-                            builder: (context, c) {
-                              final cols = c.maxWidth >= 720 ? 4 : (c.maxWidth >= 460 ? 2 : 1);
-                              if (cols == 1) return _StatGrid(tiles: tiles);
-                              final rows = <Widget>[];
-                              for (var i = 0; i < tiles.length; i += cols) {
-                                rows.add(
-                                  Padding(
-                                    padding: EdgeInsets.only(top: i == 0 ? 0 : Sp.sm),
-                                    child: Row(
-                                      children: [
-                                        for (var j = i; j < i + cols && j < tiles.length; j++) ...[if (j > i) const SizedBox(width: Sp.sm), Expanded(child: tiles[j])],
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              }
-                              return Column(children: rows);
-                            },
+                          final days = next == null ? 0 : _daysTo(next.$2.date);
+                          InlineSpan fact(IconData icon, String text, {Color tint = C.text2}) =>
+                              WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: icon, text: text, tint: tint));
+                          TextSpan grey(String t) => TextSpan(text: t, style: SentenceText.grey);
+                          return Padding(
+                            padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.sm, Sp.xs, Sp.xs),
+                            child: SentenceText([
+                              if (topics > 0) ...[
+                                grey(tr("You've mastered ", 'Dominas ')),
+                                fact(Ic.circleCheck, tr('$mastered of $topics topics', '$mastered de $topics temas')),
+                                grey('. '),
+                              ],
+                              if (review.isNotEmpty) ...[
+                                grey(tr('Today, ', 'Hoy toca repasar ')),
+                                fact(Ic.rotateCcw, tr('${review.length} to review', '${review.length}'), tint: C.amber),
+                                grey(tr('. ', '. ')),
+                              ] else
+                                grey(tr('Nothing to review today. ', 'Hoy no hay repasos. ')),
+                              grey(tr('This week: ', 'Esta semana llevas ')),
+                              fact(Ic.clock, studyTime(week)),
+                              grey('.'),
+                              if (next != null) ...[
+                                grey(tr(' ${next.$1.name} exam ', ' El examen de ${next.$1.name} es ')),
+                                fact(Ic.exam, _inDays(days), tint: days <= 7 ? C.amber : C.text2),
+                                grey('.'),
+                              ],
+                            ]),
                           );
                         },
                       ),
@@ -599,122 +597,6 @@ class _StudyViewState extends State<StudyView> {
       ],
     );
   }
-}
-
-class _StatGrid extends StatelessWidget {
-  const _StatGrid({required this.tiles});
-  final List<_Stat> tiles;
-
-  static const _tints = [C.green, C.amber, C.blue, C.rose];
-
-  @override
-  Widget build(BuildContext context) {
-    Widget cell(int i) {
-      final t = tiles[i];
-      final c = t.color ?? _tints[i % _tints.length];
-      return Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: C.s3,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: C.line),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(t.icon, size: 19, color: c),
-            const SizedBox(height: 10),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                t.value,
-                maxLines: 1,
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.5, color: t.color ?? C.text, height: 1.1, fontFeatures: const [FontFeature.tabularFigures()]),
-              ),
-            ),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(t.label, maxLines: 1, style: const TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.25)),
-            ),
-            if (t.progress != null) ...[
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(minHeight: 4, value: t.progress!.clamp(0, 1), color: c, backgroundColor: C.s6),
-              ),
-            ],
-          ],
-        ),
-      );
-    }
-
-    Widget pair(int i) => IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: cell(i)),
-          const SizedBox(width: 12),
-          Expanded(child: cell(i + 1)),
-        ],
-      ),
-    );
-    return Column(children: [pair(0), const SizedBox(height: 12), pair(2)]);
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat(this.icon, this.value, this.label, {this.color, this.progress});
-  final IconData icon;
-  final String value;
-  final String label;
-  final Color? color;
-  final double? progress;
-  @override
-  Widget build(BuildContext context) => Container(
-    height: 64,
-    padding: const EdgeInsets.symmetric(horizontal: Sp.md),
-    decoration: BoxDecoration(
-      color: C.s3,
-      borderRadius: BorderRadius.circular(R.md),
-      border: Border.all(color: C.line),
-    ),
-    child: Row(
-      children: [
-        SizedBox(width: 24, child: Icon(icon, size: 18, color: color ?? C.muted)),
-        const SizedBox(width: Sp.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: color ?? C.text, height: 1.2, fontFeatures: const [FontFeature.tabularFigures()]),
-              ),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: Fs.xs, color: C.faint),
-              ),
-              if (progress != null) ...[
-                const SizedBox(height: 4),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(minHeight: 3, value: progress!.clamp(0, 1), color: C.green, backgroundColor: C.s6),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 class _AddCard extends StatefulWidget {
