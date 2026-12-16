@@ -31,6 +31,11 @@ Future<AppState> _boot(WidgetTester tester, Size size) async {
       geist.addFont(File('fonts/Geist-$w.ttf').readAsBytes().then((b) => ByteData.view(b.buffer)));
     }
     await geist.load();
+    final inter = FontLoader('Inter');
+    for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+      inter.addFont(File('fonts/Inter-$w.ttf').readAsBytes().then((b) => ByteData.view(b.buffer)));
+    }
+    await inter.load();
     final dir = await Directory.systemTemp.createTemp('tiqo_en_test');
     s = await AppState.load(path: dir.path);
     await Vault.instance.load();

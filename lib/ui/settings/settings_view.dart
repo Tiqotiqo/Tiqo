@@ -478,8 +478,8 @@ class _SettingsViewState extends State<SettingsView> {
           toast(context, es ? 'Reinicia Tiqotiqo para cambiar el idioma' : 'Restart Tiqotiqo to change the language');
         },
       )),
-      _It('apariencia', tr('Font', 'Letra'), sub: tr('Geist, clean, by default. Nunito Bold if you want more body.', 'Geist recta por defecto. Nunito gruesa si la quieres con más cuerpo.'), block: true, control: _Thumbs(children: [
-        for (final (f, name) in [('Geist', 'Geist'), ('NunitoHeavy', tr('Nunito Bold', 'Nunito gruesa')), ('Inter', 'Inter')])
+      _It('apariencia', tr('Font', 'Letra'), sub: tr('Inter, round and clear, by default. Geist if you like it straighter, Nunito Bold for more body.', 'Inter, redonda y clara, por defecto. Geist si la prefieres más recta y Nunito gruesa si la quieres con más cuerpo.'), block: true, control: _Thumbs(children: [
+        for (final (f, name) in [('Inter', 'Inter'), ('Geist', 'Geist'), ('NunitoHeavy', tr('Nunito Bold', 'Nunito gruesa'))])
           _Thumb(
             label: name,
             on: appFont == f,

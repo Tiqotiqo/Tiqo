@@ -1063,9 +1063,11 @@ class _ExamRow extends StatelessWidget {
             child: Ticks(value: ready, n: 10, height: 8, color: Color(s.color)),
           ),
           SizedBox(
-            width: 74,
+            width: 84,
             child: Text(
               _inDays(days),
+              maxLines: 1,
+              softWrap: false,
               textAlign: TextAlign.end,
               style: TextStyle(fontSize: Fs.xs, color: days <= 7 ? _warn : kMuted, fontFeatures: const [FontFeature.tabularFigures()]),
             ),

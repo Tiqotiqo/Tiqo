@@ -103,12 +103,12 @@ Color priorityColor(Priority p, Color muted) => switch (p) {
       Priority.none => muted,
     };
 
-const appFonts = ['Geist', 'NunitoHeavy', 'Inter'];
+const appFonts = ['Inter', 'Geist', 'NunitoHeavy'];
 
 String get appFont {
-  final f = AppState.instance.setting('font', 'Geist');
+  final f = AppState.instance.setting('font', 'Inter');
   if (f == 'Nunito') return 'NunitoHeavy';
-  return appFonts.contains(f) ? f : 'Geist';
+  return appFonts.contains(f) ? f : 'Inter';
 }
 
 double get textScale => AppState.instance.setting('textScale', 1.0);

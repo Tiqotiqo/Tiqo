@@ -40,6 +40,11 @@ Future<AppState> _load() async {
     geist.addFont(File('fonts/Geist-$w.ttf').readAsBytes().then((b) => ByteData.view(b.buffer)));
   }
   await geist.load();
+  final inter = FontLoader('Inter');
+  for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+    inter.addFont(File('fonts/Inter-$w.ttf').readAsBytes().then((b) => ByteData.view(b.buffer)));
+  }
+  await inter.load();
   final heavy = FontLoader('NunitoHeavy');
   for (final w in ['600', '700', '800', '900']) {
     heavy.addFont(File('fonts/Nunito-$w.ttf').readAsBytes().then((b) => ByteData.view(b.buffer)));
@@ -562,7 +567,7 @@ void main() {
         if (ex != null) bad.add('grande $d a $size: ${ex is FlutterError ? ex.toStringDeep().split('\n').where((l) => l.contains('overflowed') || l.contains('lib/ui') || l.contains('lib/app')).take(3).join(' | ') : ex}');
       }
     }
-    s.setSetting('font', 'Geist');
+    s.setSetting('font', 'Inter');
     s.setSetting('textScale', 1.0);
     s.setSetting('focusBgScene', 'valley_river');
     for (final face in ['ring', 'cards', 'plain', 'dots']) {
