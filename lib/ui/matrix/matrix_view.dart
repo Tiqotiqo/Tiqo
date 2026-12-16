@@ -175,8 +175,9 @@ class _QuadCardState extends State<_QuadCard> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 10, 10),
+              // El icono va en gris: el color de cada tarea ya dice su prioridad, y repetirlo en el rótulo era ruido.
               child: Row(children: [
-                SizedBox(width: 26, height: 26, child: Center(child: Icon(q.icon, size: phone ? 21 : 16, color: q.color))),
+                SizedBox(width: 26, height: 26, child: Center(child: Icon(q.icon, size: phone ? 20 : 16, color: C.muted))),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -87,7 +87,7 @@ class _InboxPanelState extends State<InboxPanel> {
           child: ListView(padding: const EdgeInsets.fromLTRB(Sp.sm + 2, Sp.xs, Sp.sm + 2, Sp.x3 + 12), children: [
             if (overdue.isNotEmpty) ...[
               _H(tr('Overdue', 'Vencidas'), overdue.length),
-              for (final t in overdue) TaskTile(key: ValueKey('io${t.id}'), task: t, dense: true, showList: false, draggable: true),
+              for (final t in overdue) TaskTile(key: ValueKey('io${t.id}'), task: t, dense: true, showList: false, calm: true, draggable: true),
             ],
             if (overdue.isNotEmpty || notes.isNotEmpty || todayT.isNotEmpty) _H(tr('Inbox', 'Bandeja'), inbox.length),
             if (inbox.isEmpty && (overdue.isNotEmpty || notes.isNotEmpty || todayT.isNotEmpty))
