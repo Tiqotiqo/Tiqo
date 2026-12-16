@@ -897,7 +897,7 @@ class _StatusLine extends StatelessWidget {
             onTap: () => nav.go(Dest.focus),
             child: Text(
               '${(secs ~/ 60).toString().padLeft(2, '0')}:${(secs % 60).toString().padLeft(2, '0')}',
-              style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, color: C.text2, fontFeatures: const [FontFeature.tabularFigures()]),
+              style: TextStyle(fontSize: Fs.sm, color: C.text2, fontFeatures: const [FontFeature.tabularFigures()]),
             ),
           )
         else

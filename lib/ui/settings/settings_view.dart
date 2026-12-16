@@ -1074,7 +1074,7 @@ class _Slide extends StatelessWidget {
           ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 46),
             child: Text(fmt?.call(value) ?? (max <= 1 ? '${(value * 100).round()} %' : value.toStringAsFixed(1)),
-                maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: C.muted, fontFeatures: [ui.FontFeature.tabularFigures()])),
+                maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontFeatures: [ui.FontFeature.tabularFigures()])),
           ),
         ]),
       );

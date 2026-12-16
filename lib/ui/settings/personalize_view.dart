@@ -91,7 +91,7 @@ class _Preview extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: EdgeInsets.only(left: 4, bottom: 8),
-        child: Text(tr('PREVIEW', 'VISTA PREVIA'), style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, letterSpacing: 1.4, color: kFaint)),
+        child: Text(tr('PREVIEW', 'VISTA PREVIA'), style: TextStyle(fontFeatures: const [FontFeature.tabularFigures()], fontSize: Fs.xxs, letterSpacing: 1.4, color: kFaint)),
       ),
       Expanded(
         child: SqClip(
@@ -122,7 +122,7 @@ class _Preview extends StatelessWidget {
                       r: r,
                       padding: const EdgeInsets.all(14),
                       child: Row(children: [
-                        Ring(value: .68, size: 46, stroke: 6, child: Text('68', style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: kText))),
+                        Ring(value: .68, size: 46, stroke: 6, child: Text('68', style: TextStyle(fontFeatures: const [FontFeature.tabularFigures()], fontSize: Fs.xs, color: kText))),
                         const SizedBox(width: 12),
                         Expanded(child: Text(tr('Week', 'Semana'), style: TextStyle(fontWeight: FontWeight.w500, color: kText))),
                       ]),

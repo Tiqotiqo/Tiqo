@@ -96,7 +96,7 @@ class PersonalizeSection extends StatelessWidget {
             SizedBox(
               width: 44,
               child: Text(fmt?.call(value) ?? value.toStringAsFixed(2),
-                  textAlign: TextAlign.end, style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: tq.muted)),
+                  textAlign: TextAlign.end, style: TextStyle(fontFeatures: const [FontFeature.tabularFigures()], fontSize: Fs.xs, color: tq.muted)),
             ),
           ]),
         );
