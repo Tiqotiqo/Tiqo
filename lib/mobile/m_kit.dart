@@ -21,6 +21,10 @@ abstract final class M {
   static const sep = C.hover;
   static const press = C.active;
   static const radius = 22.0;
+
+  /// Baja el título grande lo justo para que su línea quede centrada con los botones redondos de 40 px
+  /// de la cabecera; el subtítulo cuelga debajo sin mover el título.
+  static const titleNudge = (40 - Fs.x3 * 1.1) / 2;
   static const side = 16.0;
 
   static const amber = C.amber;

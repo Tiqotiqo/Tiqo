@@ -125,7 +125,7 @@ class _MTodayState extends State<MToday> {
           controller: _scroll,
           padding: EdgeInsets.fromLTRB(M.side, barH + 6 + Sp.xl, M.side, pad.bottom + Sp.xl),
           children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Entrance(offset: 14, child: _DayHead(day: _day, isToday: isToday, title: title))),
               if (!isToday) ...[const SizedBox(width: Sp.sm), MLink(tr('Today', 'Hoy'), onTap: () => _setDay(today))],
               const SizedBox(width: Sp.sm),
@@ -138,14 +138,14 @@ class _MTodayState extends State<MToday> {
                   onTap: () => askTiqo(context),
                   onLongPress: () => askTiqo(context, voice: true),
                   child: mascotOn
-                      ? const SizedBox(width: 42, height: 38, child: Center(child: Mascot(mood: TiqoMood.idle, size: 38)))
-                      : const IgnorePointer(child: MRound(Ic.sparkle, size: 38)),
+                      ? const SizedBox(width: 42, height: 40, child: Center(child: Mascot(mood: TiqoMood.idle, size: 38)))
+                      : const IgnorePointer(child: MRound(Ic.sparkle)),
                 ),
               ),
               const SizedBox(width: 4),
-              MRound(Ic.search, tip: tr('Search', 'Buscar'), size: 38, onTap: () => showCommandPalette(context)),
+              MRound(Ic.search, tip: tr('Search', 'Buscar'), onTap: () => showCommandPalette(context)),
               const SizedBox(width: 6),
-              Builder(builder: (bc) => MRound(Ic.ellipsis, tip: tr('Today options', 'Opciones de Hoy'), size: 38, onTap: () => _options(bc, overdue, today))),
+              Builder(builder: (bc) => MRound(Ic.ellipsis, tip: tr('Today options', 'Opciones de Hoy'), onTap: () => _options(bc, overdue, today))),
             ]),
             ListenableBuilder(
               listenable: _scroll,
@@ -747,7 +747,7 @@ class _DayHead extends StatelessWidget {
       header: true,
       label: isToday ? '${tr('Today', 'Hoy')}, $big, $sub' : '$big, $sub',
       child: ExcludeSemantics(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [const SizedBox(height: M.titleNudge), 
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,

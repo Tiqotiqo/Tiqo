@@ -371,11 +371,11 @@ class PageHead extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
-              child: Row(children: [
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (onMenu != null) ...[MenuDots(onTap: onMenu), const SizedBox(width: Sp.md)],
                 if (leading != null) ...[leading!, const SizedBox(width: Sp.md)],
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [const SizedBox(height: M.titleNudge), 
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,

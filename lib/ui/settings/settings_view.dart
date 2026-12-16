@@ -191,7 +191,7 @@ class _SettingsViewState extends State<SettingsView> {
     final subText = home ? null : (searching ? tr('${shown.length} for "${_q.text.trim()}"', '${shown.length} con «${_q.text.trim()}»') : sec.sub);
     final head = Padding(
       padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),
-      child: Row(children: [
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (_mHome && !searching)
           MenuDots(onTap: widget.onMenu)
         else
@@ -208,7 +208,7 @@ class _SettingsViewState extends State<SettingsView> {
               key: ValueKey('t_$titleText'),
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
-              children: [
+              children: [const SizedBox(height: M.titleNudge), 
                 Text(titleText, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
                 if (subText != null) ...[
                   const SizedBox(height: 2),
