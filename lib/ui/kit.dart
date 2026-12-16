@@ -376,11 +376,11 @@ class PageHead extends StatelessWidget {
                 if (leading != null) ...[leading!, const SizedBox(width: Sp.md)],
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [const SizedBox(height: M.titleNudge), 
-                    FittedBox(
+                    SizedBox(height: Fs.x3 * 1.1, child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(title, maxLines: 1, softWrap: false, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
-                    ),
+                    )),
                     if (s != null && s.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
@@ -1848,7 +1848,8 @@ class _NewTileState extends State<NewTile> {
                   duration: Mo.fast,
                   width: 40,
                   height: 40,
-                  decoration: sqBox(color: h ? C.s6 : C.s4, r: R.md, border: C.line),
+                  // Redondo, como el botón + de la fila y el de la barra de abajo.
+                  decoration: BoxDecoration(color: h ? C.s7 : C.s6, shape: BoxShape.circle),
                   child: AnimatedRotation(
                     turns: _h ? .25 : 0,
                     duration: Mo.slow,

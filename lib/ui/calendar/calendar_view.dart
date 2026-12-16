@@ -197,11 +197,11 @@ class _CalendarViewState extends State<CalendarView> {
                       const SizedBox(height: M.titleNudge),
                       Row(mainAxisSize: MainAxisSize.min, children: [
                         Flexible(
-                          child: FittedBox(
+                          child: SizedBox(height: Fs.x3 * 1.1, child: FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
                             child: Text(big, maxLines: 1, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
-                          ),
+                          )),
                         ),
                         const SizedBox(width: 4),
                         AnimatedRotation(
