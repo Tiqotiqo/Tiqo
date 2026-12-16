@@ -98,16 +98,7 @@ class _SheetState extends State<_Sheet> {
   /// Cambia en el propio texto las fichas de esos tipos por [words] (vacío las quita).
   /// Devuelve false si el texto no tenía ninguna y el valor debe guardarse aparte.
   bool _rewrite(Set<TokenKind> kinds, String words) {
-    final hits = [for (final t in _c.tokens) if (kinds.contains(t.kind)) t]..sort((a, b) => b.start.compareTo(a.start));
-    if (hits.isEmpty) return false;
-    var text = _c.text;
-    for (final (i, t) in hits.indexed) {
-      if (t.end > text.length) continue;
-      text = text.replaceRange(t.start, t.end, i == hits.length - 1 ? words : '');
-    }
-    text = text.replaceAll(RegExp(r' {2,}'), ' ');
-    final at = text.trimRight().length;
-    _c.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: at < text.length ? at + 1 : text.length));
+    if (!_c.rewrite(kinds, words)) return false;
     HapticFeedback.selectionClick();
     return true;
   }
@@ -150,11 +141,7 @@ class _SheetState extends State<_Sheet> {
 
   /// Tocar una ficha del texto abre su selector justo ahí (diseño.md 1.38).
   void _tapToken(BuildContext fc) {
-    final off = _c.selection.baseOffset;
-    Token? hit;
-    for (final t in _c.tokens) {
-      if (t.start < off && off < t.end) hit = t;
-    }
+    final hit = _c.tokenAt(_c.selection.baseOffset);
     if (hit == null) return;
     final box = fc.findRenderObject() as RenderBox;
     final below = Offset(0, box.size.height + 8);

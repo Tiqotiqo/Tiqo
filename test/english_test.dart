@@ -60,6 +60,19 @@ Future<AppState> _boot(WidgetTester tester, Size size) async {
 void main() {
   tearDown(() => Lang.es = true);
 
+  testWidgets('quick add: clicking the priority chip rewrites the text', (tester) async {
+    await _boot(tester, const Size(1440, 900));
+    final field = find.byWidgetPredicate((w) => w is TextField && (w.decoration?.hintText ?? '').startsWith('New task:'));
+    expect(field, findsOneWidget);
+    await tester.enterText(field, 'Call Ana tomorrow !high');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('High').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Low').last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, 'Call Ana tomorrow !low');
+  });
+
   Future<List<String>> sweep(WidgetTester tester, AppState s, List<Size> sizes) async {
     final bad = <String>[];
     Future<void> check(String why) async {
