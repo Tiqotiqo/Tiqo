@@ -913,7 +913,6 @@ class _TopBar extends StatelessWidget {
                   WidgetsBinding.instance.addPostFrameCallback((_) => nn.insert.value = '$t‸');
                 }),
               ),
-            if (!narrow) Builder(builder: (bc) => IconBtn(SolarIconsOutline.addSquare, tip: tr('Insert: code, diagram, formula, callout…', 'Insertar: código, diagrama, fórmula, aviso…'), onTap: () => insertBlockMenu(bc))),
             if (note!.remindAt != null)
               Builder(
                 builder: (bc) => IconBtn(IcF.bell,
