@@ -613,7 +613,8 @@ class _CalendarViewState extends State<CalendarView> {
                                 Builder(builder: (_) {
                                   final colors = [
                                     for (final e in evs) Color(e.color),
-                                    for (final t in items) t.isOpen ? s.colorOf(t) : C.ghost,
+                                    // Las tareas en gris: a 5 px el color de la lista no se distingue; los eventos sí guardan el suyo.
+                                    for (final t in items) t.isOpen ? C.muted : C.ghost,
                                   ];
                                   return Flexible(child: ClipRect(child: SizedBox(
                                     height: 8,
