@@ -360,7 +360,8 @@ class _AiViewState extends State<AiView> {
         if (v.chat.isNotEmpty || widget.compact || narrow)
           Padding(
             padding: narrow && !widget.compact
-                ? EdgeInsets.fromLTRB(Sp.md, Sp.xs, Sp.md, MediaQuery.paddingOf(context).bottom + Sp.sm)
+                // Mismo margen que la cabecera y la barra de abajo.
+                ? EdgeInsets.fromLTRB(Sp.lg, Sp.xs, Sp.lg, MediaQuery.paddingOf(context).bottom + Sp.sm)
                 : EdgeInsets.fromLTRB(widget.compact ? Sp.sm + 2 : Sp.xl, Sp.xs, widget.compact ? Sp.sm + 2 : Sp.xl, widget.compact ? Sp.sm + 2 : Sp.lg + 2),
             child: Center(
               child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: composer),

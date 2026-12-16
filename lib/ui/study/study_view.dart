@@ -445,7 +445,7 @@ class _StudyViewState extends State<StudyView> {
                               WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: icon, text: text, tint: tint, order: order++));
                           TextSpan grey(String t) => TextSpan(text: t, style: SentenceText.grey);
                           return Padding(
-                            padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.sm, Sp.xs, Sp.xs),
+                            padding: const EdgeInsets.fromLTRB(0, Sp.sm, Sp.xs, Sp.xs),
                             child: SentenceText([
                               if (topics > 0) ...[
                                 grey(tr("You've mastered ", 'Dominas ')),
