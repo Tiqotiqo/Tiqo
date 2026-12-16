@@ -439,8 +439,8 @@ void main() {
     await tester.pump();
     final handles = find.byWidgetPredicate((w) => w is Container && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).shape == BoxShape.circle && (w.decoration as BoxDecoration).border != null && w.constraints?.maxWidth == 10);
     expect(handles, findsNWidgets(4));
-    final from = tester.getCenter(handles.at(1));
     final to = tester.getCenter(find.text('Regla de la cadena con raíces'));
+    final from = [for (var i = 0; i < 4; i++) tester.getCenter(handles.at(i))].reduce((a, b) => (a - to).distance <= (b - to).distance ? a : b);
     final drag = await tester.startGesture(from, kind: PointerDeviceKind.mouse);
     for (var i = 1; i <= 12; i++) {
       await drag.moveTo(Offset.lerp(from, to, i / 12)!);
