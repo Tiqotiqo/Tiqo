@@ -35,6 +35,7 @@ final _spots = [
   _Spot(tr('Notes', 'Notas'), Ic.notebook, mIcon, Dest.notes),
   _Spot('Focus', Ic.timer, mIcon, Dest.focus),
   _Spot(tr('All', 'Todas'), Ic.squareCheck, mIcon, Dest.tasks, sel: Sel.smart(SmartList.all)),
+  _Spot(tr('Studies', 'Estudios'), Ic.student, mIcon, Dest.study),
   _Spot(tr('Countdowns', 'Cuentas'), Ic.hourglass, mIcon, Dest.countdowns),
 ];
 

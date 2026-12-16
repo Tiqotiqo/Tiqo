@@ -69,7 +69,6 @@ class PersonalizeSection extends StatelessWidget {
               color: tq.surface2,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: on ? tq.accent : tq.line, width: on ? 2.5 : 1),
-              boxShadow: on ? [BoxShadow(color: tq.accent.withValues(alpha: .35), blurRadius: 16)] : null,
             ),
             child: preview,
           ),

@@ -142,7 +142,6 @@ class _Day extends StatelessWidget {
               shape: BoxShape.circle,
               color: accent,
               border: Border.all(color: M.bg, width: 3),
-              boxShadow: [BoxShadow(color: accent.withValues(alpha: .45), blurRadius: 10)],
             ),
           )
         : Container(
@@ -172,27 +171,27 @@ class _Day extends StatelessWidget {
             style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400),
           ),
           const Spacer(),
-          if (free)
-            MPress(
-              onTap: add,
-              radius: 10,
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(tr('Free', 'Libre'), style: TextStyle(fontSize: Fs.sm, color: C.dim)),
-                    SizedBox(width: 6),
-                    Icon(Ic.plus, size: 15, color: C.dim),
-                  ],
-                ),
+          MPress(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              add();
+            },
+            radius: 10,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    free ? tr('Free', 'Libre') : '${tasks.length}',
+                    style: TextStyle(fontSize: Fs.sm, color: free ? C.dim : C.faint, fontWeight: free ? FontWeight.w400 : FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(Ic.plus, size: 15, color: C.dim),
+                ],
               ),
-            )
-          else
-            Text(
-              '${tasks.length}',
-              style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
             ),
+          ),
         ],
       ),
     );
@@ -250,29 +249,6 @@ class _Group extends StatelessWidget {
         child: Column(
           children: [
             for (final t in tasks) TaskTile(key: ValueKey(t.id), task: t, showDate: onAdd == null),
-            if (onAdd != null)
-              MPress(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  onAdd!();
-                },
-                scale: 1,
-                child: Container(
-                  height: 40,
-                  padding: const EdgeInsets.symmetric(horizontal: Sp.lg),
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    children: [
-                      Icon(Ic.plus, size: 15, color: C.dim),
-                      SizedBox(width: 8),
-                      Text(
-                        tr('Add', 'Añadir'),
-                        style: TextStyle(fontSize: Fs.sm, color: C.dim, fontWeight: FontWeight.w600),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
           ],
         ),
       ),
