@@ -1002,9 +1002,9 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
               child: PillTabs<String>(
                 height: 44,
                 items: [
-                  PillTab('list', tr('List', 'Lista'), Ic.list, color: C.blue),
-                  PillTab('kanban', tr('Board', 'Tablero'), Ic.columns3, color: C.sand),
-                  PillTab('timeline', tr('Timeline', 'Cronograma'), Ic.timeline, color: C.violet),
+                  PillTab('list', tr('List', 'Lista'), Ic.list),
+                  PillTab('kanban', tr('Board', 'Tablero'), Ic.columns3),
+                  PillTab('timeline', tr('Timeline', 'Cronograma'), Ic.timeline),
                 ],
                 value: view == 'kanban' || view == 'timeline' ? view : 'list',
                 onChanged: (v) => s.setView(sel, v),

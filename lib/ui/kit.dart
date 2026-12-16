@@ -542,11 +542,10 @@ class SegTabs<T> extends StatelessWidget {
 }
 
 class PillTab<T> {
-  const PillTab(this.value, this.label, this.icon, {this.color});
+  const PillTab(this.value, this.label, this.icon);
   final T value;
   final String label;
   final IconData icon;
-  final Color? color;
 }
 
 class PillTabs<T> extends StatefulWidget {
@@ -669,7 +668,7 @@ class _PillState<T> extends State<_Pill<T>> with SingleTickerProviderStateMixin 
     final closed = (h * 1.2).roundToDouble();
     final icon = (h * .5).roundToDouble();
     final gap = (h * .26).roundToDouble();
-    final color = widget.tab.color ?? C.primary;
+    const color = C.primary;
     final ink = onAccent(color);
     final st = TextStyle(fontSize: h >= 36 ? Fs.md : Fs.sm, fontWeight: FontWeight.w600, letterSpacing: -.2, height: 1, color: ink);
     final labelLeft = closed / 2 + icon / 2 + gap;

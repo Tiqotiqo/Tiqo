@@ -389,7 +389,7 @@ class FocusView extends StatelessWidget {
             child: Opacity(
             opacity: f.running ? .5 : 1,
             child: PillTabs<bool>(
-              items: [PillTab(false, 'Pomodoro', Ic.timer, color: C.red), PillTab(true, tr('Stopwatch', 'Cronómetro'), Ic.clock, color: C.teal)],
+              items: [PillTab(false, 'Pomodoro', Ic.timer), PillTab(true, tr('Stopwatch', 'Cronómetro'), Ic.clock)],
               value: f.stopwatch,
               onChanged: (v) {
                 if (!f.running) f.setMode(v);
