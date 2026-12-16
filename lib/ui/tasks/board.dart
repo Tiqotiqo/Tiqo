@@ -26,6 +26,9 @@ const bCol = C.s1;
 const bCard = C.s4;
 const bCardHover = C.s6;
 
+/// Abre la búsqueda de la lista en el móvil (la pide la opción «Buscar» del menú ⋮).
+final openListSearch = ValueNotifier(0);
+
 String shortId(Task t) => 'TQ-${t.id.replaceAll('-', '').substring(0, 4).toUpperCase()}';
 
 class TasksHeader extends StatelessWidget {
@@ -934,6 +937,20 @@ class _PhoneHeader extends StatefulWidget {
 class _PhoneHeaderState extends State<_PhoneHeader> {
   late bool _search = widget.query.isNotEmpty;
 
+  void _open() => setState(() => _search = true);
+
+  @override
+  void initState() {
+    super.initState();
+    openListSearch.addListener(_open);
+  }
+
+  @override
+  void dispose() {
+    openListSearch.removeListener(_open);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = widget;
@@ -952,23 +969,23 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
           constraints: const BoxConstraints(minHeight: 44),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (w.onMenu != null) ...[MenuDots(onTap: w.onMenu), const SizedBox(width: Sp.md)],
-            if (list != null && list.emoji.isNotEmpty) ...[Glyph(list.emoji, color: list.colorValue, size: 22), const SizedBox(width: 10)],
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [const SizedBox(height: M.titleNudge), 
-                FittedBox(
+                // El icono de la lista va en la misma línea que el título, centrado con él; el subtítulo empieza bajo el icono.
+                SizedBox(height: Fs.x3 * 1.1, child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(s.titleOf(sel), maxLines: 1, softWrap: false, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
-                ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (list != null && list.emoji.isNotEmpty) ...[Glyph(list.emoji, color: list.colorValue, size: 24), const SizedBox(width: 10)],
+                    Text(s.titleOf(sel), maxLines: 1, softWrap: false, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
+                  ]),
+                )),
                 const SizedBox(height: 2),
                 Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
               ]),
             ),
-            const SizedBox(width: 6),
-            MRound(_search ? Ic.mClose : Ic.search, tip: _search ? tr('Close search', 'Cerrar búsqueda') : tr('Search', 'Buscar'), fill: _search ? M.card2 : null, onTap: () {
-              setState(() => _search = !_search);
-              if (!_search) w.onQuery('');
-            }),
+            // Arriba solo el menú, el título y sus opciones: así un nombre largo no aprieta la cabecera.
+            // La búsqueda se abre desde ⋮ y se cierra con la X de su propia caja.
             for (final e in w.extra) ...[const SizedBox(width: 6), e],
           ]),
         ),
@@ -982,18 +999,31 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
                   padding: const EdgeInsets.only(top: Sp.md),
                   child: Container(
                     height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    padding: const EdgeInsets.only(left: 14, right: 6),
                     decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(22)),
                     child: Row(children: [
                       const Icon(Ic.search, size: 18, color: C.faint),
                       const SizedBox(width: 10),
                       Expanded(
                         child: TextFormField(
+                          key: ValueKey(_search),
                           initialValue: w.query,
                           autofocus: w.query.isEmpty,
                           onChanged: w.onQuery,
                           style: const TextStyle(fontSize: Fs.base, color: C.text),
                           decoration: InputDecoration(isCollapsed: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, hintText: tr('Search the list', 'Buscar en la lista'), hintStyle: TextStyle(fontSize: Fs.base, color: C.faint)),
+                        ),
+                      ),
+                      MPress(
+                        radius: 999,
+                        onTap: () {
+                          setState(() => _search = false);
+                          w.onQuery('');
+                        },
+                        child: Semantics(
+                          button: true,
+                          label: tr('Close search', 'Cerrar búsqueda'),
+                          child: const SizedBox(width: 32, height: 32, child: Icon(Ic.mClose, size: 18, color: C.muted)),
                         ),
                       ),
                     ]),
