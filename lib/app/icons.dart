@@ -86,6 +86,7 @@ abstract final class Ic {
   static const ellipsis = SolarIconsOutline.menuDots;
   static const exam = SolarIconsOutline.clipboardList;
   static const file = SolarIconsOutline.file;
+  static const fileText = SolarIconsOutline.fileText;
   static const flag = SolarIconsOutline.flag;
   static const flame = SolarIconsOutline.fire;
   static const folder = SolarIconsOutline.folder;
@@ -262,6 +263,7 @@ abstract final class IcF {
   static const ellipsis = SolarIconsBold.menuDots;
   static const exam = SolarIconsBold.clipboardList;
   static const file = SolarIconsBold.file;
+  static const fileText = SolarIconsBold.fileText;
   static const flag = SolarIconsBold.flag;
   static const flame = SolarIconsBold.fire;
   static const folder = SolarIconsBold.folder;

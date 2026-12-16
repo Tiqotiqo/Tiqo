@@ -141,7 +141,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
         padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Text(fmtTime(now), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 22, fontWeight: FontWeight.w600)),
+            Text(fmtTime(now), style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], color: Colors.white, fontSize: 22, fontWeight: FontWeight.w600)),
             const SizedBox(width: 10),
             Expanded(child: Text(fmtShortDay(now, now), style: TextStyle(color: Colors.white.withValues(alpha: .5), fontWeight: FontWeight.w500))),
             _IBtn(Ic.plus, () => Nav.instance.quickAddFocus.requestFocus(), tr('New task', 'Nueva tarea')),
@@ -151,7 +151,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
             Row(children: [
               _Dot(color: f.running ? C.green : Colors.white38, pulse: f.running ? _pulse : null),
               const SizedBox(width: 10),
-              Text(_mmss(secs), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: Fs.base, fontWeight: FontWeight.w600)),
+              Text(_mmss(secs), style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], color: Colors.white, fontSize: Fs.base, fontWeight: FontWeight.w600)),
               const SizedBox(width: 10),
               Expanded(
                 child: ClipRRect(
@@ -172,7 +172,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: Fs.md)),
             ),
             if (next != null && next.hasTime)
-              Text(fmtTime(next.due!), style: TextStyle(fontFamily: 'GeistMono', color: Colors.white.withValues(alpha: .5), fontSize: Fs.xs)),
+              Text(fmtTime(next.due!), style: TextStyle(fontFeatures: const [FontFeature.tabularFigures()], color: Colors.white.withValues(alpha: .5), fontSize: Fs.xs)),
             if (next != null)
               _IBtn(Ic.check, () {
                 haptic(true);
@@ -194,7 +194,7 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
         const SizedBox(width: 12),
         _Dot(color: f.running ? C.green : Colors.white38, pulse: f.running ? _pulse : null),
         const SizedBox(width: 9),
-        Text(_mmss(secs), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w600)),
+        Text(_mmss(secs), style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w600)),
         const Spacer(),
         SizedBox(
           width: 60,
@@ -221,9 +221,9 @@ class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: Fs.xs)),
           )
         else ...[
-          Text(fmtTime(now), style: TextStyle(fontFamily: 'GeistMono', color: Colors.white.withValues(alpha: .85), fontSize: Fs.xs)),
+          Text(fmtTime(now), style: TextStyle(fontFeatures: const [FontFeature.tabularFigures()], color: Colors.white.withValues(alpha: .85), fontSize: Fs.xs)),
           const Spacer(),
-          Text('${s.countFor(const Sel.smart(SmartList.today))}', style: TextStyle(fontFamily: 'GeistMono', color: Colors.white.withValues(alpha: .45), fontSize: Fs.xs)),
+          Text('${s.countFor(const Sel.smart(SmartList.today))}', style: TextStyle(fontFeatures: const [FontFeature.tabularFigures()], color: Colors.white.withValues(alpha: .45), fontSize: Fs.xs)),
         ],
         const SizedBox(width: 12),
       ]);

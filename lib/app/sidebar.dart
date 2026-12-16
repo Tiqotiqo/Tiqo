@@ -297,7 +297,7 @@ class _SidebarState extends State<Sidebar> {
                     )),
               ),
               if (count != null && count > 0)
-                Text('$count', style: TextStyle(fontFamily: 'GeistMono', color: tq.chromeMuted, fontSize: Fs.xxs)),
+                Text('$count', style: TextStyle(fontFeatures: const [FontFeature.tabularFigures()], color: tq.chromeMuted, fontSize: Fs.xxs)),
             ]),
           ),
         ),
@@ -642,7 +642,7 @@ class _EssentialTile extends StatelessWidget {
                 Positioned(
                   top: 5,
                   right: 7,
-                  child: Text('$count', style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.micro, color: tq.chromeMuted)),
+                  child: Text('$count', style: TextStyle(fontFeatures: const [FontFeature.tabularFigures()], fontSize: Fs.micro, color: tq.chromeMuted)),
                 ),
             ]),
           ),
@@ -750,7 +750,7 @@ class _Footer extends StatelessWidget {
                       const SizedBox(width: 7),
                       Text(
                         _mmss(f.stopwatch ? f.elapsed : f.remaining),
-                        style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: tq.chromeText, fontWeight: FontWeight.w500),
+                        style: TextStyle(fontFeatures: const [FontFeature.tabularFigures()], fontSize: Fs.xs, color: tq.chromeText, fontWeight: FontWeight.w500),
                       ),
                     ]),
                   ),

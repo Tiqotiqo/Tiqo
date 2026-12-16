@@ -415,7 +415,7 @@ class _Pill extends StatelessWidget {
       if (focusing) ...[
         Icon(f.running ? IcF.timer : IcF.pause, size: 15, color: f.running ? (f.phase == FocusPhase.work ? Colors.white : _K.green) : Colors.white54),
         const SizedBox(width: 8),
-        Text(_mmss(f.stopwatch ? f.elapsed : f.remaining), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: Fs.md, fontWeight: FontWeight.w700)),
+        Text(_mmss(f.stopwatch ? f.elapsed : f.remaining), style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], color: Colors.white, fontSize: Fs.md, fontWeight: FontWeight.w700)),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
@@ -426,7 +426,7 @@ class _Pill extends StatelessWidget {
           ),
         ),
       ] else ...[
-        Text(fmtTime(now), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w700)),
+        Text(fmtTime(now), style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w700)),
         const SizedBox(width: 10),
         if (next case final n?) ...[
           Container(width: 6, height: 6, decoration: BoxDecoration(shape: BoxShape.circle, color: s.colorOf(n))),
@@ -453,7 +453,7 @@ class _Pill extends StatelessWidget {
         color: all ? _K.green : Colors.white,
         size: 22,
         stroke: 2.4,
-        child: all ? const MTick(size: 12, color: _K.green, stroke: 2.2) : Text('$left', style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: Fs.micro, fontWeight: FontWeight.w700)),
+        child: all ? const MTick(size: 12, color: _K.green, stroke: 2.2) : Text('$left', style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], color: Colors.white, fontSize: Fs.micro, fontWeight: FontWeight.w700)),
       ),
       const SizedBox(width: 12),
     ]);
@@ -529,7 +529,7 @@ class _Panel extends StatelessWidget {
             const Spacer(),
             Text(toBeginningOfSentenceCase(DateFormat(Lang.es ? 'EEE d MMM' : 'EEE, MMM d', Lang.code).format(now)), style: const TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
             const SizedBox(width: 10),
-            Text(fmtTime(now), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w700)),
+            Text(fmtTime(now), style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w700)),
             const SizedBox(width: 8),
             _IconBtn(Ic.maximize2, tip: tr('Open Tiqotiqo', 'Abrir Tiqotiqo'), onTap: () => onOpen()),
           ]),
@@ -685,7 +685,7 @@ class _TodayTab extends StatelessWidget {
                 Row(children: [
                   Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: s.colorOf(next))),
                   const SizedBox(width: 6),
-                  Text(next.hasTime ? fmtTime(next.due!) : tr('Today', 'Hoy'), style: const TextStyle(fontFamily: 'GeistMono', color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
+                  Text(next.hasTime ? fmtTime(next.due!) : tr('Today', 'Hoy'), style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
                   const Spacer(),
                   _MiniPlay(onTap: () {
                     FocusController.instance.setTask(next.id);
@@ -945,7 +945,7 @@ class _TaskRow extends StatelessWidget {
           else
             Text(
               late ? tr('Overdue', 'Vencida') : (t.hasTime ? fmtTime(t.due!) : ''),
-              style: TextStyle(fontFamily: t.hasTime && !late ? 'GeistMono' : null, color: late ? _K.red : _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600),
+              style: TextStyle(fontFeatures: const [FontFeature.tabularFigures()], color: late ? _K.red : _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600),
             ),
         ]),
       ),
@@ -1062,7 +1062,7 @@ class _AgendaTab extends StatelessWidget {
                         const SizedBox(width: 10),
                         Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: at.isBefore(now) ? _K.muted : Colors.white, fontWeight: FontWeight.w600, fontSize: Fs.sm))),
                         const SizedBox(width: 8),
-                        Text(fmtTime(at), style: const TextStyle(fontFamily: 'GeistMono', color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
+                        Text(fmtTime(at), style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
                       ]),
                     ),
                   ),
@@ -1093,7 +1093,7 @@ class _FocusTab extends StatelessWidget {
             Text(f.stopwatch ? label : tr('$label · round ${f.cycle % f.longEvery + 1} of ${f.longEvery}', '$label · ronda ${f.cycle % f.longEvery + 1} de ${f.longEvery}'), style: const TextStyle(color: _K.muted, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
           ]),
           const SizedBox(height: 6),
-          Text(_mmss(f.stopwatch ? f.elapsed : f.remaining), style: const TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 54, fontWeight: FontWeight.w500, height: 1.05, letterSpacing: -1)),
+          Text(_mmss(f.stopwatch ? f.elapsed : f.remaining), style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], color: Colors.white, fontSize: 54, fontWeight: FontWeight.w500, height: 1.05, letterSpacing: -1)),
           const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(3),

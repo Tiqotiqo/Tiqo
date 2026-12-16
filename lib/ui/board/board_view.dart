@@ -119,7 +119,7 @@ class _Gallery extends StatelessWidget {
                   icon: Ic.board,
                   title: tr('Think big', 'Piensa en grande'),
                   body: tr('Notes, tasks, images and links on an infinite board.', 'Notas, tareas, imágenes y enlaces en un tablero infinito.'),
-                  action: tr('New canvas', 'Nuevo canvas'),
+                  action: tr('New board', 'Nuevo tablero'),
                   onAction: create,
                   examples: [
                     for (final t in [tr('Mind map', 'Mapa mental'), tr('Brainstorm', 'Lluvia de ideas'), tr('Project plan', 'Plan de proyecto'), tr('Topic summary', 'Resumen de un tema')])
@@ -131,15 +131,18 @@ class _Gallery extends StatelessWidget {
                   ],
                 )
               : GridView.builder(
-                  padding: touchUI(context) ? const EdgeInsets.fromLTRB(16, Sp.sm, 16, 120) : const EdgeInsets.fromLTRB(Sp.xl, Sp.sm, Sp.xl, Sp.xl),
-                  gridDelegate: touchUI(context)
+                  // Mismo borde que el título de la cabecera (Sp.xl + 2) salvo en el móvil, que usa el margen de pantalla.
+                  padding: MediaQuery.sizeOf(context).width < 600 ? const EdgeInsets.fromLTRB(16, Sp.sm, 16, 120) : EdgeInsets.fromLTRB(Sp.xl + 2, Sp.sm, Sp.xl + 2, touchUI(context) ? 120 : Sp.xl),
+                  // Por ancho máximo también en táctil: en un móvil salen dos columnas, en una tableta las que quepan,
+                  // y un solo tablero no ocupa media pantalla.
+                  gridDelegate: touchUI(context) && MediaQuery.sizeOf(context).width < 600
                       ? const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: .92)
-                      : const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 320, mainAxisSpacing: Sp.lg, crossAxisSpacing: Sp.lg, childAspectRatio: 1.15),
+                      : const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 340, mainAxisSpacing: Sp.lg, crossAxisSpacing: Sp.lg, childAspectRatio: 1.12),
                   itemCount: items.length + (!touchUI(context) || items.length.isOdd ? 1 : 0),
                   itemBuilder: (context, j) {
                     final i = touchUI(context) ? (j == items.length ? 0 : j + 1) : j;
                     return i == 0
-                        ? NewTile(label: tr('New canvas', 'Nuevo canvas'), sub: touchUI(context) ? tr('Double-tap inside to write', 'Toca dos veces dentro para escribir') : tr('Double-click inside to write', 'Doble clic dentro para escribir'), onTap: create)
+                        ? NewTile(label: tr('New board', 'Nuevo tablero'), sub: touchUI(context) ? tr('Double-tap inside to write', 'Toca dos veces dentro para escribir') : tr('Double-click inside to write', 'Doble clic dentro para escribir'), onTap: create)
                         : Entrance(
                             delay: Duration(milliseconds: min(i, 8) * 30),
                             child: _BoardCard(board: items[i - 1], onTap: () => onOpen(items[i - 1].id)),
@@ -243,8 +246,8 @@ class _Preview extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = C.bg);
     final dots = <Offset>[];
-    for (var x = 8.0; x < size.width; x += 14) {
-      for (var y = 8.0; y < size.height; y += 14) {
+    for (var x = 7.0; x < size.width; x += 12) {
+      for (var y = 7.0; y < size.height; y += 12) {
         dots.add(Offset(x, y));
       }
     }
@@ -252,8 +255,8 @@ class _Preview extends CustomPainter {
       PointMode.points,
       dots,
       Paint()
-        ..color = const Color(0xFF2C2C2C)
-        ..strokeWidth = 1.6
+        ..color = C.s7
+        ..strokeWidth = 1.8
         ..strokeCap = StrokeCap.round,
     );
     if (nodes.isEmpty) return;
@@ -261,27 +264,48 @@ class _Preview extends CustomPainter {
     for (final n in nodes) {
       b = b.expandToInclude(_rectOf(n));
     }
-    final s = min((size.width - 32) / max(b.width, 1), (size.height - 32) / max(b.height, 1)).clamp(.02, .6);
+    final s = min((size.width - 28) / max(b.width, 1), (size.height - 28) / max(b.height, 1)).clamp(.02, .6);
     final o = Offset((size.width - b.width * s) / 2, (size.height - b.height * s) / 2) - b.topLeft * s;
     Rect map(Rect r) => Rect.fromLTWH(r.left * s + o.dx, r.top * s + o.dy, r.width * s, r.height * s);
     final byId = {for (final n in nodes) n['id']: n};
+    // Uniones en curva suave, como en el tablero de verdad.
     final line = Paint()
-      ..color = const Color(0x33FFFFFF)
+      ..color = C.dim
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
+      ..strokeWidth = 1.2;
     for (final e in edges) {
       final a = byId[e['fromNode']], z = byId[e['toNode']];
       if (a == null || z == null) continue;
-      canvas.drawLine(map(_rectOf(a)).center, map(_rectOf(z)).center, line);
+      final p0 = map(_rectOf(a)).center, p1 = map(_rectOf(z)).center;
+      final mx = (p0.dx + p1.dx) / 2;
+      canvas.drawPath(Path()..moveTo(p0.dx, p0.dy)..cubicTo(mx, p0.dy, mx, p1.dy, p1.dx, p1.dy), line);
     }
-    for (final n in nodes) {
-      final r = RRect.fromRectAndRadius(map(_rectOf(n)), const Radius.circular(3));
+    final ink = Paint();
+    for (final n in nodes.where((n) => n['type'] == 'group')) {
+      final r = RRect.fromRectAndRadius(map(_rectOf(n)), const Radius.circular(5));
+      final c = _color(n['color']) ?? C.muted;
+      canvas.drawRRect(r, Paint()..color = c.withValues(alpha: .06));
+      canvas.drawRRect(
+          r,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1
+            ..color = c.withValues(alpha: .28));
+    }
+    for (final n in nodes.where((n) => n['type'] != 'group')) {
+      final rect = map(_rectOf(n));
+      final r = RRect.fromRectAndRadius(rect, Radius.circular(min(5.0, rect.shortestSide / 4)));
       final c = _color(n['color']);
-      if (n['type'] == 'group') {
-        canvas.drawRRect(r, Paint()..color = (c ?? Colors.white).withValues(alpha: .05));
-        canvas.drawRRect(r, line);
-      } else {
-        canvas.drawRRect(r, Paint()..color = c?.withValues(alpha: .35) ?? C.s6);
+      // Tarjeta: color propio si lo tiene (como notas adhesivas), si no gris claro; y unas líneas que sugieren texto.
+      canvas.drawRRect(r, ink..color = c == null ? C.s7 : Color.lerp(c, C.bg, .25)!);
+      final lines = rect.height > 22 ? 3 : (rect.height > 12 ? 1 : 0);
+      final tone = c == null ? C.ghost : Color.lerp(c, C.bg, .6)!;
+      for (var k = 0; k < lines; k++) {
+        final y = rect.top + 6 + k * 5.0;
+        if (y + 2 > rect.bottom - 3) break;
+        final w = (rect.width - 12) * (k == 0 ? .7 : (k == 1 ? .9 : .5));
+        if (w < 4) break;
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(rect.left + 6, y, w, 2), const Radius.circular(1)), ink..color = tone);
       }
     }
   }
@@ -471,7 +495,9 @@ class _BoardEditorState extends State<BoardEditor> {
     }
   }
 
-  void _fit() {
+  /// Encaja todo el tablero. Al abrirlo en una pantalla estrecha no aleja más de lo que se puede leer:
+  /// si no cabe legible, empieza por la esquina de arriba a la izquierda y el resto se ve arrastrando.
+  void _fit({bool open = false}) {
     if (_nodes.isEmpty || _view == Size.zero) {
       setState(() {
         _zoom = 1;
@@ -483,7 +509,16 @@ class _BoardEditorState extends State<BoardEditor> {
     for (final n in _nodes) {
       b = b.expandToInclude(_rectOf(n));
     }
-    final z = min((_view.width - 160) / b.width, (_view.height - 200) / b.height).clamp(.15, 1.2);
+    final narrow = _view.width < 600;
+    final z = min((_view.width - (narrow ? 32 : 160)) / b.width, (_view.height - (narrow ? 180 : 200)) / b.height).clamp(.15, 1.2);
+    const readable = .6;
+    if (open && narrow && z < readable) {
+      setState(() {
+        _zoom = readable;
+        _pan = const Offset(Sp.lg, 96) - b.topLeft * readable;
+      });
+      return;
+    }
     setState(() {
       _zoom = z;
       _pan = Offset(_view.width / 2, _view.height / 2 - 20) - b.center * z;
@@ -926,7 +961,7 @@ class _BoardEditorState extends State<BoardEditor> {
                     }
                     if (!_fitted) {
                       _fitted = true;
-                      WidgetsBinding.instance.addPostFrameCallback((_) => _fit());
+                      WidgetsBinding.instance.addPostFrameCallback((_) => _fit(open: true));
                     }
                     return Stack(
                       children: [

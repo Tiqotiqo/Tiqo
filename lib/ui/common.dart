@@ -1073,3 +1073,19 @@ String studyTime(int min) {
   final h = min ~/ 60, m = min % 60;
   return m == 0 ? '$h h' : '$h h $m min';
 }
+
+/// Número que sube contando hasta su valor la primera vez que se pinta (y cuando cambia, desde el anterior).
+class CountUp extends StatelessWidget {
+  const CountUp(this.value, {super.key, required this.style, this.suffix = ''});
+  final int value;
+  final TextStyle style;
+  final String suffix;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: value.toDouble()),
+        duration: AppState.instance.reduceMotion ? Duration.zero : Mo.slow * 3,
+        curve: Mo.settle,
+        builder: (_, v, _) => Text('${v.round()}$suffix', maxLines: 1, style: style),
+      );
+}

@@ -7,7 +7,6 @@ import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -32,6 +31,7 @@ import '../study/study_view.dart' show StudyNav;
 import '../notes/notes_view.dart' show NoteNav;
 import '../../app/sidebar.dart' show destIcons;
 import '../../app/lang.dart';
+import '../masonry.dart';
 
 part 'home_widgets.dart';
 part 'home_dash.dart';
