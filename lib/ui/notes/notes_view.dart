@@ -648,9 +648,9 @@ class _MPinned extends StatelessWidget {
         onTap: () => NoteNav.instance.openNote(note.id),
         padding: const EdgeInsets.all(8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          noteCover(note, height: 56, r: 14),
+          noteCover(note, height: 56, r: 14, placeholder: false),
           Padding(
-            padding: const EdgeInsets.fromLTRB(6, 10, 6, 4),
+            padding: EdgeInsets.fromLTRB(6, note.cover < 0 && coverImage(note) == null ? 4 : 10, 6, 4),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(note.title.isEmpty ? tr('Untitled', 'Sin título') : note.title,
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
