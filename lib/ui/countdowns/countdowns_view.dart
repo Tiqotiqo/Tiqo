@@ -217,31 +217,36 @@ class _Card extends StatelessWidget {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _Page(date: date, color: color),
           const Spacer(),
-          SizedBox(width: 40, height: 40, child: Center(child: Glyph(c.emoji, color: color, size: 22))),
+          // El color ya lo llevan la hoja y la barra: el icono va en gris y pegado a la esquina, a ras de la hoja.
+          Padding(padding: const EdgeInsets.only(top: 2), child: Glyph(c.emoji, color: C.muted, size: 20)),
         ]),
         const Spacer(),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Flexible(
-            flex: 3,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.bottomLeft,
-              child: Text(days == 0 ? tr('Today!', '¡Hoy!') : '$n',
-                  style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, color: days == 0 ? C.amber : (days < 0 ? C.muted : C.text), letterSpacing: -1.5, height: 1, fontFeatures: const [FontFeature.tabularFigures()])),
-            ),
-          ),
-          const SizedBox(width: 6),
-          if (days != 0)
-            Expanded(
-              flex: 2,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 5),
-                child: Text(days > 0 ? (n == 1 ? tr('day', 'día') : tr('days', 'días')) : (n == 1 ? tr('day since', 'día desde') : tr('days since', 'días desde')),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
+          Expanded(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Flexible(
+                flex: 3,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.bottomLeft,
+                  child: Text(days == 0 ? tr('Today!', '¡Hoy!') : '$n',
+                      style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, color: days == 0 ? C.amber : (days < 0 ? C.muted : C.text), letterSpacing: -1.5, height: 1, fontFeatures: const [FontFeature.tabularFigures()])),
+                ),
               ),
-            ),
-          if (days == 0) const Spacer(),
-          if (c.yearly) Padding(padding: EdgeInsets.only(bottom: 6), child: Tooltip(message: tr('Every year', 'Cada año'), child: Icon(Ic.repeat, size: 13, color: C.faint))),
+              const SizedBox(width: 6),
+              if (days != 0)
+                Flexible(
+                  flex: 2,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: Text(days > 0 ? (n == 1 ? tr('day', 'día') : tr('days', 'días')) : (n == 1 ? tr('day since', 'día desde') : tr('days since', 'días desde')),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
+                  ),
+                ),
+            ]),
+          ),
+          // «Cada año» cierra la fila por la derecha, en vertical con el icono de arriba y el final de la barra.
+          if (c.yearly) Padding(padding: const EdgeInsets.only(bottom: 6), child: Tooltip(message: tr('Every year', 'Cada año'), child: const Icon(Ic.repeat, size: 16, color: C.faint))),
         ]),
         const SizedBox(height: Sp.sm),
         Row(children: [
