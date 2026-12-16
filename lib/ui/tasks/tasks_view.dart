@@ -119,6 +119,7 @@ class _TasksViewState extends State<TasksView> {
           KMenu<String>(
             tip: tr('More', 'Más'),
             onSelected: (v) async {
+              if (v == 'search') openListSearch.value++;
               if (v == 'completed') s.setSetting('showCompleted', !s.showCompleted);
               if (v == 'details') s.setSetting('showDetails', !s.showDetails);
               if (v.startsWith('group:')) s.setSetting('groupBy', int.parse(v.substring(6)));
@@ -141,7 +142,9 @@ class _TasksViewState extends State<TasksView> {
               }
             },
             items: () => [
-              MenuOpt('completed', tr('Show completed', 'Mostrar completadas'), icon: Ic.mCheckCircleOutline, selected: s.showCompleted),
+              // En el móvil la búsqueda vive en este menú: la cabecera queda para el título.
+              if (!nav.wide) MenuOpt('search', tr('Search the list', 'Buscar en la lista'), icon: Ic.search),
+              MenuOpt('completed', tr('Show completed', 'Mostrar completadas'), icon: Ic.mCheckCircleOutline, selected: s.showCompleted, divider: !nav.wide),
               MenuOpt('details', tr('Show details', 'Mostrar detalles'), icon: Ic.list, selected: s.showDetails),
               for (final (i, g) in GroupBy.values.indexed)
                 MenuOpt('group:${g.index}', tr('Group: ${groupNames[g]}', 'Agrupar: ${groupNames[g]}'), icon: i == 0 ? Ic.columns3 : null, selected: s.groupBy == g, divider: i == 0),

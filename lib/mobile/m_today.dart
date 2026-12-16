@@ -164,7 +164,8 @@ class _MTodayState extends State<MToday> {
                 );
               },
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.lg, Sp.xs, Sp.xs),
+                // La frase empieza en el mismo borde que el título de encima.
+                padding: const EdgeInsets.fromLTRB(0, Sp.lg, Sp.xs, Sp.xs),
                 child: DaySentence(
                   day: _day,
                   today: today,
@@ -245,9 +246,10 @@ class _MTodayState extends State<MToday> {
             ),
           ),
         ),
+        // La tira de la semana usa el mismo margen que la barra de abajo y el contenido.
         Positioned(
-          left: 10,
-          right: 10,
+          left: M.side,
+          right: M.side,
           top: 6,
           height: barH,
           child: DockGlass(
@@ -797,7 +799,7 @@ class _DayHead extends StatelessWidget {
       label: isToday ? '${tr('Today', 'Hoy')}, $big, $sub' : '$big, $sub',
       child: ExcludeSemantics(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [const SizedBox(height: M.titleNudge), 
-          FittedBox(
+          SizedBox(height: Fs.x3 * 1.1, child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -810,7 +812,7 @@ class _DayHead extends StatelessWidget {
                   decoration: const BoxDecoration(color: C.red, shape: BoxShape.circle),
                 ),
             ]),
-          ),
+          )),
           const SizedBox(height: 4),
           Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.faint, height: 1.3)),
         ]),
