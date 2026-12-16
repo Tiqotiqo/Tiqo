@@ -553,7 +553,7 @@ class _Bars extends StatelessWidget {
                         builder: (_, v, __) => Container(
                           height: shown[i] == 0 ? 2 : max(3.0, (plotH - 15) * v),
                           decoration: BoxDecoration(
-                            color: shown[i] == 0 ? C.s4 : color,
+                            color: shown[i] == 0 ? C.s4 : (i == hi || hi < 0 ? color : C.ghost),
                             borderRadius: const BorderRadius.vertical(top: Radius.circular(3), bottom: Radius.circular(1)),
                           ),
                         ),
