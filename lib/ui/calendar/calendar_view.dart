@@ -185,7 +185,7 @@ class _CalendarViewState extends State<CalendarView> {
               }),
             );
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (widget.onMenu != null) ...[MenuDots(onTap: widget.onMenu), const SizedBox(width: Sp.md)],
                 Expanded(
                   child: MPress(
@@ -193,6 +193,7 @@ class _CalendarViewState extends State<CalendarView> {
                     scale: .98,
                     onTap: () => setState(() => _setMode(_mode == CalMode.year ? CalMode.month : CalMode.year)),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      const SizedBox(height: M.titleNudge),
                       Row(mainAxisSize: MainAxisSize.min, children: [
                         Flexible(
                           child: FittedBox(
@@ -206,7 +207,7 @@ class _CalendarViewState extends State<CalendarView> {
                           turns: _mode == CalMode.year ? .5 : 0,
                           duration: MMo.base,
                           curve: MMo.ease,
-                          child: const Icon(Ic.mExpandMoreRounded, size: 16, color: C.faint),
+                          child: const Icon(Ic.mExpandMoreRounded, size: 22, color: C.muted),
                         ),
                       ]),
                       const SizedBox(height: 2),

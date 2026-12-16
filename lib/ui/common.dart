@@ -816,7 +816,8 @@ class SectionHeader extends StatelessWidget {
       );
     }
     final row = Padding(
-      padding: const EdgeInsets.fromLTRB(6, Sp.lg, 6, Sp.sm - 2),
+      // El rótulo empieza donde los círculos de las tareas de debajo (14 px dentro del bloque).
+      padding: const EdgeInsets.fromLTRB(12, Sp.lg, 6, Sp.sm - 2),
       child: Row(
         children: [
           if (collapsed != null)

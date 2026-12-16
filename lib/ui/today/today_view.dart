@@ -37,8 +37,9 @@ class PageHeader extends StatelessWidget {
     if (MediaQuery.sizeOf(context).width < 600) return PageHead(title: title, sub: subtitle, actions: actions, onMenu: onMenu);
     return DragArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(wide ? Sp.x2 - 2 : Sp.md, wide ? Sp.xl : Sp.md, wide ? Sp.xl - 4 : Sp.md, Sp.sm),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        // Mismo margen a los dos lados que la lista de debajo, para que los botones acaben donde acaba el contenido.
+        padding: EdgeInsets.fromLTRB(wide ? Sp.x2 - 2 : Sp.md, wide ? Sp.xl : Sp.md, wide ? Sp.x2 - 2 : Sp.md, Sp.sm),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (onMenu != null) ...[MenuDots(onTap: onMenu), const SizedBox(width: Sp.xs)],
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -59,7 +60,8 @@ class PageHeader extends StatelessWidget {
                 ),
             ]),
           ),
-          if (actions.isNotEmpty) ...[const SizedBox(width: Sp.md), Row(mainAxisSize: MainAxisSize.min, children: actions)],
+          // Los botones (32 px) se centran con la línea del título, no con título y fecha juntos.
+          if (actions.isNotEmpty) ...[const SizedBox(width: Sp.md), Padding(padding: const EdgeInsets.only(top: (Fs.x3 * 1.15 - 32) / 2), child: Row(mainAxisSize: MainAxisSize.min, children: actions))],
         ]),
       ),
     );
@@ -410,7 +412,7 @@ class _Summary extends StatelessWidget {
                 : toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(day));
     final focus = s.sessions.values.where((x) => dateOnly(x.start) == day).fold<int>(0, (a, x) => a + x.minutes);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Sp.xs),
+      padding: EdgeInsets.zero,
       child: DaySentence(
         day: day,
         today: today,

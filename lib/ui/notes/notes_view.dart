@@ -487,11 +487,11 @@ class _MNotesState extends State<_MNotes> {
       child: EdgeFade(child: ListView(
         padding: EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, pad.bottom + Sp.xl),
         children: [
-          Row(children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             MenuDots(onTap: widget.onMenu),
             const SizedBox(width: Sp.md),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [const SizedBox(height: M.titleNudge), 
                 Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
                 const SizedBox(height: 2),
                 MCount(list.length == 1 ? tr('1 note', '1 nota') : tr('${list.length} notes', '${list.length} notas'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
@@ -722,6 +722,9 @@ class _NoteCard extends StatelessWidget {
                 ),
                 Row(
                   children: [
+                    // Carpeta y fecha ocupan lo que sobra; los enlaces van pegados al borde derecho.
+                    Expanded(
+                      child: Row(children: [
                     if (note.folder.isNotEmpty) ...[
                       const Icon(Ic.folder, size: 12, color: kFaint),
                       const SizedBox(width: 4),
@@ -739,7 +742,8 @@ class _NoteCard extends StatelessWidget {
                       DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(note.updated),
                       style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]),
                     ),
-                    const Spacer(),
+                      ]),
+                    ),
                     if (links > 0) ...[
                       const Icon(Ic.link, size: 12, color: kFaint),
                       const SizedBox(width: 3),

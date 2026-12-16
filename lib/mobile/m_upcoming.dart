@@ -63,7 +63,7 @@ class MUpcoming extends StatelessWidget {
       child: EdgeFade(child: ListView(
         padding: EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, pad.bottom + Sp.xl),
         children: [
-          Row(
+          Row(crossAxisAlignment: CrossAxisAlignment.start, 
             children: [
               MenuDots(onTap: onMenu),
               const SizedBox(width: Sp.md),
@@ -71,7 +71,7 @@ class MUpcoming extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
-                  children: [
+                  children: [const SizedBox(height: M.titleNudge), 
                     Text(
                       tr('Upcoming', 'Próximos'),
                       maxLines: 1,

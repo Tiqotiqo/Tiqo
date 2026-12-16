@@ -1252,11 +1252,11 @@ class _FocusSettingsPage extends StatelessWidget {
           child: ListView(
             padding: EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, pad.bottom + Sp.x2),
             children: [
-              Row(children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 MRound(Ic.chevronLeft, tip: tr('Back', 'Atrás'), onTap: () => Navigator.of(context).maybePop()),
                 const SizedBox(width: Sp.md),
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [const SizedBox(height: M.titleNudge), 
                     Text('Pomodoro', maxLines: 1, style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
                     SizedBox(height: 2),
                     Text(tr('Durations and log', 'Tiempos y registro'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),

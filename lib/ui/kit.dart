@@ -371,11 +371,11 @@ class PageHead extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
-              child: Row(children: [
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (onMenu != null) ...[MenuDots(onTap: onMenu), const SizedBox(width: Sp.md)],
                 if (leading != null) ...[leading!, const SizedBox(width: Sp.md)],
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [const SizedBox(height: M.titleNudge), 
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
@@ -413,7 +413,7 @@ class PageHead extends StatelessWidget {
   Widget _row() {
     Widget row = Padding(
       padding: const EdgeInsets.fromLTRB(Sp.xl + 2, Sp.xl, Sp.xl + 2, Sp.lg),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (onMenu != null) ...[MenuDots(onTap: onMenu), const SizedBox(width: 6)],
         if (leading != null) ...[leading!, const SizedBox(width: Sp.md + 2)],
         Expanded(
@@ -429,7 +429,12 @@ class PageHead extends StatelessWidget {
               ),
           ]),
         ),
-        ...actions,
+        // Los botones se centran con la línea del título (no con título y subtítulo juntos), midan lo que midan.
+        if (actions.isNotEmpty)
+          SizedBox(
+            height: Fs.x3 * 1.15,
+            child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+          ),
       ]),
     );
     if (maxWidth != null) {
