@@ -147,7 +147,23 @@ class _Moment extends StatelessWidget {
         height: h,
         child: Stack(fit: StackFit.expand, children: [
           const ColoredBox(color: C.s1),
-          const _Sky(),
+          // Con foto propia, la foto ocupa la derecha y se funde hacia el texto; sin ella, el cielo de puntos.
+          if (_photo() case final img?) ...[
+            Positioned(
+              top: 0,
+              bottom: 0,
+              right: 0,
+              width: wide ? 640 : 300,
+              child: ShaderMask(
+                shaderCallback: (r) => const LinearGradient(colors: [Colors.transparent, Colors.black], stops: [0, .55]).createShader(r),
+                blendMode: BlendMode.dstIn,
+                child: Image.memory(img, fit: BoxFit.cover, gaplessPlayback: true),
+              ),
+            ),
+          ] else
+            const _Sky(),
+          // Clic derecho sobre la cabecera: poner o cambiar la foto.
+          Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.translucent, onSecondaryTap: pickMomentPhoto)),
           Padding(
             padding: EdgeInsets.fromLTRB(wide ? 32 : Sp.xl, Sp.xl, Sp.xl, wide ? 28 : Sp.xl),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
@@ -165,6 +181,22 @@ class _Moment extends StatelessWidget {
       ),
     );
   }
+}
+
+(String, Uint8List?)? _photoMemo;
+
+/// La foto de la cabecera, decodificada una sola vez (si no, la imagen se recargaría en cada repintado).
+Uint8List? _photo() {
+  final b = Vault.instance.blob(momentPhotoKey);
+  if (b == null) return null;
+  if (_photoMemo?.$1 != b) {
+    Uint8List? bytes;
+    try {
+      bytes = base64Decode(b);
+    } catch (_) {}
+    _photoMemo = (b, bytes);
+  }
+  return _photoMemo!.$2;
 }
 
 /// El cielo del momento en puntos (la firma de Tiqotiqo, L5). Un sol (o una luna) cuya altura sigue la hora,
@@ -347,82 +379,153 @@ class _Next extends StatelessWidget {
     }
     final t = list.first;
     final today = dateOnly(DateTime.now());
-    final late = dateOnly(t.due!).isBefore(today);
-    final list0 = s.listOf(t);
-    final when = late
-        ? tr('overdue since ${DateFormat('d MMM', Lang.code).format(t.due!)}', 'vencida desde el ${DateFormat('d MMM', Lang.code).format(t.due!)}')
-        : (t.hasTime ? tr('today at ${fmtTime(t.due!)}', 'hoy a las ${fmtTime(t.due!)}') : tr('today', 'hoy'));
+    // El panel deja 8 px menos de margen y cada fila los recupera con su relleno: así el texto queda en su sitio
+    // y el gris al pasar el ratón tiene aire alrededor en vez de pegarse a la primera letra.
+    const pad = Sp.xl - Sp.sm;
     return Panel(
       r: R.xl,
       color: C.s2,
-      padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xl, Sp.xl, Sp.lg),
+      padding: const EdgeInsets.fromLTRB(pad, pad, pad, Sp.md),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         LayoutBuilder(builder: (context, c) {
-          // En estrecho, los botones bajan bajo el título en vez de apretarlo.
           final title = Hover(
-              onTap: () => openTask(context, t),
-              r: R.md,
-              padding: const EdgeInsets.symmetric(vertical: Sp.xs),
-              builder: (_) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.2, color: C.text)),
-                const SizedBox(height: Sp.xs),
-                Row(children: [
-                  if (list0 != null) ...[
-                    Container(width: 8, height: 8, decoration: BoxDecoration(color: list0.colorValue, shape: BoxShape.circle)),
-                    const SizedBox(width: 6),
-                    Flexible(child: Text(list0.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))),
-                    const Text('  ·  ', style: TextStyle(fontSize: Fs.sm, color: C.dim)),
-                  ],
-                  Flexible(child: Text(when, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: late ? C.amber : C.muted))),
-                ]),
-              ]),
-            );
+            onTap: () => openTask(context, t),
+            r: R.md,
+            padding: const EdgeInsets.all(Sp.sm),
+            builder: (_) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.2, color: C.text)),
+              const SizedBox(height: Sp.sm),
+              _TaskMeta(task: t, today: today, big: true),
+            ]),
+          );
           final actions = Row(mainAxisSize: MainAxisSize.min, children: [
-          IconBtn(Ic.check, size: 40, iconSize: 18, tip: tr('Done', 'Hecha'), onTap: () => s.complete(t)),
-          const SizedBox(width: Sp.sm),
-          Btn(tr('Focus on it', 'Concentrarme'), icon: Ic.play, primary: true, pill: true, onTap: () {
-            final f = context.read<FocusController>();
-            f.setTask(t.id);
-            Nav.instance.go(Dest.focus);
-          }),
+            Btn(tr('Done', 'Hecha'), icon: Ic.check, pill: true, onTap: () => s.complete(t)),
+            const SizedBox(width: Sp.sm),
+            Btn(tr('Focus on it', 'Concentrarme'), icon: Ic.play, primary: true, pill: true, onTap: () {
+              context.read<FocusController>().setTask(t.id);
+              Nav.instance.go(Dest.focus);
+            }),
           ]);
           if (c.maxWidth < 560) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, const SizedBox(height: Sp.md), actions]);
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, const SizedBox(height: Sp.sm), Padding(padding: const EdgeInsets.only(left: Sp.sm), child: actions)]);
           }
-          return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: title), const SizedBox(width: Sp.lg), actions]);
+          return Row(children: [Expanded(child: title), const SizedBox(width: Sp.lg), Padding(padding: const EdgeInsets.only(right: Sp.sm), child: actions)]);
         }),
         if (list.length > 1) ...[
-          const SizedBox(height: Sp.lg),
-          Container(height: 1, color: C.line),
+          const SizedBox(height: Sp.md),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: Sp.sm), child: Container(height: 1, color: C.line)),
           const SizedBox(height: Sp.sm),
-          for (final n in list.skip(1).take(3))
+          for (final n in list.skip(1).take(4)) _NowRow(task: n, today: today),
+          if (list.length > 5)
             Hover(
-              onTap: () => openTask(context, n),
+              onTap: () => Nav.instance.go(Dest.today),
               r: R.sm,
-              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: Sp.xs),
-              builder: (_) => Row(children: [
-                Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: C.muted, width: 1.5)),
-                ),
-                const SizedBox(width: Sp.md),
-                Expanded(child: Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2))),
-                const SizedBox(width: Sp.md),
-                Text(
-                  dateOnly(n.due!).isBefore(today) ? DateFormat('d MMM', Lang.code).format(n.due!) : (n.hasTime ? fmtTime(n.due!) : tr('today', 'hoy')),
-                  style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: [ui.FontFeature.tabularFigures()]),
-                ),
-              ]),
-            ),
-          if (list.length > 4)
-            Padding(
-              padding: const EdgeInsets.only(top: Sp.xs, left: Sp.xs),
-              child: Text(tr('and ${list.length - 4} more', 'y ${list.length - 4} más'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: Sp.sm),
+              builder: (_) => Text(tr('and ${list.length - 5} more in Today', 'y ${list.length - 5} más en Hoy'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
             ),
         ],
       ]),
     );
+  }
+}
+
+/// Una tarea de la lista de Ahora: círculo que se marca (y enseña el ✓ al pasar), título y, a la derecha, lo
+/// que tiene dentro (subtareas, checklist, notas, repetición) y la hora o la fecha.
+class _NowRow extends StatefulWidget {
+  const _NowRow({required this.task, required this.today});
+  final Task task;
+  final DateTime today;
+
+  @override
+  State<_NowRow> createState() => _NowRowState();
+}
+
+class _NowRowState extends State<_NowRow> {
+  bool _hc = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.task;
+    return Hover(
+      onTap: () => openTask(context, t),
+      r: R.sm,
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: Sp.sm),
+      builder: (_) => Row(children: [
+        Semantics(
+          button: true,
+          label: tr('Complete', 'Completar'),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            onEnter: (_) => setState(() => _hc = true),
+            onExit: (_) => setState(() => _hc = false),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => AppState.instance.complete(t),
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: AnimatedContainer(
+                  duration: Mo.fast,
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: _hc ? C.s6 : null, border: Border.all(color: _hc ? C.text2 : C.muted, width: 1.5)),
+                  child: _hc ? const Icon(Ic.check, size: 11, color: C.text) : null,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: Sp.md),
+        Expanded(flex: 3, child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2))),
+        const SizedBox(width: Sp.md),
+        Expanded(flex: 2, child: Align(alignment: Alignment.centerRight, child: _TaskMeta(task: t, today: widget.today))),
+      ]),
+    );
+  }
+}
+
+/// Lo que dice una tarea sin abrirla, siempre en el mismo orden: lista, subtareas o checklist, notas, si se
+/// repite, y cuándo. Iconos en gris; el color solo en el punto de la lista y en lo vencido.
+class _TaskMeta extends StatelessWidget {
+  const _TaskMeta({required this.task, required this.today, this.big = false});
+  final Task task;
+  final DateTime today;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppState.instance;
+    final t = task;
+    final subs = s.subtasksOf(t.id).where((x) => !x.inTrash).toList();
+    final checks = t.checklist;
+    final total = subs.length + checks.length;
+    final done = subs.where((x) => x.isDone).length + checks.where((x) => x.done).length;
+    final late = t.due != null && dateOnly(t.due!).isBefore(today);
+    final list = s.listOf(t);
+    final when = t.due == null
+        ? null
+        : late
+            ? (big ? tr('overdue since ${DateFormat('d MMM', Lang.code).format(t.due!)}', 'vencida desde el ${DateFormat('d MMM', Lang.code).format(t.due!)}') : DateFormat('d MMM', Lang.code).format(t.due!))
+            : (t.hasTime ? (big ? tr('today at ${fmtTime(t.due!)}', 'hoy a las ${fmtTime(t.due!)}') : fmtTime(t.due!)) : tr('today', 'hoy'));
+    final st = TextStyle(fontSize: big ? Fs.sm : Fs.xs, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: const [ui.FontFeature.tabularFigures()]);
+    final size = big ? 15.0 : 13.0;
+    final bits = <Widget>[
+      if (big && list != null)
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: list.colorValue, shape: BoxShape.circle)),
+          const SizedBox(width: 6),
+          ConstrainedBox(constraints: const BoxConstraints(maxWidth: 180), child: Text(list.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: st.copyWith(color: C.muted))),
+        ]),
+      if (total > 0)
+        Tooltip(
+          message: subs.isNotEmpty ? tr('Subtasks', 'Subtareas') : tr('Checklist', 'Checklist'),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(subs.isNotEmpty ? Ic.gitBranch : Ic.listChecks, size: size, color: C.faint), const SizedBox(width: 4), Text('$done/$total', style: st)]),
+        ),
+      if (t.notes.trim().isNotEmpty) Tooltip(message: tr('Has notes', 'Tiene notas'), child: Icon(Ic.alignLeft, size: size, color: C.faint)),
+      if (t.recurrence != null) Tooltip(message: tr('Repeats', 'Se repite'), child: Icon(Ic.repeat, size: size, color: C.faint)),
+      if (when != null) Text(when, style: st.copyWith(color: late ? C.amber : (big ? C.muted : C.faint))),
+    ];
+    // En estrecho baja de línea en vez de salirse.
+    return Wrap(spacing: big ? Sp.md : Sp.sm + 2, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, alignment: big ? WrapAlignment.start : WrapAlignment.end, children: bits);
   }
 }
 
