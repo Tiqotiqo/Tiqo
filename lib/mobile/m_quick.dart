@@ -63,6 +63,8 @@ class _SheetState extends State<_Sheet> {
     super.dispose();
   }
 
+  static const _tappable = {TokenKind.date, TokenKind.time, TokenKind.priority, TokenKind.list};
+
   List<String> get _names => [for (final l in AppState.instance.activeLists) l.name];
 
   void _changed() {
@@ -93,30 +95,79 @@ class _SheetState extends State<_Sheet> {
     _focus.requestFocus();
   }
 
+  /// Cambia en el propio texto las fichas de esos tipos por [words] (vacío las quita).
+  /// Devuelve false si el texto no tenía ninguna y el valor debe guardarse aparte.
+  bool _rewrite(Set<TokenKind> kinds, String words) {
+    final hits = [for (final t in _c.tokens) if (kinds.contains(t.kind)) t]..sort((a, b) => b.start.compareTo(a.start));
+    if (hits.isEmpty) return false;
+    var text = _c.text;
+    for (final (i, t) in hits.indexed) {
+      if (t.end > text.length) continue;
+      text = text.replaceRange(t.start, t.end, i == hits.length - 1 ? words : '');
+    }
+    text = text.replaceAll(RegExp(r' {2,}'), ' ');
+    final at = text.trimRight().length;
+    _c.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: at < text.length ? at + 1 : text.length));
+    HapticFeedback.selectionClick();
+    return true;
+  }
+
   Future<void> _pickDate() async {
     final r = await pickDue(context, due: _p?.due ?? _due, hasTime: _p?.hasTime ?? _hasTime);
     if (r == null || !mounted) return;
+    final words = r.due == null ? '' : dueWords(r.due!, r.hasTime, DateTime.now(), es: Lang.es);
+    if (_rewrite({TokenKind.date, TokenKind.time}, words)) return;
     setState(() {
       _due = r.due;
       _hasTime = r.hasTime;
     });
   }
 
-  Future<void> _pickPrio(BuildContext bc) async {
+  Future<void> _pickPrio(BuildContext bc, {Offset at = const Offset(0, -8)}) async {
     final box = bc.findRenderObject() as RenderBox;
-    final v = await menuAt<Priority>(bc, box.localToGlobal(Offset(0, -8)), [
+    final v = await menuAt<Priority>(bc, box.localToGlobal(at), [
       for (final p in [Priority.high, Priority.medium, Priority.low, Priority.none]) MenuOpt(p, priorityNames[p]!, icon: Ic.flag),
     ]);
-    if (v != null && mounted) setState(() => _prio = v == Priority.none ? null : v);
+    if (v == null || !mounted) return;
+    if (_rewrite({TokenKind.priority}, priorityWord(v, es: Lang.es))) return;
+    setState(() => _prio = v == Priority.none ? null : v);
   }
 
-  Future<void> _pickList(BuildContext bc) async {
+  Future<void> _pickList(BuildContext bc, {Offset at = const Offset(0, -8)}) async {
     final box = bc.findRenderObject() as RenderBox;
-    final v = await menuAt<String>(bc, box.localToGlobal(Offset(0, -8)), [
+    final v = await menuAt<String>(bc, box.localToGlobal(at), [
       MenuOpt('', tr('Inbox', 'Bandeja de entrada'), icon: Ic.inbox),
       for (final n in _names) MenuOpt(n, n, icon: Ic.list),
     ]);
-    if (v != null && mounted) setState(() => _list = v.isEmpty ? null : v);
+    if (v == null || !mounted) return;
+    final w = v.isEmpty ? '' : listWord(v);
+    if (_rewrite({TokenKind.list}, w ?? '')) {
+      if (w == null) setState(() => _list = v);
+      return;
+    }
+    setState(() => _list = v.isEmpty ? null : v);
+  }
+
+  /// Tocar una ficha del texto abre su selector justo ahí (diseño.md 1.38).
+  void _tapToken(BuildContext fc) {
+    final off = _c.selection.baseOffset;
+    Token? hit;
+    for (final t in _c.tokens) {
+      if (t.start < off && off < t.end) hit = t;
+    }
+    if (hit == null) return;
+    final box = fc.findRenderObject() as RenderBox;
+    final below = Offset(0, box.size.height + 8);
+    switch (hit.kind) {
+      case TokenKind.date || TokenKind.time:
+        _pickDate();
+      case TokenKind.priority:
+        _pickPrio(fc, at: below);
+      case TokenKind.list:
+        _pickList(fc, at: below);
+      default:
+        return;
+    }
   }
 
   @override
@@ -158,8 +209,9 @@ class _SheetState extends State<_Sheet> {
           Center(child: Container(width: 36, height: 4, margin: const EdgeInsets.only(bottom: 10), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(2)))),
           Padding(
             padding: const EdgeInsets.only(right: 6),
-            child: TextField(
+            child: Builder(builder: (fc) => TextField(
               controller: _c,
+              onTap: () => _tapToken(fc),
               focusNode: _focus,
               autofocus: true,
               minLines: 1,
@@ -178,7 +230,7 @@ class _SheetState extends State<_Sheet> {
                 hintText: _added > 0 ? tr('One more…', 'Otra más…') : tr('New task', 'Nueva tarea'),
                 hintStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: C.dim),
               ),
-            ),
+            )),
           ),
           AnimatedSize(
             duration: const Duration(milliseconds: 220),
@@ -191,7 +243,12 @@ class _SheetState extends State<_Sheet> {
                         style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
                   )
                 : extra.isEmpty
-                    ? const SizedBox(width: double.infinity)
+                    ? (_added == 0 && _c.tokens.any((t) => _tappable.contains(t.kind))
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(tr('Tap a highlighted word to change it', 'Toca lo resaltado para cambiarlo'), style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+                          )
+                        : const SizedBox(width: double.infinity))
                     : Padding(padding: const EdgeInsets.only(top: 10), child: Wrap(spacing: 6, runSpacing: 6, children: extra)),
           ),
           const SizedBox(height: 14),
