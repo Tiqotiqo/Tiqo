@@ -39,6 +39,7 @@ class _MTodayState extends State<MToday> {
   DateTime _today = dateOnly(DateTime.now());
   Timer? _midnight;
   bool _doneOpen = false;
+  final _scroll = ScrollController();
 
   @override
   void initState() {
@@ -49,6 +50,7 @@ class _MTodayState extends State<MToday> {
   @override
   void dispose() {
     _midnight?.cancel();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -97,8 +99,6 @@ class _MTodayState extends State<MToday> {
             : _day == addDays(today, -1)
                 ? tr('Yesterday', 'Ayer')
                 : toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(_day));
-    final weekday = title != 'Hoy' && title != 'Mañana' && title != 'Ayer';
-    final sub = weekday ? DateFormat(Lang.es ? "d 'de' MMMM" : "MMMM d", Lang.code).format(_day) : toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE, d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(_day));
     final pad = MediaQuery.paddingOf(context);
 
     final timed = open.where((t) => t.hasTime).toList()..sort((a, b) => a.due!.compareTo(b.due!));
@@ -114,11 +114,12 @@ class _MTodayState extends State<MToday> {
         if (!isToday) BackLayer(hideDock: false, onBack: () => _setDay(today), child: const SizedBox.shrink()),
         ListView(
           key: const ValueKey('today-list'),
+          controller: _scroll,
           padding: EdgeInsets.fromLTRB(M.side, barH + 6 + Sp.xl, M.side, pad.bottom + Sp.xl),
           children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Expanded(child: MTitle(title, sub: isToday ? sub : (title == sub ? null : sub))),
-              if (!isToday) ...[const SizedBox(width: Sp.sm), Padding(padding: const EdgeInsets.only(bottom: 2), child: MLink(tr('Today', 'Hoy'), onTap: () => _setDay(today)))],
+            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              Expanded(child: _DayHead(day: _day, isToday: isToday, title: title)),
+              if (!isToday) ...[const SizedBox(width: Sp.sm), MLink(tr('Today', 'Hoy'), onTap: () => _setDay(today))],
               const SizedBox(width: Sp.sm),
               Semantics(
                 button: true,
@@ -138,8 +139,31 @@ class _MTodayState extends State<MToday> {
               const SizedBox(width: 6),
               Builder(builder: (bc) => MRound(Ic.ellipsis, tip: tr('Today options', 'Opciones de Hoy'), size: 38, onTap: () => _options(bc, overdue, today))),
             ]),
+            ListenableBuilder(
+              listenable: _scroll,
+              builder: (_, child) {
+                final k = _scroll.hasClients ? (1 - _scroll.offset / 160).clamp(0.0, 1.0) : 1.0;
+                return Opacity(opacity: k, child: Transform.translate(offset: Offset(0, (1 - k) * -12), child: child));
+              },
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.lg, Sp.xs, Sp.xs),
+                child: _DaySentence(
+                  day: _day,
+                  today: today,
+                  now: now,
+                  label: title,
+                  open: open,
+                  done: done.length,
+                  overdue: overdue,
+                  habits: habits,
+                  habitsDone: hDone,
+                  onOverdue: () => Nav.instance.select(const Sel.smart(SmartList.all)),
+                  onHabits: () => Nav.instance.go(Dest.habits),
+                ),
+              ),
+            ),
             if (overdue.isNotEmpty) ...[
-              MLabel(tr('Overdue', 'Vencidas'), color: M.red, count: overdue.length, trailing: MLink(tr('Move to today', 'Pasar a hoy'), onTap: () => _moveOverdue(overdue, today))),
+              MLabel(tr('Overdue', 'Vencidas'), count: overdue.length, trailing: MLink(tr('Move to today', 'Pasar a hoy'), onTap: () => _moveOverdue(overdue, today))),
               _TaskCard(tasks: overdue, showDate: true, limit: 3, onMore: () => Nav.instance.select(const Sel.smart(SmartList.all))),
             ],
             if (timed.isNotEmpty) ...[
@@ -150,10 +174,6 @@ class _MTodayState extends State<MToday> {
             if (loose.isNotEmpty) ...[
               MLabel(timed.isEmpty ? (isToday ? tr('For today', 'Para hoy') : tr('This day', 'Este día')) : tr('Whenever you want', 'Cuando quieras'), count: loose.length),
               _TaskCard(tasks: loose, onMore: () => Nav.instance.select(const Sel.smart(SmartList.all))),
-            ],
-            if (open.isEmpty && overdue.isEmpty) ...[
-              const SizedBox(height: Sp.xl),
-              _Clear(isToday: isToday, anyDone: done.isNotEmpty),
             ],
             if (habits.isNotEmpty) ...[
               MLabel(tr('Habits', 'Hábitos'), count: habits.length, trailing: MLink(tr('See all', 'Ver todos'), onTap: () => Nav.instance.go(Dest.habits))),
@@ -453,25 +473,6 @@ class _MoreRow extends StatelessWidget {
       );
 }
 
-class _Clear extends StatelessWidget {
-  const _Clear({required this.isToday, required this.anyDone});
-  final bool isToday;
-  final bool anyDone;
-
-  @override
-  Widget build(BuildContext context) => MCard(
-        padding: const EdgeInsets.fromLTRB(Sp.xl, 28, Sp.xl, 28),
-        child: Column(children: [
-          Icon(anyDone ? Ic.mCheckRounded : Ic.sun, size: 40, color: anyDone ? M.green : C.muted),
-          const SizedBox(height: 14),
-          Text(anyDone ? tr('Nothing else today', 'Nada más por hoy') : (isToday ? tr('Clear day', 'Día despejado') : tr('Nothing for this day', 'Nada para este día')),
-              textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: C.text)),
-          const SizedBox(height: 4),
-          Text(tr('Tap + to add something.', 'Toca + para apuntar algo.'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.md, color: C.faint)),
-        ]),
-      );
-}
-
 class _HabitRing extends StatelessWidget {
   const _HabitRing({required this.habits, required this.day});
   final List<Habit> habits;
@@ -705,4 +706,172 @@ class _MoreDot extends StatelessWidget {
           ]),
         ),
       );
+}
+
+/// Cabecera del día: el nombre grande y, si es hoy, un punto que lo marca (diseño.md 1.37).
+class _DayHead extends StatelessWidget {
+  const _DayHead({required this.day, required this.isToday, required this.title});
+  final DateTime day;
+  final bool isToday;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final big = isToday ? toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(day)) : title;
+    final named = isToday || big == toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(day));
+    final sub = DateFormat(named ? (Lang.es ? "d 'de' MMMM" : 'MMMM d') : (Lang.es ? "EEEE, d 'de' MMMM" : 'EEEE, MMMM d'), Lang.code).format(day);
+    return Semantics(
+      header: true,
+      label: isToday ? '${tr('Today', 'Hoy')}, $big, $sub' : '$big, $sub',
+      child: ExcludeSemantics(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(big, maxLines: 1, softWrap: false, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
+              if (isToday)
+                Container(
+                  width: 7,
+                  height: 7,
+                  margin: const EdgeInsets.only(left: 5, bottom: 8),
+                  decoration: const BoxDecoration(color: C.red, shape: BoxShape.circle),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 4),
+          Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.faint, height: 1.3)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// El día contado en una frase (diseño.md 1.37): relleno en gris, datos en blanco con su icono.
+class _DaySentence extends StatelessWidget {
+  const _DaySentence({
+    required this.day,
+    required this.today,
+    required this.now,
+    required this.label,
+    required this.open,
+    required this.done,
+    required this.overdue,
+    required this.habits,
+    required this.habitsDone,
+    required this.onOverdue,
+    required this.onHabits,
+  });
+  final DateTime day;
+  final DateTime today;
+  final DateTime now;
+  final String label;
+  final List<Task> open;
+  final int done;
+  final List<Task> overdue;
+  final List<Habit> habits;
+  final int habitsDone;
+  final VoidCallback onOverdue;
+  final VoidCallback onHabits;
+
+  static const _grey = TextStyle(color: C.faint, fontWeight: FontWeight.w500);
+  static const _white = TextStyle(color: C.text, fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.3, height: 1.2);
+
+  String _hm(DateTime d) => DateFormat.Hm(Lang.code).format(d);
+
+  String get _hello {
+    final h = now.hour;
+    if (h >= 6 && h < 13) return tr('Good morning.', 'Buenos días.');
+    if (h >= 13 && h < 21) return tr('Good afternoon.', 'Buenas tardes.');
+    return tr('Good evening.', 'Buenas noches.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isToday = day == today;
+    final past = day.isBefore(today);
+    final n = open.length;
+    final hLeft = habits.length - habitsDone;
+    final spans = <InlineSpan>[];
+    void grey(String t) => spans.add(TextSpan(text: t, style: _grey));
+    void chip(IconData icon, String t, {Color tint = C.text2, VoidCallback? onTap}) => spans.add(WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: _Fact(icon: icon, text: t, tint: tint, onTap: onTap),
+        ));
+    String and(int i, int len) => i == 0 ? '' : (i == len - 1 ? tr(' and ', ' y ') : ', ');
+
+    if (isToday) grey('$_hello ');
+    final facts = <void Function()>[
+      if (n > 0) () => chip(Ic.circleCheck, Lang.es ? '$n ${n == 1 ? 'tarea' : 'tareas'}' : '$n ${n == 1 ? 'task' : 'tasks'}'),
+      if (hLeft > 0) () => chip(Ic.flame, Lang.es ? '$hLeft ${hLeft == 1 ? 'hábito' : 'hábitos'}' : '$hLeft ${hLeft == 1 ? 'habit' : 'habits'}', onTap: onHabits),
+    ];
+    if (facts.isEmpty) {
+      if (past) {
+        grey(done > 0 ? tr('You got through ', 'Ese día cerraste ') : tr('Nothing was planned that day.', 'Ese día no había nada apuntado.'));
+        if (done > 0) {
+          chip(Ic.circleCheck, Lang.es ? '$done ${done == 1 ? 'tarea' : 'tareas'}' : '$done ${done == 1 ? 'task' : 'tasks'}');
+          grey('.');
+        }
+      } else if (done > 0 || habitsDone > 0) {
+        grey(isToday ? tr('Everything is done. Enjoy the rest of the day.', 'Lo tienes todo hecho. Disfruta del resto del día.') : tr('Everything is done for that day.', 'Ese día ya está hecho.'));
+      } else {
+        grey(isToday ? tr('Your day is clear. Jot something down with + or take a break.', 'Tienes el día libre. Apunta algo con + o descansa.') : tr('Nothing planned yet. Tap + to add something.', 'Aún no hay nada. Toca + para apuntar algo.'));
+      }
+    } else {
+      final weekday = DateFormat('EEEE', Lang.code).format(day);
+      final when = label.toLowerCase() == weekday.toLowerCase() ? tr('On $weekday', 'El $weekday') : label;
+      grey(isToday ? tr('You have ', 'Tienes ') : (past ? tr('$when you had ', '$when tenías ') : tr('$when you have ', '$when tienes ')));
+      for (final (i, f) in facts.indexed) {
+        grey(and(i, facts.length));
+        f();
+      }
+      grey('. ');
+      final timed = open.where((t) => t.hasTime && t.due != null).toList()..sort((a, b) => a.due!.compareTo(b.due!));
+      final next = isToday ? timed.where((t) => t.due!.isAfter(now)).firstOrNull : timed.firstOrNull;
+      if (next != null) {
+        grey(tr('Next up at ', 'Lo siguiente, a las '));
+        chip(Ic.clock, _hm(next.due!));
+        grey('. ');
+        final end = timed.map((t) => t.due!.add(Duration(minutes: t.duration ?? 60))).reduce((a, b) => a.isAfter(b) ? a : b);
+        if (dateOnly(end) == day && end.hour < 22) grey(tr('Free from ${_hm(end)}.', 'Libre a partir de las ${_hm(end)}.'));
+      } else if (done > 0 && !past) {
+        grey(tr('$done already done.', 'Ya llevas $done.'));
+      }
+    }
+    if (overdue.isNotEmpty) {
+      final o = overdue.length;
+      grey(tr(' Plus ', ' Arrastras '));
+      chip(Ic.clockAlert, Lang.es ? '$o ${o == 1 ? 'vencida' : 'vencidas'}' : '$o overdue', tint: C.amber, onTap: onOverdue);
+      grey(tr(' from before.', '.'));
+    }
+
+    return Text.rich(
+      TextSpan(children: spans),
+      style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, height: 1.45, letterSpacing: -.3),
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact({required this.icon, required this.text, required this.tint, this.onTap});
+  final IconData icon;
+  final String text;
+  final Color tint;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final body = Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(
+        width: 22,
+        height: 22,
+        margin: const EdgeInsets.only(right: 5),
+        decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(R.xs)),
+        child: Icon(icon, size: 14, color: tint),
+      ),
+      Text(text, style: _DaySentence._white),
+    ]);
+    if (onTap == null) return body;
+    return MPress(onTap: onTap!, radius: R.sm, child: body);
+  }
 }
