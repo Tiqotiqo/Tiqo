@@ -68,6 +68,11 @@ class NoteNav extends ChangeNotifier {
     open = id;
     if (id != null) lastNote = id;
     if (id != null && mode == 'graph') mode = 'split';
+    if (id != null && !Nav.instance.wide) {
+      // En el móvil una nota con texto se abre para leer; una vacía o recién creada, para escribir.
+      final body = Vault.instance.notes[id]?.body.trim() ?? '';
+      mode = id != fresh && body.isNotEmpty ? 'read' : 'edit';
+    }
     notifyListeners();
   }
 
