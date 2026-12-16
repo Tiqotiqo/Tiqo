@@ -1064,3 +1064,11 @@ class _EdgeFadeState extends State<EdgeFade> {
     );
   }
 }
+
+/// Minutos en texto corto: «45 min», «2 h», «1 h 30 min».
+String studyTime(int min) {
+  if (min <= 0) return '0 min';
+  if (min < 60) return '$min min';
+  final h = min ~/ 60, m = min % 60;
+  return m == 0 ? '$h h' : '$h h $m min';
+}

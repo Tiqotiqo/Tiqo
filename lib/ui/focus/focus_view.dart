@@ -536,13 +536,20 @@ class FocusView extends StatelessWidget {
               Hover(
                 onTap: () => _settingsSheet(context),
                 r: R.md,
-                padding: const EdgeInsets.symmetric(vertical: Sp.sm),
-                builder: (_) => 
-FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  _Stat(value: '${todayMin ~/ 60}h ${(todayMin % 60).toString().padLeft(2, '0')}m', label: tr('today', 'hoy')),
-                  _Stat(value: '${todaySessions.length}', label: tr('sessions', 'sesiones')),
-                  _Stat(value: '${(todayMin / max(1, goal) * 100).round()} %', label: tr('goal', 'objetivo')),
-                ])),
+                padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
+                builder: (_) => Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: tr('Today ', 'Hoy llevas '), style: const TextStyle(color: C.faint)),
+                    TextSpan(text: studyTime(todayMin)),
+                    TextSpan(text: tr(' of ${studyTime(goal)}', ' de ${studyTime(goal)}'), style: const TextStyle(color: C.faint)),
+                    if (todaySessions.isNotEmpty) ...[
+                      const TextSpan(text: '  ·  ', style: TextStyle(color: C.dim)),
+                      TextSpan(text: tr('${todaySessions.length} ${todaySessions.length == 1 ? 'session' : 'sessions'}', '${todaySessions.length} ${todaySessions.length == 1 ? 'sesión' : 'sesiones'}')),
+                    ],
+                  ]),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text, fontFeatures: [FontFeature.tabularFigures()]),
+                ),
               ),
             ]),
           ),
@@ -874,24 +881,6 @@ bool _touch(BuildContext context) => switch (Theme.of(context).platform) {
       TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia => true,
       _ => false,
     };
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label});
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(children: [
-        Text(value, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
-        const SizedBox(height: 2),
-        Text(label, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.faint)),
-      ]),
-    );
-  }
-}
 
 class _RoundGlass extends StatelessWidget {
   const _RoundGlass({required this.icon, required this.tip, required this.visible, required this.onTap});

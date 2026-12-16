@@ -3932,9 +3932,3 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter o) => o.v != v || o.color != color;
 }
 
-String studyTime(int min) {
-  if (min <= 0) return '0 min';
-  if (min < 60) return '$min min';
-  final h = min ~/ 60, m = min % 60;
-  return m == 0 ? '$h h' : '$h h $m min';
-}
