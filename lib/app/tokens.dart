@@ -1,5 +1,6 @@
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter/physics.dart';
 
 abstract final class C {
   static const bg = Color(0xFF0B0B0C);
@@ -92,7 +93,64 @@ abstract final class R {
   static const md = 12.0;
   static const lg = 16.0;
   static const xl = 20.0;
+  static const x2 = 24.0;
+  static const pill = 999.0;
 }
+
+/// Muelles con nombre (los mismos números que Reanimated: masa, rigidez, amortiguación).
+/// Lo que sigue al dedo o se presenta va con muelle; lo que solo aparece, con curva Mo.
+abstract final class Spr {
+  /// Respuesta seca, sin rebote: interruptores, selección, cambios pequeños.
+  static const snap = SpringDescription(mass: 1, stiffness: 420, damping: 40);
+
+  /// Algo que se presenta (hoja, menú, tarjeta que crece). Un pelín de vida.
+  static const present = SpringDescription(mass: 1, stiffness: 240, damping: 26);
+
+  /// Con rebote visible: celebrar, contadores, iconos que saltan.
+  static const lively = SpringDescription(mass: 1, stiffness: 220, damping: 18);
+
+  /// Deslizamiento suave sin pasarse: indicadores que viajan, paneles.
+  static const glide = SpringDescription(mass: 1, stiffness: 220, damping: 30);
+
+  /// Volver a su sitio tras soltar (arrastre cancelado, tarjeta que se recoloca).
+  static const back = SpringDescription(mass: 1, stiffness: 260, damping: 24);
+
+  /// Transformar una caja en otra (toast, píldora que crece).
+  static const morph = SpringDescription(mass: 1.1, stiffness: 170, damping: 30);
+
+  /// Apretar y soltar.
+  static const squish = SpringDescription(mass: .9, stiffness: 240, damping: 22);
+
+  /// Pequeño y con mucho salto (puntos, insignias).
+  static const pop = SpringDescription(mass: .6, stiffness: 220, damping: 11);
+
+  /// Lento y tranquilo (respiración, ambiente).
+  static const calm = SpringDescription(mass: 1, stiffness: 120, damping: 20);
+}
+
+/// Un muelle convertido en curva, para usarlo donde Flutter pide Curve.
+class SpringCurve extends Curve {
+  const SpringCurve({this.stiffness = 380, this.damping = 40});
+
+  final double stiffness;
+  final double damping;
+
+  @override
+  double transformInternal(double t) {
+    final desc = SpringDescription(mass: 1, stiffness: stiffness, damping: damping);
+    final settle = _settleCache.putIfAbsent(stiffness * 1000 + damping, () {
+      final sim = SpringSimulation(desc, 0, 1, 0);
+      var x = 0.0;
+      while (x < 3 && !sim.isDone(x)) {
+        x += 1 / 120;
+      }
+      return x;
+    });
+    return SpringSimulation(desc, 0, 1, 0).x(t * settle);
+  }
+}
+
+final _settleCache = <double, double>{};
 
 abstract final class Mo {
   static const fast = Duration(milliseconds: 150);
@@ -104,6 +162,19 @@ abstract final class Mo {
   static const ease = Cubic(.25, .1, .25, 1);
 
   static const settle = Cubic(.22, 1, .36, 1);
+
+  /// Tres curvas y nada más (diseño.md 1.28).
+  /// Entrar: arranca rápido y se posa. Para lo que aparece o crece.
+  static const enter = Cubic(.23, 1, .32, 1);
+
+  /// Salir: arranca despacio y se va rápido. Para lo que se cierra o desaparece.
+  static const exit = Cubic(.4, 0, 1, 1);
+
+  /// Ir de un sitio a otro visible (zoom, cambio de tamaño de algo que ya está).
+  static const move = Cubic(.65, 0, .35, 1);
+
+  /// Entrada con un pequeño rebote, para lo que se celebra.
+  static const pop = SpringCurve(stiffness: 260, damping: 18);
 }
 
 abstract final class Sh {

@@ -11,13 +11,10 @@ import '../ascii/ascii_field.dart' show AsciiMotion;
 import '../kit.dart' show reduceMotion;
 
 abstract final class Springs {
-  static const lively = SpringDescription(mass: 1, stiffness: 220, damping: 18);
-
-  static const glide = SpringDescription(mass: 1, stiffness: 220, damping: 30);
-
-  static const pop = SpringDescription(mass: .6, stiffness: 220, damping: 11);
-
-  static const calm = SpringDescription(mass: 1, stiffness: 120, damping: 20);
+  static const lively = Spr.lively;
+  static const glide = Spr.glide;
+  static const pop = Spr.pop;
+  static const calm = Spr.calm;
 }
 
 bool get _still => reduceMotion || !AsciiMotion.enabled;
@@ -298,7 +295,7 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
       animation: _c,
       child: widget.child,
       builder: (_, child) {
-        final x = -1.4 + 2.8 * Curves.easeInOut.transform(_c.value);
+        final x = -1.4 + 2.8 * Mo.move.transform(_c.value);
         return ShaderMask(
           blendMode: BlendMode.srcIn,
           shaderCallback: (r) => LinearGradient(
@@ -562,7 +559,7 @@ class StrikeText extends StatelessWidget {
     return TweenAnimationBuilder<double>(
       tween: Tween(end: struck ? 1 : 0),
       duration: _still ? Duration.zero : Duration(milliseconds: struck ? 420 : 200),
-      curve: struck ? Curves.easeInOutCubic : Curves.easeOutCubic,
+      curve: struck ? Mo.move : Mo.enter,
       child: label,
       builder: (context, t, child) {
         if (t <= 0) return child!;

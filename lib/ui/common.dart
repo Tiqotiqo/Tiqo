@@ -181,8 +181,8 @@ extension on GlobalKey<_ToastState> {
 }
 
 class _ToastState extends State<_Toast> with TickerProviderStateMixin {
-  static const _squish = SpringDescription(mass: .9, stiffness: 240, damping: 22);
-  static const _morph = SpringDescription(mass: 1.1, stiffness: 170, damping: 30);
+  static const _squish = Spr.squish;
+  static const _morph = Spr.morph;
 
   late final _drop = AnimationController.unbounded(vsync: this);
   late final _open = AnimationController.unbounded(vsync: this);
@@ -240,9 +240,9 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
     _closing = true;
     _life.stop();
     if (!reduceMotion) {
-      await _open.animateTo(0, duration: const Duration(milliseconds: 160), curve: Curves.easeInCubic);
+      await _open.animateTo(0, duration: const Duration(milliseconds: 160), curve: Mo.exit);
       if (!mounted) return;
-      await _drop.animateTo(0, duration: const Duration(milliseconds: 140), curve: Curves.easeIn);
+      await _drop.animateTo(0, duration: const Duration(milliseconds: 140), curve: Mo.exit);
     }
     widget.onGone();
   }
@@ -308,7 +308,7 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 260),
         switchInCurve: Mo.settle,
-        switchOutCurve: Curves.easeIn,
+        switchOutCurve: Mo.exit,
         layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
         transitionBuilder: (child, a) => AnimatedBuilder(
           animation: a,
@@ -382,7 +382,7 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
                                       height: 20,
                                       child: AnimatedSwitcher(
                                         duration: const Duration(milliseconds: 240),
-                                        transitionBuilder: (c, a) => ScaleTransition(scale: CurvedAnimation(parent: a, curve: Curves.easeOutBack), child: FadeTransition(opacity: a, child: c)),
+                                        transitionBuilder: (c, a) => ScaleTransition(scale: CurvedAnimation(parent: a, curve: Mo.pop), child: FadeTransition(opacity: a, child: c)),
                                         child: Transform.rotate(
                                           key: ValueKey(icon),
                                           angle: (1 - d) * (_undo ? .9 : -.5),
@@ -395,7 +395,7 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
                                         child: Align(
                                           alignment: Alignment.centerLeft,
                                           widthFactor: o,
-                                          child: Opacity(opacity: Curves.easeIn.transform(o), child: body),
+                                          child: Opacity(opacity: Mo.exit.transform(o), child: body),
                                         ),
                                       ),
                                     ),
@@ -518,7 +518,7 @@ class _CheckBurstState extends State<CheckBurst> with TickerProviderStateMixin {
                 },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
+                  curve: Mo.enter,
                   width: s,
                   height: s,
                   decoration: BoxDecoration(
@@ -535,7 +535,7 @@ class _CheckBurstState extends State<CheckBurst> with TickerProviderStateMixin {
                             key: const ValueKey(1),
                             tween: Tween(begin: AppState.instance.reduceMotion ? 1 : 0, end: 1),
                             duration: const Duration(milliseconds: 340),
-                            curve: Curves.easeOutCubic,
+                            curve: Mo.enter,
                             builder: (_, v, _) => CustomPaint(
                               size: Size.square(s),
                               painter: _TickPainter(v, t.dark ? Colors.black : Colors.white, cross: widget.wontDo),
@@ -624,7 +624,7 @@ class _BurstPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
-    final ease = Curves.easeOutCubic.transform(t);
+    final ease = Mo.enter.transform(t);
     final ring = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2 * (1 - t)
