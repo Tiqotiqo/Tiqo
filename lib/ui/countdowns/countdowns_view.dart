@@ -59,8 +59,8 @@ class CountdownsView extends StatelessWidget {
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisSpacing: Sp.md, crossAxisSpacing: Sp.md, childAspectRatio: 1.15, mainAxisExtent: (wide ? 210 : 184) * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.4)),
                 itemCount: items.length + (wide || items.length.isOdd ? 1 : 0),
                 itemBuilder: (_, j) {
-                  final k = wide ? j - 1 : j;
-                  if (k < 0 || k >= items.length) return NewTile(label: tr('New', 'Nueva'), onTap: () => _edit(context, null));
+                  final k = j;
+                  if (k >= items.length) return NewTile(label: tr('New', 'Nueva'), onTap: () => _edit(context, null));
                   return Entrance(delay: Duration(milliseconds: (j > 12 ? 12 : j) * 40), child: _Card(c: items[k], onTap: () => _edit(context, items[k])));
                 },
               ),
@@ -227,7 +227,7 @@ class _Card extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: Alignment.bottomLeft,
               child: Text(days == 0 ? tr('Today!', '¡Hoy!') : '$n',
-                  style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, color: days == 0 ? C.amber : (days < 0 ? color.withValues(alpha: .6) : color), letterSpacing: -1.5, height: 1, fontFeatures: const [FontFeature.tabularFigures()])),
+                  style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, color: days == 0 ? C.amber : (days < 0 ? C.muted : C.text), letterSpacing: -1.5, height: 1, fontFeatures: const [FontFeature.tabularFigures()])),
             ),
           ),
           const SizedBox(width: 6),
