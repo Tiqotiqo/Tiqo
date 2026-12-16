@@ -410,7 +410,7 @@ class _NotesViewState extends State<NotesView> {
                                 Entrance(
                                   key: ValueKey(list[i].id),
                                   delay: Duration(milliseconds: min(i, 12) * 30),
-                                  child: _NoteCard(note: list[i], flow: true),
+                                  child: NoteCard(note: list[i], flow: true),
                                 ),
                             ],
                           ),
@@ -427,7 +427,7 @@ class _NotesViewState extends State<NotesView> {
                         itemCount: list.length,
                         itemBuilder: (_, i) => Entrance(
                           delay: Duration(milliseconds: min(i, 12) * 30),
-                          child: _NoteCard(note: list[i]),
+                          child: NoteCard(note: list[i]),
                         ),
                       );
                     },
@@ -637,7 +637,7 @@ class _MNoteRow extends StatelessWidget {
     final snip = _snippet(note);
     final meta = [if (note.folder.isNotEmpty && NoteNav.instance.folder == null) note.folder, snip.isEmpty ? tr('Empty', 'Vacía') : snip].join(' · ');
     return GestureDetector(
-      onLongPressStart: (d) => _NoteCard(note: note)._menu(context, d.globalPosition),
+      onLongPressStart: (d) => NoteCard(note: note)._menu(context, d.globalPosition),
       child: MPress(
         onTap: () => NoteNav.instance.openNote(note.id),
         scale: 1,
@@ -669,7 +669,7 @@ class _MPinned extends StatelessWidget {
   Widget build(BuildContext context) {
     final snip = _snippet(note);
     return GestureDetector(
-      onLongPressStart: (d) => _NoteCard(note: note)._menu(context, d.globalPosition),
+      onLongPressStart: (d) => NoteCard(note: note)._menu(context, d.globalPosition),
       child: MCard(
         onTap: () => NoteNav.instance.openNote(note.id),
         padding: const EdgeInsets.all(8),
@@ -690,8 +690,8 @@ class _MPinned extends StatelessWidget {
   }
 }
 
-class _NoteCard extends StatelessWidget {
-  const _NoteCard({required this.note, this.flow = false});
+class NoteCard extends StatelessWidget {
+  const NoteCard({super.key, required this.note, this.flow = false});
   final Note note;
 
   /// En el mosaico la tarjeta toma la altura de su contenido; en la rejilla, la de la celda.

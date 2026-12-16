@@ -198,7 +198,7 @@ class _BoardCard extends StatelessWidget {
           Expanded(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(R.md - 2),
-              child: CustomPaint(painter: _Preview(board.nodes, board.edges), child: const SizedBox.expand()),
+              child: CustomPaint(painter: BoardPreview(board.nodes, board.edges), child: const SizedBox.expand()),
             ),
           ),
           Padding(
@@ -237,8 +237,8 @@ class _BoardCard extends StatelessWidget {
   }
 }
 
-class _Preview extends CustomPainter {
-  _Preview(this.nodes, this.edges);
+class BoardPreview extends CustomPainter {
+  BoardPreview(this.nodes, this.edges);
   final List<Map<String, dynamic>> nodes;
   final List<Map<String, dynamic>> edges;
 
@@ -311,7 +311,7 @@ class _Preview extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Preview o) => true;
+  bool shouldRepaint(BoardPreview o) => true;
 }
 
 Rect _rectOf(Map n) => Rect.fromLTWH((n['x'] as num).toDouble(), (n['y'] as num).toDouble(), (n['width'] as num).toDouble(), (n['height'] as num).toDouble());
