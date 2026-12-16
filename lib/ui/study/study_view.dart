@@ -2230,290 +2230,141 @@ class _SubjectPageState extends State<_SubjectPage> {
     final recent = [...s.items]..sort((a, b) => b.added.compareTo(a.added));
     final slug = _slug(s);
     final tasks = AppState.instance.tasks.values.where((t) => t.isOpen && t.tags.contains(slug)).toList()..sort((a, b) => (a.due ?? DateTime(9999)).compareTo(b.due ?? DateTime(9999)));
-    final examCard = _Box(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            tr('Next exam', 'Próximo examen'),
-            style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 12),
-          if (ex == null) ...[
-            Text(
-              tr('None in sight', 'Ninguno a la vista'),
-              style: TextStyle(fontSize: Fs.xl, color: kText, fontWeight: FontWeight.w600),
+    // Resumen de escritorio con el lenguaje de Tiqotiqo: una protagonista (el próximo examen y los temas
+    // en puntos), la semana de la asignatura dibujada, y lo demás como secciones con su título.
+    Widget section(String title, {String? meta, Widget? trailing}) => Padding(
+          padding: const EdgeInsets.only(bottom: Sp.md),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text))),
+                if (meta != null) ...[
+                  const SizedBox(width: Sp.md),
+                  Flexible(child: Padding(padding: const EdgeInsets.only(bottom: 2), child: Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint)))),
+                ],
+              ]),
             ),
-            const SizedBox(height: 12),
-            Btn(tr('Add exam', 'Añadir examen'), icon: Ic.calendarPlus, dense: true, onTap: () => _newExam()),
-          ] else ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '${max(0, _daysTo(ex.date))}',
-                  style: TextStyle(fontSize: 40, height: 1, fontWeight: FontWeight.w600, color: _daysTo(ex.date) <= 7 ? _warn : kText),
-                ),
-                const SizedBox(width: 8),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 5),
-                  child: Text(_daysTo(ex.date) == 1 ? tr('day', 'día') : tr('days', 'días'), style: const TextStyle(color: kMuted)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${ex.title} · ${Exam.label(ex.kind)}',
-              style: const TextStyle(color: kText, fontWeight: FontWeight.w500),
-            ),
-            Text(
-              DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(ex.date),
-              style: const TextStyle(color: kMuted, fontSize: Fs.sm),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Ticks(value: _ready(s, ex), n: 14, height: 8, color: c),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  tr('${(_ready(s, ex) * 100).round()}% ready', '${(_ready(s, ex) * 100).round()} % listo'),
-                  style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], fontSize: Fs.xxs, color: kMuted),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                Btn(tr('Study plan', 'Plan de estudio'), icon: Ic.calendarPlus, dense: true, onTap: () => _plan(ex)),
-                Btn(
-                  tr('AI quiz', 'Test con IA'),
-                  icon: Ic.sparkle,
-                  dense: true,
-                  onTap: () => _ai(tr('Make me a 10-question multiple-choice quiz (with the answers at the end) to prepare for "${ex.title}", focused on the least mastered topics.', 'Hazme un test de 10 preguntas tipo test (con la solución al final) para preparar «${ex.title}», centrado en los temas menos dominados.')),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
+            ?trailing,
+          ]),
+        );
+    final days = ex == null ? null : max(0, _daysTo(ex.date));
+    final ready = ex == null ? s.progress : _ready(s, ex);
+    final mastered = s.topics.where((t) => t.status == 3).length;
+    final hero = Panel(
+      r: R.xl,
+      color: C.s2,
+      padding: const EdgeInsets.all(Sp.xl + 4),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          flex: 5,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(ex == null ? tr('No exam in sight', 'Ningún examen a la vista') : (ex.title.toLowerCase().contains(Exam.label(ex.kind).toLowerCase()) ? ex.title : '${Exam.label(ex.kind)} · ${ex.title}'),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+            const SizedBox(height: Sp.sm),
+            if (ex != null) ...[
+              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                CountUp(days!, style: TextStyle(fontSize: 64, height: 1, fontWeight: FontWeight.w700, letterSpacing: -2.5, color: days <= 7 ? _warn : C.text, fontFeatures: const [FontFeature.tabularFigures()])),
+                const SizedBox(width: Sp.sm),
+                Text(days == 1 ? tr('day left', 'día') : tr('days left', 'días'), style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.muted)),
+              ]),
+              const SizedBox(height: Sp.xs),
+              Text(toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : 'EEEE, MMMM d', Lang.code).format(ex.date)), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
+            ] else
+              Text(tr('Add the date and Tiqo plans the study for you.', 'Pon la fecha y Tiqo te planifica el estudio.'), style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text2, height: 1.3)),
+            const SizedBox(height: Sp.xl),
+            Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
+              if (ex != null) ...[
+                Btn(tr('Study plan', 'Plan de estudio'), icon: Ic.calendarPlus, primary: true, pill: true, onTap: () => _plan(ex)),
+                Btn(tr('AI quiz', 'Test con IA'), icon: Ic.sparkle, pill: true, onTap: () => _ai(tr('Make me a 10-question multiple-choice quiz (with the answers at the end) to prepare for "${ex.title}", focused on the least mastered topics.', 'Hazme un test de 10 preguntas tipo test (con la solución al final) para preparar «${ex.title}», centrado en los temas menos dominados.'))),
+              ] else
+                Btn(tr('Add exam', 'Añadir examen'), icon: Ic.calendarPlus, primary: true, pill: true, onTap: () => _newExam()),
+            ]),
+          ]),
+        ),
+        const SizedBox(width: Sp.xl),
+        Expanded(
+          flex: 4,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Text(tr('${(ready * 100).round()}% ready', '${(ready * 100).round()} % listo'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+              const Spacer(),
+              Text(tr('$mastered of ${s.topics.length} mastered', '$mastered de ${s.topics.length} dominados'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint)),
+            ]),
+            const SizedBox(height: Sp.md),
+            _TopicDots(topics: s.topics, color: c, onTap: () => setState(() => _tab = 'topics')),
+            const SizedBox(height: Sp.md),
+            Wrap(spacing: Sp.lg, runSpacing: Sp.xs, children: [
+              for (var i = 3; i >= 0; i--)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  _TopicDot(status: i, color: c, size: 10),
+                  const SizedBox(width: 6),
+                  Text(topicStates[i], style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
+                ]),
+            ]),
+          ]),
+        ),
+      ]),
     );
-    final progress = _Box(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            tr('Progress', 'Progreso'),
-            style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Ring(
-                value: s.progress,
-                size: 76,
-                stroke: 7,
-                color: c,
-                child: Text(
-                  '${(s.progress * 100).round()}%',
-                  style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], fontSize: Fs.md, color: kText, fontWeight: FontWeight.w600),
-                ),
-              ),
-              const SizedBox(width: 18),
-              Expanded(
-                child: Column(
-                  children: [
-                    for (var i = 3; i >= 0; i--)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(color: i == 0 ? const Color(0x40FFFFFF) : topicColors[i], shape: BoxShape.circle),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                topicStates[i],
-                                style: const TextStyle(fontSize: Fs.sm, color: kText2),
-                              ),
-                            ),
-                            Text(
-                              '${s.topics.where((t) => t.status == i).length}',
-                              style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], fontSize: Fs.xs, color: kMuted),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            [
-              '${studyTime(s.minutes)} estudiadas',
-              if (s.average != null) 'media ${s.average!.toStringAsFixed(1)}',
-              if (s.goal != null) tr('goal ${s.goal!.toStringAsFixed(1)}', 'objetivo ${s.goal!.toStringAsFixed(1)}'),
-            ].join(' · '),
-            style: const TextStyle(fontSize: Fs.sm, color: kMuted),
-          ),
-        ],
+    final facts = [
+      if (s.minutes > 0) tr('${studyTime(s.minutes)} studied', '${studyTime(s.minutes)} estudiadas'),
+      if (s.average != null) tr('average ${s.average!.toStringAsFixed(1)}', 'media ${s.average!.toStringAsFixed(1)}'),
+      if (s.goal != null) tr('goal ${s.goal!.toStringAsFixed(1)}', 'objetivo ${s.goal!.toStringAsFixed(1)}'),
+    ];
+    final week = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      section(tr('This week', 'Esta semana'), meta: facts.isEmpty ? null : facts.join(' · '), trailing: Btn(tr('Edit', 'Editar'), dense: true, ghost: true, onTap: () => editSubject(context, s))),
+      _SubjectWeek(subject: s, color: c, exam: ex),
+    ]);
+    final reviewSec = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      section(tr('To review today', 'Para repasar hoy'), meta: review.isEmpty ? null : '${review.length}'),
+      Panel(
+        r: R.xl,
+        color: C.s2,
+        padding: const EdgeInsets.symmetric(vertical: Sp.sm),
+        child: review.isEmpty
+            ? _Empty(tr('Up to date with reviews. Tiqo will tell you when a topic needs another pass.', 'Al día con los repasos. Tiqo te avisará cuando un tema necesite otra vuelta.'))
+            : Column(children: [for (final t in review.take(5)) _ReviewRow(s: s, t: t)]),
       ),
-    );
-    final reviewCard = _Box(
-      padding: const EdgeInsets.fromLTRB(0, 14, 0, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              tr('To review today · ${review.length}', 'Para repasar hoy · ${review.length}'),
-              style: const TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500),
-            ),
-          ),
-          const SizedBox(height: 4),
-          if (review.isEmpty) _Empty(tr('Up to date with reviews', 'Al día con los repasos')) else for (final t in review.take(5)) _ReviewRow(s: s, t: t),
-        ],
+    ]);
+    final tasksSec = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      section(tr('Tasks', 'Tareas'), meta: tasks.isEmpty ? null : '${tasks.length}', trailing: tasks.isEmpty ? null : Btn(tr('See all', 'Ver todas'), dense: true, ghost: true, onTap: () => setState(() => _tab = 'tasks'))),
+      Panel(
+        r: R.xl,
+        color: C.s2,
+        padding: const EdgeInsets.symmetric(vertical: Sp.xs, horizontal: Sp.xs),
+        child: tasks.isEmpty ? _Empty(tr('No pending tasks', 'Sin tareas pendientes')) : Column(children: [for (final t in tasks.take(4)) TaskTile(key: ValueKey(t.id), task: t, dense: true)]),
       ),
-    );
-    final schedule = _Box(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  tr('Schedule', 'Horario'),
-                  style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500),
-                ),
-              ),
-              Btn(tr('Edit', 'Editar'), dense: true, ghost: true, onTap: () => editSubject(context, s)),
-            ],
-          ),
-          const SizedBox(height: 6),
-          if (s.slots.isEmpty)
-            Text(tr('No classes added', 'Sin clases puestas'), style: TextStyle(color: kFaint, fontSize: Fs.sm))
-          else
-            for (final sl in [...s.slots]..sort((a, b) => a.day * 2000 + a.start - b.day * 2000 - b.start))
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 44,
-                      child: Text(
-                        _days[sl.day - 1],
-                        style: const TextStyle(color: kText, fontWeight: FontWeight.w500, fontSize: Fs.sm),
-                      ),
-                    ),
-                    Text(
-                      '${_hm(sl.start)} – ${_hm(sl.end)}',
-                      style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], fontSize: Fs.xs, color: kText2),
-                    ),
-                    const Spacer(),
-                    if (s.room.isNotEmpty) Text(s.room, style: const TextStyle(fontSize: Fs.xs, color: kMuted)),
-                  ],
-                ),
-              ),
-          if (s.about.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              s.about,
-              style: const TextStyle(color: kMuted, fontSize: Fs.sm, height: 1.4),
-            ),
-          ],
-        ],
+    ]);
+    final materialsSec = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      section(tr('Materials', 'Materiales'), meta: recent.isEmpty ? null : '${s.items.length}', trailing: Builder(builder: (b) => Btn(tr('Add', 'Añadir'), icon: Ic.plus, dense: true, ghost: true, onTap: () => _addMenu(_below(b))))),
+      Panel(
+        r: R.xl,
+        color: C.s2,
+        padding: const EdgeInsets.symmetric(vertical: Sp.sm),
+        child: recent.isEmpty ? _Empty(tr('Upload notes, PDFs or links', 'Sube apuntes, PDFs o enlaces')) : Column(children: [for (final i in recent.take(5)) _itemRow(i)]),
       ),
-    );
-    final materials = _Box(
-      padding: const EdgeInsets.fromLTRB(0, 14, 0, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    tr('Recent materials', 'Materiales recientes'),
-                    style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500),
-                  ),
-                ),
-                Builder(
-                  builder: (b) => Btn(tr('Add', 'Añadir'), icon: Ic.plus, dense: true, ghost: true, onTap: () => _addMenu(_below(b))),
-                ),
-              ],
-            ),
-          ),
-          if (recent.isEmpty) _Empty(tr('Upload notes, PDFs or links', 'Sube apuntes, PDFs o enlaces')) else for (final i in recent.take(5)) _itemRow(i),
-        ],
-      ),
-    );
-    final tasksCard = _Box(
-      padding: const EdgeInsets.fromLTRB(0, 14, 0, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    tr('Tasks · ${tasks.length}', 'Tareas · ${tasks.length}'),
-                    style: const TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500),
-                  ),
-                ),
-                Btn(tr('See all', 'Ver todas'), dense: true, ghost: true, onTap: () => setState(() => _tab = 'tasks')),
-              ],
-            ),
-          ),
-          if (tasks.isEmpty)
-            _Empty(tr('No pending tasks', 'Sin tareas pendientes'))
-          else
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Column(
-                children: [for (final t in tasks.take(4)) TaskTile(key: ValueKey(t.id), task: t, dense: true)],
-              ),
-            ),
-        ],
-      ),
-    );
+    ]);
     return LayoutBuilder(
       builder: (context, c) {
         final wide = c.maxWidth > 900;
-        Widget row(List<Widget> ws) => wide
-            ? IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = 0; i < ws.length; i++) ...[if (i > 0) const SizedBox(width: 14), Expanded(child: ws[i])],
-                  ],
-                ),
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < ws.length; i++) ...[if (i > 0) const SizedBox(height: 12), ws[i]],
-                ],
-              );
+        const gap = Sp.x3;
         return ListView(
           padding: EdgeInsets.fromLTRB(_px, 4, _px, _pb),
           children: [
-            row([examCard, progress, reviewCard]),
-            const SizedBox(height: 14),
-            row([schedule, materials, tasksCard]),
+            Entrance(offset: 16, child: hero),
+            const SizedBox(height: gap),
+            Entrance(delay: const Duration(milliseconds: 80), offset: 16, child: week),
+            const SizedBox(height: gap),
+            if (wide)
+              Entrance(
+                delay: const Duration(milliseconds: 140),
+                offset: 16,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [reviewSec, const SizedBox(height: gap), tasksSec])),
+                  const SizedBox(width: Sp.xl),
+                  Expanded(child: materialsSec),
+                ]),
+              )
+            else ...[reviewSec, const SizedBox(height: gap), tasksSec, const SizedBox(height: gap), materialsSec],
           ],
         );
       },
@@ -3954,5 +3805,157 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RingPainter o) => o.v != v || o.color != color;
+}
+
+/// Un tema dibujado por su estado, con forma y no solo color (L3): aro vacío sin ver, aro con medio relleno
+/// visto, lleno gris repasado y lleno con el color de la asignatura dominado.
+class _TopicDot extends StatelessWidget {
+  const _TopicDot({required this.status, required this.color, this.size = 14});
+  final int status;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: CustomPaint(painter: _TopicDotPainter(status, color)));
+}
+
+class _TopicDotPainter extends CustomPainter {
+  _TopicDotPainter(this.status, this.color);
+  final int status;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width / 2;
+    switch (status) {
+      case 0:
+        canvas.drawCircle(c, r - .75, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.5..color = C.dim);
+      case 1:
+        canvas.drawCircle(c, r - .75, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.5..color = C.muted);
+        canvas.drawArc(Rect.fromCircle(center: c, radius: r - 2.5), pi / 2, pi, true, Paint()..color = C.muted);
+      case 2:
+        canvas.drawCircle(c, r, Paint()..color = C.muted);
+      default:
+        canvas.drawCircle(c, r, Paint()..color = color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TopicDotPainter old) => old.status != status || old.color != color;
+}
+
+/// Todos los temas de la asignatura como puntos, en el orden del temario. Pasar el ratón dice cuál es.
+class _TopicDots extends StatelessWidget {
+  const _TopicDots({required this.topics, required this.color, required this.onTap});
+  final List<Topic> topics;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (topics.isEmpty) {
+      return Text(tr('Add the syllabus topics to see how ready you are.', 'Añade los temas del temario para ver cómo vas.'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint));
+    }
+    return Wrap(spacing: 10, runSpacing: 10, children: [
+      for (final (i, t) in topics.indexed)
+        Tooltip(
+          message: '${t.name} · ${topicStates[t.status.clamp(0, 3)]}',
+          waitDuration: const Duration(milliseconds: 250),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: onTap,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: reduceMotion ? Duration.zero : Duration(milliseconds: 260 + min(i, 30) * 18),
+                curve: Mo.pop,
+                builder: (_, v, child) => Transform.scale(scale: v, child: child),
+                child: _TopicDot(status: t.status.clamp(0, 3), color: color, size: topics.length > 40 ? 16 : 24),
+              ),
+            ),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// La semana de la asignatura dibujada: siete columnas de lunes a domingo con sus clases como bloques a su
+/// hora (de 8 a 21), el día de hoy en blanco y el día del examen marcado.
+class _SubjectWeek extends StatelessWidget {
+  const _SubjectWeek({required this.subject, required this.color, this.exam});
+  final Subject subject;
+  final Color color;
+  final Exam? exam;
+
+  static const _from = 8 * 60, _to = 20 * 60, _h = 168.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = dateOnly(DateTime.now());
+    final monday = addDays(today, -(today.weekday - 1));
+    final room = subject.room;
+    return Panel(
+      r: R.xl,
+      color: C.s2,
+      padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.lg, Sp.lg, Sp.lg),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var d = 1; d <= 7; d++) ...[
+          if (d > 1) const SizedBox(width: Sp.sm),
+          Expanded(
+            child: Builder(builder: (context) {
+              final date = addDays(monday, d - 1);
+              final isToday = date == today;
+              final isExam = exam != null && dateOnly(exam!.date) == date;
+              final slots = subject.slots.where((x) => x.day == d).toList();
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Text(_days[d - 1], style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: isToday ? C.text : C.faint)),
+                  const SizedBox(width: 6),
+                  Text('${date.day}', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: isToday ? C.text : C.dim, fontFeatures: const [FontFeature.tabularFigures()])),
+                ]),
+                const SizedBox(height: Sp.sm),
+                Container(
+                  height: _h,
+                  decoration: BoxDecoration(
+                    color: isToday ? C.s3 : C.s1,
+                    borderRadius: BorderRadius.circular(R.md),
+                    border: isExam ? Border.all(color: _warn, width: 1.5) : null,
+                  ),
+                  child: LayoutBuilder(builder: (context, b) {
+                    double y(int m) => ((m - _from) / (_to - _from)).clamp(0.0, 1.0) * b.maxHeight;
+                    return Stack(clipBehavior: Clip.none, children: [
+                      for (final sl in slots)
+                        Positioned(
+                          left: 4,
+                          right: 4,
+                          top: y(sl.start),
+                          height: max(18.0, y(sl.end) - y(sl.start)),
+                          child: Tooltip(
+                            message: '${_hm(sl.start)} – ${_hm(sl.end)}${room.isEmpty ? '' : ' · $room'}',
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                              decoration: BoxDecoration(color: Color.lerp(color, C.s2, .55), borderRadius: BorderRadius.circular(R.sm)),
+                              child: Text(_hm(sl.start), maxLines: 1, overflow: TextOverflow.clip, style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                            ),
+                          ),
+                        ),
+                      if (isExam)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: Sp.sm,
+                          child: Text(Exam.label(exam!.kind), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w700, color: _warn)),
+                        ),
+                    ]);
+                  }),
+                ),
+              ]);
+            }),
+          ),
+        ],
+      ]),
+    );
+  }
 }
 
