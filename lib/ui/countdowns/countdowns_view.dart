@@ -258,18 +258,19 @@ class _Card extends StatelessWidget {
             Text(_left(c, now), style: TextStyle(fontSize: Fs.xs, color: days == 0 ? C.amber : C.faint, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
         ]),
         const SizedBox(height: Sp.md),
+        // La barra dice cuánto queda: gruesa y redonda para que se lea de un vistazo.
         ClipRRect(
-          borderRadius: BorderRadius.circular(2),
+          borderRadius: BorderRadius.circular(4),
           child: SizedBox(
-            height: 3,
+            height: 7,
             child: Stack(children: [
-              const Positioned.fill(child: ColoredBox(color: C.s5)),
+              const Positioned.fill(child: ColoredBox(color: C.s6)),
               TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: near),
                 duration: Mo.panel,
                 curve: Mo.settle,
                 builder: (_, v, __) => Positioned.fill(
-                  child: Align(alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: v, heightFactor: 1, child: ColoredBox(color: color.withValues(alpha: .85)))),
+                  child: Align(alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: v, heightFactor: 1, child: DecoratedBox(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4))))),
                 ),
               ),
             ]),
