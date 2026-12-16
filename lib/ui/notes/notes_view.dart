@@ -390,13 +390,14 @@ class _NotesViewState extends State<NotesView> {
                     builder: (context, c) {
                       final cols = max(1, (c.maxWidth / 290).floor());
                       final side = c.maxWidth < 480 ? 14.0 : 22.0;
+                      final covers = list.any((n) => n.cover >= 0 || coverImage(n) != null);
                       return GridView.builder(
                         padding: EdgeInsets.fromLTRB(side, 6, side, 40),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: cols,
                           mainAxisSpacing: 14,
                           crossAxisSpacing: 14,
-                          mainAxisExtent: 226,
+                          mainAxisExtent: covers ? 226 : 160,
                         ),
                         itemCount: list.length,
                         itemBuilder: (_, i) => Entrance(
