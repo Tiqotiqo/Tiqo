@@ -228,7 +228,7 @@ class _Bento extends StatelessWidget {
         var run = <String>[];
         void flush() {
           if (run.isEmpty) return;
-          out.add(Masonry(cols: cols, gap: gap, children: [for (final id in run) _tile(context, id, s)]));
+          out.add(Masonry(cols: cols, gap: gap, children: [for (final (i, id) in run.indexed) Entrance(delay: Duration(milliseconds: 80 + min(i, 8) * 50), offset: 18, child: _tile(context, id, s))]));
           run = [];
         }
 

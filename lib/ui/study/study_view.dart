@@ -474,7 +474,8 @@ class _StudyViewState extends State<StudyView> {
                           builder: (context, c) {
                             final cols = max(1, (c.maxWidth / 280).floor());
                             final items = <Widget>[
-                              for (var i = 0; i < subs.length; i++) _SubjectCard(s: subs[i], onTap: () => setState(() => _open = subs[i].id)),
+                              for (var i = 0; i < subs.length; i++)
+                                Entrance(delay: Duration(milliseconds: 80 + min(i, 8) * 50), offset: 18, child: _SubjectCard(s: subs[i], onTap: () => setState(() => _open = subs[i].id))),
                               if (subs.length < 4 && !touchUI(context))
                                 NewTile(label: tr('New subject', 'Nueva asignatura'), sub: tr('Cover, schedule, topics and exams', 'Portada, horario, temas y exámenes'), row: cols == 1, onTap: () => editSubject(context, null)),
                             ];
