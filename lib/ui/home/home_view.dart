@@ -204,7 +204,7 @@ class _HomeViewState extends State<HomeView> {
                   const SizedBox(height: 16),
                   const _Hero(),
                   const Padding(
-                    padding: EdgeInsets.fromLTRB(Sp.xs, Sp.lg, Sp.xs, Sp.xs),
+                    padding: EdgeInsets.fromLTRB(0, Sp.lg, 0, Sp.xs),
                     child: TodaySentence(greet: false),
                   ),
                   const SizedBox(height: 14),
@@ -229,34 +229,19 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
     return Row(
       children: [
         if (onMenu != null) MenuDots(onTap: onMenu),
         Text(
           tr('Home', 'Inicio'),
           style: TextStyle(
-            color: _muted,
+            color: kText,
             fontSize: Fs.md,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 8),
-          child: Text('/', style: TextStyle(color: _faint, fontSize: Fs.md)),
-        ),
-        Expanded(
-          child: Text(
-            greeting(now),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: kText,
-              fontSize: Fs.md,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
+        // El saludo ya está en la portada de debajo: aquí solo el nombre de la pantalla.
+        const Spacer(),
         SizedBox(width: MediaQuery.sizeOf(context).width < 600 ? 32 : (MediaQuery.sizeOf(context).width * .32).clamp(150.0, 210.0), child: _SearchPill()),
         const SizedBox(width: 8),
         const _Options(),

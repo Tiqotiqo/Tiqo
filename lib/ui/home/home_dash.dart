@@ -632,7 +632,8 @@ class _CheckRowState extends State<_CheckRow> {
                 const SizedBox(width: Sp.sm),
                 Text(
                   when,
-                  style: TextStyle(color: late || t.isOverdue(DateTime.now()) ? C.red : C.faint, fontSize: Fs.xs, fontFeatures: const [ui.FontFeature.tabularFigures()]),
+                  // Lo de días pasados va en gris claro (como en Hoy); solo la hora de hoy ya pasada se marca en rojo.
+                  style: TextStyle(color: late ? C.muted : (t.isOverdue(DateTime.now()) ? C.red : C.faint), fontSize: Fs.xs, fontFeatures: const [ui.FontFeature.tabularFigures()]),
                 ),
               ],
             ],
