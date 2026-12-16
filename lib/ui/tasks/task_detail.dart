@@ -421,7 +421,7 @@ class _TaskDetailState extends State<TaskDetail> {
                       animation: a,
                       child: child,
                       builder: (_, child) {
-                        final v = Curves.easeOutCubic.transform(a.value);
+                        final v = Mo.enter.transform(a.value);
                         return Transform.scale(
                           scale: 1 + .03 * v,
                           child: Material(

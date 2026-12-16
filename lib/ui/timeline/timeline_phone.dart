@@ -91,7 +91,7 @@ class _TimelinePhoneState extends State<TimelinePhone> {
     if (!_h.hasClients || !_h.position.hasViewportDimension) return;
     final w = _h.position.viewportDimension;
     final x = (_days(_first, DateTime.now()) * _dw - w * .3).clamp(0.0, _h.position.maxScrollExtent);
-    animate ? _h.animateTo(x, duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic) : _h.jumpTo(x);
+    animate ? _h.animateTo(x, duration: const Duration(milliseconds: 420), curve: Mo.enter) : _h.jumpTo(x);
   }
 
   void _setScale(double dw, {double? focusX}) {

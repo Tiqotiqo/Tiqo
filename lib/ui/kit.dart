@@ -247,7 +247,7 @@ class _HoverState extends State<Hover> {
           child: AnimatedScale(
             scale: _down ? widget.scale : 1,
             duration: const Duration(milliseconds: 110),
-            curve: Curves.easeOut,
+            curve: Mo.enter,
             child: AnimatedContainer(
               duration: _down ? const Duration(milliseconds: 60) : (touch ? const Duration(milliseconds: 260) : Mo.fast),
               curve: Mo.ease,
@@ -633,7 +633,7 @@ class _Pill<T> extends StatefulWidget {
 class _PillState<T> extends State<_Pill<T>> with SingleTickerProviderStateMixin {
   late final _c = AnimationController.unbounded(vsync: this, value: widget.on ? 1 : 0);
   bool _hover = false, _down = false, _focus = false;
-  static const _spring = SpringDescription(mass: .8, stiffness: 420, damping: 36);
+  static const _spring = Spr.snap;
   static const _out = Cubic(.23, 1, .32, 1);
 
   @override
@@ -774,7 +774,7 @@ class Rolling extends StatelessWidget {
     return TweenAnimationBuilder<double>(
       tween: Tween(end: value.toDouble()),
       duration: const Duration(milliseconds: 900),
-      curve: Curves.easeOutExpo,
+      curve: Mo.enter,
       builder: (_, v, __) => Text(
         '${value is int ? v.round() : v.toStringAsFixed(1)}$suffix',
         style: (style ?? const TextStyle()).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
@@ -975,7 +975,7 @@ class _BtnState extends State<Btn> {
           child: AnimatedScale(
             scale: _down ? .97 : 1,
             duration: const Duration(milliseconds: 110),
-            curve: Curves.easeOut,
+            curve: Mo.enter,
             child: AnimatedContainer(
               duration: Mo.fast,
               curve: Mo.ease,
@@ -1353,7 +1353,7 @@ class Ticks extends StatelessWidget {
     return TweenAnimationBuilder<double>(
       tween: Tween(end: value.clamp(0, 1)),
       duration: const Duration(milliseconds: 800),
-      curve: Curves.easeOutCubic,
+      curve: Mo.enter,
       builder: (_, v, __) => Row(children: [
         for (var i = 0; i < n; i++)
           Expanded(
@@ -1385,7 +1385,7 @@ class Ring extends StatelessWidget {
     return TweenAnimationBuilder<double>(
       tween: Tween(end: value.clamp(0, 1)),
       duration: const Duration(milliseconds: 1000),
-      curve: Curves.easeOutCubic,
+      curve: Mo.enter,
       builder: (_, v, __) => SizedBox(
         width: size,
         height: size,
@@ -1495,7 +1495,7 @@ Future<T?> _sqDialog<T>(BuildContext context, {required Widget Function(BuildCon
       ),
       ),
       transitionBuilder: (ctx, a, _, child) {
-        final v = CurvedAnimation(parent: a, curve: Mo.settle, reverseCurve: Curves.easeIn);
+        final v = CurvedAnimation(parent: a, curve: Mo.settle, reverseCurve: Mo.exit);
         return Stack(children: [
           Positioned.fill(
             child: IgnorePointer(
@@ -1573,7 +1573,7 @@ class _OpenZoomState extends State<OpenZoom> with SingleTickerProviderStateMixin
           final t = Mo.settle.transform(_c.value);
           if (t >= 1) return child!;
           return Opacity(
-            opacity: Curves.easeOut.transform((_c.value * 1.8).clamp(0, 1)),
+            opacity: Mo.enter.transform((_c.value * 1.8).clamp(0, 1)),
             child: Transform.scale(
               scale: .86 + .14 * t,
               alignment: _origin,
@@ -1595,7 +1595,7 @@ class Toggle extends StatefulWidget {
 }
 
 class _ToggleState extends State<Toggle> with TickerProviderStateMixin {
-  static const _spring = SpringDescription(mass: 1, stiffness: 420, damping: 30);
+  static const _spring = Spr.snap;
   late final _pos = AnimationController.unbounded(vsync: this, value: widget.value ? 1 : 0);
   late final _press = AnimationController(vsync: this, duration: const Duration(milliseconds: 140), reverseDuration: const Duration(milliseconds: 260));
   bool _dragging = false;
@@ -1664,7 +1664,7 @@ class _ToggleState extends State<Toggle> with TickerProviderStateMixin {
             builder: (_, _) {
               final p = _pos.value;
               final pc = p.clamp(0.0, 1.0);
-              final stretch = k * .38 * Curves.easeOut.transform(_press.value);
+              final stretch = k * .38 * Mo.enter.transform(_press.value);
               final left = 3 + travel * p - stretch * pc;
               return Container(
                 width: w,
@@ -1758,7 +1758,7 @@ class _MotionIconState extends State<MotionIcon> with SingleTickerProviderStateM
       builder: (context, child) {
         final t = _c.value;
         if (t == 0 || t == 1) return child!;
-        final s = sin(pi * Curves.easeOut.transform(t));
+        final s = sin(pi * Mo.enter.transform(t));
         return switch (widget.motion) {
           IconMotion.tilt => Transform.rotate(angle: -.2 * s, child: child),
           IconMotion.swing => Transform.rotate(angle: sin(t * pi * 3) * (1 - t) * .28, alignment: Alignment.topCenter, child: child),

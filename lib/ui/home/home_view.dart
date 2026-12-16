@@ -510,7 +510,7 @@ class _CardsState extends State<_Cards> {
           childWhenDragging: Opacity(opacity: .2, child: _Card(card: cards[i], index: i)),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOutCubic,
+            curve: Mo.enter,
             padding: EdgeInsets.only(top: _over == i ? 10 : 0),
             child: Stack(clipBehavior: Clip.none, children: [
               _Card(card: cards[i], index: i),
@@ -651,7 +651,7 @@ class _CardState extends State<_Card> {
         onTap: () => info != null ? openLink(context, link!) : _editCard(context, widget.index),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOutCubic,
+          curve: Mo.enter,
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: _h || widget.dragging ? C.hover : _box,

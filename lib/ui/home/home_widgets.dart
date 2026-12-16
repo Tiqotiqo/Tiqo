@@ -176,7 +176,7 @@ class _LinksState extends State<_Links> {
                 AnimatedPositioned(
                   key: ValueKey('${items[order[slot]]['t']}:${items[order[slot]]['id']}'),
                   duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
+                  curve: Mo.enter,
                   left: at(slot).dx,
                   top: at(slot).dy,
                   width: w,

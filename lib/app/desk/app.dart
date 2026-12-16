@@ -315,7 +315,7 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
                   duration: const Duration(milliseconds: 240),
                   reverseDuration: const Duration(milliseconds: 140),
                   switchInCurve: const Interval(0.3, 1, curve: _K.ease),
-                  switchOutCurve: Curves.easeOut,
+                  switchOutCurve: Mo.enter,
                   layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, clipBehavior: Clip.none, children: [...previous, ?current]),
                   transitionBuilder: (child, animation) => FadeTransition(
                     opacity: animation,
@@ -1235,7 +1235,7 @@ class _HoverState extends State<_Hover> {
           child: AnimatedScale(
             scale: _down ? .97 : 1,
             duration: const Duration(milliseconds: 120),
-            curve: Curves.easeOut,
+            curve: Mo.enter,
             child: widget.builder(_h && widget.onTap != null),
           ),
         ),

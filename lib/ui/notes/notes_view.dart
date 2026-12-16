@@ -1485,7 +1485,7 @@ class _NoteBodyState extends State<_NoteBody> {
       duration: const Duration(milliseconds: 360),
       reverseDuration: const Duration(milliseconds: 200),
       switchInCurve: const Cubic(0.22, 1, 0.36, 1),
-      switchOutCurve: Curves.easeOut,
+      switchOutCurve: Mo.enter,
       layoutBuilder: (cur, prev) => Stack(fit: StackFit.expand, children: [...prev, ?cur]),
       transitionBuilder: (child, a) => FadeTransition(
         opacity: a,

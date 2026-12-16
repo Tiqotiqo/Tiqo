@@ -269,13 +269,13 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
         child: AnimatedBuilder(
           animation: Listenable.merge([_from, _to, _press, _shown, _compact]),
           builder: (context, _) {
-            final c = Curves.easeInOutCubic.transform(_compact.value);
+            final c = Mo.move.transform(_compact.value);
             final squeeze = 22.0 * c;
             final height = dockHeight - 10 * c;
             final fabW = widget.fab != null ? height + 10 : 0.0;
             final barW = screenW - dockMargin * 2 - fabW - squeeze * 2;
             _slot = (barW - _inset * 2) / n;
-            final press = Curves.easeOut.transform(_press.value);
+            final press = Mo.enter.transform(_press.value);
             final left = _inset + _slot * _from.value + 2;
             final right = _inset + _slot * (_to.value + 1) - 2;
             final lensH = height - _inset * 2 + 2 * press;
@@ -358,7 +358,7 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
             duration: const Duration(milliseconds: 320),
-            curve: Curves.easeOutCubic,
+            curve: Mo.enter,
             builder: (_, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 40 * (1 - v)), child: child)),
             child: widget.selection!,
           ),
@@ -435,7 +435,7 @@ class _Item extends StatelessWidget {
         child: AnimatedScale(
           scale: down ? .86 : 1,
           duration: Duration(milliseconds: down ? 90 : 260),
-          curve: down ? Curves.easeOut : Curves.easeOutBack,
+          curve: down ? Mo.enter : Mo.pop,
           child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
             SizedBox(
               width: 26,

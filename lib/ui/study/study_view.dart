@@ -2084,7 +2084,7 @@ class _SubjectPageState extends State<_SubjectPage> {
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: s.progress * 100),
                 duration: const Duration(milliseconds: 900),
-                curve: Curves.easeOutCubic,
+                curve: Mo.enter,
                 builder: (_, v, _) => Text('${v.round()}%', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: kText, letterSpacing: -.5)),
               ),
             ),
@@ -2194,7 +2194,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                       TweenAnimationBuilder<double>(
                         tween: Tween(begin: 0, end: topMin == 0 ? 0 : week[i] / topMin),
                         duration: Duration(milliseconds: 600 + i * 50),
-                        curve: Curves.easeOutCubic,
+                        curve: Mo.enter,
                         builder: (_, v, _) => Container(
                           height: max(6, 64 * v),
                           decoration: BoxDecoration(color: week[i] == 0 ? const Color(0x12FFFFFF) : (i == 6 ? c : c.withValues(alpha: .45)), borderRadius: BorderRadius.circular(6)),
@@ -2725,7 +2725,7 @@ class _SubjectPageState extends State<_SubjectPage> {
               animation: a,
               child: child,
               builder: (_, child) {
-                final v = Curves.easeOutCubic.transform(a.value);
+                final v = Mo.enter.transform(a.value);
                 return Transform.scale(
                   scale: 1 + .03 * v,
                   child: Material(
@@ -3532,7 +3532,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                               TweenAnimationBuilder<double>(
                                 tween: Tween(end: (s.log[dayKey(d)] ?? 0) / maxM),
                                 duration: const Duration(milliseconds: 520),
-                                curve: Curves.easeOutCubic,
+                                curve: Mo.enter,
                                 builder: (_, v, _) => Container(
                                   height: max(3, 120 * v),
                                   margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -3984,7 +3984,7 @@ class TopicRing extends StatelessWidget {
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(end: status.toDouble()),
     duration: const Duration(milliseconds: 260),
-    curve: Curves.easeOutCubic,
+    curve: Mo.enter,
     builder: (_, v, __) => SizedBox(
       width: size,
       height: size,

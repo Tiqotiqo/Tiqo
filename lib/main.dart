@@ -357,7 +357,7 @@ class TiqoApp extends StatelessWidget {
         const Positioned.fill(child: MascotPet()),
       ]));
       },
-      themeAnimationCurve: Curves.easeOutCubic,
+      themeAnimationCurve: Mo.enter,
       themeAnimationDuration: const Duration(milliseconds: 350),
       locale: Locale(Lang.code),
       supportedLocales: const [Locale('es'), Locale('en')],

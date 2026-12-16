@@ -86,7 +86,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
             IconBtn(Ic.plus, tip: tr('Zoom in', 'Acercar'), size: 30, iconSize: 15, onTap: _dw < 120 ? () => setState(() => _dw = (_dw / .75).clamp(16, 120)) : null),
             IconBtn(Ic.layers, tip: tr('Detailed view (phases, dependencies, conflicts)', 'Vista detallada (fases, dependencias, conflictos)'), size: 30, iconSize: 15, onTap: () => AppState.instance.setSetting('timelineStyle', 'full')),
             IconBtn(Ic.calendar, tip: tr('Today', 'Hoy'), size: 30, iconSize: 15, onTap: () {
-              if (_h.hasClients) _h.animateTo((xOf(today) - 3 * _dw).clamp(0, _h.position.maxScrollExtent), duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
+              if (_h.hasClients) _h.animateTo((xOf(today) - 3 * _dw).clamp(0, _h.position.maxScrollExtent), duration: const Duration(milliseconds: 320), curve: Mo.enter);
             }),
           ]),
         ),

@@ -192,7 +192,7 @@ class _RailButtonState extends State<_RailButton> {
               child: AnimatedScale(
                 scale: _down ? .94 : 1,
                 duration: const Duration(milliseconds: 110),
-                curve: Curves.easeOut,
+                curve: Mo.enter,
                 child: AnimatedContainer(
                   duration: Mo.fast,
                   curve: Mo.ease,
@@ -664,7 +664,7 @@ class _PanelSwitch extends StatelessWidget {
         return Stack(children: [
           AnimatedPositioned(
             duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
+            curve: Mo.enter,
             left: idx * w,
             width: w,
             top: 0,

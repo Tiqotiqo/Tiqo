@@ -1,7 +1,6 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
 
 import '../data/app_state.dart';
 import '../data/models.dart';
@@ -357,29 +356,6 @@ ThemeData buildTheme(Brightness b, Color accent, AppStyle style, {bool glass = f
   );
 }
 
-class SpringCurve extends Curve {
-  const SpringCurve({this.stiffness = 380, this.damping = 40});
-
-  final double stiffness;
-  final double damping;
-
-  @override
-  double transformInternal(double t) {
-    final desc = SpringDescription(mass: 1, stiffness: stiffness, damping: damping);
-    final settle = _settleCache.putIfAbsent(stiffness * 1000 + damping, () {
-      final sim = SpringSimulation(desc, 0, 1, 0);
-      var x = 0.0;
-      while (x < 3 && !sim.isDone(x)) {
-        x += 1 / 120;
-      }
-      return x;
-    });
-    return SpringSimulation(desc, 0, 1, 0).x(t * settle);
-  }
-}
-
-final _settleCache = <double, double>{};
-
 const spring = Mo.settle;
 const springBouncy = Mo.settle;
 const springMs = Mo.panel;
@@ -396,7 +372,7 @@ class SpringPageTransitions extends PageTransitionsBuilder {
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation,
       Animation<double> secondaryAnimation, Widget child) {
-    final a = CurvedAnimation(parent: animation, curve: Mo.ease, reverseCurve: Curves.easeIn);
+    final a = CurvedAnimation(parent: animation, curve: Mo.ease, reverseCurve: Mo.exit);
     return FadeTransition(
       opacity: a,
       child: AnimatedBuilder(
