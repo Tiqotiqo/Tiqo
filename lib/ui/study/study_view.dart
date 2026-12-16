@@ -438,8 +438,9 @@ class _StudyViewState extends State<StudyView> {
                         builder: (context) {
                           final next = exams.isEmpty ? null : exams.first;
                           final days = next == null ? 0 : _daysTo(next.$2.date);
+                          var order = 0;
                           InlineSpan fact(IconData icon, String text, {Color tint = C.text2}) =>
-                              WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: icon, text: text, tint: tint));
+                              WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: icon, text: text, tint: tint, order: order++));
                           TextSpan grey(String t) => TextSpan(text: t, style: SentenceText.grey);
                           return Padding(
                             padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.sm, Sp.xs, Sp.xs),
