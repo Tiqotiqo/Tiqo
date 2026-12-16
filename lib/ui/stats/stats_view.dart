@@ -36,6 +36,8 @@ class _StatsViewState extends State<StatsView> {
   _Memo? _memo;
   bool _stale = true;
 
+  String get _prev => switch (_days) { 7 => tr('last week', 'la semana pasada'), 30 => tr('the 30 days before', 'los 30 días anteriores'), 90 => tr('the 90 days before', 'los 90 días anteriores'), _ => tr('last year', 'el año pasado') };
+
   String get _period => switch (_days) { 7 => tr('this week', 'esta semana'), 30 => tr('these 30 days', 'estos 30 días'), 90 => tr('these 90 days', 'estos 90 días'), _ => tr('this year', 'este año') };
 
   void _invalidate() => _stale = true;
@@ -63,7 +65,6 @@ class _StatsViewState extends State<StatsView> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final tq = Tq.of(context);
     final memo = _data(s);
     final st = memo.st;
     final labels = _days <= 7 ? [for (var i = 0; i < _days; i++) weekdayShort[addDays(st.from, i).weekday - 1]] : null;
@@ -119,29 +120,28 @@ class _StatsViewState extends State<StatsView> {
                       two(
                         _Card(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            _Label(tr('Tasks completed', 'Tareas completadas')),
+                            Text(tr('Tasks completed', 'Tareas completadas'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+                            const SizedBox(height: Sp.xs),
+                            CountUp(st.done.length, style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -2, height: 1.05, fontFeatures: _tab)),
                             const SizedBox(height: Sp.sm),
-                            Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                              Text('${st.done.length}', style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1, fontFeatures: _tab)),
-                              const SizedBox(width: Sp.sm),
-                              Flexible(
-                                child: Text(tr('${st.avgPerDay.toStringAsFixed(1)} per day · ${st.created} created', '${st.avgPerDay.toStringAsFixed(1)} al día · ${st.created} creadas'),
-                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontFeatures: _tab)),
-                              ),
-                            ]),
+                            _Delta(now: st.done.length, before: memo.prevDone, vs: _prev),
+                            const SizedBox(height: 2),
+                            Text(tr('${st.avgPerDay.toStringAsFixed(1)} per day · ${st.created} created', '${st.avgPerDay.toStringAsFixed(1)} al día · ${st.created} creadas'),
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: _tab)),
                             const SizedBox(height: Sp.xl),
-                            _Bars(values: st.perDay, color: C.green, labels: labels, highlight: _days - 1, height: 168, average: true),
+                            _Bars(values: st.perDay, color: C.green, labels: labels, highlight: _days - 1, height: 188, average: true),
                           ]),
                         ),
                         _Card(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                             _Label(tr('At a glance', 'De un vistazo')),
                             const SizedBox(height: Sp.xs),
-                            _KeyRow(icon: Ic.clockCheck, label: tr('On time', 'A tiempo'), value: onTime == null ? tr('No data', 'Sin datos') : '$onTime %'),
-                            _KeyRow(icon: Ic.timer, label: 'Focus', value: _hm(st.focusTotal)),
-                            _KeyRow(icon: Ic.lightning, label: tr('Streak', 'Racha'), value: '${st.streak} ${st.streak == 1 ? tr('day', 'día') : tr('days', 'días')}', hint: tr('Best: ${st.bestStreak}', 'Mejor: ${st.bestStreak}')),
-                            _KeyRow(icon: Ic.flame, label: tr('Habits done', 'Hábitos cumplidos'), value: '${(st.habitRate * 100).round()} %'),
-                            _KeyRow(icon: Ic.trophy, label: tr('Level ${st.level}', 'Nivel ${st.level}'), value: '${st.score} pts', last: true),
+                            const SizedBox(height: Sp.xs),
+                            _KeyRow(icon: Ic.clockCheck, label: tr('On time', 'A tiempo'), hint: tr('Done by their date', 'Hechas antes de su fecha'), value: onTime == null ? '–' : '$onTime %'),
+                            _KeyRow(icon: Ic.timer, label: tr('Focus', 'Concentración'), hint: tr('Time in sessions', 'Tiempo en sesiones'), value: _hm(st.focusTotal)),
+                            _KeyRow(icon: Ic.lightning, label: tr('Streak', 'Racha'), hint: tr('Best: ${st.bestStreak} days', 'Mejor: ${st.bestStreak} días'), value: '${st.streak} ${st.streak == 1 ? tr('day', 'día') : tr('days', 'días')}'),
+                            if (destOn(Dest.habits)) _KeyRow(icon: Ic.flame, label: tr('Habits', 'Hábitos'), hint: tr('Days you kept them', 'Días cumplidos'), value: '${(st.habitRate * 100).round()} %'),
+                            _KeyRow(icon: Ic.trophy, label: tr('Level ${st.level}', 'Nivel ${st.level}'), hint: tr('Points so far', 'Puntos ganados'), value: '${st.score} pts'),
                           ]),
                         ),
                         fa: 3,
@@ -152,7 +152,7 @@ class _StatsViewState extends State<StatsView> {
                       two(
                         _Card(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            _Head(tr('Focus per day', 'Focus por día'), trailing: _hm(st.focusTotal)),
+                            _Head(tr('Focus per day', 'Concentración por día'), trailing: _hm(st.focusTotal)),
                             const SizedBox(height: Sp.lg),
                             if (st.focusTotal == 0)
                               SizedBox(
@@ -207,7 +207,7 @@ class _StatsViewState extends State<StatsView> {
                               Row(children: [
                                 _Legend(color: C.green, label: tr('Done ${totalDone.round()}', 'Hechas ${totalDone.round()}')),
                                 const SizedBox(width: Sp.lg),
-                                _Legend(color: C.faint, label: tr('Created ${totalMade.round()}', 'Creadas ${totalMade.round()}')),
+                                _Legend(color: C.ghost, label: tr('Created ${totalMade.round()}', 'Creadas ${totalMade.round()}')),
                               ]),
                             ]);
                           }),
@@ -228,35 +228,7 @@ class _StatsViewState extends State<StatsView> {
                                   ]),
                                 )
                               else
-                                for (final (h, rate, streak) in hs)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: Sp.md),
-                                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                      Row(children: [
-                                        Glyph(h.emoji, size: 13, color: h.colorValue),
-                                        const SizedBox(width: Sp.sm),
-                                        Expanded(child: Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
-                                        if (streak > 1) ...[
-                                          const Icon(IcF.flame, size: 12, color: C.amber),
-                                          const SizedBox(width: 3),
-                                          Text('$streak', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: _tab)),
-                                          const SizedBox(width: Sp.md),
-                                        ],
-                                        Text('${(rate * 100).round()} %', style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w600, fontFeatures: _tab)),
-                                      ]),
-                                      const SizedBox(height: 5),
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(3),
-                                        child: SizedBox(
-                                          height: 5,
-                                          child: Stack(children: [
-                                            const Positioned.fill(child: ColoredBox(color: Color(0x12FFFFFF))),
-                                            FractionallySizedBox(widthFactor: rate.clamp(0, 1), child: ColoredBox(color: h.colorValue)),
-                                          ]),
-                                        ),
-                                      ),
-                                    ]),
-                                  ),
+                                for (final (h, rate, streak) in hs) _HabitRow(h: h, rate: rate, streak: streak),
                             ]);
                           }),
                         ),
@@ -277,7 +249,7 @@ class _StatsViewState extends State<StatsView> {
                       if (st.done.isNotEmpty) ...[
                         LayoutBuilder(builder: (context, cc) {
                           final cards = [
-                            _Card(child: _Ranking(title: tr('By list', 'Por lista'), m: st.byList, total: st.done.length, color: (n) => s.lists.values.where((l) => l.name == n).firstOrNull?.colorValue ?? tq.accent)),
+                            _Card(child: _Ranking(title: tr('By list', 'Por lista'), m: st.byList, total: st.done.length, color: (n) => s.lists.values.where((l) => l.name == n).firstOrNull?.colorValue ?? C.blue)),
                             _Card(
                               child: _Ranking(
                                 title: tr('By priority', 'Por prioridad'),
@@ -315,7 +287,7 @@ class _StatsViewState extends State<StatsView> {
                       ],
 
                       _Card(
-                        padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.sm, Sp.sm),
+                        padding: const EdgeInsets.fromLTRB(Sp.lg + 2, Sp.md, Sp.sm, Sp.sm),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           Row(children: [
                             Expanded(child: _Label(tr('Done', 'Lo hecho'))),
@@ -334,7 +306,7 @@ class _StatsViewState extends State<StatsView> {
                             SizedBox(
                               height: 36,
                               child: Padding(
-                                padding: const EdgeInsets.only(right: Sp.sm),
+                                padding: const EdgeInsets.only(right: Sp.sm + 2),
                                 child: Row(children: [
                                   Icon(IcF.circleCheck, size: 15, color: s.colorOf(t)),
                                   const SizedBox(width: Sp.md),
@@ -381,6 +353,8 @@ class _Memo {
     totalMade = made.fold<double>(0, (a, b) => a + b);
     yearTotal = st.year.values.fold<int>(0, (a, b) => a + b);
     habits = [for (final h in s.activeHabits.take(7)) (h, h.rate(st.today, days: days), h.currentStreak(st.today))];
+    final before = addDays(st.from, -days);
+    prevDone = s.tasks.values.where((t) => t.isDone && t.completedAt != null && !t.isNote && t.deletedAt == null && !dateOnly(t.completedAt!).isBefore(before) && dateOnly(t.completedAt!).isBefore(st.from)).length;
   }
 
   final Stats st;
@@ -389,6 +363,7 @@ class _Memo {
   late final double totalDone, totalMade;
   late final int yearTotal;
   late final List<(Habit, double, int)> habits;
+  late final int prevDone;
 }
 
 class _Legend extends StatelessWidget {
@@ -398,7 +373,7 @@ class _Legend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 6),
         Text(label, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
       ]);
@@ -440,29 +415,135 @@ class _Head extends StatelessWidget {
       ]);
 }
 
+/// Icono dentro de un círculo, como las filas de Revolut: el círculo da sitio al icono y alinea la columna.
+class _Round extends StatelessWidget {
+  const _Round({required this.icon});
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 38,
+        height: 38,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(color: C.s7, shape: BoxShape.circle),
+        child: Icon(icon, size: 17, color: C.text2),
+      );
+}
+
 class _KeyRow extends StatelessWidget {
-  const _KeyRow({required this.icon, required this.label, required this.value, this.hint, this.last = false});
+  const _KeyRow({required this.icon, required this.label, required this.value, this.hint});
   final IconData icon;
   final String label;
   final String value;
   final String? hint;
-  final bool last;
 
   @override
-  Widget build(BuildContext context) => Container(
-        height: 44,
-        decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: C.lineSoft))),
+  Widget build(BuildContext context) => SizedBox(
+        height: 58,
         child: Row(children: [
-          Icon(icon, size: 16, color: C.faint),
+          _Round(icon: icon),
           const SizedBox(width: Sp.md),
-          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
-          if (hint != null) ...[
-            Text(hint!, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: _tab)),
-            const SizedBox(width: Sp.md),
-          ],
-          Text(value, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, fontFeatures: _tab)),
+          Expanded(
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+              if (hint != null) Text(hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: _tab)),
+            ]),
+          ),
+          const SizedBox(width: Sp.sm),
+          Text(value, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
         ]),
       );
+}
+
+/// Cuánto cambia frente al periodo anterior: flecha y cifra en verde o rojo, el resto en gris.
+class _Delta extends StatelessWidget {
+  const _Delta({required this.now, required this.before, required this.vs});
+  final int now, before;
+  final String vs;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = now - before;
+    if (d == 0) return Text(tr('Same as $vs', 'Igual que $vs'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w600));
+    final up = d > 0;
+    final c = up ? C.green : C.red;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(up ? IcF.arrowUp : IcF.arrowDown, size: 14, color: c),
+      const SizedBox(width: 3),
+      Text('${d.abs()}', style: TextStyle(fontSize: Fs.sm, color: c, fontWeight: FontWeight.w700, fontFeatures: _tab)),
+      Flexible(child: Text(tr(' ${up ? 'more' : 'fewer'} than $vs', ' ${up ? 'más' : 'menos'} que $vs'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w600))),
+    ]);
+  }
+}
+
+/// Un hábito: su icono dentro de un anillo que se llena con lo cumplido.
+class _HabitRow extends StatelessWidget {
+  const _HabitRow({required this.h, required this.rate, required this.streak});
+  final Habit h;
+  final double rate;
+  final int streak;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 54,
+        child: Row(children: [
+          SizedBox(
+            width: 38,
+            height: 38,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: rate.clamp(0, 1).toDouble()),
+              duration: Mo.slow * 2,
+              curve: Mo.settle,
+              builder: (_, v, child) => CustomPaint(painter: _Ring(segments: [(v, h.colorValue)], stroke: 3.5, gap: 0), child: child),
+              child: Center(child: Glyph(h.emoji, size: 15, color: h.colorValue)),
+            ),
+          ),
+          const SizedBox(width: Sp.md),
+          Expanded(
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+              Text(streak > 1 ? tr('$streak days in a row', '$streak días seguidos') : tr('No streak yet', 'Sin racha aún'),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
+            ]),
+          ),
+          Text('${(rate * 100).round()} %', style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
+        ]),
+      );
+}
+
+/// Anillo por segmentos (fracciones de 0 a 1 que suman como mucho 1), con un hueco entre ellos.
+class _Ring extends CustomPainter {
+  const _Ring({required this.segments, this.stroke = 8, this.gap = .035});
+  final List<(double, Color)> segments;
+  final double stroke;
+  final double gap;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Rect.fromLTWH(stroke / 2, stroke / 2, size.width - stroke, size.height - stroke);
+    final track = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..color = C.s6;
+    canvas.drawArc(r, 0, 2 * pi, false, track);
+    final many = segments.where((x) => x.$1 > 0).length > 1;
+    var a = -pi / 2;
+    for (final (f, c) in segments) {
+      if (f <= 0) continue;
+      final sweep = 2 * pi * f;
+      final g = many ? 2 * pi * gap : 0.0;
+      final p = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round
+        ..color = c;
+      if (sweep - g > 0.001) canvas.drawArc(r, a + g / 2, sweep - g, false, p);
+      a += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Ring old) => old.segments != segments || old.stroke != stroke;
 }
 
 class _Overdue extends StatelessWidget {
@@ -511,33 +592,34 @@ class _Bars extends StatelessWidget {
         child: Center(child: Text(tr('Nothing in this period yet', 'Aún no hay nada en este periodo'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500))),
       );
     }
-    final gap = shown.length > 20 ? 2.0 : (shown.length > 10 ? 4.0 : 8.0);
+    final gap = shown.length > 20 ? 2.0 : (shown.length > 12 ? 4.0 : 0.0);
 
     final every = labels == null || shown.length <= 12 || labels!.any((l) => l.isEmpty) ? 1 : (shown.length / 7).ceil();
     final widest = labels == null ? 0.0 : labels!.fold<double>(0, (a, l) => max(a, l.length * 8.0 + 8));
     return SizedBox(
       height: height,
       child: Stack(children: [
+        // Rejilla suave de cuatro líneas y el máximo a la derecha, como las gráficas de Revolut.
+        for (var g = 0; g < 4; g++) Positioned(left: 0, right: 34, top: 14 + (plotH - 15) * g / 4, child: const Divider(height: 1, thickness: 1, color: C.line)),
         Positioned(
-          left: 0,
           right: 0,
-          top: 0,
-          child: Row(children: [
-            Text(peak == 0 ? '0' : '$peak$unit', style: const TextStyle(fontSize: Fs.xxs, color: C.dim, fontFeatures: _tab)),
-            const SizedBox(width: Sp.sm),
-            const Expanded(child: Divider(height: 1, thickness: 1, color: C.lineSoft)),
-          ]),
+          top: 6,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(R.xs)),
+            child: Text('$peak$unit', style: const TextStyle(fontSize: Fs.xxs, color: C.muted, fontWeight: FontWeight.w600, fontFeatures: _tab)),
+          ),
         ),
-        Positioned(left: 0, right: 0, top: plotH - 1, child: const Divider(height: 1, thickness: 1, color: C.line)),
+        Positioned(left: 0, right: 34, top: plotH - 1, child: const Divider(height: 1, thickness: 1.5, color: C.lineStrong)),
         if (average && avg > 0)
           Positioned(
             left: 0,
-            right: 0,
+            right: 34,
             top: 14 + (plotH - 15) * (1 - avg / top),
             child: Tooltip(message: 'Media: ${avg.toStringAsFixed(1)}$unit', child: const SizedBox(height: 1, child: CustomPaint(painter: _Dash()))),
           ),
         Padding(
-          padding: const EdgeInsets.only(top: 14),
+          padding: const EdgeInsets.only(top: 14, right: 34),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             for (var i = 0; i < shown.length; i++)
               Expanded(
@@ -550,11 +632,15 @@ class _Bars extends StatelessWidget {
                         tween: Tween(begin: 0, end: shown[i] / top),
                         duration: Mo.panel,
                         curve: Mo.ease,
-                        builder: (_, v, __) => Container(
-                          height: shown[i] == 0 ? 2 : max(3.0, (plotH - 15) * v),
-                          decoration: BoxDecoration(
-                            color: shown[i] == 0 ? C.s4 : (i == hi || hi < 0 ? color : C.ghost),
-                            borderRadius: const BorderRadius.vertical(top: Radius.circular(3), bottom: Radius.circular(1)),
+                        builder: (_, v, __) => FractionallySizedBox(
+                          widthFactor: shown.length <= 12 ? .62 : 1,
+                          child: Container(
+                            height: shown[i] == 0 ? 3 : max(4.0, (plotH - 15) * v),
+                            decoration: BoxDecoration(
+                              // La barra que importa en su color; las demás, en un tono apagado del mismo color.
+                              color: shown[i] == 0 ? C.s4 : (i == hi || hi < 0 ? color : Color.lerp(color, C.s4, .72)),
+                              borderRadius: BorderRadius.vertical(top: Radius.circular(shown.length <= 12 ? 6 : 3), bottom: const Radius.circular(2)),
+                            ),
                           ),
                         ),
                       ),
@@ -597,8 +683,8 @@ class _WeekPairs extends StatelessWidget {
     return SizedBox(
       height: plot + 22,
       child: Stack(children: [
-        for (var i = 1; i <= 3; i++) Positioned(left: 0, right: 0, top: plot * (i - 1) / 3, child: const Divider(height: 1, thickness: 1, color: C.lineSoft)),
-        Positioned(left: 0, right: 0, top: plot - 1, child: const Divider(height: 1, thickness: 1, color: C.line)),
+        for (var i = 1; i <= 3; i++) Positioned(left: 0, right: 0, top: plot * (i - 1) / 3, child: const Divider(height: 1, thickness: 1, color: C.line)),
+        Positioned(left: 0, right: 0, top: plot - 1, child: const Divider(height: 1, thickness: 1.5, color: C.lineStrong)),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           for (var i = 0; i < 12; i++)
             Expanded(
@@ -608,7 +694,7 @@ class _WeekPairs extends StatelessWidget {
                   SizedBox(
                     height: plot,
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      for (final (v, c) in [(done[i], C.green), (made[i], C.faint)]) ...[
+                      for (final (v, c) in [(done[i], C.green), (made[i], C.ghost)]) ...[
                         TweenAnimationBuilder<double>(
                           tween: Tween(begin: 0, end: v / top),
                           duration: Mo.panel,
@@ -616,7 +702,7 @@ class _WeekPairs extends StatelessWidget {
                           builder: (_, k, _) => Container(
                             width: 9,
                             height: v == 0 ? 2 : max(3.0, (plot - 6) * k),
-                            decoration: BoxDecoration(color: v == 0 ? C.s3 : c, borderRadius: const BorderRadius.vertical(top: Radius.circular(3), bottom: Radius.circular(1))),
+                            decoration: BoxDecoration(color: v == 0 ? C.s3 : c, borderRadius: const BorderRadius.vertical(top: Radius.circular(5), bottom: Radius.circular(2))),
                           ),
                         ),
                         const SizedBox(width: 3),
@@ -671,36 +757,55 @@ class _Ranking extends StatelessWidget {
   Widget build(BuildContext context) {
     final entries = m.entries.toList();
     if (sorted) entries.sort((a, b) => b.value.compareTo(a.value));
-    final top = entries.isEmpty ? 1 : entries.map((e) => e.value).reduce(max);
+    final shown = entries.take(5).toList();
+    final sum = max(1, entries.fold<int>(0, (a, e) => a + e.value));
+    final lead = shown.isEmpty ? null : shown.first;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _Head(title),
-      const SizedBox(height: Sp.md),
-      if (entries.isEmpty) Text(tr('Nothing yet.', 'Nada todavía.'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
-      for (final e in entries.take(6))
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: Sp.xs + 2),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Container(width: 7, height: 7, decoration: BoxDecoration(color: color(e.key), shape: BoxShape.circle)),
-              const SizedBox(width: Sp.sm),
-              Expanded(child: Text(e.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
-              Text('${e.value}', style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text, fontFeatures: _tab)),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 44),
-                child: Text('${(e.value / max(1, total) * 100).round()} %', maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: _tab)),
+      // Cabecera como las tarjetas de gastos de Revolut: dato a la izquierda, anillo a la derecha.
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+            const SizedBox(height: Sp.xs),
+            if (lead != null) ...[
+              FitText(lead.key, minScale: .7, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
+              const SizedBox(height: 2),
+              Text(tr('${lead.value} of $sum tasks', '${lead.value} de $sum tareas'), style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: _tab)),
+            ] else
+              Text(tr('Nothing yet.', 'Nada todavía.'), style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+          ]),
+        ),
+        const SizedBox(width: Sp.md),
+        SizedBox(
+          width: 76,
+          height: 76,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: Mo.slow * 2,
+            curve: Mo.settle,
+            builder: (_, k, _) => CustomPaint(
+              painter: _Ring(segments: [for (final e in entries) (e.value / sum * k, color(e.key))]),
+              child: Center(
+                child: lead == null
+                    ? null
+                    : Text('${(lead.value / sum * 100 * k).round()}%', style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
               ),
-            ]),
-            const SizedBox(height: Sp.xs + 2),
-            LayoutBuilder(
-              builder: (_, c) => Stack(children: [
-                Container(height: 4, decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(2))),
-                TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: e.value / top),
-                  duration: Mo.panel,
-                  curve: Mo.ease,
-                  builder: (_, v, __) => Container(width: c.maxWidth * v, height: 4, decoration: BoxDecoration(color: color(e.key).withValues(alpha: .8), borderRadius: BorderRadius.circular(2))),
-                ),
-              ]),
+            ),
+          ),
+        ),
+      ]),
+      const SizedBox(height: Sp.md),
+      for (final e in shown)
+        SizedBox(
+          height: 32,
+          child: Row(children: [
+            Container(width: 10, height: 10, decoration: BoxDecoration(color: color(e.key), shape: BoxShape.circle)),
+            const SizedBox(width: Sp.sm + 2),
+            Expanded(child: Text(e.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500))),
+            Text('${e.value}', style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48),
+              child: Text('${(e.value / sum * 100).round()} %', maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: _tab)),
             ),
           ]),
         ),
