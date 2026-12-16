@@ -97,7 +97,7 @@ class DaySentence extends StatelessWidget {
     void grey(String t) => spans.add(TextSpan(text: t, style: _grey));
     void chip(IconData icon, String t, {Color tint = C.text2, VoidCallback? onTap}) => spans.add(WidgetSpan(
           alignment: PlaceholderAlignment.middle,
-          child: _Fact(icon: icon, text: t, tint: tint, onTap: onTap),
+          child: SentenceFact(icon: icon, text: t, tint: tint, onTap: onTap),
         ));
     String and(int i, int len) => i == 0 ? '' : (i == len - 1 ? tr(' and ', ' y ') : ', ');
 
@@ -152,15 +152,27 @@ class DaySentence extends StatelessWidget {
       grey(tr(' from before.', '.'));
     }
 
-    return Text.rich(
-      TextSpan(children: spans),
-      style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, height: 1.45, letterSpacing: -.3),
-    );
+    return SentenceText(spans);
   }
 }
 
-class _Fact extends StatelessWidget {
-  const _Fact({required this.icon, required this.text, required this.tint, this.onTap});
+/// Una frase con datos dentro: relleno en gris y datos en blanco con su icono.
+class SentenceText extends StatelessWidget {
+  const SentenceText(this.spans, {super.key});
+  final List<InlineSpan> spans;
+
+  static const grey = DaySentence._grey;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+        TextSpan(children: spans),
+        style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, height: 1.45, letterSpacing: -.3),
+      );
+}
+
+/// Un dato dentro de una frase: icono en su cuadradito y el texto en blanco.
+class SentenceFact extends StatelessWidget {
+  const SentenceFact({super.key, required this.icon, required this.text, required this.tint, this.onTap});
   final IconData icon;
   final String text;
   final Color tint;

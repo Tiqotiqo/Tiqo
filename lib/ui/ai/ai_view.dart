@@ -418,7 +418,7 @@ class _AiViewState extends State<AiView> {
                           top: 0,
                           left: 0,
                           right: 0,
-                          height: min(box.maxHeight * .6, 420),
+                          height: min(box.maxHeight * .36, 260),
                           child: IgnorePointer(
                             child: AnimatedOpacity(opacity: v.chat.isEmpty && !Wallpaper.instance.hasImage ? 1 : 0, duration: Mo.slow, child: const AiCover(fadeTop: true)),
                           ),
@@ -438,7 +438,7 @@ class _AiViewState extends State<AiView> {
             top: 0,
             left: 0,
             right: 0,
-            height: box.maxWidth < 600 ? box.maxHeight * .62 : min(box.maxHeight * .64, 600),
+            height: box.maxHeight * .36,
             child: IgnorePointer(
               child: AnimatedOpacity(
                 opacity: v.chat.isEmpty && !Wallpaper.instance.hasImage ? 1 : 0,
