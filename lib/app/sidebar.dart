@@ -34,7 +34,7 @@ final destIcons = {
   Dest.calendar: (Ic.calendarDays, tr('Calendar', 'Calendario')),
   Dest.tasks: (Ic.squareCheck, tr('Tasks', 'Tareas')),
   Dest.habits: (Ic.flame, tr('Habits', 'Hábitos')),
-  Dest.board: (Ic.board, 'Canvas'),
+  Dest.board: (Ic.board, tr('Canvas', 'Tablero')),
   Dest.focus: (Ic.timer, 'Focus'),
   Dest.matrix: (Ic.layoutGrid, tr('Matrix', 'Matriz')),
   Dest.countdowns: (Ic.hourglass, tr('Countdowns', 'Cuentas atrás')),

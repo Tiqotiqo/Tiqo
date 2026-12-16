@@ -46,7 +46,7 @@ final _groups = [
   [
     _RailItem(Dest.notes, Ic.notebook, IcF.notebook, tr('Vault', 'Bóveda'), motion: IconMotion.tilt),
     _RailItem(Dest.canvas, Ic.pencilLine, IcF.pencilLine, tr('Sketch', 'Lienzo'), motion: IconMotion.tilt),
-    _RailItem(Dest.board, Ic.board, IcF.board, 'Canvas', motion: IconMotion.pop),
+    _RailItem(Dest.board, Ic.board, IcF.board, tr('Canvas', 'Tablero'), motion: IconMotion.pop),
     _RailItem(Dest.study, Ic.student, IcF.student, tr('Studies', 'Estudios'), motion: IconMotion.lift),
     _RailItem(Dest.files, Ic.file, IcF.file, tr('Files', 'Archivos'), motion: IconMotion.lift),
   ],

@@ -108,7 +108,7 @@ class _Gallery extends StatelessWidget {
       children: [
         FabClaim(onTap: create),
         PageHead(
-          title: 'Canvas',
+          title: tr('Canvas', 'Tablero'),
           phoneSub: items.isEmpty ? tr('Free-form idea board', 'Tablero libre de ideas') : null,
           sub: items.isEmpty ? tr('Cards, notes and images connected on a free-form board', 'Tarjetas, notas e imágenes unidas en un tablero libre') : '${items.length} ${items.length == 1 ? tr('board', 'tablero') : tr('boards', 'tableros')}',
           onMenu: onMenu,
@@ -172,7 +172,7 @@ class _BoardCard extends StatelessWidget {
       } else if (r == 'del' && context.mounted) {
         if (!await confirmSq(context, tr('Delete "${board.title}"', 'Borrar «${board.title}»'), tr('The canvas is deleted with all its cards and connections. This can\'t be undone.', 'Se borra el lienzo con todas sus tarjetas y uniones. No se puede deshacer.'))) return;
         Vault.instance.deleteBoard(board);
-        if (context.mounted) toast(context, tr('Canvas deleted', 'Canvas borrado'));
+        if (context.mounted) toast(context, tr('Canvas deleted', 'Tablero borrado'));
       }
     }
 
@@ -412,7 +412,7 @@ class _BoardEditorState extends State<BoardEditor> {
     if (kind == 'canvas') {
       final data = utf8.encode(const JsonEncoder.withIndent('  ').convert({'nodes': _nodes, 'edges': _edges}));
       final r = await FilePicker.platform.saveFile(fileName: '$name.canvas', bytes: Uint8List.fromList(data));
-      if (r != null && mounted) toast(context, tr('Canvas exported', 'Canvas exportado'));
+      if (r != null && mounted) toast(context, tr('Canvas exported', 'Tablero exportado'));
       return;
     }
     setState(() => _exporting = true);
@@ -452,7 +452,7 @@ class _BoardEditorState extends State<BoardEditor> {
       }
       im.dispose();
       final r = await FilePicker.platform.saveFile(fileName: '$name.$ext', bytes: out);
-      if (r != null && mounted) toast(context, tr('Canvas exported', 'Canvas exportado'));
+      if (r != null && mounted) toast(context, tr('Canvas exported', 'Tablero exportado'));
     } catch (_) {
       if (mounted) toast(context, tr('Couldn\'t export', 'No se pudo exportar'));
     } finally {
@@ -864,7 +864,7 @@ class _BoardEditorState extends State<BoardEditor> {
                 height: 36,
                 child: Row(
                   children: [
-                    IconBtn(Ic.chevronLeft, size: 32, iconSize: 17, tip: tr('Back to Canvas (Esc)', 'Volver a Canvas (Esc)'), onTap: widget.onBack),
+                    IconBtn(Ic.chevronLeft, size: 32, iconSize: 17, tip: tr('Back to Canvas (Esc)', 'Volver al tablero (Esc)'), onTap: widget.onBack),
                     const SizedBox(width: Sp.xs),
                     Expanded(
                       child: TextField(
