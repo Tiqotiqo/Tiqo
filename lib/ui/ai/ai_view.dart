@@ -381,7 +381,7 @@ class _AiViewState extends State<AiView> {
                 const Icon(Ic.chatAi, size: 18, color: C.text2),
                 const SizedBox(width: Sp.sm + 2),
                 Text(
-                  tr('Assistant', 'Asistente'),
+                  'Tiqo',
                   style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, height: 1.2),
                 ),
                 const SizedBox(width: Sp.sm),
@@ -451,7 +451,7 @@ class _AiViewState extends State<AiView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               PageHead(
-                title: tr('Assistant', 'Asistente'),
+                title: 'Tiqo',
                 sub: null,
                 onMenu: widget.onMenu,
                 actions: [
@@ -853,7 +853,7 @@ class _ConfigState extends State<_Config> {
                 Field(key: ValueKey('b${p.id}'), controller: _base, mono: true, icon: Ic.link, onChanged: (t) => s.setSetting('aiBase:${p.id}', t.trim())),
                 const SizedBox(height: Sp.sm),
                 Text(
-                  tr('The assistant can create and complete tasks, read and create notes and see your studies.', 'El asistente puede crear y completar tareas, leer y crear notas y ver tus estudios.'),
+                  tr('Tiqo can create and complete tasks, read and create notes and see your studies.', 'Tiqo puede crear y completar tareas, leer y crear notas y ver tus estudios.'),
                   style: TextStyle(color: C.faint, fontSize: Fs.xs, height: 1.45),
                 ),
               ]),
@@ -1060,7 +1060,7 @@ class _Answer extends StatelessWidget {
                   const SizedBox(width: Sp.md - 2),
                   Expanded(
                     child: Text(
-                      noKey ? tr('Your key is missing to use the assistant.', 'Falta tu clave para usar el asistente.') : text,
+                      noKey ? tr('Tiqo needs your key to answer.', 'A Tiqo le falta tu clave para responder.') : text,
                       style: const TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w500, height: 1.4),
                     ),
                   ),
