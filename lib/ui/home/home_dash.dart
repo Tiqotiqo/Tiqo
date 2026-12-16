@@ -138,7 +138,7 @@ class _HeroTextState extends State<_HeroText> {
                 toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE, d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(_now)),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: Fs.md, fontWeight: FontWeight.w400, shadows: shadow),
+                style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: Fs.md, fontWeight: FontWeight.w500, shadows: shadow),
               ),
             ],
           ),
@@ -147,7 +147,7 @@ class _HeroTextState extends State<_HeroText> {
         const SizedBox(width: Sp.lg),
         Text(
           DateFormat('HH:mm').format(_now),
-          style: const TextStyle(color: Colors.white, fontSize: 38, height: 1, fontWeight: FontWeight.w400, letterSpacing: -2, shadows: shadow, fontFeatures: [ui.FontFeature.tabularFigures()]),
+          style: const TextStyle(color: Colors.white, fontSize: 38, height: 1, fontWeight: FontWeight.w500, letterSpacing: -2, shadows: shadow, fontFeatures: [ui.FontFeature.tabularFigures()]),
         ),
         ],
       ],
@@ -371,7 +371,7 @@ class _TileState extends State<_Tile> {
                           const SizedBox(width: Sp.sm),
                           Text(
                             widget.meta!,
-                            style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400, fontFeatures: [ui.FontFeature.tabularFigures()]),
+                            style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [ui.FontFeature.tabularFigures()]),
                           ),
                         ],
                       ],
@@ -434,7 +434,7 @@ class _TileLink extends StatelessWidget {
       children: [
         Text(
           label,
-          style: TextStyle(color: h ? C.text : C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400),
+          style: TextStyle(color: h ? C.text : C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500),
         ),
         Icon(Ic.chevronRight, size: 12, color: h ? C.text : C.faint),
       ],
@@ -624,7 +624,7 @@ class _CheckRowState extends State<_CheckRow> {
                     t.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: C.text, fontSize: Fs.sm + .5, fontWeight: FontWeight.w400, decoration: _done ? TextDecoration.lineThrough : null, decorationColor: C.faint),
+                    style: TextStyle(color: C.text, fontSize: Fs.sm + .5, fontWeight: FontWeight.w500, decoration: _done ? TextDecoration.lineThrough : null, decorationColor: C.faint),
                   ),
                 ),
               ),
@@ -714,7 +714,7 @@ class _HabitRow extends StatelessWidget {
                   h.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400),
+                  style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500),
                 ),
                 if (streak > 1 || h.goal > 1)
                   FitText(
@@ -925,7 +925,7 @@ class _WeekTile extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.end,
-                          style: TextStyle(color: diff > 0 ? C.green : (diff < 0 ? C.muted : C.faint), fontSize: Fs.xs, fontWeight: FontWeight.w400),
+                          style: TextStyle(color: diff > 0 ? C.green : (diff < 0 ? C.muted : C.faint), fontSize: Fs.xs, fontWeight: FontWeight.w500),
                         ),
                       )
                     : const SizedBox.shrink(),
@@ -1001,7 +1001,7 @@ class _ProgressTile extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(color: C.text2, fontSize: Fs.sm, fontWeight: FontWeight.w400),
+                style: const TextStyle(color: C.text2, fontSize: Fs.sm, fontWeight: FontWeight.w500),
               ),
               const SizedBox(width: Sp.sm),
               Expanded(
@@ -1087,7 +1087,7 @@ class _DatesTile extends StatelessWidget {
                             c.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400),
+                            style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500),
                           ),
                         ),
                         Text(() {
@@ -1156,7 +1156,7 @@ class _NotesTile extends StatelessWidget {
                                   n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400),
+                                  style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500),
                                 ),
                                 Text(
                                   [if (n.folder.isNotEmpty) n.folder, tr('${n.words} words', '${n.words} palabras')].join(' · '),

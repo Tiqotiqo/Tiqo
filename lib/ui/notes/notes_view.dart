@@ -494,7 +494,7 @@ class _MNotesState extends State<_MNotes> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
                 const SizedBox(height: 2),
-                MCount(list.length == 1 ? tr('1 note', '1 nota') : tr('${list.length} notes', '${list.length} notas'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
+                MCount(list.length == 1 ? tr('1 note', '1 nota') : tr('${list.length} notes', '${list.length} notas'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
               ]),
             ),
             MRound(_search ? Ic.x : Ic.search, tip: tr('Search', 'Buscar'), onTap: () => setState(() {
@@ -730,7 +730,7 @@ class _NoteCard extends StatelessWidget {
                           note.folder,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontWeight: FontWeight.w400),
+                          style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontWeight: FontWeight.w500),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -836,7 +836,7 @@ class _TopBar extends StatelessWidget {
                       tr('Vault', 'Bóveda'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: kFaint, fontWeight: FontWeight.w400),
+                      style: TextStyle(color: kFaint, fontWeight: FontWeight.w500),
                     ),
                   ),
                 if (note != null && nn.mode != 'graph' && note!.folder.isNotEmpty) ...[
@@ -845,7 +845,7 @@ class _TopBar extends StatelessWidget {
                       note!.folder,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: kFaint, fontWeight: FontWeight.w400),
+                      style: const TextStyle(color: kFaint, fontWeight: FontWeight.w500),
                     ),
                   ),
                 ],
@@ -861,7 +861,7 @@ class _TopBar extends StatelessWidget {
                       note!.title.isEmpty ? tr('Untitled', 'Sin título') : note!.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: kText, fontWeight: FontWeight.w400),
+                      style: const TextStyle(color: kText, fontWeight: FontWeight.w500),
                     ),
                   ),
                 ],
@@ -875,7 +875,7 @@ class _TopBar extends StatelessWidget {
                       tr('Graph', 'Grafo'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: kText, fontWeight: FontWeight.w400),
+                      style: TextStyle(color: kText, fontWeight: FontWeight.w500),
                     ),
                   ),
                 ],
@@ -1300,7 +1300,7 @@ class _NoteBodyState extends State<_NoteBody> {
                 maxLines: null,
                 expands: true,
                 textAlignVertical: TextAlignVertical.top,
-                style: const TextStyle(fontSize: Fs.base, height: 1.6, color: kText, fontWeight: FontWeight.w400),
+                style: const TextStyle(fontSize: Fs.base, height: 1.6, color: kText, fontWeight: FontWeight.w500),
                 cursorColor: C.text,
                 cursorWidth: 1.6,
                 cursorHeight: 19,
@@ -1554,7 +1554,7 @@ String _linkify(String body) => body.replaceAllMapped(Note.linkRe, (m) {
 
 MarkdownStyleSheet mdStyle(BuildContext context) {
   final a = Tq.of(context).accent;
-  const base = TextStyle(fontSize: Fs.base, height: 1.65, color: kText, fontWeight: FontWeight.w400);
+  const base = TextStyle(fontSize: Fs.base, height: 1.65, color: kText, fontWeight: FontWeight.w500);
   return MarkdownStyleSheet(
     p: base,
     h1: base.copyWith(fontSize: 28, fontWeight: FontWeight.w600, height: 1.3, letterSpacing: -.5),
@@ -1564,7 +1564,7 @@ MarkdownStyleSheet mdStyle(BuildContext context) {
     strong: const TextStyle(fontWeight: FontWeight.w700),
     del: const TextStyle(decoration: TextDecoration.lineThrough, color: kMuted),
     em: const TextStyle(fontStyle: FontStyle.italic),
-    a: TextStyle(color: a, fontWeight: FontWeight.w400, decoration: TextDecoration.underline, decorationColor: a.withValues(alpha: .4)),
+    a: TextStyle(color: a, fontWeight: FontWeight.w500, decoration: TextDecoration.underline, decorationColor: a.withValues(alpha: .4)),
     code: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, color: Color.lerp(a, Colors.white, .5), backgroundColor: Colors.white.withValues(alpha: .07)),
     codeblockDecoration: const BoxDecoration(),
     codeblockPadding: EdgeInsets.zero,
@@ -1604,7 +1604,7 @@ class _Links extends StatelessWidget {
           TextSpan(text: t),
           TextSpan(text: '  $n', style: const TextStyle(color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
         ]),
-        style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.faint),
+        style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint),
       ),
     );
     return Column(
@@ -1626,7 +1626,7 @@ class _Links extends StatelessWidget {
                     b.title.isEmpty ? tr('Untitled', 'Sin título') : b.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w400, color: kText),
+                    style: const TextStyle(fontWeight: FontWeight.w500, color: kText),
                   ),
                 ),
               ],
@@ -1688,7 +1688,7 @@ class _Meta extends StatelessWidget {
         const SizedBox(width: 5),
         Text(
           text,
-          style: const TextStyle(fontSize: Fs.xs, color: kMuted, fontWeight: FontWeight.w400),
+          style: const TextStyle(fontSize: Fs.xs, color: kMuted, fontWeight: FontWeight.w500),
         ),
       ],
     ),
@@ -2204,7 +2204,7 @@ class _TreeRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: Fs.sm,
-                      fontWeight: FontWeight.w400,
+                      fontWeight: FontWeight.w500,
                       color: on || h ? C.text : C.text2,
                     ),
                   ),
@@ -2218,7 +2218,7 @@ class _TreeRow extends StatelessWidget {
                     decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.xs)),
                     child: Text(
                       '$count',
-                      style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w400, color: C.faint, height: 1, fontFeatures: [FontFeature.tabularFigures()]),
+                      style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, color: C.faint, height: 1, fontFeatures: [FontFeature.tabularFigures()]),
                     ),
                   ),
               ],
@@ -2260,7 +2260,7 @@ class _NewNoteBtnState extends State<_NewNoteBtn> {
             Icon(Ic.squarePen, size: 16, color: _h ? C.text : C.faint),
             const SizedBox(width: Sp.sm + 2),
             Expanded(
-              child: Text(tr('New note', 'Nueva nota'), style: TextStyle(fontWeight: FontWeight.w400, color: C.text, fontSize: Fs.sm)),
+              child: Text(tr('New note', 'Nueva nota'), style: TextStyle(fontWeight: FontWeight.w500, color: C.text, fontSize: Fs.sm)),
             ),
           ],
         ),
@@ -2380,7 +2380,7 @@ void _undoToast(BuildContext context, String text, VoidCallback onUndo) {
                 const Icon(Ic.trash2, size: 13, color: C.amber),
                 const SizedBox(width: Sp.sm),
                 Flexible(
-                  child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
+                  child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
                 ),
                 const SizedBox(width: Sp.md),
                 Hover(

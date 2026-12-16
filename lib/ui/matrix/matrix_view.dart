@@ -180,7 +180,7 @@ class _QuadCardState extends State<_QuadCard> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(q.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: phone ? Fs.lg : Fs.md, fontWeight: phone ? FontWeight.w700 : FontWeight.w400, color: kText)),
+                    Text(q.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: phone ? Fs.lg : Fs.md, fontWeight: phone ? FontWeight.w700 : FontWeight.w500, color: kText)),
                     Text(q.hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: kFaint)),
                   ]),
                 ),
@@ -244,7 +244,7 @@ Future<void> _configure(BuildContext context) => showSqDialog(
         final lists = [for (final v in s.setting<List>('mxLists', const [])) v as String];
         Widget label(String t) => Padding(
               padding: const EdgeInsets.only(top: 16, bottom: 8),
-              child: Text(t, style: const TextStyle(fontSize: Fs.xs, color: kMuted, fontWeight: FontWeight.w400)),
+              child: Text(t, style: const TextStyle(fontSize: Fs.xs, color: kMuted, fontWeight: FontWeight.w500)),
             );
         return Padding(
           padding: const EdgeInsets.all(22),

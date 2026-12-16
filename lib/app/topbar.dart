@@ -261,7 +261,7 @@ class _TabState extends State<_Tab> {
                   softWrap: false,
                   style: TextStyle(
                     fontSize: Fs.sm,
-                    fontWeight: on ? FontWeight.w400 : FontWeight.w400,
+                    fontWeight: on ? FontWeight.w500 : FontWeight.w500,
                     color: on ? Colors.white : Colors.white60,
                   ),
                 ),

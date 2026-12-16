@@ -157,7 +157,7 @@ class CountdownsView extends StatelessWidget {
               }),
               if (c0HasTime(date)) IconBtn(Ic.x, tip: tr('Remove time', 'Quitar hora'), size: 28, iconSize: 14, onTap: () => set(() => date = DateTime(date.year, date.month, date.day))),
               const Spacer(),
-              Text(tr('Every year', 'Cada año'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.text2)),
+              Text(tr('Every year', 'Cada año'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2)),
               const SizedBox(width: Sp.sm),
               Toggle(yearly, (v) => set(() => yearly = v)),
             ]),
@@ -237,7 +237,7 @@ class _Card extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 5),
                 child: Text(days > 0 ? (n == 1 ? tr('day', 'día') : tr('days', 'días')) : (n == 1 ? tr('day since', 'día desde') : tr('days since', 'días desde')),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
               ),
             ),
           if (days == 0) const Spacer(),
@@ -250,7 +250,7 @@ class _Card extends StatelessWidget {
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md, height: 1.25)),
           ),
           if (c.hasTime)
-            Text(_left(c, now), style: TextStyle(fontSize: Fs.xs, color: days == 0 ? C.amber : C.faint, fontWeight: FontWeight.w400, fontFeatures: const [FontFeature.tabularFigures()])),
+            Text(_left(c, now), style: TextStyle(fontSize: Fs.xs, color: days == 0 ? C.amber : C.faint, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
         ]),
         const SizedBox(height: Sp.md),
         ClipRRect(

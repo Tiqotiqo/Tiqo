@@ -251,7 +251,7 @@ Future<void> showFileInfo(BuildContext context, {required String name, required 
                 decoration: BoxDecoration(border: i == 0 ? null : const Border(top: BorderSide(color: C.lineSoft))),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   SizedBox(width: 150, child: Text(rows[i].$1, style: const TextStyle(fontSize: Fs.sm, color: C.faint))),
-                  Expanded(child: SelectableText(rows[i].$2!, style: const TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w400))),
+                  Expanded(child: SelectableText(rows[i].$2!, style: const TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w500))),
                 ]),
               ),
           ]),

@@ -184,7 +184,7 @@ class _AiViewState extends State<AiView> {
               keyboardType: TextInputType.multiline,
               textCapitalization: TextCapitalization.sentences,
               scrollPadding: const EdgeInsets.only(bottom: 120),
-              style: const TextStyle(color: C.text, fontSize: Fs.md, fontWeight: FontWeight.w400, height: 1.45),
+              style: const TextStyle(color: C.text, fontSize: Fs.md, fontWeight: FontWeight.w500, height: 1.45),
               cursorColor: C.text,
               decoration: InputDecoration(
                 hintText: tr('Ask or request anything…', 'Pregunta o pide algo…'),
@@ -217,7 +217,7 @@ class _AiViewState extends State<AiView> {
                               aiReady(s) ? '${activeAiAccount(s) ?? p.name} · ${modelName(s.setting<String>('aiModel:${p.id}', p.model))}' : tr('Not connected · Choose your AI', 'Sin conectar · Elige tu IA'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: Fs.xs, color: h ? C.text2 : C.faint, fontWeight: FontWeight.w400),
+                              style: TextStyle(fontSize: Fs.xs, color: h ? C.text2 : C.faint, fontWeight: FontWeight.w500),
                             ),
                           ),
                           const SizedBox(width: 4),
@@ -263,7 +263,7 @@ class _AiViewState extends State<AiView> {
               Text(
                 greeting(DateTime.now()),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w400, shadows: [Shadow(color: Colors.black, blurRadius: 16), Shadow(color: Colors.black, blurRadius: 6)]),
+                style: const TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w500, shadows: [Shadow(color: Colors.black, blurRadius: 16), Shadow(color: Colors.black, blurRadius: 6)]),
               ),
               const SizedBox(height: Sp.xs + 2),
               Text(
@@ -312,7 +312,7 @@ class _AiViewState extends State<AiView> {
                                         const SizedBox(width: Sp.sm + 2),
                                         Text(
                                           tr('Thinking…', 'Pensando…'),
-                                          style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400),
+                                          style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500),
                                         ),
                                       ],
                                     ),
@@ -340,7 +340,7 @@ class _AiViewState extends State<AiView> {
                                       decoration: sqBox(color: C.s7, r: R.xl - 2),
                                       child: SelectableText(
                                         m.text,
-                                        style: const TextStyle(color: C.text, fontWeight: FontWeight.w400, fontSize: Fs.md, height: 1.45),
+                                        style: const TextStyle(color: C.text, fontWeight: FontWeight.w500, fontSize: Fs.md, height: 1.45),
                                       ),
                                     ),
                                   )
@@ -390,7 +390,7 @@ class _AiViewState extends State<AiView> {
                     p.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400, height: 1.2),
+                    style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500, height: 1.2),
                   ),
                 ),
                 if (v.chat.isNotEmpty) IconBtn(Ic.trash2, tip: tr('Clear chat', 'Vaciar chat'), size: 30, iconSize: 16, onTap: v.clearChat),
@@ -567,7 +567,7 @@ class _ConfigState extends State<_Config> {
       padding: const EdgeInsets.fromLTRB(2, Sp.lg + 2, 0, Sp.sm),
       child: Text(
         t,
-        style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.faint),
+        style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint),
       ),
     );
     return Panel(
@@ -637,7 +637,7 @@ class _ConfigState extends State<_Config> {
                           tr('Signed in as ${ChatgptAuth.email ?? 'your account'}', 'Dentro como ${ChatgptAuth.email ?? 'tu cuenta'}'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w400),
+                          style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500),
                         ),
                       ),
                       Btn(
@@ -710,7 +710,7 @@ class _ConfigState extends State<_Config> {
                         _status!,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: Fs.xs, color: _ok ? C.green : C.red, fontWeight: FontWeight.w400),
+                        style: TextStyle(fontSize: Fs.xs, color: _ok ? C.green : C.red, fontWeight: FontWeight.w500),
                       ),
                     ),
                 ],
@@ -753,7 +753,7 @@ class _ConfigState extends State<_Config> {
                                     modelName(cur),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w400),
+                                    style: const TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w500),
                                   ),
                                 ),
                                 const SizedBox(width: Sp.xs),
@@ -797,7 +797,7 @@ class _ConfigState extends State<_Config> {
                               a.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.text),
+                              style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text),
                             ),
                           ),
                           Text(
@@ -926,7 +926,7 @@ class _ConfigState extends State<_Config> {
                       McpHost.running ? tr('Running on port ${McpHost.port}', 'Activo en el puerto ${McpHost.port}') : tr('Off', 'Apagado'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.text),
+                      style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text),
                     ),
                   ),
                   Btn(
@@ -1061,7 +1061,7 @@ class _Answer extends StatelessWidget {
                   Expanded(
                     child: Text(
                       noKey ? tr('Your key is missing to use the assistant.', 'Falta tu clave para usar el asistente.') : text,
-                      style: const TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w400, height: 1.4),
+                      style: const TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w500, height: 1.4),
                     ),
                   ),
                   if (noKey) ...[const SizedBox(width: Sp.sm), Btn(tr('Add key', 'Añadir clave'), dense: true, primary: true, onTap: onConfig)],

@@ -468,7 +468,7 @@ class FocusView extends StatelessWidget {
                 duration: springMs,
                 child: Text(phaseLabel(f),
                     key: ValueKey(phaseLabel(f)),
-                    style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, letterSpacing: .2, color: tq.muted)),
+                    style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, letterSpacing: .2, color: tq.muted)),
               ),
               const SizedBox(height: Sp.xl),
               GestureDetector(
@@ -507,7 +507,7 @@ class FocusView extends StatelessWidget {
                       child: Text(task?.title ?? tr('Link task', 'Vincular tarea'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: task != null ? C.text : C.muted)),
+                          style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: task != null ? C.text : C.muted)),
                     ),
                   ]),
                 ),
@@ -643,7 +643,7 @@ class FocusView extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Text(weekdayShort[week[i].weekday - 1], style: TextStyle(fontSize: Fs.xs, fontWeight: week[i] == today ? FontWeight.w600 : FontWeight.w400, color: week[i] == today ? C.text : C.faint)),
+                      Text(weekdayShort[week[i].weekday - 1], style: TextStyle(fontSize: Fs.xs, fontWeight: week[i] == today ? FontWeight.w600 : FontWeight.w500, color: week[i] == today ? C.text : C.faint)),
                     ]),
                   ),
                 ),
@@ -664,7 +664,7 @@ class FocusView extends StatelessWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(x.taskId != null ? (s.tasks[x.taskId]?.title ?? tr('Task deleted', 'Tarea borrada')) : (x.habitId != null ? (s.habits[x.habitId]?.name ?? tr('Habit', 'Hábito')) : tr('No task', 'Sin tarea')),
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text)),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
                       const SizedBox(height: 2),
                       Text('${DateFormat('EEE d, HH:mm', Lang.code).format(x.start)}${x.note.isEmpty ? '' : ' · ${x.note}'}',
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
@@ -688,7 +688,7 @@ class FocusView extends StatelessWidget {
               child: Column(children: [
                 Icon(Ic.hourglass, size: 20, color: C.faint),
                 SizedBox(height: Sp.sm),
-                Text(tr('No sessions yet', 'Aún sin sesiones'), style: TextStyle(color: C.text2, fontSize: Fs.md, fontWeight: FontWeight.w400)),
+                Text(tr('No sessions yet', 'Aún sin sesiones'), style: TextStyle(color: C.text2, fontSize: Fs.md, fontWeight: FontWeight.w500)),
                 SizedBox(height: 2),
                 Text(tr('Start a Pomodoro and it\'ll show up here.', 'Empieza un Pomodoro y aparecerá aquí.'), textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
               ]),
@@ -769,7 +769,7 @@ class FocusView extends StatelessWidget {
                       ),
                       const SizedBox(width: Sp.md),
                       Expanded(
-                        child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: h ? C.text : C.text2)),
+                        child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: h ? C.text : C.text2)),
                       ),
                     ]),
                   ),
@@ -1020,7 +1020,7 @@ class _ZenState extends State<_Zen> {
                 child: Text(t.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: Fs.sm, color: t.id == linked?.id ? C.text : C.text2, fontWeight: t.id == linked?.id ? FontWeight.w600 : FontWeight.w400)),
+                    style: TextStyle(fontSize: Fs.sm, color: t.id == linked?.id ? C.text : C.text2, fontWeight: t.id == linked?.id ? FontWeight.w600 : FontWeight.w500)),
               ),
             ]),
           ),
@@ -1060,7 +1060,7 @@ class _ZenState extends State<_Zen> {
                   ),
                 Center(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(phaseLabel(f), style: TextStyle(fontSize: Fs.sm, letterSpacing: .2, fontWeight: FontWeight.w400, color: fg.withValues(alpha: .7))),
+                    Text(phaseLabel(f), style: TextStyle(fontSize: Fs.sm, letterSpacing: .2, fontWeight: FontWeight.w500, color: fg.withValues(alpha: .7))),
                     const SizedBox(height: 24),
                     RepaintBoundary(
                       child: _FocusClock(
@@ -1131,7 +1131,7 @@ class _Settings extends StatelessWidget {
             IconBtn(Ic.minus, size: _touch(context) ? 40 : 28, iconSize: 14, tip: tr('Less', 'Menos'), onTap: value > minV && !f.running ? () => s.setSetting(key, value - step) : null),
             SizedBox(
               width: 62,
-              child: Text(unit.isEmpty ? '$value' : '$value $unit', textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+              child: Text(unit.isEmpty ? '$value' : '$value $unit', textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
             ),
             IconBtn(Ic.plus, size: _touch(context) ? 40 : 28, iconSize: 14, tip: tr('More', 'Más'), onTap: value < maxV && !f.running ? () => s.setSetting(key, value + step) : null),
           ]),

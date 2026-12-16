@@ -145,7 +145,7 @@ class _TreeRowState extends State<TreeRow> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: Fs.sm,
-                        fontWeight: on ? FontWeight.w400 : FontWeight.w400,
+                        fontWeight: on ? FontWeight.w500 : FontWeight.w500,
                         letterSpacing: -.1,
                         color: on || _h ? _ink : (widget.depth > 0 && !it.folder ? _ink2 : _inkSoft),
                       ),
@@ -193,7 +193,7 @@ class CountBadge extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 5),
         alignment: Alignment.center,
         decoration: BoxDecoration(color: on ? C.s7 : C.s4, borderRadius: BorderRadius.circular(R.xs)),
-        child: Text('$n', style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w400, color: on ? _ink : _ink3, height: 1, fontFeatures: const [FontFeature.tabularFigures()])),
+        child: Text('$n', style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, color: on ? _ink : _ink3, height: 1, fontFeatures: const [FontFeature.tabularFigures()])),
       );
 }
 

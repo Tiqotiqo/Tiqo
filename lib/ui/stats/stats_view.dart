@@ -508,7 +508,7 @@ class _Bars extends StatelessWidget {
     if (peak == 0) {
       return SizedBox(
         height: height,
-        child: Center(child: Text(tr('Nothing in this period yet', 'Aún no hay nada en este periodo'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400))),
+        child: Center(child: Text(tr('Nothing in this period yet', 'Aún no hay nada en este periodo'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500))),
       );
     }
     final gap = shown.length > 20 ? 2.0 : (shown.length > 10 ? 4.0 : 8.0);
@@ -569,7 +569,7 @@ class _Bars extends StatelessWidget {
                                   child: Text(labels![i],
                                       maxLines: 1,
                                       softWrap: false,
-                                      style: TextStyle(fontSize: Fs.xxs, color: i == hi ? C.text2 : C.faint, fontWeight: i == hi ? FontWeight.w600 : FontWeight.w400)),
+                                      style: TextStyle(fontSize: Fs.xxs, color: i == hi ? C.text2 : C.faint, fontWeight: i == hi ? FontWeight.w600 : FontWeight.w500)),
                                 ),
                         ),
                     ]),
@@ -631,7 +631,7 @@ class _WeekPairs extends StatelessWidget {
                             maxWidth: 80,
                             alignment: Alignment.bottomCenter,
                             child: Text(i == 11 ? tr('This', 'Esta') : fmt.format(addDays(monday, -7 * (11 - i))).replaceAll('.', ''),
-                                maxLines: 1, softWrap: false, style: TextStyle(fontSize: Fs.xxs, color: i == 11 ? C.text2 : C.faint, fontWeight: i == 11 ? FontWeight.w600 : FontWeight.w400)),
+                                maxLines: 1, softWrap: false, style: TextStyle(fontSize: Fs.xxs, color: i == 11 ? C.text2 : C.faint, fontWeight: i == 11 ? FontWeight.w600 : FontWeight.w500)),
                           ),
                   ),
                 ]),

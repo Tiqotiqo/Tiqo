@@ -337,7 +337,7 @@ class _TabState extends State<_Tab> {
                 widget.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: widget.on || _h ? kText : kMuted),
+                style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: widget.on || _h ? kText : kMuted),
               ),
             ),
             const SizedBox(width: 6),
@@ -349,7 +349,7 @@ class _TabState extends State<_Tab> {
               decoration: BoxDecoration(color: widget.on ? C.s4 : C.lineSoft, borderRadius: BorderRadius.circular(R.xs)),
               child: Text(
                 '${widget.count}',
-                style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w400, color: C.muted, height: 1, fontFeatures: [FontFeature.tabularFigures()]),
+                style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, color: C.muted, height: 1, fontFeatures: [FontFeature.tabularFigures()]),
               ),
             ),
           ],
@@ -609,7 +609,7 @@ class _NewCardState extends State<_NewCard> {
             const SizedBox(height: Sp.md),
             Text(
               tr('New sketch', 'Nuevo lienzo'),
-              style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: _h ? kText : kMuted),
+              style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: _h ? kText : kMuted),
             ),
           ],
         ),
@@ -652,7 +652,7 @@ class _SketchRow extends StatelessWidget {
                 s.title.isEmpty ? tr('Untitled', 'Sin título') : s.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w400, color: kText, fontSize: Fs.md),
+                style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.md),
               ),
             ),
             if (!narrow)
@@ -790,7 +790,7 @@ class _SketchPainter extends CustomPainter {
         final tp = TextPainter(
           text: TextSpan(
             text: e['v'],
-            style: TextStyle(color: color, fontSize: (e['sz'] as num).toDouble(), fontWeight: FontWeight.w400, fontFamily: appFont, height: 1.3),
+            style: TextStyle(color: color, fontSize: (e['sz'] as num).toDouble(), fontWeight: FontWeight.w500, fontFamily: appFont, height: 1.3),
           ),
           textDirection: TextDirection.ltr,
         )..layout();

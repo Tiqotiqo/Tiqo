@@ -79,7 +79,7 @@ class _Preview extends StatelessWidget {
             Expanded(
               child: Text(t,
                   style: TextStyle(
-                      fontWeight: FontWeight.w400,
+                      fontWeight: FontWeight.w500,
                       fontSize: Fs.base,
                       color: done ? kMuted : kText,
                       decoration: done ? TextDecoration.lineThrough : null,
@@ -104,7 +104,7 @@ class _Preview extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text(tr('Good morning', 'Buenos días'), style: TextStyle(fontFamily: appFont, fontSize: 30, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.8)),
                 const SizedBox(height: 4),
-                Text(tr('3 tasks · 1 habit · 25 min of Focus', '3 tareas · 1 hábito · 25 min de Focus'), style: TextStyle(fontFamily: appFont, color: kMuted, fontWeight: FontWeight.w400)),
+                Text(tr('3 tasks · 1 habit · 25 min of Focus', '3 tareas · 1 hábito · 25 min de Focus'), style: TextStyle(fontFamily: appFont, color: kMuted, fontWeight: FontWeight.w500)),
                 const SizedBox(height: 16),
                 Panel(
                   r: r,
@@ -124,7 +124,7 @@ class _Preview extends StatelessWidget {
                       child: Row(children: [
                         Ring(value: .68, size: 46, stroke: 6, child: Text('68', style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: kText))),
                         const SizedBox(width: 12),
-                        Expanded(child: Text(tr('Week', 'Semana'), style: TextStyle(fontWeight: FontWeight.w400, color: kText))),
+                        Expanded(child: Text(tr('Week', 'Semana'), style: TextStyle(fontWeight: FontWeight.w500, color: kText))),
                       ]),
                     ),
                   ),

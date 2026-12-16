@@ -276,7 +276,7 @@ class _BarState extends State<_Bar> {
                       child: Text(t.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: t.isOpen ? C.text : C.faint, decoration: t.isOpen ? null : TextDecoration.lineThrough, decorationColor: C.faint)),
+                          style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: t.isOpen ? C.text : C.faint, decoration: t.isOpen ? null : TextDecoration.lineThrough, decorationColor: C.faint)),
                     ),
                   ]),
                 ),
@@ -339,7 +339,7 @@ class _HeadPainter extends CustomPainter {
       final d = _plus(first, i);
       final x = i * dw;
       if (d.day == 1 || i == 0) {
-        final tp = TextPainter(text: TextSpan(text: month.format(d), style: TextStyle(color: text, fontSize: Fs.xs, fontWeight: FontWeight.w400)), textDirection: TextDirection.ltr)
+        final tp = TextPainter(text: TextSpan(text: month.format(d), style: TextStyle(color: text, fontSize: Fs.xs, fontWeight: FontWeight.w500)), textDirection: TextDirection.ltr)
           ..layout();
         tp.paint(canvas, Offset(x + 4, 4));
       }
@@ -348,7 +348,7 @@ class _HeadPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: '${d.day}',
-          style: TextStyle(color: isToday ? accent : (d.weekday > 5 ? muted.withValues(alpha: .75) : muted), fontSize: Fs.xs, fontWeight: isToday ? FontWeight.w600 : FontWeight.w400),
+          style: TextStyle(color: isToday ? accent : (d.weekday > 5 ? muted.withValues(alpha: .75) : muted), fontSize: Fs.xs, fontWeight: isToday ? FontWeight.w600 : FontWeight.w500),
         ),
         textDirection: TextDirection.ltr,
       )..layout();

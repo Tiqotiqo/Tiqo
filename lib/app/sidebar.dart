@@ -168,7 +168,7 @@ class _ListDraggableState extends State<ListDraggable> {
           if (widget.lead != null) ...[SizedBox(width: 18, child: widget.lead), const SizedBox(width: Sp.sm)],
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 200),
-            child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.text)),
+            child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text)),
           ),
         ]),
       ),
@@ -291,7 +291,7 @@ class _SidebarState extends State<Sidebar> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: Fs.sm,
-                      fontWeight: on ? FontWeight.w400 : FontWeight.w400,
+                      fontWeight: on ? FontWeight.w500 : FontWeight.w500,
                       letterSpacing: -.1,
                       color: dim ? tq.chromeMuted : tq.chromeText.withValues(alpha: on ? 1 : .86),
                     )),
@@ -334,7 +334,7 @@ class _SidebarState extends State<Sidebar> {
               onTap: () => _toggle(key),
               behavior: HitTestBehavior.opaque,
               child: Row(children: [
-                Text(title, style: TextStyle(color: tq.chromeMuted, fontSize: Fs.xs, fontWeight: FontWeight.w400, letterSpacing: .1)),
+                Text(title, style: TextStyle(color: tq.chromeMuted, fontSize: Fs.xs, fontWeight: FontWeight.w500, letterSpacing: .1)),
                 const SizedBox(width: 2),
                 AnimatedRotation(
                   turns: _closed.contains(key) ? -.25 : 0,
@@ -635,7 +635,7 @@ class _EssentialTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.fade,
                       softWrap: false,
-                      style: TextStyle(fontSize: Fs.xxs, fontWeight: on ? FontWeight.w400 : FontWeight.w400, color: on ? tq.chromeText : tq.chromeMuted)),
+                      style: TextStyle(fontSize: Fs.xxs, fontWeight: on ? FontWeight.w500 : FontWeight.w500, color: on ? tq.chromeText : tq.chromeMuted)),
                 ]),
               ),
               if (count != null && count! > 0)
@@ -750,7 +750,7 @@ class _Footer extends StatelessWidget {
                       const SizedBox(width: 7),
                       Text(
                         _mmss(f.stopwatch ? f.elapsed : f.remaining),
-                        style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: tq.chromeText, fontWeight: FontWeight.w400),
+                        style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: tq.chromeText, fontWeight: FontWeight.w500),
                       ),
                     ]),
                   ),
@@ -854,7 +854,7 @@ class _Space extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: on ? tq.chromeText.withValues(alpha: .2) : tq.chromeText.withValues(alpha: .08)),
         ),
-        child: Text(label, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: on ? tq.chromeText : tq.chromeMuted)),
+        child: Text(label, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: on ? tq.chromeText : tq.chromeMuted)),
       ),
     );
   }

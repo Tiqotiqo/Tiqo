@@ -68,7 +68,7 @@ class QuickAddController extends TextEditingController {
       spans.add(
         TextSpan(
           text: text.substring(tk.start, tk.end),
-          style: TextStyle(color: c, backgroundColor: c.withValues(alpha: .14), fontWeight: FontWeight.w400),
+          style: TextStyle(color: c, backgroundColor: c.withValues(alpha: .14), fontWeight: FontWeight.w500),
         ),
       );
       i = tk.end;
@@ -223,9 +223,9 @@ class _QuickAddState extends State<QuickAdd> {
                     autofocus: widget.autofocus,
                     onSubmitted: (_) => _submit(),
                     textInputAction: TextInputAction.done,
-                    style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text),
+                    style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text),
                     decoration: InputDecoration(
-                      hintStyle: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.faint),
+                      hintStyle: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.faint),
                       filled: false,
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
@@ -295,7 +295,7 @@ class _QuickAddState extends State<QuickAdd> {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: Fs.xs, color: c, fontWeight: FontWeight.w400),
+          style: TextStyle(fontSize: Fs.xs, color: c, fontWeight: FontWeight.w500),
         ),
       ],
     ),

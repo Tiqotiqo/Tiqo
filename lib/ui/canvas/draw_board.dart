@@ -234,7 +234,7 @@ class _DrawBoardState extends State<DrawBoard> {
                 widget.sketch.title = t;
                 Vault.instance.saveSketch(widget.sketch, notify: false);
               },
-              style: const TextStyle(fontWeight: FontWeight.w400, color: kText, fontSize: Fs.lg),
+              style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.lg),
               decoration: InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false, isDense: true, hintText: tr('Title', 'Título'), hintStyle: TextStyle(color: C.dim)),
             ),
           ),

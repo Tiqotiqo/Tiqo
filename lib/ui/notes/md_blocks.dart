@@ -176,7 +176,7 @@ class CodeBlock extends StatelessWidget {
           child: Row(children: [
             Icon(Ic.code, size: 13, color: C.faint),
             const SizedBox(width: 6),
-            Expanded(child: Text(langName(lang), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.muted))),
+            Expanded(child: Text(langName(lang), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted))),
             Hover(
               onTap: () {
                 Clipboard.setData(ClipboardData(text: code));
@@ -187,7 +187,7 @@ class CodeBlock extends StatelessWidget {
               builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Ic.copy, size: 13, color: h ? C.text : C.faint),
                 const SizedBox(width: 5),
-                Text(tr('Copy', 'Copiar'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: h ? C.text : C.faint)),
+                Text(tr('Copy', 'Copiar'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: h ? C.text : C.faint)),
               ]),
             ),
           ]),
@@ -417,7 +417,7 @@ class FlowDiagram extends StatelessWidget {
     );
   }
 
-  static const _font = TextStyle(fontSize: Fs.sm, height: 1.3, fontWeight: FontWeight.w400, color: C.text);
+  static const _font = TextStyle(fontSize: Fs.sm, height: 1.3, fontWeight: FontWeight.w500, color: C.text);
 
   static void _layout(Map<String, _Node> nodes, List<_Edge> edges, bool lr) {
     final out = <String, List<String>>{};
@@ -569,7 +569,7 @@ class _FlowPainter extends CustomPainter {
         }
         if (e.label.isNotEmpty) {
           final mid = m.getTangentForOffset(m.length / 2)!.position;
-          final tp = TextPainter(text: TextSpan(text: e.label, style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w400)), textDirection: TextDirection.ltr)..layout(maxWidth: 140);
+          final tp = TextPainter(text: TextSpan(text: e.label, style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w500)), textDirection: TextDirection.ltr)..layout(maxWidth: 140);
           final rr = RRect.fromRectAndRadius(Rect.fromCenter(center: mid, width: tp.width + 12, height: tp.height + 6), const Radius.circular(6));
           canvas.drawRRect(rr, Paint()..color = const Color(0xFF151515));
           tp.paint(canvas, mid - Offset(tp.width / 2, tp.height / 2));

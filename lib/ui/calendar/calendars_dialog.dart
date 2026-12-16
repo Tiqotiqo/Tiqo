@@ -246,8 +246,8 @@ Future<void> showEvent(BuildContext context, CalEvent e) async {
       }),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(toBeginningOfSentenceCase(e.allDay ? DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(e.start) : '${f.format(e.start)} - ${fmtTime(e.end)}'),
-            style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w400)),
-        if (src != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(src.name, style: TextStyle(fontSize: Fs.xs, color: Color(src.color), fontWeight: FontWeight.w400))),
+            style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500)),
+        if (src != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(src.name, style: TextStyle(fontSize: Fs.xs, color: Color(src.color), fontWeight: FontWeight.w500))),
         if (e.location.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: Text(e.location, style: const TextStyle(fontSize: Fs.sm, color: C.muted))),
         if (e.notes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: SelectableText(e.notes, style: const TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.45))),
       ]),
@@ -358,7 +358,7 @@ class _EventEditorState extends State<_EventEditor> {
         builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 15, color: h ? C.text : C.muted),
           const SizedBox(width: 8),
-          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w400))),
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w500))),
         ]),
       );
 

@@ -39,7 +39,7 @@ class TagPill extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 6, height: 6, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
           const SizedBox(width: 5),
-          Flexible(child: Text(tag, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xxs, height: 1, fontWeight: FontWeight.w400, color: tq.dark ? C.text2 : tq.text))),
+          Flexible(child: Text(tag, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xxs, height: 1, fontWeight: FontWeight.w500, color: tq.dark ? C.text2 : tq.text))),
         ]),
       ),
     );
@@ -64,7 +64,7 @@ class MetaPill extends StatelessWidget {
       decoration: bg == null ? null : BoxDecoration(color: bg, borderRadius: BorderRadius.circular(R.xs)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[Icon(icon, size: 12, color: c), const SizedBox(width: 4)],
-        Text(text, style: TextStyle(fontSize: Fs.xxs, height: 1, fontWeight: FontWeight.w400, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
+        Text(text, style: TextStyle(fontSize: Fs.xxs, height: 1, fontWeight: FontWeight.w500, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
       ]),
     );
   }
@@ -132,8 +132,8 @@ List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool 
       if (day.isNotEmpty && t.hasTime) const SizedBox(width: 5),
       if (t.hasTime)
         Text(fmtTime(t.due!),
-            style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: !t.isOpen ? C.muted : (t.isOverdue(now) ? C.red : (hot ? C.amber : C.muted)), fontFeatures: const [FontFeature.tabularFigures()])),
-      if (showDate && todayLabel && day.isEmpty && !t.hasTime) Text(tr('Today', 'Hoy'), style: TextStyle(fontSize: Fs.xs, color: C.amber, fontWeight: FontWeight.w400)),
+            style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: !t.isOpen ? C.muted : (t.isOverdue(now) ? C.red : (hot ? C.amber : C.muted)), fontFeatures: const [FontFeature.tabularFigures()])),
+      if (showDate && todayLabel && day.isEmpty && !t.hasTime) Text(tr('Today', 'Hoy'), style: TextStyle(fontSize: Fs.xs, color: C.amber, fontWeight: FontWeight.w500)),
     ]));
   }
   final left = leftLabel(t, now);
@@ -339,7 +339,7 @@ class _TaskTileState extends State<TaskTile> {
                           fontFamily: appFont,
                           fontSize: phone ? Fs.base : Fs.md,
                           height: 1.3,
-                          fontWeight: FontWeight.w400,
+                          fontWeight: FontWeight.w500,
                           letterSpacing: -.1,
                           color: done ? C.faint : tq.text,
                         ),
@@ -629,6 +629,6 @@ class _ListPill extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 12, color: color),
         const SizedBox(width: 4),
-        Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.muted))),
+        Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted))),
       ]);
 }

@@ -76,7 +76,7 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             builder: (hv) => Row(mainAxisSize: MainAxisSize.min, children: [
               if (icon != null) ...[Icon(icon, size: 14, color: on ? c : C.faint), const SizedBox(width: 6)],
-              Text(t, style: TextStyle(color: on ? C.text : (hv ? C.text : C.muted), fontSize: Fs.sm, fontWeight: FontWeight.w400)),
+              Text(t, style: TextStyle(color: on ? C.text : (hv ? C.text : C.muted), fontSize: Fs.sm, fontWeight: FontWeight.w500)),
             ]),
           );
       final date = DateFormat(Lang.es ? 'd MMM y' : 'MMM d, y', Lang.code);
@@ -216,7 +216,7 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         const Icon(Ic.bell, size: 13, color: C.faint),
                         const SizedBox(width: 6),
-                        Text(hm(m), style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400, fontFeatures: [FontFeature.tabularFigures()])),
+                        Text(hm(m), style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
                         IconBtn(Ic.x, size: 24, iconSize: 12, tip: tr('Remove', 'Quitar'), onTap: () => set(() => reminders.remove(m))),
                       ]),
                     ),

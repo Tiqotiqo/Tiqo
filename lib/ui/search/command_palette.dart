@@ -215,7 +215,7 @@ class _PaletteState extends State<_Palette> {
   }
 
   Widget _label(String text, String q, bool on) {
-    final base = TextStyle(color: on ? C.text : C.text2, fontWeight: FontWeight.w400, fontSize: Fs.md);
+    final base = TextStyle(color: on ? C.text : C.text2, fontWeight: FontWeight.w500, fontSize: Fs.md);
     final i = q.isEmpty ? -1 : text.toLowerCase().indexOf(q.toLowerCase());
     if (i < 0) return Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: base);
     return Text.rich(
@@ -242,7 +242,7 @@ class _PaletteState extends State<_Palette> {
         group = c.group;
         rows.add(Padding(
           padding: EdgeInsets.fromLTRB(Sp.md, rows.isEmpty ? Sp.sm : Sp.lg, Sp.md, Sp.xs + 2),
-          child: Text(group, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.faint)),
+          child: Text(group, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
         ));
       }
       final on = i == _index;
@@ -266,7 +266,7 @@ class _PaletteState extends State<_Palette> {
                 const Text('  ·  ', style: TextStyle(color: C.dim, fontSize: Fs.xs)),
                 Flexible(
                   flex: 0,
-                  child: Text(c.hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400)),
+                  child: Text(c.hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
                 ),
               ],
                 ]),
@@ -274,7 +274,7 @@ class _PaletteState extends State<_Palette> {
               if (Nav.instance.wide) AnimatedOpacity(
                 opacity: on ? 1 : 0,
                 duration: Mo.fast,
-                child: Padding(padding: EdgeInsets.only(left: Sp.sm), child: Text(tr('Open  ↵', 'Abrir  ↵'), style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w400))),
+                child: Padding(padding: EdgeInsets.only(left: Sp.sm), child: Text(tr('Open  ↵', 'Abrir  ↵'), style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500))),
               ),
             ]),
           ),
@@ -314,7 +314,7 @@ class _PaletteState extends State<_Palette> {
                           controller: _q,
                           autofocus: true,
                           cursorColor: C.text,
-                          style: const TextStyle(fontSize: Fs.lg, color: C.text, fontWeight: FontWeight.w400),
+                          style: const TextStyle(fontSize: Fs.lg, color: C.text, fontWeight: FontWeight.w500),
                           onChanged: (_) => setState(() => _index = 0),
                           onSubmitted: (_) {
                             if (cmds.isNotEmpty) _run(context, cmds[_index]);
@@ -325,7 +325,7 @@ class _PaletteState extends State<_Palette> {
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
                             hintText: Nav.instance.wide ? tr('Search, create a task or jump anywhere…', 'Busca, crea una tarea o salta a cualquier sitio…') : tr('Search or create…', 'Buscar o crear…'),
-                            hintStyle: const TextStyle(color: C.faint, fontWeight: FontWeight.w400),
+                            hintStyle: const TextStyle(color: C.faint, fontWeight: FontWeight.w500),
                             contentPadding: const EdgeInsets.symmetric(vertical: Sp.lg),
                           ),
                         ),
@@ -377,7 +377,7 @@ class _PaletteState extends State<_Palette> {
                           controller: _q,
                           autofocus: true,
                           cursorColor: C.text,
-                          style: const TextStyle(fontSize: Fs.lg, color: C.text, fontWeight: FontWeight.w400),
+                          style: const TextStyle(fontSize: Fs.lg, color: C.text, fontWeight: FontWeight.w500),
                           onChanged: (_) => setState(() => _index = 0),
                           onSubmitted: (_) {
                             if (cmds.isNotEmpty) _run(context, cmds[_index]);
@@ -388,7 +388,7 @@ class _PaletteState extends State<_Palette> {
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
                             hintText: Nav.instance.wide ? tr('Search, create a task or jump anywhere…', 'Busca, crea una tarea o salta a cualquier sitio…') : tr('Search or create…', 'Buscar o crear…'),
-                            hintStyle: const TextStyle(color: C.faint, fontWeight: FontWeight.w400),
+                            hintStyle: const TextStyle(color: C.faint, fontWeight: FontWeight.w500),
                             contentPadding: const EdgeInsets.symmetric(vertical: Sp.lg),
                           ),
                         ),

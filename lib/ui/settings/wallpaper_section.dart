@@ -51,7 +51,7 @@ class PersonalizeSection extends StatelessWidget {
 
     Widget label(String t) => Padding(
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
-          child: Text(t, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, letterSpacing: .6, color: tq.muted)),
+          child: Text(t, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, letterSpacing: .6, color: tq.muted)),
         );
 
     Widget tile(String id, String name, Widget preview, VoidCallback onTap) {
@@ -73,7 +73,7 @@ class PersonalizeSection extends StatelessWidget {
             child: preview,
           ),
           const SizedBox(height: 6),
-          Text(name, style: TextStyle(fontSize: Fs.xs, fontWeight: on ? FontWeight.w400 : FontWeight.w400, color: on ? tq.text : tq.muted)),
+          Text(name, style: TextStyle(fontSize: Fs.xs, fontWeight: on ? FontWeight.w500 : FontWeight.w500, color: on ? tq.text : tq.muted)),
         ]),
       );
     }
@@ -83,7 +83,7 @@ class PersonalizeSection extends StatelessWidget {
     Widget slider(String name, String key, double value, double min, double max, {int? divisions, String Function(double)? fmt}) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Row(children: [
-            SizedBox(width: 130, child: Text(name, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400))),
+            SizedBox(width: 130, child: Text(name, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500))),
             Expanded(
               child: Slider(
                 value: value.clamp(min, max),
@@ -110,7 +110,7 @@ class PersonalizeSection extends StatelessWidget {
 
     Widget toggle(String name, String? sub, bool v, ValueChanged<bool> onChanged) => SwitchListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-          title: Text(name, style: const TextStyle(fontWeight: FontWeight.w400)),
+          title: Text(name, style: const TextStyle(fontWeight: FontWeight.w500)),
           subtitle: sub == null ? null : Text(sub, style: TextStyle(color: tq.muted, fontSize: Fs.xs)),
           value: v,
           onChanged: onChanged,
@@ -208,7 +208,7 @@ class PersonalizeSection extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18),
         child: Row(children: [
-          SizedBox(width: 130, child: Text(tr('Columns', 'Columnas'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400))),
+          SizedBox(width: 130, child: Text(tr('Columns', 'Columnas'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500))),
           for (final n in [2, 3, 4])
             Padding(
               padding: const EdgeInsets.only(right: 8),
@@ -255,7 +255,7 @@ class PersonalizeSection extends StatelessWidget {
                   ),
                   child: Column(children: [
                     Text('Aa', style: TextStyle(fontFamily: f, fontSize: Fs.x2, fontWeight: FontWeight.w600)),
-                    Text(name, style: TextStyle(fontFamily: f, fontSize: Fs.xs, color: tq.muted, fontWeight: FontWeight.w400)),
+                    Text(name, style: TextStyle(fontFamily: f, fontSize: Fs.xs, color: tq.muted, fontWeight: FontWeight.w500)),
                   ]),
                 ),
               ),

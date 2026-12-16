@@ -327,7 +327,7 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
           children: [
             const SizedBox(width: Sp.sm),
             Flexible(
-              child: Text(_text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w400)),
+              child: Text(_text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
             ),
             if (_undo) ...[const SizedBox(width: Sp.md), _undoBtn(), const SizedBox(width: 6)] else const SizedBox(width: Sp.lg - Sp.md),
           ],
@@ -834,7 +834,7 @@ class SectionHeader extends StatelessWidget {
                   child: FitText(
                     title,
                     minScale: .85,
-                    style: TextStyle(fontWeight: FontWeight.w400, fontSize: Fs.xs, color: color ?? C.faint, letterSpacing: .1),
+                    style: TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.xs, color: color ?? C.faint, letterSpacing: .1),
                   ),
                 ),
                 if (count != null) ...[
@@ -909,7 +909,7 @@ class _PillState extends State<Pill> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: Fs.sm,
-                    fontWeight: plain ? FontWeight.w600 : FontWeight.w400,
+                    fontWeight: plain ? FontWeight.w600 : FontWeight.w500,
                     color: plain ? C.bg : w.selected ? (neutral ? C.text : tagInk(c, true)) : C.text2,
                     height: 1.25,
                     leadingDistribution: TextLeadingDistribution.even,

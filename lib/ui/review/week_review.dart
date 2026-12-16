@@ -53,7 +53,7 @@ class _WeekReviewState extends State<_WeekReview> {
             child: Column(children: [
               FitText(v, align: Alignment.center, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
               const SizedBox(height: 2),
-              FitText(label, align: Alignment.center, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w400)),
+              FitText(label, align: Alignment.center, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
             ]),
           ),
         );
@@ -88,7 +88,7 @@ class _WeekReviewState extends State<_WeekReview> {
                   child: Row(children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                        Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400, color: C.text2)),
+                        Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2)),
                         Text(fmtDue(t, now), style: const TextStyle(fontSize: Fs.xs, color: C.red)),
                       ]),
                     ),

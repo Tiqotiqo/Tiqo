@@ -91,7 +91,7 @@ class MobileMenu extends StatelessWidget {
                     child: Row(children: [
                       Icon(Ic.search, size: 19, color: C.faint),
                       SizedBox(width: 10),
-                      Expanded(child: Text(tr('Search', 'Buscar'), maxLines: 1, style: TextStyle(fontSize: Fs.base, color: C.faint, fontWeight: FontWeight.w400))),
+                      Expanded(child: Text(tr('Search', 'Buscar'), maxLines: 1, style: TextStyle(fontSize: Fs.base, color: C.faint, fontWeight: FontWeight.w500))),
                     ]),
                   ),
                 ),
@@ -292,7 +292,7 @@ class _Line extends StatelessWidget {
           child: Row(children: [
             SizedBox(width: 24, child: Center(child: lead)),
             const SizedBox(width: 14),
-            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w400, color: dim ? C.faint : (on ? C.text : C.text2)))),
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w500, color: dim ? C.faint : (on ? C.text : C.text2)))),
             if (count > 0) ...[const SizedBox(width: 12), Text('$count', style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]))],
           ]),
         ),

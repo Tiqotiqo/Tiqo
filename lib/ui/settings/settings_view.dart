@@ -447,7 +447,7 @@ class _SettingsViewState extends State<SettingsView> {
                                 child: Text(x.name,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: on ? C.text : C.text2)),
+                                    style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: on ? C.text : C.text2)),
                               ),
                             ]),
                           );
@@ -897,7 +897,7 @@ class _Page extends StatelessWidget {
       if (head != null) {
         rows.add(Padding(
           padding: EdgeInsets.only(top: rows.isEmpty ? 0 : Sp.x2, bottom: Sp.xs),
-          child: Text(head, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: C.faint)),
+          child: Text(head, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
         ));
       } else if (rows.isNotEmpty) {
         rows.add(const Divider(height: 1, thickness: 1, color: C.lineSoft));
@@ -920,7 +920,7 @@ class _Page extends StatelessWidget {
             Expanded(child: Text(title, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.5))),
           ]),
           const SizedBox(height: Sp.xs),
-          Text(sub, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w400)),
+          Text(sub, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
         ])),
       ),
       Expanded(
@@ -953,7 +953,7 @@ class _RowState extends State<_Row> {
 
   static bool _fitsBeside(BuildContext context, String title, double w) {
     final tp = TextPainter(
-      text: TextSpan(text: title, style: DefaultTextStyle.of(context).style.merge(const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w400))),
+      text: TextSpan(text: title, style: DefaultTextStyle.of(context).style.merge(const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500))),
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
@@ -969,7 +969,7 @@ class _RowState extends State<_Row> {
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       AnimatedDefaultTextStyle(
         duration: Mo.fast,
-        style: TextStyle(fontFamily: appFont, fontSize: Fs.md, fontWeight: FontWeight.w400, color: _h ? Colors.white : C.text, height: 1.3),
+        style: TextStyle(fontFamily: appFont, fontSize: Fs.md, fontWeight: FontWeight.w500, color: _h ? Colors.white : C.text, height: 1.3),
         child: it.title.split(' ').length <= 3 ? FitText(it.title, minScale: .85) : Text(it.title, maxLines: 2, overflow: TextOverflow.ellipsis),
       ),
       if (it.sub != null) ...[
@@ -1119,7 +1119,7 @@ class _Select<T> extends StatelessWidget {
         builder: (h) => SizedBox(
           height: 30,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(label, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: C.text)),
+            Text(label, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text)),
             const SizedBox(width: 6),
             Icon(Ic.mExpandMoreRounded, size: 16, color: h ? C.text : C.faint),
           ]),
@@ -1191,7 +1191,7 @@ class _ThumbState extends State<_Thumb> {
               ]),
             ),
             const SizedBox(height: Sp.sm),
-            Text(w.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: w.on ? C.text : C.muted)),
+            Text(w.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: w.on ? C.text : C.muted)),
           ]),
         ),
       ),

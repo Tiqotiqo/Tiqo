@@ -283,7 +283,7 @@ class MRow extends StatelessWidget {
             ),
             if (value != null) ...[
               const SizedBox(width: Sp.sm),
-              Text(value!, maxLines: 1, style: const TextStyle(fontSize: Fs.md, color: C.faint, fontWeight: FontWeight.w400)),
+              Text(value!, maxLines: 1, style: const TextStyle(fontSize: Fs.md, color: C.faint, fontWeight: FontWeight.w500)),
             ],
             if (trailing != null) ...[const SizedBox(width: Sp.sm), trailing!],
             if (arrow) ...[const SizedBox(width: 6), const Icon(SolarIconsOutline.altArrowRight, size: 17, color: C.dim)],
@@ -351,7 +351,7 @@ class MTitle extends StatelessWidget {
         if (sub != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.faint, fontWeight: FontWeight.w400, height: 1.3)),
+            child: Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.faint, fontWeight: FontWeight.w500, height: 1.3)),
           ),
       ]);
 }

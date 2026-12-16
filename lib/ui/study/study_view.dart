@@ -633,7 +633,7 @@ class _AddCardState extends State<_AddCard> {
               const SizedBox(height: Sp.md),
               Text(
                 tr('New subject', 'Nueva asignatura'),
-                style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: _h ? C.text : C.muted),
+                style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: _h ? C.text : C.muted),
               ),
             ],
           ),
@@ -674,7 +674,7 @@ class _Label extends StatelessWidget {
           padding: const EdgeInsets.only(left: 2, bottom: 10),
           child: Text(
             t,
-            style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: kMuted),
+            style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: kMuted),
           ),
         );
 }
@@ -846,7 +846,7 @@ class _SubjectCardState extends State<_SubjectCard> {
                           decoration: BoxDecoration(color: const Color(0xE6161616), borderRadius: BorderRadius.circular(R.xs)),
                           child: Text(
                             days == 0 ? tr('Exam today', 'Examen hoy') : tr('Exam ${_inDays(days)}', 'Examen ${_inDays(days)}'),
-                            style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: days <= 7 ? _warn : C.text2),
+                            style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: days <= 7 ? _warn : C.text2),
                           ),
                         ),
                       ),
@@ -1028,7 +1028,7 @@ class _ExamRow extends StatelessWidget {
                 ),
                 Text(
                   DateFormat('MMM', Lang.code).format(e.date),
-                  style: const TextStyle(fontWeight: FontWeight.w400, fontSize: Fs.xs, color: kFaint),
+                  style: const TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.xs, color: kFaint),
                 ),
               ],
             ),
@@ -1047,7 +1047,7 @@ class _ExamRow extends StatelessWidget {
                   e.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w400, color: kText, fontSize: Fs.md),
+                  style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.md),
                 ),
                 Text(
                   '${s.name} · ${Exam.label(e.kind)}${e.weight == null ? '' : ' · ${e.weight!.round()} %'}',
@@ -1106,7 +1106,7 @@ class _ReviewRow extends StatelessWidget {
                 t.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: kText, fontWeight: FontWeight.w400, fontSize: Fs.sm),
+                style: const TextStyle(color: kText, fontWeight: FontWeight.w500, fontSize: Fs.sm),
               ),
               Text(tr('${s.name} · ${topicStates[t.status].toLowerCase()} on ${DateFormat('MMM d', 'en').format(t.last!)}', '${s.name} · ${topicStates[t.status].toLowerCase()} el ${DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.last!)}'), style: const TextStyle(color: kMuted, fontSize: Fs.xs)),
             ],
@@ -1176,7 +1176,7 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
           padding: const EdgeInsets.only(top: 18, bottom: 8),
           child: Text(
             t,
-            style: const TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
+            style: const TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500),
           ),
         );
         final preview = Subject(id: draft.id, name: name.text.isEmpty ? tr('Subject', 'Asignatura') : name.text, color: draft.color, icon: draft.icon, cover: draft.cover, layout: draft.layout);
@@ -1244,7 +1244,7 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                                               preview.name,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w400, color: C.text),
+                                              style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w500, color: C.text),
                                             ),
                                             const SizedBox(height: 2),
                                             Text(
@@ -2214,7 +2214,7 @@ class _SubjectPageState extends State<_SubjectPage> {
         children: [
           Text(
             tr('Next exam', 'Próximo examen'),
-            style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
+            style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500),
           ),
           const SizedBox(height: 12),
           if (ex == null) ...[
@@ -2242,7 +2242,7 @@ class _SubjectPageState extends State<_SubjectPage> {
             const SizedBox(height: 8),
             Text(
               '${ex.title} · ${Exam.label(ex.kind)}',
-              style: const TextStyle(color: kText, fontWeight: FontWeight.w400),
+              style: const TextStyle(color: kText, fontWeight: FontWeight.w500),
             ),
             Text(
               DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(ex.date),
@@ -2285,7 +2285,7 @@ class _SubjectPageState extends State<_SubjectPage> {
         children: [
           Text(
             tr('Progress', 'Progreso'),
-            style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
+            style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500),
           ),
           const SizedBox(height: 12),
           Row(
@@ -2354,7 +2354,7 @@ class _SubjectPageState extends State<_SubjectPage> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
               tr('To review today · ${review.length}', 'Para repasar hoy · ${review.length}'),
-              style: const TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
+              style: const TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500),
             ),
           ),
           const SizedBox(height: 4),
@@ -2371,7 +2371,7 @@ class _SubjectPageState extends State<_SubjectPage> {
               Expanded(
                 child: Text(
                   tr('Schedule', 'Horario'),
-                  style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
+                  style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500),
                 ),
               ),
               Btn(tr('Edit', 'Editar'), dense: true, ghost: true, onTap: () => editSubject(context, s)),
@@ -2390,7 +2390,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                       width: 44,
                       child: Text(
                         _days[sl.day - 1],
-                        style: const TextStyle(color: kText, fontWeight: FontWeight.w400, fontSize: Fs.sm),
+                        style: const TextStyle(color: kText, fontWeight: FontWeight.w500, fontSize: Fs.sm),
                       ),
                     ),
                     Text(
@@ -2424,7 +2424,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                 Expanded(
                   child: Text(
                     tr('Recent materials', 'Materiales recientes'),
-                    style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
+                    style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500),
                   ),
                 ),
                 Builder(
@@ -2449,7 +2449,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                 Expanded(
                   child: Text(
                     tr('Tasks · ${tasks.length}', 'Tareas · ${tasks.length}'),
-                    style: const TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
+                    style: const TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500),
                   ),
                 ),
                 Btn(tr('See all', 'Ver todas'), dense: true, ghost: true, onTap: () => setState(() => _tab = 'tasks')),
@@ -2541,7 +2541,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                     i.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: kText, fontWeight: FontWeight.w400, fontSize: Fs.sm),
+                    style: const TextStyle(color: kText, fontWeight: FontWeight.w500, fontSize: Fs.sm),
                   ),
                   Text(
                     sub,
@@ -2969,7 +2969,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                             ),
                             Text(
                               DateFormat('MMM', Lang.code).format(e.date),
-                              style: const TextStyle(fontWeight: FontWeight.w400, fontSize: Fs.xs, color: kFaint),
+                              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.xs, color: kFaint),
                             ),
                           ],
                         ),
@@ -2985,7 +2985,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                                 e.title = t;
                                 _save();
                               },
-                              style: const TextStyle(fontWeight: FontWeight.w400, fontSize: Fs.lg, color: kText),
+                              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.lg, color: kText),
                               decoration: const InputDecoration(border: InputBorder.none, filled: false, isDense: true, contentPadding: EdgeInsets.zero),
                             ),
                             const SizedBox(height: 2),
@@ -3342,7 +3342,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                     Expanded(
                       child: Text(
                         tr('How topics are going', 'Cómo van los temas'),
-                        style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
+                        style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500),
                       ),
                     ),
                     Text(
@@ -3398,7 +3398,7 @@ class _SubjectPageState extends State<_SubjectPage> {
             children: [
               Text(
                 tr('Last 14 days', 'Últimos 14 días'),
-                style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w400),
+                style: TextStyle(fontSize: Fs.sm, color: kMuted, fontWeight: FontWeight.w500),
               ),
               const SizedBox(height: 16),
               SizedBox(
@@ -3426,7 +3426,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                               const SizedBox(height: 6),
                               Text(
                                 weekdayShort[d.weekday - 1],
-                                style: const TextStyle(fontWeight: FontWeight.w400, fontSize: Fs.xs, color: kFaint),
+                                style: const TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.xs, color: kFaint),
                               ),
                             ],
                           ),
@@ -3480,7 +3480,7 @@ class _ActionCardState extends State<_ActionCard> {
                 children: [
                   Text(
                     widget.title,
-                    style: const TextStyle(color: kText, fontWeight: FontWeight.w400, fontSize: Fs.md),
+                    style: const TextStyle(color: kText, fontWeight: FontWeight.w500, fontSize: Fs.md),
                   ),
                   const SizedBox(height: 2),
                   Text(widget.sub, style: const TextStyle(color: kFaint, fontSize: Fs.xs)),
@@ -3529,7 +3529,7 @@ class _PillTabState extends State<_PillTab> {
           children: [
             Text(
               widget.label,
-              style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w400, color: widget.on || _h ? kText : kMuted),
+              style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: widget.on || _h ? kText : kMuted),
             ),
             if (widget.count != null) ...[
               const SizedBox(width: 6),
@@ -3564,7 +3564,7 @@ class _NumBox extends StatelessWidget {
       initialValue: value == null ? '' : value!.toString().replaceAll(RegExp(r'\.0$'), ''),
       onChanged: (t) => onChanged(double.tryParse(t.replaceAll(',', '.').replaceAll('%', ''))),
       textAlign: TextAlign.center,
-      style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, color: kText, fontWeight: strong ? FontWeight.w600 : FontWeight.w400),
+      style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, color: kText, fontWeight: strong ? FontWeight.w600 : FontWeight.w500),
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: const TextStyle(color: kFaint, fontSize: Fs.xs),
@@ -3640,7 +3640,7 @@ class _TopicRow extends StatelessWidget {
               t.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontWeight: FontWeight.w400, fontSize: Fs.md, color: t.status == 0 ? kText.withValues(alpha: .8) : kText),
+              style: TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.md, color: t.status == 0 ? kText.withValues(alpha: .8) : kText),
             ),
           ),
           if (items > 0) ...[
@@ -3659,7 +3659,7 @@ class _TopicRow extends StatelessWidget {
               child: Text(
                 topicStates[t.status],
                 textAlign: TextAlign.end,
-                style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w400, color: t.status == 0 ? kFaint : topicColors[t.status]),
+                style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: t.status == 0 ? kFaint : topicColors[t.status]),
               ),
             ),
             const SizedBox(width: 10),
