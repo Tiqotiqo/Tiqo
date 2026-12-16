@@ -1047,11 +1047,17 @@ Future<T?> menuAt<T>(BuildContext context, Offset at, List<MenuOpt<T>> opts, {St
     items: [
       for (final o in opts) ...[
         if (o.divider) const PopupMenuDivider(height: 9),
+        // El resaltado lo pinta Hover con esquinas redondeadas: el InkWell del menú de Material pintaba un
+        // rectángulo de esquinas vivas. Por eso el elemento va «desactivado» y Hover cierra el menú con su valor.
         PopupMenuItem<T>(
-          value: o.value,
+          enabled: false,
           height: touch ? 44 : 32,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Row(children: [
+          padding: EdgeInsets.zero,
+          child: Builder(builder: (mc) => Hover(
+            onTap: () => Navigator.of(mc).pop(o.value),
+            r: R.sm,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            builder: (_) => SizedBox(height: touch ? 44 : 32, child: Row(children: [
             if (o.icon != null) ...[Icon(o.icon, size: 15, color: o.danger ? C.red : (o.color ?? C.faint)), const SizedBox(width: 10)],
             Expanded(
               child: Text(o.label,
@@ -1060,7 +1066,8 @@ Future<T?> menuAt<T>(BuildContext context, Offset at, List<MenuOpt<T>> opts, {St
                   style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: o.danger ? C.red : C.text2, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
             ),
             if (o.selected) ...[const SizedBox(width: 10), const Icon(Ic.check, size: 14, color: C.text)],
-          ]),
+          ])),
+          )),
         ),
       ],
     ],
