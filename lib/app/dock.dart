@@ -16,7 +16,8 @@ final _lead = SpringDescription.withDampingRatio(mass: 1, stiffness: 700, ratio:
 final _trail = SpringDescription.withDampingRatio(mass: 1, stiffness: 320, ratio: .82);
 
 const dockHeight = 58.0;
-const dockMargin = 14.0;
+/// El mismo margen que el contenido de las pantallas (M.side), a los dos lados.
+const dockMargin = 16.0;
 const _inset = 6.0;
 
 const defaultTabs = [Dest.today, Dest.calendar, Dest.habits, Dest.notes];
@@ -272,7 +273,8 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
             final c = Mo.move.transform(_compact.value);
             final squeeze = 22.0 * c;
             final height = dockHeight - 10 * c;
-            final fabW = widget.fab != null ? height + 10 : 0.0;
+            // El botón + ocupa exactamente su círculo, así su borde derecho cae en el mismo margen que el izquierdo de la barra.
+            final fabW = widget.fab != null ? height : 0.0;
             final barW = screenW - dockMargin * 2 - fabW - squeeze * 2;
             _slot = (barW - _inset * 2) / n;
             final press = Mo.enter.transform(_press.value);
@@ -314,10 +316,18 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
                         height: lensH,
                         child: Opacity(
                           opacity: _shown.value,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(lensH / 2),
-                              color: Colors.white.withValues(alpha: .10 + .05 * press),
+                          // La lente también es cristal: un poco más clara arriba y con su propio canto.
+                          child: CustomPaint(
+                            foregroundPainter: _Rim(BorderRadius.circular(lensH / 2)),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(lensH / 2),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Colors.white.withValues(alpha: .16 + .05 * press), Colors.white.withValues(alpha: .08 + .05 * press)],
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -341,7 +351,7 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
               if (widget.fab != null) ...[
                 const SizedBox(width: 10),
                 SizedBox(
-                  width: height,
+                  width: height - 10,
                   height: height,
                   child: Center(child: SizedBox(width: height - 10, height: height - 10, child: widget.fab)),
                 ),
@@ -382,36 +392,89 @@ class DockGlass extends StatelessWidget {
     final top = Radius.circular(radius ?? (height ?? 60) / 2);
     final bottom = Radius.circular(bottomRadius ?? radius ?? (height ?? 60) / 2);
     final r = BorderRadius.vertical(top: top, bottom: bottom);
+    // Cristal: desenfoque fuerte que además aviva el color de lo que pasa por debajo, relleno muy translúcido,
+    // y un canto que coge luz arriba y se apaga hacia abajo. Nada de halos: la luz está en el borde, no alrededor.
     return Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
         borderRadius: r,
         boxShadow: const [
-          BoxShadow(color: Color(0x80000000), blurRadius: 28, offset: Offset(0, 10)),
-          BoxShadow(color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1)),
+          BoxShadow(color: Color(0x73000000), blurRadius: 30, offset: Offset(0, 12), spreadRadius: -4),
+          BoxShadow(color: Color(0x33000000), blurRadius: 2, offset: Offset(0, 1)),
         ],
       ),
       child: ClipRRect(
         borderRadius: r,
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: r,
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [const Color(0xFF242424).withValues(alpha: .82), const Color(0xFF1A1A1A).withValues(alpha: .86)],
+          filter: ImageFilter.compose(outer: _vivid, inner: ImageFilter.blur(sigmaX: 30, sigmaY: 30)),
+          child: CustomPaint(
+            foregroundPainter: _Rim(r),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: r,
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x8A2A2A2D), Color(0x9E161618)],
+                ),
               ),
-              border: Border.all(color: Colors.white.withValues(alpha: .08)),
+              child: child,
             ),
-            child: child,
           ),
         ),
       ),
     );
   }
+}
+
+/// Saturación 1.5: lo que hay debajo del cristal se ve con más color, como en el cristal de iOS.
+const _vivid = ColorFilter.matrix([
+  1.3435, -.3575, -.036, 0, 0, //
+  -.1065, 1.1425, -.036, 0, 0, //
+  -.1065, -.3575, 1.464, 0, 0, //
+  0, 0, 0, 1, 0,
+]);
+
+/// El canto del cristal: un trazo que brilla arriba y casi desaparece abajo, y un hilo de luz por dentro del borde superior.
+class _Rim extends CustomPainter {
+  const _Rim(this.r);
+  final BorderRadius r;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rr = r.toRRect(rect).deflate(.5);
+    canvas.drawRRect(
+      rr,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x40FFFFFF), C.active, Color(0x0AFFFFFF)],
+          stops: [0, .5, 1],
+        ).createShader(rect),
+    );
+    canvas.save();
+    canvas.clipRRect(r.toRRect(rect));
+    canvas.drawRRect(
+      rr.shift(const Offset(0, 1.2)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment(0, -.2),
+          colors: [Color(0x1FFFFFFF), Color(0x00FFFFFF)],
+        ).createShader(rect),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Rim old) => old.r != r;
 }
 
 class _Item extends StatelessWidget {
