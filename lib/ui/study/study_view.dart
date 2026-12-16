@@ -438,8 +438,9 @@ class _StudyViewState extends State<StudyView> {
                         builder: (context) {
                           final next = exams.isEmpty ? null : exams.first;
                           final days = next == null ? 0 : _daysTo(next.$2.date);
+                          var order = 0;
                           InlineSpan fact(IconData icon, String text, {Color tint = C.text2}) =>
-                              WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: icon, text: text, tint: tint));
+                              WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: icon, text: text, tint: tint, order: order++));
                           TextSpan grey(String t) => TextSpan(text: t, style: SentenceText.grey);
                           return Padding(
                             padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.sm, Sp.xs, Sp.xs),
@@ -473,7 +474,8 @@ class _StudyViewState extends State<StudyView> {
                           builder: (context, c) {
                             final cols = max(1, (c.maxWidth / 280).floor());
                             final items = <Widget>[
-                              for (var i = 0; i < subs.length; i++) _SubjectCard(s: subs[i], onTap: () => setState(() => _open = subs[i].id)),
+                              for (var i = 0; i < subs.length; i++)
+                                Entrance(delay: Duration(milliseconds: 80 + min(i, 8) * 50), offset: 18, child: _SubjectCard(s: subs[i], onTap: () => setState(() => _open = subs[i].id))),
                               if (subs.length < 4 && !touchUI(context))
                                 NewTile(label: tr('New subject', 'Nueva asignatura'), sub: tr('Cover, schedule, topics and exams', 'Portada, horario, temas y exámenes'), row: cols == 1, onTap: () => editSubject(context, null)),
                             ];

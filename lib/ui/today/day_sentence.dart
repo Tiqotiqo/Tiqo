@@ -95,9 +95,10 @@ class DaySentence extends StatelessWidget {
     final hLeft = habits.length - habitsDone;
     final spans = <InlineSpan>[];
     void grey(String t) => spans.add(TextSpan(text: t, style: _grey));
+    var order = 0;
     void chip(IconData icon, String t, {Color tint = C.text2, VoidCallback? onTap}) => spans.add(WidgetSpan(
           alignment: PlaceholderAlignment.middle,
-          child: SentenceFact(icon: icon, text: t, tint: tint, onTap: onTap),
+          child: SentenceFact(icon: icon, text: t, tint: tint, onTap: onTap, order: order++),
         ));
     String and(int i, int len) => i == 0 ? '' : (i == len - 1 ? tr(' and ', ' y ') : ', ');
 
@@ -171,26 +172,82 @@ class SentenceText extends StatelessWidget {
 }
 
 /// Un dato dentro de una frase: icono en su cuadradito y el texto en blanco.
-class SentenceFact extends StatelessWidget {
-  const SentenceFact({super.key, required this.icon, required this.text, required this.tint, this.onTap});
+///
+/// Al aparecer, los datos entran uno tras otro según [order]: el icono salta con un
+/// muelle y la cifra del principio cuenta desde cero.
+class SentenceFact extends StatefulWidget {
+  const SentenceFact({super.key, required this.icon, required this.text, required this.tint, this.onTap, this.order = 0});
   final IconData icon;
   final String text;
   final Color tint;
   final VoidCallback? onTap;
+  final int order;
+
+  @override
+  State<SentenceFact> createState() => _SentenceFactState();
+}
+
+class _SentenceFactState extends State<SentenceFact> with SingleTickerProviderStateMixin {
+  static const _wait = Duration(milliseconds: 120);
+  static const _step = Duration(milliseconds: 90);
+  static const _run = Duration(milliseconds: 620);
+
+  late final AnimationController _c;
+  late final Animation<double> _pop;
+  late final Animation<double> _count;
+  late final Animation<double> _show;
+
+  @override
+  void initState() {
+    super.initState();
+    final wait = _wait + _step * widget.order;
+    final total = wait + _run;
+    final from = wait.inMilliseconds / total.inMilliseconds;
+    _c = AnimationController(vsync: this, duration: total);
+    _pop = CurvedAnimation(parent: _c, curve: Interval(from, 1, curve: Mo.pop));
+    _count = CurvedAnimation(parent: _c, curve: Interval(from, 1, curve: Mo.enter));
+    _show = CurvedAnimation(parent: _c, curve: Interval(from, from + (1 - from) * .4, curve: Mo.enter));
+    if (AppState.instance.reduceMotion) {
+      _c.value = 1;
+    } else {
+      _c.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  static final _lead = RegExp(r'^(\d+)(.*)$', dotAll: true);
 
   @override
   Widget build(BuildContext context) {
-    final body = Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(
-        width: 22,
-        height: 22,
-        margin: const EdgeInsets.only(right: 5),
-        decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(R.xs)),
-        child: Icon(icon, size: 14, color: tint),
-      ),
-      Text(text, style: DaySentence._white),
-    ]);
-    if (onTap == null) return body;
-    return MPress(onTap: onTap!, radius: R.sm, child: body);
+    final m = _lead.firstMatch(widget.text);
+    final body = AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) {
+        final text = m == null || _c.isCompleted ? widget.text : '${(int.parse(m.group(1)!) * _count.value).round()}${m.group(2)}';
+        return Opacity(
+          opacity: _show.value.clamp(0, 1),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Transform.scale(
+              scale: .4 + .6 * _pop.value,
+              child: Container(
+                width: 22,
+                height: 22,
+                margin: const EdgeInsets.only(right: 5),
+                decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(R.xs)),
+                child: Icon(widget.icon, size: 14, color: widget.tint),
+              ),
+            ),
+            Text(text, style: DaySentence._white.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+          ]),
+        );
+      },
+    );
+    if (widget.onTap == null) return body;
+    return MPress(onTap: widget.onTap!, radius: R.sm, child: body);
   }
 }

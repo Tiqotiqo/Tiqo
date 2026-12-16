@@ -651,7 +651,7 @@ class _BurstPainter extends CustomPainter {
 }
 
 class Entrance extends StatefulWidget {
-  const Entrance({super.key, required this.child, this.delay = Duration.zero, this.offset = 8});
+  const Entrance({super.key, required this.child, this.delay = Duration.zero, this.offset = 14});
 
   final Widget child;
   final Duration delay;
