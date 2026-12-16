@@ -464,7 +464,9 @@ class _TimelinePhoneState extends State<TimelinePhone> {
     final shift = (_dragPx / _dw).round();
 
     final labelStart = math.max(left + 12, off + M.side);
-    final inside = !ms && right - left - 20 >= math.min(_textW(t.title), 220.0);
+    // El nombre va dentro si cabe en la parte de la barra que se ve; si la barra casi ha salido por la izquierda,
+    // pasa a su derecha en vez de quedarse sin sitio y desaparecer.
+    final inside = !ms && right - labelStart - 8 >= math.min(_textW(t.title), 220.0);
     final labelLeft = inside ? labelStart : right + 8;
     final labelW = inside ? right - labelStart - 8 : 226.0;
 
@@ -531,7 +533,8 @@ class _TimelinePhoneState extends State<TimelinePhone> {
             ),
           ),
         ),
-        if (labelW > 24)
+        // Un nombre que empezaría fuera de la vista se cortaría a medias («…API»): mejor no pintarlo.
+        if (labelW > 24 && labelLeft >= off)
           Positioned(
             key: const ValueKey('label'),
             left: labelLeft,
