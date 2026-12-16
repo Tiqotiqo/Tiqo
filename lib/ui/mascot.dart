@@ -545,7 +545,7 @@ class _MascotBadgeState extends State<MascotBadge> {
           behavior: HitTestBehavior.opaque,
           onTap: () {
             _play(const [TiqoMood.wave, TiqoMood.happy, TiqoMood.dance, TiqoMood.love][_gen % 4], 1800);
-            askTiqo(context);
+            askTiqo(Nav.instance.navigatorKey.currentContext ?? context);
           },
           onLongPress: _talk,
           child: CompositedTransformTarget(
@@ -733,7 +733,8 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
         behavior: HitTestBehavior.opaque,
         onTap: () {
           _poke();
-          askTiqo(context);
+          // La mascota del escritorio vive por encima del Navigator: abrir la ventana con el contexto de la app.
+          askTiqo(Nav.instance.navigatorKey.currentContext ?? context);
         },
         onDoubleTap: pin == null
             ? null
