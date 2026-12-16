@@ -32,6 +32,7 @@ class StatsView extends StatefulWidget {
 
 class _StatsViewState extends State<StatsView> {
   int _days = 7;
+  bool _allDone = false;
   late final _scroll = ScrollController(initialScrollOffset: StatsView.debugScroll);
   _Memo? _memo;
   bool _stale = true;
@@ -246,29 +247,6 @@ class _StatsViewState extends State<StatsView> {
                       ),
                       const SizedBox(height: Sp.md),
 
-                      if (st.done.isNotEmpty) ...[
-                        LayoutBuilder(builder: (context, cc) {
-                          final cards = [
-                            _Card(child: _Ranking(title: tr('By list', 'Por lista'), m: st.byList, total: st.done.length, color: (n) => s.lists.values.where((l) => l.name == n).firstOrNull?.colorValue ?? C.blue)),
-                            _Card(
-                              child: _Ranking(
-                                title: tr('By priority', 'Por prioridad'),
-                                m: {for (var i = 3; i >= 0; i--) if (st.byPriority[i] > 0) prioNames[i]: st.byPriority[i]},
-                                total: st.done.length,
-                                sorted: false,
-                                color: (n) => priorityColor(Priority.values[prioNames.indexOf(n)], C.dim),
-                              ),
-                            ),
-                            if (st.byTag.isNotEmpty)
-                              _Card(child: _Ranking(title: tr('By tag', 'Por etiqueta'), m: {for (final e in st.byTag.entries) '#${e.key}': e.value}, total: st.done.length, color: (n) => tagColor(n.substring(1)))),
-                          ];
-                          final cols = cc.maxWidth >= 820 ? cards.length : (cc.maxWidth >= 540 ? 2 : 1);
-                          final w = (cc.maxWidth - Sp.md * (cols - 1)) / cols;
-                          return Wrap(spacing: Sp.md, runSpacing: Sp.md, children: [for (final x in cards) SizedBox(width: w, child: x)]);
-                        }),
-                        const SizedBox(height: Sp.md),
-                      ],
-
                       if (st.estimateMin > 0) ...[
                         _Card(
                           child: Row(children: [
@@ -286,38 +264,42 @@ class _StatsViewState extends State<StatsView> {
                         const SizedBox(height: Sp.md),
                       ],
 
-                      _Card(
-                        padding: const EdgeInsets.fromLTRB(Sp.lg + 2, Sp.md, Sp.sm, Sp.sm),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Row(children: [
-                            Expanded(child: _Label(tr('Done', 'Lo hecho'))),
-                            Btn(tr('Copy summary', 'Copiar resumen'), icon: Ic.copy, dense: true, ghost: true, onTap: () {
-                              Clipboard.setData(ClipboardData(text: s.summary(st.from, addDays(st.today, 1))));
-                              toast(context, tr('Summary copied', 'Resumen copiado'));
-                            }),
-                          ]),
-                          const SizedBox(height: Sp.xs),
-                          if (st.done.isEmpty)
-                            Padding(
-                              padding: EdgeInsets.symmetric(vertical: Sp.xl),
-                              child: Text(tr('You haven\'t completed anything in this period yet.', 'Aún no has completado nada en este periodo.'), textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
-                            ),
-                          for (final t in st.done.take(80))
-                            SizedBox(
-                              height: 36,
-                              child: Padding(
-                                padding: const EdgeInsets.only(right: Sp.sm + 2),
-                                child: Row(children: [
-                                  Icon(IcF.circleCheck, size: 15, color: s.colorOf(t)),
-                                  const SizedBox(width: Sp.md),
-                                  Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
-                                  const SizedBox(width: Sp.md),
-                                  Text(DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.completedAt!), style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: _tab)),
-                                ]),
+                      Builder(builder: (context) {
+                        final rankings = <Widget>[
+                          if (st.done.isNotEmpty) ...[
+                            _Card(child: _Ranking(title: tr('By list', 'Por lista'), m: st.byList, total: st.done.length, color: (n) => s.lists.values.where((l) => l.name == n).firstOrNull?.colorValue ?? C.blue)),
+                            _Card(
+                              child: _Ranking(
+                                title: tr('By priority', 'Por prioridad'),
+                                m: {for (var i = 3; i >= 0; i--) if (st.byPriority[i] > 0) prioNames[i]: st.byPriority[i]},
+                                total: st.done.length,
+                                sorted: false,
+                                color: (n) => priorityColor(Priority.values[prioNames.indexOf(n)], C.dim),
                               ),
                             ),
-                        ]),
-                      ),
+                            if (st.byTag.isNotEmpty)
+                              _Card(child: _Ranking(title: tr('By tag', 'Por etiqueta'), m: {for (final e in st.byTag.entries) '#${e.key}': e.value}, total: st.done.length, color: (n) => tagColor(n.substring(1)))),
+                          ],
+                        ];
+                        final doneCard = _DoneCard(
+                          done: st.done,
+                          all: _allDone,
+                          today: st.today,
+                          onToggle: () => setState(() => _allDone = !_allDone),
+                          onCopy: () {
+                            Clipboard.setData(ClipboardData(text: s.summary(st.from, addDays(st.today, 1))));
+                            toast(context, tr('Summary copied', 'Resumen copiado'));
+                          },
+                        );
+                        if (rankings.isEmpty) return doneCard;
+                        // En ancho: los anillos apilados a la izquierda y lo hecho a la derecha, en vez de una tira larga.
+                        if (!wide) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final r in rankings) ...[r, const SizedBox(height: Sp.md)], doneCard]);
+                        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (i, r) in rankings.indexed) ...[if (i > 0) const SizedBox(height: Sp.md), r]])),
+                          const SizedBox(width: Sp.md),
+                          Expanded(child: doneCard),
+                        ]);
+                      }),
                     ]),
                   ),
                 ),
@@ -380,12 +362,11 @@ class _Legend extends StatelessWidget {
 }
 
 class _Card extends StatelessWidget {
-  const _Card({required this.child, this.padding = const EdgeInsets.all(Sp.lg + 2)});
+  const _Card({required this.child});
   final Widget child;
-  final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) => Panel(padding: padding, r: R.lg, color: C.s3, child: child);
+  Widget build(BuildContext context) => Panel(padding: const EdgeInsets.all(Sp.lg + 2), r: R.lg, color: C.s3, child: child);
 }
 
 class _Label extends StatelessWidget {
@@ -888,5 +869,77 @@ class _YearHeat extends StatelessWidget {
         ]),
       ]);
     });
+  }
+}
+
+/// Lo hecho, agrupado por día y corto: las seis últimas y un botón para ver el resto, en vez de una lista de 80 filas.
+class _DoneCard extends StatelessWidget {
+  const _DoneCard({required this.done, required this.all, required this.today, required this.onToggle, required this.onCopy});
+  final List<Task> done;
+  final bool all;
+  final DateTime today;
+  final VoidCallback onToggle, onCopy;
+
+  static const _few = 6;
+
+  String _day(DateTime d) {
+    if (d == today) return tr('Today', 'Hoy');
+    if (d == addDays(today, -1)) return tr('Yesterday', 'Ayer');
+    return toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : 'EEEE, MMMM d', Lang.code).format(d));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppState.instance;
+    final list = [...done]..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
+    final shown = all ? list.take(200).toList() : list.take(_few).toList();
+    final groups = <DateTime, List<Task>>{};
+    for (final t in shown) {
+      groups.putIfAbsent(dateOnly(t.completedAt!), () => []).add(t);
+    }
+    return _Card(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('Done', 'Lo hecho'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+              const SizedBox(height: Sp.xs),
+              Text(list.length == 1 ? tr('1 task', '1 tarea') : tr('${list.length} tasks', '${list.length} tareas'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4, fontFeatures: _tab)),
+            ]),
+          ),
+          // El icono (no su caja) acaba en el mismo borde que la columna de horas.
+          Transform.translate(offset: const Offset(8, -6), child: IconBtn(Ic.copy, tip: tr('Copy summary', 'Copiar resumen'), onTap: onCopy)),
+        ]),
+        if (list.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: Sp.md),
+            child: Text(tr('You haven\'t completed anything in this period yet.', 'Aún no has completado nada en este periodo.'), style: const TextStyle(color: C.faint, fontSize: Fs.sm)),
+          ),
+        for (final e in groups.entries) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: Sp.md, bottom: 2),
+            child: Text(_day(e.key), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
+          ),
+          for (final t in e.value)
+            SizedBox(
+              height: 34,
+              child: Row(children: [
+                Icon(IcF.circleCheck, size: 16, color: s.colorOf(t)),
+                const SizedBox(width: Sp.md),
+                Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2))),
+                const SizedBox(width: Sp.md),
+                Text(fmtTime(t.completedAt!), style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: _tab)),
+              ]),
+            ),
+        ],
+        if (list.length > _few) ...[
+          const SizedBox(height: Sp.sm),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Btn(all ? tr('Show less', 'Ver menos') : tr('See all ${list.length}', 'Ver las ${list.length}'), dense: true, onTap: onToggle),
+          ),
+        ],
+      ]),
+    );
   }
 }
