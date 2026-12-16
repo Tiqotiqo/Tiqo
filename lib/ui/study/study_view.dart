@@ -21,6 +21,7 @@ import '../../data/models.dart';
 import '../../data/vault.dart';
 import '../../data/demo.dart' show seedDemoStudy;
 import '../ai/ai_view.dart';
+import '../masonry.dart';
 import '../common.dart';
 import '../files/files_view.dart' show openBytes, fileKind, fmtSize;
 import '../focus/focus_view.dart' show FocusController;
@@ -1451,7 +1452,8 @@ class _SubjectPage extends StatefulWidget {
 }
 
 class _SubjectPageState extends State<_SubjectPage> {
-  double get _px => touchUI(context) ? 16 : 22;
+  // Mismo borde que la portada de la asignatura (16), para que portada, pestañas y tarjetas caigan en una línea.
+  double get _px => 16;
   double get _pb => touchUI(context) ? 120 : 40;
   final _topicFocus = FocusNode();
 
@@ -1871,7 +1873,7 @@ class _SubjectPageState extends State<_SubjectPage> {
           )
         else
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 12, 22, 10),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
             child: Wrap(
               runSpacing: 6,
               children: [for (final (k, l) in tabs) _PillTab(l, on: _tab == k, onTap: () => setState(() => _tab = k))],
@@ -1921,7 +1923,9 @@ class _SubjectPageState extends State<_SubjectPage> {
     }
     final counts = [for (var i = 0; i < 4; i++) s.topics.where((t) => t.status == i).length];
     final n = s.topics.length;
-    const card = BoxDecoration(color: M.card, borderRadius: BorderRadius.all(Radius.circular(M.radius)));
+    // En pantallas anchas (tableta) el fondo del panel es casi el color de la tarjeta móvil: sube un tono para que se vea.
+    final wideT = MediaQuery.sizeOf(context).width >= 600;
+    final card = BoxDecoration(color: wideT ? C.s3 : M.card, borderRadius: const BorderRadius.all(Radius.circular(M.radius)));
     Widget title(String t, {Widget? trailing}) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Row(children: [
@@ -2198,10 +2202,25 @@ class _SubjectPageState extends State<_SubjectPage> {
         ),
       ],
     ];
-    return ListView(
-      padding: EdgeInsets.fromLTRB(_px, 4, _px, _pb),
-      children: [for (var i = 0; i < children.length; i++) children[i] is SizedBox ? children[i] : Entrance(delay: Duration(milliseconds: min(i, 10) * 40), child: children[i])],
-    );
+    return LayoutBuilder(builder: (context, box) {
+      // Ancho de tableta: las mismas tarjetas en dos columnas (mosaico) en vez de una tira de 1300 px.
+      if (box.maxWidth >= 860) {
+        final cards = [for (final w in children) if (w is! SizedBox) w];
+        final actions = cards.first;
+        return ListView(
+          padding: EdgeInsets.fromLTRB(_px, 4, _px, _pb),
+          children: [
+            Entrance(child: actions),
+            const SizedBox(height: 10),
+            Masonry(cols: 2, gap: 10, children: [for (var i = 1; i < cards.length; i++) Entrance(delay: Duration(milliseconds: min(i, 10) * 40), child: cards[i])]),
+          ],
+        );
+      }
+      return ListView(
+        padding: EdgeInsets.fromLTRB(_px, 4, _px, _pb),
+        children: [for (var i = 0; i < children.length; i++) children[i] is SizedBox ? children[i] : Entrance(delay: Duration(milliseconds: min(i, 10) * 40), child: children[i])],
+      );
+    });
   }
 
   Widget _home(Color c) {
@@ -2260,7 +2279,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                 const SizedBox(width: 10),
                 Text(
                   tr('${(_ready(s, ex) * 100).round()}% ready', '${(_ready(s, ex) * 100).round()} % listo'),
-                  style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: kMuted),
+                  style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], fontSize: Fs.xxs, color: kMuted),
                 ),
               ],
             ),
@@ -2300,7 +2319,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                 color: c,
                 child: Text(
                   '${(s.progress * 100).round()}%',
-                  style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.md, color: kText, fontWeight: FontWeight.w600),
+                  style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], fontSize: Fs.md, color: kText, fontWeight: FontWeight.w600),
                 ),
               ),
               const SizedBox(width: 18),
@@ -2326,7 +2345,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                             ),
                             Text(
                               '${s.topics.where((t) => t.status == i).length}',
-                              style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: kMuted),
+                              style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], fontSize: Fs.xs, color: kMuted),
                             ),
                           ],
                         ),
@@ -2398,7 +2417,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                     ),
                     Text(
                       '${_hm(sl.start)} – ${_hm(sl.end)}',
-                      style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: kText2),
+                      style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], fontSize: Fs.xs, color: kText2),
                     ),
                     const Spacer(),
                     if (s.room.isNotEmpty) Text(s.room, style: const TextStyle(fontSize: Fs.xs, color: kMuted)),
@@ -3080,7 +3099,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                         const SizedBox(width: 10),
                         Text(
                           tr('${(_ready(s, e) * 100).round()}% ready', '${(_ready(s, e) * 100).round()} % listo'),
-                          style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: kMuted),
+                          style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], fontSize: Fs.xxs, color: kMuted),
                         ),
                       ],
                     ),
@@ -3538,7 +3557,7 @@ class _PillTabState extends State<_PillTab> {
               const SizedBox(width: 6),
               Text(
                 '${widget.count}',
-                style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: kFaint),
+                style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], fontSize: Fs.xxs, color: kFaint),
               ),
             ],
           ],
@@ -3567,7 +3586,7 @@ class _NumBox extends StatelessWidget {
       initialValue: value == null ? '' : value!.toString().replaceAll(RegExp(r'\.0$'), ''),
       onChanged: (t) => onChanged(double.tryParse(t.replaceAll(',', '.').replaceAll('%', ''))),
       textAlign: TextAlign.center,
-      style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, color: kText, fontWeight: strong ? FontWeight.w600 : FontWeight.w500),
+      style: TextStyle(fontFeatures: [FontFeature.tabularFigures()], fontSize: Fs.sm, color: kText, fontWeight: strong ? FontWeight.w600 : FontWeight.w500),
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: const TextStyle(color: kFaint, fontSize: Fs.xs),
@@ -3651,7 +3670,7 @@ class _TopicRow extends StatelessWidget {
             const SizedBox(width: 3),
             Text(
               '$items',
-              style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: kFaint),
+              style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], fontSize: Fs.xxs, color: kFaint),
             ),
             const SizedBox(width: 12),
           ],
@@ -3689,7 +3708,7 @@ class _TopicRow extends StatelessWidget {
                   child: Text(
                     '${t.exercisesOk}/${t.exercises}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: kMuted),
+                    style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], fontSize: Fs.xxs, color: kMuted),
                   ),
                 ),
                 if (!narrow)
@@ -3723,7 +3742,7 @@ class _TopicRow extends StatelessWidget {
               child: Text(
                 t.last == null ? '' : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.last!),
                 textAlign: TextAlign.end,
-                style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: kFaint),
+                style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], fontSize: Fs.xxs, color: kFaint),
               ),
             ),
           Opacity(
