@@ -103,13 +103,14 @@ String? leftLabel(Task t, DateTime now) {
   return tr('in $days d', 'en $days d');
 }
 
-List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool showDate = true, bool todayLabel = true}) {
+/// [calm] quita el rojo de lo vencido cuando la sección ya lo dice; [showTime] esconde la hora si ya se ve al lado.
+List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool showDate = true, bool todayLabel = true, bool calm = false, bool showTime = true}) {
   final s = AppState.instance;
   final tq = Tq.of(context);
   final now = DateTime.now();
   final out = <Widget>[];
   if (t.recurrence != null) out.add(Icon(Ic.repeat, size: 12, color: tq.muted));
-  if (t.due != null && (showDate || t.hasTime)) {
+  if (t.due != null && (showDate || (t.hasTime && showTime))) {
     final today = dateOnly(now);
     final d = dateOnly(t.due!);
     final diff = calDays(today, d);
@@ -128,11 +129,11 @@ List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool 
     final span = t.start != null && dateOnly(t.start!) != d;
     if (span && showDate) day = '${calDays(today, dateOnly(t.start!)) == 0 ? tr('Today', 'Hoy') : fmtShortDay(t.start!, now)} → ${diff == 0 ? tr('today', 'hoy') : fmtShortDay(t.due!, now)}';
     out.add(Row(mainAxisSize: MainAxisSize.min, children: [
-      if (day.isNotEmpty) Flexible(child: Text(day, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: t.isOverdue(now) && !t.hasTime ? C.red : tq.muted))),
+      if (day.isNotEmpty) Flexible(child: Text(day, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: t.isOverdue(now) && !t.hasTime && !calm ? C.red : tq.muted))),
       if (day.isNotEmpty && t.hasTime) const SizedBox(width: 5),
-      if (t.hasTime)
+      if (t.hasTime && showTime)
         Text(fmtTime(t.due!),
-            style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: !t.isOpen ? C.muted : (t.isOverdue(now) ? C.red : (hot ? C.amber : C.muted)), fontFeatures: const [FontFeature.tabularFigures()])),
+            style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: !t.isOpen ? C.muted : (t.isOverdue(now) ? (calm ? C.muted : C.red) : (hot ? C.amber : C.muted)), fontFeatures: const [FontFeature.tabularFigures()])),
       if (showDate && todayLabel && day.isEmpty && !t.hasTime) Text(tr('Today', 'Hoy'), style: TextStyle(fontSize: Fs.xs, color: C.amber, fontWeight: FontWeight.w500)),
     ]));
   }
@@ -169,6 +170,8 @@ class TaskTile extends StatefulWidget {
     this.showList = true,
     this.showDate = true,
     this.todayLabel = true,
+    this.calm = false,
+    this.showTime = true,
     this.dense = false,
     this.draggable = false,
     this.reorder = true,
@@ -180,6 +183,8 @@ class TaskTile extends StatefulWidget {
   final bool showList;
   final bool showDate;
   final bool todayLabel;
+  final bool calm;
+  final bool showTime;
   final bool dense;
   final bool draggable;
   final bool reorder;
@@ -261,7 +266,7 @@ class _TaskTileState extends State<TaskTile> {
     final isOpenInPanel = nav.wide && nav.openTask == t.id;
     final progress = t.isOpen &&
         (t.started || t.focusMinutes > 0 || subs.any((x) => x.isDone) || t.checklist.any((c) => c.done));
-    final meta = taskMeta(context, t, showList: widget.showList, showDate: widget.showDate, todayLabel: widget.todayLabel);
+    final meta = taskMeta(context, t, showList: widget.showList, showDate: widget.showDate, todayLabel: widget.todayLabel, calm: widget.calm, showTime: widget.showTime);
     final phone = !nav.wide;
 
     Widget buildBody(Key? key) => RepaintBoundary(key: key, child: Listener(

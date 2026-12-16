@@ -183,7 +183,7 @@ class _MTodayState extends State<MToday> {
             if (overdue.isNotEmpty)
               _rise(0, [
                 MLabel(tr('Overdue', 'Vencidas'), count: overdue.length, trailing: MLink(tr('Move to today', 'Pasar a hoy'), onTap: () => _moveOverdue(overdue, today))),
-                _TaskCard(tasks: overdue, showDate: true, limit: 3, onMore: () => Nav.instance.select(const Sel.smart(SmartList.all))),
+                _TaskCard(tasks: overdue, showDate: true, calm: true, limit: 3, onMore: () => Nav.instance.select(const Sel.smart(SmartList.all))),
               ]),
             if (timed.isNotEmpty)
               _rise(1, [
@@ -430,9 +430,10 @@ class _Ring extends CustomPainter {
 }
 
 class _TaskCard extends StatelessWidget {
-  const _TaskCard({required this.tasks, this.showDate = false, this.limit = 5, this.onMore});
+  const _TaskCard({required this.tasks, this.showDate = false, this.limit = 5, this.onMore, this.calm = false});
   final List<Task> tasks;
   final bool showDate;
+  final bool calm;
 
   final int limit;
   final VoidCallback? onMore;
@@ -457,10 +458,10 @@ class _TaskCard extends StatelessWidget {
                         child: ShaderMask(
                           blendMode: BlendMode.dstIn,
                           shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Color(0x00FFFFFF)]).createShader(r),
-                          child: TaskTile(task: shown[i], showDate: showDate),
+                          child: TaskTile(task: shown[i], showDate: showDate, calm: calm),
                         ),
                       )
-                    : TaskTile(task: shown[i], showDate: showDate),
+                    : TaskTile(task: shown[i], showDate: showDate, calm: calm),
               ),
             if (cut) _MoreRow(label: tr('See all', 'Ver todas'), count: tasks.length, onTap: onMore!),
           ]),
@@ -673,7 +674,7 @@ class _Agenda extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(18),
-                  child: ColoredBox(color: M.card, child: TaskTile(task: t, showDate: false)),
+                  child: ColoredBox(color: M.card, child: TaskTile(task: t, showDate: false, showTime: false)),
                 ),
               ),
             ),

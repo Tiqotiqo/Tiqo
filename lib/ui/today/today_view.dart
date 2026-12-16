@@ -50,7 +50,7 @@ class PageHeader extends StatelessWidget {
                     key: ValueKey(title),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: wide ? Fs.x2 + 4 : Fs.x2, fontWeight: FontWeight.w600, letterSpacing: -.6, height: 1.15, color: titleColor ?? C.text)),
+                    style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.15, color: titleColor ?? C.text)),
               ),
               if (subtitle != null)
                 Padding(
@@ -261,7 +261,7 @@ class _TodayViewState extends State<TodayView> {
             count: overdue.length,
             trailing: Btn(tr('Move to today', 'Pasar a hoy'), ghost: true, dense: true, onTap: () => _moveOverdue(overdue, today)),
           ),
-          for (final t in overdue) TaskTile(key: ValueKey('o${t.id}'), task: t, draggable: nav.wide),
+          for (final t in overdue) TaskTile(key: ValueKey('o${t.id}'), task: t, calm: true, draggable: nav.wide),
         ],
         if (open.isNotEmpty)
           for (final (label, color, items) in _groups(open, group, s)) ...[
@@ -488,15 +488,15 @@ class _DayCellState extends State<_DayCell> {
               Text('${d.day}',
                   style: TextStyle(
                       fontSize: Fs.lg + 1,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: isToday ? FontWeight.w700 : FontWeight.w600,
                       height: 1.1,
                       fontFeatures: const [FontFeature.tabularFigures()],
-                      color: isToday ? C.amber : (on ? C.text : C.text2))),
+                      color: on || isToday ? C.text : C.text2)),
               const SizedBox(height: 4),
               Container(
                 width: 4,
                 height: 4,
-                decoration: BoxDecoration(color: has ? (on ? C.text2 : C.dim) : Colors.transparent, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: isToday ? C.red : (has ? (on ? C.text2 : C.dim) : Colors.transparent), shape: BoxShape.circle),
               ),
             ]),
           ),
