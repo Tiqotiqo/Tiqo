@@ -98,12 +98,12 @@ class _CalendarViewState extends State<CalendarView> {
     };
     final views = PillTabs<CalMode>(
       items: [
-        PillTab(CalMode.day, tr('Day', 'Día'), Ic.sun, color: C.amber),
-        PillTab(CalMode.threeDays, tr('3 days', '3 días'), Ic.daysCols, color: C.teal),
-        PillTab(CalMode.week, tr('Week', 'Semana'), Ic.calendarRange, color: C.blue),
-        PillTab(CalMode.month, tr('Month', 'Mes'), Ic.calendarDays, color: C.green),
-        PillTab(CalMode.agenda, 'Agenda', Ic.listTodo, color: C.sand),
-        PillTab(CalMode.year, tr('Year', 'Año'), Ic.calendarStar, color: C.rose),
+        PillTab(CalMode.day, tr('Day', 'Día'), Ic.sun),
+        PillTab(CalMode.threeDays, tr('3 days', '3 días'), Ic.daysCols),
+        PillTab(CalMode.week, tr('Week', 'Semana'), Ic.calendarRange),
+        PillTab(CalMode.month, tr('Month', 'Mes'), Ic.calendarDays),
+        PillTab(CalMode.agenda, 'Agenda', Ic.listTodo),
+        PillTab(CalMode.year, tr('Year', 'Año'), Ic.calendarStar),
       ],
       value: _mode,
       onChanged: (v) => setState(() {
@@ -173,10 +173,10 @@ class _CalendarViewState extends State<CalendarView> {
             final big = _mode == CalMode.day ? DateFormat(Lang.es ? "d 'de' MMMM" : "MMMM d", Lang.code).format(_focus) : shown;
             final views4 = PillTabs<CalMode>(
               items: [
-                PillTab(CalMode.day, tr('Day', 'Día'), Ic.sun, color: C.amber),
-                PillTab(CalMode.week, tr('Week', 'Semana'), Ic.calendarRange, color: C.blue),
-                PillTab(CalMode.month, tr('Month', 'Mes'), Ic.calendarDays, color: C.green),
-                PillTab(CalMode.agenda, 'Agenda', Ic.listTodo, color: C.sand),
+                PillTab(CalMode.day, tr('Day', 'Día'), Ic.sun),
+                PillTab(CalMode.week, tr('Week', 'Semana'), Ic.calendarRange),
+                PillTab(CalMode.month, tr('Month', 'Mes'), Ic.calendarDays),
+                PillTab(CalMode.agenda, 'Agenda', Ic.listTodo),
               ],
               value: switch (_mode) { CalMode.threeDays => CalMode.week, CalMode.year => CalMode.month, final m => m },
               onChanged: (v) => setState(() {

@@ -879,12 +879,12 @@ class _TopBar extends StatelessWidget {
           SizedBox(width: narrow ? 6 : 12),
           PillTabs<String>(
             items: narrow
-                ? [PillTab('edit', tr('Edit', 'Editar'), Ic.pencil, color: C.blue), PillTab('read', tr('Read', 'Leer'), Ic.book, color: C.amber), PillTab('graph', tr('Graph', 'Grafo'), Ic.graph, color: C.violet)]
+                ? [PillTab('edit', tr('Edit', 'Editar'), Ic.pencil), PillTab('read', tr('Read', 'Leer'), Ic.book), PillTab('graph', tr('Graph', 'Grafo'), Ic.graph)]
                 : [
-                    PillTab('edit', tr('Edit', 'Editar'), Ic.pencil, color: C.blue),
-                    PillTab('split', tr('Split', 'Dividir'), Ic.daysCols, color: C.teal),
-                    PillTab('read', tr('Read', 'Leer'), Ic.book, color: C.amber),
-                    PillTab('graph', tr('Graph', 'Grafo'), Ic.graph, color: C.violet),
+                    PillTab('edit', tr('Edit', 'Editar'), Ic.pencil),
+                    PillTab('split', tr('Split', 'Dividir'), Ic.daysCols),
+                    PillTab('read', tr('Read', 'Leer'), Ic.book),
+                    PillTab('graph', tr('Graph', 'Grafo'), Ic.graph),
                   ],
             value: narrow && nn.mode == 'split' ? 'edit' : nn.mode,
             onChanged: (m) {
