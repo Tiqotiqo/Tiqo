@@ -4,6 +4,9 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -51,6 +54,17 @@ Future<Uint8List> shrinkImage(Uint8List bytes, int maxW) async {
   }
 }
 
+
+/// Foto propia para la cabecera de Inicio (en vez del cielo de puntos).
+const momentPhotoKey = 'momentPhoto';
+
+Future<void> pickMomentPhoto() async {
+  final r = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
+  final bytes = r?.files.single.bytes;
+  if (bytes == null) return;
+  final small = await shrinkImage(bytes, 1400);
+  Vault.instance.setBlob(momentPhotoKey, base64Encode(small));
+}
 
 class HomeView extends StatefulWidget {
   const HomeView({super.key, this.onMenu});
@@ -148,13 +162,19 @@ class _Options extends StatelessWidget {
       onSelected: (k) {
         if (k == 'dark') {
           Wallpaper.instance.toggleDark();
+        } else if (k == 'photo') {
+          pickMomentPhoto();
+        } else if (k == 'photoOff') {
+          Vault.instance.setBlob(momentPhotoKey, null);
         } else {
           s.setSetting(k, !s.setting(k, true));
         }
       },
       items: () => [
         for (final (k, label, icon) in opts) MenuOpt(k, label, icon: icon, selected: s.setting(k, true)),
-        if (!Wallpaper.darkOnly) MenuOpt('dark', tr('Dark background', 'Fondo oscuro'), icon: Ic.moon, selected: Wallpaper.instance.kind == 'solid', divider: true),
+        MenuOpt('photo', Vault.instance.blob(momentPhotoKey) == null ? tr('Header photo…', 'Foto en la cabecera…') : tr('Change header photo…', 'Cambiar foto de la cabecera…'), icon: Ic.imagePlus, divider: true),
+        if (Vault.instance.blob(momentPhotoKey) != null) MenuOpt('photoOff', tr('Back to the dot sky', 'Volver al cielo de puntos'), icon: Ic.x),
+        if (!Wallpaper.darkOnly) MenuOpt('dark', tr('Dark background', 'Fondo oscuro'), icon: Ic.moon, selected: Wallpaper.instance.kind == 'solid', divider: false),
       ],
       child: Container(
         width: 32,

@@ -706,7 +706,11 @@ class NoteCard extends StatelessWidget {
       onSecondaryTapUp: (d) => _menu(context, d.globalPosition),
       onLongPressStart: (d) => _menu(context, d.globalPosition),
       child: Hover(
-      onTap: () => NoteNav.instance.openNote(note.id),
+      onTap: () {
+        NoteNav.instance.openNote(note.id);
+        // Desde fuera de la Bóveda (Inicio), además hay que ir a ella.
+        if (Nav.instance.dest != Dest.notes) Nav.instance.go(Dest.notes);
+      },
       r: R.lg,
       color: C.s3,
       hoverColor: C.hover,
