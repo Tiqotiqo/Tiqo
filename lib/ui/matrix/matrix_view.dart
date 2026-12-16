@@ -5,10 +5,13 @@ import '../../app/icons.dart';
 import '../../app/nav.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
-import '../common.dart' show EdgeFade;
+import '../common.dart' show EdgeFade, Entrance;
+import 'package:intl/intl.dart';
 import '../../mobile/m_kit.dart' show M;
 import '../kit.dart';
 import '../tasks/task_tile.dart';
+import '../tasks/task_detail.dart' show openTask;
+import '../common.dart' show fmtTime;
 import '../../app/lang.dart';
 
 class _Quad {
@@ -84,23 +87,7 @@ class MatrixView extends StatelessWidget {
           }
           return Padding(
             padding: const EdgeInsets.fromLTRB(22, 2, 22, 22),
-            child: Column(children: [
-              Expanded(
-                child: Row(children: [
-                  Expanded(child: _QuadCard(q: _quads[0], items: items(_quads[0]))),
-                  const SizedBox(width: 12),
-                  Expanded(child: _QuadCard(q: _quads[1], items: items(_quads[1]))),
-                ]),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: Row(children: [
-                  Expanded(child: _QuadCard(q: _quads[2], items: items(_quads[2]))),
-                  const SizedBox(width: 12),
-                  Expanded(child: _QuadCard(q: _quads[3], items: items(_quads[3]))),
-                ]),
-              ),
-            ]),
+            child: _Plane(items: items),
           );
         }),
       ),
@@ -270,3 +257,216 @@ Future<void> _configure(BuildContext context) => showSqDialog(
         );
       }),
     );
+
+/// La matriz en escritorio: un solo plano cruzado por dos ejes (más importante hacia arriba, más urgente
+/// hacia la izquierda) en vez de cuatro cajas. «Hazlo ya» es la zona que manda: tono más claro y título
+/// en blanco. Las tareas van sin fichas, con su círculo, su título y su fecha; se arrastran entre zonas.
+class _Plane extends StatelessWidget {
+  const _Plane({required this.items});
+  final List<Task> Function(_Quad) items;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(R.xl),
+        child: ColoredBox(
+          color: C.s1,
+          child: Stack(children: [
+            Column(children: [
+              Expanded(child: Row(children: [Expanded(child: _Zone(q: _quads[0], items: items(_quads[0]))), const _Axis(vertical: true), Expanded(child: _Zone(q: _quads[1], items: items(_quads[1])))])),
+              const _Axis(vertical: false),
+              Expanded(child: Row(children: [Expanded(child: _Zone(q: _quads[2], items: items(_quads[2]))), const _Axis(vertical: true), Expanded(child: _Zone(q: _quads[3], items: items(_quads[3])))])),
+            ]),
+            // Los nombres de los ejes, pegados a la cruz.
+            Positioned.fill(
+              child: IgnorePointer(
+                child: LayoutBuilder(builder: (context, c) {
+                  const st = TextStyle(fontSize: Fs.micro, fontWeight: FontWeight.w700, letterSpacing: .8, color: C.dim);
+                  return Stack(children: [
+                    Positioned(left: c.maxWidth / 2 + Sp.sm, top: Sp.sm, child: Text(tr('MORE IMPORTANT ↑', 'MÁS IMPORTANTE ↑'), style: st)),
+                    Positioned(left: Sp.sm, top: c.maxHeight / 2 + Sp.sm, child: Text(tr('← MORE URGENT', '← MÁS URGENTE'), style: st)),
+                  ]);
+                }),
+              ),
+            ),
+          ]),
+        ),
+      );
+}
+
+class _Axis extends StatelessWidget {
+  const _Axis({required this.vertical});
+  final bool vertical;
+
+  @override
+  Widget build(BuildContext context) => vertical ? Container(width: 1, color: C.line) : Container(height: 1, color: C.line);
+}
+
+class _Zone extends StatefulWidget {
+  const _Zone({required this.q, required this.items});
+  final _Quad q;
+  final List<Task> items;
+
+  @override
+  State<_Zone> createState() => _ZoneState();
+}
+
+class _ZoneState extends State<_Zone> {
+  final _ctrl = TextEditingController();
+  final _focus = FocusNode();
+  bool _adding = false;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _apply(Task t, DateTime today) {
+    final q = widget.q;
+    final minP = MatrixView._minPrio;
+    if (q.imp && !MatrixView.important(t)) t.priority = Priority.values[minP.clamp(1, 3)];
+    if (!q.imp && MatrixView.important(t)) t.priority = Priority.values[(minP - 1).clamp(0, 3)];
+    if (q.urg && !MatrixView.urgent(t, today)) t.due = today;
+    if (!q.urg && MatrixView.urgent(t, today)) t.due = addDays(today, MatrixView._days + 6);
+  }
+
+  void _add(String text) {
+    final title = text.trim();
+    if (title.isEmpty) return;
+    final now = DateTime.now();
+    final t = Task(id: newId(), title: title, createdAt: now, updatedAt: now);
+    _apply(t, dateOnly(now));
+    AppState.instance.addTask(t);
+    _ctrl.clear();
+    _focus.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = widget.q;
+    final s = AppState.instance;
+    final lead = q.n == 1;
+    return DragTarget<String>(
+      onAcceptWithDetails: (d) {
+        final t = s.tasks[d.data];
+        if (t == null) return;
+        s.update(t, (t) => _apply(t, dateOnly(DateTime.now())), label: tr('Move in the matrix', 'Mover en la matriz'));
+      },
+      builder: (ctx, cand, _) {
+        final hot = cand.isNotEmpty;
+        return AnimatedContainer(
+          duration: Mo.fast,
+          color: hot ? C.s4 : (lead ? C.s3 : Colors.transparent),
+          padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xl + Sp.md, Sp.lg, Sp.sm),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              Expanded(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Flexible(child: Text(q.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, color: lead ? C.text : C.text2))),
+                  const SizedBox(width: Sp.sm),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text('${widget.items.length}', style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                  ),
+                ]),
+              ),
+              IconBtn(Ic.plus, size: 32, iconSize: 16, tip: tr('Add here', 'Añadir aquí'), onTap: () {
+                setState(() => _adding = true);
+                _focus.requestFocus();
+              }),
+            ]),
+            Text(q.hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
+            const SizedBox(height: Sp.md),
+            if (_adding)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Sp.sm),
+                child: Focus(
+                  onFocusChange: (f) {
+                    if (!f && _ctrl.text.trim().isEmpty) setState(() => _adding = false);
+                  },
+                  child: Field(controller: _ctrl, focus: _focus, dense: true, hint: tr('New task in "${q.title}"', 'Nueva tarea en «${q.title}»'), icon: Ic.plus, onSubmit: _add),
+                ),
+              ),
+            Expanded(
+              child: widget.items.isEmpty
+                  ? Align(
+                      alignment: Alignment.topLeft,
+                      child: Text(
+                        hot ? tr('Drop here', 'Suelta aquí') : (lead ? tr('Nothing urgent and important. Well done.', 'Nada urgente e importante. Bien hecho.') : tr('Empty', 'Vacío')),
+                        style: const TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+                      ),
+                    )
+                  : EdgeFade(
+                      top: 0,
+                      bottom: 36,
+                      child: ListView(
+                        padding: const EdgeInsets.only(bottom: Sp.xl),
+                        children: [for (final (i, t) in widget.items.indexed) Entrance(delay: Duration(milliseconds: (i < 10 ? i : 10) * 30), offset: 10, child: _MxRow(task: t, lead: lead))],
+                      ),
+                    ),
+            ),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+/// Una tarea en el plano: círculo, título y fecha. Se arrastra a otra zona.
+class _MxRow extends StatelessWidget {
+  const _MxRow({required this.task, required this.lead});
+  final Task task;
+  final bool lead;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = task;
+    final today = dateOnly(DateTime.now());
+    final late = t.due != null && dateOnly(t.due!).isBefore(today);
+    final when = t.due == null
+        ? ''
+        : dateOnly(t.due!) == today
+            ? (t.hasTime ? fmtTime(t.due!) : tr('today', 'hoy'))
+            : DateFormat('d MMM', Lang.code).format(t.due!);
+    final row = Hover(
+      onTap: () => openTask(context, t),
+      r: R.sm,
+      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: Sp.xs),
+      builder: (h) => Row(children: [
+        GestureDetector(
+          onTap: () => AppState.instance.complete(t),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: Container(
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: h ? C.text2 : C.muted, width: 1.5)),
+            ),
+          ),
+        ),
+        const SizedBox(width: Sp.md),
+        Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: lead ? C.text : C.text2))),
+        if (when.isNotEmpty) ...[
+          const SizedBox(width: Sp.md),
+          Text(when, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: late ? C.amber : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
+        ],
+      ]),
+    );
+    return Draggable<String>(
+      data: t.id,
+      feedback: Material(
+        color: Colors.transparent,
+        child: Container(
+          width: 280,
+          padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
+          decoration: BoxDecoration(color: C.s5, borderRadius: BorderRadius.circular(R.md), boxShadow: Sh.lifted),
+          child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+        ),
+      ),
+      childWhenDragging: Opacity(opacity: .3, child: row),
+      child: row,
+    );
+  }
+}
+
