@@ -60,6 +60,7 @@ import '../mobile/m_today.dart';
 import '../mobile/m_upcoming.dart';
 import '../mobile/m_quick.dart';
 import 'lang.dart';
+import '../ui/library/library_view.dart';
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -352,6 +353,7 @@ class _ShellState extends State<Shell> {
     Dest.files => FilesView(onMenu: menu),
     Dest.ai => AiView(onMenu: menu),
     Dest.board => BoardView(onMenu: menu),
+    Dest.library => LibraryView(onMenu: menu),
   };
 
   @override

@@ -116,7 +116,7 @@ class _Dav implements _Transport {
 class Sync {
   Sync._();
 
-  static const stores = ['tasks', 'lists', 'habits', 'focus', 'countdowns', 'filters', 'calsources', 'calevents', 'notes', 'subjects', 'sketches', 'boards', 'vaultmisc'];
+  static const stores = ['tasks', 'lists', 'habits', 'focus', 'countdowns', 'filters', 'calsources', 'calevents', 'notes', 'subjects', 'sketches', 'boards', 'books', 'vaultmisc'];
 
   static final status = ValueNotifier<String>('');
   static bool get supported => true;
