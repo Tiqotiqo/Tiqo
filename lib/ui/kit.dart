@@ -1253,7 +1253,7 @@ Future<String?> askText(BuildContext context, String title, {String initial = ''
 }
 
 class Field extends StatefulWidget {
-  const Field({super.key, this.controller, this.hint, this.onSubmit, this.onChanged, this.icon, this.autofocus = false, this.maxLines = 1, this.focus, this.obscure = false, this.mono = false, this.dense = false});
+  const Field({super.key, this.controller, this.hint, this.onSubmit, this.onChanged, this.icon, this.autofocus = false, this.maxLines = 1, this.focus, this.obscure = false, this.mono = false, this.dense = false, this.keyboard});
   final TextEditingController? controller;
 
   final bool dense;
@@ -1266,6 +1266,9 @@ class Field extends StatefulWidget {
   final FocusNode? focus;
   final bool obscure;
   final bool mono;
+
+  /// Teclado del móvil (números, correo…). Por defecto, texto.
+  final TextInputType? keyboard;
 
   @override
   State<Field> createState() => _FieldState();
@@ -1330,6 +1333,7 @@ class _FieldState extends State<Field> {
             focusNode: _node,
             autofocus: w.autofocus,
             obscureText: w.obscure,
+            keyboardType: w.keyboard,
             maxLines: w.obscure ? 1 : w.maxLines,
             onSubmitted: w.onSubmit,
             onChanged: w.onChanged,

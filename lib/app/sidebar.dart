@@ -46,6 +46,7 @@ final destIcons = {
   Dest.study: (Ic.student, tr('Studies', 'Estudios')),
   Dest.files: (Ic.file, tr('Files', 'Archivos')),
   Dest.ai: (Ic.sparkle, 'Tiqo'),
+  Dest.library: (Ic.book2, tr('Library', 'Biblioteca')),
 };
 
 class Essential {

@@ -325,6 +325,87 @@ class Sketch {
       updated: DateTime.tryParse(m['updated'] ?? ''));
 }
 
+/// Estado de un libro en la biblioteca.
+enum BookStatus { toRead, reading, finished, dropped }
+
+/// Un libro de la biblioteca: la primera colección. La portada va aparte, como blob «book:id-del-libro».
+class Book {
+  Book({
+    required this.id,
+    this.title = '',
+    this.author = '',
+    this.pages = 0,
+    this.page = 0,
+    this.status = BookStatus.toRead,
+    this.rating = 0,
+    this.notes = '',
+    this.noteId,
+    this.started,
+    this.finished,
+    DateTime? added,
+    DateTime? updated,
+  })  : added = added ?? DateTime.now(),
+        updated = updated ?? DateTime.now();
+  final String id;
+  String title;
+  String author;
+
+  /// Páginas del libro (0 si no se sabe) y página por la que vas.
+  int pages;
+  int page;
+  BookStatus status;
+
+  /// De 0 (sin valorar) a 5.
+  int rating;
+
+  /// Apuntes cortos, dentro de la ficha.
+  String notes;
+
+  /// Nota de la bóveda con los apuntes largos, si se creó.
+  String? noteId;
+  DateTime? started;
+  DateTime? finished;
+  DateTime added;
+  DateTime updated;
+
+  String get coverKey => 'book:$id';
+
+  /// Progreso de 0 a 1; un libro terminado cuenta entero aunque no tenga páginas.
+  double get progress => status == BookStatus.finished ? 1 : (pages <= 0 ? 0 : (page / pages).clamp(0, 1).toDouble());
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        if (author.isNotEmpty) 'author': author,
+        if (pages > 0) 'pages': pages,
+        if (page > 0) 'page': page,
+        'status': status.name,
+        if (rating > 0) 'rating': rating,
+        if (notes.isNotEmpty) 'notes': notes,
+        if (noteId != null) 'noteId': noteId,
+        if (started != null) 'started': started!.toIso8601String(),
+        if (finished != null) 'finished': finished!.toIso8601String(),
+        'added': added.toIso8601String(),
+        'updated': updated.toIso8601String(),
+      };
+
+  factory Book.fromJson(Map m) => Book(
+        id: m['id'] as String,
+        title: m['title'] as String? ?? '',
+        author: m['author'] as String? ?? '',
+        pages: (m['pages'] as num?)?.toInt() ?? 0,
+        page: (m['page'] as num?)?.toInt() ?? 0,
+        status: BookStatus.values.asNameMap()[m['status']] ?? BookStatus.toRead,
+        rating: ((m['rating'] as num?)?.toInt() ?? 0).clamp(0, 5),
+        notes: m['notes'] as String? ?? '',
+        noteId: m['noteId'] as String?,
+        started: DateTime.tryParse(m['started'] as String? ?? ''),
+        finished: DateTime.tryParse(m['finished'] as String? ?? ''),
+        added: DateTime.tryParse(m['added'] as String? ?? ''),
+        updated: DateTime.tryParse(m['updated'] as String? ?? ''),
+      );
+}
+
 class ChatMsg {
   ChatMsg(this.role, this.text, {DateTime? at}) : at = at ?? DateTime.now();
   final String role;
@@ -363,11 +444,12 @@ class Vault extends ChangeNotifier {
   Vault._();
   static final instance = Vault._();
 
-  late Box<String> _notes, _subjects, _sketches, _boards, _misc;
+  late Box<String> _notes, _subjects, _sketches, _boards, _books, _misc;
   final Map<String, Note> notes = {};
   final Map<String, Subject> subjects = {};
   final Map<String, Sketch> sketches = {};
   final Map<String, Board> boards = {};
+  final Map<String, Book> books = {};
   List<Map<String, dynamic>> recentFiles = [];
   List<ChatMsg> chat = [];
   bool _ready = false;
@@ -378,6 +460,7 @@ class Vault extends ChangeNotifier {
     _subjects = await _open('subjects');
     _sketches = await _open('sketches');
     _boards = await _open('boards');
+    _books = await _open('books');
     _misc = await _open('vaultMisc');
     void read<T>(Box<String> box, Map<String, T> into, T Function(Map) f, String Function(T) id) {
       for (final v in box.values) {
@@ -403,6 +486,7 @@ class Vault extends ChangeNotifier {
     read(_subjects, subjects, Subject.fromJson, (s) => s.id);
     read(_sketches, sketches, Sketch.fromJson, (s) => s.id);
     read(_boards, boards, Board.fromJson, (b) => b.id);
+    read(_books, books, Book.fromJson, (b) => b.id);
     recentFiles = list('recent', (e) => Map<String, dynamic>.from(e as Map));
     chat = list('chat', (e) => ChatMsg.fromJson(e as Map));
     if (_misc.get('seeded') == null) {
@@ -428,6 +512,7 @@ class Vault extends ChangeNotifier {
     read(_subjects, subjects, Subject.fromJson, (s) => s.id);
     read(_sketches, sketches, Sketch.fromJson, (s) => s.id);
     read(_boards, boards, Board.fromJson, (b) => b.id);
+    read(_books, books, Book.fromJson, (b) => b.id);
     _homeCards = null;
     notifyListeners();
   }
@@ -470,7 +555,7 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
   void _saveNote(Note n) => _put(_notes, n.id, n.toJson());
 
   Future<void> flushDisk() async {
-    for (final b in [_notes, _subjects, _sketches, _boards, _misc]) {
+    for (final b in [_notes, _subjects, _sketches, _boards, _books, _misc]) {
       if (b.isOpen) await b.flush();
     }
   }
@@ -687,6 +772,37 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     notifyListeners();
   }
 
+  Book newBook({String title = '', String author = '', BookStatus status = BookStatus.toRead}) {
+    final b = Book(id: _uuid.v4(), title: title, author: author, status: status);
+    if (status == BookStatus.reading) b.started = DateTime.now();
+    books[b.id] = b;
+    saveBook(b);
+    return b;
+  }
+
+  void saveBook(Book b) {
+    b.updated = DateTime.now();
+    books[b.id] = b;
+    _put(_books, b.id, b.toJson());
+    notifyListeners();
+  }
+
+  /// Borra el libro y su portada. La nota de apuntes, si la hay, se queda en la bóveda.
+  void deleteBook(Book b) {
+    books.remove(b.id);
+    _del(_books, b.id);
+    if (blob(b.coverKey) != null) _mdel('blob:${b.coverKey}');
+    notifyListeners();
+  }
+
+  /// Deshacer un borrado: vuelve el libro y, si se guardó, su portada.
+  void restoreBook(Book b, String? cover) {
+    books[b.id] = b;
+    _put(_books, b.id, b.toJson());
+    if (cover != null) _mput('blob:${b.coverKey}', cover);
+    notifyListeners();
+  }
+
   void deleteSketch(Sketch s) {
     sketches.remove(s.id);
     _del(_sketches, s.id);
@@ -749,6 +865,7 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
         'subjects': [for (final s in subjects.values) s.toJson()],
         'sketches': [for (final s in sketches.values) s.toJson()],
         'boards': [for (final b in boards.values) b.toJson()],
+        'books': [for (final b in books.values) b.toJson()],
         'misc': {for (final k in _misc.keys) k.toString(): _misc.get(k)},
       };
 
@@ -778,6 +895,10 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     each('boards', Board.fromJson, (Board x) {
       boards[x.id] = x;
       _put(_boards, x.id, x.toJson());
+    });
+    each('books', Book.fromJson, (Book x) {
+      books[x.id] = x;
+      _put(_books, x.id, x.toJson());
     });
     final misc = j['misc'];
     if (misc is Map) {

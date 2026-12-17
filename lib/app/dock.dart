@@ -67,6 +67,7 @@ IconData destBold(Dest d) => switch (d) {
       Dest.study => IcF.student,
       Dest.files => IcF.file,
       Dest.ai => IcF.sparkle,
+      Dest.library => IcF.book2,
     };
 
 IconData destLine(Dest d) => switch (d) {
@@ -88,6 +89,7 @@ IconData destLine(Dest d) => switch (d) {
       Dest.study => Ic.student,
       Dest.files => Ic.file,
       Dest.ai => Ic.sparkle,
+      Dest.library => Ic.book2,
     };
 
 class Dock extends StatefulWidget {

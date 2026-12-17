@@ -27,6 +27,7 @@ import '../review/day_review.dart';
 import '../review/week_review.dart';
 import '../tasks/task_extras.dart' show resolveTaskLink;
 import '../../app/lang.dart';
+import '../library/library_view.dart' show bookLine, editBook;
 
 class _Cmd {
   _Cmd(this.group, this.icon, this.label, this.run, {this.hint, this.color});
@@ -183,6 +184,14 @@ class _PaletteState extends State<_Palette> {
             nav.go(Dest.home);
             nav.go(Dest.study);
           }, color: Color(sj.color)));
+        }
+      }
+      if (destOn(Dest.library)) {
+        for (final b in v.books.values.where((x) => '${x.title} ${x.author}'.toLowerCase().contains(ql)).take(5)) {
+          out.add(_Cmd(tr('Library', 'Biblioteca'), Ic.book2, bookLine(b), (c) {
+            nav.go(Dest.library);
+            editBook(c, b);
+          }));
         }
       }
       if (destOn(Dest.countdowns)) {

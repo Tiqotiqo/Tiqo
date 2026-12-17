@@ -281,9 +281,35 @@ Board seedDemoBoard(Vault v) {
   return b;
 }
 
+/// Unos libros para la biblioteca: uno a medias, otros por leer y alguno ya leído y valorado.
+void seedDemoBooks(Vault v) {
+  if (v.books.isNotEmpty) return;
+  final now = DateTime.now();
+  for (final (t, a, pages, page, st, rating, ago) in [
+    ('Sapiens', 'Yuval Noah Harari', 496, 212, BookStatus.reading, 0, 2),
+    ('El problema de los tres cuerpos', 'Liu Cixin', 416, 64, BookStatus.reading, 0, 5),
+    ('Cien años de soledad', 'Gabriel García Márquez', 471, 471, BookStatus.finished, 5, 40),
+    ('1984', 'George Orwell', 328, 328, BookStatus.finished, 4, 90),
+    ('Hábitos atómicos', 'James Clear', 320, 0, BookStatus.toRead, 0, 10),
+    ('El principito', 'Antoine de Saint-Exupéry', 96, 0, BookStatus.toRead, 0, 12),
+    ('Pensar rápido, pensar despacio', 'Daniel Kahneman', 512, 140, BookStatus.dropped, 0, 60),
+  ]) {
+    final b = v.newBook(title: t, author: a)
+      ..pages = pages
+      ..page = page
+      ..status = st
+      ..rating = rating
+      ..added = now.subtract(Duration(days: ago + 20));
+    if (st != BookStatus.toRead) b.started = now.subtract(Duration(days: ago + 14));
+    if (st == BookStatus.finished) b.finished = now.subtract(Duration(days: ago));
+    v.saveBook(b);
+  }
+}
+
 void seedDemoAll(Vault v, String dir) {
   seedDemoNotes(v);
   seedDemoStudy(v);
+  seedDemoBooks(v);
   if (v.boards.isEmpty) seedDemoBoard(v);
   if (v.sketches.isEmpty) {
     String scene(List<Map<String, Object?>> els) => jsonEncode({'type': 'excalidraw', 'version': 2, 'elements': els, 'appState': {'viewBackgroundColor': '#121212'}, 'files': {}});
