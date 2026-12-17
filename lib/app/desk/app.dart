@@ -1026,7 +1026,7 @@ class _AgendaTab extends StatelessWidget {
                   child: Column(children: [
                     Text(DateFormat('EEEEE', Lang.code).format(d).toUpperCase(), style: TextStyle(color: on ? Colors.white : _K.faint, fontSize: Fs.micro, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 4),
-                    Text('${d.day}', style: TextStyle(color: on ? Colors.white : _K.muted, fontSize: Fs.md, fontWeight: on ? FontWeight.w800 : FontWeight.w500, fontFeatures: _K.fig)),
+                    Text('${d.day}', style: TextStyle(color: on ? Colors.white : _K.muted, fontSize: Fs.md, fontWeight: on ? FontWeight.w700 : FontWeight.w500, fontFeatures: _K.fig)),
                     const SizedBox(height: 4),
                     Container(width: 4, height: 4, decoration: BoxDecoration(shape: BoxShape.circle, color: busy ? (on ? Colors.white : _K.faint) : Colors.transparent)),
                   ]),

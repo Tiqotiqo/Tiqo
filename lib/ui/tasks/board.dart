@@ -2,7 +2,7 @@ import '../../mobile/m_kit.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import '../common.dart' show fmtTime, listColors;
+import '../common.dart' show fmtTime, listColors, EdgeFade;
 import 'package:provider/provider.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -17,6 +17,7 @@ import '../lists/list_dialogs.dart';
 import 'quick_add.dart';
 import 'task_detail.dart';
 import '../../app/lang.dart';
+import '../motion/motion.dart' show StrikeText;
 
 const bText = C.text;
 const bMuted = C.muted;
@@ -288,8 +289,13 @@ class Board extends StatelessWidget {
             ),
           ),
         ),
+      // Como Próximos: la columna que no cabe se apaga hacia el borde en vez de cortarse en seco.
       Expanded(
-        child: ListView(
+        child: EdgeFade(
+          horizontal: true,
+          top: 60,
+          bottom: 160,
+          child: ListView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(28, 8, 20, 20),
           children: [
@@ -314,6 +320,7 @@ class Board extends StatelessWidget {
               ]),
             ),
           ],
+        ),
         ),
       ),
     ]);
@@ -793,17 +800,7 @@ class _BoardCardState extends State<BoardCard> {
                 ),
               ),
               Expanded(
-                child: Text(t.title,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: t.isDone ? bMuted : bText,
-                      decoration: t.isDone ? TextDecoration.lineThrough : null,
-                      decorationColor: bFaint,
-                      fontSize: Fs.sm + .5,
-                      fontWeight: FontWeight.w500,
-                      height: 1.4,
-                    )),
+                child: DefaultTextStyle.merge(style: TextStyle(color: t.isDone ? bMuted : bText, fontSize: Fs.sm + .5, fontWeight: FontWeight.w500, height: 1.4), child: StrikeText(t.title, struck: t.isDone, maxLines: 3, color: bFaint)),
               ),
             ]),
             if (total > 0) ...[

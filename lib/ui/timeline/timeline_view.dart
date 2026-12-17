@@ -14,6 +14,8 @@ import '../common.dart';
 import '../kit.dart';
 import '../tasks/task_detail.dart';
 import '../../app/lang.dart';
+import '../motion/motion.dart' show StrikeText;
+import '../../app/theme.dart' show appFont;
 
 class TimelineView extends StatefulWidget {
   const TimelineView({super.key, required this.tasks, this.sections = const [], this.listId});
@@ -707,10 +709,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
             Expanded(
               child: Row(children: [
                 Flexible(
-                  child: Text(t.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: Fs.sm, color: t.isDone ? C.faint : C.text2, decoration: t.isDone ? TextDecoration.lineThrough : null, decorationColor: C.faint)),
+                  child: DefaultTextStyle.merge(style: TextStyle(fontSize: Fs.sm, color: t.isDone ? C.faint : C.text2), child: StrikeText(t.title, struck: t.isDone, maxLines: 1, color: C.faint)),
                 ),
                 if (bad.contains(t.id)) ...[
                   const SizedBox(width: 6),
@@ -1158,7 +1157,7 @@ class _HeadPainter extends CustomPainter {
 
   void _text(Canvas canvas, String s, Offset at, {Color color = C.faint, FontWeight w = FontWeight.w500, double size = Fs.xs, bool center = false}) {
     final tp = TextPainter(
-      text: TextSpan(text: s, style: TextStyle(color: color, fontSize: size, fontWeight: w, fontFeatures: const [FontFeature.tabularFigures()])),
+      text: TextSpan(text: s, style: TextStyle(fontFamily: appFont, color: color, fontSize: size, fontWeight: w, fontFeatures: const [FontFeature.tabularFigures()])),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(canvas, center ? at - Offset(tp.width / 2, 0) : at);
@@ -1177,7 +1176,7 @@ class _HeadPainter extends CustomPainter {
       if (month) {
         final q = (d.month - 1) ~/ 3;
         next = DateTime(d.year, q * 3 + 4, 1);
-        label = 'T${q + 1} ${d.year}';
+        label = tr('Q${q + 1} ${d.year}', 'T${q + 1} ${d.year}');
       } else {
         next = DateTime(d.year, d.month + 1, 1);
         label = _cap(DateFormat(d.month == 1 || spans.isEmpty ? 'MMMM y' : 'MMMM', Lang.code).format(d));
@@ -1189,10 +1188,11 @@ class _HeadPainter extends CustomPainter {
     for (final (a, b, label) in spans) {
       if (b < off || a > off + size.width) continue;
       final tp = TextPainter(
-        text: TextSpan(text: label, style: const TextStyle(color: C.text2, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
+        text: TextSpan(text: label, style: TextStyle(fontFamily: appFont, color: C.text2, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
         textDirection: TextDirection.ltr,
       )..layout();
-      final x = math.min(math.max(a, off) + 8, b - tp.width - 8);
+      // El rótulo se queda dentro de lo visible: el mes que asoma por la derecha no sale cortado.
+      final x = math.min(math.min(math.max(a, off) + 8, b - tp.width - 8), off + size.width - tp.width - 8);
       if (x < a) continue;
       tp.paint(canvas, Offset(x, 8));
     }
@@ -1213,7 +1213,7 @@ class _HeadPainter extends CustomPainter {
     }
     final tx = _days(first, today) * dw + dw / 2;
     final tp = TextPainter(
-      text: TextSpan(text: tr('Today', 'Hoy'), style: TextStyle(color: C.onPrimary, fontSize: Fs.xxs, fontWeight: FontWeight.w700)),
+      text: TextSpan(text: tr('Today', 'Hoy'), style: TextStyle(fontFamily: appFont, color: C.onPrimary, fontSize: Fs.xxs, fontWeight: FontWeight.w700)),
       textDirection: TextDirection.ltr,
     )..layout();
     final pill = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(tx, 37), width: tp.width + 14, height: 18), const Radius.circular(6));

@@ -10,6 +10,7 @@ import '../../data/models.dart';
 import '../common.dart';
 import '../tasks/task_detail.dart';
 import '../../app/lang.dart';
+import '../motion/motion.dart' show StrikeText;
 
 class TimelineSimple extends StatefulWidget {
   const TimelineSimple({super.key, required this.tasks});
@@ -130,10 +131,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
                         Icon(t.isOpen ? Ic.circleDashed : Ic.circleCheck, size: 13, color: t.priority == Priority.none ? tq.muted : priorityColor(t.priority, tq.muted)),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text(t.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: Fs.sm, color: t.isOpen ? tq.text : tq.muted, decoration: t.isOpen ? null : TextDecoration.lineThrough)),
+                          child: DefaultTextStyle.merge(style: TextStyle(fontSize: Fs.sm, color: t.isOpen ? tq.text : tq.muted), child: StrikeText(t.title, struck: !(t.isOpen), maxLines: 1, color: C.faint)),
                         ),
                         const SizedBox(width: 8),
                       ]),
@@ -273,10 +271,7 @@ class _BarState extends State<_Bar> {
                     Container(width: 6, height: 6, decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle)),
                     const SizedBox(width: 6),
                     Flexible(
-                      child: Text(t.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: t.isOpen ? C.text : C.faint, decoration: t.isOpen ? null : TextDecoration.lineThrough, decorationColor: C.faint)),
+                      child: DefaultTextStyle.merge(style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: t.isOpen ? C.text : C.faint), child: StrikeText(t.title, struck: !(t.isOpen), maxLines: 1, color: C.faint)),
                     ),
                   ]),
                 ),
@@ -339,7 +334,7 @@ class _HeadPainter extends CustomPainter {
       final d = _plus(first, i);
       final x = i * dw;
       if (d.day == 1 || i == 0) {
-        final tp = TextPainter(text: TextSpan(text: month.format(d), style: TextStyle(color: text, fontSize: Fs.xs, fontWeight: FontWeight.w500)), textDirection: TextDirection.ltr)
+        final tp = TextPainter(text: TextSpan(text: month.format(d), style: TextStyle(fontFamily: appFont, color: text, fontSize: Fs.xs, fontWeight: FontWeight.w500)), textDirection: TextDirection.ltr)
           ..layout();
         tp.paint(canvas, Offset(x + 4, 4));
       }
@@ -348,7 +343,7 @@ class _HeadPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: '${d.day}',
-          style: TextStyle(color: isToday ? accent : (d.weekday > 5 ? muted.withValues(alpha: .75) : muted), fontSize: Fs.xs, fontWeight: isToday ? FontWeight.w600 : FontWeight.w500),
+          style: TextStyle(fontFamily: appFont, color: isToday ? accent : (d.weekday > 5 ? muted.withValues(alpha: .75) : muted), fontSize: Fs.xs, fontWeight: isToday ? FontWeight.w600 : FontWeight.w500),
         ),
         textDirection: TextDirection.ltr,
       )..layout();

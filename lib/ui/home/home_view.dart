@@ -27,6 +27,7 @@ import '../notes/notes_view.dart' show NoteNav, NoteCard;
 import '../board/board_view.dart' show BoardNav, BoardPreview;
 import '../calendar/calendar_view.dart' show showDayCard;
 import '../mascot.dart';
+import '../motion/motion.dart' show StrikeText;
 import '../ai/ask_tiqo.dart';
 import '../ascii/ascii_field.dart' show AsciiMotion;
 import '../../app/sidebar.dart' show destIcons;

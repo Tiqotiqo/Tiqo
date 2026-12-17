@@ -594,15 +594,17 @@ class _StrikePainter extends CustomPainter {
     final total = lines.fold<double>(0, (a, l) => a + l.width);
     if (total <= 0) return;
     var left = total * t;
+    // Punta recta y medio píxel hacia dentro: la raya empieza y acaba justo con la tinta de la primera y la
+    // última letra (con punta redonda sobresalía por los dos lados).
     final p = Paint()
       ..color = color
       ..strokeWidth = thickness
-      ..strokeCap = StrokeCap.round;
+      ..strokeCap = StrokeCap.butt;
     for (final l in lines) {
       if (left <= 0) break;
       final w = math.min(left, l.width);
-      final y = l.baseline - l.ascent * .32;
-      canvas.drawLine(Offset(l.left, y), Offset(l.left + w, y), p);
+      final y = (l.baseline - l.ascent * .32).roundToDouble() + (thickness.round().isOdd ? .5 : 0);
+      canvas.drawLine(Offset(l.left + .5, y), Offset(l.left + math.max(.5, w - .5), y), p);
       left -= l.width;
     }
   }

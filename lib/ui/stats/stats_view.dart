@@ -769,7 +769,7 @@ class _Ranking extends StatelessWidget {
               child: Center(
                 child: lead == null
                     ? null
-                    : Text('${(lead.value / sum * 100 * k).round()}%', style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
+                    : Text('${(lead.value / sum * 100 * k).round()} %', style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
               ),
             ),
           ),

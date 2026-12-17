@@ -22,6 +22,7 @@ import '../../app/icons.dart';
 import '../review/day_review.dart';
 import '../review/week_review.dart';
 import '../../app/lang.dart';
+import '../motion/motion.dart' show StrikeText;
 
 class PageHeader extends StatelessWidget {
   const PageHeader({super.key, required this.title, this.subtitle, this.actions = const [], this.onMenu, this.titleColor});
@@ -227,8 +228,9 @@ class _TodayViewState extends State<TodayView> {
         height: 64,
         child: EdgeFade(
           horizontal: true,
-          top: 12,
-          bottom: 56,
+          // Más largo que una casilla: los días se apagan poco a poco en vez de cortarse a media fecha.
+          top: 40,
+          bottom: 132,
           child: ListView.builder(
             controller: _strip,
             scrollDirection: Axis.horizontal,
@@ -544,15 +546,7 @@ class HabitRow extends StatelessWidget {
         const SizedBox(width: Sp.xs),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(h.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: Fs.md,
-                    fontWeight: FontWeight.w500,
-                    color: done ? C.faint : C.text,
-                    decoration: done ? TextDecoration.lineThrough : null,
-                    decorationColor: C.faint)),
+            DefaultTextStyle.merge(style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: done ? C.faint : C.text), child: StrikeText(h.name, struck: done, maxLines: 1, color: C.faint)),
             const SizedBox(height: 2),
             Text(meta.join(' · '),
                 maxLines: 1,

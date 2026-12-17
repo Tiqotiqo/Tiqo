@@ -16,6 +16,7 @@ import '../common.dart' show toast;
 import '../kit.dart';
 import 'md_extras.dart';
 import '../../app/lang.dart';
+import '../../app/theme.dart' show appFont;
 
 final _callout = RegExp(r'^> ?\[!(\w+)\][+-]? ?(.*)$');
 final _mathFence = RegExp(r'^\s*\$\$\s*$');
@@ -569,7 +570,7 @@ class _FlowPainter extends CustomPainter {
         }
         if (e.label.isNotEmpty) {
           final mid = m.getTangentForOffset(m.length / 2)!.position;
-          final tp = TextPainter(text: TextSpan(text: e.label, style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w500)), textDirection: TextDirection.ltr)..layout(maxWidth: 140);
+          final tp = TextPainter(text: TextSpan(text: e.label, style: TextStyle(fontFamily: appFont, fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w500)), textDirection: TextDirection.ltr)..layout(maxWidth: 140);
           final rr = RRect.fromRectAndRadius(Rect.fromCenter(center: mid, width: tp.width + 12, height: tp.height + 6), const Radius.circular(6));
           canvas.drawRRect(rr, Paint()..color = const Color(0xFF151515));
           tp.paint(canvas, mid - Offset(tp.width / 2, tp.height / 2));

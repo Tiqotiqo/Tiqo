@@ -996,7 +996,7 @@ class _GraphPainter extends CustomPainter {
     () => TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(fontSize: Fs.xs, color: color),
+        style: TextStyle(fontFamily: appFont, fontSize: Fs.xs, color: color),
       ),
       textDirection: TextDirection.ltr,
       maxLines: 1,

@@ -5,7 +5,7 @@ import '../../mobile/m_kit.dart' show M, MRound;
 import '../../mobile/m_habit_stats.dart' show HabitStatsBody;
 import 'package:flutter/material.dart';
 
-import '../motion/motion.dart' show FlowText, NumberFlow;
+import '../motion/motion.dart' show FlowText, NumberFlow, StrikeText;
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -413,16 +413,7 @@ class _HabitRowState extends State<_HabitRow> {
                   Glyph(h.emoji, color: h.colorValue, size: 14),
                   const SizedBox(width: Sp.sm),
                   Flexible(
-                    child: Text(h.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w500,
-                          fontSize: Fs.md,
-                          color: done && !h.quit ? C.muted : C.text,
-                          decoration: done && !h.quit ? TextDecoration.lineThrough : null,
-                          decorationColor: C.dim,
-                        )),
+                    child: DefaultTextStyle.merge(style: TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.md, color: done && !h.quit ? C.muted : C.text), child: StrikeText(h.name, struck: done && !h.quit, maxLines: 1, color: C.dim)),
                   ),
                 ]),
                 const SizedBox(height: 3),

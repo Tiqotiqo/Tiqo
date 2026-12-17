@@ -263,7 +263,7 @@ class PersonalizeSection extends StatelessWidget {
         ]),
       ),
       const SizedBox(height: 6),
-      slider(tr('Text size', 'Tamaño de texto'), 'textScale', textScale, .85, 1.3, divisions: 9, fmt: (v) => '${(v * 100).round()}%'),
+      slider(tr('Text size', 'Tamaño de texto'), 'textScale', textScale, .85, 1.3, divisions: 9, fmt: (v) => '${(v * 100).round()} %'),
       label(tr('SHAPE', 'FORMA')),
       slider(tr('Corners', 'Esquinas'), 'cornerRadius', s.setting('cornerRadius', 20.0), 6, 30, divisions: 12, fmt: (v) => v.round().toString()),
       const SizedBox(height: 10),

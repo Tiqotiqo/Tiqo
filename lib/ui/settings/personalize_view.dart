@@ -8,6 +8,7 @@ import '../../data/app_state.dart';
 import '../kit.dart';
 import 'wallpaper_section.dart';
 import '../../app/lang.dart';
+import '../motion/motion.dart' show StrikeText;
 
 class PersonalizeView extends StatelessWidget {
   const PersonalizeView({super.key, this.onMenu});
@@ -77,13 +78,7 @@ class _Preview extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(t,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w500,
-                      fontSize: Fs.base,
-                      color: done ? kMuted : kText,
-                      decoration: done ? TextDecoration.lineThrough : null,
-                      decorationColor: kMuted)),
+              child: DefaultTextStyle.merge(style: TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.base, color: done ? kMuted : kText), child: StrikeText(t, struck: done, maxLines: 2, color: kMuted)),
             ),
             Container(width: 8, height: 8, decoration: BoxDecoration(color: tag, shape: BoxShape.circle)),
           ]),

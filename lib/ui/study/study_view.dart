@@ -2024,7 +2024,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                 tween: Tween(begin: 0, end: s.progress * 100),
                 duration: const Duration(milliseconds: 900),
                 curve: Mo.enter,
-                builder: (_, v, _) => Text('${v.round()}%', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: kText, letterSpacing: -.5)),
+                builder: (_, v, _) => Text('${v.round()} %', style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: kText, letterSpacing: -.5, fontFeatures: [FontFeature.tabularFigures()])),
               ),
             ),
             const SizedBox(width: 18),
@@ -2089,7 +2089,7 @@ class _SubjectPageState extends State<_SubjectPage> {
               ])
             : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text('$days', style: TextStyle(fontSize: 44, height: 1, fontWeight: FontWeight.w800, letterSpacing: -1.5, color: days <= 7 ? _warn : c)),
+                  Text('$days', style: TextStyle(fontSize: 44, height: 1, fontWeight: FontWeight.w700, letterSpacing: -1.5, color: days <= 7 ? _warn : c)),
                   const SizedBox(width: 8),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 5),
@@ -2104,7 +2104,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                 Row(children: [
                   Expanded(child: Ticks(value: ready, n: 14, height: 8, color: c)),
                   const SizedBox(width: 10),
-                  Text(tr('${(ready * 100).round()}% ready', '${(ready * 100).round()} % listo'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: kMuted)),
+                  Text(tr('${(ready * 100).round()} % ready', '${(ready * 100).round()} % listo'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: kMuted)),
                 ]),
                 const SizedBox(height: 14),
                 Row(children: [
@@ -2334,7 +2334,7 @@ class _SubjectPageState extends State<_SubjectPage> {
           flex: 4,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Text(tr('${(ready * 100).round()}% ready', '${(ready * 100).round()} % listo'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+              Text(tr('${(ready * 100).round()} % ready', '${(ready * 100).round()} % listo'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
               const Spacer(),
               Text(tr('$mastered of ${s.topics.length} mastered', '$mastered de ${s.topics.length} dominados'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint)),
             ]),
@@ -2353,8 +2353,11 @@ class _SubjectPageState extends State<_SubjectPage> {
         ),
       ]),
     );
+    // Bajo «Esta semana» van los minutos de los últimos siete días (como en Tiempo), no el total de siempre.
+    final today0 = dateOnly(DateTime.now());
+    final weekMin = [for (var i = 0; i < 7; i++) s.log[dayKey(addDays(today0, -i))] ?? 0].fold<int>(0, (a, b) => a + b);
     final facts = [
-      if (s.minutes > 0) tr('${studyTime(s.minutes)} studied', '${studyTime(s.minutes)} estudiadas'),
+      if (weekMin > 0) tr('${studyTime(weekMin)} studied', '${studyTime(weekMin)} estudiadas'),
       if (s.average != null) tr('average ${s.average!.toStringAsFixed(1)}', 'media ${s.average!.toStringAsFixed(1)}'),
       if (s.goal != null) tr('goal ${s.goal!.toStringAsFixed(1)}', 'objetivo ${s.goal!.toStringAsFixed(1)}'),
     ];
