@@ -334,7 +334,7 @@ class _HeadPainter extends CustomPainter {
       final d = _plus(first, i);
       final x = i * dw;
       if (d.day == 1 || i == 0) {
-        final tp = TextPainter(text: TextSpan(text: month.format(d), style: TextStyle(color: text, fontSize: Fs.xs, fontWeight: FontWeight.w500)), textDirection: TextDirection.ltr)
+        final tp = TextPainter(text: TextSpan(text: month.format(d), style: TextStyle(fontFamily: appFont, color: text, fontSize: Fs.xs, fontWeight: FontWeight.w500)), textDirection: TextDirection.ltr)
           ..layout();
         tp.paint(canvas, Offset(x + 4, 4));
       }
@@ -343,7 +343,7 @@ class _HeadPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: '${d.day}',
-          style: TextStyle(color: isToday ? accent : (d.weekday > 5 ? muted.withValues(alpha: .75) : muted), fontSize: Fs.xs, fontWeight: isToday ? FontWeight.w600 : FontWeight.w500),
+          style: TextStyle(fontFamily: appFont, color: isToday ? accent : (d.weekday > 5 ? muted.withValues(alpha: .75) : muted), fontSize: Fs.xs, fontWeight: isToday ? FontWeight.w600 : FontWeight.w500),
         ),
         textDirection: TextDirection.ltr,
       )..layout();

@@ -11,6 +11,7 @@ import '../../app/icons.dart';
 import '../kit.dart';
 import 'file_stat.dart';
 import '../../app/lang.dart';
+import '../../app/theme.dart' show appFont;
 
 class PdfMark {
   PdfMark.box(this.page, this.rect, this.color) : text = null, at = null;
@@ -25,7 +26,7 @@ class PdfMark {
 
   Rect bounds() {
     if (rect != null) return Rect.fromLTRB(rect!.left, rect!.bottom, rect!.right, rect!.top);
-    final tp = TextPainter(text: TextSpan(text: text, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, height: 1.25)), textDirection: ui.TextDirection.ltr)..layout();
+    final tp = TextPainter(text: TextSpan(text: text, style: TextStyle(fontFamily: appFont, fontSize: Fs.xs, fontWeight: FontWeight.w600, height: 1.25)), textDirection: ui.TextDirection.ltr)..layout();
     return Rect.fromLTWH(at!.x, at!.y - tp.height / 2, tp.width, tp.height);
   }
 
@@ -66,7 +67,7 @@ void paintMarks(Canvas canvas, Rect pageRect, PdfPage page, List<PdfMark> marks,
     } else if (m.at != null && m.text != null) {
       final o = m.at!.toOffset(page: page, scaledPageSize: pageRect.size) + pageRect.topLeft;
       final tp = TextPainter(
-        text: TextSpan(text: m.text, style: TextStyle(fontSize: Fs.xs * scale, color: m.color == markColors[0] ? noteInk : Color.lerp(m.color, Colors.black, .55), fontWeight: FontWeight.w600, height: 1.25)),
+        text: TextSpan(text: m.text, style: TextStyle(fontFamily: appFont, fontSize: Fs.xs * scale, color: m.color == markColors[0] ? noteInk : Color.lerp(m.color, Colors.black, .55), fontWeight: FontWeight.w600, height: 1.25)),
         textDirection: ui.TextDirection.ltr,
       )..layout(maxWidth: pageRect.right - o.dx - 8 * scale);
       tp.paint(canvas, o.translate(0, -tp.height / 2));

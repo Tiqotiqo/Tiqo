@@ -627,7 +627,7 @@ class _CheckRowState extends State<_CheckRow> {
           child: TextField(
             controller: _c,
             focusNode: _focus,
-            style: TextStyle(color: widget.item.done ? tq.muted : tq.text, decoration: widget.item.done ? TextDecoration.lineThrough : null, decorationColor: C.faint),
+            style: TextStyle(fontSize: touch ? Fs.base : Fs.md, color: widget.item.done ? tq.muted : tq.text, decoration: widget.item.done ? TextDecoration.lineThrough : null, decorationColor: C.faint),
             decoration: InputDecoration(filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: touch ? 0 : 8, vertical: 10)),
             onChanged: (v) => saveSoon('t:${widget.task.id}:c${widget.item.id}', () => _edit((c) => c.title = v)),
           ),
