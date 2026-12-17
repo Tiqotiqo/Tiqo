@@ -571,8 +571,10 @@ class _StudyViewState extends State<StudyView> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               _Label(tr('Upcoming exams', 'Próximos exámenes')),
+                              // El gris del hover queda 6 px dentro de la caja y la fila recupera ese margen en su relleno:
+                              // el texto sigue en su sitio y el gris no toca ni el borde ni las letras.
                               _Box(
-                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                padding: const EdgeInsets.all(6),
                                 child: exams.isEmpty
                                     ? _Empty(tr('No exams in sight', 'Sin exámenes a la vista'))
                                     : Column(
@@ -1046,8 +1048,8 @@ class _ExamRow extends StatelessWidget {
     final ready = _ready(s, e);
     return Hover(
       onTap: onTap,
-      r: 10,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      r: R.md,
+      padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 8),
       builder: (h) => Row(
         children: [
           SizedBox(

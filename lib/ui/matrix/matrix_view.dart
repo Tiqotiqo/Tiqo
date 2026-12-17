@@ -358,8 +358,13 @@ class _ZoneState extends State<_Zone> {
         return AnimatedContainer(
           duration: Mo.fast,
           color: hot ? C.s4 : (lead ? C.s3 : Colors.transparent),
-          padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xl + Sp.md, Sp.lg, Sp.sm),
+          // Las filas tienen 8 px de aire para su gris al pasar el ratón; la cabecera los recupera para que
+          // el círculo de cada tarea siga alineado con el título.
+          padding: const EdgeInsets.fromLTRB(Sp.xl - Sp.sm, Sp.xl + Sp.md, Sp.lg - Sp.sm, Sp.sm),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               Expanded(
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -388,6 +393,8 @@ class _ZoneState extends State<_Zone> {
                   child: Field(controller: _ctrl, focus: _focus, dense: true, hint: tr('New task in "${q.title}"', 'Nueva tarea en «${q.title}»'), icon: Ic.plus, onSubmit: _add),
                 ),
               ),
+              ]),
+            ),
             Expanded(
               child: widget.items.isEmpty
                   ? Align(
@@ -432,7 +439,7 @@ class _MxRow extends StatelessWidget {
     final row = Hover(
       onTap: () => openTask(context, t),
       r: R.sm,
-      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: Sp.xs),
+      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: Sp.sm),
       builder: (h) => Row(children: [
         GestureDetector(
           onTap: () => AppState.instance.complete(t),
