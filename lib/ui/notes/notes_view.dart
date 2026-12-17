@@ -2178,7 +2178,7 @@ class _GuidePainter extends CustomPainter {
     canvas.drawPath(
       base,
       Paint()
-        ..color = const Color(0x2EFFFFFF)
+        ..color = C.lineStrong
         ..strokeWidth = 1
         ..style = PaintingStyle.stroke,
     );
