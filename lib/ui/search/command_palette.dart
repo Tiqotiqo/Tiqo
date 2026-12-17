@@ -113,14 +113,14 @@ class _PaletteState extends State<_Palette> {
     bool hit(_Cmd c) => ql.isEmpty || c.label.toLowerCase().contains(ql);
     out.addAll([
       for (final e in destIcons.entries)
-        if (destOn(e.key) && !(e.key == Dest.home && !nav.wide)) _Cmd('Ir a', e.value.$1, e.value.$2, (_) => nav.go(e.key)),
+        if (destOn(e.key) && !(e.key == Dest.home && !nav.wide)) _Cmd(tr('Go to', 'Ir a'), e.value.$1, e.value.$2, (_) => nav.go(e.key)),
     ].where(hit));
     final base = <_Cmd>[
       for (final sm in SmartList.values)
-        if (sm != SmartList.today) _Cmd('Ir a', smartIcons[sm]!, smartNames[sm]!, (_) => nav.select(Sel.smart(sm))),
-      for (final l in s.activeLists) _Cmd('Ir a', Ic.list, tr('List: ${l.name}', 'Lista: ${l.name}'), (_) => nav.select(Sel.list(l.id)), color: l.colorValue),
-      for (final f in s.filterList) _Cmd('Ir a', Ic.funnel, tr('Filter: ${f.name}', 'Filtro: ${f.name}'), (_) => nav.select(Sel.filter(f.id))),
-      for (final t in s.allTags) _Cmd('Ir a', Ic.hash, tr('Tag: $t', 'Etiqueta: $t'), (_) => nav.select(Sel.tag(t)), color: tagColor(t)),
+        if (sm != SmartList.today) _Cmd(tr('Go to', 'Ir a'), smartIcons[sm]!, smartNames[sm]!, (_) => nav.select(Sel.smart(sm))),
+      for (final l in s.activeLists) _Cmd(tr('Go to', 'Ir a'), Ic.list, tr('List: ${l.name}', 'Lista: ${l.name}'), (_) => nav.select(Sel.list(l.id)), color: l.colorValue),
+      for (final f in s.filterList) _Cmd(tr('Go to', 'Ir a'), Ic.funnel, tr('Filter: ${f.name}', 'Filtro: ${f.name}'), (_) => nav.select(Sel.filter(f.id))),
+      for (final t in s.allTags) _Cmd(tr('Go to', 'Ir a'), Ic.hash, tr('Tag: $t', 'Etiqueta: $t'), (_) => nav.select(Sel.tag(t)), color: tagColor(t)),
       _Cmd(tr('Actions', 'Acciones'), Ic.listPlus, tr('New list', 'Nueva lista'), (c) => newListDialog(c)),
       _Cmd(tr('Actions', 'Acciones'), Ic.funnel, tr('New filter', 'Nuevo filtro'), (c) => filterDialog(c)),
       _Cmd(tr('Actions', 'Acciones'), Ic.bookmark, tr('Add from template', 'Añadir desde plantilla'), (c) => insertTemplate(c, nav.sel)),

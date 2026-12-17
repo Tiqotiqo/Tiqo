@@ -1021,7 +1021,7 @@ class _Answer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final noKey = !live && text.startsWith('Añade tu clave');
+    final noKey = !live && isNoKeyNotice(text);
     final error = !live && (noKey || text.startsWith('Error') || text.startsWith('Respuesta rara'));
     return Padding(
       padding: const EdgeInsets.only(top: Sp.md, bottom: Sp.sm),

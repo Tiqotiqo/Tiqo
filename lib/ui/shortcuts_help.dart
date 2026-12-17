@@ -40,7 +40,7 @@ final shortcutGroups = <(String, List<(String, String)>)>[
     ('Ctrl −', tr('Smaller text', 'Texto más pequeño')),
     ('Ctrl 0', tr('Normal text', 'Texto normal')),
   ]),
-  ('Ir a', [
+  (tr('Go to', 'Ir a'), [
     ('Ctrl 1', tr('Today', 'Hoy')),
     ('Ctrl 2', tr('Tomorrow', 'Mañana')),
     ('Ctrl 3', tr('Next 7 days', 'Próximos 7 días')),

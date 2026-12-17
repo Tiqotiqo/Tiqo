@@ -112,7 +112,7 @@ class _AskTiqoState extends State<_AskTiqo> {
     if (out.isNotEmpty) v.chat.add(ChatMsg('assistant', out));
     v.saveChat();
     if (!mounted) return;
-    final failed = reply.startsWith('Error') || reply.startsWith('Añade tu clave');
+    final failed = isAiNotice(reply);
     setState(() {
       _busy = false;
       _reply = reply;
