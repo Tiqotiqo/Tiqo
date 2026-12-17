@@ -183,11 +183,29 @@ ImageProvider? _subjectImage(Subject s) {
   return _imgCache.putIfAbsent('${s.id}:${b.length}:${b.hashCode}', () => MemoryImage(base64Decode(b)));
 }
 
+/// Máscara del fundido de la portada: opaca arriba y luego una caída en curva S hasta transparente.
+final LinearGradient _coverFade = () {
+  const from = .30, steps = 12;
+  final stops = <double>[0, from];
+  final colors = <Color>[Colors.black, Colors.black];
+  for (var i = 1; i <= steps; i++) {
+    final t = i / steps;
+    final e = t * t * t * (t * (t * 6 - 15) + 10);
+    stops.add(from + (1 - from) * t);
+    colors.add(Colors.black.withValues(alpha: 1 - e));
+  }
+  return LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors, stops: stops);
+}();
+
 class SubjectCover extends StatelessWidget {
-  const SubjectCover({super.key, required this.s, this.height = 90, this.radius = 12, this.shade = false});
+  const SubjectCover({super.key, required this.s, this.height = 90, this.radius = 12, this.shade = false, this.squareBottom = false});
   final Subject s;
   final double height;
   final double radius;
+
+  /// Sin curva abajo: para la portada que se funde con la página, donde una esquina redondeada
+  /// asomaría a media transparencia.
+  final bool squareBottom;
 
   final bool shade;
 
@@ -199,7 +217,7 @@ class SubjectCover extends StatelessWidget {
       height: height,
       width: double.infinity,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: squareBottom ? BorderRadius.vertical(top: Radius.circular(radius)) : BorderRadius.circular(radius),
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -553,8 +571,10 @@ class _StudyViewState extends State<StudyView> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               _Label(tr('Upcoming exams', 'Próximos exámenes')),
+                              // El gris del hover queda 6 px dentro de la caja y la fila recupera ese margen en su relleno:
+                              // el texto sigue en su sitio y el gris no toca ni el borde ni las letras.
                               _Box(
-                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                padding: const EdgeInsets.all(6),
                                 child: exams.isEmpty
                                     ? _Empty(tr('No exams in sight', 'Sin exámenes a la vista'))
                                     : Column(
@@ -1028,8 +1048,8 @@ class _ExamRow extends StatelessWidget {
     final ready = _ready(s, e);
     return Hover(
       onTap: onTap,
-      r: 10,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      r: R.md,
+      padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 8),
       builder: (h) => Row(
         children: [
           SizedBox(
@@ -1775,10 +1795,12 @@ class _SubjectPageState extends State<_SubjectPage> {
             children: [
               // La portada se funde hacia abajo con la página y el nombre se apoya en esa transición, en
               // grande, como el título de cualquier otra pantalla; antes era una tira con el nombre dentro.
+              // El fundido sigue una curva suave (smootherstep) en vez de una recta: así no se ve dónde
+              // empieza ni dónde acaba, y la parte de abajo no tiene esquinas que asomen.
               ShaderMask(
-                shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black, Colors.black, Colors.transparent], stops: [0, .42, 1]).createShader(r),
+                shaderCallback: (r) => _coverFade.createShader(r),
                 blendMode: BlendMode.dstIn,
-                child: SubjectCover(s: s, height: _coverH(s) + 64, radius: R.xl),
+                child: SubjectCover(s: s, height: _coverH(s) + 64, radius: R.xl, squareBottom: true),
               ),
               Positioned(
                 left: 0,

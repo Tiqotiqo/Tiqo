@@ -288,7 +288,7 @@ class AttachmentsSection extends StatelessWidget {
         for (final a in task.attachments)
           Hover(
             r: R.sm,
-            padding: const EdgeInsets.symmetric(horizontal: Sp.xs, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 6),
             onTap: () {
               final b = s.fileBytes(a.id);
               if (b == null) {

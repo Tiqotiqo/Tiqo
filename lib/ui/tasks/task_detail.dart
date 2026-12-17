@@ -106,7 +106,7 @@ class _TaskDetailState extends State<TaskDetail> {
     final parent = task.parentId == null ? null : s.tasks[task.parentId];
     final phone = !Nav.instance.wide;
     Widget head(IconData icon, String title, {int? count, Widget? trailing}) => !phone
-        ? SectionHeader(title: title, count: count, trailing: trailing)
+        ? SectionHeader(icon: icon, title: title, count: count, trailing: trailing)
         : Padding(
             padding: EdgeInsets.fromLTRB(4, trailing == null ? 14 : 6, 0, trailing == null ? 6 : 0),
             child: Row(children: [
@@ -461,7 +461,7 @@ class _TaskDetailState extends State<TaskDetail> {
               SizedBox(height: phone ? 0 : 10),
               card([
                 head(
-                  Ic.listTodo,
+                  Ic.gitBranch,
                   tr('Subtasks', 'Subtareas'),
                   count: subs.isEmpty ? null : subs.length,
                   trailing: subs.isEmpty ? null : Btn(tr('Turn into checklist', 'Pasar a checklist'), ghost: true, dense: true, onTap: () => s.subtasksToChecklist(task)),
