@@ -52,7 +52,7 @@ The goal is an app that feels quiet and effortless, where every screen follows t
 Tables that work as databases, for anything you want to track.
 - [ ] Properties: text, number, date, select, checkbox, progress, rating, link and file
 - [ ] Views: table, board, gallery and calendar, each with its own filters and sorting
-- [ ] Ready-made collections, starting with **books**: cover, author, the page you're on, progress, status, rating and notes
+- [x] Ready-made collections, starting with **books**: cover, author, the page you're on, progress, status, rating and notes
 - [ ] More collections: courses, readings and papers, vocabulary, projects
 - [ ] Dashboards: put collections, tasks and notes together on one canvas
 
