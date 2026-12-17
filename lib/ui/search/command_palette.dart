@@ -138,6 +138,7 @@ class _PaletteState extends State<_Palette> {
         _Cmd(tr('Actions', 'Acciones'), Ic.columns3, nav.split == null ? tr('Split view: open a section on the side', 'Vista dividida: abrir una sección al lado') : tr('Close the side view', 'Cerrar la vista de al lado'),
             (c) => toggleSplit(c), hint: tr('Ctrl Shift \\', 'Ctrl Mayús \\')),
       if (nav.wide && nav.split != null) _Cmd(tr('Actions', 'Acciones'), Ic.arrowDownUp, tr('Swap sides', 'Cambiar de lado'), (_) => nav.swapSplit()),
+      if (destOn(Dest.notes)) _Cmd(tr('Actions', 'Acciones'), Ic.sunrise, tr('Today\'s note', 'Nota de hoy'), (_) => openDailyNote()),
       _Cmd(tr('Actions', 'Acciones'), Ic.sun, tr('Daily review', 'Repaso del día'), (c) => showDayReview(c)),
       _Cmd(tr('Actions', 'Acciones'), Ic.calendarDays, tr('Weekly review', 'Repaso de la semana'), (c) => showWeekReview(c)),
       if (nav.wide) _Cmd(tr('Actions', 'Acciones'), SolarIconsOutline.keyboard, tr('Keyboard shortcuts', 'Atajos de teclado'), (c) => showShortcuts(c), hint: 'Ctrl /'),
