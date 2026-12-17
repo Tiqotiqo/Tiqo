@@ -37,6 +37,16 @@ List<({String title, DateTime date, Color color, bool exam})> _comingDates(AppSt
   return out;
 }
 
+/// Completa una tarea de Inicio igual que en las listas: tras la animación, con ánimo de Tiqo y deshacer.
+void _completeFromHome(BuildContext context, Task task) {
+  final s = AppState.instance;
+  s.complete(task);
+  MascotCheer.fire();
+  if (!context.mounted) return;
+  final next = task.isOpen && task.recurrence != null && task.due != null;
+  toast(context, next ? tr('Done. Next: ${fmtDue(task, DateTime.now())}', 'Hecha. Siguiente: ${fmtDue(task, DateTime.now())}') : tr('Task completed', 'Tarea completada'), undo: true);
+}
+
 List<Task> _dueOn(AppState s, DateTime d) => [
       for (final t in s.tasks.values)
         if (!t.inTrash && !t.isNote && !t.template && t.due != null && dateOnly(t.due!) == d) t,
@@ -345,13 +355,33 @@ class _Section extends StatelessWidget {
 
 /// Lo siguiente que toca: una sola fila grande con la única acción blanca de la pantalla, y debajo las dos
 /// que vienen después, en pequeño. Si no queda nada, lo dice Tiqo.
-class _Next extends StatelessWidget {
+class _Next extends StatefulWidget {
   const _Next({required this.tasks});
   final List<Task> tasks;
 
   @override
+  State<_Next> createState() => _NextState();
+}
+
+class _NextState extends State<_Next> {
+  /// La tarea principal que se acaba de marcar: se tacha y se apaga antes de irse.
+  String? _doneId;
+
+  void _done(Task t) {
+    if (_doneId != null) return;
+    haptic(true);
+    final reduce = AppState.instance.reduceMotion;
+    setState(() => _doneId = t.id);
+    Future.delayed(Duration(milliseconds: reduce ? 0 : 520), () {
+      if (!mounted) return;
+      _completeFromHome(context, t);
+      setState(() => _doneId = null);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final s = AppState.instance;
+    final tasks = widget.tasks;
     final list = [...tasks]..sort((a, b) {
         final at = a.due!, bt = b.due!;
         final d = dateOnly(at).compareTo(dateOnly(bt));
@@ -378,6 +408,7 @@ class _Next extends StatelessWidget {
       );
     }
     final t = list.first;
+    final done = _doneId == t.id;
     final today = dateOnly(DateTime.now());
     // El panel deja 8 px menos de margen y cada fila los recupera con su relleno: así el texto queda en su sitio
     // y el gris al pasar el ratón tiene aire alrededor en vez de pegarse a la primera letra.
@@ -386,20 +417,48 @@ class _Next extends StatelessWidget {
       r: R.xl,
       color: C.s2,
       padding: const EdgeInsets.fromLTRB(pad, pad, pad, Sp.md),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        LayoutBuilder(builder: (context, c) {
+      child: AnimatedSize(
+        duration: Mo.panel,
+        curve: Mo.move,
+        alignment: Alignment.topCenter,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // Al marcar la principal, la siguiente sube a su sitio: la vieja se va hacia arriba y la nueva entra desde abajo.
+        AnimatedSwitcher(
+          duration: Mo.panel,
+          switchInCurve: Mo.enter,
+          switchOutCurve: Mo.exit,
+          layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, if (cur != null) cur]),
+          // Una detrás de otra, sin que se monten: la vieja se apaga en la primera mitad y la nueva entra en la segunda.
+          transitionBuilder: (child, a) {
+            final incoming = child.key == ValueKey(t.id);
+            final fade = CurvedAnimation(parent: a, curve: incoming ? const Interval(.45, 1) : const Interval(.5, 1));
+            return ClipRect(
+              child: FadeTransition(
+                opacity: fade,
+                child: SlideTransition(position: Tween(begin: Offset(0, incoming ? .22 : -.22), end: Offset.zero).animate(fade), child: child),
+              ),
+            );
+          },
+          child: KeyedSubtree(
+            key: ValueKey(t.id),
+            child: LayoutBuilder(builder: (context, c) {
           final title = Hover(
             onTap: () => openTask(context, t),
             r: R.md,
             padding: const EdgeInsets.all(Sp.sm),
-            builder: (_) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.2, color: C.text)),
-              const SizedBox(height: Sp.sm),
-              _TaskMeta(task: t, today: today, big: true),
-            ]),
+            builder: (_) => AnimatedOpacity(
+              duration: Mo.slow,
+              curve: Mo.enter,
+              opacity: done ? .45 : 1,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.2, color: C.text)),
+                const SizedBox(height: Sp.sm),
+                _TaskMeta(task: t, today: today, big: true),
+              ]),
+            ),
           );
           final actions = Row(mainAxisSize: MainAxisSize.min, children: [
-            Btn(tr('Done', 'Hecha'), icon: Ic.check, pill: true, onTap: () => s.complete(t)),
+            Btn(done ? tr('Done!', '¡Hecha!') : tr('Done', 'Hecha'), icon: Ic.check, pill: true, onTap: () => _done(t)),
             const SizedBox(width: Sp.sm),
             Btn(tr('Focus on it', 'Concentrarme'), icon: Ic.play, primary: true, pill: true, onTap: () {
               context.read<FocusController>().setTask(t.id);
@@ -410,12 +469,14 @@ class _Next extends StatelessWidget {
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, const SizedBox(height: Sp.sm), Padding(padding: const EdgeInsets.only(left: Sp.sm), child: actions)]);
           }
           return Row(children: [Expanded(child: title), const SizedBox(width: Sp.lg), Padding(padding: const EdgeInsets.only(right: Sp.sm), child: actions)]);
-        }),
+            }),
+          ),
+        ),
         if (list.length > 1) ...[
           const SizedBox(height: Sp.md),
           Padding(padding: const EdgeInsets.symmetric(horizontal: Sp.sm), child: Container(height: 1, color: C.line)),
           const SizedBox(height: Sp.sm),
-          for (final n in list.skip(1).take(4)) _NowRow(task: n, today: today),
+          for (final n in list.skip(1).take(4)) _NowRow(key: ValueKey(n.id), task: n, today: today),
           if (list.length > 5)
             Hover(
               onTap: () => Nav.instance.go(Dest.today),
@@ -425,6 +486,7 @@ class _Next extends StatelessWidget {
             ),
         ],
       ]),
+      ),
     );
   }
 }
@@ -432,7 +494,7 @@ class _Next extends StatelessWidget {
 /// Una tarea de la lista de Ahora: círculo que se marca (y enseña el ✓ al pasar), título y, a la derecha, lo
 /// que tiene dentro (subtareas, checklist, notas, repetición) y la hora o la fecha.
 class _NowRow extends StatefulWidget {
-  const _NowRow({required this.task, required this.today});
+  const _NowRow({super.key, required this.task, required this.today});
   final Task task;
   final DateTime today;
 
@@ -443,9 +505,51 @@ class _NowRow extends StatefulWidget {
 class _NowRowState extends State<_NowRow> {
   bool _hc = false;
 
+  /// Marcada: el círculo se llena con un pequeño rebote y el título se tacha.
+  bool _pending = false;
+
+  /// Saliendo: la fila se apaga, se desliza un poco y se cierra; las de abajo suben.
+  bool _leaving = false;
+
+  // Los mismos tiempos que una tarea en cualquier lista (task_tile.dart).
+  void _check() {
+    if (_pending) return;
+    haptic(true);
+    final task = widget.task;
+    final reduce = AppState.instance.reduceMotion;
+    setState(() => _pending = true);
+    if (!reduce) {
+      Future.delayed(const Duration(milliseconds: 300), () {
+        if (mounted && _pending) setState(() => _leaving = true);
+      });
+    }
+    Future.delayed(Duration(milliseconds: reduce ? 0 : 560), () {
+      if (!mounted) return;
+      _completeFromHome(context, task);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = widget.task;
+    final row = _row(t);
+    return ClipRect(
+      child: AnimatedAlign(
+        duration: const Duration(milliseconds: 240),
+        curve: Mo.enter,
+        alignment: Alignment.topCenter,
+        heightFactor: _leaving ? 0 : 1,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 180),
+          opacity: _leaving ? 0 : 1,
+          child: AnimatedSlide(duration: const Duration(milliseconds: 240), curve: Mo.enter, offset: _leaving ? const Offset(.03, 0) : Offset.zero, child: row),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(Task t) {
+    final on = _pending || _hc;
     return Hover(
       onTap: () => openTask(context, t),
       r: R.sm,
@@ -460,27 +564,79 @@ class _NowRowState extends State<_NowRow> {
             onExit: (_) => setState(() => _hc = false),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => AppState.instance.complete(t),
+              onTap: _check,
               child: Padding(
                 padding: const EdgeInsets.all(2),
-                child: AnimatedContainer(
-                  duration: Mo.fast,
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: _hc ? C.s6 : null, border: Border.all(color: _hc ? C.text2 : C.muted, width: 1.5)),
-                  child: _hc ? const Icon(Ic.check, size: 11, color: C.text) : null,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: _pending ? 1 : 0),
+                  duration: const Duration(milliseconds: 320),
+                  curve: Mo.enter,
+                  builder: (_, v, child) => Transform.scale(scale: _pending ? 1 + sin(v * pi) * .22 : 1, child: child),
+                  child: AnimatedContainer(
+                    duration: Mo.fast,
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: _pending ? C.text : (_hc ? C.s6 : null), border: Border.all(color: _pending ? C.text : (_hc ? C.text2 : C.muted), width: 1.5)),
+                    child: on ? Icon(Ic.check, size: 11, color: _pending ? C.s2 : C.text) : null,
+                  ),
                 ),
               ),
             ),
           ),
         ),
         const SizedBox(width: Sp.md),
-        Expanded(flex: 3, child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2))),
+        Expanded(
+          flex: 3,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _Strike(
+              on: _pending,
+              child: AnimatedDefaultTextStyle(
+                duration: Mo.base,
+                style: DefaultTextStyle.of(context).style.copyWith(fontSize: Fs.md, fontWeight: FontWeight.w600, color: _pending ? C.faint : C.text2),
+                child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+          ),
+        ),
         const SizedBox(width: Sp.md),
         Expanded(flex: 2, child: Align(alignment: Alignment.centerRight, child: _TaskMeta(task: t, today: widget.today))),
       ]),
     );
   }
+}
+
+/// Una raya que cruza el texto de izquierda a derecha al marcarlo, en vez de un tachado que aparece de golpe.
+class _Strike extends StatelessWidget {
+  const _Strike({required this.on, required this.child});
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: on ? 1 : 0),
+        duration: AppState.instance.reduceMotion ? Duration.zero : const Duration(milliseconds: 280),
+        curve: Mo.enter,
+        builder: (_, v, child) => CustomPaint(foregroundPainter: v == 0 ? null : _StrikePainter(v), child: child),
+        child: child,
+      );
+}
+
+class _StrikePainter extends CustomPainter {
+  _StrikePainter(this.v);
+  final double v;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height / 2 + 1;
+    canvas.drawLine(Offset(0, y), Offset(size.width * v, y), Paint()
+      ..color = C.muted
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round);
+  }
+
+  @override
+  bool shouldRepaint(_StrikePainter o) => o.v != v;
 }
 
 /// Lo que dice una tarea sin abrirla, siempre en el mismo orden: lista, subtareas o checklist, notas, si se
