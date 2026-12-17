@@ -140,7 +140,7 @@ class _Gallery extends StatelessWidget {
                       : const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 340, mainAxisSpacing: Sp.lg, crossAxisSpacing: Sp.lg, childAspectRatio: 1.12),
                   itemCount: items.length + (!touchUI(context) || items.length.isOdd ? 1 : 0),
                   itemBuilder: (context, j) {
-                    final i = touchUI(context) ? (j == items.length ? 0 : j + 1) : j;
+                    final i = j == items.length ? 0 : j + 1;
                     return i == 0
                         ? NewTile(label: tr('New board', 'Nuevo tablero'), sub: touchUI(context) ? tr('Double-tap inside to write', 'Toca dos veces dentro para escribir') : tr('Double-click inside to write', 'Doble clic dentro para escribir'), onTap: create)
                         : Entrance(
@@ -587,7 +587,7 @@ class _BoardEditorState extends State<BoardEditor> {
               children: [
                 Text(
                   tr('Add a note', 'Añadir una nota'),
-                  style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
+                  style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3),
                 ),
                 const SizedBox(height: Sp.md),
                 Field(controller: q, hint: tr('Search the vault…', 'Buscar en la bóveda…'), icon: Ic.search, autofocus: true, onChanged: (_) => set(() {})),
@@ -672,7 +672,7 @@ class _BoardEditorState extends State<BoardEditor> {
           children: [
             Text(
               tr('Add a link', 'Añadir un enlace'),
-              style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
+              style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3),
             ),
             const SizedBox(height: Sp.md),
             Field(controller: c, hint: 'https://…', icon: Ic.link, autofocus: true, onSubmit: (t) => Navigator.pop(ctx, t.trim())),
