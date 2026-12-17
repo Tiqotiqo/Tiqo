@@ -42,7 +42,7 @@ The goal is an app that feels quiet and effortless, where every screen follows t
 - [ ] Keyboard shortcuts in every section
 
 ### 2. Blocks in notes
-- [ ] Type `/` to insert anything: table, callout, toggle, quote, code, to-do, heading, divider
+- [x] Type `/` to insert anything: table, callout, quote, code, to-do, heading, formula, diagram, divider, embedded note
 - [ ] Embed a canvas, a board, a database or another note inside a note
 - [ ] Drag blocks to reorder them
 - [ ] Daily notes: one page per day for thoughts and tasks
