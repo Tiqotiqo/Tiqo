@@ -2204,11 +2204,9 @@ class _VaultPanelState extends State<VaultPanel> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 4, 14, 16),
+            padding: const EdgeInsets.fromLTRB(62, 4, 14, 16),
             child: Row(
               children: [
-                const Icon(Ic.notebook, size: 14, color: C.dim),
-                const SizedBox(width: Sp.sm),
                 Flexible(
                   child: Text(
                     tr('${v.notes.length} notes · ${v.notes.values.fold<int>(0, (a, n) => a + n.links.length)} links', '${v.notes.length} notas · ${v.notes.values.fold<int>(0, (a, n) => a + n.links.length)} enlaces'),

@@ -822,8 +822,9 @@ class _PanelRowState extends State<_PanelRow> {
                   SizedBox(width: _PanelRow.iconW, child: Center(child: widget.lead)),
                   const SizedBox(width: 9),
                   Expanded(
-                    child: FitText(widget.label,
-                        minScale: .85,
+                    child: Text(widget.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: Fs.sm,
                           height: 1.2,
