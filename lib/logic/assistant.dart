@@ -733,8 +733,16 @@ String visibleReply(String text) {
   return t.trim();
 }
 
-bool _isAppNotice(ChatMsg m) =>
-    m.role == 'assistant' && (m.text.startsWith('Añade tu clave') || m.text.startsWith('Error') || m.text.startsWith('Respuesta rara'));
+/// El aviso de que falta la clave, en los dos idiomas (antes solo se reconocía en castellano y en inglés se
+/// trataba como una respuesta normal).
+bool isNoKeyNotice(String t) => t.startsWith('Añade tu clave') || (t.startsWith('Add your ') && t.contains(' key in the setup'));
+
+/// Avisos de la propia app en el chat (sin clave, errores de conexión o del proveedor), en los dos idiomas.
+bool isAiNotice(String t) =>
+    isNoKeyNotice(t) ||
+    const ['Error', 'Respuesta rara', 'ChatGPT error', 'Provider error', 'Connection error', 'Unexpected response'].any(t.startsWith);
+
+bool _isAppNotice(ChatMsg m) => m.role == 'assistant' && isAiNotice(m.text);
 
 List<Map<String, String>> _cleanHistory(List<ChatMsg> history) {
   final out = <Map<String, String>>[];
