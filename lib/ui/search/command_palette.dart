@@ -27,6 +27,7 @@ import '../review/day_review.dart';
 import '../review/week_review.dart';
 import '../tasks/task_extras.dart' show resolveTaskLink;
 import '../../app/lang.dart';
+import '../database/db_view.dart' show openDbPage;
 import '../library/library_view.dart' show bookLine, editBook;
 import '../../app/split_view.dart' show toggleSplit;
 
@@ -190,6 +191,11 @@ class _PaletteState extends State<_Palette> {
             nav.go(Dest.home);
             nav.go(Dest.study);
           }, color: Color(sj.color)));
+        }
+      }
+      if (destOn(Dest.data)) {
+        for (final d in v.dbs.values.where((x) => x.name.toLowerCase().contains(ql)).take(5)) {
+          out.add(_Cmd(tr('Databases', 'Bases de datos'), Ic.database, d.name, (_) => openDbPage(d.id)));
         }
       }
       if (destOn(Dest.library)) {

@@ -39,7 +39,7 @@ final _spots = [
   _Spot(tr('Countdowns', 'Cuentas'), Ic.hourglass, mIcon, Dest.countdowns),
 ];
 
-const _more = [Dest.matrix, Dest.countdowns, Dest.stats, Dest.study, Dest.library, Dest.files, Dest.canvas, Dest.board, Dest.ai];
+const _more = [Dest.matrix, Dest.countdowns, Dest.stats, Dest.study, Dest.library, Dest.data, Dest.files, Dest.canvas, Dest.board, Dest.ai];
 
 class MobileMenu extends StatelessWidget {
   const MobileMenu({super.key, required this.onClose});

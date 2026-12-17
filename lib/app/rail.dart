@@ -50,6 +50,7 @@ final _groups = [
     _RailItem(Dest.study, Ic.student, IcF.student, tr('Studies', 'Estudios'), motion: IconMotion.lift),
     _RailItem(Dest.files, Ic.file, IcF.file, tr('Files', 'Archivos'), motion: IconMotion.lift),
     _RailItem(Dest.library, Ic.book2, IcF.book2, tr('Library', 'Biblioteca'), motion: IconMotion.tilt),
+    _RailItem(Dest.data, Ic.database, IcF.database, tr('Databases', 'Bases de datos'), motion: IconMotion.tilt),
   ],
   [
     _RailItem(Dest.habits, Ic.flame, IcF.flame, tr('Habits', 'Hábitos'), motion: IconMotion.rise),

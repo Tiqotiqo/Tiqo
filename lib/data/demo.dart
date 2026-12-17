@@ -305,10 +305,40 @@ void seedDemoBooks(Vault v) {
   }
 }
 
+void seedDemoDbs(Vault v) {
+  if (v.dbs.isNotEmpty) return;
+  final c = dbFromTemplate('courses')..rows.clear();
+  final term = c.props[2], credits = c.props[3], grade = c.props[4], passed = c.props[5];
+  for (final (name, teacher, t, cr, g) in [
+    ('Cálculo I', 'Ruiz', 0, 6, 7.5),
+    ('Física', 'Ruiz', 0, 6, 6.2),
+    ('Algoritmos', 'Gil', 1, 6, 8.8),
+    ('Historia de la ciencia', 'Martín', 1, 3, 4.1),
+    ('Inglés B2', 'Taylor', 0, 3, null),
+  ]) {
+    c.addRow(cells: {c.titleProp.id: name, c.props[1].id: teacher, term.id: term.options[t].id, credits.id: cr, grade.id: ?g, if (g != null && g >= 5) passed.id: true});
+  }
+  v.saveDb(c);
+  final p = dbFromTemplate('projects')..rows.clear();
+  final st = p.props[1], due = p.props[2], prog = p.props[3], link = p.props[4];
+  final now = DateTime.now();
+  String day(int d) => now.add(Duration(days: d)).toIso8601String().substring(0, 10);
+  for (final (name, s, d, pr) in [
+    ('Web del portfolio', 1, 9, 60),
+    ('Esquema del TFG', 1, 21, 25),
+    ('App de intercambio de idiomas', 0, 60, 0),
+    ('Planificador de estudio', 2, -4, 100),
+  ]) {
+    p.addRow(cells: {p.titleProp.id: name, st.id: st.options[s].id, due.id: day(d), prog.id: pr, if (s == 1) link.id: 'github.com'});
+  }
+  v.saveDb(p);
+}
+
 void seedDemoAll(Vault v, String dir) {
   seedDemoNotes(v);
   seedDemoStudy(v);
   seedDemoBooks(v);
+  seedDemoDbs(v);
   if (v.boards.isEmpty) seedDemoBoard(v);
   if (v.sketches.isEmpty) {
     String scene(List<Map<String, Object?>> els) => jsonEncode({'type': 'excalidraw', 'version': 2, 'elements': els, 'appState': {'viewBackgroundColor': '#121212'}, 'files': {}});

@@ -170,7 +170,7 @@ class _SettingsViewState extends State<SettingsView> {
 
   _It _dockItem(AppState s) {
     final tabs = dockTabs(s);
-    final choices = [Dest.today, Dest.calendar, Dest.habits, Dest.notes, Dest.focus, Dest.upcoming, Dest.tasks, Dest.countdowns, Dest.matrix, Dest.stats, Dest.study, Dest.library, Dest.files, Dest.canvas, Dest.board, Dest.ai].where(destOn).toList();
+    final choices = [Dest.today, Dest.calendar, Dest.habits, Dest.notes, Dest.focus, Dest.upcoming, Dest.tasks, Dest.countdowns, Dest.matrix, Dest.stats, Dest.study, Dest.library, Dest.data, Dest.files, Dest.canvas, Dest.board, Dest.ai].where(destOn).toList();
     return _It('apariencia', tr('Bottom bar', 'Barra de abajo'), sub: tr('4 sections one tap away. The rest, under "More".', 'Las 4 secciones a un toque. El resto, en «Más».'), block: true, control: Wrap(spacing: 6, runSpacing: 6, children: [
       for (final d in choices)
         Pill(
