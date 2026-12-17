@@ -82,7 +82,9 @@ class _HomeNow extends StatelessWidget {
 
     return LayoutBuilder(builder: (context, c) {
       final wide = c.maxWidth > 760;
-      final side = wide ? 40.0 : Sp.lg;
+      // El mismo margen que Hoy y las listas (30) en cuanto hay sitio; antes, con los dos paneles abiertos,
+      // Inicio se quedaba en 16 y su texto no caía en la misma vertical que el resto de pantallas.
+      final side = c.maxWidth > 1000 ? 40.0 : (c.maxWidth > 560 ? Sp.x2 - 2 : Sp.lg);
       return SingleChildScrollView(
         controller: scroll,
         padding: EdgeInsets.fromLTRB(side, Sp.lg, side, Sp.x3 + Sp.lg),
