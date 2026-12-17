@@ -300,13 +300,10 @@ class Nav extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Vista dividida (escritorio ancho): otra sección a la derecha de la principal. Nunca la misma dos veces.
   Dest? split;
 
-  /// Qué parte del ancho se lleva la sección principal.
   double splitRatio = .5;
 
-  /// Las que no tienen sentido al lado de otra.
   static const noSplit = {Dest.settings, Dest.personalize, Dest.home};
 
   void openSplit(Dest d) {
@@ -322,7 +319,6 @@ class Nav extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Cambia de lado las dos secciones.
   void swapSplit() {
     final other = split;
     if (other == null) return;
@@ -341,7 +337,6 @@ class Nav extends ChangeNotifier {
   void go(Dest d) {
     if (!destOn(d)) d = Dest.today;
     if (dest == d) return;
-    // Ir a la que ya está a la derecha la trae a la izquierda, y la de la izquierda pasa a la derecha.
     if (split == d) return swapSplit();
     _push();
     dest = d;

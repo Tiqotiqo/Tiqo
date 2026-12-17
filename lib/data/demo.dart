@@ -281,7 +281,6 @@ Board seedDemoBoard(Vault v) {
   return b;
 }
 
-/// Unos libros para la biblioteca: uno a medias, otros por leer y alguno ya leído y valorado.
 void seedDemoBooks(Vault v) {
   if (v.books.isNotEmpty) return;
   final now = DateTime.now();

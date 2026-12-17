@@ -228,7 +228,6 @@ class _TodayViewState extends State<TodayView> {
         height: 64,
         child: EdgeFade(
           horizontal: true,
-          // Más largo que una casilla: los días se apagan poco a poco en vez de cortarse a media fecha.
           top: 40,
           bottom: 132,
           child: ListView.builder(

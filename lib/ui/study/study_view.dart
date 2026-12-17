@@ -183,7 +183,6 @@ ImageProvider? _subjectImage(Subject s) {
   return _imgCache.putIfAbsent('${s.id}:${b.length}:${b.hashCode}', () => MemoryImage(base64Decode(b)));
 }
 
-/// Máscara del fundido de la portada: opaca arriba y luego una caída en curva S hasta transparente.
 final LinearGradient _coverFade = () {
   const from = .30, steps = 12;
   final stops = <double>[0, from];
@@ -203,8 +202,6 @@ class SubjectCover extends StatelessWidget {
   final double height;
   final double radius;
 
-  /// Sin curva abajo: para la portada que se funde con la página, donde una esquina redondeada
-  /// asomaría a media transparencia.
   final bool squareBottom;
 
   final bool shade;
@@ -571,8 +568,6 @@ class _StudyViewState extends State<StudyView> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               _Label(tr('Upcoming exams', 'Próximos exámenes')),
-                              // El gris del hover queda 6 px dentro de la caja y la fila recupera ese margen en su relleno:
-                              // el texto sigue en su sitio y el gris no toca ni el borde ni las letras.
                               _Box(
                                 padding: const EdgeInsets.all(6),
                                 child: exams.isEmpty
@@ -1795,8 +1790,6 @@ class _SubjectPageState extends State<_SubjectPage> {
             children: [
               // La portada se funde hacia abajo con la página y el nombre se apoya en esa transición, en
               // grande, como el título de cualquier otra pantalla; antes era una tira con el nombre dentro.
-              // El fundido sigue una curva suave (smootherstep) en vez de una recta: así no se ve dónde
-              // empieza ni dónde acaba, y la parte de abajo no tiene esquinas que asomen.
               ShaderMask(
                 shaderCallback: (r) => _coverFade.createShader(r),
                 blendMode: BlendMode.dstIn,
@@ -2353,7 +2346,6 @@ class _SubjectPageState extends State<_SubjectPage> {
         ),
       ]),
     );
-    // Bajo «Esta semana» van los minutos de los últimos siete días (como en Tiempo), no el total de siempre.
     final today0 = dateOnly(DateTime.now());
     final weekMin = [for (var i = 0; i < 7; i++) s.log[dayKey(addDays(today0, -i))] ?? 0].fold<int>(0, (a, b) => a + b);
     final facts = [

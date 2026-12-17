@@ -102,7 +102,6 @@ class _UpcomingViewState extends State<UpcomingView> {
               ? EdgeFade(
                   key: const ValueKey('cols'),
                   horizontal: true,
-                  // La columna que no cabe se apaga entera en vez de cortarse de golpe en el borde.
                   top: 60,
                   bottom: 160,
                   child: ListView.builder(

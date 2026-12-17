@@ -17,6 +17,7 @@ import '../kit.dart';
 import 'md_extras.dart';
 import '../../app/lang.dart';
 import '../../app/theme.dart' show appFont;
+import '../library/book_blocks.dart' show BookBlock, ShelfBlock;
 
 final _callout = RegExp(r'^> ?\[!(\w+)\][+-]? ?(.*)$');
 final _mathFence = RegExp(r'^\s*\$\$\s*$');
@@ -122,6 +123,8 @@ class RichBlockBuilder extends MarkdownElementBuilder {
     if (code.endsWith('\n')) code = code.substring(0, code.length - 1);
     if (lang == 'embed') return depth > 2 ? const SizedBox.shrink() : EmbedBlock(source: code, styleSheet: styleSheet, depth: depth);
     if (lang == 'mermaid') return FlowDiagram(source: code);
+    if (lang == 'book') return BookBlock(id: code);
+    if (lang == 'books') return ShelfBlock(filter: code);
     if (lang == 'audio') return AudioBlock.fromCode(code) ?? CodeBlock(code: code, lang: lang);
     if (lang == 'math' || lang == 'latex' || lang == 'tex' || lang == 'katex') return MathBlock(code);
     if (lang.startsWith('callout-')) return Callout(kind: lang.substring(8), source: code, styleSheet: styleSheet);

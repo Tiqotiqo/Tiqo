@@ -325,10 +325,8 @@ class Sketch {
       updated: DateTime.tryParse(m['updated'] ?? ''));
 }
 
-/// Estado de un libro en la biblioteca.
 enum BookStatus { toRead, reading, finished, dropped }
 
-/// Un libro de la biblioteca: la primera colección. La portada va aparte, como blob «book:id-del-libro».
 class Book {
   Book({
     required this.id,
@@ -350,18 +348,14 @@ class Book {
   String title;
   String author;
 
-  /// Páginas del libro (0 si no se sabe) y página por la que vas.
   int pages;
   int page;
   BookStatus status;
 
-  /// De 0 (sin valorar) a 5.
   int rating;
 
-  /// Apuntes cortos, dentro de la ficha.
   String notes;
 
-  /// Nota de la bóveda con los apuntes largos, si se creó.
   String? noteId;
   DateTime? started;
   DateTime? finished;
@@ -370,7 +364,6 @@ class Book {
 
   String get coverKey => 'book:$id';
 
-  /// Progreso de 0 a 1; un libro terminado cuenta entero aunque no tenga páginas.
   double get progress => status == BookStatus.finished ? 1 : (pages <= 0 ? 0 : (page / pages).clamp(0, 1).toDouble());
 
   Map<String, dynamic> toJson() => {
@@ -787,7 +780,6 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     notifyListeners();
   }
 
-  /// Borra el libro y su portada. La nota de apuntes, si la hay, se queda en la bóveda.
   void deleteBook(Book b) {
     books.remove(b.id);
     _del(_books, b.id);
@@ -795,7 +787,6 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     notifyListeners();
   }
 
-  /// Deshacer un borrado: vuelve el libro y, si se guardó, su portada.
   void restoreBook(Book b, String? cover) {
     books[b.id] = b;
     _put(_books, b.id, b.toJson());

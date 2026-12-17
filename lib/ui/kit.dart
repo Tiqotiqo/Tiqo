@@ -1267,7 +1267,6 @@ class Field extends StatefulWidget {
   final bool obscure;
   final bool mono;
 
-  /// Teclado del móvil (números, correo…). Por defecto, texto.
   final TextInputType? keyboard;
 
   @override
@@ -1312,8 +1311,6 @@ class _FieldState extends State<Field> {
     return AnimatedContainer(
       duration: Mo.fast,
       decoration: phone
-          // En reposo card2 y al escribir un punto más claro: las hojas del móvil son M.card, y un campo en M.card
-          // desaparecía dentro de ellas hasta que se tocaba.
           ? BoxDecoration(color: _on ? Color.alphaBlend(C.hover, M.card2) : M.card2, borderRadius: BorderRadius.circular(w.maxLines == 1 ? 22 : 16))
           : BoxDecoration(
               color: w.dense ? Colors.transparent : C.s4,

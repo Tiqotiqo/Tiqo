@@ -31,6 +31,8 @@ import '../masonry.dart';
 import '../kit.dart';
 import 'graph_view.dart';
 import 'slash_menu.dart';
+import '../library/library_view.dart' show bookLine, editBook;
+import '../library/book_blocks.dart' show shelfBooks;
 import '../../logic/note_html.dart';
 import '../icon_catalog.dart' show solarAll;
 import '../../app/lang.dart';
@@ -1062,12 +1064,14 @@ class _NoteBodyState extends State<_NoteBody> {
   final _titleFocus = FocusNode();
   String? _linkQuery;
 
-  // Menú «/»: lo escrito tras la barra, dónde está la barra y la fila elegida.
   String? _slash;
   int _slashAt = -1;
   int _slashSel = 0;
   int _slashDismissed = -1;
   final _slashPortal = OverlayPortalController();
+
+  String? _stage;
+  int _tableCols = 3, _tableRows = 3;
   String? _titleBefore;
   late String _lastText = _body.text;
 
@@ -1090,15 +1094,58 @@ class _NoteBodyState extends State<_NoteBody> {
 
   void _closeSlash() {
     if (_slashPortal.isShowing) _slashPortal.hide();
-    if (mounted && _slash != null) setState(() => _slash = null);
+    if (mounted && _slash != null) {
+      setState(() {
+        _slash = null;
+        _stage = null;
+      });
+    }
   }
 
-  /// Flechas para moverse, Intro o Tab para insertar, Esc para cerrar. Solo mientras el menú está abierto.
+  List<SlashItem> _slashItems() {
+    switch (_stage) {
+      case 'book':
+        final books = Vault.instance.books.values.toList()..sort((a, b) => b.updated.compareTo(a.updated));
+        return [
+          for (final b in books.take(40)) SlashItem(Ic.book2, bookLine(b), bookLine(b), '```book\n${b.id}\n```\n‸', block: true),
+          const SlashItem(Ic.plus, 'New book…', 'Nuevo libro…', '', stage: 'newbook'),
+        ];
+      case 'shelf':
+        return [
+          for (final (f, en, es) in [('reading', 'Reading now', 'Leyendo ahora'), ('toread', 'To read', 'Por leer'), ('finished', 'Finished', 'Leídos'), ('all', 'Whole library', 'Toda la biblioteca')])
+            SlashItem(Ic.book, en, es, '```books\n$f\n```\n‸', block: true),
+        ];
+    }
+    return _slash == null ? const [] : slashMatches(_slash!);
+  }
+
   KeyEventResult _slashKey(FocusNode node, KeyEvent e) {
     if (_slash == null || (e is! KeyDownEvent && e is! KeyRepeatEvent)) return KeyEventResult.ignored;
-    final items = slashMatches(_slash!);
-    if (items.isEmpty) return KeyEventResult.ignored;
     final k = e.logicalKey;
+    if (_stage == 'table') {
+      final dc = k == LogicalKeyboardKey.arrowRight ? 1 : (k == LogicalKeyboardKey.arrowLeft ? -1 : 0);
+      final dr = k == LogicalKeyboardKey.arrowDown ? 1 : (k == LogicalKeyboardKey.arrowUp ? -1 : 0);
+      if (dc != 0 || dr != 0) {
+        setState(() {
+          _tableCols = (_tableCols + dc).clamp(1, TablePicker.maxCols);
+          _tableRows = (_tableRows + dr).clamp(2, TablePicker.maxRows);
+        });
+        return KeyEventResult.handled;
+      }
+      if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter || k == LogicalKeyboardKey.tab) {
+        _insertTable();
+        return KeyEventResult.handled;
+      }
+    }
+    if (_stage != null && k == LogicalKeyboardKey.escape) {
+      setState(() {
+        _stage = null;
+        _slashSel = 0;
+      });
+      return KeyEventResult.handled;
+    }
+    final items = _slashItems();
+    if (items.isEmpty) return KeyEventResult.ignored;
     if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowUp) {
       setState(() => _slashSel = (_slashSel + (k == LogicalKeyboardKey.arrowDown ? 1 : -1)) % items.length);
       return KeyEventResult.handled;
@@ -1115,8 +1162,34 @@ class _NoteBodyState extends State<_NoteBody> {
     return KeyEventResult.ignored;
   }
 
-  void _applySlash(SlashItem it) {
-    final t = _body.text, start = _slashAt, end = _body.selection.baseOffset;
+  void _insertTable() => _applySlash(SlashItem(Ic.columns3, 'Table', 'Tabla', tableSnippet(_tableCols, _tableRows), block: true));
+
+  Future<void> _newBookFromSlash() async {
+    final start = _slashAt, end = _body.selection.baseOffset;
+    final before = Vault.instance.books.keys.toSet();
+    _closeSlash();
+    await editBook(context, null);
+    if (!mounted) return;
+    final added = Vault.instance.books.values.where((b) => !before.contains(b.id)).firstOrNull;
+    if (added == null) return;
+    _applySlash(SlashItem(Ic.book2, '', '', '```book\n${added.id}\n```\n‸', block: true), start: start, end: end);
+  }
+
+  void _applySlash(SlashItem it, {int? start, int? end}) {
+    if (it.stage == 'newbook') {
+      _newBookFromSlash();
+      return;
+    }
+    if (it.stage != null && it.snippet.isEmpty) {
+      setState(() {
+        _stage = it.stage;
+        _slashSel = 0;
+      });
+      return;
+    }
+    final t = _body.text;
+    start ??= _slashAt;
+    end ??= _body.selection.baseOffset;
     if (start < 0 || end < start || end > t.length) return;
     final before = t.substring(0, start), after = t.substring(end);
     final lineStart = before.isEmpty || before.endsWith('\n');
@@ -1127,12 +1200,13 @@ class _NoteBodyState extends State<_NoteBody> {
     } else if (!it.inline && !lineStart) {
       pre = '\n';
     }
-    final snip = slashSnippet(it);
+    final snip = it.snippet.isNotEmpty && it.en != 'Today\'s date' ? it.snippet : slashSnippet(it);
     final mark = snip.indexOf('‸');
     final clean = snip.replaceFirst('‸', '');
     final text = '$before$pre$clean$post$after';
     final at = start + pre.length + (mark < 0 ? clean.length : mark);
     _slash = null;
+    _stage = null;
     if (_slashPortal.isShowing) _slashPortal.hide();
     _body.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: at));
     _lastText = text;
@@ -1145,22 +1219,35 @@ class _NoteBodyState extends State<_NoteBody> {
     final q = _slash;
     final re = _focus.context?.findAncestorStateOfType<EditableTextState>()?.renderEditable;
     if (q == null || re == null || !re.attached || !_body.selection.isValid) return const SizedBox.shrink();
-    final items = slashMatches(q);
+    final items = _slashItems();
     final caret = re.getLocalRectForCaret(TextPosition(offset: _body.selection.baseOffset));
     final below = re.localToGlobal(caret.bottomLeft), above = re.localToGlobal(caret.topLeft);
     final screen = MediaQuery.sizeOf(ctx);
     final bottom = screen.height - MediaQuery.viewInsetsOf(ctx).bottom - 8;
-    final h = SlashPanel.heightFor(items.length, touchUI(ctx));
+    final table = _stage == 'table';
+    final h = table ? TablePicker.height : SlashPanel.heightFor(items.length, touchUI(ctx));
+    final w = table ? TablePicker.width : SlashPanel.width;
     final top = below.dy + 6 + h > bottom ? above.dy - h - 6 : below.dy + 6;
     return Positioned(
-      left: (below.dx - 10).clamp(8.0, screen.width - SlashPanel.width - 8),
+      left: (below.dx - 10).clamp(8.0, screen.width - w - 8),
       top: top.clamp(8.0, screen.height - h - 8),
-      child: SlashPanel(
-        items: items,
-        selected: _slashSel.clamp(0, items.isEmpty ? 0 : items.length - 1),
-        onHover: (i) => setState(() => _slashSel = i),
-        onPick: _applySlash,
-      ),
+      child: table
+          ? TablePicker(
+              cols: _tableCols,
+              rows: _tableRows,
+              onHover: (c, r) => setState(() {
+                _tableCols = c;
+                _tableRows = r;
+              }),
+              onPick: _insertTable,
+            )
+          : SlashPanel(
+              items: items,
+              title: switch (_stage) { 'book' => tr('Choose a book', 'Elige un libro'), 'shelf' => tr('Which books?', '¿Qué libros?'), _ => null },
+              selected: _slashSel.clamp(0, items.isEmpty ? 0 : items.length - 1),
+              onHover: (i) => setState(() => _slashSel = i),
+              onPick: _applySlash,
+            ),
     );
   }
 
@@ -1192,7 +1279,6 @@ class _NoteBodyState extends State<_NoteBody> {
     }
     if (q != _linkQuery) setState(() => _linkQuery = q);
 
-    // «/» al empezar una línea o tras un espacio, seguido de letras: abre el menú de bloques.
     String? sq;
     var at = -1;
     if (sel.isValid && sel.isCollapsed && sel.baseOffset <= _body.text.length) {
@@ -1208,7 +1294,10 @@ class _NoteBodyState extends State<_NoteBody> {
     if (sq == null && at != _slashDismissed) _slashDismissed = -1;
     if (sq != _slash || at != _slashAt) {
       setState(() {
-        if (sq != _slash) _slashSel = 0;
+        if (sq != _slash) {
+          _slashSel = 0;
+          _stage = null;
+        }
         _slash = sq;
         _slashAt = at;
       });
@@ -2266,15 +2355,11 @@ class _GuidePainter extends CustomPainter {
   final _Guide g;
 
   static const indent = 20.0;
-  // Medido desde el borde de la fila; el relleno de 6 del gris va dentro.
   static double x(int level) => indent * (level - 1) + 33;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (depth == 0) return;
-    // Cada píxel se pinta una sola vez: todos los tramos grises van en un mismo trazado y los iluminados en
-    // otro (un trazado no se suma consigo mismo). Antes el tronco, el codo y la línea de color se pintaban
-    // uno encima de otro con transparencia y 1.2 px entre dos píxeles, y se veían dos líneas.
     double px(double v) => v.roundToDouble() + .5;
     final base = Path(), lit = Path();
     final mid = px(size.height / 2);
@@ -2354,12 +2439,8 @@ class _TreeRow extends StatelessWidget {
       onDoubleTap: onDouble,
       onSecondaryTapUp: onSecondary == null ? null : (d) => onSecondary!(d.globalPosition),
       onLongPressStart: onSecondary == null ? null : (d) => onSecondary!(d.globalPosition),
-      // Las líneas van fuera del gris: el gris de pasar el ratón y el de la nota abierta empiezan donde empieza
-      // la fila, no tapan el árbol.
       child: CustomPaint(
         painter: _GuidePainter(depth, guide),
-        // Una nota dentro de una carpeta: el gris empieza justo donde acaba el codo, y el icono se queda en su
-        // sitio porque ya no hace falta el hueco de la flecha.
         child: Padding(
           padding: EdgeInsets.only(left: leaf ? _GuidePainter.indent * depth + 20 : _GuidePainter.indent * depth),
           child: Hover(
@@ -2626,7 +2707,6 @@ Future<void> shareNote(BuildContext context, Note n) async {
   }
 }
 
-/// Publicar: copiar el HTML del cuerpo (para pegarlo en el editor de un blog) o guardar una página .html entera.
 Future<void> publishNoteHtml(BuildContext context, Note n) async {
   flushSaves('n:${n.id}');
   final box = context.findRenderObject() as RenderBox?;
@@ -2638,15 +2718,24 @@ Future<void> publishNoteHtml(BuildContext context, Note n) async {
   if (r == null || !context.mounted) return;
   final md = portableMd(n);
   bool isIcon(String name) => solarAll.containsKey(name);
+  String line(Book b) => '**${b.title}**${b.author.isEmpty ? '' : ' · ${b.author}'}';
+  String? block(String lang, String code) {
+    final v = Vault.instance;
+    if (lang == 'book') {
+      final b = v.books[code.trim()];
+      return b == null ? '' : line(b);
+    }
+    if (lang == 'books') return [for (final b in shelfBooks(v, code)) '- ${line(b)}'].join('\n');
+    return null;
+  }
   if (r == 'copy') {
-    // Sin el título: el editor del blog ya tiene su propio campo para él.
     final head = '# ${n.title.trim()}';
     final body = n.title.trim().isNotEmpty && md.startsWith(head) ? md.substring(head.length).trimLeft() : md;
-    await Clipboard.setData(ClipboardData(text: noteBodyHtml(body, isIcon: isIcon)));
+    await Clipboard.setData(ClipboardData(text: noteBodyHtml(body, isIcon: isIcon, block: block)));
     if (context.mounted) toast(context, tr('HTML copied', 'HTML copiado'));
     return;
   }
-  final page = noteHtmlPage(n.title, md, lang: Lang.code, isIcon: isIcon);
+  final page = noteHtmlPage(n.title, md, lang: Lang.code, isIcon: isIcon, block: block);
   final name = _fileName(n).replaceFirst(RegExp(r'\.md$'), '.html');
   try {
     final path = await FilePicker.platform.saveFile(fileName: name, bytes: utf8.encode(page));
@@ -2656,8 +2745,6 @@ Future<void> publishNoteHtml(BuildContext context, Note n) async {
   }
 }
 
-/// La nota del día: una por día, con la fecha por título (aaaa-mm-dd, como en Obsidian) en la carpeta Diario.
-/// Si ya existe, la abre.
 Note openDailyNote({DateTime? day}) {
   final v = Vault.instance;
   final d = day ?? DateTime.now();

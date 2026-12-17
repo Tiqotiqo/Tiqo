@@ -358,8 +358,6 @@ class _ZoneState extends State<_Zone> {
         return AnimatedContainer(
           duration: Mo.fast,
           color: hot ? C.s4 : (lead ? C.s3 : Colors.transparent),
-          // Las filas tienen 8 px de aire para su gris al pasar el ratón; la cabecera los recupera para que
-          // el círculo de cada tarea siga alineado con el título.
           padding: const EdgeInsets.fromLTRB(Sp.xl - Sp.sm, Sp.xl + Sp.md, Sp.lg - Sp.sm, Sp.sm),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(

@@ -828,8 +828,6 @@ class SectionHeader extends StatelessWidget {
               child: const Icon(Ic.mExpandMoreRounded, size: 16, color: C.faint),
             ),
           const SizedBox(width: 2),
-          // Con icono, el rótulo deja de ser una palabra suelta: así se distinguen de un vistazo las secciones
-          // del panel de tarea (checklist, subtareas, adjuntos...).
           if (icon != null) ...[Icon(icon, size: 14, color: color ?? C.faint), const SizedBox(width: 7)],
           Expanded(
             child: Row(

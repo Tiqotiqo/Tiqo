@@ -1,6 +1,3 @@
-// Menú «/» de las notas: escribe / al empezar una línea (o tras un espacio) y elige un bloque.
-// Inserta el Markdown que ya sabe pintar el visor: títulos, casillas, listas, cita, aviso, código, tabla,
-// fórmula, diagrama, separador, nota incrustada y enlace. ‸ marca dónde queda el cursor.
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -9,25 +6,22 @@ import '../../app/lang.dart';
 import '../kit.dart';
 
 class SlashItem {
-  const SlashItem(this.icon, this.en, this.es, this.snippet, {this.keys = '', this.block = false, this.inline = false, this.glyph});
+  const SlashItem(this.icon, this.en, this.es, this.snippet, {this.keys = '', this.block = false, this.inline = false, this.glyph, this.stage});
   final IconData? icon;
 
-  /// En lugar del icono, unas letras (H1, H2, H3).
   final String? glyph;
   final String en;
   final String es;
 
-  /// Texto que se pone en lugar de «/consulta». ‸ es el cursor.
   final String snippet;
 
-  /// Palabras extra para buscar (en los dos idiomas).
   final String keys;
 
-  /// Bloque de varias líneas: va en su propio párrafo, separado del texto de alrededor.
   final bool block;
 
-  /// Se mete en medio del texto (enlace, nota incrustada, fecha). El resto empieza línea.
   final bool inline;
+
+  final String? stage;
 
   String get label => tr(en, es);
 }
@@ -43,29 +37,45 @@ final slashItems = <SlashItem>[
   const SlashItem(Ic.info, 'Callout', 'Aviso', '> [!note] ‸', keys: 'callout note nota info aviso'),
   const SlashItem(Ic.triangleAlert, 'Warning', 'Advertencia', '> [!warning] ‸', keys: 'warning cuidado atencion callout'),
   const SlashItem(Ic.code, 'Code', 'Código', '```\n‸\n```', keys: 'code codigo snippet', block: true),
-  const SlashItem(Ic.columns3, 'Table', 'Tabla', '', keys: 'table tabla grid', block: true),
+  const SlashItem(Ic.columns3, 'Table', 'Tabla', '', keys: 'table tabla grid', block: true, stage: 'table'),
   const SlashItem(Ic.sigma, 'Formula', 'Fórmula', '\$\$\n‸\n\$\$', keys: 'math latex formula ecuacion equation', block: true),
   const SlashItem(Ic.gitBranch, 'Diagram', 'Diagrama', '```mermaid\ngraph LR\n  A[‸] --> B\n```', keys: 'diagram mermaid flow esquema grafico', block: true),
   const SlashItem(Ic.minus, 'Divider', 'Separador', '---\n‸', keys: 'divider hr line linea separador', block: true),
+  const SlashItem(Ic.book2, 'Book', 'Libro', '', keys: 'book libro library biblioteca lectura reading', block: true, stage: 'book'),
+  const SlashItem(Ic.book, 'Bookshelf', 'Estantería', '', keys: 'shelf estanteria books libros library biblioteca reading lectura', block: true, stage: 'shelf'),
   const SlashItem(Ic.notebook, 'Embed a note', 'Incrustar nota', '![[‸]]', keys: 'embed incrustar insertar nota note', inline: true),
   const SlashItem(Ic.link, 'Link to a note', 'Enlace a nota', '[[‸', keys: 'link enlace wiki', inline: true),
   SlashItem(Ic.calendar, 'Today\'s date', 'Fecha de hoy', '', keys: 'date fecha today hoy', inline: true),
 ];
 
-/// La fecha de hoy y los nombres de las columnas se ponen al insertarlos, en el idioma de la app.
+String tableSnippet(int cols, int rows) {
+  final head = [for (var i = 1; i <= cols; i++) tr('Column $i', 'Columna $i')];
+  final body = [
+    for (var r = 0; r < rows - 1; r++) '| ${[for (var c = 0; c < cols; c++) r == 0 && c == 0 ? '‸' : ''].join(' | ')} |',
+  ];
+  return ['| ${head.join(' | ')} |', '| ${List.filled(cols, '---').join(' | ')} |', ...body].join('\n');
+}
+
+final _sizeQuery = RegExp(r'^(\d{1,2})x(\d{1,2})$');
+
+SlashItem? tableFromQuery(String q) {
+  final m = _sizeQuery.firstMatch(q.trim().toLowerCase());
+  if (m == null) return null;
+  final c = int.parse(m.group(1)!).clamp(1, 12), r = int.parse(m.group(2)!).clamp(2, 40);
+  return SlashItem(Ic.columns3, 'Table $c × $r', 'Tabla $c × $r', tableSnippet(c, r), block: true);
+}
+
 String slashSnippet(SlashItem it) {
-  if (it.en == 'Table') {
-    final a = tr('Column 1', 'Columna 1'), b = tr('Column 2', 'Columna 2');
-    return '| $a | $b |\n| --- | --- |\n| ‸ |  |';
-  }
+  if (it.en == 'Table') return tableSnippet(2, 2);
   if (it.en != 'Today\'s date') return it.snippet;
   return '${DateFormat(Lang.es ? "d 'de' MMMM 'de' y" : 'MMMM d, y', Lang.code).format(DateTime.now())}‸';
 }
 
 String _fold(String s) => s.toLowerCase().replaceAll('á', 'a').replaceAll('é', 'e').replaceAll('í', 'i').replaceAll('ó', 'o').replaceAll('ú', 'u').replaceAll('ñ', 'n');
 
-/// Los bloques que encajan con lo escrito tras «/», los que empiezan igual primero.
 List<SlashItem> slashMatches(String q) {
+  final sized = tableFromQuery(q);
+  if (sized != null) return [sized];
   final f = _fold(q.trim());
   if (f.isEmpty) return slashItems;
   final starts = <SlashItem>[], has = <SlashItem>[];
@@ -80,10 +90,12 @@ List<SlashItem> slashMatches(String q) {
   return [...starts, ...has];
 }
 
-/// La caja con los bloques, como un menú de la app: superficie s5, borde fino y la fila elegida en gris.
 class SlashPanel extends StatefulWidget {
-  const SlashPanel({super.key, required this.items, required this.selected, required this.onPick, required this.onHover});
+  const SlashPanel({super.key, required this.items, required this.selected, required this.onPick, required this.onHover, this.title, this.empty});
   final List<SlashItem> items;
+
+  final String? title;
+  final String? empty;
   final int selected;
   final ValueChanged<SlashItem> onPick;
   final ValueChanged<int> onHover;
@@ -94,7 +106,6 @@ class SlashPanel extends StatefulWidget {
 
   static const headH = 30.0;
 
-  /// Alto justo: cabecera, filas enteras (nunca una cortada) y el margen de la lista.
   static double heightFor(int n, bool touch) => headH + n.clamp(1, maxRows) * rowH(touch) + Sp.xs * 2 + 2;
 
   @override
@@ -107,7 +118,6 @@ class _SlashPanelState extends State<SlashPanel> {
   @override
   void didUpdateWidget(SlashPanel old) {
     super.didUpdateWidget(old);
-    // Que la elegida siga a la vista al moverse con las flechas.
     if (old.selected == widget.selected || !_scroll.hasClients) return;
     final rowH = SlashPanel.rowH(touchUI(context));
     final top = widget.selected * rowH, view = _scroll.position.viewportDimension - Sp.xs * 2;
@@ -143,7 +153,7 @@ class _SlashPanelState extends State<SlashPanel> {
               height: SlashPanel.headH,
               alignment: Alignment.bottomLeft,
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 2),
-              child: Text(items.isEmpty ? tr('No blocks match', 'Ningún bloque coincide') : tr('Insert block', 'Insertar bloque'),
+              child: Text(items.isEmpty ? (widget.empty ?? tr('No blocks match', 'Ningún bloque coincide')) : (widget.title ?? tr('Insert block', 'Insertar bloque')),
                   style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
             ),
             Flexible(
@@ -155,7 +165,6 @@ class _SlashPanelState extends State<SlashPanel> {
                 itemBuilder: (_, i) {
                   final it = items[i];
                   final on = i == selected;
-                  // Sin Hover: las filas no deben quitarle el foco al editor, que es quien recibe las flechas.
                   return MouseRegion(
                     cursor: SystemMouseCursors.click,
                     onEnter: (_) => widget.onHover(i),
@@ -194,4 +203,85 @@ class _SlashPanelState extends State<SlashPanel> {
       ),
     );
   }
+}
+
+class TablePicker extends StatelessWidget {
+  const TablePicker({super.key, required this.cols, required this.rows, required this.onHover, required this.onPick});
+  final int cols;
+  final int rows;
+  final void Function(int cols, int rows) onHover;
+  final VoidCallback onPick;
+
+  static const maxCols = 8, maxRows = 8;
+  static const cell = 22.0, gap = 3.0;
+  static const width = maxCols * (cell + gap) - gap + Sp.md * 2 + 2;
+  static const height = 30 + maxRows * (cell + gap) - gap + Sp.md + 30;
+
+  @override
+  Widget build(BuildContext context) => TextFieldTapRegion(
+        child: Material(
+          type: MaterialType.transparency,
+          child: Container(
+            width: width,
+            decoration: BoxDecoration(
+              color: C.s5,
+              borderRadius: BorderRadius.circular(R.md - 2),
+              border: Border.all(color: C.line),
+              boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10), spreadRadius: -6)],
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: Sp.md),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                height: 30,
+                alignment: Alignment.bottomLeft,
+                padding: const EdgeInsets.only(bottom: 6, left: 2),
+                child: Text(tr('Table size', 'Tamaño de la tabla'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+              ),
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  onTap: onPick,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    for (var r = 1; r <= maxRows; r++)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: r < maxRows ? gap : 0),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          for (var c = 1; c <= maxCols; c++)
+                            Padding(
+                              padding: EdgeInsets.only(right: c < maxCols ? gap : 0),
+                              child: MouseRegion(
+                                onEnter: (_) => onHover(c, r < 2 ? 2 : r),
+                                child: AnimatedContainer(
+                                  duration: Mo.fast,
+                                  width: cell,
+                                  height: cell,
+                                  decoration: BoxDecoration(
+                                    color: c <= cols && r <= rows ? (r == 1 ? C.lineStrong : C.hover) : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(R.xs - 2),
+                                    border: Border.all(color: c <= cols && r <= rows ? C.lineStrong : C.line),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ]),
+                      ),
+                  ]),
+                ),
+              ),
+              Container(
+                height: 30,
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.only(left: 2),
+                child: Row(children: [
+                  Text(tr('$cols × $rows', '$cols × $rows'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                  const SizedBox(width: 6),
+                  Text(tr('columns × rows', 'columnas × filas'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                  const Spacer(),
+                  const Text('↵', style: TextStyle(fontSize: Fs.xs, color: C.faint)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      );
 }
