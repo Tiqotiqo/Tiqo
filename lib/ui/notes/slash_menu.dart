@@ -41,6 +41,7 @@ final slashItems = <SlashItem>[
   const SlashItem(Ic.sigma, 'Formula', 'Fórmula', '\$\$\n‸\n\$\$', keys: 'math latex formula ecuacion equation', block: true),
   const SlashItem(Ic.gitBranch, 'Diagram', 'Diagrama', '```mermaid\ngraph LR\n  A[‸] --> B\n```', keys: 'diagram mermaid flow esquema grafico', block: true),
   const SlashItem(Ic.minus, 'Divider', 'Separador', '---\n‸', keys: 'divider hr line linea separador', block: true),
+  const SlashItem(Ic.database, 'Database', 'Base de datos', '', keys: 'database base datos db collection coleccion colección', block: true, stage: 'db'),
   const SlashItem(Ic.book2, 'Book', 'Libro', '', keys: 'book libro library biblioteca lectura reading', block: true, stage: 'book'),
   const SlashItem(Ic.book, 'Bookshelf', 'Estantería', '', keys: 'shelf estanteria books libros library biblioteca reading lectura', block: true, stage: 'shelf'),
   const SlashItem(Ic.notebook, 'Embed a note', 'Incrustar nota', '![[‸]]', keys: 'embed incrustar insertar nota note', inline: true),

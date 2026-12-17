@@ -33,6 +33,7 @@ import 'graph_view.dart';
 import 'slash_menu.dart';
 import '../library/library_view.dart' show bookLine, editBook;
 import '../library/book_blocks.dart' show shelfBooks;
+import '../database/db_view.dart' show newDatabase;
 import '../../logic/note_html.dart';
 import '../icon_catalog.dart' show solarAll;
 import '../../app/lang.dart';
@@ -1115,6 +1116,12 @@ class _NoteBodyState extends State<_NoteBody> {
           for (final (f, en, es) in [('reading', 'Reading now', 'Leyendo ahora'), ('toread', 'To read', 'Por leer'), ('finished', 'Finished', 'Leídos'), ('all', 'Whole library', 'Toda la biblioteca')])
             SlashItem(Ic.book, en, es, '```books\n$f\n```\n‸', block: true),
         ];
+      case 'db':
+        final dbs = Vault.instance.dbs.values.toList()..sort((a, b) => b.updated.compareTo(a.updated));
+        return [
+          const SlashItem(Ic.plus, 'New database…', 'Nueva base de datos…', '', stage: 'newdb'),
+          for (final d in dbs.take(40)) SlashItem(Ic.database, d.name, d.name, '```db\n${d.id}\n```\n‸', block: true),
+        ];
     }
     return _slash == null ? const [] : slashMatches(_slash!);
   }
@@ -1175,9 +1182,21 @@ class _NoteBodyState extends State<_NoteBody> {
     _applySlash(SlashItem(Ic.book2, '', '', '```book\n${added.id}\n```\n‸', block: true), start: start, end: end);
   }
 
+  Future<void> _newDbFromSlash() async {
+    final start = _slashAt, end = _body.selection.baseOffset;
+    _closeSlash();
+    final d = await newDatabase(context);
+    if (!mounted || d == null) return;
+    _applySlash(SlashItem(Ic.database, '', '', '```db\n${d.id}\n```\n‸', block: true), start: start, end: end);
+  }
+
   void _applySlash(SlashItem it, {int? start, int? end}) {
     if (it.stage == 'newbook') {
       _newBookFromSlash();
+      return;
+    }
+    if (it.stage == 'newdb') {
+      _newDbFromSlash();
       return;
     }
     if (it.stage != null && it.snippet.isEmpty) {
@@ -1243,7 +1262,7 @@ class _NoteBodyState extends State<_NoteBody> {
             )
           : SlashPanel(
               items: items,
-              title: switch (_stage) { 'book' => tr('Choose a book', 'Elige un libro'), 'shelf' => tr('Which books?', '¿Qué libros?'), _ => null },
+              title: switch (_stage) { 'book' => tr('Choose a book', 'Elige un libro'), 'shelf' => tr('Which books?', '¿Qué libros?'), 'db' => tr('Choose a database', 'Elige una base de datos'), _ => null },
               selected: _slashSel.clamp(0, items.isEmpty ? 0 : items.length - 1),
               onHover: (i) => setState(() => _slashSel = i),
               onPick: _applySlash,
@@ -2724,6 +2743,12 @@ Future<void> publishNoteHtml(BuildContext context, Note n) async {
       return b == null ? '' : line(b);
     }
     if (lang == 'books') return [for (final b in shelfBooks(v, code)) '- ${line(b)}'].join('\n');
+    if (lang == 'db' || lang == 'database') {
+      final ls = code.trim().split('\n');
+      final d = v.dbs[ls.first.trim()];
+      if (d == null) return '';
+      return '**${d.name}**\n\n${dbMarkdown(d, d.view(ls.length > 1 ? ls[1].trim() : null))}';
+    }
     return null;
   }
   if (r == 'copy') {
