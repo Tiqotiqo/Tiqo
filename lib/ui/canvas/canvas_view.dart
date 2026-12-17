@@ -199,13 +199,15 @@ class _CanvasViewState extends State<CanvasView> {
           sub: tr('${all.length} ${all.length == 1 ? 'drawing' : 'drawings'} · .excalidraw format', '${all.length} ${all.length == 1 ? 'dibujo' : 'dibujos'} · formato .excalidraw'),
           onMenu: widget.onMenu,
           actions: [
-            SizedBox(
-              width: 200,
-              child: Field(hint: tr('Search drawings', 'Buscar dibujo'), icon: Ic.search, dense: true, onChanged: (t) => setState(() => _q = t)),
-            ),
-            const SizedBox(width: 8),
-            Btn(tr('Import', 'Importar'), icon: Ic.upload, onTap: _import),
-            if (!_grid) ...[const SizedBox(width: 8), Btn(tr('New sketch', 'Nuevo lienzo'), icon: Ic.plus, onTap: _new)],
+            if (all.isNotEmpty) ...[
+              SizedBox(
+                width: 200,
+                child: Field(hint: tr('Search drawings', 'Buscar dibujo'), icon: Ic.search, dense: true, onChanged: (t) => setState(() => _q = t)),
+              ),
+              const SizedBox(width: 8),
+              Btn(tr('Import', 'Importar'), icon: Ic.upload, onTap: _import),
+              if (!_grid) ...[const SizedBox(width: 8), Btn(tr('New sketch', 'Nuevo lienzo'), icon: Ic.plus, onTap: _new)],
+            ],
           ],
         ),
         if (all.isNotEmpty)
