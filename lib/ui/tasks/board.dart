@@ -2,7 +2,7 @@ import '../../mobile/m_kit.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import '../common.dart' show fmtTime, listColors;
+import '../common.dart' show fmtTime, listColors, EdgeFade;
 import 'package:provider/provider.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -289,8 +289,13 @@ class Board extends StatelessWidget {
             ),
           ),
         ),
+      // Como Próximos: la columna que no cabe se apaga hacia el borde en vez de cortarse en seco.
       Expanded(
-        child: ListView(
+        child: EdgeFade(
+          horizontal: true,
+          top: 60,
+          bottom: 160,
+          child: ListView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(28, 8, 20, 20),
           children: [
@@ -315,6 +320,7 @@ class Board extends StatelessWidget {
               ]),
             ),
           ],
+        ),
         ),
       ),
     ]);
