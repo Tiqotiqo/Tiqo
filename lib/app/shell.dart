@@ -61,6 +61,7 @@ import '../mobile/m_upcoming.dart';
 import '../mobile/m_quick.dart';
 import 'lang.dart';
 import '../ui/library/library_view.dart';
+import '../ui/database/db_view.dart';
 import 'split_view.dart';
 
 class Shell extends StatefulWidget {
@@ -360,6 +361,7 @@ class _ShellState extends State<Shell> {
     Dest.ai => AiView(onMenu: menu),
     Dest.board => BoardView(onMenu: menu),
     Dest.library => LibraryView(onMenu: menu),
+    Dest.data => DatabasesView(onMenu: menu),
   };
 
   @override

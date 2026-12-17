@@ -3,6 +3,9 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 abstract final class Ic {
+  static const database = SolarIconsOutline.database;
+  static const gallery = SolarIconsOutline.galleryWide;
+  static const sortIcon = SolarIconsOutline.sortVertical;
   static const volume2 = SolarIconsOutline.volumeLoud;
   static const fileSpreadsheet = SolarIconsOutline.fileText;
   static const cloudRain = SolarIconsOutline.cloudRain;
@@ -182,6 +185,7 @@ abstract final class Ic {
 }
 
 abstract final class IcF {
+  static const database = SolarIconsBold.database;
   static const volume2 = SolarIconsBold.volumeLoud;
   static const fileSpreadsheet = SolarIconsBold.fileText;
   static const cloudRain = SolarIconsBold.cloudRain;

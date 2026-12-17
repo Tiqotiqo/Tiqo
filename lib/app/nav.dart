@@ -4,7 +4,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../data/app_state.dart';
 
-enum Dest { home, today, upcoming, tasks, calendar, matrix, habits, focus, countdowns, stats, settings, personalize, notes, canvas, study, files, ai, board, library }
+enum Dest { home, today, upcoming, tasks, calendar, matrix, habits, focus, countdowns, stats, settings, personalize, notes, canvas, study, files, ai, board, library, data }
 
 final optionalDests = <Dest, String>{
   Dest.home: tr('Your day, habits and shortcuts', 'Panel con tu día, hábitos y accesos'),
@@ -19,6 +19,7 @@ final optionalDests = <Dest, String>{
   Dest.canvas: tr('Freehand drawings and diagrams', 'Dibujos y esquemas a mano alzada'),
   Dest.board: tr('Infinite board with cards', 'Tablero infinito con tarjetas'),
   Dest.library: tr('Books you read, with progress and notes', 'Libros que lees, con progreso y apuntes'),
+  Dest.data: tr('Tables of anything, with your own columns and views', 'Tablas de lo que quieras, con tus columnas y vistas'),
   Dest.study: tr('Subjects, topics and exams', 'Asignaturas, temas y exámenes'),
   Dest.files: tr('PDF, image and text viewer', 'Visor de PDF, imágenes y texto'),
   Dest.ai: tr('AI chat that acts on your data', 'Chat con IA que actúa sobre tus datos'),
@@ -292,7 +293,7 @@ class Nav extends ChangeNotifier {
     notifyListeners();
   }
 
-  static const ownPanel = {Dest.focus, Dest.canvas, Dest.personalize, Dest.settings, Dest.ai, Dest.files, Dest.board, Dest.habits, Dest.countdowns, Dest.stats, Dest.study, Dest.library};
+  static const ownPanel = {Dest.focus, Dest.canvas, Dest.personalize, Dest.settings, Dest.ai, Dest.files, Dest.board, Dest.habits, Dest.countdowns, Dest.stats, Dest.study, Dest.library, Dest.data};
   bool get hasSidebar => !ownPanel.contains(dest);
 
   void toggleSidebar() {

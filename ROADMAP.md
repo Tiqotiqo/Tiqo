@@ -50,10 +50,14 @@ The goal is an app that feels quiet and effortless, where every screen follows t
 
 ### 3. Databases and collections
 Tables that work as databases, for anything you want to track.
-- [ ] Properties: text, number, date, select, checkbox, progress, rating, link and file
-- [ ] Views: table, board, gallery and calendar, each with its own filters and sorting
+- [x] Properties: text, number, date, select, tags, checkbox, progress, rating and link
+- [ ] File property
+- [x] Views: table, board and gallery, each with its own filters and sorting
+- [ ] Calendar view
+- [x] Put a database inside a note with `/database` and edit it there
 - [x] Ready-made collections, starting with **books**: cover, author, the page you're on, progress, status, rating and notes
-- [ ] More collections: courses, readings and papers, vocabulary, projects
+- [x] Templates to start from: courses, vocabulary, projects, movies and shows
+- [ ] More collections: readings and papers
 - [ ] Dashboards: put collections, tasks and notes together on one canvas
 
 ### 4. Classes and lectures
