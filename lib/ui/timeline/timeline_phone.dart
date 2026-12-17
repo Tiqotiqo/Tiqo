@@ -15,6 +15,7 @@ import '../common.dart';
 import '../kit.dart';
 import '../tasks/task_detail.dart';
 import '../../app/lang.dart';
+import '../../app/theme.dart' show appFont;
 
 const _headH = 58.0;
 const _rowH = 42.0;
@@ -590,9 +591,11 @@ class _Head extends CustomPainter {
 
   @override
   void paint(Canvas c, Size size) {
-    const month = TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text2, fontFamily: 'Nunito');
-    const dayN = TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: [FontFeature.tabularFigures()]);
-    const dayL = TextStyle(fontSize: Fs.micro, color: C.dim);
+    // Pintado a mano: hay que darle la letra de la app, o sale con la del sistema.
+    final month = TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text2, fontFamily: appFont);
+    final dayN = TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted, fontFamily: appFont, fontFeatures: const [FontFeature.tabularFigures()]);
+    final dayL = TextStyle(fontSize: Fs.micro, color: C.dim, fontFamily: appFont);
+    String letter(DateTime d) => DateFormat('EEEEE', Lang.code).format(d).toUpperCase();
     final ti = _days(first, today);
     final step = dw >= 26 ? 1 : (dw >= 12 ? 7 : 0);
 
@@ -622,7 +625,7 @@ class _Head extends CustomPainter {
         final cx = i * dw + (step == 1 ? dw / 2 : 4);
         if (i == ti && step == 1) continue;
         if (step == 1) {
-          _text(c, 'LMXJVSD'[d.weekday - 1], Offset(cx, 28), dayL, center: true);
+          _text(c, letter(d), Offset(cx, 28), dayL, center: true);
           _text(c, '${d.day}', Offset(cx, 40), dayN.copyWith(color: d.weekday > 5 ? C.faint : C.muted), center: true);
         } else {
           _text(c, '${d.day}', Offset(cx, 36), dayN);
@@ -632,7 +635,7 @@ class _Head extends CustomPainter {
     final tx = ti * dw + dw / 2;
     if (step == 1) {
       c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(tx, 42), width: 30, height: 30), const Radius.circular(10)), Paint()..color = C.primary);
-      _text(c, 'LMXJVSD'[today.weekday - 1], Offset(tx, 28.5), dayL.copyWith(color: C.onPrimary.withValues(alpha: .6), fontSize: 9), center: true);
+      _text(c, letter(today), Offset(tx, 28.5), dayL.copyWith(color: C.onPrimary.withValues(alpha: .6)), center: true);
       _text(c, '${today.day}', Offset(tx, 40), dayN.copyWith(color: C.onPrimary, fontWeight: FontWeight.w700), center: true);
     } else {
       c.drawCircle(Offset(tx, size.height - 6), 4, Paint()..color = C.red);

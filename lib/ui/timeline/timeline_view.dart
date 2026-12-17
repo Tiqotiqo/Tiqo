@@ -1176,7 +1176,7 @@ class _HeadPainter extends CustomPainter {
       if (month) {
         final q = (d.month - 1) ~/ 3;
         next = DateTime(d.year, q * 3 + 4, 1);
-        label = 'T${q + 1} ${d.year}';
+        label = tr('Q${q + 1} ${d.year}', 'T${q + 1} ${d.year}');
       } else {
         next = DateTime(d.year, d.month + 1, 1);
         label = _cap(DateFormat(d.month == 1 || spans.isEmpty ? 'MMMM y' : 'MMMM', Lang.code).format(d));
