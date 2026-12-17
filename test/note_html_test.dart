@@ -28,4 +28,10 @@ void main() {
     expect(p, contains('<title>A &lt;b&gt; &amp; C</title>'));
     expect(p, contains('<p>Text</p>'));
   });
+
+  test('app blocks are turned into text', () {
+    final h = noteBodyHtml('```book\nabc\n```\n\n```dart\nx\n```', block: (lang, code) => lang == 'book' ? '**Sapiens** · Harari' : null);
+    expect(h, contains('<strong>Sapiens</strong> · Harari'));
+    expect(h, contains('<code class="language-dart">x'));
+  });
 }

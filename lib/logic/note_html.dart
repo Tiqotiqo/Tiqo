@@ -1,6 +1,3 @@
-// Publicar una nota: su Markdown pasado a HTML limpio y básico, para pegarlo en un blog o una web.
-// Nada propio de Tiqotiqo sale fuera: los [[enlaces]] quedan como texto, las notas incrustadas como su
-// título, los avisos (> [!note]) como aside y los iconos :nombre: desaparecen.
 import 'dart:convert';
 
 import 'package:markdown/markdown.dart' as md;
@@ -9,14 +6,26 @@ final _callout = RegExp(r'^> ?\[!(\w+)\][+-]? ?(.*)$');
 
 String _escape(String s) => const HtmlEscape(HtmlEscapeMode.element).convert(s);
 
-/// El cuerpo de la nota en HTML, sin la página alrededor ni estilos: lo que se pega en un editor de blog.
-String noteBodyHtml(String markdown, {bool Function(String name)? isIcon}) {
+String noteBodyHtml(String markdown, {bool Function(String name)? isIcon, String? Function(String lang, String code)? block}) {
   String inline(String l) => _inline(l, isIcon);
   final lines = markdown.replaceAll('\r\n', '\n').split('\n');
   final out = <String>[];
   var fence = false;
   for (var i = 0; i < lines.length; i++) {
     final l = lines[i];
+    final open = RegExp(r'^\s*```(\w+)\s*$').firstMatch(l);
+    if (!fence && open != null && block != null) {
+      var j = i + 1;
+      while (j < lines.length && !lines[j].trimLeft().startsWith('```')) {
+        j++;
+      }
+      final swap = j < lines.length ? block(open.group(1)!.toLowerCase(), lines.sublist(i + 1, j).join('\n')) : null;
+      if (swap != null) {
+        out..add('')..add(swap)..add('');
+        i = j;
+        continue;
+      }
+    }
     if (l.trimLeft().startsWith('```') || l.trimLeft().startsWith('~~~')) fence = !fence;
     if (fence || l.trimLeft().startsWith('```') || l.trimLeft().startsWith('~~~')) {
       out.add(l);
@@ -24,7 +33,6 @@ String noteBodyHtml(String markdown, {bool Function(String name)? isIcon}) {
     }
     final c = _callout.firstMatch(l);
     if (c != null) {
-      // Aviso: el título y las líneas «> …» que siguen van dentro de un <aside>.
       final kind = c.group(1)!.toLowerCase();
       final body = <String>[if (c.group(2)!.trim().isNotEmpty) ...['**${c.group(2)!.trim()}**', '']];
       while (i + 1 < lines.length && lines[i + 1].startsWith('>')) {
@@ -34,7 +42,6 @@ String noteBodyHtml(String markdown, {bool Function(String name)? isIcon}) {
       out..add('')..add('<aside class="callout callout-$kind">$inner</aside>')..add('');
       continue;
     }
-    // Nota incrustada en su propia línea: se queda su título, en cursiva.
     final embed = RegExp(r'^\s*!\[\[([^\]\|]+)(\|[^\]]*)?\]\]\s*$').firstMatch(l);
     if (embed != null) {
       out.add('*${embed.group(1)!.trim()}*');
@@ -45,8 +52,6 @@ String noteBodyHtml(String markdown, {bool Function(String name)? isIcon}) {
   return md.markdownToHtml(out.join('\n'), extensionSet: md.ExtensionSet.gitHubFlavored).trim();
 }
 
-/// Lo propio de la bóveda dentro de una línea: enlaces [[nota|texto]] → texto, y los iconos :x: que de verdad
-/// son iconos, fuera (con el espacio que los separaba).
 String _inline(String l, bool Function(String)? isIcon) {
   var s = l
       .replaceAllMapped(RegExp(r'\[\[([^\]\|]+)\|([^\]]+)\]\]'), (m) => m.group(2)!)
@@ -55,8 +60,7 @@ String _inline(String l, bool Function(String)? isIcon) {
   return s;
 }
 
-/// Una página completa con estilos mínimos y legibles, lista para abrir o subir tal cual.
-String noteHtmlPage(String title, String markdown, {String lang = 'en', bool Function(String name)? isIcon}) {
+String noteHtmlPage(String title, String markdown, {String lang = 'en', bool Function(String name)? isIcon, String? Function(String lang, String code)? block}) {
   final t = _escape(title.trim().isEmpty ? 'Note' : title.trim());
   var body = markdown;
   if (title.trim().isNotEmpty && !markdown.trimLeft().startsWith('# ')) body = '# ${title.trim()}\n\n$markdown';
@@ -85,7 +89,7 @@ String noteHtmlPage(String title, String markdown, {String lang = 'en', bool Fun
 </style>
 </head>
 <body>
-${noteBodyHtml(body, isIcon: isIcon)}
+${noteBodyHtml(body, isIcon: isIcon, block: block)}
 </body>
 </html>
 ''';

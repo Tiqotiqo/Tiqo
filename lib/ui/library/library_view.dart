@@ -1,5 +1,3 @@
-// Biblioteca: la primera colección, libros. Lo que lees, lo que quieres leer y lo que ya leíste, con portada,
-// autor, la página por la que vas, valoración y apuntes. Los apuntes largos van a una nota de la bóveda.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -159,7 +157,6 @@ class _LibraryViewState extends State<LibraryView> {
                   else
                     SliverPadding(
                       padding: EdgeInsets.fromLTRB(side - Sp.sm, 0, side - Sp.sm, 120),
-                      // El alto sale del ancho: portada 2:3 más dos líneas de título, el autor y la línea de abajo.
                       sliver: SliverLayoutBuilder(builder: (context, c) {
                         final maxW = wide ? 176.0 : 148.0;
                         final cols = (c.crossAxisExtent / maxW).ceil().clamp(2, 12);
@@ -187,12 +184,10 @@ class _LibraryViewState extends State<LibraryView> {
   }
 }
 
-/// Portada del libro: la imagen elegida o, sin ella, una de tela con el título y el autor.
 class BookCover extends StatelessWidget {
   const BookCover({super.key, required this.book, this.preview});
   final Book book;
 
-  /// Portada aún sin guardar (en el editor).
   final String? preview;
 
   static final _cache = <String, (int, Uint8List)>{};
@@ -223,7 +218,6 @@ class BookCover extends StatelessWidget {
       } else {
         final seed = (book.title.isEmpty ? book.id : book.title.toLowerCase()).codeUnits.fold(7, (a, b) => (a * 31 + b) & 0x7fffffff);
         final base = Color(C.palette[seed % C.palette.length]);
-        // Tela oscura con un poco del color: que la estantería se vea tranquila, no un muestrario.
         final bg = Color.lerp(Color.lerp(base, const Color(0xFF808080), .35)!, const Color(0xFF141416), .7)!;
         final small = w < 90;
         face = Container(
@@ -254,7 +248,6 @@ class BookCover extends StatelessWidget {
         borderRadius: r,
         child: Stack(fit: StackFit.expand, children: [
           face,
-          // El lomo: una sombra fina a la izquierda y una línea de luz, como un libro de verdad.
           Positioned(
             left: 0,
             top: 0,
@@ -272,8 +265,8 @@ class BookCover extends StatelessWidget {
   }
 }
 
-class _Progress extends StatelessWidget {
-  const _Progress(this.value, {this.height = 4});
+class BookProgress extends StatelessWidget {
+  const BookProgress(this.value, {super.key, this.height = 4});
   final double value;
   final double height;
 
@@ -360,7 +353,7 @@ class _ReadingCard extends StatelessWidget {
             ]),
             const SizedBox(height: 6),
             Row(children: [
-              Expanded(child: _Progress(b.progress)),
+              Expanded(child: BookProgress(b.progress)),
               const SizedBox(width: Sp.sm),
               IconBtn(Ic.plus, size: 26, iconSize: 14, tip: tr('Update the page you\'re on', 'Actualizar la página por la que vas'), onTap: () => logPage(context, b)),
             ]),
@@ -392,7 +385,7 @@ class _BookTile extends StatelessWidget {
         const SizedBox(height: 6),
         if (b.status == BookStatus.reading && b.pages > 0)
           Row(children: [
-            Expanded(child: _Progress(b.progress, height: 3)),
+            Expanded(child: BookProgress(b.progress, height: 3)),
             const SizedBox(width: 6),
             Text('${(b.progress * 100).round()} %', style: const TextStyle(fontSize: Fs.micro, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
           ])
@@ -424,7 +417,6 @@ class _StatusTag extends StatelessWidget {
       ]);
 }
 
-/// Apuntar por qué página vas, sin abrir la ficha entera.
 Future<void> logPage(BuildContext context, Book b) async {
   final c = TextEditingController(text: b.page > 0 ? '${b.page}' : '');
   void save(BuildContext ctx) {
@@ -453,7 +445,6 @@ Future<void> logPage(BuildContext context, Book b) async {
   );
 }
 
-/// La ficha del libro: nueva o para editar.
 Future<void> editBook(BuildContext context, Book? book, {String? title, String? author}) async {
   final v = Vault.instance;
   final draft = book == null ? Book(id: 'new', title: title ?? '', author: author ?? '') : Book.fromJson(book.toJson());
@@ -599,7 +590,6 @@ Future<void> editBook(BuildContext context, Book? book, {String? title, String? 
   if (r == 'note') openBookNote(target);
 }
 
-/// La nota de la bóveda con los apuntes del libro: la abre o la crea en la carpeta Libros.
 void openBookNote(Book b) {
   final v = Vault.instance;
   var n = b.noteId == null ? null : v.notes[b.noteId];
@@ -613,5 +603,4 @@ void openBookNote(Book b) {
   Nav.instance.go(Dest.notes);
 }
 
-/// Para la paleta y los buscadores: el libro como una línea.
 String bookLine(Book b) => [b.title.isEmpty ? tr('Untitled', 'Sin título') : b.title, if (b.author.isNotEmpty) b.author].join(' · ');
