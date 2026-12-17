@@ -9,6 +9,9 @@ import 'package:uuid/uuid.dart';
 
 import 'models.dart' show calDays;
 import '../app/lang.dart';
+import 'database.dart';
+
+export 'database.dart';
 
 const _uuid = Uuid();
 
@@ -437,12 +440,13 @@ class Vault extends ChangeNotifier {
   Vault._();
   static final instance = Vault._();
 
-  late Box<String> _notes, _subjects, _sketches, _boards, _books, _misc;
+  late Box<String> _notes, _subjects, _sketches, _boards, _books, _dbs, _misc;
   final Map<String, Note> notes = {};
   final Map<String, Subject> subjects = {};
   final Map<String, Sketch> sketches = {};
   final Map<String, Board> boards = {};
   final Map<String, Book> books = {};
+  final Map<String, Database> dbs = {};
   List<Map<String, dynamic>> recentFiles = [];
   List<ChatMsg> chat = [];
   bool _ready = false;
@@ -454,6 +458,7 @@ class Vault extends ChangeNotifier {
     _sketches = await _open('sketches');
     _boards = await _open('boards');
     _books = await _open('books');
+    _dbs = await _open('databases');
     _misc = await _open('vaultMisc');
     void read<T>(Box<String> box, Map<String, T> into, T Function(Map) f, String Function(T) id) {
       for (final v in box.values) {
@@ -480,6 +485,7 @@ class Vault extends ChangeNotifier {
     read(_sketches, sketches, Sketch.fromJson, (s) => s.id);
     read(_boards, boards, Board.fromJson, (b) => b.id);
     read(_books, books, Book.fromJson, (b) => b.id);
+    read(_dbs, dbs, Database.fromJson, (d) => d.id);
     recentFiles = list('recent', (e) => Map<String, dynamic>.from(e as Map));
     chat = list('chat', (e) => ChatMsg.fromJson(e as Map));
     if (_misc.get('seeded') == null) {
@@ -506,6 +512,7 @@ class Vault extends ChangeNotifier {
     read(_sketches, sketches, Sketch.fromJson, (s) => s.id);
     read(_boards, boards, Board.fromJson, (b) => b.id);
     read(_books, books, Book.fromJson, (b) => b.id);
+    read(_dbs, dbs, Database.fromJson, (d) => d.id);
     _homeCards = null;
     notifyListeners();
   }
@@ -548,7 +555,7 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
   void _saveNote(Note n) => _put(_notes, n.id, n.toJson());
 
   Future<void> flushDisk() async {
-    for (final b in [_notes, _subjects, _sketches, _boards, _books, _misc]) {
+    for (final b in [_notes, _subjects, _sketches, _boards, _books, _dbs, _misc]) {
       if (b.isOpen) await b.flush();
     }
   }
@@ -794,6 +801,32 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     notifyListeners();
   }
 
+  Database newDb({String name = ''}) {
+    final d = Database.blank(name: name);
+    dbs[d.id] = d;
+    saveDb(d);
+    return d;
+  }
+
+  void saveDb(Database d) {
+    d.updated = DateTime.now();
+    dbs[d.id] = d;
+    _put(_dbs, d.id, d.toJson());
+    notifyListeners();
+  }
+
+  void deleteDb(Database d) {
+    dbs.remove(d.id);
+    _del(_dbs, d.id);
+    notifyListeners();
+  }
+
+  void restoreDb(Database d) {
+    dbs[d.id] = d;
+    _put(_dbs, d.id, d.toJson());
+    notifyListeners();
+  }
+
   void deleteSketch(Sketch s) {
     sketches.remove(s.id);
     _del(_sketches, s.id);
@@ -857,6 +890,7 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
         'sketches': [for (final s in sketches.values) s.toJson()],
         'boards': [for (final b in boards.values) b.toJson()],
         'books': [for (final b in books.values) b.toJson()],
+        'databases': [for (final d in dbs.values) d.toJson()],
         'misc': {for (final k in _misc.keys) k.toString(): _misc.get(k)},
       };
 
@@ -890,6 +924,10 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     each('books', Book.fromJson, (Book x) {
       books[x.id] = x;
       _put(_books, x.id, x.toJson());
+    });
+    each('databases', Database.fromJson, (Database x) {
+      dbs[x.id] = x;
+      _put(_dbs, x.id, x.toJson());
     });
     final misc = j['misc'];
     if (misc is Map) {
