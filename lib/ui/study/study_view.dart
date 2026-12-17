@@ -1216,10 +1216,10 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(22, 20, 22, 0),
+                padding: const EdgeInsets.fromLTRB(22, Sp.xl, 22, 0),
                 child: Text(
                   s == null ? tr('New subject', 'Nueva asignatura') : tr('Edit subject', 'Editar asignatura'),
-                  style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText),
+                  style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.3),
                 ),
               ),
               Flexible(
@@ -2772,7 +2772,7 @@ class _SubjectPageState extends State<_SubjectPage> {
             children: [
               Text(
                 tr('New assessment', 'Nueva prueba'),
-                style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText),
+                style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: kText, letterSpacing: -.3),
               ),
               const SizedBox(height: 14),
               Field(controller: title, hint: tr('Title', 'Título'), autofocus: true),

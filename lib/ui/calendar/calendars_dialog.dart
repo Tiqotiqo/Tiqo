@@ -91,13 +91,10 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
     final s = context.watch<AppState>();
     final fmt = DateFormat(Lang.es ? 'd MMM, HH:mm' : 'MMM d, HH:mm', Lang.code);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.lg, Sp.lg, Sp.lg),
+      padding: const EdgeInsets.all(Sp.xl),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          const Icon(Ic.calendar, size: 18, color: C.red),
-          const SizedBox(width: Sp.sm),
-          Expanded(child: Text(tr('Calendars', 'Calendarios'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text))),
-          IconBtn(Ic.x, tip: tr('Close', 'Cerrar'), onTap: () => Navigator.pop(context)),
+          Expanded(child: Text(tr('Calendars', 'Calendarios'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3))),
         ]),
         const SizedBox(height: Sp.md),
         if (s.sources.isEmpty)
@@ -186,7 +183,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
                   Row(children: [
                     SizedBox(width: 150, child: Field(controller: _name, hint: tr('Name', 'Nombre'), dense: true)),
                     const SizedBox(width: Sp.sm),
-                    Expanded(child: Field(controller: _url, hint: 'https://… o webcal://… (.ics)', dense: true, onSubmit: (_) => _subscribe())),
+                    Expanded(child: Field(controller: _url, hint: tr('https://… or webcal://… (.ics)', 'https://… o webcal://… (.ics)'), dense: true, onSubmit: (_) => _subscribe())),
                   ]),
                   if (_error != null) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: Text(_error!, style: const TextStyle(color: C.red, fontSize: Fs.xs))),
                   const SizedBox(height: Sp.sm),
@@ -200,13 +197,11 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
                   Btn(tr('Choose file', 'Elegir archivo'), icon: Ic.upload, primary: true, dense: true, onTap: _import),
                 ]),
         ),
-        const SizedBox(height: Sp.lg),
-        const Divider(height: 1, thickness: 1, color: C.lineSoft),
-        const SizedBox(height: Sp.sm),
+        const SizedBox(height: Sp.xl),
         Row(children: [
-          Btn(tr('Export tasks as .ics', 'Exportar tareas .ics'), icon: Ic.download, ghost: true, dense: true, onTap: _export),
-          const Spacer(),
-          Btn(tr('Done', 'Listo'), dense: true, onTap: () => Navigator.pop(context)),
+          Expanded(child: Btn(tr('Export tasks', 'Exportar tareas'), icon: Ic.download, pill: true, onTap: _export)),
+          const SizedBox(width: Sp.sm + 2),
+          Expanded(child: Btn(tr('Done', 'Listo'), pill: true, primary: true, onTap: () => Navigator.pop(context))),
         ]),
       ]),
     );

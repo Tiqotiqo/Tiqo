@@ -252,7 +252,7 @@ Future<void> _configure(BuildContext context) => showSqDialog(
                 Chip2(l.name, on: lists.contains(l.id), onTap: () => set(() => s.setSetting('mxLists', lists.contains(l.id) ? [for (final x in lists) if (x != l.id) x] : [...lists, l.id]))),
             ]),
             const SizedBox(height: 22),
-            Align(alignment: Alignment.centerRight, child: Btn(tr('Done', 'Listo'), primary: true, onTap: () => Navigator.pop(ctx))),
+            SizedBox(width: double.infinity, child: Btn(tr('Done', 'Listo'), pill: true, primary: true, onTap: () => Navigator.pop(ctx))),
           ]),
         );
       }),

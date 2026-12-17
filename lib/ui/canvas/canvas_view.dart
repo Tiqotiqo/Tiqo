@@ -270,7 +270,7 @@ class _CanvasViewState extends State<CanvasView> {
                       ),
                       itemCount: list.length + (!phone || (cols > 1 && list.length.isOdd) ? 1 : 0),
                       itemBuilder: (_, j) {
-                        final i = phone ? (j == list.length ? 0 : j + 1) : j;
+                        final i = j == list.length ? 0 : j + 1;
                         return i == 0
                             ? NewTile(label: tr('New sketch', 'Nuevo lienzo'), onTap: _new)
                             : _SketchCard(s: list[i - 1], showFolder: _folder == null, onTap: () => setState(() => _id = list[i - 1].id), onMenu: (at) => _menu(list[i - 1], at));

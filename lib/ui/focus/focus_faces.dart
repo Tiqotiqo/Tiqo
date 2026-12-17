@@ -419,7 +419,7 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
               ]),
             ],
             const SizedBox(height: Sp.xl),
-            Align(alignment: Alignment.centerRight, child: Btn(tr('Done', 'Listo'), primary: true, onTap: () => Navigator.pop(ctx))),
+            SizedBox(width: double.infinity, child: Btn(tr('Done', 'Listo'), pill: true, primary: true, onTap: () => Navigator.pop(ctx))),
           ]),
         );
       }),
