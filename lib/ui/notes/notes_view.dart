@@ -30,6 +30,7 @@ import '../../app/native/win_native.dart' show openExternal;
 import '../masonry.dart';
 import '../kit.dart';
 import 'graph_view.dart';
+import 'slash_menu.dart';
 import '../../app/lang.dart';
 
 class NoteNav extends ChangeNotifier {
@@ -1053,6 +1054,13 @@ class _NoteBodyState extends State<_NoteBody> {
   final _focus = FocusNode();
   final _titleFocus = FocusNode();
   String? _linkQuery;
+
+  // Menú «/»: lo escrito tras la barra, dónde está la barra y la fila elegida.
+  String? _slash;
+  int _slashAt = -1;
+  int _slashSel = 0;
+  int _slashDismissed = -1;
+  final _slashPortal = OverlayPortalController();
   String? _titleBefore;
   late String _lastText = _body.text;
 
@@ -1067,6 +1075,86 @@ class _NoteBodyState extends State<_NoteBody> {
     }
     _body.addListener(_onBody);
     NoteNav.instance.insert.addListener(_onInsert);
+    _focus.onKeyEvent = _slashKey;
+    _focus.addListener(() {
+      if (!_focus.hasFocus && _slash != null) _closeSlash();
+    });
+  }
+
+  void _closeSlash() {
+    if (_slashPortal.isShowing) _slashPortal.hide();
+    if (mounted && _slash != null) setState(() => _slash = null);
+  }
+
+  /// Flechas para moverse, Intro o Tab para insertar, Esc para cerrar. Solo mientras el menú está abierto.
+  KeyEventResult _slashKey(FocusNode node, KeyEvent e) {
+    if (_slash == null || (e is! KeyDownEvent && e is! KeyRepeatEvent)) return KeyEventResult.ignored;
+    final items = slashMatches(_slash!);
+    if (items.isEmpty) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowUp) {
+      setState(() => _slashSel = (_slashSel + (k == LogicalKeyboardKey.arrowDown ? 1 : -1)) % items.length);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter || k == LogicalKeyboardKey.tab) {
+      _applySlash(items[_slashSel.clamp(0, items.length - 1)]);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.escape) {
+      _slashDismissed = _slashAt;
+      _closeSlash();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _applySlash(SlashItem it) {
+    final t = _body.text, start = _slashAt, end = _body.selection.baseOffset;
+    if (start < 0 || end < start || end > t.length) return;
+    final before = t.substring(0, start), after = t.substring(end);
+    final lineStart = before.isEmpty || before.endsWith('\n');
+    var pre = '', post = '';
+    if (it.block) {
+      pre = before.isEmpty || before.endsWith('\n\n') ? '' : (before.endsWith('\n') ? '\n' : '\n\n');
+      post = after.isEmpty || after.startsWith('\n') ? '' : '\n';
+    } else if (!it.inline && !lineStart) {
+      pre = '\n';
+    }
+    final snip = slashSnippet(it);
+    final mark = snip.indexOf('‸');
+    final clean = snip.replaceFirst('‸', '');
+    final text = '$before$pre$clean$post$after';
+    final at = start + pre.length + (mark < 0 ? clean.length : mark);
+    _slash = null;
+    if (_slashPortal.isShowing) _slashPortal.hide();
+    _body.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: at));
+    _lastText = text;
+    _save();
+    setState(() {});
+    _focus.requestFocus();
+  }
+
+  Widget _slashOverlay(BuildContext ctx) {
+    final q = _slash;
+    final re = _focus.context?.findAncestorStateOfType<EditableTextState>()?.renderEditable;
+    if (q == null || re == null || !re.attached || !_body.selection.isValid) return const SizedBox.shrink();
+    final items = slashMatches(q);
+    final caret = re.getLocalRectForCaret(TextPosition(offset: _body.selection.baseOffset));
+    final below = re.localToGlobal(caret.bottomLeft), above = re.localToGlobal(caret.topLeft);
+    final screen = MediaQuery.sizeOf(ctx);
+    final bottom = screen.height - MediaQuery.viewInsetsOf(ctx).bottom - 8;
+    final h = SlashPanel.heightFor(items.length, touchUI(ctx));
+    final top = below.dy + 6 + h > bottom ? above.dy - h - 6 : below.dy + 6;
+    return Positioned(
+      left: (below.dx - 10).clamp(8.0, screen.width - SlashPanel.width - 8),
+      top: top.clamp(8.0, screen.height - h - 8),
+      child: SlashPanel(
+        items: items,
+        selected: _slashSel.clamp(0, items.isEmpty ? 0 : items.length - 1),
+        onHover: (i) => setState(() => _slashSel = i),
+        onPick: _applySlash,
+      ),
+    );
   }
 
   void _onInsert() {
@@ -1096,6 +1184,30 @@ class _NoteBodyState extends State<_NoteBody> {
       q = m?.group(1);
     }
     if (q != _linkQuery) setState(() => _linkQuery = q);
+
+    // «/» al empezar una línea o tras un espacio, seguido de letras: abre el menú de bloques.
+    String? sq;
+    var at = -1;
+    if (sel.isValid && sel.isCollapsed && sel.baseOffset <= _body.text.length) {
+      final before = _body.text.substring(0, sel.baseOffset);
+      final ls = before.lastIndexOf('\n') + 1;
+      final m = RegExp(r'(^|\s)/([\p{L}\d]{0,20})$', unicode: true).firstMatch(before.substring(ls));
+      if (m != null) {
+        at = ls + m.start + m.group(1)!.length;
+        sq = m.group(2);
+      }
+    }
+    if (sq != null && (at == _slashDismissed || slashMatches(sq).isEmpty)) sq = null;
+    if (sq == null && at != _slashDismissed) _slashDismissed = -1;
+    if (sq != _slash || at != _slashAt) {
+      setState(() {
+        if (sq != _slash) _slashSel = 0;
+        _slash = sq;
+        _slashAt = at;
+      });
+      if (sq != null && !_slashPortal.isShowing) _slashPortal.show();
+      if (sq == null && _slashPortal.isShowing) _slashPortal.hide();
+    }
   }
 
   @override
@@ -1326,7 +1438,10 @@ class _NoteBodyState extends State<_NoteBody> {
                   },
                 ),
               },
-              child: TextField(
+              child: OverlayPortal(
+                controller: _slashPortal,
+                overlayChildBuilder: _slashOverlay,
+                child: TextField(
                 controller: _body,
                 focusNode: _focus,
                 onChanged: (_) {
@@ -1343,7 +1458,7 @@ class _NoteBodyState extends State<_NoteBody> {
                 cursorHeight: 19,
                 cursorRadius: const Radius.circular(1),
                 decoration: InputDecoration(
-                  hintText: touchUI(context) ? tr('Write here…', 'Escribe aquí…') : tr('Write in Markdown. [[ to link, # to tag…', 'Escribe en Markdown. [[ para enlazar, # para etiquetar…'),
+                  hintText: touchUI(context) ? tr('Write here, or / for blocks…', 'Escribe aquí, o / para bloques…') : tr('Write in Markdown. / for blocks, [[ to link, # to tag…', 'Escribe en Markdown. / para bloques, [[ para enlazar, # para etiquetar…'),
                   hintStyle: const TextStyle(color: C.dim),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
@@ -1351,6 +1466,7 @@ class _NoteBodyState extends State<_NoteBody> {
                   filled: false,
                   contentPadding: EdgeInsets.zero,
                 ),
+              ),
               ),
             ),
           ),
