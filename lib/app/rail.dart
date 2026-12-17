@@ -63,6 +63,23 @@ final _bottom = [
   _RailItem(Dest.stats, Ic.chartColumn, IcF.chartColumn, tr('Stats', 'Estadísticas'), motion: IconMotion.rise),
 ];
 
+Future<void> _railMenu(BuildContext context, Dest d, Offset at) async {
+  final nav = Nav.instance;
+  final r = await menuAt<String>(context, at, [
+    if (nav.split == d) MenuOpt('close', tr('Close the side view', 'Cerrar la vista de al lado'), icon: Ic.x)
+    else if (nav.dest != d) MenuOpt('side', tr('Open on the side', 'Abrir al lado'), icon: Ic.columns3),
+    MenuOpt('tab', tr('Open in a new tab', 'Abrir en otra pestaña'), icon: Ic.tabs),
+  ]);
+  switch (r) {
+    case 'side':
+      nav.openSplit(d);
+    case 'close':
+      nav.closeSplit();
+    case 'tab':
+      nav.newTab(d);
+  }
+}
+
 class Rail extends StatelessWidget {
   const Rail({super.key});
 
@@ -99,6 +116,7 @@ class Rail extends StatelessWidget {
         badgeColor: it.dest == Dest.focus ? C.green : C.amber,
         motion: it.motion,
         onTap: () => it.sel != null ? nav.select(it.sel!) : nav.go(it.dest),
+        onMenu: Nav.noSplit.contains(it.dest) ? null : (at) => _railMenu(context, it.dest, at),
       );
     }
 
@@ -152,8 +170,11 @@ class Rail extends StatelessWidget {
 }
 
 class _RailButton extends StatefulWidget {
-  const _RailButton({required this.icon, this.iconOn, required this.label, required this.on, required this.onTap, this.badge = false, this.badgeColor, this.motion = IconMotion.pop});
+  const _RailButton({required this.icon, this.iconOn, required this.label, required this.on, required this.onTap, this.badge = false, this.badgeColor, this.motion = IconMotion.pop, this.onMenu});
   final IconData icon;
+
+  /// Clic derecho: el menú de la sección (abrirla al lado).
+  final void Function(Offset at)? onMenu;
   final IconData? iconOn;
   final String label;
   final bool on;
@@ -183,6 +204,7 @@ class _RailButtonState extends State<_RailButton> {
         onExit: (_) => setState(() => _hover = false),
         child: GestureDetector(
           onTap: widget.onTap,
+          onSecondaryTapUp: widget.onMenu == null ? null : (d) => widget.onMenu!(d.globalPosition),
           onTapDown: (_) => setState(() => _down = true),
           onTapUp: (_) => setState(() => _down = false),
           onTapCancel: () => setState(() => _down = false),

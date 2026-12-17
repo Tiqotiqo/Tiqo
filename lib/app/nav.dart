@@ -244,6 +244,8 @@ class Nav extends ChangeNotifier {
       'tabs': [for (final t in tabs) {'d': t.dest.name, 's': sj(t.sel)}],
       'sb': sidebar,
       'r': right,
+      if (split != null) 'sp': split!.name,
+      'spr': splitRatio,
     };
   }
 
@@ -273,6 +275,9 @@ class Nav extends ChangeNotifier {
     dest = tabs[tab].dest;
     sel = tabs[tab].sel;
     if (m['sb'] is bool) sidebar = m['sb'] as bool;
+    final sp = Dest.values.where((x) => x.name == m['sp']).firstOrNull;
+    split = sp != null && sp != dest && destOn(sp) && !noSplit.contains(sp) ? sp : null;
+    if (m['spr'] is num) splitRatio = (m['spr'] as num).toDouble().clamp(.25, .75);
     if (m.containsKey('r')) {
       right = m['r'] as String?;
       sidePanel = right != null;
@@ -295,9 +300,49 @@ class Nav extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Vista dividida (escritorio ancho): otra sección a la derecha de la principal. Nunca la misma dos veces.
+  Dest? split;
+
+  /// Qué parte del ancho se lleva la sección principal.
+  double splitRatio = .5;
+
+  /// Las que no tienen sentido al lado de otra.
+  static const noSplit = {Dest.settings, Dest.personalize, Dest.home};
+
+  void openSplit(Dest d) {
+    if (!destOn(d) || noSplit.contains(d)) return;
+    if (d == dest) return;
+    split = d;
+    notifyListeners();
+  }
+
+  void closeSplit() {
+    if (split == null) return;
+    split = null;
+    notifyListeners();
+  }
+
+  /// Cambia de lado las dos secciones.
+  void swapSplit() {
+    final other = split;
+    if (other == null) return;
+    split = noSplit.contains(dest) ? null : dest;
+    _push();
+    dest = other;
+    selected.clear();
+    notifyListeners();
+  }
+
+  void setSplitRatio(double r) {
+    splitRatio = r.clamp(.25, .75);
+    notifyListeners();
+  }
+
   void go(Dest d) {
     if (!destOn(d)) d = Dest.today;
     if (dest == d) return;
+    // Ir a la que ya está a la derecha la trae a la izquierda, y la de la izquierda pasa a la derecha.
+    if (split == d) return swapSplit();
     _push();
     dest = d;
     selected.clear();
