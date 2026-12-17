@@ -1309,7 +1309,9 @@ class _FieldState extends State<Field> {
     return AnimatedContainer(
       duration: Mo.fast,
       decoration: phone
-          ? BoxDecoration(color: _on ? M.card2 : M.card, borderRadius: BorderRadius.circular(w.maxLines == 1 ? 22 : 16))
+          // En reposo card2 y al escribir un punto más claro: las hojas del móvil son M.card, y un campo en M.card
+          // desaparecía dentro de ellas hasta que se tocaba.
+          ? BoxDecoration(color: _on ? Color.alphaBlend(C.hover, M.card2) : M.card2, borderRadius: BorderRadius.circular(w.maxLines == 1 ? 22 : 16))
           : BoxDecoration(
               color: w.dense ? Colors.transparent : C.s4,
               borderRadius: BorderRadius.circular(R.sm),
