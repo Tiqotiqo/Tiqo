@@ -529,10 +529,12 @@ class _MNotesState extends State<_MNotes> {
             Builder(builder: (bc) => MRound(Ic.ellipsis, tip: tr('More', 'Más'), onTap: () async {
                   final box = bc.findRenderObject() as RenderBox;
                   final r = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height + 6)), [
+                    MenuOpt('daily', tr('Today\'s note', 'Nota de hoy'), icon: Ic.sunrise),
                     MenuOpt('graph', tr('See the graph', 'Ver el grafo'), icon: Ic.graph),
                     MenuOpt('import', tr('Import .md', 'Importar .md'), icon: Ic.upload),
                   ]);
                   if (!context.mounted) return;
+                  if (r == 'daily') openDailyNote();
                   if (r == 'graph') nn.setMode('graph');
                   if (r == 'import') importNotesMd(context, folder: nn.folder ?? '');
                 })),
@@ -2082,6 +2084,7 @@ class _VaultPanelState extends State<VaultPanel> {
                     style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2),
                   ),
                 ),
+                IconBtn(Ic.sunrise, tip: tr('Today\'s note', 'Nota de hoy'), onTap: openDailyNote),
                 IconBtn(Ic.graph, tip: tr('Graph', 'Grafo'), onTap: () => nn.setMode('graph')),
                 IconBtn(Ic.panelLeftClose, tip: tr('Hide panel', 'Ocultar panel'), onTap: Nav.instance.toggleSidebar),
               ],
@@ -2651,6 +2654,22 @@ Future<void> publishNoteHtml(BuildContext context, Note n) async {
   } catch (_) {
     if (context.mounted) toast(context, tr('Couldn\'t save', 'No se pudo guardar'));
   }
+}
+
+/// La nota del día: una por día, con la fecha por título (aaaa-mm-dd, como en Obsidian) en la carpeta Diario.
+/// Si ya existe, la abre.
+Note openDailyNote({DateTime? day}) {
+  final v = Vault.instance;
+  final d = day ?? DateTime.now();
+  final title = DateFormat('yyyy-MM-dd').format(d);
+  var n = v.byTitle(title);
+  if (n == null) {
+    final long = DateFormat(Lang.es ? "EEEE, d 'de' MMMM" : 'EEEE, MMMM d', Lang.code).format(d);
+    n = v.newNote(title: title, folder: tr('Daily', 'Diario'), body: '*${long[0].toUpperCase()}${long.substring(1)}*\n\n');
+  }
+  NoteNav.instance.openNote(n.id);
+  Nav.instance.go(Dest.notes);
+  return n;
 }
 
 Future<void> exportNoteMd(BuildContext context, Note n) async {
