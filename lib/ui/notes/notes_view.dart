@@ -2142,37 +2142,53 @@ class _GuidePainter extends CustomPainter {
   final _Guide g;
 
   static const indent = 20.0;
-  static double x(int level) => indent * (level - 1) + 27;
+  // Medido desde el borde de la fila; el relleno de 6 del gris va dentro.
+  static double x(int level) => indent * (level - 1) + 33;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (depth == 0) return;
-    final base = Paint()
-      ..color = const Color(0x24FFFFFF)
-      ..strokeWidth = 1.2
-      ..style = PaintingStyle.stroke;
-    final lit = Paint()
-      ..color = g.accent
-      ..strokeWidth = 1.6
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    final mid = size.height / 2;
+    // Cada píxel se pinta una sola vez: todos los tramos grises van en un mismo trazado y los iluminados en
+    // otro (un trazado no se suma consigo mismo). Antes el tronco, el codo y la línea de color se pintaban
+    // uno encima de otro con transparencia y 1.2 px entre dos píxeles, y se veían dos líneas.
+    double px(double v) => v.roundToDouble() + .5;
+    final base = Path(), lit = Path();
+    final mid = px(size.height / 2);
     for (final l in g.pass) {
-      canvas.drawLine(Offset(x(l), 0), Offset(x(l), size.height), g.lit.contains(l) ? lit : base);
+      (g.lit.contains(l) ? lit : base)
+        ..moveTo(px(x(l)), 0)
+        ..lineTo(px(x(l)), size.height);
     }
-    final lx = x(depth);
+    final lx = px(x(depth));
     const r = 6.0;
-    final endX = indent * depth + 16;
-    if (!g.last) canvas.drawLine(Offset(lx, mid - r), Offset(lx, size.height), g.lit.contains(depth) ? lit : base);
+    final endX = indent * depth + 22;
+    final through = g.lit.contains(depth);
+    (through || g.litElbow ? lit : base)
+      ..moveTo(lx, 0)
+      ..lineTo(lx, mid - r);
+    if (!g.last) {
+      (through ? lit : base)
+        ..moveTo(lx, mid - r)
+        ..lineTo(lx, size.height);
+    }
+    (g.litElbow ? lit : base)
+      ..moveTo(lx, mid - r)
+      ..quadraticBezierTo(lx, mid, lx + r, mid)
+      ..lineTo(endX, mid);
     canvas.drawPath(
-      Path()
-        ..moveTo(lx, 0)
-        ..lineTo(lx, mid - r)
-        ..quadraticBezierTo(lx, mid, lx + r, mid)
-        ..lineTo(endX, mid),
-      g.litElbow ? lit : base,
+      base,
+      Paint()
+        ..color = const Color(0x2EFFFFFF)
+        ..strokeWidth = 1
+        ..style = PaintingStyle.stroke,
     );
-    if (g.lit.contains(depth)) canvas.drawLine(Offset(lx, 0), Offset(lx, size.height), lit);
+    canvas.drawPath(
+      lit,
+      Paint()
+        ..color = g.accent
+        ..strokeWidth = 1
+        ..style = PaintingStyle.stroke,
+    );
     if (g.litElbow) canvas.drawCircle(Offset(endX + 1, mid), 2, Paint()..color = g.accent);
   }
 
@@ -2206,24 +2222,34 @@ class _TreeRow extends StatelessWidget {
   final Color? iconColor;
   final bool? chevron;
 
+  bool get leaf => depth > 0 && chevron == null;
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onDoubleTap: onDouble,
       onSecondaryTapUp: onSecondary == null ? null : (d) => onSecondary!(d.globalPosition),
       onLongPressStart: onSecondary == null ? null : (d) => onSecondary!(d.globalPosition),
-      child: Hover(
+      // Las líneas van fuera del gris: el gris de pasar el ratón y el de la nota abierta empiezan donde empieza
+      // la fila, no tapan el árbol.
+      child: CustomPaint(
+        painter: _GuidePainter(depth, guide),
+        // Una nota dentro de una carpeta: el gris empieza justo donde acaba el codo, y el icono se queda en su
+        // sitio porque ya no hace falta el hueco de la flecha.
+        child: Padding(
+          padding: EdgeInsets.only(left: leaf ? _GuidePainter.indent * depth + 20 : _GuidePainter.indent * depth),
+          child: Hover(
         onTap: onTap,
-        r: 10,
-        padding: const EdgeInsets.fromLTRB(6, 0, 8, 0),
-        builder: (h) => CustomPaint(
-          painter: _GuidePainter(depth, guide),
-          child: SizedBox(
+        on: on,
+        r: R.sm,
+        padding: EdgeInsets.fromLTRB(leaf ? 5 : 6, 0, 8, 0),
+        builder: (h) => SizedBox(
             height: touchUI(context) ? 40 : 34,
             child: Row(
               children: [
-                SizedBox(width: _GuidePainter.indent * depth),
-                if (chevron != null)
+                if (leaf)
+                  const SizedBox.shrink()
+                else if (chevron != null)
                   AnimatedRotation(
                     turns: chevron! ? 0 : -.25,
                     duration: springMs,
@@ -2232,7 +2258,7 @@ class _TreeRow extends StatelessWidget {
                   )
                 else
                   const SizedBox(width: 13),
-                const SizedBox(width: 6),
+                if (!leaf) const SizedBox(width: 6),
                 Icon(icon, size: 16, color: iconColor ?? (on ? C.text2 : C.faint)),
                 const SizedBox(width: 9),
                 Expanded(
@@ -2261,6 +2287,7 @@ class _TreeRow extends StatelessWidget {
                   ),
               ],
             ),
+          ),
           ),
         ),
       ),
