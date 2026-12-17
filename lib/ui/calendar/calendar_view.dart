@@ -1079,7 +1079,7 @@ class _TimeGridState extends State<_TimeGrid> {
                       child: Text('${d.day}',
                           style: TextStyle(
                             fontSize: Fs.md,
-                            fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+                            fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
                             height: 1,
                             color: isToday ? C.text : C.muted,
                             fontFeatures: const [FontFeature.tabularFigures()],
