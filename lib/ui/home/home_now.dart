@@ -589,13 +589,11 @@ class _NowRowState extends State<_NowRow> {
           flex: 3,
           child: Align(
             alignment: Alignment.centerLeft,
-            child: _Strike(
-              on: _pending,
-              child: AnimatedDefaultTextStyle(
-                duration: Mo.base,
-                style: DefaultTextStyle.of(context).style.copyWith(fontSize: Fs.md, fontWeight: FontWeight.w600, color: _pending ? C.faint : C.text2),
-                child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
+            child: AnimatedDefaultTextStyle(
+              duration: Mo.base,
+              style: DefaultTextStyle.of(context).style.copyWith(fontSize: Fs.md, fontWeight: FontWeight.w600, color: _pending ? C.faint : C.text2),
+              // El mismo tachado que en cualquier lista de tareas.
+              child: StrikeText(t.title, struck: _pending, maxLines: 1, color: C.faint),
             ),
           ),
         ),
@@ -604,39 +602,6 @@ class _NowRowState extends State<_NowRow> {
       ]),
     );
   }
-}
-
-/// Una raya que cruza el texto de izquierda a derecha al marcarlo, en vez de un tachado que aparece de golpe.
-class _Strike extends StatelessWidget {
-  const _Strike({required this.on, required this.child});
-  final bool on;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: on ? 1 : 0),
-        duration: AppState.instance.reduceMotion ? Duration.zero : const Duration(milliseconds: 280),
-        curve: Mo.enter,
-        builder: (_, v, child) => CustomPaint(foregroundPainter: v == 0 ? null : _StrikePainter(v), child: child),
-        child: child,
-      );
-}
-
-class _StrikePainter extends CustomPainter {
-  _StrikePainter(this.v);
-  final double v;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final y = size.height / 2 + 1;
-    canvas.drawLine(Offset(0, y), Offset(size.width * v, y), Paint()
-      ..color = C.muted
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round);
-  }
-
-  @override
-  bool shouldRepaint(_StrikePainter o) => o.v != v;
 }
 
 /// Lo que dice una tarea sin abrirla, siempre en el mismo orden: lista, subtareas o checklist, notas, si se

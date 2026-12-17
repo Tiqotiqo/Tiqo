@@ -21,6 +21,7 @@ import '../tasks/task_tile.dart';
 import '../../app/icons.dart';
 import 'calendars_dialog.dart';
 import '../../app/lang.dart';
+import '../motion/motion.dart' show StrikeText;
 
 enum CalMode { month, week, threeDays, day, agenda, year }
 
@@ -817,19 +818,7 @@ class _Pill extends StatelessWidget {
           Container(width: 6, height: 6, decoration: BoxDecoration(color: done ? C.ghost : color, shape: BoxShape.circle)),
           const SizedBox(width: 5),
           Expanded(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: Fs.xxs,
-                fontWeight: FontWeight.w500,
-                height: 1.1,
-                color: done ? C.faint : C.text2,
-                decoration: done ? TextDecoration.lineThrough : null,
-                decorationColor: C.faint,
-              ),
-            ),
+            child: DefaultTextStyle.merge(style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, height: 1.1, color: done ? C.faint : C.text2), child: StrikeText(text, struck: done, maxLines: 1, color: C.faint)),
           ),
         ]),
       );
@@ -1289,7 +1278,7 @@ class _BlockState extends State<_Block> {
       child: LayoutBuilder(
         builder: (_, c) => Text.rich(
           TextSpan(children: [
-            TextSpan(text: t.title, style: TextStyle(fontWeight: FontWeight.w600, color: t.isOpen ? tq.text : tq.muted, decoration: t.isOpen ? null : TextDecoration.lineThrough)),
+            TextSpan(text: t.title, style: TextStyle(fontWeight: FontWeight.w600, color: t.isOpen ? tq.text : tq.muted, decoration: t.isOpen ? null : TextDecoration.lineThrough, decorationColor: C.faint)),
             TextSpan(text: '  ${fmtTime(t.due!)}', style: TextStyle(color: tq.muted, fontWeight: FontWeight.w500)),
           ]),
           maxLines: max(1, (c.maxHeight / 14).floor()),

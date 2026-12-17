@@ -17,6 +17,7 @@ import 'task_tile.dart';
 import '../../app/icons.dart';
 import '../../mobile/m_kit.dart';
 import '../../app/lang.dart';
+import '../motion/motion.dart' show StrikeText;
 
 void openTask(BuildContext context, Task t) {
   final nav = Nav.instance;
@@ -494,17 +495,7 @@ class _TaskDetailState extends State<TaskDetail> {
                           Icon(s.tasks[d]!.isOpen ? Ic.lock : Ic.lockOpen, size: 15, color: C.faint),
                           const SizedBox(width: Sp.sm + 2),
                           Expanded(
-                            child: Text(
-                              s.tasks[d]!.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: Fs.md,
-                                color: s.tasks[d]!.isOpen ? C.text2 : C.faint,
-                                decoration: s.tasks[d]!.isOpen ? null : TextDecoration.lineThrough,
-                                decorationColor: C.faint,
-                              ),
-                            ),
+                            child: DefaultTextStyle.merge(style: TextStyle(fontSize: Fs.md, color: s.tasks[d]!.isOpen ? C.text2 : C.faint), child: StrikeText(s.tasks[d]!.title, struck: !(s.tasks[d]!.isOpen), maxLines: 1, color: C.faint)),
                           ),
                           IconBtn(Ic.mClose, size: 28, iconSize: 14, tip: tr('Remove', 'Quitar'), onTap: () => s.update(task, (t) => t.dependsOn = [...t.dependsOn]..remove(d))),
                         ],
@@ -636,7 +627,7 @@ class _CheckRowState extends State<_CheckRow> {
           child: TextField(
             controller: _c,
             focusNode: _focus,
-            style: TextStyle(color: widget.item.done ? tq.muted : tq.text, decoration: widget.item.done ? TextDecoration.lineThrough : null),
+            style: TextStyle(color: widget.item.done ? tq.muted : tq.text, decoration: widget.item.done ? TextDecoration.lineThrough : null, decorationColor: C.faint),
             decoration: InputDecoration(filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: touch ? 0 : 8, vertical: 10)),
             onChanged: (v) => saveSoon('t:${widget.task.id}:c${widget.item.id}', () => _edit((c) => c.title = v)),
           ),

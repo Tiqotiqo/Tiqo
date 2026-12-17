@@ -17,6 +17,7 @@ import '../lists/list_dialogs.dart';
 import 'quick_add.dart';
 import 'task_detail.dart';
 import '../../app/lang.dart';
+import '../motion/motion.dart' show StrikeText;
 
 const bText = C.text;
 const bMuted = C.muted;
@@ -793,17 +794,7 @@ class _BoardCardState extends State<BoardCard> {
                 ),
               ),
               Expanded(
-                child: Text(t.title,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: t.isDone ? bMuted : bText,
-                      decoration: t.isDone ? TextDecoration.lineThrough : null,
-                      decorationColor: bFaint,
-                      fontSize: Fs.sm + .5,
-                      fontWeight: FontWeight.w500,
-                      height: 1.4,
-                    )),
+                child: DefaultTextStyle.merge(style: TextStyle(color: t.isDone ? bMuted : bText, fontSize: Fs.sm + .5, fontWeight: FontWeight.w500, height: 1.4), child: StrikeText(t.title, struck: t.isDone, maxLines: 3, color: bFaint)),
               ),
             ]),
             if (total > 0) ...[

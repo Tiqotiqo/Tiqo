@@ -14,6 +14,7 @@ import '../common.dart';
 import '../kit.dart';
 import '../tasks/task_detail.dart';
 import '../../app/lang.dart';
+import '../motion/motion.dart' show StrikeText;
 
 class TimelineView extends StatefulWidget {
   const TimelineView({super.key, required this.tasks, this.sections = const [], this.listId});
@@ -707,10 +708,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
             Expanded(
               child: Row(children: [
                 Flexible(
-                  child: Text(t.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: Fs.sm, color: t.isDone ? C.faint : C.text2, decoration: t.isDone ? TextDecoration.lineThrough : null, decorationColor: C.faint)),
+                  child: DefaultTextStyle.merge(style: TextStyle(fontSize: Fs.sm, color: t.isDone ? C.faint : C.text2), child: StrikeText(t.title, struck: t.isDone, maxLines: 1, color: C.faint)),
                 ),
                 if (bad.contains(t.id)) ...[
                   const SizedBox(width: 6),
