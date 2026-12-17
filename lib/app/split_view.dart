@@ -1,5 +1,3 @@
-// Vista dividida: la sección principal a la izquierda y otra a la derecha, dentro de la misma tarjeta.
-// En medio, una línea que se arrastra para repartir el ancho; al pasar por encima enseña cambiar de lado y cerrar.
 import 'package:flutter/material.dart';
 
 import '../ui/kit.dart';
@@ -14,10 +12,8 @@ class SplitView extends StatelessWidget {
   final Widget side;
   final Dest sideDest;
 
-  /// Ancho mínimo de cada lado: menos no deja trabajar en ninguna sección.
   static const minPane = 380.0;
 
-  /// Por debajo de este ancho de contenido no se divide: se ve solo la principal.
   static const minWidth = minPane * 2 + _Divider.width;
 
   @override
@@ -72,7 +68,6 @@ class _DividerState extends State<_Divider> {
       child: SizedBox(
         width: _Divider.width,
         child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-          // La línea y su asa: arrastrar reparte el ancho, doble clic lo deja a medias.
           Positioned.fill(
             child: MouseRegion(
               cursor: SystemMouseCursors.resizeColumn,
@@ -92,7 +87,6 @@ class _DividerState extends State<_Divider> {
               ),
             ),
           ),
-          // Cambiar de lado y cerrar, en una pastilla que aparece sobre la línea.
           IgnorePointer(
             ignoring: !lit,
             child: AnimatedOpacity(
@@ -118,7 +112,6 @@ class _DividerState extends State<_Divider> {
   }
 }
 
-/// Elegir qué sección abrir al lado de la actual.
 Future<void> pickSplit(BuildContext context, {Offset? at}) async {
   final nav = Nav.instance;
   final box = context.findRenderObject() as RenderBox?;
@@ -136,5 +129,4 @@ Future<void> pickSplit(BuildContext context, {Offset? at}) async {
   nav.openSplit(r);
 }
 
-/// Atajo y paleta: si hay vista dividida, la cierra; si no, pregunta cuál abrir.
 void toggleSplit(BuildContext context) => Nav.instance.split != null ? Nav.instance.closeSplit() : pickSplit(context);

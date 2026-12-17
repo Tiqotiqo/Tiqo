@@ -37,7 +37,6 @@ List<({String title, DateTime date, Color color, bool exam})> _comingDates(AppSt
   return out;
 }
 
-/// Completa una tarea de Inicio igual que en las listas: tras la animación, con ánimo de Tiqo y deshacer.
 void _completeFromHome(BuildContext context, Task task) {
   final s = AppState.instance;
   s.complete(task);
@@ -82,8 +81,6 @@ class _HomeNow extends StatelessWidget {
 
     return LayoutBuilder(builder: (context, c) {
       final wide = c.maxWidth > 760;
-      // El mismo margen que Hoy y las listas (30) en cuanto hay sitio; antes, con los dos paneles abiertos,
-      // Inicio se quedaba en 16 y su texto no caía en la misma vertical que el resto de pantallas.
       final side = c.maxWidth > 1000 ? 40.0 : (c.maxWidth > 560 ? Sp.x2 - 2 : Sp.lg);
       return SingleChildScrollView(
         controller: scroll,
@@ -366,7 +363,6 @@ class _Next extends StatefulWidget {
 }
 
 class _NextState extends State<_Next> {
-  /// La tarea principal que se acaba de marcar: se tacha y se apaga antes de irse.
   String? _doneId;
 
   void _done(Task t) {
@@ -424,13 +420,11 @@ class _NextState extends State<_Next> {
         curve: Mo.move,
         alignment: Alignment.topCenter,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // Al marcar la principal, la siguiente sube a su sitio: la vieja se va hacia arriba y la nueva entra desde abajo.
         AnimatedSwitcher(
           duration: Mo.panel,
           switchInCurve: Mo.enter,
           switchOutCurve: Mo.exit,
           layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, if (cur != null) cur]),
-          // Una detrás de otra, sin que se monten: la vieja se apaga en la primera mitad y la nueva entra en la segunda.
           transitionBuilder: (child, a) {
             final incoming = child.key == ValueKey(t.id);
             final fade = CurvedAnimation(parent: a, curve: incoming ? const Interval(.45, 1) : const Interval(.5, 1));
@@ -507,13 +501,10 @@ class _NowRow extends StatefulWidget {
 class _NowRowState extends State<_NowRow> {
   bool _hc = false;
 
-  /// Marcada: el círculo se llena con un pequeño rebote y el título se tacha.
   bool _pending = false;
 
-  /// Saliendo: la fila se apaga, se desliza un poco y se cierra; las de abajo suben.
   bool _leaving = false;
 
-  // Los mismos tiempos que una tarea en cualquier lista (task_tile.dart).
   void _check() {
     if (_pending) return;
     haptic(true);
@@ -594,7 +585,6 @@ class _NowRowState extends State<_NowRow> {
             child: AnimatedDefaultTextStyle(
               duration: Mo.base,
               style: DefaultTextStyle.of(context).style.copyWith(fontSize: Fs.md, fontWeight: FontWeight.w600, color: _pending ? C.faint : C.text2),
-              // El mismo tachado que en cualquier lista de tareas.
               child: StrikeText(t.title, struck: _pending, maxLines: 1, color: C.faint),
             ),
           ),

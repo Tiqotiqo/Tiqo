@@ -456,9 +456,7 @@ class _ShellState extends State<Shell> {
               ),
             ),
           );
-          // Vista dividida: solo en escritorio y si caben las dos con holgura; si no, se ve solo la principal.
           final splitD = nav.split;
-          // Con la llave global, abrir o cerrar la vista dividida no reinicia la sección principal.
           final main = KeyedSubtree(key: _mainKey, child: content);
           Widget body = main;
           if (wide && splitD != null && splitD != nav.dest && destOn(splitD)) {

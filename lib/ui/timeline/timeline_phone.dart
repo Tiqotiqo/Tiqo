@@ -591,7 +591,6 @@ class _Head extends CustomPainter {
 
   @override
   void paint(Canvas c, Size size) {
-    // Pintado a mano: hay que darle la letra de la app, o sale con la del sistema.
     final month = TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text2, fontFamily: appFont);
     final dayN = TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted, fontFamily: appFont, fontFeatures: const [FontFeature.tabularFigures()]);
     final dayL = TextStyle(fontSize: Fs.micro, color: C.dim, fontFamily: appFont);

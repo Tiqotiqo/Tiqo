@@ -1191,7 +1191,6 @@ class _HeadPainter extends CustomPainter {
         text: TextSpan(text: label, style: TextStyle(fontFamily: appFont, color: C.text2, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
         textDirection: TextDirection.ltr,
       )..layout();
-      // El rótulo se queda dentro de lo visible: el mes que asoma por la derecha no sale cortado.
       final x = math.min(math.min(math.max(a, off) + 8, b - tp.width - 8), off + size.width - tp.width - 8);
       if (x < a) continue;
       tp.paint(canvas, Offset(x, 8));

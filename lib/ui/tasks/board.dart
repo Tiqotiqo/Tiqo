@@ -289,7 +289,6 @@ class Board extends StatelessWidget {
             ),
           ),
         ),
-      // Como Próximos: la columna que no cabe se apaga hacia el borde en vez de cortarse en seco.
       Expanded(
         child: EdgeFade(
           horizontal: true,

@@ -594,8 +594,6 @@ class _StrikePainter extends CustomPainter {
     final total = lines.fold<double>(0, (a, l) => a + l.width);
     if (total <= 0) return;
     var left = total * t;
-    // Punta recta y medio píxel hacia dentro: la raya empieza y acaba justo con la tinta de la primera y la
-    // última letra (con punta redonda sobresalía por los dos lados).
     final p = Paint()
       ..color = color
       ..strokeWidth = thickness

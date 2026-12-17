@@ -733,11 +733,8 @@ String visibleReply(String text) {
   return t.trim();
 }
 
-/// El aviso de que falta la clave, en los dos idiomas (antes solo se reconocía en castellano y en inglés se
-/// trataba como una respuesta normal).
 bool isNoKeyNotice(String t) => t.startsWith('Añade tu clave') || (t.startsWith('Add your ') && t.contains(' key in the setup'));
 
-/// Avisos de la propia app en el chat (sin clave, errores de conexión o del proveedor), en los dos idiomas.
 bool isAiNotice(String t) =>
     isNoKeyNotice(t) ||
     const ['Error', 'Respuesta rara', 'ChatGPT error', 'Provider error', 'Connection error', 'Unexpected response'].any(t.startsWith);

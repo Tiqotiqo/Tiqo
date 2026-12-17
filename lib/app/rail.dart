@@ -173,7 +173,6 @@ class _RailButton extends StatefulWidget {
   const _RailButton({required this.icon, this.iconOn, required this.label, required this.on, required this.onTap, this.badge = false, this.badgeColor, this.motion = IconMotion.pop, this.onMenu});
   final IconData icon;
 
-  /// Clic derecho: el menú de la sección (abrirla al lado).
   final void Function(Offset at)? onMenu;
   final IconData? iconOn;
   final String label;
