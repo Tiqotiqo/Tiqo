@@ -31,6 +31,8 @@ import '../masonry.dart';
 import '../kit.dart';
 import 'graph_view.dart';
 import 'slash_menu.dart';
+import '../../logic/note_html.dart';
+import '../icon_catalog.dart' show solarAll;
 import '../../app/lang.dart';
 
 class NoteNav extends ChangeNotifier {
@@ -957,7 +959,7 @@ class _TopBar extends StatelessWidget {
                 builder: (bc) => IconBtn(IcF.bell,
                     tip: tr('Reminder: ${DateFormat(Lang.es ? "EEE d MMM, HH:mm" : "EEE, MMM d, HH:mm", Lang.code).format(note!.remindAt!)}', 'Aviso: ${DateFormat(Lang.es ? "EEE d MMM, HH:mm" : "EEE, MMM d, HH:mm", Lang.code).format(note!.remindAt!)}'), color: C.amber, onTap: () => _noteReminder(bc, note!)),
               ),
-            Builder(builder: (bc) => IconBtn(Ic.ellipsis, tip: tr('Pin, reminder, task, cover, export…', 'Fijar, aviso, tarea, portada, exportar…'), onTap: () => _more(bc, note!))),
+            Builder(builder: (bc) => IconBtn(Ic.ellipsis, tip: tr('Pin, reminder, task, cover, export, publish…', 'Fijar, aviso, tarea, portada, exportar, publicar…'), onTap: () => _more(bc, note!))),
           ],
           IconBtn(
             Ic.plus,
@@ -981,6 +983,7 @@ class _TopBar extends StatelessWidget {
       MenuOpt('cover', tr('Cover', 'Portada'), icon: Ic.imagePlus),
       MenuOpt('share', tr('Share', 'Compartir'), icon: Ic.upload),
       MenuOpt('export', tr('Export .md', 'Exportar .md'), icon: Ic.download),
+      MenuOpt('html', tr('Publish as HTML…', 'Publicar como HTML…'), icon: Ic.globe),
       MenuOpt('delete', tr('Delete note', 'Borrar nota'), icon: Ic.trash2, danger: true, divider: true),
     ]);
     if (r == null || !context.mounted) return;
@@ -999,6 +1002,8 @@ class _TopBar extends StatelessWidget {
         await pickCover(context, n);
       case 'export':
         await exportNoteMd(context, n);
+      case 'html':
+        await publishNoteHtml(context, n);
       case 'delete':
         deleteNoteUndo(context, n);
     }
@@ -2615,6 +2620,36 @@ Future<void> shareNote(BuildContext context, Note n) async {
   } catch (_) {
     await Clipboard.setData(ClipboardData(text: text));
     if (context.mounted) toast(context, tr('Copied to clipboard', 'Copiada al portapapeles'));
+  }
+}
+
+/// Publicar: copiar el HTML del cuerpo (para pegarlo en el editor de un blog) o guardar una página .html entera.
+Future<void> publishNoteHtml(BuildContext context, Note n) async {
+  flushSaves('n:${n.id}');
+  final box = context.findRenderObject() as RenderBox?;
+  final at = box == null ? (TapOrigin.last ?? Offset.zero) : box.localToGlobal(Offset(0, box.size.height + 4));
+  final r = await menuAt<String>(context, at, [
+    MenuOpt('copy', tr('Copy HTML', 'Copiar HTML'), icon: Ic.copy),
+    MenuOpt('save', tr('Save .html page', 'Guardar página .html'), icon: Ic.download),
+  ], title: tr('Publish as HTML', 'Publicar como HTML'), sub: tr('Clean HTML to paste into your blog or website', 'HTML limpio para pegar en tu blog o web'));
+  if (r == null || !context.mounted) return;
+  final md = portableMd(n);
+  bool isIcon(String name) => solarAll.containsKey(name);
+  if (r == 'copy') {
+    // Sin el título: el editor del blog ya tiene su propio campo para él.
+    final head = '# ${n.title.trim()}';
+    final body = n.title.trim().isNotEmpty && md.startsWith(head) ? md.substring(head.length).trimLeft() : md;
+    await Clipboard.setData(ClipboardData(text: noteBodyHtml(body, isIcon: isIcon)));
+    if (context.mounted) toast(context, tr('HTML copied', 'HTML copiado'));
+    return;
+  }
+  final page = noteHtmlPage(n.title, md, lang: Lang.code, isIcon: isIcon);
+  final name = _fileName(n).replaceFirst(RegExp(r'\.md$'), '.html');
+  try {
+    final path = await FilePicker.platform.saveFile(fileName: name, bytes: utf8.encode(page));
+    if (path != null && context.mounted) toast(context, tr('Page saved', 'Página guardada'));
+  } catch (_) {
+    if (context.mounted) toast(context, tr('Couldn\'t save', 'No se pudo guardar'));
   }
 }
 
