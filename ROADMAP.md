@@ -63,7 +63,7 @@ For the classes you can't attend, and for reviewing the ones you did.
 - [ ] Link lectures to their subject, topics and exams
 
 ### 5. Split view
-- [ ] Two sections side by side, any combination: vault and canvas, lecture and notes, PDF and board
+- [x] Two sections side by side, any combination: vault and canvas, lecture and notes, PDF and board
 - [ ] Swap sides, resize and keep your favorite layouts
 
 ### 6. More for students

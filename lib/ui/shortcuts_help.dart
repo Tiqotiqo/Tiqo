@@ -34,6 +34,7 @@ final shortcutGroups = <(String, List<(String, String)>)>[
     ('Alt ←', tr('Back', 'Atrás')),
     ('Alt →', tr('Forward', 'Adelante')),
     ('Ctrl \\', tr('Side panel', 'Panel lateral')),
+    (tr('Ctrl Shift \\', 'Ctrl Mayús \\'), tr('Split view', 'Vista dividida')),
     ('Ctrl .', tr('Right panel', 'Panel derecho')),
     ('Ctrl J', tr('Tiqo (AI)', 'Tiqo (IA)')),
     ('Ctrl +', tr('Bigger text', 'Texto más grande')),

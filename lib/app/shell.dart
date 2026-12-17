@@ -61,6 +61,7 @@ import '../mobile/m_upcoming.dart';
 import '../mobile/m_quick.dart';
 import 'lang.dart';
 import '../ui/library/library_view.dart';
+import 'split_view.dart';
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -76,6 +77,7 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
+  final _mainKey = GlobalKey(debugLabel: 'main');
   Dest _lastDest = Nav.instance.dest;
   bool _sideways = true;
   bool _forward = true;
@@ -213,6 +215,10 @@ class _ShellState extends State<Shell> {
     }
     if (alt && k == LogicalKeyboardKey.arrowRight && !_editing) {
       if (nav.canForward) nav.forward();
+      return KeyEventResult.handled;
+    }
+    if (ctrl && shift && k == LogicalKeyboardKey.backslash) {
+      if (nav.wide) toggleSplit(context);
       return KeyEventResult.handled;
     }
     if (ctrl && k == LogicalKeyboardKey.backslash) {
@@ -450,6 +456,16 @@ class _ShellState extends State<Shell> {
               ),
             ),
           );
+          // Vista dividida: solo en escritorio y si caben las dos con holgura; si no, se ve solo la principal.
+          final splitD = nav.split;
+          // Con la llave global, abrir o cerrar la vista dividida no reinicia la sección principal.
+          final main = KeyedSubtree(key: _mainKey, child: content);
+          Widget body = main;
+          if (wide && splitD != null && splitD != nav.dest && destOn(splitD)) {
+            body = LayoutBuilder(builder: (context, cc) => cc.maxWidth < SplitView.minWidth
+                ? main
+                : SplitView(main: main, sideDest: splitD, side: _page(splitD, null)));
+          }
           if (wide &&
               context.select<AppState, dynamic>((s) => s.setting('layout', 'studio')) ==
                   'studio') {
@@ -528,9 +544,9 @@ class _ShellState extends State<Shell> {
                                                 right: BorderSide(color: panelOn ? C.line : Colors.transparent),
                                               ),
                                             ),
-                                            child: cardFill(wp, Material(type: MaterialType.transparency, child: content)),
+                                            child: cardFill(wp, Material(type: MaterialType.transparency, child: body)),
                                           )
-                                        : cardFill(wp, Material(type: MaterialType.transparency, child: content)),
+                                        : cardFill(wp, Material(type: MaterialType.transparency, child: body)),
                                   ),
                                 ),
                               ),
@@ -654,7 +670,7 @@ class _ShellState extends State<Shell> {
                                     ),
                                   ),
                                 ),
-                                Expanded(child: Paper(child: content)),
+                                Expanded(child: Paper(child: body)),
                                 AnimatedContainer(
                                   duration: springMs,
                                   curve: spring,
@@ -707,7 +723,7 @@ class _ShellState extends State<Shell> {
                                     ),
                                   ),
                                 ),
-                                Expanded(child: Paper(child: content)),
+                                Expanded(child: Paper(child: body)),
                                 AnimatedContainer(
                                   duration: springMs,
                                   curve: spring,
