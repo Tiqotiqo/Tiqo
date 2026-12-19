@@ -114,7 +114,7 @@ class HomeWidgets {
       }
       final midnight = DateTime(now.year, now.month, now.day + 1, 0, 1);
       for (final e in _kinds.values) {
-        await HomeWidget.scheduleWidgetUpdates([midnight, midnight.add(const Duration(days: 1))], androidName: e.$1);
+        await HomeWidget.scheduleWidgetUpdates([midnight, DateTime(now.year, now.month, now.day + 2, 0, 1)], androidName: e.$1);
       }
     } catch (e, st) {
       debugPrint('HomeWidgets: $e $st');

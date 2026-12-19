@@ -785,12 +785,19 @@ const _readTools = {
 String humanAction(String out) {
   var t = out.replaceAll(RegExp(r'\[[0-9a-f]{6,}\] '), '');
   t = t.replaceAllMapped(RegExp(r'fecha (\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?'), (m) {
-    final d = DateTime.tryParse(m[1]!);
+    final d = DateTime.tryParse(m[2] == null ? m[1]! : '${m[1]}T${m[2]}');
     if (d == null) return m[0]!;
     final day = DateFormat(d.year == DateTime.now().year ? 'EEE d MMM' : 'EEE d MMM y', Lang.code).format(d);
-    return m[2] == null ? day : '$day, ${m[2]}';
+    return m[2] == null ? day : '$day, ${DateFormat(AppState.instance.use24h ? 'HH:mm' : 'h:mm a', Lang.code).format(d)}';
   });
-  return t.replaceAll('prioridad high', 'prioridad alta').replaceAll('prioridad medium', 'prioridad media').replaceAll('prioridad low', 'prioridad baja');
+  if (Lang.es) return t.replaceAll('prioridad high', 'prioridad alta').replaceAll('prioridad medium', 'prioridad media').replaceAll('prioridad low', 'prioridad baja');
+  const verbs = {'Creada: ': 'Created: ', 'Hecha: ': 'Done: ', 'Hecho: ': 'Done: ', 'Cambiada: ': 'Changed: ', 'Comentado: ': 'Commented: '};
+  for (final v in verbs.entries) {
+    if (t.startsWith(v.key)) t = t.replaceFirst(v.key, v.value);
+  }
+  return t
+      .replaceAllMapped(RegExp(r' · prioridad (high|medium|low)'), (m) => ' · ${m[1]} priority')
+      .replaceAll(' · lista ', ' · list ');
 }
 
 const maxAgentRounds = 6;

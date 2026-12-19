@@ -634,7 +634,7 @@ class _Agenda extends StatelessWidget {
 
   final DateTime? now;
 
-  static const _timeW = 46.0;
+  static double get _timeW => AppState.instance.use24h ? 46 : (Lang.es ? 80 : 68);
   static const _railW = 26.0;
 
   /// Altura, desde arriba de la fila, de la primera línea del título de la tarjeta.

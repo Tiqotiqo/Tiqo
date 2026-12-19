@@ -20,6 +20,7 @@ import '../../app/icons.dart';
 import '../../app/nav.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
+import '../../data/models.dart' show addDays;
 import '../../data/vault.dart';
 import '../../logic/nlp.dart' show parseQuick;
 import '../common.dart';
@@ -30,6 +31,7 @@ import '../../app/native/win_native.dart' show openExternal;
 import '../masonry.dart';
 import '../kit.dart';
 import 'graph_view.dart';
+import 'caret_taps.dart';
 import 'slash_menu.dart';
 import '../library/library_view.dart' show bookLine, editBook;
 import '../library/book_blocks.dart' show shelfBooks;
@@ -488,7 +490,7 @@ class _MNotesState extends State<_MNotes> {
     String bucket(DateTime d) {
       final day = DateTime(d.year, d.month, d.day);
       if (day == today) return tr('Today', 'Hoy');
-      if (day == today.subtract(const Duration(days: 1))) return tr('Yesterday', 'Ayer');
+      if (day == addDays(today, -1)) return tr('Yesterday', 'Ayer');
       if (today.difference(day).inDays < 7) return tr('This week', 'Esta semana');
       if (d.year == now.year && d.month == now.month) return tr('This month', 'Este mes');
       return d.year == now.year ? toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(d)) : '${d.year}';
@@ -506,6 +508,11 @@ class _MNotesState extends State<_MNotes> {
       nn.fresh = id;
       if (nn.mode == 'read') nn.mode = 'edit';
       nn.openNote(id);
+    }
+
+    Future<void> addFolder(String parent) async {
+      final path = await newNoteFolder(context, parent);
+      if (path != null) nn.filter(folder: path);
     }
 
     return ColoredBox(
@@ -533,11 +540,13 @@ class _MNotesState extends State<_MNotes> {
                   final box = bc.findRenderObject() as RenderBox;
                   final r = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height + 6)), [
                     MenuOpt('daily', tr('Today\'s note', 'Nota de hoy'), icon: Ic.sunrise),
+                    MenuOpt('folder', tr('New folder', 'Nueva carpeta'), icon: Ic.folder),
                     MenuOpt('graph', tr('See the graph', 'Ver el grafo'), icon: Ic.graph),
                     MenuOpt('import', tr('Import .md', 'Importar .md'), icon: Ic.upload),
                   ]);
                   if (!context.mounted) return;
                   if (r == 'daily') openDailyNote();
+                  if (r == 'folder') addFolder(nn.folder ?? '');
                   if (r == 'graph') nn.setMode('graph');
                   if (r == 'import') importNotesMd(context, folder: nn.folder ?? '');
                 })),
@@ -559,7 +568,10 @@ class _MNotesState extends State<_MNotes> {
               height: 36,
               child: ListView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, children: [
                 _FolderChip(label: tr('All', 'Todas'), on: nn.folder == null && nn.tag == null, onTap: () => nn.filter()),
-                for (final f in folders) _FolderChip(label: f, icon: Ic.folder, on: nn.folder == f, onTap: () => nn.filter(folder: nn.folder == f ? null : f)),
+                for (final f in folders) _FolderChip(label: f, icon: Ic.folder, on: nn.folder == f, onTap: () => nn.filter(folder: nn.folder == f ? null : f), onLongPress: (at) => noteFolderMenu(context, f, at, onNote: () {
+                        nn.filter(folder: f);
+                        create();
+                      }, onFolder: () => addFolder(f))),
               ]),
             ),
           ],
@@ -591,17 +603,24 @@ class _MNotesState extends State<_MNotes> {
 }
 
 class _FolderChip extends StatelessWidget {
-  const _FolderChip({required this.label, required this.on, required this.onTap, this.icon});
+  const _FolderChip({required this.label, required this.on, required this.onTap, this.icon, this.onLongPress});
   final String label;
   final bool on;
   final IconData? icon;
   final VoidCallback onTap;
+  final void Function(Offset at)? onLongPress;
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(right: 6),
         child: MPress(
           onTap: onTap,
+          onLongPress: onLongPress == null
+              ? null
+              : () {
+                  final box = context.findRenderObject() as RenderBox;
+                  onLongPress!(box.localToGlobal(Offset(0, box.size.height + 6)));
+                },
           haptic: true,
           radius: 18,
           scale: .95,
@@ -641,7 +660,7 @@ class _MNoteRow extends StatelessWidget {
     final now = DateTime.now();
     final u = note.updated;
     final sameDay = u.year == now.year && u.month == now.month && u.day == now.day;
-    final when = sameDay ? DateFormat('HH:mm').format(u) : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(u);
+    final when = sameDay ? fmtTime(u) : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(u);
     final snip = _snippet(note);
     final meta = [if (note.folder.isNotEmpty && NoteNav.instance.folder == null) note.folder, snip.isEmpty ? tr('Empty', 'Vacía') : snip].join(' · ');
     return GestureDetector(
@@ -962,7 +981,7 @@ class _TopBar extends StatelessWidget {
             if (note!.remindAt != null)
               Builder(
                 builder: (bc) => IconBtn(IcF.bell,
-                    tip: tr('Reminder: ${DateFormat(Lang.es ? "EEE d MMM, HH:mm" : "EEE, MMM d, HH:mm", Lang.code).format(note!.remindAt!)}', 'Aviso: ${DateFormat(Lang.es ? "EEE d MMM, HH:mm" : "EEE, MMM d, HH:mm", Lang.code).format(note!.remindAt!)}'), color: C.amber, onTap: () => _noteReminder(bc, note!)),
+                    tip: tr('Reminder: ${DateFormat(Lang.es ? "EEE d MMM, $hourFmt" : "EEE, MMM d, $hourFmt", Lang.code).format(note!.remindAt!)}', 'Aviso: ${DateFormat(Lang.es ? "EEE d MMM, $hourFmt" : "EEE, MMM d, $hourFmt", Lang.code).format(note!.remindAt!)}'), color: C.amber, onTap: () => _noteReminder(bc, note!)),
               ),
             Builder(builder: (bc) => IconBtn(Ic.ellipsis, tip: tr('Pin, reminder, task, cover, export, publish…', 'Fijar, aviso, tarea, portada, exportar, publicar…'), onTap: () => _more(bc, note!))),
           ],
@@ -1047,7 +1066,7 @@ Future<void> _noteReminder(BuildContext context, Note n) async {
       return;
   }
   Vault.instance.setNoteReminder(n, at);
-  if (context.mounted) toast(context, tr('I\'ll remind you ${DateFormat("EEEE d 'at' HH:mm", 'en').format(at!)}', 'Te aviso ${DateFormat(Lang.es ? "EEEE d 'a las' HH:mm" : "EEEE d 'at' HH:mm", Lang.code).format(at)}'));
+  if (context.mounted) toast(context, tr('I\'ll remind you ${DateFormat("EEEE d 'at' $hourFmt", 'en').format(at!)}', 'Te aviso ${DateFormat(Lang.es ? "EEEE d 'a las' $hourFmt" : "EEEE d 'at' $hourFmt", Lang.code).format(at)}'));
 }
 
 class _NoteBody extends StatefulWidget {
@@ -1497,7 +1516,7 @@ class _NoteBodyState extends State<_NoteBody> {
           runSpacing: 4,
           children: [
             _Meta(Ic.folder, n.folder.isEmpty ? tr('No folder', 'Sin carpeta') : n.folder, onTap: () => _pickFolder(context)),
-            _Meta(Ic.clock, DateFormat(Lang.es ? "d MMM, HH:mm" : "MMM d, HH:mm", Lang.code).format(n.updated)),
+            _Meta(Ic.clock, DateFormat(Lang.es ? "d MMM, $hourFmt" : "MMM d, $hourFmt", Lang.code).format(n.updated)),
             _Meta(Ic.alignLeft, tr('${n.words} words', '${n.words} palabras')),
           ],
         ),
@@ -1556,6 +1575,7 @@ class _NoteBodyState extends State<_NoteBody> {
               child: OverlayPortal(
                 controller: _slashPortal,
                 overlayChildBuilder: _slashOverlay,
+                child: CaretTaps(
                 child: TextField(
                 controller: _body,
                 focusNode: _focus,
@@ -1581,6 +1601,7 @@ class _NoteBodyState extends State<_NoteBody> {
                   filled: false,
                   contentPadding: EdgeInsets.zero,
                 ),
+              ),
               ),
               ),
             ),
@@ -2059,6 +2080,46 @@ class MdController extends TextEditingController {
   }
 }
 
+Future<String?> newNoteFolder(BuildContext context, String parent) async {
+  final leaf = parent.split('/').last;
+  final name = await askText(context, parent.isEmpty ? tr('New folder', 'Nueva carpeta') : tr('New folder in $leaf', 'Nueva carpeta en $leaf'), hint: tr('Name', 'Nombre'), ok: tr('Create', 'Crear'));
+  final clean = (name ?? '').split('/').map((x) => x.trim()).where((x) => x.isNotEmpty).join('/');
+  if (clean.isEmpty) return null;
+  final path = parent.isEmpty ? clean : '$parent/$clean';
+  Vault.instance.addNoteFolder(path);
+  return path;
+}
+
+Future<void> noteFolderMenu(BuildContext context, String f, Offset at, {required VoidCallback onNote, required VoidCallback onFolder}) async {
+  final v = Vault.instance;
+  final r = await menuAt(context, at, [
+    MenuOpt('note', tr('New note here', 'Nueva nota aquí'), icon: Ic.squarePen),
+    MenuOpt('folder', tr('New subfolder', 'Nueva subcarpeta'), icon: Ic.folder),
+    MenuOpt('rename', tr('Rename', 'Renombrar'), icon: Ic.pencil, divider: true),
+    MenuOpt('delete', tr('Delete folder', 'Borrar carpeta'), icon: Ic.trash2, danger: true),
+  ]);
+  if (!context.mounted) return;
+  switch (r) {
+    case 'note':
+      onNote();
+    case 'folder':
+      onFolder();
+    case 'rename':
+      final name = await askText(context, tr('Rename folder', 'Renombrar carpeta'), initial: f.split('/').last, ok: tr('Rename', 'Renombrar'));
+      if (name == null || name.trim().isEmpty) return;
+      final parent = f.contains('/') ? f.substring(0, f.lastIndexOf('/')) : '';
+      final to = parent.isEmpty ? name.trim() : '$parent/${name.trim()}';
+      v.renameNoteFolder(f, to);
+      if (NoteNav.instance.folder == f) NoteNav.instance.filter(folder: to);
+    case 'delete':
+      final n = v.notes.values.where((x) => x.folder == f || x.folder.startsWith('$f/')).length;
+      if (n == 0 || await confirmSq(context, tr('Delete the folder ${f.split('/').last}?', '¿Borrar la carpeta ${f.split('/').last}?'), tr('Its $n notes aren\'t deleted: they move to the parent folder.', 'Sus $n notas no se borran: pasan a la carpeta de arriba.'))) {
+        v.deleteNoteFolder(f);
+        if (NoteNav.instance.folder == f) NoteNav.instance.filter();
+      }
+  }
+}
+
 class VaultPanel extends StatefulWidget {
   const VaultPanel({super.key, this.onPicked});
   final VoidCallback? onPicked;
@@ -2252,10 +2313,7 @@ extension on _VaultPanelState {
   }
 
   Future<void> _newFolder(String parent) async {
-    final name = await askText(context, parent.isEmpty ? tr('New folder', 'Nueva carpeta') : tr('New folder in ${parent.split('/').last}', 'Nueva carpeta en ${parent.split('/').last}'), hint: tr('Name', 'Nombre'), ok: tr('Create', 'Crear'));
-    if (name == null || name.trim().isEmpty || !mounted) return;
-    final path = parent.isEmpty ? name.trim() : '$parent/${name.trim()}';
-    Vault.instance.addNoteFolder(path);
+    if (await newNoteFolder(context, parent) == null || !mounted) return;
     // ignore: invalid_use_of_protected_member
     setState(() => _closed.remove(parent));
   }
@@ -2272,32 +2330,8 @@ extension on _VaultPanelState {
     if (r == 'import' && context.mounted) await importNotesMd(context);
   }
 
-  Future<void> _folderMenu(BuildContext context, String f, Offset at) async {
-    final v = Vault.instance;
-    final r = await menuAt(context, at, [
-      MenuOpt('note', tr('New note here', 'Nueva nota aquí'), icon: Ic.squarePen),
-      MenuOpt('folder', tr('New subfolder', 'Nueva subcarpeta'), icon: Ic.folder),
-      MenuOpt('rename', tr('Rename', 'Renombrar'), icon: Ic.pencil, divider: true),
-      MenuOpt('delete', tr('Delete folder', 'Borrar carpeta'), icon: Ic.trash2, danger: true),
-    ]);
-    if (!context.mounted) return;
-    switch (r) {
-      case 'note':
-        _openNew(f);
-      case 'folder':
-        await _newFolder(f);
-      case 'rename':
-        final name = await askText(context, tr('Rename folder', 'Renombrar carpeta'), initial: f.split('/').last, ok: tr('Rename', 'Renombrar'));
-        if (name == null || name.trim().isEmpty) return;
-        final parent = f.contains('/') ? f.substring(0, f.lastIndexOf('/')) : '';
-        v.renameNoteFolder(f, parent.isEmpty ? name.trim() : '$parent/${name.trim()}');
-      case 'delete':
-        final n = v.notes.values.where((x) => x.folder == f || x.folder.startsWith('$f/')).length;
-        if (n == 0 || await confirmSq(context, tr('Delete the folder ${f.split('/').last}?', '¿Borrar la carpeta ${f.split('/').last}?'), tr('Its $n notes aren\'t deleted: they move to the parent folder.', 'Sus $n notas no se borran: pasan a la carpeta de arriba.'))) {
-          v.deleteNoteFolder(f);
-        }
-    }
-  }
+  Future<void> _folderMenu(BuildContext context, String f, Offset at) =>
+      noteFolderMenu(context, f, at, onNote: () => _openNew(f), onFolder: () => _newFolder(f));
 
   Future<void> _noteMenu(BuildContext context, Note n, Offset at) async {
     final r = await menuAt(context, at, [

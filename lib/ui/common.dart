@@ -25,6 +25,13 @@ import '../app/lang.dart';
 final weekdayShort = Lang.es ? const ['L', 'M', 'X', 'J', 'V', 'S', 'D'] : const ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 final weekdayNames = [tr('Monday', 'Lunes'), tr('Tuesday', 'Martes'), tr('Wednesday', 'Miércoles'), tr('Thursday', 'Jueves'), tr('Friday', 'Viernes'), tr('Saturday', 'Sábado'), tr('Sunday', 'Domingo')];
 
+/// Parte de la hora de un DateFormat, según el ajuste de 12/24 horas.
+String get hourFmt => AppState.instance.use24h ? 'HH:mm' : 'h:mm a';
+
+String fmtHour(int h) => AppState.instance.use24h ? '${h.toString().padLeft(2, '0')}:00' : DateFormat('h a', 'en').format(DateTime(2000, 1, 1, h % 24));
+
+String fmtMinutes(int m) => fmtTime(DateTime(2000, 1, 1, m ~/ 60 % 24, m % 60));
+
 String fmtTime(DateTime d) => AppState.instance.use24h ? DateFormat('HH:mm').format(d) : DateFormat('h:mm a', Lang.code).format(d);
 
 int isoWeek(DateTime d) {

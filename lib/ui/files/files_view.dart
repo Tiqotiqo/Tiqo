@@ -284,8 +284,8 @@ bool _narrow(BuildContext c) => MediaQuery.sizeOf(c).width < 600;
 String _when(String? iso) {
   final d = DateTime.tryParse(iso ?? '') ?? DateTime.now();
   final now = DateTime.now();
-  if (d.year == now.year && d.month == now.month && d.day == now.day) return '${tr('today', 'hoy')}, ${DateFormat('HH:mm').format(d)}';
-  return DateFormat(d.year == now.year ? 'd MMM, HH:mm' : 'd MMM y', Lang.code).format(d);
+  if (d.year == now.year && d.month == now.month && d.day == now.day) return '${tr('today', 'hoy')}, ${fmtTime(d)}';
+  return DateFormat(d.year == now.year ? 'd MMM, $hourFmt' : 'd MMM y', Lang.code).format(d);
 }
 
 class _FileRow extends StatelessWidget {

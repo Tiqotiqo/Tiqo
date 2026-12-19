@@ -39,9 +39,18 @@ struct _MyApplication {
   gboolean keep_in_tray;
   gboolean quitting;
   void* indicator;
+  GtkWidget* tray_open;
+  GtkWidget* tray_quit;
+  GHashTable* labels;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+static const gchar* label(MyApplication* self, const gchar* key, const gchar* fallback) {
+  const gchar* text =
+      self->labels != nullptr ? static_cast<const gchar*>(g_hash_table_lookup(self->labels, key)) : nullptr;
+  return text != nullptr ? text : fallback;
+}
 
 static gchar* exe_path() { return g_file_read_link("/proc/self/exe", nullptr); }
 
@@ -85,7 +94,7 @@ static void set_autostart(gboolean on) {
       "[Desktop Entry]\n"
       "Type=Application\n"
       "Name=%s\n"
-      "Comment=Tareas, calendario, hábitos y Focus\n"
+      "Comment=Tasks, calendar, habits and Focus\n"
       "Exec=%s --background\n"
       "Icon=%s\n"
       "Terminal=false\n"
@@ -126,8 +135,8 @@ static void notify(MyApplication* self, const gchar* title, const gchar* body, c
   const gchar* id = key != nullptr && *key ? key : "aviso";
   g_notification_set_default_action_and_target_value(n, "app.notify-click", g_variant_new_string(id));
   if (actions && key != nullptr && *key) {
-    g_notification_add_button_with_target_value(n, "Hecho", "app.notify-done", g_variant_new_string(key));
-    g_notification_add_button_with_target_value(n, "Posponer 15 min", "app.notify-snooze", g_variant_new_string(key));
+    g_notification_add_button_with_target_value(n, label(self, "done", "Done"), "app.notify-done", g_variant_new_string(key));
+    g_notification_add_button_with_target_value(n, label(self, "snooze", "Snooze 15 min"), "app.notify-snooze", g_variant_new_string(key));
   }
   g_notification_set_priority(n, G_NOTIFICATION_PRIORITY_HIGH);
   g_application_send_notification(G_APPLICATION(self), id, n);
@@ -171,8 +180,10 @@ static void add_tray_icon(MyApplication* self) {
   if (set_title != nullptr) set_title(self->indicator, kTitle);
 
   GtkWidget* menu = gtk_menu_new();
-  GtkWidget* open = gtk_menu_item_new_with_label("Abrir Tiqotiqo");
-  GtkWidget* quit = gtk_menu_item_new_with_label("Salir");
+  GtkWidget* open = gtk_menu_item_new_with_label(label(self, "open", "Open Tiqotiqo"));
+  GtkWidget* quit = gtk_menu_item_new_with_label(label(self, "quit", "Quit"));
+  self->tray_open = open;
+  self->tray_quit = quit;
   g_signal_connect(open, "activate", G_CALLBACK(tray_open_cb), self);
   g_signal_connect(quit, "activate", G_CALLBACK(tray_quit_cb), self);
   gtk_menu_shell_append(GTK_MENU_SHELL(menu), open);
@@ -206,6 +217,18 @@ static const gchar* string_arg(FlValue* args, const gchar* key) {
   return v != nullptr && fl_value_get_type(v) == FL_VALUE_TYPE_STRING ? fl_value_get_string(v) : "";
 }
 
+static void set_labels(MyApplication* self, FlValue* args) {
+  if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_MAP) return;
+  if (self->labels == nullptr) self->labels = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+  for (const gchar* key : {"open", "quit", "done", "snooze", "hintTitle", "hintBody"}) {
+    const gchar* text = string_arg(args, key);
+    if (*text) g_hash_table_insert(self->labels, g_strdup(key), g_strdup(text));
+  }
+  if (self->tray_open != nullptr)
+    gtk_menu_item_set_label(GTK_MENU_ITEM(self->tray_open), label(self, "open", "Open Tiqotiqo"));
+  if (self->tray_quit != nullptr) gtk_menu_item_set_label(GTK_MENU_ITEM(self->tray_quit), label(self, "quit", "Quit"));
+}
+
 static void window_method_cb(FlMethodChannel*, FlMethodCall* call, gpointer user_data) {
   MyApplication* self = MY_APPLICATION(user_data);
   const gchar* method = fl_method_call_get_name(call);
@@ -232,6 +255,8 @@ static void window_method_cb(FlMethodChannel*, FlMethodCall* call, gpointer user
   } else if (strcmp(method, "background") == 0) {
     self->keep_in_tray = args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL && fl_value_get_bool(args);
     if (self->keep_in_tray) add_tray_icon(self);
+  } else if (strcmp(method, "labels") == 0) {
+    set_labels(self, args);
   } else if (strcmp(method, "autostart") == 0) {
     if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL) set_autostart(fl_value_get_bool(args));
     result = fl_value_new_bool(has_autostart());
@@ -282,8 +307,8 @@ static gboolean window_delete_cb(GtkWidget* widget, GdkEvent*, gpointer user_dat
     g_autofree gchar* dir = g_path_get_dirname(hint);
     g_mkdir_with_parents(dir, 0700);
     g_file_set_contents(hint, "1", -1, nullptr);
-    notify(self, "Tiqotiqo sigue en la bandeja",
-           "Los avisos seguirán saltando. Para salir: clic en el icono de la bandeja y Salir.");
+    notify(self, label(self, "hintTitle", "Tiqotiqo is still in the tray"),
+           label(self, "hintBody", "Reminders will keep coming. To quit, right-click the tray icon and choose Quit."));
   }
   return TRUE;
 }
@@ -521,6 +546,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_pointer(&self->labels, g_hash_table_unref);
   if (self->last_press != nullptr) {
     gdk_event_free(reinterpret_cast<GdkEvent*>(self->last_press));
     self->last_press = nullptr;

@@ -222,6 +222,15 @@ void FlutterWindow::HandleWindow(
   } else if (method == "background") {
     const auto* on = std::get_if<bool>(call.arguments());
     keep_in_tray_ = on != nullptr && *on;
+  } else if (method == "labels") {
+    const auto set = [&call](std::wstring& to, const char* key) {
+      const std::wstring text = Wide(StrArg(call.arguments(), key));
+      if (!text.empty()) to = text;
+    };
+    set(label_open_, "open");
+    set(label_quit_, "quit");
+    set(hint_title_, "hintTitle");
+    set(hint_body_, "hintBody");
   } else if (method == "autostart") {
     const auto* on = std::get_if<bool>(call.arguments());
     if (on) SetAutostart(*on);
@@ -299,9 +308,9 @@ void FlutterWindow::Notify(const std::wstring& title, const std::wstring& body) 
 void FlutterWindow::ShowTrayMenu() {
   HWND hwnd = GetHandle();
   HMENU menu = CreatePopupMenu();
-  AppendMenuW(menu, MF_STRING, kMenuOpen, L"Abrir Tiqotiqo");
+  AppendMenuW(menu, MF_STRING, kMenuOpen, label_open_.c_str());
   AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-  AppendMenuW(menu, MF_STRING, kMenuQuit, L"Salir");
+  AppendMenuW(menu, MF_STRING, kMenuQuit, label_quit_.c_str());
   SetMenuDefaultItem(menu, kMenuOpen, FALSE);
   POINT pt;
   GetCursorPos(&pt);
@@ -361,7 +370,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Tiqo", L"TrayHint", RRF_RT_REG_DWORD, nullptr, &seen, &size) != ERROR_SUCCESS || !seen) {
           seen = 1;
           RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\Tiqo", L"TrayHint", REG_DWORD, &seen, sizeof(seen));
-          Notify(L"Tiqotiqo sigue en la bandeja", L"Los avisos seguirán saltando. Para salir: clic derecho en el icono y Salir.");
+          Notify(hint_title_, hint_body_);
         }
         return 0;
       }

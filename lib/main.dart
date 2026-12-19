@@ -94,7 +94,10 @@ Future<void> main([List<String> args = const []]) async {
     navSave?.cancel();
     navSave = Timer(const Duration(milliseconds: 800), () => state.setSettingQuiet('lastNav', jsonEncode(Nav.instance.snapshot())));
   });
-  WidgetsBinding.instance.addPostFrameCallback((_) => NativeWindow.keepInTray(state.setting('keepTray', true)));
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    NativeWindow.sendLabels();
+    NativeWindow.keepInTray(state.setting('keepTray', true));
+  });
   if (dataArg == null) Future.delayed(const Duration(seconds: 20), AutoBackup.runIfDue);
   if (dataArg == null) Timer.periodic(const Duration(hours: 1), (_) => AutoBackup.runIfDue());
   if (dataArg == null) Sync.start();

@@ -33,7 +33,7 @@ class _Sheet extends StatefulWidget {
   State<_Sheet> createState() => _SheetState();
 }
 
-class _SheetState extends State<_Sheet> {
+class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
   final _c = QuickAddController();
   final _focus = FocusNode();
   ParsedTask? _p;
@@ -43,6 +43,7 @@ class _SheetState extends State<_Sheet> {
   String? _list;
   String _parsed = '';
   int _added = 0;
+  bool _away = false;
 
   @override
   void initState() {
@@ -53,10 +54,26 @@ class _SheetState extends State<_Sheet> {
     if (widget.day != null) _due = dateOnly(widget.day!);
     if (widget.sel.listId != null) _list = AppState.instance.lists[widget.sel.listId]?.name;
     _c.addListener(_changed);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  // Algunos móviles descartan la conexión con el teclado en segundo plano: al volver hace falta una nueva.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _away = true;
+    if (state != AppLifecycleState.resumed || !_away) return;
+    _away = false;
+    if (!_focus.hasFocus) return;
+    _focus.unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _c.removeListener(_changed);
     _c.dispose();
     _focus.dispose();

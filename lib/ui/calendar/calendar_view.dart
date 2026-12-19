@@ -1132,7 +1132,7 @@ class _TimeGridState extends State<_TimeGrid> {
                     Positioned(
                       top: h * hourH - 7,
                       right: 6,
-                      child: Text('${h.toString().padLeft(2, '0')}:00', style: const TextStyle(fontSize: Fs.xxs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                      child: Text(fmtHour(h), style: const TextStyle(fontSize: Fs.xxs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
                     ),
                 ]),
               ),

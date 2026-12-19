@@ -160,6 +160,8 @@ IconData subjectIcon(Subject s) => subjectIcons[s.icon] ?? glyphIcon(s.icon) ?? 
 
 String _slug(Subject s) => s.name.toLowerCase().trim().replaceAll(RegExp(r'\s+'), '-');
 String _hm(int m) => '${m ~/ 60}:${(m % 60).toString().padLeft(2, '0')}';
+
+String _clock(int m) => AppState.instance.use24h ? _hm(m) : fmtMinutes(m);
 final _days = [tr('Mon', 'Lun'), tr('Tue', 'Mar'), tr('Wed', 'Mié'), tr('Thu', 'Jue'), tr('Fri', 'Vie'), tr('Sat', 'Sáb'), tr('Sun', 'Dom')];
 int _dayDiff(DateTime a, DateTime b) => DateTime.utc(a.year, a.month, a.day).difference(DateTime.utc(b.year, b.month, b.day)).inDays;
 int _daysTo(DateTime d) => _dayDiff(d, DateTime.now());
@@ -898,7 +900,7 @@ class _SubjectCardState extends State<_SubjectCard> {
                       const SizedBox(height: Sp.md),
                       const Divider(height: 1, color: C.lineSoft),
                       if (cls != null)
-                        _Info(Ic.clock, tr('Class on ${_days[cls.$2.day - 1]} at ${_hm(cls.$2.start)}', 'Clase el ${_days[cls.$2.day - 1].toLowerCase()} a las ${_hm(cls.$2.start)}'), trailing: '${_hm(cls.$2.end - cls.$2.start)} h')
+                        _Info(Ic.clock, tr('Class on ${_days[cls.$2.day - 1]} at ${_clock(cls.$2.start)}', 'Clase el ${_days[cls.$2.day - 1].toLowerCase()} a las ${_clock(cls.$2.start)}'), trailing: '${_hm(cls.$2.end - cls.$2.start)} h')
                       else
                         _Info(
                           Ic.rotateCcw,
@@ -1384,7 +1386,7 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                               const Spacer(),
                               for (final start in [true, false]) ...[
                                 Btn(
-                                  _hm(start ? draft.slots[i].start : draft.slots[i].end),
+                                  _clock(start ? draft.slots[i].start : draft.slots[i].end),
                                   dense: true,
                                   onTap: () async {
                                     final m = start ? draft.slots[i].start : draft.slots[i].end;
@@ -1778,7 +1780,7 @@ class _SubjectPageState extends State<_SubjectPage> {
     context.watch<AppState>();
     final c = Color(s.color);
     final cls = s.nextClass(DateTime.now());
-    final meta = [if (s.teacher.isNotEmpty) s.teacher, if (s.room.isNotEmpty) s.room, if (cls != null) tr('next class ${_days[cls.$2.day - 1]} ${_hm(cls.$2.start)}', 'próxima clase ${_days[cls.$2.day - 1].toLowerCase()} ${_hm(cls.$2.start)}')].join(' · ');
+    final meta = [if (s.teacher.isNotEmpty) s.teacher, if (s.room.isNotEmpty) s.room, if (cls != null) tr('next class ${_days[cls.$2.day - 1]} ${_clock(cls.$2.start)}', 'próxima clase ${_days[cls.$2.day - 1].toLowerCase()} ${_clock(cls.$2.start)}')].join(' · ');
     final tabs = [('home', tr('Overview', 'Resumen')), ('topics', tr('Topics', 'Temas')), ('items', tr('Materials', 'Materiales')), ('exams', tr('Grades', 'Evaluación')), ('tasks', tr('Tasks', 'Tareas')), ('ai', tr('Study with AI', 'Estudiar con IA')), ('time', tr('Time', 'Tiempo'))];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2209,7 +2211,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                 padding: const EdgeInsets.symmetric(vertical: 5),
                 child: Row(children: [
                   SizedBox(width: 52, child: Text(_days[sl.day - 1], style: const TextStyle(color: kText, fontWeight: FontWeight.w600, fontSize: Fs.md))),
-                  Text('${_hm(sl.start)} – ${_hm(sl.end)}', style: const TextStyle(fontSize: Fs.md, color: kText2, fontFeatures: [FontFeature.tabularFigures()])),
+                  Text('${_clock(sl.start)} – ${_clock(sl.end)}', style: const TextStyle(fontSize: Fs.md, color: kText2, fontFeatures: [FontFeature.tabularFigures()])),
                   const Spacer(),
                   if (s.room.isNotEmpty) Text(s.room, style: const TextStyle(fontSize: Fs.sm, color: kMuted)),
                 ]),
@@ -3944,11 +3946,11 @@ class _SubjectWeek extends StatelessWidget {
                           top: y(sl.start),
                           height: max(18.0, y(sl.end) - y(sl.start)),
                           child: Tooltip(
-                            message: '${_hm(sl.start)} – ${_hm(sl.end)}${room.isEmpty ? '' : ' · $room'}',
+                            message: '${_clock(sl.start)} – ${_clock(sl.end)}${room.isEmpty ? '' : ' · $room'}',
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                               decoration: BoxDecoration(color: Color.lerp(color, C.s2, .55), borderRadius: BorderRadius.circular(R.sm)),
-                              child: Text(_hm(sl.start), maxLines: 1, overflow: TextOverflow.clip, style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                              child: Text(_clock(sl.start), maxLines: 1, overflow: TextOverflow.clip, style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
                             ),
                           ),
                         ),

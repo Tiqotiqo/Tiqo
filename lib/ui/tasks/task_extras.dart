@@ -369,7 +369,7 @@ class _CommentsSectionState extends State<CommentsSection> {
   Widget build(BuildContext context) {
     final tq = Tq.of(context);
     final t = widget.task;
-    final fmt = DateFormat(Lang.es ? 'd MMM, HH:mm' : 'MMM d, HH:mm', Lang.code);
+    final fmt = DateFormat(Lang.es ? 'd MMM, $hourFmt' : 'MMM d, $hourFmt', Lang.code);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

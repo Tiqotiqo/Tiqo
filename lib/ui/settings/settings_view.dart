@@ -691,14 +691,14 @@ class _SettingsViewState extends State<SettingsView> {
         ),
         if (s.defaultReminders.isNotEmpty) ...[const SizedBox(width: 4), IconBtn(Ic.x, size: 28, iconSize: 14, tip: tr('Remove', 'Quitar'), onTap: () => s.setSetting('defaultReminders', <int>[]))],
       ])),
-      _It('avisos', tr('Reminder time', 'Hora del aviso'), sub: tr('For all-day tasks without a time.', 'Para las tareas sin hora, de todo el día.'), control: Btn(_hm(s.setting('allDayReminder', 9 * 60)), dense: true, onTap: () async {
+      _It('avisos', tr('Reminder time', 'Hora del aviso'), sub: tr('For all-day tasks without a time.', 'Para las tareas sin hora, de todo el día.'), control: Btn(fmtMinutes(s.setting('allDayReminder', 9 * 60)), dense: true, onTap: () async {
         final v = s.setting('allDayReminder', 9 * 60);
         final t = await pickTimeSq(context: context, initialTime: TimeOfDay(hour: v ~/ 60, minute: v % 60));
         if (t != null) s.setSetting('allDayReminder', t.hour * 60 + t.minute);
       })),
       _It('avisos', tr('Daily summary', 'Resumen diario'), sub: tr('A reminder with what you have today.', 'Un aviso con lo que tienes para hoy.'), control: Row(mainAxisSize: MainAxisSize.min, children: [
         if (s.setting('dailyDigest', -1) >= 0) ...[
-          Btn(_hm(s.setting('dailyDigest', -1)), dense: true, onTap: () async {
+          Btn(fmtMinutes(s.setting('dailyDigest', -1)), dense: true, onTap: () async {
             final v = s.setting('dailyDigest', 8 * 60);
             final t = await pickTimeSq(context: context, initialTime: TimeOfDay(hour: v ~/ 60, minute: v % 60));
             if (t != null) s.setSetting('dailyDigest', t.hour * 60 + t.minute);
@@ -796,8 +796,6 @@ class _SettingsViewState extends State<SettingsView> {
       if (context.mounted) toast(context, tr('Couldn\'t open: $e', 'No se pudo abrir: $e'));
     }
   }
-
-  static String _hm(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 
   Future<String?> _askPin(BuildContext context) async {
     final a = TextEditingController();

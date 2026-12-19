@@ -110,7 +110,7 @@ class _SyncPanelState extends State<SyncPanel> {
                 st.isNotEmpty ? st : (last == null ? tr('Not synced yet', 'Aún sin sincronizar') : tr('Last time: ${fmtDay(last, DateTime.now())} ${fmtTime(last)}', 'Última vez: ${fmtDay(last, DateTime.now())} ${fmtTime(last)}')),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: Fs.xs, color: st.startsWith('Error') || st.startsWith('Sin conexión') || st.startsWith('No ') ? C.red : C.faint, fontWeight: FontWeight.w500),
+                style: TextStyle(fontSize: Fs.xs, color: st.isNotEmpty && Sync.failed ? C.red : C.faint, fontWeight: FontWeight.w500),
               ),
             ),
           ),

@@ -144,7 +144,7 @@ class _DrawBoardState extends State<DrawBoard> {
 
   Future<void> _rename() async {
     final r = await askText(context, tr('Drawing name', 'Nombre del dibujo'), hint: tr('Title', 'Título'), initial: widget.sketch.title, ok: tr('Save', 'Guardar'));
-    if (r == null) return;
+    if (r == null || !mounted) return;
     setState(() {
       widget.sketch.title = r.trim();
       _title.text = r.trim();

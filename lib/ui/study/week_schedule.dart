@@ -3,12 +3,11 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../data/vault.dart';
+import '../common.dart';
 import '../kit.dart';
 import '../../app/lang.dart';
 
 final _dayNames = [tr('Monday', 'Lunes'), tr('Tuesday', 'Martes'), tr('Wednesday', 'Miércoles'), tr('Thursday', 'Jueves'), tr('Friday', 'Viernes'), tr('Saturday', 'Sábado'), tr('Sunday', 'Domingo')];
-
-String _hm(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 
 class WeekSchedule extends StatelessWidget {
   const WeekSchedule({super.key, required this.subjects, required this.onOpen});
@@ -98,7 +97,7 @@ class WeekSchedule extends StatelessWidget {
                       width: gutter,
                       child: Transform.translate(
                         offset: const Offset(0, -7),
-                        child: Text(_hm(first + h * 60), style: const TextStyle(fontSize: Fs.micro, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                        child: Text(fmtHour(first ~/ 60 + h), style: const TextStyle(fontSize: Fs.micro, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
                       ),
                     ),
                     Expanded(child: Container(height: 1, color: C.lineSoft)),
@@ -141,7 +140,7 @@ class _Block extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Color(s.color);
     return Tooltip(
-      message: '${s.name} · ${_hm(sl.start)}–${_hm(sl.end)}',
+      message: '${s.name} · ${fmtMinutes(sl.start)}–${fmtMinutes(sl.end)}',
       waitDuration: const Duration(milliseconds: 400),
       child: Hover(
         onTap: onTap,
@@ -158,7 +157,7 @@ class _Block extends StatelessWidget {
               child: ClipRect(child: OverflowBox(alignment: Alignment.topLeft, maxHeight: double.infinity, child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(s.name, maxLines: tall && !narrow ? 2 : 1, softWrap: !narrow, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: tight ? Fs.xxs : Fs.sm, fontWeight: FontWeight.w600, color: C.text, height: 1.25)),
                 if (tall && b.maxWidth >= 52)
-                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(narrow ? _hm(sl.start) : '${_hm(sl.start)}–${_hm(sl.end)}', maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontSize: Fs.micro, color: Color.lerp(c, C.text, .4), fontFeatures: const [FontFeature.tabularFigures()]))),
+                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(narrow ? fmtMinutes(sl.start) : '${fmtMinutes(sl.start)}–${fmtMinutes(sl.end)}', maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontSize: Fs.micro, color: Color.lerp(c, C.text, .4), fontFeatures: const [FontFeature.tabularFigures()]))),
               ]))),
             ),
           ]);
