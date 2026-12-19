@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../app/theme.dart';
+import '../ui/common.dart' show EdgeFade;
 import 'm_kit.dart';
 import '../app/lang.dart';
 
@@ -51,7 +52,7 @@ class _Sheet extends StatelessWidget {
                 clipBehavior: Clip.antiAlias,
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   const _Grabber(),
-                  Flexible(child: scroll ? SingleChildScrollView(child: child) : child),
+                  Flexible(child: scroll ? EdgeFade(top: 0, bottom: 48, child: SingleChildScrollView(child: child)) : child),
                 ]),
               ),
             ),
