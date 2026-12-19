@@ -7,6 +7,7 @@ import '../../app/lang.dart';
 import '../../app/native/win_native.dart' show openExternal;
 import '../../app/theme.dart';
 import '../../data/vault.dart';
+import '../common.dart' show StarMark;
 import '../kit.dart';
 import '../pickers.dart';
 
@@ -112,7 +113,7 @@ class DbCellView extends StatelessWidget {
       case PropType.rating:
         final n = v is num ? v.round() : 0;
         if (n == 0 && !wrap) return const SizedBox.shrink();
-        return Row(mainAxisSize: MainAxisSize.min, children: [for (var i = 1; i <= 5; i++) Icon(i <= n ? IcF.star : Ic.star, size: 14, color: i <= n ? C.amber : C.s6)]);
+        return Row(mainAxisSize: MainAxisSize.min, children: [for (var i = 1; i <= 5; i++) StarMark(size: 14, color: i <= n ? C.amber : C.s7)]);
       case PropType.date:
         return Text(v is String ? dateLabel(v) : '', maxLines: 1, overflow: TextOverflow.ellipsis, style: st);
       case PropType.url:
@@ -280,7 +281,7 @@ class _DbCellState extends State<DbCell> {
             onTap: () => _set(n == i ? null : i),
             child: MouseRegion(
               cursor: SystemMouseCursors.click,
-              child: Padding(padding: const EdgeInsets.all(1.5), child: Icon(i <= n ? IcF.star : Ic.star, size: 14, color: i <= n ? C.amber : C.s6)),
+              child: Padding(padding: const EdgeInsets.all(1.5), child: StarMark(size: 14, color: i <= n ? C.amber : C.s7)),
             ),
           ),
       ]);

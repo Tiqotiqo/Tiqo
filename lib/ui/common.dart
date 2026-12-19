@@ -1097,3 +1097,43 @@ class CountUp extends StatelessWidget {
         builder: (_, v, _) => Text('${v.round()}$suffix', maxLines: 1, style: style),
       );
 }
+
+class StarMark extends StatelessWidget {
+  const StarMark({super.key, required this.size, required this.color});
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _StarPainter(color));
+}
+
+class _StarPainter extends CustomPainter {
+  const _StarPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide, c = Offset(size.width / 2, size.height / 2 + s * .04);
+    final path = Path();
+    for (var i = 0; i < 10; i++) {
+      final r = s * (i.isEven ? .44 : .215), a = -pi / 2 + i * pi / 5;
+      final p = c + Offset(cos(a), sin(a)) * r;
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    path.close();
+    final paint = Paint()..color = color;
+    if (color.a == 1) {
+      canvas.drawPath(
+          path,
+          Paint()
+            ..color = color
+            ..style = PaintingStyle.stroke
+            ..strokeJoin = StrokeJoin.round
+            ..strokeWidth = s * .1);
+    }
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(_StarPainter old) => old.color != color;
+}
