@@ -38,6 +38,10 @@ class FlutterWindow : public Win32Window {
   bool tray_added_ = false;
   bool keep_in_tray_ = false;
   bool quitting_ = false;
+  std::wstring label_open_ = L"Open Tiqotiqo";
+  std::wstring label_quit_ = L"Quit";
+  std::wstring hint_title_ = L"Tiqotiqo is still in the tray";
+  std::wstring hint_body_ = L"Reminders will keep coming. To quit, right-click the tray icon and choose Quit.";
   static LRESULT CALLBACK ViewProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
   static FlutterWindow* view_owner_;
   static WNDPROC view_proc_;

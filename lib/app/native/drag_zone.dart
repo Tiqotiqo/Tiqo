@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
+import '../lang.dart';
 import 'win_native.dart' show hasNativeWindow, isWindowsDesktop;
 
 const _channel = MethodChannel('tiqo/window');
@@ -23,6 +24,15 @@ abstract final class NativeWindow {
   static void close() => _call('close');
 
   static void keepInTray(bool on) => _call('background', on);
+
+  static void sendLabels() => _call('labels', {
+        'open': tr('Open Tiqotiqo', 'Abrir Tiqotiqo'),
+        'quit': tr('Quit', 'Salir'),
+        'done': tr('Done', 'Hecho'),
+        'snooze': tr('Snooze 15 min', 'Posponer 15 min'),
+        'hintTitle': tr('Tiqotiqo is still in the tray', 'Tiqotiqo sigue en la bandeja'),
+        'hintBody': tr('Reminders will keep coming. To quit, right-click the tray icon and choose Quit.', 'Los avisos seguirán saltando. Para salir: clic derecho en el icono de la bandeja y Salir.'),
+      });
 
   static void quit() => _call('quit');
 
