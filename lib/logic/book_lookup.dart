@@ -6,13 +6,16 @@ import '../app/lang.dart';
 import 'net/net.dart';
 
 class BookHit {
-  const BookHit({required this.title, this.author = '', this.pages = 0, this.year = 0, this.cover = 0});
+  const BookHit({required this.title, this.author = '', this.pages = 0, this.year = 0, this.cover = 0, this.work = ''});
   final String title;
   final String author;
   final int pages;
   final int year;
   final int cover;
+  final String work;
 }
+
+typedef BookPage = ({List<BookHit> hits, String? error, bool more});
 
 abstract final class BookLookup {
   static const home = 'https://openlibrary.org';
@@ -57,12 +60,15 @@ abstract final class BookLookup {
   /// Empty: the edition follows the language the search is written in.
   static String language = '';
 
-  static Uri searchUrl(String q, [String lang = '']) {
+  static const pageSize = 12;
+
+  static Uri searchUrl(String q, [String lang = '', int page = 1]) {
     final code = isbn(q);
     return Uri.parse('$home/search.json').replace(queryParameters: {
       'q': code == null ? q.trim() : 'isbn:$code',
       if (lang.isNotEmpty) 'lang': lang,
-      'limit': '8',
+      'limit': '$pageSize',
+      if (page > 1) 'page': '$page',
       'fields': _fields,
     });
   }
@@ -73,18 +79,44 @@ abstract final class BookLookup {
     return left.isNegative ? Duration.zero : left;
   }
 
-  static Future<(List<BookHit>, String?)> search(String q) async {
+  static Future<BookPage> search(String q, {int page = 1}) async {
+    BookPage fail(String why) => (hits: const [], error: why, more: false);
     _last = DateTime.now();
-    final (code, body) = await fetchText('${searchUrl(q, language)}').timeout(const Duration(seconds: 25), onTimeout: () => (0, tr('The server is taking too long to respond.', 'El servidor tarda demasiado en responder.')));
-    if (code == 0) return (const <BookHit>[], body);
-    if (code == 429 || code == 403) return (const <BookHit>[], tr('Too many searches in a row. Try again in a minute.', 'Demasiadas búsquedas seguidas. Prueba en un minuto.'));
-    if (code != 200) return (const <BookHit>[], tr('The book catalog isn\'t answering right now.', 'El catálogo de libros no responde ahora mismo.'));
+    final (code, body) = await fetchText('${searchUrl(q, language, page)}').timeout(const Duration(seconds: 25), onTimeout: () => (0, tr('The server is taking too long to respond.', 'El servidor tarda demasiado en responder.')));
+    if (code == 0) return fail(body);
+    if (code == 429 || code == 403) return fail(tr('Too many searches in a row. Try again in a minute.', 'Demasiadas búsquedas seguidas. Prueba en un minuto.'));
+    if (code != 200) return fail(tr('The book catalog isn\'t answering right now.', 'El catálogo de libros no responde ahora mismo.'));
     try {
-      return (parse(body, q: language.isEmpty && isbn(q) == null ? q : ''), null);
+      final total = _int((jsonDecode(body) as Map)['numFound']);
+      return (hits: parse(body, q: language.isEmpty && isbn(q) == null ? q : ''), error: null, more: total > page * pageSize);
     } catch (_) {
-      return (const <BookHit>[], tr('The book catalog isn\'t answering right now.', 'El catálogo de libros no responde ahora mismo.'));
+      return fail(tr('The book catalog isn\'t answering right now.', 'El catálogo de libros no responde ahora mismo.'));
     }
   }
+
+  /// Covers of every edition of a work, the ones in the reader's language first.
+  static Future<List<int>> covers(String work) async {
+    if (!RegExp(r'^/works/OL\d+W$').hasMatch(work)) return const [];
+    await Future<void>.delayed(wait());
+    _last = DateTime.now();
+    try {
+      final (code, body) = await fetchText('$home$work/editions.json?limit=200').timeout(const Duration(seconds: 25));
+      if (code != 200) return const [];
+      final want = '/languages/${const {'es': 'spa', 'en': 'eng', 'ca': 'cat', 'gl': 'glg', 'eu': 'baq', 'fr': 'fre', 'de': 'ger', 'it': 'ita', 'pt': 'por', 'nl': 'dut', 'pl': 'pol', 'sv': 'swe', 'tr': 'tur', 'ru': 'rus', 'uk': 'ukr', 'ar': 'ara', 'hi': 'hin', 'ja': 'jpn', 'ko': 'kor', 'zh': 'chi'}[language.isEmpty ? Lang.code : language]}';
+      final mine = <int>{}, rest = <int>{};
+      for (final e in ((jsonDecode(body) as Map)['entries'] as List? ?? const []).whereType<Map>()) {
+        final id = _int((e['covers'] as List?)?.firstOrNull);
+        if (id <= 0) continue;
+        final near = (e['languages'] as List? ?? const []).any((l) => l is Map && l['key'] == want);
+        (near ? mine : rest).add(id);
+      }
+      return [...mine, ...rest.difference(mine)];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Uint8List? cached(int id) => _covers['$id-L'] ?? _covers['$id-M'];
 
   static Future<Uint8List?> cover(int id, {bool large = false}) async {
     if (id <= 0) return null;
@@ -94,7 +126,7 @@ abstract final class BookLookup {
     try {
       final (code, bytes) = await fetchBytes('https://covers.openlibrary.org/b/id/$key.jpg?default=false').timeout(const Duration(seconds: 25));
       if (code != 200 || bytes == null || bytes.length < 400) return null;
-      if (_covers.length > 60) _covers.remove(_covers.keys.first);
+      if (_covers.length > 120) _covers.remove(_covers.keys.first);
       return _covers[key] = bytes;
     } catch (_) {
       return null;
@@ -140,6 +172,7 @@ abstract final class BookLookup {
         pages: pages > 0 ? pages : _int(d['number_of_pages_median']),
         year: _int(d['first_publish_year']),
         cover: cover > 0 ? cover : _int(d['cover_i']),
+        work: '${d['key'] ?? ''}',
       ));
     }
     return out;
