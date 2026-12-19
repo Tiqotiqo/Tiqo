@@ -883,8 +883,10 @@ class _HoldButtonState extends State<HoldButton> with SingleTickerProviderStateM
 }
 
 class Chip2 extends StatelessWidget {
-  const Chip2(this.label, {super.key, this.icon, this.color, this.onTap, this.on = false, this.raised = false});
+  const Chip2(this.label, {super.key, this.icon, this.color, this.onTap, this.on = false, this.raised = false, this.tall = false});
   final String label;
+
+  final bool tall;
 
   final bool raised;
   final IconData? icon;
@@ -899,7 +901,7 @@ class Chip2 extends StatelessWidget {
       onTap: onTap,
       r: R.sm,
       color: on ? (color == null ? (raised ? const Color(0xFF3A3A3A) : C.s7) : c.withValues(alpha: raised ? .24 : .14)) : (raised ? C.s6 : C.s4),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: EdgeInsets.symmetric(horizontal: tall ? 14 : 10, vertical: tall ? 13 : 5),
       builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[Icon(icon, size: 13, color: c), const SizedBox(width: 6)],
         Flexible(
@@ -1024,7 +1026,7 @@ class MenuOpt<T> {
   final bool divider;
 }
 
-Future<T?> menuAt<T>(BuildContext context, Offset at, List<MenuOpt<T>> opts, {String? title, String? sub}) {
+Future<T?> menuAt<T>(BuildContext context, Offset at, List<MenuOpt<T>> opts, {String? title, String? sub, Rect? anchor, double? maxHeight}) {
   if (mSheets(context)) {
     var g = 0;
     return showMActions<T>(context, [
@@ -1034,17 +1036,10 @@ Future<T?> menuAt<T>(BuildContext context, Offset at, List<MenuOpt<T>> opts, {St
   final size = MediaQuery.sizeOf(context);
   final touch = touchUI(context);
   final p = Offset(at.dx.clamp(0, size.width), at.dy.clamp(0, size.height));
-  return showMenu<T>(
-    context: context,
-    position: RelativeRect.fromLTRB(p.dx, p.dy, size.width - p.dx, size.height - p.dy),
-    constraints: BoxConstraints(minWidth: 160, maxWidth: max(160, min(300, size.width - 16))),
-    color: C.s5,
-    elevation: 0,
-    shadowColor: Colors.transparent,
-    menuPadding: const EdgeInsets.all(Sp.xs),
-    popUpAnimationStyle: const AnimationStyle(duration: Mo.fast, reverseDuration: Duration(milliseconds: 100)),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md - 2), side: const BorderSide(color: C.line)),
-    items: [
+  final row = touch ? 44.0 : 32.0;
+  final tall = opts.fold(Sp.sm, (a, o) => a + row + (o.divider ? 9 : 0));
+  final room = min(size.height - 32, maxHeight ?? (touch ? 480.0 : 396.0));
+  final items = <PopupMenuEntry<T>>[
       for (final o in opts) ...[
         if (o.divider) const PopupMenuDivider(height: 9),
         // El resaltado lo pinta Hover con esquinas redondeadas: el InkWell del menú de Material pintaba un
@@ -1070,8 +1065,76 @@ Future<T?> menuAt<T>(BuildContext context, Offset at, List<MenuOpt<T>> opts, {St
           )),
         ),
       ],
-    ],
+    ];
+  return showMenu<T>(
+    context: context,
+    position: anchor == null
+        ? RelativeRect.fromLTRB(p.dx, p.dy, size.width - p.dx, size.height - p.dy)
+        : RelativeRect.fromLTRB(anchor.left, anchor.bottom + 4, size.width - anchor.right, size.height - anchor.bottom),
+    constraints: BoxConstraints(minWidth: 160, maxWidth: max(160, min(300, size.width - 16))),
+    color: C.s5,
+    elevation: 0,
+    shadowColor: Colors.transparent,
+    menuPadding: const EdgeInsets.all(Sp.xs),
+    popUpAnimationStyle: const AnimationStyle(duration: Mo.fast, reverseDuration: Duration(milliseconds: 100)),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md - 2), side: const BorderSide(color: C.line)),
+    items: tall <= room ? items : [_MenuScroll<T>(items, width: _menuWidth(context, opts), height: room, start: opts.indexWhere((o) => o.selected) * row)],
   );
+}
+
+Rect? rectOf(BuildContext context) {
+  final box = context.findRenderObject() as RenderBox?;
+  return box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+}
+
+double _menuWidth(BuildContext context, List<MenuOpt<Object?>> opts) {
+  final scaler = MediaQuery.textScalerOf(context), base = DefaultTextStyle.of(context).style;
+  var w = 0.0;
+  for (final o in opts) {
+    final t = TextPainter(text: TextSpan(text: o.label, style: base.merge(const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500))), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout();
+    w = max(w, t.width + (o.icon == null ? 0 : 25));
+    t.dispose();
+  }
+  return (w + 20 + 26).clamp(168.0, 280.0);
+}
+
+class _MenuScroll<T> extends PopupMenuEntry<T> {
+  const _MenuScroll(this.items, {required this.width, required this.height, required this.start});
+  final List<PopupMenuEntry<T>> items;
+  final double width;
+  @override
+  final double height;
+  final double start;
+
+  @override
+  bool represents(T? value) => false;
+
+  @override
+  State<_MenuScroll<T>> createState() => _MenuScrollState<T>();
+}
+
+class _MenuScrollState<T> extends State<_MenuScroll<T>> {
+  late final _c = ScrollController(initialScrollOffset: max(0, widget.start - widget.height / 3));
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: widget.width,
+        height: widget.height - Sp.sm,
+        child: EdgeFade(
+          top: 40,
+          bottom: 56,
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: SingleChildScrollView(controller: _c, primary: false, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.items)),
+          ),
+        ),
+      );
 }
 
 Widget dialogActions(BuildContext ctx, {required String ok, String? cancel, required VoidCallback onOk, VoidCallback? onCancel}) =>
@@ -1500,7 +1563,7 @@ Future<T?> _sqDialog<T>(BuildContext context, {required Widget Function(BuildCon
                   border: C.line,
                   shadow: Sh.modal,
                 ),
-                child: scroll ? SingleChildScrollView(child: builder(ctx)) : builder(ctx),
+                child: scroll ? EdgeFade(top: 0, bottom: 44, child: SingleChildScrollView(child: builder(ctx))) : builder(ctx),
               ),
             ),
           ),
@@ -2025,7 +2088,7 @@ class KMenu<T> extends StatelessWidget {
         onTap: () async {
           final box = context.findRenderObject() as RenderBox?;
           final at = box == null ? Offset.zero : box.localToGlobal(Offset(0, box.size.height + 4));
-          final v = await menuAt<T>(context, at, items(), title: title);
+          final v = await menuAt<T>(context, at, items(), title: title, anchor: box == null ? null : box.localToGlobal(Offset.zero) & box.size);
           if (v != null) onSelected(v);
         },
         child: IgnorePointer(child: child),
