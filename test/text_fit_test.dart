@@ -158,6 +158,17 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 void main() {
+  for (final d in [Dest.home, Dest.today, Dest.calendar]) {
+    testWidgets('textos de ${d.name} con el reloj de 12 horas', (tester) async {
+      final s = await _boot(tester, const Size(360, 640));
+      s.setSetting('use24h', false);
+      addTearDown(() => s.setSetting('use24h', true));
+      await _settle(tester);
+      Nav.instance.go(d);
+      await _settle(tester);
+      expect(textProblems(tester), isEmpty);
+    });
+  }
   for (final c in _combos) {
     group(c.name, () {
       for (final d in Dest.values.where((d) => d != Dest.personalize)) {
