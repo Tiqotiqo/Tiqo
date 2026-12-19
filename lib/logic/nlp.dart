@@ -186,7 +186,7 @@ ParsedTask parseQuick(String input, DateTime now, {List<String> listNames = cons
     }
   }
 
-  final durM = first(_re('(?:durante|for)\\s+(\\d+)\\s*(min|minutos|minutes|mins|h|horas?|hours?)'));
+  final durM = first(_re('(?:durante|for)\\s+(\\d{1,5})\\s*(min|minutos|minutes|mins|h|horas?|hours?)'));
   if (durM != null) {
     final n = int.parse(durM.group(1)!);
     out.duration = durM.group(2)!.toLowerCase().startsWith('h') ? n * 60 : n;
@@ -389,7 +389,7 @@ ParsedTask parseQuick(String input, DateTime now, {List<String> listNames = cons
   }
 
   final remindRe = RegExp(
-    '$_b(?:aviso|av[ií]same|recu[eé]rdame|remind(?:\\s+me)?)\\s+(\\d+)\\s*(m|min|minutos?|h|horas?|hours?|d|d[ií]as?|days?)(?:\\s+antes|\\s+before)?$_e',
+    '$_b(?:aviso|av[ií]same|recu[eé]rdame|remind(?:\\s+me)?)\\s+(\\d{1,5})\\s*(m|min|minutos?|h|horas?|hours?|d|d[ií]as?|days?)(?:\\s+antes|\\s+before)?$_e',
     caseSensitive: false,
     unicode: true,
   );

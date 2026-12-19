@@ -198,7 +198,7 @@ extension ImportExport on AppState {
           createdAt: date(pick(r, ['created time', 'created'])) ?? now,
           updatedAt: now,
           order: _nextOrder(),
-          isNote: type == 'note',
+          isNote: type == 'note' || status == 'note',
         );
         if (title.startsWith('- [ ] ') || title.startsWith('- [x] ')) t.title = title.substring(6);
         final ext = pick(r, ['taskid', 'id']);

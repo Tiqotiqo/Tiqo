@@ -119,6 +119,7 @@ class Sync {
   static const stores = ['tasks', 'lists', 'habits', 'focus', 'countdowns', 'filters', 'calsources', 'calevents', 'notes', 'subjects', 'sketches', 'boards', 'books', 'databases', 'vaultmisc'];
 
   static final status = ValueNotifier<String>('');
+  static bool failed = false;
   static bool get supported => true;
   static Timer? _timer;
   static Timer? _soon;
@@ -203,6 +204,7 @@ class Sync {
     _running = true;
     status.value = tr('Syncing…', 'Sincronizando…');
     String? error;
+    failed = false;
     try {
       _bootstrap();
       await t.ensure();
@@ -263,6 +265,7 @@ class Sync {
               : e is FileSystemException
                   ? tr('Can\'t write to the folder: ${e.osError?.message ?? e.message}', 'No se puede escribir en la carpeta: ${e.osError?.message ?? e.message}')
                   : tr('Sync error: $e', 'Error al sincronizar: $e');
+      failed = true;
       status.value = error;
     } finally {
       _running = false;

@@ -15,7 +15,7 @@ class IcsEvent {
   final Set<DateTime> exdates;
 }
 
-String _unescape(String v) => v.replaceAll(r'\n', '\n').replaceAll(r'\N', '\n').replaceAll(r'\,', ',').replaceAll(r'\;', ';').replaceAll(r'\\', r'\');
+String _unescape(String v) => v.replaceAllMapped(RegExp(r'\\([nN,;\\])'), (m) => m[1]!.toLowerCase() == 'n' ? '\n' : m[1]!);
 
 DateTime? parseIcsDate(String v) {
   final m = RegExp(r'^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$').firstMatch(v.trim());
