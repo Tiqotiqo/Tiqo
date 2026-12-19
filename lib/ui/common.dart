@@ -1099,17 +1099,22 @@ class CountUp extends StatelessWidget {
 }
 
 class StarMark extends StatelessWidget {
-  const StarMark({super.key, required this.size, required this.color});
+  const StarMark({super.key, required this.size, required this.color, this.rest, this.fill = 1});
   final double size;
   final Color color;
 
+  final Color? rest;
+  final double fill;
+
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _StarPainter(color));
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _StarPainter(color, rest ?? color, fill));
 }
 
 class _StarPainter extends CustomPainter {
-  const _StarPainter(this.color);
+  const _StarPainter(this.color, this.rest, this.fill);
   final Color color;
+  final Color rest;
+  final double fill;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1121,19 +1126,25 @@ class _StarPainter extends CustomPainter {
       i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
     }
     path.close();
-    final paint = Paint()..color = color;
-    if (color.a == 1) {
+    void star(Color c) {
       canvas.drawPath(
           path,
           Paint()
-            ..color = color
+            ..color = c
             ..style = PaintingStyle.stroke
             ..strokeJoin = StrokeJoin.round
             ..strokeWidth = s * .1);
+      canvas.drawPath(path, Paint()..color = c);
     }
-    canvas.drawPath(path, paint);
+
+    if (fill < 1) star(rest);
+    if (fill <= 0) return;
+    canvas.save();
+    canvas.clipRect(Rect.fromLTWH(0, 0, size.width * fill, size.height));
+    star(color);
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_StarPainter old) => old.color != color;
+  bool shouldRepaint(_StarPainter old) => old.color != color || old.rest != rest || old.fill != fill;
 }
