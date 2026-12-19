@@ -26,6 +26,7 @@ import '../tasks/task_detail.dart';
 import '../notes/notes_view.dart' show NoteNav, NoteCard;
 import '../board/board_view.dart' show BoardNav, BoardPreview;
 import '../calendar/calendar_view.dart' show showDayCard;
+import '../library/book_links.dart' show ReadingCard, readingNow;
 import '../mascot.dart';
 import '../motion/motion.dart' show StrikeText;
 import '../ai/ask_tiqo.dart';

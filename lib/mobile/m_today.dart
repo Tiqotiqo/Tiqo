@@ -15,10 +15,12 @@ import '../app/back_layer.dart';
 import '../app/nav.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
+import '../data/vault.dart';
 import '../ui/common.dart';
 import '../ui/glyph.dart';
 import '../ui/habits/habits_view.dart' show HabitNav;
 import '../ui/kit.dart';
+import '../ui/library/book_links.dart' show ReadingCard, readingNow;
 import '../ui/review/day_review.dart';
 import '../ui/review/week_review.dart';
 import '../ui/search/command_palette.dart';
@@ -80,6 +82,8 @@ class _MTodayState extends State<MToday> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    context.watch<Vault>();
+    final reading = destOn(Dest.library) && s.setting('homeReading', true) ? readingNow().firstOrNull : null;
     final now = DateTime.now();
     final today = dateOnly(now);
     if (today != _today) {
@@ -196,6 +200,11 @@ class _MTodayState extends State<MToday> {
               _rise(2, [
                 MLabel(timed.isEmpty ? (isToday ? tr('For today', 'Para hoy') : tr('This day', 'Este día')) : tr('Whenever you want', 'Cuando quieras'), count: loose.length),
                 _TaskCard(tasks: loose, onMore: () => Nav.instance.select(const Sel.smart(SmartList.all))),
+              ]),
+            if (isToday && reading != null)
+              _rise(3, [
+                MLabel(tr('Reading', 'Leyendo'), trailing: MLink(tr('Library', 'Biblioteca'), onTap: () => Nav.instance.go(Dest.library))),
+                ReadingCard(book: reading, color: M.card),
               ]),
             if (habits.isNotEmpty)
               _rise(3, [
