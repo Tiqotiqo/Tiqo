@@ -53,7 +53,7 @@ class BookBlock extends StatelessWidget {
           hoverColor: C.hover,
           padding: const EdgeInsets.all(Sp.md),
           builder: (_) => Row(children: [
-            SizedBox(width: 52, child: AspectRatio(aspectRatio: 2 / 3, child: BookCover(book: b))),
+            SizedBox(width: 62, height: 84, child: BookCover(book: b)),
             const SizedBox(width: Sp.md),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -102,7 +102,7 @@ class ShelfBlock extends StatelessWidget {
           _Missing(tr('No books here yet. Add them in the Library.', 'Aún no hay libros aquí. Añádelos en la Biblioteca.'))
         else
           SizedBox(
-            height: 176,
+            height: 176 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.4),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: books.length,
@@ -110,11 +110,11 @@ class ShelfBlock extends StatelessWidget {
               itemBuilder: (_, i) {
                 final b = books[i];
                 return SizedBox(
-                  width: 84,
+                  width: 96,
                   child: Pressable(
                     onTap: () => editBook(context, b),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      AspectRatio(aspectRatio: 2 / 3, child: BookCover(book: b)),
+                      SizedBox(width: 96, height: 126, child: BookCover(book: b, align: Alignment.bottomLeft)),
                       const SizedBox(height: 6),
                       Text(b.title.isEmpty ? tr('Untitled', 'Sin título') : b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2, height: 1.25)),
                     ]),
