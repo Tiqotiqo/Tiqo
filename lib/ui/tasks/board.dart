@@ -955,7 +955,7 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
     final list = sel.listId == null ? null : s.lists[sel.listId];
     final view = s.viewOf(sel);
     final sub = [
-      if (w.crumb != 'Tareas') w.crumb,
+      if (w.crumb != tr('Tasks', 'Tareas')) w.crumb,
       w.openCount == 0 ? tr('All caught up', 'Al día') : (w.openCount == 1 ? tr('1 pending', '1 pendiente') : tr('${w.openCount} pending', '${w.openCount} pendientes')),
     ].join(' · ');
     return Padding(
