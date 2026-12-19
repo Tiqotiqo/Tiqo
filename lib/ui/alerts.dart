@@ -11,6 +11,7 @@ import '../data/app_state.dart';
 import '../logic/reminders.dart';
 import 'common.dart' show fmtTime;
 import 'kit.dart';
+import 'library/book_links.dart' show openBook;
 import 'notes/notes_view.dart' show NoteNav;
 import 'study/study_view.dart' show StudyNav;
 import '../app/lang.dart';
@@ -29,6 +30,8 @@ void openAlert(Alert a) {
   } else if (a.subjectId != null) {
     StudyNav.open = a.subjectId;
     nav.go(Dest.study);
+  } else if (a.bookId != null) {
+    openBook(a.bookId!);
   }
   Reminders.instance.dismiss(a);
 }
@@ -84,7 +87,7 @@ class _AlertLayerState extends State<AlertLayer> {
     if (n > _seen && AppState.instance.setting('systemNotify', true)) {
       for (final a in pending.skip(_seen)) {
         _notified.add(a.key);
-        NativeWindow.notify(a.title, a.body, key: a.key, actions: a.taskId != null || a.habitId != null || a.noteId != null);
+        NativeWindow.notify(a.title, a.body, key: a.key, actions: a.taskId != null || a.habitId != null || a.noteId != null || a.bookId != null);
       }
     }
     final live = {for (final a in pending) a.key};
@@ -196,7 +199,7 @@ class _AlertCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(left: 44, right: Sp.xs + 2),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (alert.taskId != null || alert.noteId != null) ...[
+              if (alert.taskId != null || alert.noteId != null || alert.bookId != null) ...[
                 Builder(builder: (bc) => Btn(tr('Snooze', 'Posponer'), icon: Ic.clock, dense: true, onTap: () => _snooze(bc))),
                 const SizedBox(width: Sp.xs),
               ],
@@ -229,8 +232,13 @@ class _AlertCard extends StatelessWidget {
                   Nav.instance.go(Dest.study);
                   r.dismiss(alert);
                 }),
-              if (alert.taskId != null || alert.habitId != null || alert.noteId != null)
-                Btn(tr('Done', 'Hecho'), icon: Ic.check, primary: true, dense: true, onTap: () => r.done(alert)),
+              if (alert.bookId != null)
+                Btn(tr('Open book', 'Abrir libro'), ghost: true, dense: true, onTap: () {
+                  openBook(alert.bookId!);
+                  r.dismiss(alert);
+                }),
+              if (alert.taskId != null || alert.habitId != null || alert.noteId != null || alert.bookId != null)
+                Btn(alert.bookId != null ? tr('I read today', 'Hoy he leído') : tr('Done', 'Hecho'), icon: Ic.check, primary: true, dense: true, onTap: () => r.done(alert)),
                 ]),
               ),
             ]),

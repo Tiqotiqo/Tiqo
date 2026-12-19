@@ -8,7 +8,7 @@ import '../data/vault.dart';
 import '../app/lang.dart';
 
 class Alert {
-  Alert({required this.key, required this.title, required this.body, required this.at, this.taskId, this.habitId, this.noteId, this.countdownId, this.subjectId});
+  Alert({required this.key, required this.title, required this.body, required this.at, this.taskId, this.habitId, this.noteId, this.countdownId, this.subjectId, this.bookId});
   final String key;
   final String title;
   final String body;
@@ -21,6 +21,8 @@ class Alert {
   final String? countdownId;
 
   final String? subjectId;
+
+  final String? bookId;
 }
 
 DateTime? reminderTime(Task t, int minutesBefore, {int allDayAt = 9 * 60}) {
@@ -46,6 +48,14 @@ class Reminders extends ChangeNotifier {
   Timer? _timer;
   final Set<String> _fired = {};
   DateTime? _started;
+
+  static const _bookAt = 20 * 60;
+
+  static String _away(Book b, DateTime at) {
+    final n = calDays(b.lastRead!, at);
+    final gone = n == 1 ? tr('1 day without reading it', 'Llevas 1 día sin leerlo') : tr('$n days without reading it', 'Llevas $n días sin leerlo');
+    return b.page > 0 ? '$gone · ${tr('you\'re on page ${b.page}', 'vas por la página ${b.page}')}' : gone;
+  }
 
   void start() {
     if (_timer != null) return;
@@ -123,6 +133,13 @@ class Reminders extends ChangeNotifier {
         if (sAt != null && !sAt.isAfter(now)) {
           out.add(Alert(key: 'sn|${n.id}|$snooze', title: n.title.isEmpty ? tr('Note', 'Nota') : n.title, body: tr('Snoozed', 'Pospuesta'), at: sAt, noteId: n.id));
         }
+      }
+      for (final b in v.books.values) {
+        final at = b.nudgeAfter(window, _bookAt);
+        if (at != null && !at.isAfter(now)) out.add(Alert(key: 'b|${b.id}|${at.toIso8601String()}', title: b.title, body: _away(b, at), at: at, bookId: b.id));
+        final snooze = s.setting<String?>('snooze:b:${b.id}', null);
+        final sAt = snooze == null ? null : DateTime.tryParse(snooze);
+        if (sAt != null && !sAt.isAfter(now)) out.add(Alert(key: 'sb|${b.id}|$snooze', title: b.title, body: tr('Snoozed', 'Pospuesto'), at: sAt, bookId: b.id));
       }
       if (dayDue) {
         for (final sub in v.subjects.values) {
@@ -207,6 +224,13 @@ class Reminders extends ChangeNotifier {
     }
     final v = Vault.instance;
     if (v.ready) {
+      for (final b in v.books.values) {
+        final at = b.nudgeAfter(now, _bookAt);
+        if (at != null && inRange(at)) out.add(Alert(key: 'b|${b.id}|${at.toIso8601String()}', title: b.title, body: _away(b, at), at: at, bookId: b.id));
+        final snooze = s.setting<String?>('snooze:b:${b.id}', null);
+        final sAt = snooze == null ? null : DateTime.tryParse(snooze);
+        if (sAt != null && inRange(sAt)) out.add(Alert(key: 'sb|${b.id}|$snooze', title: b.title, body: tr('Snoozed', 'Pospuesto'), at: sAt, bookId: b.id));
+      }
       for (final n in v.notes.values) {
         final at = n.remindAt;
         if (at != null && inRange(at)) out.add(Alert(key: 'n|${n.id}|${at.toIso8601String()}', title: n.title.isEmpty ? tr('Note', 'Nota') : n.title, body: tr('Note', 'Nota'), at: at, noteId: n.id));
@@ -223,6 +247,7 @@ class Reminders extends ChangeNotifier {
       _fired.add(a.key);
       if (a.key.startsWith('s|')) AppState.instance.setSetting('snooze:${a.taskId}', null);
       if (a.key.startsWith('sh|')) AppState.instance.setSetting('snooze:h:${a.habitId}', null);
+      if (a.key.startsWith('sb|')) AppState.instance.setSetting('snooze:b:${a.bookId}', null);
       if (a.key.startsWith('sn|')) AppState.instance.setSetting('snooze:n:${a.noteId}', null);
       if (!pending.any((p) => p.key == a.key)) pending.add(a);
     }
@@ -241,6 +266,7 @@ class Reminders extends ChangeNotifier {
     if (a.taskId != null) AppState.instance.setSetting('snooze:${a.taskId}', at);
     if (a.habitId != null) AppState.instance.setSetting('snooze:h:${a.habitId}', at);
     if (a.noteId != null) AppState.instance.setSetting('snooze:n:${a.noteId}', at);
+    if (a.bookId != null) AppState.instance.setSetting('snooze:b:${a.bookId}', at);
     dismiss(a);
   }
 
@@ -256,6 +282,7 @@ class Reminders extends ChangeNotifier {
     if (t != null && t.isOpen) s.complete(t);
     final h = a.habitId == null ? null : s.habits[a.habitId];
     if (h != null && !h.quit && !h.doneOn(DateTime.now())) s.habitTap(h, DateTime.now(), set: h.goalOn(DateTime.now()));
+    if (a.bookId != null) Vault.instance.readToday(a.bookId!);
     final n = a.noteId == null ? null : Vault.instance.notes[a.noteId];
     if (n != null && n.remindAt != null && !n.remindAt!.isAfter(DateTime.now())) Vault.instance.setNoteReminder(n, null);
     dismiss(a);
