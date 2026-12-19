@@ -297,7 +297,7 @@ void seedDemoBooks(Vault v) {
       ..pages = pages
       ..page = page
       ..status = st
-      ..rating = rating
+      ..rating = rating.toDouble()
       ..added = now.subtract(Duration(days: ago + 20));
     if (st != BookStatus.toRead) b.started = now.subtract(Duration(days: ago + 14));
     if (st == BookStatus.finished) b.finished = now.subtract(Duration(days: ago));

@@ -114,6 +114,7 @@ extension TaskOps on AppState {
 
   void complete(Task t) {
     if (!t.isOpen) return;
+    if (t.bookId != null) Vault.instance.readToday(t.bookId!);
     _action(tr('Complete task', 'Completar tarea'), () {
       final now = DateTime.now();
       final r = t.recurrence;

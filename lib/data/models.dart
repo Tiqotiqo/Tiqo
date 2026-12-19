@@ -211,6 +211,7 @@ class Task {
     List<TaskEvent>? history,
     List<Attachment>? attachments,
     this.habitId,
+    this.bookId,
     this.template = false,
     this.started = false,
     this.column,
@@ -257,6 +258,7 @@ class Task {
   List<Attachment> attachments;
 
   String? habitId;
+  String? bookId;
   bool template;
 
   bool started;
@@ -314,6 +316,7 @@ class Task {
         'history': [for (final h in history) h.toJson()],
         'attachments': [for (final a in attachments) a.toJson()],
         'habitId': habitId,
+        if (bookId != null) 'bookId': bookId,
         'template': template,
         'started': started,
         if (column != null) 'col': column,
@@ -352,6 +355,7 @@ class Task {
         history: [for (final h in (j['history'] as List? ?? const [])) TaskEvent.fromJson(h as Map)],
         attachments: [for (final a in (j['attachments'] as List? ?? const [])) Attachment.fromJson(a as Map)],
         habitId: j['habitId'] as String?,
+        bookId: j['bookId'] as String?,
         template: j['template'] == true,
         started: j['started'] == true,
         column: j['col'] as String?,
