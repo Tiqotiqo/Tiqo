@@ -7,7 +7,9 @@ import 'package:flutter/material.dart';
 
 import '../../app/lang.dart';
 import '../../app/theme.dart';
+import '../../data/app_state.dart';
 import '../../data/vault.dart';
+import '../ascii/ascii_field.dart' show AsciiMotion;
 
 const _turn = .46;
 const _camera = 4.4;
@@ -52,17 +54,24 @@ class BookShape {
 }
 
 class BookCover extends StatefulWidget {
-  const BookCover({super.key, required this.book, this.preview, this.image, this.align = Alignment.bottomCenter});
+  const BookCover({super.key, required this.book, this.preview, this.image, this.align = Alignment.bottomCenter, this.loading = false, this.bare = false});
+
+  static final coming = <String>{};
+
   final Book book;
   final String? preview;
   final Uint8List? image;
   final Alignment align;
+  final bool loading;
+
+  final bool bare;
 
   @override
   State<BookCover> createState() => _BookCoverState();
 }
 
 class _BookCoverState extends State<BookCover> {
+  bool _live = false;
   static final _cache = <String, (int, Uint8List)>{};
   static final _looks = <int, (double, Color)>{};
 
@@ -106,11 +115,13 @@ class _BookCoverState extends State<BookCover> {
   @override
   Widget build(BuildContext context) {
     final book = widget.book;
-    final raw = widget.preview ?? Vault.instance.blob(book.coverKey);
+    final raw = widget.bare ? null : widget.preview ?? Vault.instance.blob(book.coverKey);
     final img = widget.image ?? _bytes(widget.preview != null ? 'preview' : book.coverKey, raw);
+    final waiting = img == null && (widget.loading || BookCover.coming.contains(book.id));
+    _live |= waiting;
     final cloth = _Cloth.of(book);
     var ratio = cloth.ratio;
-    var tone = cloth.base;
+    var tone = waiting ? C.s6 : cloth.base;
     if (img != null && img.isNotEmpty) {
       final key = _keyOf(img);
       final look = _looks[key];
@@ -123,7 +134,7 @@ class _BookCoverState extends State<BookCover> {
     return RepaintBoundary(
       child: Semantics(
         image: true,
-        label: book.title.isEmpty ? tr('Untitled', 'Sin título') : book.title,
+        label: [book.title.isEmpty ? tr('Untitled', 'Sin título') : book.title, if (waiting) tr('cover on its way', 'la portada está llegando')].join(', '),
         excludeSemantics: true,
         child: LayoutBuilder(builder: (context, c) {
           final box = c.biggest;
@@ -134,10 +145,26 @@ class _BookCoverState extends State<BookCover> {
             (box.height - floor - b.height * s) * (widget.align.y + 1) / 2 - b.top * s,
           );
           final w = ratio * s;
+          Widget face = img != null
+              ? Image.memory(
+                  img,
+                  key: ValueKey(_keyOf(img)),
+                  fit: BoxFit.cover,
+                  width: w,
+                  height: s,
+                  gaplessPlayback: true,
+                  filterQuality: FilterQuality.medium,
+                  cacheHeight: max(64, ((s * MediaQuery.devicePixelRatioOf(context) * 1.2) / 64).ceil() * 64),
+                  errorBuilder: (_, _, _) => _ClothFace(book: book, cloth: cloth, w: w, h: s),
+                )
+              : waiting
+                  ? _ComingFace(key: const ValueKey('coming'), step: max(4, w / 13))
+                  : _ClothFace(key: const ValueKey('cloth'), book: book, cloth: cloth, w: w, h: s);
+          if (_live) face = AnimatedSwitcher(duration: Mo.panel, switchInCurve: Mo.enter, layoutBuilder: (now, old) => Stack(fit: StackFit.expand, children: [...old, ?now]), child: face);
           return SizedBox.fromSize(
             size: box,
             child: CustomPaint(
-              painter: _BodyPainter(shape, s, origin, tone),
+              painter: _BodyPainter(shape, s, origin, tone, book.status == BookStatus.reading && book.page > 0 ? book.progress : null, Tq.of(context).accent),
               child: Stack(clipBehavior: Clip.none, children: [
                 Positioned(
                   left: 0,
@@ -150,18 +177,7 @@ class _BookCoverState extends State<BookCover> {
                       borderRadius: BorderRadius.horizontal(left: Radius.circular(w * .01), right: Radius.circular(w * .018 + .5)),
                       child: CustomPaint(
                         foregroundPainter: _LightPainter(printed: img != null),
-                        child: img != null
-                            ? Image.memory(
-                                img,
-                                fit: BoxFit.cover,
-                                width: w,
-                                height: s,
-                                gaplessPlayback: true,
-                                filterQuality: FilterQuality.medium,
-                                cacheHeight: max(64, ((s * MediaQuery.devicePixelRatioOf(context) * 1.2) / 64).ceil() * 64),
-                                errorBuilder: (_, _, _) => _ClothFace(book: book, cloth: cloth, w: w, h: s),
-                              )
-                            : _ClothFace(book: book, cloth: cloth, w: w, h: s),
+                        child: face,
                       ),
                     ),
                   ),
@@ -176,11 +192,13 @@ class _BookCoverState extends State<BookCover> {
 }
 
 class _BodyPainter extends CustomPainter {
-  _BodyPainter(this.shape, this.s, this.o, this.tone);
+  _BodyPainter(this.shape, this.s, this.o, this.tone, this.mark, this.ink);
   final BookShape shape;
   final double s;
   final Offset o;
   final Color tone;
+  final double? mark;
+  final Color ink;
 
   static const _paper = Color(0xFFE7E0D1);
   static const _paperShade = Color(0xFF8F8775);
@@ -229,11 +247,18 @@ class _BodyPainter extends CustomPainter {
       pages,
       Paint()..shader = ui.Gradient.linear(_p(px, 0, z1), _p(px, 1, z1), [const Color(0x00000000), const Color(0x00000000), const Color(0x59000000)], const [0, .55, 1]),
     );
+    if (mark case final m?) {
+      final z = z0 + (z1 - z0) * m.clamp(.06, .94);
+      final end = r + .05;
+      Path flag(double y0, double y1) => Path()..addPolygon([_p(px, y0, z), _p(end, y0, z), _p(end, y1, z), _p(px, y1, z)], true);
+      canvas.drawPath(flag(.145, .205), Paint()..color = Colors.black.withValues(alpha: .3));
+      canvas.drawPath(flag(.14, .195), Paint()..color = ink);
+    }
     canvas.drawPath(_side(r, 0, 1, -_board, 0), Paint()..color = lit);
   }
 
   @override
-  bool shouldRepaint(_BodyPainter old) => old.s != s || old.o != o || old.tone != tone || old.shape.ratio != shape.ratio || old.shape.depth != shape.depth;
+  bool shouldRepaint(_BodyPainter old) => old.s != s || old.o != o || old.tone != tone || old.mark != mark || old.ink != ink || old.shape.ratio != shape.ratio || old.shape.depth != shape.depth;
 }
 
 class _LightPainter extends CustomPainter {
@@ -311,8 +336,58 @@ class _Cloth {
   }
 }
 
+class _ComingFace extends StatefulWidget {
+  const _ComingFace({super.key, required this.step});
+  final double step;
+
+  @override
+  State<_ComingFace> createState() => _ComingFaceState();
+}
+
+class _ComingFaceState extends State<_ComingFace> with SingleTickerProviderStateMixin {
+  late final _t = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
+
+  @override
+  void initState() {
+    super.initState();
+    if (!AppState.instance.reduceMotion && AsciiMotion.enabled) _t.repeat();
+  }
+
+  @override
+  void dispose() {
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _Wave(_t, widget.step));
+}
+
+class _Wave extends CustomPainter {
+  _Wave(this.t, this.step) : super(repaint: t);
+  final Animation<double> t;
+  final double step;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = C.s5);
+    canvas.clipRect(Offset.zero & size);
+    final p = Paint();
+    for (var y = step / 2; y < size.height; y += step) {
+      for (var x = step / 2; x < size.width; x += step) {
+        final v = pow(.5 + .5 * sin((x / size.width + y / size.height * 1.3) * 3.6 - t.value * 2 * pi), 3).toDouble();
+        p.color = C.text2.withValues(alpha: .14 + .62 * v);
+        canvas.drawCircle(Offset(x, y), step * (.1 + .26 * v), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Wave old) => old.step != step;
+}
+
 class _ClothFace extends StatelessWidget {
-  const _ClothFace({required this.book, required this.cloth, required this.w, required this.h});
+  const _ClothFace({super.key, required this.book, required this.cloth, required this.w, required this.h});
   final Book book;
   final _Cloth cloth;
   final double w;
