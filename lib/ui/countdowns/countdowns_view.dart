@@ -131,7 +131,7 @@ class CountdownsView extends StatelessWidget {
                       icon: Ic.clock,
                       color: C.text2,
                       title: tr('Time', 'Hora'),
-                      value: c0HasTime(date) ? DateFormat('HH:mm').format(date) : tr('No time', 'Sin hora'),
+                      value: c0HasTime(date) ? fmtTime(date) : tr('No time', 'Sin hora'),
                       trailing: c0HasTime(date) ? MRound(Ic.x, size: 30, fill: M.card, tip: tr('Remove time', 'Quitar hora'), onTap: () => set(() => date = DateTime(date.year, date.month, date.day))) : null,
                       chevron: !c0HasTime(date),
                       onTap: () async {
@@ -151,7 +151,7 @@ class CountdownsView extends StatelessWidget {
                 if (d != null) set(() => date = DateTime(d.year, d.month, d.day, date.hour, date.minute));
               }),
               const SizedBox(width: Sp.sm),
-              Btn(c0HasTime(date) ? DateFormat('HH:mm').format(date) : tr('Time', 'Hora'), icon: Ic.clock, ghost: !c0HasTime(date), onTap: () async {
+              Btn(c0HasTime(date) ? fmtTime(date) : tr('Time', 'Hora'), icon: Ic.clock, ghost: !c0HasTime(date), onTap: () async {
                 final t = await pickTimeSq(context: ctx, initialTime: c0HasTime(date) ? TimeOfDay.fromDateTime(date) : const TimeOfDay(hour: 9, minute: 0));
                 if (t != null) set(() => date = DateTime(date.year, date.month, date.day, t.hour, t.minute));
               }),
@@ -286,7 +286,7 @@ bool c0HasTime(DateTime d) => d.hour != 0 || d.minute != 0;
 String _left(Countdown c, DateTime now) {
   final d = c.nextDate(now);
   final at = DateTime(d.year, d.month, d.day, c.date.hour, c.date.minute);
-  final hm = DateFormat('HH:mm').format(at);
+  final hm = fmtTime(at);
   if (!c0HasTime(c.date)) return dateOnly(at) == dateOnly(now) ? tr('Today', 'Hoy') : DateFormat('EEEE', Lang.code).format(at);
   if (dateOnly(at) != dateOnly(now)) return hm;
   final diff = at.difference(now);

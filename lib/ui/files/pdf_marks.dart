@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../app/icons.dart';
+import '../common.dart';
 import '../kit.dart';
 import 'file_stat.dart';
 import '../../app/lang.dart';
@@ -206,7 +207,7 @@ Future<void> showFileInfo(BuildContext context, {required String name, required 
   final info = isPdf ? _info(bytes) : <String, String>{};
   final st = path == null ? null : await statFile(path);
   if (!context.mounted) return;
-  final f = DateFormat(Lang.es ? "d MMM y, HH:mm" : "MMM d, y, HH:mm", Lang.code);
+  final f = DateFormat(Lang.es ? "d MMM y, $hourFmt" : "MMM d, y, $hourFmt", Lang.code);
   String? d(DateTime? x) => x == null ? null : f.format(x);
   final rows = <(String, String?)>[
     (tr('Name', 'Nombre'), name),

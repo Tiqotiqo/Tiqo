@@ -440,7 +440,7 @@ String _when(DateTime d) {
   final diff = now.difference(d);
   if (diff.inMinutes < 1) return tr('now', 'ahora');
   if (diff.inHours < 1) return tr('${diff.inMinutes} min ago', 'hace ${diff.inMinutes} min');
-  if (dateOnly(d) == dateOnly(now)) return tr('today, ${DateFormat('HH:mm').format(d)}', 'hoy, ${DateFormat('HH:mm').format(d)}');
+  if (dateOnly(d) == dateOnly(now)) return tr('today, ${fmtTime(d)}', 'hoy, ${fmtTime(d)}');
   if (dateOnly(d) == DateTime(now.year, now.month, now.day - 1)) return tr('yesterday', 'ayer');
   return DateFormat(d.year == now.year ? 'd MMM' : 'd MMM y', Lang.code).format(d);
 }

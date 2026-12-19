@@ -89,7 +89,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final fmt = DateFormat(Lang.es ? 'd MMM, HH:mm' : 'MMM d, HH:mm', Lang.code);
+    final fmt = DateFormat(Lang.es ? 'd MMM, $hourFmt' : 'MMM d, $hourFmt', Lang.code);
     return Padding(
       padding: const EdgeInsets.all(Sp.xl),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -217,7 +217,7 @@ Future<void> showEvent(BuildContext context, CalEvent e) async {
   final s = AppState.instance;
   final src = s.sources[e.calendar];
   if (src == null && !e.id.startsWith('exam:')) return editEvent(context, e: e);
-  final f = DateFormat(Lang.es ? "EEEE d 'de' MMMM, HH:mm" : "EEEE, MMMM d, HH:mm", Lang.code);
+  final f = DateFormat(Lang.es ? "EEEE d 'de' MMMM, $hourFmt" : "EEEE, MMMM d, $hourFmt", Lang.code);
   return showSqDialog(
     context,
     width: 440,
@@ -327,12 +327,12 @@ class _EventEditorState extends State<_EventEditor> {
 
   Future<void> _pickDay() async {
     final d = await pickDateSq(context: context, initialDate: _day, firstDate: DateTime(2000), lastDate: DateTime(2100), locale: Locale(Lang.code));
-    if (d != null) setState(() => _day = dateOnly(d));
+    if (d != null && mounted) setState(() => _day = dateOnly(d));
   }
 
   Future<void> _pickTime(bool from) async {
     final t = await pickTimeSq(context: context, initialTime: from ? _from : _to);
-    if (t == null) return;
+    if (t == null || !mounted) return;
     setState(() {
       if (from) {
         final len = _mins(_to) - _mins(_from);

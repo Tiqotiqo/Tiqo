@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../app/icons.dart';
 import 'common.dart';
+import '../data/app_state.dart';
 import '../data/models.dart' show addDays;
 import 'kit.dart';
 import '../app/lang.dart';
@@ -221,8 +222,10 @@ class _TimeBodyState extends State<_TimeBody> {
     _mc.animateToItem(_mc.selectedItem - (_mc.selectedItem % 60) + m, duration: Mo.base, curve: Mo.ease);
   }
 
-  Widget _wheel(FixedExtentScrollController c, int count, int Function(int) value, ValueChanged<int> onChange) => SizedBox(
-        width: 76,
+  static String _two(int i) => i.toString().padLeft(2, '0');
+
+  Widget _wheel(FixedExtentScrollController c, int count, String Function(int) value, ValueChanged<int> onChange, {double width = 76}) => SizedBox(
+        width: width,
         height: 176,
         child: ListWheelScrollView.useDelegate(
           controller: c,
@@ -236,7 +239,7 @@ class _TimeBodyState extends State<_TimeBody> {
           },
           childDelegate: ListWheelChildBuilderDelegate(
             builder: (_, i) => Center(
-              child: Text(value(i % count).toString().padLeft(2, '0'),
+              child: Text(value(i % count),
                   style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
             ),
           ),
@@ -246,6 +249,7 @@ class _TimeBodyState extends State<_TimeBody> {
   @override
   Widget build(BuildContext context) {
     const quick = [(9, 0), (12, 0), (17, 0), (20, 0)];
+    final use24 = AppState.instance.use24h;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Sp.lg + 2, Sp.lg, Sp.lg + 2, Sp.lg + 2),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -256,7 +260,7 @@ class _TimeBodyState extends State<_TimeBody> {
             if (i > 0) const SizedBox(width: 6),
             Expanded(
               child: _Chip(
-                label: '${quick[i].$1}:00',
+                label: use24 ? '${quick[i].$1}:00' : fmtHour(quick[i].$1),
                 on: _h == quick[i].$1 && _m == quick[i].$2,
                 onTap: () => _jump(quick[i].$1, quick[i].$2),
               ),
@@ -267,9 +271,9 @@ class _TimeBodyState extends State<_TimeBody> {
         Stack(alignment: Alignment.center, children: [
           Container(height: 44, decoration: BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(14))),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            _wheel(_hc, 24, (i) => i, (v) => _h = v),
+            _wheel(_hc, 24, (i) => use24 ? _two(i) : fmtHour(i), (v) => _h = v, width: use24 ? 76 : 100),
             const Text(':', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, color: C.faint)),
-            _wheel(_mc, 60, (i) => i, (v) => _m = v),
+            _wheel(_mc, 60, _two, (v) => _m = v),
           ]),
         ]),
         const SizedBox(height: Sp.lg),
