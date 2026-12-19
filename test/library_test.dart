@@ -11,6 +11,8 @@ import 'package:tiqo/data/app_state.dart';
 import 'package:tiqo/data/vault.dart';
 import 'package:tiqo/logic/book_lookup.dart';
 import 'package:tiqo/ui/library/book_art.dart';
+import 'package:tiqo/ui/kit.dart';
+import 'package:tiqo/ui/library/book_links.dart';
 import 'package:tiqo/ui/library/library_view.dart';
 
 final _reply = jsonEncode({
@@ -102,14 +104,77 @@ void main() {
     test('errors come back as a sentence, never as an exception', () async {
       for (final r in [(0, 'sin red'), (429, ''), (500, ''), (200, '<html>')]) {
         BookLookup.fetchText = (_) async => r;
-        final (hits, error) = await BookLookup.search('algo');
-        expect(hits, isEmpty);
-        expect(error, isNotEmpty);
+        final got = await BookLookup.search('algo');
+        expect(got.hits, isEmpty);
+        expect(got.error, isNotEmpty);
       }
     });
   });
 
+  group('catalog pages and covers', () {
+    test('knows when there are more results', () async {
+      final asked = <String>[];
+      BookLookup.fetchText = (u) async {
+        asked.add(u);
+        return (200, jsonEncode({'numFound': 20, 'docs': [{'key': '/works/OL1W', 'title': 'Uno'}]}));
+      };
+      final first = await BookLookup.search('algo'), second = await BookLookup.search('algo', page: 2);
+      expect((first.more, second.more, first.hits.single.work), (true, false, '/works/OL1W'));
+      expect(asked.last, contains('page=2'));
+    });
+
+    test('covers in your language come first, without repeats', () async {
+      BookLookup.fetchText = (_) async => (200, jsonEncode({'entries': [
+        {'covers': [3], 'languages': [{'key': '/languages/ger'}]},
+        {'covers': [5, 6], 'languages': [{'key': '/languages/${Lang.es ? 'spa' : 'eng'}'}]},
+        {'covers': [-1]},
+        {'covers': [3]},
+        {},
+      ]}));
+      expect(await BookLookup.covers('/works/OL1W'), [5, 3]);
+      expect(await BookLookup.covers('../evil'), isEmpty);
+    });
+  });
+
   group('book', () {
+    test('half stars, tags and the rest survive a round trip', () {
+      final b = Book(id: 'a', rating: 4.5, tags: ['Para releer'], series: 'Dune 1', format: 'audio', lent: 'Ana', ref: '/works/OL1W', nudge: 3, log: {'2026-01-02': 20});
+      final c = Book.fromJson(jsonDecode(jsonEncode(b.toJson())) as Map<String, dynamic>);
+      expect((c.rating, c.tags.single, c.series, c.format, c.lent, c.ref, c.nudge, c.log['2026-01-02']), (4.5, 'Para releer', 'Dune 1', 'audio', 'Ana', '/works/OL1W', 3, 20));
+      expect(Book(id: 'a', rating: 4).toJson()['rating'], isA<int>());
+    });
+
+    test('the day\'s pages add up and going back never subtracts', () {
+      final b = Book(id: 'a', pages: 300, status: BookStatus.reading), d = DateTime(2026, 1, 5, 22);
+      b.readTo(20, d);
+      b.readTo(50, d);
+      b.readTo(40, d);
+      expect((b.page, b.log['2026-01-05']), (40, 50));
+      b.readTo(900, DateTime(2026, 1, 6));
+      expect((b.page, b.log['2026-01-06'], b.lastRead), (300, 260, DateTime(2026, 1, 6)));
+    });
+
+    test('the nudge comes after the days chosen and again if you still don\'t read', () {
+      final b = Book(id: 'a', status: BookStatus.reading, nudge: 3, started: DateTime(2026, 1, 1), log: {'2026-01-05': 10});
+      expect(b.nudgeAfter(DateTime(2026, 1, 6), 1200), DateTime(2026, 1, 8, 20));
+      expect(b.nudgeAfter(DateTime(2026, 1, 8, 21), 1200), DateTime(2026, 1, 11, 20));
+      b.status = BookStatus.finished;
+      expect(b.nudgeAfter(DateTime(2026, 1, 6), 1200), isNull);
+    });
+
+    test('reading time starts on the next chosen day', () {
+      final now = DateTime(2026, 1, 7, 22);
+      expect(firstReading({}, 1260, now), DateTime(2026, 1, 8, 21));
+      expect(firstReading({1, 5}, 1260, now), DateTime(2026, 1, 9, 21));
+    });
+
+    test('a board card that holds a book is told apart from text', () {
+      expect(fencedBook(bookFence(Book(id: 'x1'))), 'x1');
+      expect(fencedBook('hola\n```book\nx1\n```'), isNull);
+    });
+
+    test('each half of a star counts', () => expect([for (final x in [2.0, 15.0, 85.0, 99.0, 200.0]) BookStars.at(x, 20)], [.5, 1, 4.5, 5, 5]));
+
     test('finishing fills the dates and pages, going back clears them', () {
       final b = Book(id: 'a', pages: 300, page: 120, status: BookStatus.reading, started: DateTime(2026, 1, 1));
       b.moveTo(BookStatus.finished, DateTime(2026, 2, 1));
@@ -207,6 +272,77 @@ void main() {
       }
     }
 
+    for (final size in const [Size(320, 640), Size(412, 915), Size(1440, 900)]) {
+      testWidgets('hundreds of books keep their place at ${size.width.toInt()}', (t) async {
+        for (var i = 0; i < 300; i++) {
+          v.newBook(title: 'Libro $i', author: 'Autor ${i % 20}')
+            ..pages = i * 7
+            ..moveTo(BookStatus.values[i % 4], DateTime(2020 + i % 6));
+        }
+        await open(t, size: size);
+        for (final (label, _) in [(Lang.es ? 'Por leer' : 'To read', 0), (Lang.es ? 'Leídos' : 'Finished', 0)]) {
+          await t.tap(find.text(label).first);
+          await t.pump(const Duration(milliseconds: 120));
+          expect(t.takeException(), isNull);
+          await t.pump(const Duration(seconds: 1));
+          await t.pump(const Duration(seconds: 1));
+          for (var k = 0; k < 4; k++) {
+            final tiles = [for (final e in find.byType(BookCover).evaluate()) e.renderObject! as RenderBox];
+            final rects = [for (final b in tiles) b.localToGlobal(Offset.zero) & b.size];
+            expect(rects, isNotEmpty);
+            for (var i = 0; i < rects.length; i++) {
+              expect(rects[i].left, greaterThanOrEqualTo(0));
+              expect(rects[i].right, lessThanOrEqualTo(size.width));
+              for (var j = i + 1; j < rects.length; j++) {
+                expect(rects[i].deflate(.5).overlaps(rects[j].deflate(.5)), isFalse);
+              }
+            }
+            await t.drag(find.byType(CustomScrollView), const Offset(0, -700));
+            await t.pump(const Duration(seconds: 1));
+            await t.pump(const Duration(seconds: 1));
+          }
+          expect(t.takeException(), isNull);
+        }
+      });
+    }
+
+    testWidgets('removing the cover removes it', (t) async {
+      final b = v.newBook(title: 'Dune');
+      v.setBlob(b.coverKey, base64Encode(File('assets/icon.png').existsSync() ? File('assets/icon.png').readAsBytesSync() : List.filled(500, 1)));
+      await open(t);
+      editBook(t.element(find.byType(LibraryView)), b);
+      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(seconds: 1));
+      final remove = find.text(Lang.es ? 'Quitar' : 'Remove');
+      await t.tap(remove);
+      await t.pump(const Duration(seconds: 1));
+      expect(remove, findsNothing);
+      expect(t.widgetList<BookCover>(find.byType(BookCover)).last.bare, isTrue);
+      final save = find.text(Lang.es ? 'Guardar' : 'Save');
+      await t.ensureVisible(save);
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(save);
+      await t.pump(const Duration(seconds: 1));
+      expect(v.blob(b.coverKey), isNull);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a long menu fades, scrolls and opens on the chosen one', (t) async {
+      await open(t, size: const Size(1440, 900));
+      final at = t.element(find.byType(LibraryView));
+      int? got;
+      menuAt<int>(at, Offset.zero, [for (var i = 0; i < 30; i++) MenuOpt(i, 'Opción $i', selected: i == 20)], anchor: const Rect.fromLTWH(1300, 40, 100, 30), maxHeight: 264).then((r) => got = r);
+      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('Opción 20').hitTestable(), findsOneWidget);
+      expect(t.getRect(find.text('Opción 20')).right, lessThan(1440));
+      await t.drag(find.text('Opción 20'), const Offset(0, -600));
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.text('Opción 29'));
+      await t.pump(const Duration(seconds: 1));
+      expect(got, 29);
+    });
+
     testWidgets('search, pick and save fills the book in', (t) async {
       BookLookup.fetchText = (_) async => (200, _reply);
       final asked = <String>[];
@@ -243,9 +379,10 @@ void main() {
       await t.tap(done);
       await t.pump(const Duration(seconds: 1));
       await t.pump(const Duration(seconds: 1));
-      await t.tap(find.bySemanticsLabel(Lang.es ? '4 de 5' : '4 of 5'));
+      final stars = t.getRect(find.byWidgetPredicate((w) => w is BookStars && w.onTap != null));
+      await t.tapAt(Offset(stars.left + stars.width * .65, stars.center.dy));
       await t.pump(const Duration(seconds: 1));
-      expect((b.status, b.page, b.rating), (BookStatus.finished, 700, 4));
+      expect((b.status, b.page, b.rating), (BookStatus.finished, 700, 3.5));
       await t.pump(const Duration(seconds: 1));
     });
 

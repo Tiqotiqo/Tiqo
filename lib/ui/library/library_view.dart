@@ -9,11 +9,13 @@ import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../app/nav.dart';
 import '../../app/theme.dart';
+import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../common.dart';
 import '../kit.dart';
 import 'book_art.dart';
 import 'book_editor.dart';
+import 'book_links.dart';
 import 'shelf_art.dart';
 
 export 'book_art.dart' show BookCover;
@@ -28,9 +30,9 @@ String bookStatusLabel(BookStatus s) => switch (s) {
       BookStatus.dropped => tr('Dropped', 'Abandonado'),
     };
 
-String bookLine(Book b) => [_name(b), if (b.author.isNotEmpty) b.author].join(' · ');
+String bookLine(Book b) => [bookName(b), if (b.author.isNotEmpty) b.author].join(' · ');
 
-String _name(Book b) => b.title.isEmpty ? tr('Untitled', 'Sin título') : b.title;
+String bookName(Book b) => b.title.isEmpty ? tr('Untitled', 'Sin título') : b.title;
 
 typedef Shelf = ({String title, String sub, List<Book> books});
 
@@ -56,6 +58,14 @@ String _tally(List<Book> l) {
   return pages == 0 ? n : '$n · ${tr('$p pages', '$p páginas')}';
 }
 
+List<String> bookTags(Iterable<Book> all) {
+  final n = <String, int>{};
+  for (final t in all.expand((b) => b.tags)) {
+    n[t] = (n[t] ?? 0) + 1;
+  }
+  return n.keys.toList()..sort((a, b) => n[a] != n[b] ? n[b]!.compareTo(n[a]!) : a.compareTo(b));
+}
+
 void removeBook(BuildContext context, Book b) {
   final v = Vault.instance;
   final kept = v.blob(b.coverKey);
@@ -64,9 +74,15 @@ void removeBook(BuildContext context, Book b) {
 }
 
 void _move(BuildContext context, Book b, BookStatus s) {
+  if (s == BookStatus.finished && b.status == BookStatus.reading && b.pages > 0) b.readTo(b.pages);
   b.moveTo(s);
   Vault.instance.saveBook(b);
-  if (s == BookStatus.finished && b.rating == 0) rateFinished(context, b);
+  bookMoved(context, b);
+}
+
+void bookMoved(BuildContext context, Book b) {
+  if (b.status == BookStatus.finished || b.status == BookStatus.dropped) endPlan(context, b);
+  if (b.status == BookStatus.finished && b.rating == 0) rateFinished(context, b);
 }
 
 Future<void> rateFinished(BuildContext context, Book b) => showSqDialog<void>(
@@ -85,12 +101,12 @@ Future<void> rateFinished(BuildContext context, Book b) => showSqDialog<void>(
           ),
           Text(tr('Finished!', '¡Terminado!'), style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.5)),
           const SizedBox(height: 6),
-          Text(b.author.isEmpty ? _name(b) : tr('${_name(b)}, by ${b.author}', '${_name(b)}, de ${b.author}'), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted, height: 1.4)),
+          Text(b.author.isEmpty ? bookName(b) : tr('${bookName(b)}, by ${b.author}', '${bookName(b)}, de ${b.author}'), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted, height: 1.4)),
           const SizedBox(height: Sp.lg),
           BookStars(b.rating, size: 28, onTap: (n) {
             b.rating = n;
             Vault.instance.saveBook(b);
-            Navigator.pop(ctx);
+            if (n > 0) Navigator.pop(ctx);
           }),
           const SizedBox(height: Sp.md),
           Btn(tr('Rate it later', 'Valorarlo luego'), ghost: true, onTap: () => Navigator.pop(ctx)),
@@ -116,11 +132,15 @@ Future<void> _bookMenu(BuildContext context, Book b) async {
   final r = await menuAt<Object>(context, TapOrigin.last ?? box.localToGlobal(box.size.center(Offset.zero)), [
     for (final s in BookStatus.values) MenuOpt(s, bookStatusLabel(s), icon: s == b.status ? Ic.check : Ic.book2, selected: s == b.status),
     MenuOpt('edit', tr('Edit', 'Editar'), icon: Ic.pencil, divider: true),
+    if (b.status == BookStatus.toRead || b.status == BookStatus.reading) MenuOpt('plan', readingPlan(b) == null ? tr('Plan time to read', 'Reservar un rato') : tr('Change its reading time', 'Cambiar su rato'), icon: Ic.calendarPlus),
+    MenuOpt('note', tr('Its note in the vault', 'Su nota en la bóveda'), icon: Ic.notebook),
     MenuOpt('delete', tr('Delete', 'Borrar'), icon: Ic.trash2, danger: true),
-  ], title: _name(b));
+  ], title: bookName(b));
   if (!context.mounted) return;
   if (r is BookStatus) _move(context, b, r);
   if (r == 'edit') editBook(context, b);
+  if (r == 'plan') planReading(context, b);
+  if (r == 'note') openBookNote(b);
   if (r == 'delete') removeBook(context, b);
 }
 
@@ -136,11 +156,48 @@ class _LibraryViewState extends State<LibraryView> {
   var _filter = _Filter.all;
   var _q = '';
   String? _hero;
+  String? _tag;
+  var _from = _Filter.all;
   static var _sort = BookSort.shelf;
 
+  @override
+  void initState() {
+    super.initState();
+    bookFocus.addListener(_focus);
+    _focus();
+  }
+
+  @override
+  void dispose() {
+    bookFocus.removeListener(_focus);
+    super.dispose();
+  }
+
+  void _focus() {
+    final b = Vault.instance.books[bookFocus.value];
+    if (b == null) return;
+    bookFocus.value = null;
+    if (b.status == BookStatus.reading) {
+      _hero = b.id;
+      _filter = _Filter.all;
+      _q = '';
+      _tag = null;
+      if (mounted) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? setState(() {}) : null);
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? editBook(context, b) : null);
+    }
+  }
+
+  Future<void> _pickTag(BuildContext at, List<String> tags) async {
+    final t = await menuAt<String>(at, Offset.zero, [
+      MenuOpt('', tr('All books', 'Todos los libros'), selected: _tag == null),
+      for (final (i, t) in tags.indexed) MenuOpt(t, t, selected: t == _tag, divider: i == 0),
+    ], title: tr('Tag', 'Etiqueta'), anchor: rectOf(at));
+    if (t != null && mounted) setState(() => _tag = t.isEmpty ? null : t);
+  }
+
   Future<void> _pickSort(BuildContext at) async {
-    final box = at.findRenderObject() as RenderBox;
-    final s = await menuAt<BookSort>(at, TapOrigin.last ?? box.localToGlobal(Offset(0, box.size.height)), [
+    final s = await menuAt<BookSort>(at, Offset.zero, [
       for (final (v, l) in [
         (BookSort.shelf, tr('By date', 'Por fecha')),
         (BookSort.title, tr('By title', 'Por título')),
@@ -148,7 +205,7 @@ class _LibraryViewState extends State<LibraryView> {
         (BookSort.rating, tr('By rating', 'Por valoración')),
       ])
         MenuOpt(v, l, selected: v == _sort),
-    ], title: tr('Sort the shelves', 'Ordenar las baldas'));
+    ], title: tr('Sort the shelves', 'Ordenar las baldas'), anchor: rectOf(at));
     if (s != null && mounted) setState(() => _sort = s);
   }
 
@@ -158,7 +215,9 @@ class _LibraryViewState extends State<LibraryView> {
     final wide = Nav.instance.wide;
     final all = v.books.values.toList();
     final q = _q.trim().toLowerCase();
-    final found = q.isEmpty ? all : all.where((b) => '${b.title} ${b.author}'.toLowerCase().contains(q)).toList();
+    final tags = bookTags(all);
+    if (!tags.contains(_tag)) _tag = null;
+    final found = all.where((b) => (_tag == null || b.tags.contains(_tag)) && (q.isEmpty || '${b.title} ${b.author} ${b.series} ${b.tags.join(' ')}'.toLowerCase().contains(q))).toList();
     List<Book> of(BookStatus s) => found.where((b) => b.status == s).toList();
     final reading = of(BookStatus.reading)..sort((a, b) => (b.started ?? b.added).compareTo(a.started ?? a.added));
     final toRead = of(BookStatus.toRead)..sort((a, b) => a.added.compareTo(b.added));
@@ -197,37 +256,66 @@ class _LibraryViewState extends State<LibraryView> {
             SizedBox(width: 200, child: Field(hint: tr('Search', 'Buscar'), icon: Ic.search, dense: true, onChanged: (t) => setState(() => _q = t))),
             const SizedBox(width: 8),
           ],
-          if (all.length > 1) ...[IconBtn(Ic.arrowDownUp, tip: tr('Sort', 'Ordenar'), on: _sort != BookSort.shelf, onTap: () => _pickSort(context)), const SizedBox(width: 8)],
+          if (all.length > 1) ...[Builder(builder: (at) => IconBtn(Ic.arrowDownUp, tip: tr('Sort', 'Ordenar'), on: _sort != BookSort.shelf, onTap: () => _pickSort(at))), const SizedBox(width: 8)],
           if (all.isNotEmpty) Btn(tr('Add book', 'Añadir libro'), icon: Ic.plus, onTap: () => editBook(context, null)),
         ],
       ),
       Expanded(
         child: all.isEmpty
             ? const _EmptyShelf()
-            : EdgeFade(
-                bottom: 0,
-                child: LayoutBuilder(builder: (context, box) => CustomScrollView(slivers: [
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(side, Sp.xs, side, Sp.lg),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: wide ? 440 : double.infinity),
-                          child: SegTabs<_Filter>(
-                            value: _filter,
-                            onChanged: (f) => setState(() => _filter = f),
-                            items: [
-                              (_Filter.all, tr('All', 'Todos'), null),
-                              (_Filter.reading, tr('Reading', 'Leyendo'), null),
-                              (_Filter.toRead, tr('To read', 'Por leer'), null),
-                              (_Filter.finished, tr('Finished', 'Leídos'), null),
-                            ],
-                          ),
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(side, Sp.xs, side, Sp.sm),
+                  child: Row(children: [
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: wide ? 440 : double.infinity),
+                        child: SegTabs<_Filter>(
+                          value: _filter,
+                          onChanged: (f) => setState(() {
+                            _from = _filter;
+                            _filter = f;
+                          }),
+                          items: [
+                            (_Filter.all, tr('All', 'Todos'), null),
+                            (_Filter.reading, tr('Reading', 'Leyendo'), null),
+                            (_Filter.toRead, tr('To read', 'Por leer'), null),
+                            (_Filter.finished, tr('Finished', 'Leídos'), null),
+                          ],
                         ),
                       ),
                     ),
-                  ),
+                    if (tags.isNotEmpty) ...[
+                      const SizedBox(width: Sp.sm),
+                      Builder(
+                        builder: (at) => wide
+                            ? ConstrainedBox(constraints: const BoxConstraints(maxWidth: 200), child: Btn(_tag ?? tr('Tags', 'Etiquetas'), icon: _tag == null ? Ic.tag : IcF.tag, ghost: _tag == null, onTap: () => _pickTag(at, tags)))
+                            : IconBtn(_tag == null ? Ic.tag : IcF.tag, size: 44, tip: _tag ?? tr('Tags', 'Etiquetas'), on: _tag != null, onTap: () => _pickTag(at, tags)),
+                      ),
+                    ],
+                  ]),
+                ),
+                Expanded(
+                  child: ClipRect(
+                    child: AnimatedSwitcher(
+                      duration: AppState.instance.reduceMotion ? Duration.zero : Mo.panel,
+                      reverseDuration: AppState.instance.reduceMotion ? Duration.zero : Mo.fast,
+                      switchInCurve: Mo.settle,
+                      switchOutCurve: Mo.exit,
+                      layoutBuilder: (now, old) => Stack(fit: StackFit.expand, children: [...old, ?now]),
+                      transitionBuilder: (child, a) {
+                        final here = child.key == ValueKey(_filter);
+                        final way = (_filter.index >= _from.index ? 1 : -1) * (here ? 1 : -1);
+                        return FadeTransition(
+                          opacity: a,
+                          child: AnimatedBuilder(animation: a, child: child, builder: (_, c) => Transform.translate(offset: Offset((1 - a.value) * 56 * way, 0), child: c)),
+                        );
+                      },
+                      child: EdgeFade(
+                        key: ValueKey(_filter),
+                        top: 20,
+                        bottom: 0,
+                        child: LayoutBuilder(builder: (context, box) => CustomScrollView(slivers: [
                   if (showReading)
                     SliverToBoxAdapter(
                       child: Padding(
@@ -240,7 +328,9 @@ class _LibraryViewState extends State<LibraryView> {
                       child: Padding(
                         padding: EdgeInsets.fromLTRB(side, Sp.x2, side, 0),
                         child: Text(
-                          q.isNotEmpty
+                          _tag != null && q.isEmpty
+                              ? tr('Nothing tagged “$_tag” here.', 'Aquí no hay nada con la etiqueta «$_tag».')
+                              : q.isNotEmpty
                               ? tr('No book matches “${_q.trim()}”.', 'Ningún libro coincide con «${_q.trim()}».')
                               : switch (_filter) {
                                   _Filter.reading => tr('Nothing on the go. Open a book and mark it as Reading.', 'Nada a medias. Abre un libro y márcalo como Leyendo.'),
@@ -267,8 +357,12 @@ class _LibraryViewState extends State<LibraryView> {
                     SliverPadding(padding: EdgeInsets.symmetric(horizontal: side), sliver: _ShelfRows(books: s.books, wide: wide)),
                     ],
                   const SliverToBoxAdapter(child: SizedBox(height: 120)),
-                ])),
-              ),
+                        ])),
+                      ),
+                    ),
+                  ),
+                ),
+              ]),
       ),
     ]);
   }
@@ -461,43 +555,93 @@ class BookProgress extends StatelessWidget {
       );
 }
 
-class BookStars extends StatelessWidget {
+class BookStars extends StatefulWidget {
   const BookStars(this.value, {super.key, this.size = 12, this.onTap});
-  final int value;
+  final double value;
   final double size;
-  final ValueChanged<int>? onTap;
+  final ValueChanged<double>? onTap;
+
+  static double at(double dx, double cell) => ((dx / cell).clamp(0, 5) * 2).ceil().clamp(1, 10) / 2;
+
+  @override
+  State<BookStars> createState() => _BookStarsState();
+}
+
+class _BookStarsState extends State<BookStars> {
+  double? _over;
+
+  String _say(double v) => NumberFormat('0.#', Lang.code).format(v);
+
+  void _set(double v) {
+    if (v != widget.value) haptic();
+    widget.onTap!(v);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final rest = onTap == null ? C.s7 : C.ghost;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      for (var i = 1; i <= 5; i++)
-        onTap == null
-            ? Padding(padding: const EdgeInsets.only(right: 1), child: StarMark(size: size, color: i <= value ? C.text2 : rest))
-            : Semantics(
-                button: true,
-                label: tr('$i of 5', '$i de 5'),
-                child: Hover(
-                  onTap: () => onTap!(i == value ? 0 : i),
-                  r: R.sm,
-                  padding: EdgeInsets.all(touchUI(context) ? 9 : 4),
-                  builder: (h) => StarMark(size: size, color: i <= value ? C.text : (h ? C.dim : rest)),
-                ),
-              ),
+    final tap = widget.onTap != null;
+    final shown = _over ?? widget.value;
+    final pad = !tap ? 0.0 : (touchUI(context) ? 10.0 : 4.0);
+    final cell = widget.size + pad * 2 + (tap ? 0 : 1);
+    final row = Row(mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < 5; i++)
+        Padding(
+          padding: tap ? EdgeInsets.all(pad) : const EdgeInsets.only(right: 1),
+          child: StarMark(size: widget.size, color: tap ? (_over == null ? C.text : C.text2) : C.text2, rest: tap ? C.ghost : C.s7, fill: (shown - i).clamp(0, 1)),
+        ),
     ]);
+    if (!tap) return Semantics(label: tr('${_say(widget.value)} of 5', '${_say(widget.value)} de 5'), child: row);
+    return Semantics(
+      slider: true,
+      label: tr('Rating', 'Valoración'),
+      value: tr('${_say(widget.value)} of 5', '${_say(widget.value)} de 5'),
+      increasedValue: _say(min(5, widget.value + .5)),
+      decreasedValue: _say(max(0, widget.value - .5)),
+      onIncrease: () => _set(min(5, widget.value + .5)),
+      onDecrease: () => _set(max(0, widget.value - .5)),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onHover: (e) => setState(() => _over = BookStars.at(e.localPosition.dx, cell)),
+        onExit: (_) => setState(() => _over = null),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (d) {
+            final v = BookStars.at(d.localPosition.dx, cell);
+            _over = null;
+            _set(v == widget.value ? 0 : v);
+          },
+          onHorizontalDragUpdate: (d) => setState(() => _over = BookStars.at(d.localPosition.dx, cell)),
+          onHorizontalDragEnd: (_) {
+            final v = _over;
+            _over = null;
+            if (v != null) _set(v);
+          },
+          onHorizontalDragCancel: () => setState(() => _over = null),
+          child: row,
+        ),
+      ),
+    );
   }
 }
 
-class _ReadingNow extends StatelessWidget {
+class _ReadingNow extends StatefulWidget {
   const _ReadingNow({required this.books, required this.hero, required this.onHero});
   final List<Book> books;
   final String? hero;
   final ValueChanged<String> onHero;
 
   @override
+  State<_ReadingNow> createState() => _ReadingNowState();
+}
+
+class _ReadingNowState extends State<_ReadingNow> {
+  static const _few = 3;
+  bool _open = false;
+
+  @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
-        final b = books.where((x) => x.id == hero).firstOrNull ?? books.first;
-        final rest = books.where((x) => x != b).toList();
+        final b = widget.books.where((x) => x.id == widget.hero).firstOrNull ?? widget.books.first;
+        final rest = widget.books.where((x) => x != b).toList();
         final main = AnimatedSwitcher(
           duration: Mo.panel,
           switchInCurve: Mo.enter,
@@ -505,15 +649,28 @@ class _ReadingNow extends StatelessWidget {
           child: _Hero(key: ValueKey(b.id), book: b, big: c.maxWidth >= 620),
         );
         if (rest.isEmpty) return main;
-        final others = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        final fold = rest.length > _few + 1;
+        final others = AnimatedSize(
+          duration: Mo.panel,
+          curve: Mo.settle,
+          alignment: Alignment.topCenter,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.xs),
             child: Text(tr('Also reading', 'También leyendo'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
           ),
-          for (final o in rest) _ReadingRow(key: ValueKey(o.id), book: o, onTap: () => onHero(o.id)),
-        ]);
+          if (_open && c.maxWidth >= 620 && c.maxWidth < 980)
+            LayoutBuilder(builder: (_, w) => Wrap(children: [for (final o in rest) SizedBox(width: w.maxWidth / 2, child: _ReadingRow(key: ValueKey(o.id), book: o, onTap: () => widget.onHero(o.id)))]))
+          else
+            for (final o in fold && !_open ? rest.take(_few) : rest) _ReadingRow(key: ValueKey(o.id), book: o, onTap: () => widget.onHero(o.id)),
+          if (fold)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Btn(_open ? tr('Show less', 'Ver menos') : tr('See the other ${rest.length - _few}', 'Ver los otros ${rest.length - _few}'), ghost: true, dense: true, onTap: () => setState(() => _open = !_open)),
+            ),
+        ]));
         if (c.maxWidth < 980) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [main, const SizedBox(height: Sp.xl), others]);
-        return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: main), const SizedBox(width: Sp.xl), SizedBox(width: 320, child: others)]);
+        return Row(crossAxisAlignment: _open ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [Expanded(child: main), const SizedBox(width: Sp.xl), SizedBox(width: 320, child: others)]);
       });
 }
 
@@ -526,6 +683,8 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = book;
     final days = b.daysLeft();
+    context.watch<AppState>();
+    final plan = readingPlan(b);
     final left = b.left == 1 ? tr('1 page to go', 'Te queda 1 página') : tr('${b.left} pages to go', 'Te quedan ${b.left} páginas');
     final pace = b.pages <= 0
         ? tr('Add how many pages it has to see what\'s left', 'Pon cuántas páginas tiene y verás lo que te queda')
@@ -536,7 +695,7 @@ class _Hero extends StatelessWidget {
       child: SizedBox(width: big ? 216 : 128, height: big ? 292 : 176, child: BookCover(book: b, align: Alignment.centerLeft)),
     );
     final head = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(_name(b), maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: big ? Fs.x3 : Fs.xl, fontWeight: FontWeight.w700, color: C.text, height: 1.12, letterSpacing: big ? -.9 : -.4)),
+      Text(bookName(b), maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: big ? Fs.x3 : Fs.xl, fontWeight: FontWeight.w700, color: C.text, height: 1.12, letterSpacing: big ? -.9 : -.4)),
       if (b.author.isNotEmpty) ...[
         const SizedBox(height: 6),
         Text(b.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: big ? Fs.base : Fs.sm, fontWeight: FontWeight.w500, color: C.muted)),
@@ -559,10 +718,24 @@ class _Hero extends StatelessWidget {
     final foot = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       if (b.pages > 0) ...[BookProgress(b.progress, height: 5), const SizedBox(height: Sp.sm + 2)],
       Text(pace, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted)),
+      const SizedBox(height: Sp.md),
+      Wrap(spacing: Sp.sm, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        ReadingDots(b),
+        Text(readingLine(b), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+      ]),
+      if (plan != null) ...[
+        const SizedBox(height: Sp.sm),
+        Row(children: [
+          const Icon(Ic.calendar, size: 14, color: C.faint),
+          const SizedBox(width: 6),
+          Flexible(child: Text(planLine(plan), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
+        ]),
+      ],
       const SizedBox(height: Sp.lg),
       Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
         Btn(tr('Update page', 'Actualizar página'), primary: true, icon: Ic.bookmark, onTap: () => logPage(context, b)),
         Btn(tr('Finished it', 'Lo he terminado'), icon: Ic.check, onTap: () => _move(context, b, BookStatus.finished)),
+        if (plan == null) Btn(tr('Plan time', 'Reservar un rato'), icon: Ic.calendarPlus, ghost: true, onTap: () => planReading(context, b)),
       ]),
     ]);
     if (!big) {
@@ -615,7 +788,7 @@ class _ReadingRow extends StatelessWidget {
         const SizedBox(width: Sp.md),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(_name(b), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, height: 1.25)),
+            Text(bookName(b), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, height: 1.25)),
             const SizedBox(height: 3),
             Text(b.pages > 0 ? tr('Page ${b.page} of ${b.pages}', 'Página ${b.page} de ${b.pages}') : b.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
             if (b.pages > 0) ...[const SizedBox(height: Sp.sm), BookProgress(b.progress, height: 3)],
@@ -656,7 +829,7 @@ class _BookTileState extends State<_BookTile> {
                 offset: Offset(0, h ? -.025 : 0),
                 duration: Mo.slow,
                 curve: Mo.settle,
-                child: BookCover(book: b, align: Alignment.bottomLeft),
+                child: AnimatedOpacity(opacity: b.lent.isEmpty ? 1 : .4, duration: Mo.base, child: BookCover(book: b, align: Alignment.bottomLeft)),
               ),
               if (!touchUI(context))
                 Positioned(
@@ -677,7 +850,7 @@ class _BookTileState extends State<_BookTile> {
         Padding(
           padding: const EdgeInsets.only(top: ShelfPlank.top + ShelfPlank.face - ShelfPlank.stand + Sp.lg, right: Sp.lg),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_name(b), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text, height: 1.25)),
+            Text(bookName(b), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text, height: 1.25)),
             if (b.author.isNotEmpty) ...[
               const SizedBox(height: 2),
               Text(b.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
@@ -685,7 +858,11 @@ class _BookTileState extends State<_BookTile> {
             if (b.status == BookStatus.finished && b.rating > 0) ...[const SizedBox(height: 6), BookStars(b.rating)],
             if (b.status == BookStatus.dropped && b.page > 0) ...[
               const SizedBox(height: 4),
-              Text(tr('Left on page ${b.page}', 'Dejado en la ${b.page}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+              Text([tr('Left on page ${b.page}', 'Dejado en la ${b.page}'), ...b.tags.take(1)].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+            ],
+            if (b.lent.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(tr('Lent to ${b.lent}', 'Prestado a ${b.lent}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted)),
             ],
           ]),
         ),
@@ -701,7 +878,8 @@ Future<void> logPage(BuildContext context, Book b) async {
   void save(BuildContext ctx) {
     final p = int.tryParse(c.text.trim());
     if (p == null) return Navigator.pop(ctx);
-    b.page = p.clamp(0, b.pages > 0 ? b.pages : 99999);
+    if (p == b.page) return Navigator.pop(ctx);
+    b.readTo(p);
     done = b.pages > 0 && b.page >= b.pages;
     if (done) b.moveTo(BookStatus.finished);
     Vault.instance.saveBook(b);
@@ -717,5 +895,5 @@ Future<void> logPage(BuildContext context, Book b) async {
       child: Field(controller: c, autofocus: true, keyboard: TextInputType.number, hint: b.pages > 0 ? tr('Out of ${b.pages}', 'De ${b.pages}') : tr('Page', 'Página'), onSubmit: (_) => save(ctx)),
     ),
   );
-  if (done && context.mounted && b.rating == 0) rateFinished(context, b);
+  if (done && context.mounted) bookMoved(context, b);
 }

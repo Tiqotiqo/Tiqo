@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -19,7 +20,8 @@ import '../kit.dart';
 import '../notes/notes_view.dart' show NoteNav;
 import '../pickers.dart';
 import 'book_art.dart';
-import 'library_view.dart' show BookStars, bookStatusLabel, removeBook, rateFinished;
+import 'book_links.dart' show planReading, readingPlan;
+import 'library_view.dart' show BookStars, bookMoved, bookStatusLabel, bookTags, removeBook;
 
 Future<void> editBook(BuildContext context, Book? book, {String? title, String? author}) async {
   final r = await showSqDialog<String>(
@@ -29,7 +31,8 @@ Future<void> editBook(BuildContext context, Book? book, {String? title, String? 
     builder: (_) => _BookEditor(book: book, title: title ?? '', author: author ?? ''),
   );
   if (book == null || !context.mounted) return;
-  if (r == 'finished') rateFinished(context, book);
+  if (r == 'finished') bookMoved(context, book);
+  if (r == 'plan') planReading(context, book);
   if (r == 'delete') removeBook(context, book);
   if (r == 'note') openBookNote(book);
 }
@@ -64,6 +67,9 @@ class _BookEditorState extends State<_BookEditor> {
   late final _pages = TextEditingController(text: _draft.pages > 0 ? '${_draft.pages}' : '');
   late final _page = TextEditingController(text: _draft.page > 0 ? '${_draft.page}' : '');
   late final _notes = TextEditingController(text: _draft.notes);
+  late final _series = TextEditingController(text: _draft.series);
+  late final _lent = TextEditingController(text: _draft.lent);
+  late bool _more = _draft.series.isNotEmpty || _draft.lent.isNotEmpty || _draft.format.isNotEmpty;
   late final _query = TextEditingController(text: [widget.title, widget.author].where((s) => s.isNotEmpty).join(' '));
 
   late bool _finding = widget.book == null && netSupported;
@@ -78,6 +84,9 @@ class _BookEditorState extends State<_BookEditor> {
   String _asked = '';
   String? _error;
   List<BookHit> _hits = const [];
+  int _pageNo = 1;
+  bool _hasMore = false;
+  bool _adding = false;
 
   bool get _isNew => widget.book == null;
 
@@ -90,7 +99,7 @@ class _BookEditorState extends State<_BookEditor> {
   @override
   void dispose() {
     _timer?.cancel();
-    for (final c in [_title, _author, _pages, _page, _notes, _query]) {
+    for (final c in [_title, _author, _pages, _page, _notes, _query, _series, _lent]) {
       c.dispose();
     }
     super.dispose();
@@ -117,21 +126,42 @@ class _BookEditorState extends State<_BookEditor> {
   }
 
   Future<void> _search(String q, int id) async {
-    final (hits, error) = await BookLookup.search(q);
+    final r = await BookLookup.search(q);
     if (!mounted || id != _ask) return;
     setState(() {
       _busy = false;
+      _adding = false;
       _asked = q;
-      _hits = hits;
-      _error = error;
+      _hits = r.hits;
+      _error = r.error;
+      _hasMore = r.more;
+      _pageNo = 1;
+    });
+  }
+
+  Future<void> _loadMore() async {
+    if (_adding || _busy) return;
+    final id = _ask;
+    setState(() => _adding = true);
+    await Future<void>.delayed(BookLookup.wait());
+    if (!mounted || id != _ask) return;
+    final r = await BookLookup.search(_asked, page: _pageNo + 1);
+    if (!mounted || id != _ask) return;
+    String key(BookHit h) => '${h.title}|${h.author}'.toLowerCase();
+    final known = {for (final h in _hits) key(h)};
+    setState(() {
+      _adding = false;
+      if (r.error != null) return toast(context, r.error!);
+      _pageNo++;
+      _hits = [..._hits, ...r.hits.where((h) => known.add(key(h)))];
+      _hasMore = r.more;
     });
   }
 
   Future<void> _pickLanguage(BuildContext at) async {
-    final box = at.findRenderObject() as RenderBox;
-    final l = await menuAt<String>(at, box.localToGlobal(Offset(0, box.size.height + 4)), [
+    final l = await menuAt<String>(at, Offset.zero, [
       for (final (code, name) in BookLookup.languages) MenuOpt(code, code.isEmpty ? tr('The one I type in', 'El que yo escriba') : name, selected: code == BookLookup.language, divider: code == 'es'),
-    ], title: tr('Edition language', 'Idioma de la edición'));
+    ], title: tr('Edition language', 'Idioma de la edición'), anchor: rectOf(at), maxHeight: 264);
     if (l == null || l == BookLookup.language || !mounted) return;
     BookLookup.language = l;
     _asked = '';
@@ -146,9 +176,20 @@ class _BookEditorState extends State<_BookEditor> {
       if (h.pages > 0) _pages.text = '${h.pages}';
       if (h.year != 0) _draft.year = h.year;
       _noCover = false;
+      _draft.ref = h.work;
     });
-    if (h.cover <= 0) return;
-    final job = BookLookup.cover(h.cover, large: true).then((b) async => b ?? await BookLookup.cover(h.cover)).then((b) => b == null ? null : base64Encode(b));
+    if (h.cover > 0) _bring(h.cover);
+  }
+
+  void _bring(int id) {
+    final seen = BookLookup.cached(id);
+    if (seen != null) {
+      setState(() {
+        _cover = base64Encode(seen);
+        _coverChanged = true;
+      });
+    }
+    final job = BookLookup.cover(id, large: true).then((b) async => b ?? await BookLookup.cover(id)).then((b) => b == null ? null : base64Encode(b));
     setState(() {
       _coming = job;
     });
@@ -156,7 +197,7 @@ class _BookEditorState extends State<_BookEditor> {
       if (!mounted || _coming != job) return;
       setState(() {
         _coming = null;
-        _noCover = b64 == null;
+        _noCover = b64 == null && seen == null;
         if (b64 != null) {
           _cover = b64;
           _coverChanged = true;
@@ -169,6 +210,18 @@ class _BookEditorState extends State<_BookEditor> {
         _finding = false;
         if (_isNew && _title.text.isEmpty && BookLookup.isbn(_query.text) == null) _title.text = _query.text.trim();
       });
+
+  Future<void> _changeCover(BuildContext at) async {
+    if (_draft.ref.isEmpty || !netSupported) return _pickCover();
+    final r = await menuAt<String>(at, Offset.zero, [
+      MenuOpt('editions', tr('Choose another edition', 'Elegir otra edición'), icon: Ic.book2),
+      MenuOpt('file', tr('An image of mine', 'Una imagen mía'), icon: Ic.imagePlus),
+    ], title: tr('Cover', 'Portada'), anchor: rectOf(at));
+    if (!mounted || r == null) return;
+    if (r == 'file') return _pickCover();
+    final id = await showSqDialog<int>(context, width: 560, builder: (_) => _Editions(work: _draft.ref));
+    if (id != null && mounted) _bring(id);
+  }
 
   Future<void> _pickCover() async {
     try {
@@ -196,25 +249,37 @@ class _BookEditorState extends State<_BookEditor> {
     final pages = int.tryParse(_pages.text.trim()) ?? 0;
     final page = int.tryParse(_page.text.trim()) ?? 0;
     final want = _draft.status;
-    final ended = widget.book != null && want == BookStatus.finished && b.status != want && _draft.rating == 0;
+    final ended = widget.book != null && (want == BookStatus.finished || want == BookStatus.dropped) && b.status != want;
     b
       ..title = t.isEmpty ? b.title : t
       ..author = _author.text.trim()
       ..pages = pages < 0 ? 0 : pages
       ..year = _draft.year
       ..rating = _draft.rating
+      ..tags = _draft.tags
+      ..series = _series.text.trim()
+      ..lent = _lent.text.trim()
+      ..format = _draft.format
+      ..ref = _draft.ref
+      ..nudge = _draft.nudge
       ..notes = _notes.text.trim();
+    final at = page.clamp(0, pages > 0 ? pages : 99999);
+    if (!_isNew && b.status == BookStatus.reading && want != BookStatus.toRead) b.readTo(want == BookStatus.finished && pages > 0 ? pages : at);
     b.moveTo(want);
-    b.page = want == BookStatus.finished && pages > 0 ? pages : (want == BookStatus.toRead ? 0 : page.clamp(0, pages > 0 ? pages : 99999));
+    b.page = want == BookStatus.finished && pages > 0 ? pages : (want == BookStatus.toRead ? 0 : at);
     if (_draft.started != null) b.started = _draft.started;
     if (want == BookStatus.finished && _draft.finished != null) b.finished = _draft.finished;
     if (_coverChanged) v.setBlob(b.coverKey, _cover);
+    if (_coming case final job?) {
+      if (_cover == null) BookCover.coming.add(b.id);
+      job.then((b64) {
+        BookCover.coming.remove(b.id);
+        if (v.books[b.id] != b) return;
+        if (b64 != null) v.setBlob(b.coverKey, b64);
+        v.saveBook(b);
+      });
+    }
     v.saveBook(b);
-    _coming?.then((b64) {
-      if (b64 == null || v.books[b.id] != b) return;
-      v.setBlob(b.coverKey, b64);
-      v.saveBook(b);
-    });
     Navigator.pop(context, ended && result == 'save' ? 'finished' : result);
   }
 
@@ -278,7 +343,21 @@ class _BookEditorState extends State<_BookEditor> {
         AnimatedOpacity(
           opacity: _busy ? .45 : 1,
           duration: Mo.fast,
-          child: Column(children: [for (final h in _hits.take(6)) _HitRow(key: ValueKey('${h.title}${h.cover}'), hit: h, onTap: () => _pick(h))]),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: max(230, MediaQuery.sizeOf(context).height * (phone ? .46 : .5))),
+            child: EdgeFade(
+              top: 24,
+              bottom: 48,
+              child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
+                for (final h in _hits) _HitRow(key: ValueKey('${h.work}${h.title}${h.cover}'), hit: h, onTap: () => _pick(h)),
+                if (_hasMore)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Sp.sm),
+                    child: Center(child: Btn(_adding ? tr('Looking further back…', 'Buscando más al fondo…') : tr('More results', 'Más resultados'), icon: _adding ? null : Ic.chevronDown, onTap: _adding ? null : _loadMore)),
+                  ),
+              ]),
+            ),
+          ),
         )
       else
         Padding(
@@ -334,21 +413,22 @@ class _BookEditorState extends State<_BookEditor> {
           child: SizedBox(
             width: phone ? 150 : 178,
             height: phone ? 200 : 248,
-            child: AnimatedOpacity(opacity: _coming == null ? 1 : .5, duration: Mo.base, child: BookCover(book: _draft, preview: _cover)),
+            child: BookCover(book: _draft, preview: _cover, bare: _cover == null, loading: _coming != null && _cover == null),
           ),
         ),
       ),
       const SizedBox(height: Sp.sm),
-      if (_coming != null)
+      if (_coming != null && _cover == null)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Text(tr('Getting the cover…', 'Trayendo la portada…'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+          child: Text(tr('Bringing its cover…', 'Trayendo su portada…'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted)),
         )
       else
         Row(mainAxisSize: MainAxisSize.min, children: [
-          _TextBtn(_cover == null ? tr('Add cover', 'Poner portada') : tr('Change', 'Cambiar'), _pickCover),
+          Builder(builder: (at) => _TextBtn(_cover == null ? tr('Add cover', 'Poner portada') : tr('Change', 'Cambiar'), () => _changeCover(at))),
           if (_cover != null)
             _TextBtn(tr('Remove', 'Quitar'), () => setState(() {
+                  _coming = null;
                   _cover = null;
                   _coverChanged = true;
                 })),
@@ -372,7 +452,7 @@ class _BookEditorState extends State<_BookEditor> {
         if (_draft.year != 0) Text('· ${_draft.year}', style: label),
       ]),
       dialogLabel(tr('Rating', 'Valoración')),
-      Align(alignment: Alignment.centerLeft, child: Transform.translate(offset: const Offset(-4, 0), child: BookStars(_draft.rating, size: 22, onTap: (n) => setState(() => _draft.rating = n)))),
+      Align(alignment: Alignment.centerLeft, child: Transform.translate(offset: Offset(touchUI(context) ? -10 : -4, 0), child: BookStars(_draft.rating, size: 22, onTap: (n) => setState(() => _draft.rating = n)))),
     ]);
 
     return Column(key: const ValueKey('form'), mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -405,10 +485,30 @@ class _BookEditorState extends State<_BookEditor> {
           _TextBtn(_draft.started == null ? tr('When did you start?', '¿Cuándo empezaste?') : tr('Started ${_day(_draft.started!)}', 'Empezado el ${_day(_draft.started!)}'), () => _pickDay(false), icon: Ic.calendar),
           if (st == BookStatus.finished)
             _TextBtn(_draft.finished == null ? tr('When did you finish?', '¿Cuándo terminaste?') : tr('Finished ${_day(_draft.finished!)}', 'Terminado el ${_day(_draft.finished!)}'), () => _pickDay(true), icon: Ic.check),
+          if (st == BookStatus.reading)
+            Builder(builder: (at) => _TextBtn(_draft.nudge == 0 ? tr('Remind me if I stop', 'Avísame si lo dejo') : tr('Nudge after ${_draft.nudge} days without reading', 'Aviso tras ${_draft.nudge} días sin leer'), () => _pickNudge(at), icon: Ic.bell)),
         ]),
       ],
+      dialogLabel(tr('Tags', 'Etiquetas')),
+      _tagRow(),
       dialogLabel(tr('Notes', 'Apuntes')),
       Field(controller: _notes, maxLines: 4, hint: tr('Quotes, ideas, what you thought of it…', 'Citas, ideas, qué te pareció…')),
+      const SizedBox(height: Sp.sm),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: _TextBtn(_more ? tr('Fewer details', 'Menos detalles') : tr('Series, format, lent to…', 'Serie, formato, prestado a…'), () => setState(() => _more = !_more), icon: _more ? Ic.chevronUp : Ic.chevronDown),
+      ),
+      if (_more) ...[
+        dialogLabel(tr('Format', 'Formato')),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final (k, l) in [('paper', tr('Paper', 'Papel')), ('ebook', tr('E-book', 'Digital')), ('audio', tr('Audiobook', 'Audiolibro'))])
+            Chip2(l, raised: true, tall: touchUI(context), on: _draft.format == k, color: _draft.format == k ? C.text : null, onTap: () => setState(() => _draft.format = _draft.format == k ? '' : k)),
+        ]),
+        const SizedBox(height: Sp.md),
+        Field(controller: _series, hint: tr('Series and number: “Discworld 5”', 'Serie y número: «Mundodisco 5»')),
+        const SizedBox(height: Sp.sm),
+        Field(controller: _lent, hint: tr('Lent to…', 'Prestado a…')),
+      ],
       if (b != null) ...[
         const SizedBox(height: Sp.md),
         Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
@@ -418,11 +518,40 @@ class _BookEditorState extends State<_BookEditor> {
             dense: true,
             onTap: () => _save('note'),
           ),
+          if (st == BookStatus.reading || st == BookStatus.toRead) Btn(readingPlan(b) == null ? tr('Plan time to read', 'Reservar un rato para leer') : tr('Change its reading time', 'Cambiar su rato de lectura'), icon: Ic.calendarPlus, dense: true, onTap: () => _save('plan')),
           Btn(tr('Delete', 'Borrar'), icon: Ic.trash2, dense: true, danger: true, onTap: () => Navigator.pop(context, 'delete')),
         ]),
       ],
       const SizedBox(height: Sp.xl),
       dialogActions(context, ok: _isNew ? tr('Add', 'Añadir') : tr('Save', 'Guardar'), onOk: () => _save('save')),
+    ]);
+  }
+
+  Future<void> _pickNudge(BuildContext at) async {
+    final n = await menuAt<int>(at, Offset.zero, [
+      MenuOpt(0, tr('Don\'t remind me', 'No me avises'), selected: _draft.nudge == 0),
+      for (final (i, d) in const [1, 2, 3, 5, 7, 14].indexed) MenuOpt(d, d == 1 ? tr('After 1 day', 'Tras 1 día') : tr('After $d days', 'Tras $d días'), selected: d == _draft.nudge, divider: i == 0),
+    ], title: tr('If I go without reading it', 'Si paso tiempo sin leerlo'), anchor: rectOf(at));
+    if (n != null && mounted) setState(() => _draft.nudge = n);
+  }
+
+  Widget _tagRow() {
+    final mine = _draft.tags;
+    final ideas = switch (_draft.status) {
+      BookStatus.finished => [tr('To reread', 'Para releer'), tr('Recommended', 'Recomendado'), tr('Favorite', 'Favorito')],
+      BookStatus.dropped => [tr('Didn\'t hook me', 'No me enganchó'), tr('Too long', 'Se me hizo largo'), tr('Another time', 'En otro momento')],
+      BookStatus.reading => [tr('For class', 'Para clase'), tr('At bedtime', 'Antes de dormir')],
+      BookStatus.toRead => [tr('To buy', 'Por comprar'), tr('Recommended to me', 'Me lo recomendaron')],
+    };
+    final offer = {...ideas, ...bookTags(Vault.instance.books.values)}.where((t) => !mine.contains(t)).take(5);
+    void flip(String t) => setState(() => mine.contains(t) ? mine.remove(t) : mine.add(t));
+    return Wrap(spacing: 6, runSpacing: 6, children: [
+      for (final t in [...mine]) Chip2(t, key: ValueKey('on$t'), raised: true, tall: touchUI(context), on: true, icon: Ic.x, color: C.text, onTap: () => flip(t)),
+      for (final t in offer) Chip2(t, key: ValueKey('off$t'), raised: true, tall: touchUI(context), onTap: () => flip(t)),
+      Chip2(tr('Another…', 'Otra…'), icon: Ic.plus, tall: touchUI(context), onTap: () async {
+        final t = (await askText(context, tr('New tag', 'Nueva etiqueta'), hint: tr('Why you dropped it, who it\'s for…', 'Por qué lo dejaste, para quién es…'), ok: tr('Add', 'Añadir')))?.trim() ?? '';
+        if (t.isNotEmpty && mounted && !mine.contains(t)) flip(t);
+      }),
     ]);
   }
 
@@ -457,28 +586,35 @@ class _HitRow extends StatefulWidget {
 }
 
 class _HitRowState extends State<_HitRow> {
-  Uint8List? _img;
+  late Uint8List? _img = BookLookup.cached(widget.hit.cover);
+  late bool _wait = _img == null && widget.hit.cover > 0;
   late final _book = Book(id: 'hit', title: widget.hit.title, author: widget.hit.author, pages: widget.hit.pages);
 
   @override
   void initState() {
     super.initState();
-    BookLookup.cover(widget.hit.cover).then((b) {
-      if (mounted && b != null) setState(() => _img = b);
-    });
+    if (_wait) {
+      BookLookup.cover(widget.hit.cover).then((b) {
+        if (!mounted) return;
+        setState(() {
+          _img = b;
+          _wait = false;
+        });
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final h = widget.hit;
-    final line = [if (h.author.isNotEmpty) h.author, if (h.year != 0) '${h.year}', if (h.pages > 0) tr('${h.pages} pages', '${h.pages} páginas')].join(' · ');
+    final line = [if (h.author.isNotEmpty) h.author, if (h.year != 0) '${h.year}', if (h.pages > 0) tr('${h.pages} pages', '${h.pages} páginas'), if (!_wait && _img == null) tr('no cover', 'sin portada')].join(' · ');
     return Hover(
       onTap: widget.onTap,
       r: R.md,
       scale: .98,
       padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: Sp.sm),
       builder: (_) => Row(children: [
-        SizedBox(width: 44, height: 58, child: BookCover(book: _book, image: _img)),
+        SizedBox(width: 44, height: 58, child: BookCover(book: _book, image: _img, loading: _wait)),
         const SizedBox(width: Sp.md),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -489,4 +625,96 @@ class _HitRowState extends State<_HitRow> {
       ]),
     );
   }
+}
+
+class _Editions extends StatefulWidget {
+  const _Editions({required this.work});
+  final String work;
+
+  @override
+  State<_Editions> createState() => _EditionsState();
+}
+
+class _EditionsState extends State<_Editions> {
+  List<int>? _ids;
+
+  @override
+  void initState() {
+    super.initState();
+    BookLookup.covers(widget.work).then((l) {
+      if (mounted) setState(() => _ids = l);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ids = _ids;
+    return Padding(
+      padding: const EdgeInsets.all(Sp.xl),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr('Choose its cover', 'Elige su portada'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+        const SizedBox(height: Sp.lg),
+        if (ids != null && ids.isEmpty)
+          Text(tr('I found no other covers for this book.', 'No encuentro más portadas de este libro.'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted))
+        else
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 460),
+              child: EdgeFade(
+                top: 24,
+                bottom: 48,
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 124, mainAxisExtent: 158, crossAxisSpacing: Sp.sm, mainAxisSpacing: Sp.sm),
+                  itemCount: ids?.length ?? 8,
+                  itemBuilder: (_, i) => _Edition(key: ValueKey(ids?[i] ?? -i), id: ids?[i] ?? 0),
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: Sp.lg),
+        Align(alignment: Alignment.centerRight, child: Btn(tr('Cancel', 'Cancelar'), onTap: () => Navigator.pop(context))),
+      ]),
+    );
+  }
+}
+
+class _Edition extends StatefulWidget {
+  const _Edition({super.key, required this.id});
+  final int id;
+
+  @override
+  State<_Edition> createState() => _EditionState();
+}
+
+class _EditionState extends State<_Edition> {
+  late Uint8List? _img = BookLookup.cached(widget.id);
+  late bool _wait = _img == null;
+  late final _book = Book(id: 'edition${widget.id}', pages: 280);
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_wait || widget.id == 0) return;
+    BookLookup.cover(widget.id).then((b) {
+      if (!mounted) return;
+      setState(() {
+        _img = b;
+        _wait = false;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: tr('Cover', 'Portada'),
+        child: Hover(
+          onTap: _img == null ? null : () => Navigator.pop(context, widget.id),
+          r: R.md,
+          padding: const EdgeInsets.all(Sp.sm),
+          builder: (_) => BookCover(book: _book, image: _img, loading: _wait),
+        ),
+      );
 }

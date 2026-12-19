@@ -70,6 +70,8 @@ abstract final class Ic {
   static const chartPie = SolarIconsOutline.pieChart2;
   static const chat = SolarIconsOutline.chatRound;
   static const check = Icons.check_rounded;
+  static const chevronDown = SolarIconsOutline.altArrowDown;
+  static const chevronUp = SolarIconsOutline.altArrowUp;
   static const chevronLeft = SolarIconsOutline.altArrowLeft;
   static const chevronRight = SolarIconsOutline.altArrowRight;
   static const circleCheck = SolarIconsOutline.checkCircle;
@@ -248,6 +250,8 @@ abstract final class IcF {
   static const chartPie = SolarIconsBold.pieChart2;
   static const chat = SolarIconsBold.chatRound;
   static const check = Icons.check_rounded;
+  static const chevronDown = SolarIconsBold.altArrowDown;
+  static const chevronUp = SolarIconsBold.altArrowUp;
   static const chevronLeft = SolarIconsBold.altArrowLeft;
   static const chevronRight = SolarIconsBold.altArrowRight;
   static const circleCheck = SolarIconsBold.checkCircle;

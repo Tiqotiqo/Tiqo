@@ -7,7 +7,7 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'sync_clock.dart';
 import 'package:uuid/uuid.dart';
 
-import 'models.dart' show calDays;
+import 'models.dart' show calDays, dayKey;
 import '../app/lang.dart';
 import 'database.dart';
 
@@ -338,6 +338,13 @@ class Book {
     this.pages = 0,
     this.page = 0,
     this.year = 0,
+    this.series = '',
+    this.format = '',
+    this.lent = '',
+    this.ref = '',
+    this.nudge = 0,
+    List<String>? tags,
+    Map<String, int>? log,
     this.status = BookStatus.toRead,
     this.rating = 0,
     this.notes = '',
@@ -346,7 +353,9 @@ class Book {
     this.finished,
     DateTime? added,
     DateTime? updated,
-  })  : added = added ?? DateTime.now(),
+  })  : tags = tags ?? [],
+        log = log ?? {},
+        added = added ?? DateTime.now(),
         updated = updated ?? DateTime.now();
   final String id;
   String title;
@@ -357,7 +366,18 @@ class Book {
   int year;
   BookStatus status;
 
-  int rating;
+  double rating;
+
+  String series;
+  String format;
+  String lent;
+
+  String ref;
+
+  int nudge;
+  List<String> tags;
+
+  Map<String, int> log;
 
   String notes;
 
@@ -370,6 +390,33 @@ class Book {
   String get coverKey => 'book:$id';
 
   double get progress => status == BookStatus.finished ? 1 : (pages <= 0 ? 0 : (page / pages).clamp(0, 1).toDouble());
+
+  DateTime? get lastRead {
+    if (log.isEmpty) return started;
+    final last = DateTime.parse(log.keys.reduce((a, b) => a.compareTo(b) > 0 ? a : b));
+    return started != null && started!.isAfter(last) ? started : last;
+  }
+
+  void readTo(int to, [DateTime? now]) {
+    final next = to.clamp(0, pages > 0 ? pages : 99999);
+    if (next > page) {
+      final k = dayKey(now ?? DateTime.now());
+      log[k] = (log[k] ?? 0) + next - page;
+    }
+    page = next;
+  }
+
+  void readOn(DateTime day) => log.putIfAbsent(dayKey(day), () => 0);
+
+  DateTime? nudgeAfter(DateTime from, int minute) {
+    final last = lastRead;
+    if (nudge <= 0 || status != BookStatus.reading || last == null) return null;
+    for (var i = 1; i < 400; i++) {
+      final at = DateTime(last.year, last.month, last.day + nudge * i, 0, minute);
+      if (at.isAfter(from)) return at;
+    }
+    return null;
+  }
 
   int get left => pages <= 0 ? 0 : (pages - page).clamp(0, pages);
 
@@ -405,7 +452,14 @@ class Book {
         if (page > 0) 'page': page,
         if (year != 0) 'year': year,
         'status': status.name,
-        if (rating > 0) 'rating': rating,
+        if (rating > 0) 'rating': rating == rating.roundToDouble() ? rating.toInt() : rating,
+        if (series.isNotEmpty) 'series': series,
+        if (format.isNotEmpty) 'format': format,
+        if (lent.isNotEmpty) 'lent': lent,
+        if (ref.isNotEmpty) 'ref': ref,
+        if (nudge > 0) 'nudge': nudge,
+        if (tags.isNotEmpty) 'tags': tags,
+        if (log.isNotEmpty) 'log': log,
         if (notes.isNotEmpty) 'notes': notes,
         if (noteId != null) 'noteId': noteId,
         if (started != null) 'started': started!.toIso8601String(),
@@ -422,7 +476,14 @@ class Book {
         page: (m['page'] as num?)?.toInt() ?? 0,
         year: (m['year'] as num?)?.toInt() ?? 0,
         status: BookStatus.values.asNameMap()[m['status']] ?? BookStatus.toRead,
-        rating: ((m['rating'] as num?)?.toInt() ?? 0).clamp(0, 5),
+        rating: (((m['rating'] as num?) ?? 0) * 2).round().clamp(0, 10) / 2,
+        series: m['series'] as String? ?? '',
+        format: m['format'] as String? ?? '',
+        lent: m['lent'] as String? ?? '',
+        ref: m['ref'] as String? ?? '',
+        nudge: (m['nudge'] as num?)?.toInt() ?? 0,
+        tags: [for (final t in (m['tags'] as List? ?? const [])) '$t'],
+        log: {for (final e in (m['log'] as Map? ?? const {}).entries) '${e.key}': (e.value as num).toInt()},
         notes: m['notes'] as String? ?? '',
         noteId: m['noteId'] as String?,
         started: DateTime.tryParse(m['started'] as String? ?? ''),
@@ -815,6 +876,13 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     books[b.id] = b;
     _put(_books, b.id, b.toJson());
     notifyListeners();
+  }
+
+  void readToday(String id) {
+    final b = books[id];
+    if (b == null || b.status == BookStatus.finished) return;
+    b.readOn(DateTime.now());
+    saveBook(b);
   }
 
   void deleteBook(Book b) {
