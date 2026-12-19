@@ -57,6 +57,9 @@ Tables that work as databases, for anything you want to track.
 - [x] Put a database inside a note with `/database` and edit it there
 - [x] Ready-made collections, starting with **books**: realistic covers on a wooden shelf, the page you're on, pace, status, rating, dates and notes
 - [x] Look a book up in any language by title, author or ISBN and fill in its cover, author and pages (data from Open Library)
+- [x] Half-star ratings, tags, series, format and who you lent a book to
+- [x] Reading time on the calendar, a nudge when you leave a book alone and what you're reading on Home
+- [x] Books inside notes, tasks, boards and canvases
 - [x] Templates to start from: courses, vocabulary, projects, movies and shows
 - [ ] More collections: readings and papers
 - [ ] Dashboards: put collections, tasks and notes together on one canvas

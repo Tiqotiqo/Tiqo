@@ -12,6 +12,8 @@ import '../../data/vault.dart';
 import '../../logic/excalidraw_convert.dart';
 import '../common.dart';
 import '../kit.dart';
+import '../library/book_links.dart' show pickBook;
+import '../library/library_view.dart' show bookName, bookStatusLabel;
 import '../../mobile/m_kit.dart' show M, MRound, MenuDots, MPress;
 import '../../mobile/m_sheet.dart' show showMActions, MAction;
 import '../../app/lang.dart';
@@ -123,6 +125,45 @@ class _DrawBoardState extends State<DrawBoard> {
     } catch (_) {}
   }
 
+  Future<void> _addBook() async {
+    final b = await pickBook(context);
+    if (b == null || !mounted) return;
+    final raw = Vault.instance.blob(b.coverKey);
+    final bytes = raw == null ? null : base64Decode(raw);
+    double ratio = .66;
+    if (bytes != null) {
+      final img = await decodeImageFromList(bytes);
+      ratio = img.width / img.height;
+      img.dispose();
+      if (!mounted) return;
+    }
+    final size = MediaQuery.sizeOf(context);
+    final mid = _c.editorState.viewport.screenToScene(Offset(size.width / 2, size.height / 2));
+    const h = 260.0;
+    final w = bytes == null ? 0.0 : h * ratio;
+    final text = md.TextElement(
+      id: md.ElementId.generate(),
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+      text: [bookName(b), if (b.author.isNotEmpty) b.author, if (b.pages > 0) tr('${b.pages} pages', '${b.pages} páginas'), bookStatusLabel(b.status)].join('\n'),
+      strokeColor: '#1e1e1e',
+    );
+    final (tw, th) = md.TextRenderer.measure(text);
+    final left = mid.dx - (w + 24 + tw) / 2, top = mid.dy - h / 2;
+    final card = text.copyWith(x: left + (w > 0 ? w + 24 : 0), y: mid.dy - th / 2, width: tw, height: th);
+    final id = 'b${b.id.replaceAll('-', '').substring(0, 6)}${bytes?.length ?? 0}';
+    final mime = bytes == null ? '' : (bytes[0] == 0x89 ? 'image/png' : bytes[0] == 0x52 ? 'image/webp' : 'image/jpeg');
+    final cover = bytes == null ? null : md.ImageElement(id: md.ElementId.generate(), x: left, y: top, width: w, height: h, fileId: id, mimeType: mime);
+    _c.pushHistory();
+    _c.applyResult(md.CompoundResult([
+      if (cover != null) ...[md.AddFileResult(fileId: id, file: md.ImageFile(mimeType: mime, bytes: bytes!)), md.AddElementResult(cover)],
+      md.AddElementResult(card),
+      md.SetSelectionResult({?cover?.id, card.id}),
+    ]));
+  }
+
   Future<void> _importExcalidraw() async {
     final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['excalidraw', 'json', 'markdraw'], withData: true);
     final f = r?.files.single;
@@ -161,6 +202,7 @@ class _DrawBoardState extends State<DrawBoard> {
       MAction('theme', dark ? tr('Light canvas', 'Lienzo claro') : tr('Dark canvas', 'Lienzo oscuro'), icon: dark ? Ic.sun : Ic.moon),
       MAction('library', tr('Shape library', 'Biblioteca de formas'), icon: SolarIconsOutline.library),
       MAction('image', tr('Insert image', 'Insertar imagen'), icon: Ic.imagePlus, group: 1),
+      MAction('book', tr('Insert a book', 'Insertar un libro'), icon: Ic.book2, group: 1),
       MAction('open', tr('Open an .excalidraw', 'Abrir un .excalidraw'), icon: Ic.folderOpen, group: 1),
       MAction('saveas', tr('Save a copy', 'Guardar una copia'), icon: Ic.download, group: 2),
       MAction('png', tr('Export as image', 'Exportar como imagen'), icon: SolarIconsOutline.gallery, group: 2),
@@ -178,6 +220,8 @@ class _DrawBoardState extends State<DrawBoard> {
         md.showCompactLibrary(context, _c, onImportLibrary: _files.importLibrary, onExportLibrary: _files.exportLibrary);
       case 'image':
         _files.importImage(context);
+      case 'book':
+        _addBook();
       case 'open':
         _importExcalidraw();
       case 'saveas':
@@ -238,6 +282,7 @@ class _DrawBoardState extends State<DrawBoard> {
               decoration: InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false, isDense: true, hintText: tr('Title', 'Título'), hintStyle: TextStyle(color: C.dim)),
             ),
           ),
+          IconBtn(Ic.book2, tip: tr('Insert a book', 'Insertar un libro'), onTap: _addBook),
         ]),
       ),
       Expanded(

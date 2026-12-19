@@ -71,6 +71,7 @@ class _HomeNow extends StatelessWidget {
     final dates = _comingDates(s, today);
     final exam = dates.where((d) => d.exam).firstOrNull;
     final examIn = exam == null ? null : calDays(today, exam.date);
+    final reading = destOn(Dest.library) ? readingNow() : const <Book>[];
 
     final line = [
       if (open.isNotEmpty) open.length == 1 ? tr('1 for today', '1 para hoy') : tr('${open.length} for today', '${open.length} para hoy'),
@@ -111,6 +112,21 @@ class _HomeNow extends StatelessWidget {
               const SizedBox(height: Sp.x3),
               if (s.setting('homeNow', true)) ...[_Section(title: tr('Now', 'Ahora'), meta: todays.isEmpty ? null : tr('${todays.length - open.length} of ${todays.length} done today', '${todays.length - open.length} de ${todays.length} hechas hoy'), action: (tr('Today', 'Hoy'), () => Nav.instance.go(Dest.today))),
               Entrance(delay: const Duration(milliseconds: 120), offset: 16, child: _Next(tasks: [...overdue, ...open]))],
+              if (s.setting('homeReading', true) && reading.isNotEmpty) ...[
+                const SizedBox(height: Sp.x3),
+                _Section(title: tr('Reading', 'Leyendo'), meta: reading.length == 1 ? null : tr('${reading.length} books on the go', '${reading.length} libros a medias'), action: (tr('Library', 'Biblioteca'), () => Nav.instance.go(Dest.library))),
+                Entrance(
+                  delay: const Duration(milliseconds: 160),
+                  offset: 16,
+                  child: LayoutBuilder(builder: (_, c) {
+                    final two = c.maxWidth > 760 && reading.length > 1;
+                    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: ReadingCard(book: reading.first)),
+                      if (two) ...[const SizedBox(width: Sp.md), Expanded(child: ReadingCard(book: reading[1]))],
+                    ]);
+                  }),
+                ),
+              ],
               if (s.setting('homeRecent', true)) const _Recent(),
               if (s.setting('homeComing', true)) ...[const SizedBox(height: Sp.x3),
               _Section(title: tr('Coming up', 'Lo que viene'), meta: tr('next two weeks', 'próximas dos semanas'), action: (tr('Calendar', 'Calendario'), () => Nav.instance.go(Dest.calendar))),

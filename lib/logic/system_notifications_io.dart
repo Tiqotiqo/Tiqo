@@ -13,6 +13,7 @@ import '../data/app_state.dart';
 import '../data/vault.dart';
 import '../ui/habits/habits_view.dart' show HabitNav;
 import '../ui/notes/notes_view.dart' show NoteNav;
+import '../ui/library/book_links.dart' show openBook;
 import 'reminders.dart';
 import '../app/lang.dart';
 
@@ -108,7 +109,9 @@ abstract final class SystemNotifications {
             ? 'habit:${a.habitId}'
             : a.noteId != null
                 ? 'note:${a.noteId}'
-                : 'today';
+                : a.bookId != null
+                    ? 'book:${a.bookId}'
+                    : 'today';
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         _channel,
@@ -148,6 +151,8 @@ abstract final class SystemNotifications {
     } else if (p.startsWith('note:')) {
       nav.go(Dest.notes);
       NoteNav.instance.openNote(p.substring(5));
+    } else if (p.startsWith('book:')) {
+      openBook(p.substring(5));
     } else {
       nav.go(Dest.today);
     }

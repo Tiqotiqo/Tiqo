@@ -20,6 +20,8 @@ import '../kit.dart';
 import '../common.dart';
 import '../files/files_view.dart' show openBytes, fmtSize;
 import '../../app/lang.dart';
+import '../library/book_links.dart';
+import '../library/library_view.dart' show bookName;
 
 String taskLink(Task t) => 'tiqo://task/${t.id}';
 
@@ -62,6 +64,7 @@ List<Widget> taskExtraPills(BuildContext context, Task task) {
   final s = AppState.instance;
   final tq = Tq.of(context);
   final habit = task.habitId == null ? null : s.habits[task.habitId];
+  final book = task.bookId == null ? null : Vault.instance.books[task.bookId];
   return [
     Pill(
       icon: Ic.calendarPlus,
@@ -124,6 +127,27 @@ List<Widget> taskExtraPills(BuildContext context, Task task) {
         if (r != null) s.update(task, (t) => t.habitId = r.isEmpty ? null : r, label: tr('Link habit', 'Enlazar hábito'));
       },
     ),
+    if (book != null || (destOn(Dest.library) && Vault.instance.books.isNotEmpty))
+      Pill(
+        icon: Ic.book2,
+        label: book == null ? tr('Book', 'Libro') : bookName(book),
+        selected: book != null,
+        color: tq.accent,
+        onTap: () async {
+          if (book != null) {
+            final r = await pickOneSq<String>(context, bookName(book), [
+              PickOpt('open', tr('Open it', 'Abrirlo'), icon: Ic.book2),
+              PickOpt('other', tr('Choose another', 'Elegir otro'), icon: Ic.search),
+              PickOpt('', tr('Unlink', 'Desenlazar'), icon: Ic.x),
+            ]);
+            if (!context.mounted || r == null) return;
+            if (r == 'open') return openBook(book.id);
+            if (r.isEmpty) return s.update(task, (t) => t.bookId = null, label: tr('Link book', 'Enlazar libro'));
+          }
+          final b = await pickBook(context);
+          if (b != null) s.update(task, (t) => t.bookId = b.id, label: tr('Link book', 'Enlazar libro'));
+        },
+      ),
   ];
 }
 

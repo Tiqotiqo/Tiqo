@@ -24,6 +24,9 @@ import '../empty.dart';
 import '../notes/md_blocks.dart';
 import '../kit.dart';
 import '../notes/notes_view.dart' show mdStyle, NoteNav;
+import '../library/book_blocks.dart' show BookBlock;
+import '../library/book_editor.dart' show editBook;
+import '../library/book_links.dart' show bookFence, fencedBook, pickBook;
 import '../files/files_view.dart' show fileKind;
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
@@ -643,6 +646,11 @@ class _BoardEditorState extends State<BoardEditor> {
     q.dispose();
     if (picked == null || !mounted) return;
     _add({'type': 'file', 'file': '$picked.md', 'width': 320, 'height': 240});
+  }
+
+  Future<void> _addBook() async {
+    final b = await pickBook(context);
+    if (b != null && mounted) _add({'type': 'text', 'text': bookFence(b), 'width': 380, 'height': 132});
   }
 
   Future<void> _addImage() async {
@@ -1385,7 +1393,8 @@ class _BoardEditorState extends State<BoardEditor> {
   void _open(Map<String, dynamic> n) {
     switch (n['type']) {
       case 'text':
-        setState(() => _editing = n['id'] as String);
+        final b = Vault.instance.books[fencedBook('${n['text']}')];
+        b != null ? editBook(context, b) : setState(() => _editing = n['id'] as String);
       case 'group':
         _renameGroup(n);
       case 'link':
@@ -1576,6 +1585,7 @@ class _BoardEditorState extends State<BoardEditor> {
           for (final w in [
             tool(Ic.alignLeft, tr('Text card', 'Tarjeta de texto'), () => _addText()),
             tool(Ic.notebook, tr('Vault note', 'Nota de la bóveda'), _addNote),
+            tool(Ic.book2, tr('Book', 'Libro'), _addBook),
             tool(Ic.imagePlus, tr('Image', 'Imagen'), _addImage),
             tool(Ic.file, tr('File', 'Archivo'), _addFile),
             tool(Ic.link, tr('Link', 'Enlace'), _addLink),
@@ -1610,6 +1620,7 @@ class _BoardEditorState extends State<BoardEditor> {
         children: [
           tool(Ic.alignLeft, tr('Text card (double-click the board)', 'Tarjeta de texto (doble clic en el tablero)'), () => _addText()),
           tool(Ic.notebook, tr('Vault note', 'Nota de la bóveda'), _addNote),
+          tool(Ic.book2, tr('Book', 'Libro'), _addBook),
           tool(Ic.imagePlus, tr('Image', 'Imagen'), _addImage),
           tool(Ic.file, tr('File (PDF, audio, document…)', 'Archivo (PDF, audio, documento…)'), _addFile),
           tool(Ic.link, tr('Link', 'Enlace'), _addLink),
@@ -1782,6 +1793,7 @@ class _CardState extends State<_Card> {
         ),
       );
     }
+    if (fencedBook(t) case final id?) return IgnorePointer(child: BookBlock(id: id, bare: true));
     return SingleChildScrollView(
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, Sp.md),

@@ -30,8 +30,10 @@ String shelfTitle(String filter) => switch (filter.trim().toLowerCase().replaceA
     };
 
 class BookBlock extends StatelessWidget {
-  const BookBlock({super.key, required this.id});
+  const BookBlock({super.key, required this.id, this.bare = false});
   final String id;
+
+  final bool bare;
 
   @override
   Widget build(BuildContext context) {
@@ -43,13 +45,13 @@ class BookBlock extends StatelessWidget {
       _ => bookStatusLabel(b.status),
     };
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: Sp.sm),
+      padding: EdgeInsets.symmetric(vertical: bare ? 0 : Sp.sm),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
+        constraints: BoxConstraints(maxWidth: bare ? double.infinity : 460),
         child: Hover(
           onTap: () => editBook(context, b),
           r: R.lg,
-          color: C.s3,
+          color: bare ? Colors.transparent : C.s3,
           hoverColor: C.hover,
           padding: const EdgeInsets.all(Sp.md),
           builder: (_) => Row(children: [
