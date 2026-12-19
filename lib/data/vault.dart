@@ -337,6 +337,7 @@ class Book {
     this.author = '',
     this.pages = 0,
     this.page = 0,
+    this.year = 0,
     this.status = BookStatus.toRead,
     this.rating = 0,
     this.notes = '',
@@ -353,6 +354,7 @@ class Book {
 
   int pages;
   int page;
+  int year;
   BookStatus status;
 
   int rating;
@@ -369,12 +371,39 @@ class Book {
 
   double get progress => status == BookStatus.finished ? 1 : (pages <= 0 ? 0 : (page / pages).clamp(0, 1).toDouble());
 
+  int get left => pages <= 0 ? 0 : (pages - page).clamp(0, pages);
+
+  int? daysLeft([DateTime? now]) {
+    final s = started;
+    if (status != BookStatus.reading || s == null || page <= 0 || left <= 0) return null;
+    final days = (now ?? DateTime.now()).difference(s).inHours / 24;
+    if (days < 1) return null;
+    final n = (left / (page / days)).ceil();
+    return n > 365 ? null : n;
+  }
+
+  void moveTo(BookStatus s, [DateTime? now]) {
+    if (s == status) return;
+    final at = now ?? DateTime.now();
+    if (s == BookStatus.finished) {
+      started ??= added.isAfter(at) ? at : added;
+      finished ??= at;
+      if (pages > 0) page = pages;
+    } else {
+      if (status == BookStatus.finished && s != BookStatus.dropped) page = 0;
+      finished = null;
+      if (s == BookStatus.reading) started ??= at;
+    }
+    status = s;
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,
         if (author.isNotEmpty) 'author': author,
         if (pages > 0) 'pages': pages,
         if (page > 0) 'page': page,
+        if (year != 0) 'year': year,
         'status': status.name,
         if (rating > 0) 'rating': rating,
         if (notes.isNotEmpty) 'notes': notes,
@@ -391,6 +420,7 @@ class Book {
         author: m['author'] as String? ?? '',
         pages: (m['pages'] as num?)?.toInt() ?? 0,
         page: (m['page'] as num?)?.toInt() ?? 0,
+        year: (m['year'] as num?)?.toInt() ?? 0,
         status: BookStatus.values.asNameMap()[m['status']] ?? BookStatus.toRead,
         rating: ((m['rating'] as num?)?.toInt() ?? 0).clamp(0, 5),
         notes: m['notes'] as String? ?? '',
