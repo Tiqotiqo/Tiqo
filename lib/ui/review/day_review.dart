@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../dots.dart';
 import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
@@ -59,15 +60,7 @@ class _DayReviewState extends State<_DayReview> {
           Text(tr('${_seen + 1} of $total', '${_seen + 1} de $total'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
           const SizedBox(width: Sp.md),
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(end: total == 0 ? 0 : _seen / total),
-                duration: Mo.base,
-                curve: Mo.ease,
-                builder: (_, v, __) => LinearProgressIndicator(value: v, minHeight: 3, color: C.text2, backgroundColor: C.s7),
-              ),
-            ),
+            child: DotTrack.count(_seen, total),
           ),
         ]),
         const SizedBox(height: Sp.lg),
@@ -76,7 +69,7 @@ class _DayReviewState extends State<_DayReview> {
           child: Column(key: ValueKey(t.id), crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
             const SizedBox(height: 2),
-            Text(fmtDue(t, now), style: const TextStyle(color: C.red, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+            Text(fmtDue(t, now), style: const TextStyle(color: C.late, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
           ]),
         ),
         const SizedBox(height: Sp.lg),

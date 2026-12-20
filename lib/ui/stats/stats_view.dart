@@ -12,6 +12,7 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../logic/stats.dart';
 import '../common.dart';
+import '../dots.dart';
 import '../glyph.dart';
 import '../kit.dart';
 import '../../app/lang.dart';
@@ -130,7 +131,7 @@ class _StatsViewState extends State<StatsView> {
                             Text(tr('${st.avgPerDay.toStringAsFixed(1)} per day · ${st.created} created', '${st.avgPerDay.toStringAsFixed(1)} al día · ${st.created} creadas'),
                                 maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: _tab)),
                             const SizedBox(height: Sp.xl),
-                            _Bars(values: st.perDay, color: C.green, labels: labels, highlight: _days - 1, height: 188, average: true),
+                            _Bars(values: st.perDay, labels: labels, highlight: _days - 1, height: 188, average: true),
                           ]),
                         ),
                         _Card(
@@ -167,7 +168,7 @@ class _StatsViewState extends State<StatsView> {
                                 ),
                               )
                             else
-                              _Bars(values: st.focusPerDay, color: C.amber, labels: labels, highlight: _days - 1, unit: ' min', height: 132),
+                              _Bars(values: st.focusPerDay, labels: labels, highlight: _days - 1, unit: ' min', height: 132),
                           ]),
                         ),
                         _Card(
@@ -175,7 +176,7 @@ class _StatsViewState extends State<StatsView> {
                             _Head(tr('When you\'re most productive', 'Cuándo rindes más'),
                                 sub: st.done.isEmpty ? tr('Complete tasks to see your rhythm.', 'Completa tareas para ver tu ritmo.') : tr('Your best day is ${_weekdays[st.bestWeekday]}; your best hour, ${st.bestHour}:00.', 'Tu mejor día es el ${_weekdays[st.bestWeekday]}; tu mejor hora, las ${st.bestHour}:00.')),
                             const SizedBox(height: Sp.lg),
-                            _Bars(values: st.byWeekday, color: C.teal, labels: weekdayShort, highlight: st.done.isEmpty ? -1 : st.bestWeekday, height: 132),
+                            _Bars(values: st.byWeekday, labels: weekdayShort, highlight: st.done.isEmpty ? -1 : st.bestWeekday, height: 132),
                           ]),
                         ),
                       ),
@@ -186,7 +187,7 @@ class _StatsViewState extends State<StatsView> {
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             _Head(tr('By hour of the day', 'Por hora del día')),
                             const SizedBox(height: Sp.lg),
-                            _Bars(values: st.byHour, color: C.violet, labels: [for (var h = 0; h < 24; h++) h % 3 == 0 ? '$h' : ''], highlight: st.bestHour, height: 96),
+                            _Bars(values: st.byHour, labels: [for (var h = 0; h < 24; h++) h % 3 == 0 ? '$h' : ''], highlight: st.bestHour, height: 96),
                           ]),
                         ),
                         const SizedBox(height: Sp.md),
@@ -206,9 +207,9 @@ class _StatsViewState extends State<StatsView> {
                               _WeekPairs(done: done, made: made, today: st.today),
                               const SizedBox(height: Sp.md),
                               Row(children: [
-                                _Legend(color: C.green, label: tr('Done ${totalDone.round()}', 'Hechas ${totalDone.round()}')),
+                                _Legend(color: C.text, label: tr('Done ${totalDone.round()}', 'Hechas ${totalDone.round()}')),
                                 const SizedBox(width: Sp.lg),
-                                _Legend(color: C.ghost, label: tr('Created ${totalMade.round()}', 'Creadas ${totalMade.round()}')),
+                                _Legend(color: C.dim, label: tr('Created ${totalMade.round()}', 'Creadas ${totalMade.round()}')),
                               ]),
                             ]);
                           }),
@@ -242,7 +243,7 @@ class _StatsViewState extends State<StatsView> {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           _Head(tr('Last year', 'Último año'), trailing: tr('${memo.yearTotal} completed', '${memo.yearTotal} completadas')),
                           const SizedBox(height: Sp.lg),
-                          _YearHeat(data: st.year, today: st.today, color: C.green, empty: C.s4),
+                          _YearHeat(data: st.year, today: st.today, color: C.text),
                         ]),
                       ),
                       const SizedBox(height: Sp.md),
@@ -536,7 +537,7 @@ class _Overdue extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xs + 2, Sp.xs + 2, Sp.xs + 2),
         decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.lg)),
         child: Row(children: [
-          const Icon(Ic.triangleAlert, size: 16, color: C.red),
+          const Icon(Ic.triangleAlert, size: 16, color: C.late),
           const SizedBox(width: Sp.sm + 2),
           Expanded(child: Text(n == 1 ? tr('You have 1 overdue task', 'Tienes 1 tarea vencida') : tr('You have $n overdue tasks', 'Tienes $n tareas vencidas'), style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
           Btn(tr('View', 'Ver'), dense: true, ghost: true, onTap: () => Nav.instance.select(const Sel.smart(SmartList.today))),
@@ -545,9 +546,8 @@ class _Overdue extends StatelessWidget {
 }
 
 class _Bars extends StatelessWidget {
-  const _Bars({required this.values, required this.color, this.labels, this.highlight = -1, this.unit = '', this.height = 140, this.average = false});
+  const _Bars({required this.values, this.labels, this.highlight = -1, this.unit = '', this.height = 140, this.average = false});
   final List<int> values;
-  final Color color;
   final List<String>? labels;
   final int highlight;
   final String unit;
@@ -563,89 +563,20 @@ class _Bars extends StatelessWidget {
     }
     final hi = step == 1 ? highlight : (highlight < 0 ? -1 : shown.length - 1);
     final peak = shown.fold<int>(0, max);
-    final top = max(1, peak);
-    final avg = shown.isEmpty ? 0.0 : shown.fold<int>(0, (a, b) => a + b) / shown.length;
-    final labelH = labels == null ? 0.0 : 20.0;
-    final plotH = height - labelH;
     if (peak == 0) {
       return SizedBox(
         height: height,
-        child: Center(child: Text(tr('Nothing in this period yet', 'Aún no hay nada en este periodo'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500))),
+        child: Center(child: Text(tr('Nothing in this period yet', 'Aún no hay nada en este periodo'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500))),
       );
     }
-    final gap = shown.length > 20 ? 2.0 : (shown.length > 12 ? 4.0 : 0.0);
-
-    final every = labels == null || shown.length <= 12 || labels!.any((l) => l.isEmpty) ? 1 : (shown.length / 7).ceil();
-    final widest = labels == null ? 0.0 : labels!.fold<double>(0, (a, l) => max(a, l.length * 8.0 + 8));
-    return SizedBox(
+    return DotChart(
+      series: [shown],
+      labels: labels,
+      tips: [for (final v in shown) '$v$unit'],
+      highlight: hi,
       height: height,
-      child: Stack(children: [
-        // Rejilla suave de cuatro líneas y el máximo a la derecha, como las gráficas de Revolut.
-        for (var g = 0; g < 4; g++) Positioned(left: 0, right: 34, top: 14 + (plotH - 15) * g / 4, child: const Divider(height: 1, thickness: 1, color: C.line)),
-        Positioned(
-          right: 0,
-          top: 6,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(R.xs)),
-            child: Text('$peak$unit', style: const TextStyle(fontSize: Fs.xxs, color: C.muted, fontWeight: FontWeight.w600, fontFeatures: _tab)),
-          ),
-        ),
-        Positioned(left: 0, right: 34, top: plotH - 1, child: const Divider(height: 1, thickness: 1.5, color: C.lineStrong)),
-        if (average && avg > 0)
-          Positioned(
-            left: 0,
-            right: 34,
-            top: 14 + (plotH - 15) * (1 - avg / top),
-            child: Tooltip(message: 'Media: ${avg.toStringAsFixed(1)}$unit', child: const SizedBox(height: 1, child: CustomPaint(painter: _Dash()))),
-          ),
-        Padding(
-          padding: const EdgeInsets.only(top: 14, right: 34),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            for (var i = 0; i < shown.length; i++)
-              Expanded(
-                child: Tooltip(
-                  message: '${shown[i]}$unit',
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: gap / 2),
-                    child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                      TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: shown[i] / top),
-                        duration: Mo.panel,
-                        curve: Mo.ease,
-                        builder: (_, v, __) => FractionallySizedBox(
-                          widthFactor: shown.length <= 12 ? .62 : 1,
-                          child: Container(
-                            height: shown[i] == 0 ? 3 : max(4.0, (plotH - 15) * v),
-                            decoration: BoxDecoration(
-                              // La barra que importa en su color; las demás, en un tono apagado del mismo color.
-                              color: shown[i] == 0 ? C.s4 : (i == hi || hi < 0 ? color : Color.lerp(color, C.s4, .72)),
-                              borderRadius: BorderRadius.vertical(top: Radius.circular(shown.length <= 12 ? 6 : 3), bottom: const Radius.circular(2)),
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (labels != null)
-                        SizedBox(
-                          height: labelH,
-                          child: i % every != 0 && i != hi
-                              ? null
-                              : OverflowBox(
-                                  maxWidth: widest + 8,
-                                  alignment: Alignment.bottomCenter,
-                                  child: Text(labels![i],
-                                      maxLines: 1,
-                                      softWrap: false,
-                                      style: TextStyle(fontSize: Fs.xxs, color: i == hi ? C.text2 : C.faint, fontWeight: i == hi ? FontWeight.w600 : FontWeight.w500)),
-                                ),
-                        ),
-                    ]),
-                  ),
-                ),
-              ),
-          ]),
-        ),
-      ]),
+      average: average ? shown.fold<int>(0, (a, b) => a + b) / shown.length : null,
+      peakLabel: '$peak$unit',
     );
   }
 }
@@ -657,73 +588,21 @@ class _WeekPairs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final top = max(1.0, [...done, ...made].reduce(max));
     final monday = addDays(today, -(today.weekday - 1));
     final fmt = DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code);
-    const plot = 120.0;
-    return SizedBox(
-      height: plot + 22,
-      child: Stack(children: [
-        for (var i = 1; i <= 3; i++) Positioned(left: 0, right: 0, top: plot * (i - 1) / 3, child: const Divider(height: 1, thickness: 1, color: C.line)),
-        Positioned(left: 0, right: 0, top: plot - 1, child: const Divider(height: 1, thickness: 1.5, color: C.lineStrong)),
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          for (var i = 0; i < 12; i++)
-            Expanded(
-              child: Tooltip(
-                message: tr('Week of ${fmt.format(addDays(monday, -7 * (11 - i))).replaceAll('.', '')} · ${done[i].round()} done · ${made[i].round()} created', 'Semana del ${fmt.format(addDays(monday, -7 * (11 - i))).replaceAll('.', '')} · ${done[i].round()} hechas · ${made[i].round()} creadas'),
-                child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                  SizedBox(
-                    height: plot,
-                    child: Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      for (final (v, c) in [(done[i], C.green), (made[i], C.ghost)]) ...[
-                        TweenAnimationBuilder<double>(
-                          tween: Tween(begin: 0, end: v / top),
-                          duration: Mo.panel,
-                          curve: Mo.ease,
-                          builder: (_, k, _) => Container(
-                            width: 9,
-                            height: v == 0 ? 2 : max(3.0, (plot - 6) * k),
-                            decoration: BoxDecoration(color: v == 0 ? C.s3 : c, borderRadius: const BorderRadius.vertical(top: Radius.circular(5), bottom: Radius.circular(2))),
-                          ),
-                        ),
-                        const SizedBox(width: 3),
-                      ],
-                    ]),
-                  ),
-                  SizedBox(
-                    height: 22,
-                    child: i % 3 != 2 && i != 11
-                        ? null
-                        : OverflowBox(
-                            maxWidth: 80,
-                            alignment: Alignment.bottomCenter,
-                            child: Text(i == 11 ? tr('This', 'Esta') : fmt.format(addDays(monday, -7 * (11 - i))).replaceAll('.', ''),
-                                maxLines: 1, softWrap: false, style: TextStyle(fontSize: Fs.xxs, color: i == 11 ? C.text2 : C.faint, fontWeight: i == 11 ? FontWeight.w600 : FontWeight.w500)),
-                          ),
-                  ),
-                ]),
-              ),
-            ),
-        ]),
-      ]),
+    String week(int i) => fmt.format(addDays(monday, -7 * (11 - i))).replaceAll('.', '');
+    return DotChart(
+      series: [done, made],
+      colors: const [C.text, C.dim],
+      labels: [for (var i = 0; i < 12; i++) i == 11 ? tr('This', 'Esta') : (i % 3 == 2 ? week(i) : '')],
+      tips: [
+        for (var i = 0; i < 12; i++)
+          tr('Week of ${week(i)} · ${done[i].round()} done · ${made[i].round()} created', 'Semana del ${week(i)} · ${done[i].round()} hechas · ${made[i].round()} creadas'),
+      ],
+      highlight: 11,
+      height: 144,
     );
   }
-}
-
-class _Dash extends CustomPainter {
-  const _Dash();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = C.dim
-      ..strokeWidth = 1;
-    for (double x = 0; x < size.width; x += 7) {
-      canvas.drawLine(Offset(x, 0), Offset(min(x + 3, size.width), 0), p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Dash old) => false;
 }
 
 class _Ranking extends StatelessWidget {
@@ -795,17 +674,27 @@ class _Ranking extends StatelessWidget {
 }
 
 class _YearHeat extends StatelessWidget {
-  const _YearHeat({required this.data, required this.today, required this.color, required this.empty});
+  const _YearHeat({required this.data, required this.today, required this.color});
   final Map<DateTime, int> data;
   final DateTime today;
   final Color color;
-  final Color empty;
 
   @override
   Widget build(BuildContext context) {
     final peak = data.values.fold<int>(1, max);
     final start = addDays(today, -(52 * 7 + today.weekday - 1));
-    Color shade(int n) => n == 0 ? empty : color.withValues(alpha: .25 + .75 * n / peak);
+    Widget dot(double f, double cell, {bool ring = false}) => Container(
+          width: cell,
+          height: cell,
+          margin: const EdgeInsets.all(1.5),
+          alignment: Alignment.center,
+          decoration: ring ? BoxDecoration(shape: BoxShape.circle, border: Border.all(color: C.text, width: 1)) : null,
+          child: Container(
+            width: max(1.5, cell * (f == 0 ? .3 : .45 + .5 * f) - (ring ? 3 : 0)),
+            height: max(1.5, cell * (f == 0 ? .3 : .45 + .5 * f) - (ring ? 3 : 0)),
+            decoration: BoxDecoration(color: f == 0 ? C.s7 : Color.lerp(dotRest, color, f), shape: BoxShape.circle),
+          ),
+        );
     return LayoutBuilder(builder: (context, c) {
       final cell = ((c.maxWidth - 53 * 3) / 53).clamp(6.0, 18.0);
       final col = cell + 3;
@@ -837,16 +726,7 @@ class _YearHeat extends StatelessWidget {
                       final n = data[day] ?? 0;
                       return Tooltip(
                         message: '${DateFormat(Lang.es ? 'd MMM y' : 'MMM d, y', Lang.code).format(day)} · $n ${n == 1 ? tr('completed', 'completada') : tr('completed', 'completadas')}',
-                        child: Container(
-                          width: cell,
-                          height: cell,
-                          margin: const EdgeInsets.all(1.5),
-                          decoration: BoxDecoration(
-                            color: shade(n),
-                            borderRadius: BorderRadius.circular(2.5),
-                            border: day == today ? Border.all(color: C.amber, width: 1) : null,
-                          ),
-                        ),
+                        child: dot(n / peak, cell, ring: day == today),
                       );
                     }),
                 ]),
@@ -858,12 +738,7 @@ class _YearHeat extends StatelessWidget {
           Text(tr('Less', 'Menos'), style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
           const SizedBox(width: 6),
           for (final f in [0, 1, 2, 3, 4])
-            Container(
-              width: 10,
-              height: 10,
-              margin: const EdgeInsets.symmetric(horizontal: 1.5),
-              decoration: BoxDecoration(color: f == 0 ? empty : color.withValues(alpha: .25 + .75 * f / 4), borderRadius: BorderRadius.circular(2)),
-            ),
+            dot(f / 4, 11),
           const SizedBox(width: 6),
           Text(tr('More', 'Más'), style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
         ]),

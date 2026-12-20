@@ -8,6 +8,7 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
 import '../../app/icons.dart';
+import '../dots.dart';
 import '../glyph.dart';
 import '../empty.dart';
 import '../kit.dart';
@@ -204,7 +205,8 @@ class _Card extends StatelessWidget {
     final date = c.nextDate(now);
     final color = Color(c.color);
     final n = days.abs();
-    final near = days > 0 && days <= 30 ? (30 - days) / 30 : (days == 0 ? 1.0 : 0.0);
+    final unit = days > 0 ? (n == 1 ? tr('day', 'día') : tr('days', 'días')) : (n == 1 ? tr('day since', 'día desde') : tr('days since', 'días desde'));
+    final when = DateFormat(calDays(now, date).abs() < 330 ? (Lang.es ? 'd MMM' : 'MMM d') : (Lang.es ? 'd MMM y' : 'MMM d, y'), Lang.code).format(date).replaceAll('.', '');
     return Hover(
       onTap: onTap,
       r: R.lg,
@@ -215,67 +217,35 @@ class _Card extends StatelessWidget {
       padding: const EdgeInsets.all(Sp.lg),
       builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _Page(date: date, color: color),
-          const Spacer(),
-          // El color ya lo llevan la hoja y la barra: el icono va en gris y pegado a la esquina, a ras de la hoja.
-          Padding(padding: const EdgeInsets.only(top: 2), child: Glyph(c.emoji, color: C.muted, size: 20)),
+          Glyph(c.emoji, color: color, size: 18),
+          const SizedBox(width: Sp.sm),
+          Expanded(
+            child: Text(c.title.isEmpty ? tr('Untitled', 'Sin título') : c.title,
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md, height: 1.3)),
+          ),
+          if (c.yearly) Tooltip(message: tr('Every year', 'Cada año'), child: const Icon(Ic.repeat, size: 14, color: C.faint)),
         ]),
         const Spacer(),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Flexible(
-                flex: 3,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.bottomLeft,
-                  child: Text(days == 0 ? tr('Today!', '¡Hoy!') : '$n',
-                      style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, color: days == 0 ? C.amber : (days < 0 ? C.muted : C.text), letterSpacing: -1.5, height: 1, fontFeatures: const [FontFeature.tabularFigures()])),
-                ),
-              ),
-              const SizedBox(width: 6),
-              if (days != 0)
-                Flexible(
-                  flex: 2,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 5),
-                    child: Text(days > 0 ? (n == 1 ? tr('day', 'día') : tr('days', 'días')) : (n == 1 ? tr('day since', 'día desde') : tr('days since', 'días desde')),
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
-                  ),
-                ),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.bottomLeft,
+              child: Text(days == 0 ? tr('Today', 'Hoy') : '$n',
+                  maxLines: 1, style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, color: days < 0 ? C.muted : C.text, letterSpacing: -1.5, height: 1, fontFeatures: const [FontFeature.tabularFigures()])),
+            ),
+          ),
+          const SizedBox(width: Sp.sm),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              if (days != 0) Text(unit, maxLines: 1, style: const TextStyle(fontSize: Fs.sm, height: 1.25, color: C.text2, fontWeight: FontWeight.w600)),
+              Text(c.hasTime ? _left(c, now) : when, maxLines: 1, style: const TextStyle(fontSize: Fs.xs, height: 1.25, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
             ]),
           ),
-          // «Cada año» cierra la fila por la derecha, en vertical con el icono de arriba y el final de la barra.
-          if (c.yearly) Padding(padding: const EdgeInsets.only(bottom: 6), child: Tooltip(message: tr('Every year', 'Cada año'), child: const Icon(Ic.repeat, size: 16, color: C.faint))),
-        ]),
-        const SizedBox(height: Sp.sm),
-        Row(children: [
-          Expanded(
-            child: Text(c.title.isEmpty ? tr('Untitled', 'Sin título') : c.title,
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md, height: 1.25)),
-          ),
-          if (c.hasTime)
-            Text(_left(c, now), style: TextStyle(fontSize: Fs.xs, color: days == 0 ? C.amber : C.faint, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
         ]),
         const SizedBox(height: Sp.md),
-        // La barra dice cuánto queda: gruesa y redonda para que se lea de un vistazo.
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: SizedBox(
-            height: 7,
-            child: Stack(children: [
-              const Positioned.fill(child: ColoredBox(color: C.s6)),
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: near),
-                duration: Mo.panel,
-                curve: Mo.settle,
-                builder: (_, v, __) => Positioned.fill(
-                  child: Align(alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: v, heightFactor: 1, child: DecoratedBox(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4))))),
-                ),
-              ),
-            ]),
-          ),
-        ),
+        DotCount(days, color: days < 0 ? C.dim : color),
       ]),
     );
   }
@@ -293,31 +263,4 @@ String _left(Countdown c, DateTime now) {
   if (diff.isNegative) return tr('It was at $hm', 'Era a las $hm');
   if (diff.inMinutes < 60) return tr('In ${diff.inMinutes} min', 'En ${diff.inMinutes} min');
   return tr('In ${diff.inHours} h ${diff.inMinutes % 60} min', 'En ${diff.inHours} h ${diff.inMinutes % 60} min');
-}
-
-class _Page extends StatelessWidget {
-  const _Page({required this.date, required this.color});
-  final DateTime date;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 52,
-        decoration: sqBox(color: C.s5, r: R.md - 2, border: C.line),
-        clipBehavior: Clip.antiAlias,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            height: 18,
-            alignment: Alignment.center,
-            color: color.withValues(alpha: .22),
-            child: Text(DateFormat('MMM', Lang.code).format(date).replaceAll('.', '').toUpperCase(),
-                style: TextStyle(fontSize: Fs.micro, fontWeight: FontWeight.w700, color: color, letterSpacing: .6, height: 1)),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Text('${date.day}',
-                style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, height: 1.1, fontFeatures: [FontFeature.tabularFigures()])),
-          ),
-        ]),
-      );
 }
