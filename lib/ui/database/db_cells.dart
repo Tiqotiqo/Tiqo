@@ -8,6 +8,7 @@ import '../../app/native/win_native.dart' show openExternal;
 import '../../app/theme.dart';
 import '../../data/vault.dart';
 import '../common.dart' show StarMark;
+import '../dots.dart';
 import '../kit.dart';
 import '../pickers.dart';
 
@@ -102,10 +103,7 @@ class DbCellView extends StatelessWidget {
         if (v == null) return const SizedBox.shrink();
         return Row(children: [
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: LinearProgressIndicator(value: n.toDouble(), minHeight: 4, backgroundColor: C.s6, color: n >= 1 ? C.green : C.text2),
-            ),
+            child: DotTrack(n.toDouble()),
           ),
           const SizedBox(width: 8),
           Text('${(n * 100).round()} %', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
@@ -113,7 +111,7 @@ class DbCellView extends StatelessWidget {
       case PropType.rating:
         final n = v is num ? v.round() : 0;
         if (n == 0 && !wrap) return const SizedBox.shrink();
-        return Row(mainAxisSize: MainAxisSize.min, children: [for (var i = 1; i <= 5; i++) StarMark(size: 14, color: i <= n ? C.amber : C.s7)]);
+        return Row(mainAxisSize: MainAxisSize.min, children: [for (var i = 1; i <= 5; i++) StarMark(size: 14, color: i <= n ? C.text2 : C.s7)]);
       case PropType.date:
         return Text(v is String ? dateLabel(v) : '', maxLines: 1, overflow: TextOverflow.ellipsis, style: st);
       case PropType.url:
@@ -281,7 +279,7 @@ class _DbCellState extends State<DbCell> {
             onTap: () => _set(n == i ? null : i),
             child: MouseRegion(
               cursor: SystemMouseCursors.click,
-              child: Padding(padding: const EdgeInsets.all(1.5), child: StarMark(size: 14, color: i <= n ? C.amber : C.s7)),
+              child: Padding(padding: const EdgeInsets.all(1.5), child: StarMark(size: 14, color: i <= n ? C.text2 : C.s7)),
             ),
           ),
       ]);

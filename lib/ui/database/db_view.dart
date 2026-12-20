@@ -137,7 +137,7 @@ class _DatabasesViewState extends State<DatabasesView> {
         title: tr('Databases', 'Bases de datos'),
         sub: all.isEmpty ? tr('Tables of anything, with your own columns', 'Tablas de lo que quieras, con tus propias columnas') : count,
         onMenu: widget.onMenu,
-        actions: [if (all.isNotEmpty) Btn(tr('New database', 'Nueva base de datos'), icon: Ic.plus, onTap: _new)],
+        actions: [if (all.isNotEmpty) Btn(tr('New database', 'Nueva base de datos'), icon: Ic.plus, primary: true, onTap: _new)],
       ),
       Expanded(
         child: all.isEmpty
@@ -158,7 +158,7 @@ class _DatabasesViewState extends State<DatabasesView> {
                     maxCrossAxisExtent: 340,
                     mainAxisSpacing: Sp.md,
                     crossAxisSpacing: Sp.md,
-                    mainAxisExtent: 150 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.3),
+                    mainAxisExtent: 208 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.3),
                   ),
                   itemCount: all.length + 1,
                   itemBuilder: (_, i) => i == all.length
@@ -182,7 +182,16 @@ class _DbCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final props = db.props.skip(1).take(4).toList();
+    final props = [db.titleProp, ...db.props.where((p) => p.id != db.titleProp.id && p.type != PropType.url).take(1)];
+    final rows = db.rows.take(3).toList();
+    Widget line(List<Widget> cells, {bool last = false}) => Container(
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: Sp.md),
+          decoration: last ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
+          child: Row(children: [
+            for (final (i, c) in cells.indexed) ...[if (i > 0) const SizedBox(width: Sp.md), Expanded(flex: i == 0 ? 3 : 2, child: Align(alignment: Alignment.centerLeft, child: c))],
+          ]),
+        );
     return GestureDetector(
       onSecondaryTapUp: (d) => onMenu(d.globalPosition),
       onLongPressStart: (d) => onMenu(d.globalPosition),
@@ -190,33 +199,50 @@ class _DbCard extends StatelessWidget {
         r: R.lg,
         color: C.s3,
         hoverColor: C.s4,
-        padding: const EdgeInsets.all(Sp.lg),
+        padding: const EdgeInsets.all(Sp.sm),
         onTap: onTap,
-        builder: (_) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            DbIcon(db: db, size: 34),
-            const SizedBox(width: Sp.md),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(db.name.isEmpty ? tr('Untitled', 'Sin título') : db.name,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
-                const SizedBox(height: 2),
-                Text(rowCount(db.rows.length), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
-              ]),
+        builder: (_) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(color: C.s1, borderRadius: BorderRadius.circular(R.sm)),
+              child: IgnorePointer(
+                child: EdgeFade(
+                  top: 0,
+                  bottom: 24,
+                  child: ListView(padding: EdgeInsets.zero, physics: const NeverScrollableScrollPhysics(), children: [
+                    line([
+                      for (final p in props) Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim)),
+                    ]),
+                    for (final (i, r) in rows.indexed)
+                      line(last: i == rows.length - 1, [
+                        for (final (k, p) in props.indexed)
+                          k == 0
+                              ? Text(db.rowTitle(r).isEmpty ? tr('Untitled', 'Sin título') : db.rowTitle(r),
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2))
+                              : DbCellView(prop: p, value: r.cells[p.id]),
+                      ]),
+                  ]),
+                ),
+              ),
             ),
-          ]),
-          const Spacer(),
-          Wrap(spacing: Sp.md, runSpacing: 4, children: [
-            for (final p in props)
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(propIcon(p.type), size: 12, color: C.dim),
-                const SizedBox(width: 4),
-                Text(p.name, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
-              ]),
-          ]),
-          const SizedBox(height: Sp.sm),
-          Text(tr('Edited ${DateFormat.MMMd(Lang.code).format(db.updated)}', 'Editada el ${DateFormat.MMMd(Lang.code).format(db.updated)}'),
-              style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, color: C.dim)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.md, Sp.sm, Sp.xs),
+            child: Row(children: [
+              db.icon.isEmpty ? const Icon(Ic.database, size: 16, color: C.muted) : Glyph(db.icon, size: 16, color: C.muted),
+              const SizedBox(width: Sp.sm),
+              Expanded(
+                child: Text(db.name.isEmpty ? tr('Untitled', 'Sin título') : db.name,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+              ),
+              const SizedBox(width: Sp.sm),
+              Tooltip(
+                message: tr('Edited ${DateFormat.MMMd(Lang.code).format(db.updated)}', 'Editada el ${DateFormat.MMMd(Lang.code).format(db.updated)}'),
+                child: Text(rowCount(db.rows.length), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+              ),
+            ]),
+          ),
         ]),
       ),
     );

@@ -243,29 +243,25 @@ class _CoverPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
     final rect = Offset.zero & s;
-    final dark = Color.lerp(c, const Color(0xFF161616), .72)!;
-    if (style < 0) {
-      canvas.drawRect(rect, Paint()..color = Color.lerp(c, C.s2, .78)!);
-      return;
-    }
-    canvas.drawRect(rect, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(c, Colors.white, .08)!, dark]).createShader(rect));
-    if (style == 1) {
-      final rnd = Random(seed);
-      final cx = s.width * (.25 + rnd.nextDouble() * .5), cy = s.height * (.3 + rnd.nextDouble() * .4);
-      const cell = 8.0;
-      final p = Paint()..color = Colors.black.withValues(alpha: .32);
-      for (var y = cell / 2; y < s.height; y += cell) {
-        for (var x = cell / 2; x < s.width; x += cell) {
-          final d = sqrt(pow(x - cx, 2) + pow((y - cy) * 1.6, 2)) / max(s.width, 1);
-          canvas.drawCircle(Offset(x, y), (cell * .5) * (.25 + d * 1.4).clamp(.15, 1.0), p);
+    canvas.drawRect(rect, Paint()..color = Color.lerp(c, C.s1, .84)!);
+    if (style < 0) return;
+    const cell = 8.0;
+    final rnd = Random(seed);
+    final focus = Offset(s.width * (.55 + rnd.nextDouble() * .3), s.height * (.2 + rnd.nextDouble() * .5));
+    final reach = max(s.width * .55, 1.0);
+    final cols = (s.width / cell).ceil(), rows = (s.height / cell).ceil();
+    final p = Paint();
+    for (var j = 0; j < rows; j++) {
+      for (var i = 0; i < cols; i++) {
+        final at = Offset((i + .5) * cell, (j + .5) * cell);
+        final f = switch (style) {
+          1 => 1 - ((at - focus).distance / reach),
+          2 => .5 + .5 * sin((at.dx + at.dy * 1.4) / 26 + seed % 7) - .35 * (1 - at.dx / s.width),
+          _ => (at.dx / s.width) * .85 + (1 - at.dy / s.height) * .35 - .25,
         }
-      }
-    } else if (style == 2) {
-      final p = Paint()
-        ..color = Colors.white.withValues(alpha: .07)
-        ..strokeWidth = 10;
-      for (var x = -s.height; x < s.width; x += 26) {
-        canvas.drawLine(Offset(x, s.height), Offset(x + s.height, 0), p);
+            .clamp(0.0, 1.0);
+        p.color = Color.lerp(Color.lerp(c, C.s1, .7), c, f)!;
+        canvas.drawCircle(at, cell * (.1 + .32 * f), p);
       }
     }
   }
@@ -405,7 +401,7 @@ class _StudyViewState extends State<StudyView> {
                 width: 92,
                 child: SegTabs<bool>(dense: true, items: const [(true, '', Ic.layoutGrid), (false, '', Ic.list)], value: grid, onChanged: (v) => st.setSetting('studyGrid', v)),
               ),
-            if (subs.isNotEmpty && (!grid || subs.length >= 4)) ...[const SizedBox(width: Sp.sm), Btn(tr('New subject', 'Nueva asignatura'), icon: Ic.plus, onTap: () => editSubject(context, null))],
+            if (subs.isNotEmpty && (!grid || subs.length >= 4)) ...[const SizedBox(width: Sp.sm), Btn(tr('New subject', 'Nueva asignatura'), icon: Ic.plus, primary: true, onTap: () => editSubject(context, null))],
             const SizedBox(width: Sp.xs),
             Builder(
               builder: (b) {
@@ -869,7 +865,7 @@ class _SubjectCardState extends State<_SubjectCard> {
                         Text(tr('No exams in sight', 'Sin exámenes a la vista'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint))
                       else
                         Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                          Text(days! <= 0 ? tr('Today', 'Hoy') : '$days', style: const TextStyle(fontSize: Fs.x3, height: 1, fontWeight: FontWeight.w700, letterSpacing: -1.2, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                          Text(days! <= 0 ? tr('Today', 'Hoy') : '$days', style: TextStyle(fontSize: banner ? Fs.x3 : 64, height: 1, fontWeight: FontWeight.w700, letterSpacing: banner ? -1.2 : -3, color: C.text, fontFeatures: const [FontFeature.tabularFigures()])),
                           const SizedBox(width: Sp.sm),
                           Expanded(
                             child: Text(
