@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -100,7 +102,7 @@ class Rail extends StatelessWidget {
       );
     });
 
-    Widget btn(_RailItem it) {
+    Widget btn(_RailItem it, [double h = 42]) {
       final on = nav.dest == it.dest;
       final badge = badgesOn && switch (it.dest) {
         Dest.today => todayDot,
@@ -114,7 +116,8 @@ class Rail extends StatelessWidget {
         label: it.label,
         on: on,
         badge: badge,
-        badgeColor: it.dest == Dest.focus ? C.green : C.amber,
+        height: h,
+        badgeColor: it.dest == Dest.focus ? C.green : C.text2,
         motion: it.motion,
         onTap: () => it.sel != null ? nav.select(it.sel!) : nav.go(it.dest),
         onMenu: Nav.noSplit.contains(it.dest) ? null : (at) => _railMenu(context, it.dest, at),
@@ -124,10 +127,10 @@ class Rail extends StatelessWidget {
     Widget sep() => const SizedBox(height: Sp.md);
 
     final flat = frame == 'flat' && !context.select<Wallpaper, bool>((w) => w.active);
-    final middle = [
+    List<Widget> middle(double h) => [
       for (final (g, items) in [for (final grp in _groups) [for (final it in grp) if (destOn(it.dest)) it]].where((x) => x.isNotEmpty).indexed) ...[
         if (g > 0) sep(),
-        for (final it in items) btn(it),
+        for (final it in items) btn(it, h),
       ],
     ];
     final bottom = [
@@ -152,16 +155,26 @@ class Rail extends StatelessWidget {
         if (c.maxHeight < fixedH + 42 * 3) {
           return ScrollConfiguration(
             behavior: noBars.copyWith(scrollbars: false),
-            child: SingleChildScrollView(child: Column(children: [...top, ...middle, ...bottom])),
+            child: SingleChildScrollView(child: Column(children: [...top, ...middle(42), ...bottom])),
           );
         }
         return Column(children: [
           ...top,
           Expanded(
-            child: ScrollConfiguration(
-              behavior: noBars.copyWith(scrollbars: false),
-              child: SingleChildScrollView(child: Column(children: middle)),
-            ),
+            child: LayoutBuilder(builder: (context, m) {
+              final shown = [for (final g in _groups) g.where((it) => destOn(it.dest)).length].where((n) => n > 0);
+              final count = shown.fold(0, (a, b) => a + b);
+              final room = m.maxHeight - Sp.md * (shown.length - 1);
+              final fit = count == 0 ? 42.0 : (room / count).floorToDouble();
+              return EdgeFade(
+                top: 44,
+                bottom: 60,
+                child: ScrollConfiguration(
+                  behavior: noBars.copyWith(scrollbars: false),
+                  child: SingleChildScrollView(child: Column(children: middle(fit >= 37 ? fit.clamp(37, 42) : 42))),
+                ),
+              );
+            }),
           ),
           ...bottom,
         ]);
@@ -171,7 +184,7 @@ class Rail extends StatelessWidget {
 }
 
 class _RailButton extends StatefulWidget {
-  const _RailButton({required this.icon, this.iconOn, required this.label, required this.on, required this.onTap, this.badge = false, this.badgeColor, this.motion = IconMotion.pop, this.onMenu});
+  const _RailButton({required this.icon, this.iconOn, required this.label, required this.on, required this.onTap, this.badge = false, this.height = 42, this.badgeColor, this.motion = IconMotion.pop, this.onMenu});
   final IconData icon;
 
   final void Function(Offset at)? onMenu;
@@ -179,6 +192,7 @@ class _RailButton extends StatefulWidget {
   final String label;
   final bool on;
   final bool badge;
+  final double height;
   final Color? badgeColor;
   final VoidCallback onTap;
   final IconMotion motion;
@@ -190,6 +204,25 @@ class _RailButton extends StatefulWidget {
 class _RailButtonState extends State<_RailButton> {
   bool _hover = false;
   bool _down = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.on) _reveal();
+  }
+
+  @override
+  void didUpdateWidget(_RailButton old) {
+    super.didUpdateWidget(old);
+    if (widget.on && !old.on) _reveal();
+  }
+
+  void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final sc = mounted ? Scrollable.maybeOf(context) : null;
+        final box = mounted ? context.findRenderObject() : null;
+        if (sc == null || box == null || sc.position.maxScrollExtent <= 0) return;
+        sc.position.ensureVisible(box, alignment: .5, duration: reduceMotion ? Duration.zero : Mo.panel, curve: Mo.enter);
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -210,7 +243,7 @@ class _RailButtonState extends State<_RailButton> {
           onTapCancel: () => setState(() => _down = false),
           child: SizedBox(
             width: 64,
-            height: 42,
+            height: widget.height,
             child: Center(
               child: AnimatedScale(
                 scale: _down ? .94 : 1,
@@ -219,8 +252,8 @@ class _RailButtonState extends State<_RailButton> {
                 child: AnimatedContainer(
                   duration: Mo.fast,
                   curve: Mo.ease,
-                  width: 38,
-                  height: 38,
+                  width: min(38, widget.height - 2),
+                  height: min(38, widget.height - 2),
                   decoration: BoxDecoration(
                     color: on ? C.s6 : (_hover ? C.hover : Colors.transparent),
                     borderRadius: BorderRadius.circular(R.md - 2),
@@ -680,7 +713,7 @@ class _PanelSwitch extends StatelessWidget {
     return Container(
       height: 34,
       padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: Colors.black.withValues(alpha: .45), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: Colors.black.withValues(alpha: .45), borderRadius: BorderRadius.circular(R.pill)),
       child: LayoutBuilder(builder: (context, c) {
         final w = c.maxWidth / items.length;
         final idx = items.indexWhere((e) => e.$1 == value);
@@ -692,7 +725,7 @@ class _PanelSwitch extends StatelessWidget {
             width: w,
             top: 0,
             bottom: 0,
-            child: Container(decoration: BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(8))),
+            child: Container(decoration: BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(R.pill))),
           ),
           Row(children: [
             for (final (k, label) in items)
