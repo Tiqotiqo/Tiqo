@@ -11,6 +11,7 @@ abstract final class C {
   static const s5 = Color(0xFF212123);
   static const s6 = Color(0xFF2A2A2D);
   static const s7 = Color(0xFF2C2C2F);
+  static const picked = Color(0xFF3A3A3E);
 
   static const text = Color(0xFFF5F5F7);
   static const text2 = Color(0xFFD1D1D6);
@@ -33,6 +34,7 @@ abstract final class C {
   static const green = Color(0xFF30D158);
   static const blue = Color(0xFF3D8BFF);
   static const red = Color(0xFFFF5A4E);
+  static const late = Color(0xFFF08A7E);
   static const slate = Color(0xFF98A2B3);
   static const rose = Color(0xFFFF5E8E);
   static const teal = Color(0xFF2ED3C6);
@@ -73,6 +75,8 @@ abstract final class Sp {
 }
 
 abstract final class Fs {
+  static const track = -.1;
+
   static const micro = 10.0;
 
   static const xxs = 11.0;

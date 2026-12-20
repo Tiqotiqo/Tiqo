@@ -273,8 +273,8 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
           close();
         },
         r: 999,
-        color: C.amber.withValues(alpha: .14),
-        hoverColor: C.amber.withValues(alpha: .24),
+        color: C.active,
+        hoverColor: C.lineStrong,
         padding: const EdgeInsets.fromLTRB(8, 5, 12, 5),
         builder: (_) => Row(
           mainAxisSize: MainAxisSize.min,
@@ -285,18 +285,18 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
                 width: 18,
                 height: 18,
                 child: CustomPaint(
-                  painter: _Countdown(1 - _life.value, C.amber),
+                  painter: _Countdown(1 - _life.value, C.text),
                   child: Center(
                     child: Text(
                       '${((1 - _life.value) * _life.duration!.inSeconds).ceil()}',
-                      style: const TextStyle(fontSize: 9, height: 1, fontWeight: FontWeight.w700, color: C.amber, fontFeatures: [FontFeature.tabularFigures()]),
+                      style: const TextStyle(fontSize: 9, height: 1, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()]),
                     ),
                   ),
                 ),
               ),
             ),
             const SizedBox(width: 6),
-            Text(tr('Undo', 'Deshacer'), style: TextStyle(color: C.amber, fontSize: Fs.sm, fontWeight: FontWeight.w600)),
+            Text(tr('Undo', 'Deshacer'), style: TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w600)),
           ],
         ),
       );
@@ -305,7 +305,7 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final narrow = size.width < 600;
-    final tone = _undo ? C.amber : C.green;
+    final tone = _undo ? C.text : C.green;
     final icon = _undo ? Ic.rotateCcw : IcF.check;
 
     final body = AnimatedSize(
@@ -891,7 +891,7 @@ class _PillState extends State<Pill> {
     final c = w.color ?? C.muted;
     final plain = w.color == null && w.selected;
     final neutral = c.computeLuminance() > .7;
-    final bg = plain ? C.text : w.selected ? (neutral ? C.s7 : c.withValues(alpha: .14)) : (_h ? C.s6 : C.s4);
+    final bg = plain ? C.picked : w.selected ? (neutral ? C.s7 : c.withValues(alpha: .14)) : (_h ? C.s6 : C.s4);
     return MouseRegion(
       cursor: w.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
       onEnter: (_) => setState(() => _h = true),
@@ -904,13 +904,13 @@ class _PillState extends State<Pill> {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: BorderRadius.circular(R.sm),
-            border: Border.all(color: plain ? C.text : w.selected ? (neutral ? C.line : c.withValues(alpha: .3)) : C.lineSoft),
+            borderRadius: BorderRadius.circular(R.pill),
+            border: Border.all(color: plain ? C.picked : w.selected ? (neutral ? C.line : c.withValues(alpha: .3)) : C.lineSoft),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (w.glyph != null) ...[Glyph(w.glyph!, size: 14, color: plain ? C.bg : w.selected ? (neutral ? C.text : c) : C.faint), const SizedBox(width: 6)] else if (w.icon != null) ...[Icon(w.icon, size: 14, color: plain ? C.bg : w.selected ? (neutral ? C.text : c) : C.faint), const SizedBox(width: 6)],
+              if (w.glyph != null) ...[Glyph(w.glyph!, size: 14, color: plain ? C.text : w.selected ? (neutral ? C.text : c) : C.faint), const SizedBox(width: 6)] else if (w.icon != null) ...[Icon(w.icon, size: 14, color: plain ? C.text : w.selected ? (neutral ? C.text : c) : C.faint), const SizedBox(width: 6)],
               Flexible(
                 child: Text(
                   w.label,
@@ -919,7 +919,7 @@ class _PillState extends State<Pill> {
                   style: TextStyle(
                     fontSize: Fs.sm,
                     fontWeight: plain ? FontWeight.w600 : FontWeight.w500,
-                    color: plain ? C.bg : w.selected ? (neutral ? C.text : tagInk(c, true)) : C.text2,
+                    color: plain ? C.text : w.selected ? (neutral ? C.text : tagInk(c, true)) : C.text2,
                     height: 1.25,
                     leadingDistribution: TextLeadingDistribution.even,
                   ),

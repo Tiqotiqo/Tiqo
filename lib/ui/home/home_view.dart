@@ -40,7 +40,6 @@ part 'home_now.dart';
 const _muted = C.muted;
 const _faint = C.faint;
 const _box = C.s3;
-const _boxLine = C.line;
 
 Future<Uint8List> shrinkImage(Uint8List bytes, int maxW) async {
   try {
@@ -113,8 +112,7 @@ class _SearchPillState extends State<_SearchPill> {
           padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 600 ? 0 : 10),
           decoration: BoxDecoration(
             color: _h ? C.hover : _box,
-            borderRadius: BorderRadius.circular(R.sm),
-            border: Border.all(color: _boxLine),
+            borderRadius: BorderRadius.circular(R.pill),
           ),
           child: LayoutBuilder(
             builder: (context, c) => c.maxWidth < 130
@@ -183,8 +181,7 @@ class _Options extends StatelessWidget {
         height: 32,
         decoration: BoxDecoration(
           color: _box,
-          borderRadius: BorderRadius.circular(R.sm),
-          border: Border.all(color: _boxLine),
+          borderRadius: BorderRadius.circular(R.pill),
         ),
         child: const Icon(Ic.slidersHorizontal, size: 14, color: _muted),
       ),

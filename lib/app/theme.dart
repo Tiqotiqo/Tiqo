@@ -189,8 +189,8 @@ ThemeData buildTheme(Brightness b, Color accent, AppStyle style, {bool glass = f
   const w = FontWeight.w500;
   const wStrong = FontWeight.w600;
   final base = ThemeData(useMaterial3: true, brightness: b, colorScheme: scheme, fontFamily: appFont);
-  final btnText = TextStyle(fontFamily: appFont, fontWeight: wStrong, fontSize: Fs.sm);
-  final btnShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm));
+  final btnText = TextStyle(fontFamily: appFont, fontWeight: wStrong, fontSize: Fs.sm, letterSpacing: Fs.track);
+  const btnShape = StadiumBorder();
   return base.copyWith(
     scaffoldBackgroundColor: tq.chrome,
     canvasColor: tq.bg,
@@ -301,9 +301,19 @@ ThemeData buildTheme(Brightness b, Color accent, AppStyle style, {bool glass = f
     textTheme: base.textTheme.apply(bodyColor: tq.text, displayColor: tq.text).copyWith(
           headlineMedium: base.textTheme.headlineMedium?.copyWith(fontWeight: wStrong, color: tq.text, letterSpacing: -.6, fontSize: Fs.x2),
           titleLarge: base.textTheme.titleLarge?.copyWith(fontWeight: wStrong, color: tq.text, letterSpacing: -.3, fontSize: Fs.xl),
-          titleMedium: base.textTheme.titleMedium?.copyWith(fontWeight: wStrong, color: tq.text, fontSize: Fs.lg),
-          bodyMedium: base.textTheme.bodyMedium?.copyWith(fontWeight: w, fontSize: Fs.md),
-          bodySmall: base.textTheme.bodySmall?.copyWith(fontWeight: w, fontSize: Fs.xs, color: tq.muted),
+          titleMedium: base.textTheme.titleMedium?.copyWith(fontWeight: wStrong, color: tq.text, fontSize: Fs.lg, letterSpacing: Fs.track),
+          bodyMedium: base.textTheme.bodyMedium?.copyWith(fontWeight: w, fontSize: Fs.md, letterSpacing: Fs.track),
+          bodySmall: base.textTheme.bodySmall?.copyWith(fontWeight: w, fontSize: Fs.xs, color: tq.muted, letterSpacing: Fs.track),
+          displayLarge: base.textTheme.displayLarge?.copyWith(letterSpacing: Fs.track, color: tq.text),
+          displayMedium: base.textTheme.displayMedium?.copyWith(letterSpacing: Fs.track, color: tq.text),
+          displaySmall: base.textTheme.displaySmall?.copyWith(letterSpacing: Fs.track, color: tq.text),
+          headlineLarge: base.textTheme.headlineLarge?.copyWith(letterSpacing: Fs.track, color: tq.text),
+          headlineSmall: base.textTheme.headlineSmall?.copyWith(letterSpacing: Fs.track, color: tq.text),
+          titleSmall: base.textTheme.titleSmall?.copyWith(letterSpacing: Fs.track, color: tq.text),
+          bodyLarge: base.textTheme.bodyLarge?.copyWith(letterSpacing: Fs.track, color: tq.text),
+          labelLarge: base.textTheme.labelLarge?.copyWith(letterSpacing: Fs.track, color: tq.text),
+          labelMedium: base.textTheme.labelMedium?.copyWith(letterSpacing: Fs.track, color: tq.text),
+          labelSmall: base.textTheme.labelSmall?.copyWith(letterSpacing: Fs.track, color: tq.text),
         ),
     dialogTheme: DialogThemeData(
       backgroundColor: C.s5,
@@ -328,7 +338,7 @@ ThemeData buildTheme(Brightness b, Color accent, AppStyle style, {bool glass = f
       backgroundColor: C.s6,
       contentTextStyle: TextStyle(color: C.text, fontFamily: appFont, fontWeight: w, fontSize: Fs.sm),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md), side: const BorderSide(color: C.line)),
-      actionTextColor: C.amber,
+      actionTextColor: C.text,
       elevation: 0,
     ),
     inputDecorationTheme: InputDecorationTheme(

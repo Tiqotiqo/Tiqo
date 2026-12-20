@@ -100,8 +100,8 @@ class SoftButton extends StatelessWidget {
       padding: const EdgeInsets.only(left: 6),
       child: Hover(
         onTap: onTap,
-        r: R.sm,
-        color: on ? C.s7 : C.s4,
+        r: R.pill,
+        color: on ? C.picked : C.s4,
         padding: EdgeInsets.symmetric(horizontal: label == null ? 0 : Sp.md),
         builder: (h) => SizedBox(
           height: 32,
@@ -555,9 +555,9 @@ class HabitRow extends StatelessWidget {
         ),
         if (streak > 0) ...[
           const SizedBox(width: Sp.sm),
-          const Icon(Ic.flame, size: 14, color: C.amber),
+          const Icon(Ic.flame, size: 14, color: C.text2),
           const SizedBox(width: 3),
-          Text('$streak', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.amber, fontFeatures: [FontFeature.tabularFigures()])),
+          Text('$streak', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
         ],
       ]),
     );

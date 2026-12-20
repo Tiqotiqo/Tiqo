@@ -390,7 +390,7 @@ class _NotesViewState extends State<NotesView> {
               const SizedBox(width: 8),
               IconBtn(Ic.upload, tip: tr('Import .md', 'Importar .md'), onTap: () => importNotesMd(context, folder: nn.folder ?? '')),
               const SizedBox(width: 8),
-              Btn(tr('New note', 'Nueva nota'), icon: Ic.plus, onTap: () => nn.openNote(v.newNote(folder: nn.folder ?? '').id)),
+              Btn(tr('New note', 'Nueva nota'), icon: Ic.plus, primary: true, onTap: () => nn.openNote(v.newNote(folder: nn.folder ?? '').id)),
             ],
           ),
           Expanded(
@@ -629,10 +629,10 @@ class _FolderChip extends StatelessWidget {
             curve: MMo.ease,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: on ? C.primary : M.card, borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(color: on ? C.picked : M.card, borderRadius: BorderRadius.circular(18)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (icon != null) ...[Icon(icon, size: 14, color: on ? C.onPrimary : C.faint), const SizedBox(width: 6)],
-              Text(label, maxLines: 1, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: on ? C.onPrimary : C.text2)),
+              if (icon != null) ...[Icon(icon, size: 14, color: on ? C.text : C.faint), const SizedBox(width: 6)],
+              Text(label, maxLines: 1, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: on ? C.text : C.text2)),
             ]),
           ),
         ),
@@ -2572,9 +2572,8 @@ class _NewNoteBtnState extends State<_NewNoteBtn> {
         height: 34,
         padding: const EdgeInsets.symmetric(horizontal: Sp.md),
         decoration: BoxDecoration(
-          color: _h ? C.hover : Colors.transparent,
-          borderRadius: BorderRadius.circular(R.sm),
-          border: Border.all(color: _h ? C.lineStrong : C.line),
+          color: _h ? C.s6 : C.s4,
+          borderRadius: BorderRadius.circular(R.pill),
         ),
         child: Row(
           children: [

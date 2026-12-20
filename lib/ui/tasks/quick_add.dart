@@ -200,9 +200,9 @@ class _QuickAddState extends State<QuickAdd> {
       duration: springMs,
       curve: spring,
       decoration: BoxDecoration(
-        color: _focused ? C.s4 : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: _focused ? C.lineStrong : C.line),
+        color: _focused ? C.s4 : C.s3,
+        borderRadius: BorderRadius.circular(R.md),
+        border: Border.all(color: _focused ? C.lineStrong : Colors.transparent),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

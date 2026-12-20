@@ -286,7 +286,7 @@ class IconBtn extends StatelessWidget {
     final side = size < 40 && touchUI(context) ? 40.0 : size;
     final b = Hover(
       onTap: onTap,
-      r: R.sm,
+      r: R.pill,
       on: on,
       color: fill,
       scale: .92,
@@ -470,7 +470,7 @@ class SegTabs<T> extends StatelessWidget {
     return Container(
       height: phone ? 44 : h + 6,
       padding: EdgeInsets.all(phone ? 4 : 3),
-      decoration: phone ? BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(22)) : sqBox(color: const Color(0x40000000), r: R.sm + 1, border: C.lineSoft),
+      decoration: phone ? BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(22)) : BoxDecoration(color: const Color(0x40000000), borderRadius: BorderRadius.circular(R.pill)),
       child: LayoutBuilder(builder: (context, c) {
         final intrinsic = !c.maxWidth.isFinite;
         List<double> natural(bool icons, double pad) => [
@@ -506,7 +506,7 @@ class SegTabs<T> extends StatelessWidget {
             child: StretchPill(
               left: left,
               width: widths[idx],
-              child: DecoratedBox(decoration: phone ? BoxDecoration(color: Colors.white.withValues(alpha: .11), borderRadius: BorderRadius.circular(18)) : sqBox(color: C.s7, r: R.xs)),
+              child: DecoratedBox(decoration: phone ? BoxDecoration(color: Colors.white.withValues(alpha: .11), borderRadius: BorderRadius.circular(18)) : BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(R.pill))),
             ),
           ),
           Row(children: [
@@ -534,7 +534,7 @@ class SegTabs<T> extends StatelessWidget {
           curve: Mo.ease,
           height: h,
           padding: EdgeInsets.symmetric(horizontal: label.isEmpty ? Sp.xs : (squeeze ? 3 : pad)),
-          decoration: bg && on ? (h >= 34 ? BoxDecoration(color: Colors.white.withValues(alpha: .11), borderRadius: BorderRadius.circular(18)) : sqBox(color: C.s7, r: R.xs)) : null,
+          decoration: bg && on ? (h >= 34 ? BoxDecoration(color: Colors.white.withValues(alpha: .11), borderRadius: BorderRadius.circular(18)) : BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(R.pill))) : null,
           child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
             if (showIcon) Icon(icon, size: 14, color: on ? C.text : C.faint),
             if (showIcon && label.isNotEmpty) const SizedBox(width: 6),
@@ -673,8 +673,8 @@ class _PillState<T> extends State<_Pill<T>> with SingleTickerProviderStateMixin 
     final closed = (h * 1.2).roundToDouble();
     final icon = (h * .5).roundToDouble();
     final gap = (h * .26).roundToDouble();
-    const color = C.primary;
-    final ink = onAccent(color);
+    const color = C.picked;
+    const ink = C.text;
     final st = TextStyle(fontSize: h >= 36 ? Fs.md : Fs.sm, fontWeight: FontWeight.w600, letterSpacing: -.2, height: 1, color: ink);
     final labelLeft = closed / 2 + icon / 2 + gap;
     final open = labelLeft + _labelW(st) + gap + 2;
@@ -955,8 +955,8 @@ class _BtnState extends State<Btn> {
         ? (off ? C.s7 : (hot ? const Color(0xFFEDEDED) : C.primary))
         : w.pill
             ? (hot ? const Color(0xFF2E2E2E) : C.s7)
-            : (phone && !w.ghost ? M.card2 : (hot ? C.hover : Colors.transparent));
-    final r = w.pill || phone ? 999.0 : R.sm;
+            : (w.ghost ? (hot ? C.hover : Colors.transparent) : (phone ? M.card2 : (hot ? C.s7 : C.s4)));
+    const r = R.pill;
     final h = w.pill || touchUI(context) ? 40.0 : (w.dense ? 28.0 : 32.0);
     return FocusableActionDetector(
       enabled: !off,
@@ -986,11 +986,10 @@ class _BtnState extends State<Btn> {
               duration: Mo.fast,
               curve: Mo.ease,
               height: h,
-              padding: EdgeInsets.symmetric(horizontal: w.pill ? Sp.xl - 4 : (phone ? 14 : (w.dense ? 10 : 12))),
+              padding: EdgeInsets.symmetric(horizontal: w.pill ? Sp.xl - 4 : (phone ? 14 : (w.dense ? 12 : 14))),
               decoration: BoxDecoration(
                 color: bg,
                 borderRadius: BorderRadius.circular(r),
-                border: w.primary || w.ghost || w.pill || phone ? null : Border.all(color: hot ? C.lineStrong : C.line),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
                 if (w.icon != null) ...[
@@ -1376,12 +1375,12 @@ class _FieldState extends State<Field> {
       decoration: phone
           ? BoxDecoration(color: _on ? Color.alphaBlend(C.hover, M.card2) : M.card2, borderRadius: BorderRadius.circular(w.maxLines == 1 ? 22 : 16))
           : BoxDecoration(
-              color: w.dense ? Colors.transparent : C.s4,
-              borderRadius: BorderRadius.circular(R.sm),
-              border: Border.all(color: _on ? C.lineStrong : C.line),
+              color: C.s4,
+              borderRadius: BorderRadius.circular(w.dense ? R.pill : R.md),
+              border: Border.all(color: _on ? C.lineStrong : (w.dense ? Colors.transparent : C.line)),
             ),
       height: w.dense ? (touchUI(context) ? (phone ? 44 : 40) : 32) : null,
-      padding: EdgeInsets.symmetric(horizontal: w.dense ? 10 : 12),
+      padding: EdgeInsets.symmetric(horizontal: 12),
       child: Row(crossAxisAlignment: w.maxLines == 1 ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
         if (w.icon != null) ...[
           Padding(padding: EdgeInsets.only(top: w.maxLines == 1 ? 0 : 11), child: Icon(w.icon, size: w.dense ? 14 : 16, color: _on ? C.muted : C.faint)),
