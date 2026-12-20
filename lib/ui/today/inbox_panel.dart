@@ -101,7 +101,7 @@ class _InboxPanelState extends State<InboxPanel> {
                 child: Column(children: [
                   EmptyArt(icon: Ic.inbox, size: 120),
                   SizedBox(height: Sp.xs),
-                  Text(tr('Inbox is empty', 'Bandeja vacía'), style: TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+                  Text(tr('Nothing left to sort', 'Nada por ordenar'), style: TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
                 ]),
               ),
             for (final t in inbox) TaskTile(key: ValueKey('ii${t.id}'), task: t, dense: true, showList: false, draggable: true),
@@ -182,9 +182,9 @@ class _InboxAddState extends State<_InboxAdd> {
           height: 36,
           padding: const EdgeInsets.only(left: _inset - Sp.md - 1, right: 4),
           decoration: BoxDecoration(
-            color: _on ? C.s4 : (_h ? C.s3 : Colors.transparent),
-            borderRadius: BorderRadius.circular(R.sm),
-            border: Border.all(color: _on ? C.lineStrong : C.line),
+            color: _on || _h ? C.s4 : C.s3,
+            borderRadius: BorderRadius.circular(R.md),
+            border: Border.all(color: _on ? C.lineStrong : Colors.transparent),
           ),
           child: Row(children: [
             Icon(Ic.plus, size: 16, color: _on ? C.text2 : C.faint),

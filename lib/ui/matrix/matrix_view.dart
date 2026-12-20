@@ -454,7 +454,7 @@ class _MxRow extends StatelessWidget {
         Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: lead ? C.text : C.text2))),
         if (when.isNotEmpty) ...[
           const SizedBox(width: Sp.md),
-          Text(when, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: late ? C.amber : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
+          Text(when, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: late ? C.late : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
         ],
       ]),
     );

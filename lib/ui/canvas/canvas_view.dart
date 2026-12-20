@@ -522,7 +522,7 @@ class _SketchCardState extends State<_SketchCard> {
                   children: [
                     Row(
                       children: [
-                        if (s.pinned) ...[const Icon(IcF.pin, size: 13, color: C.amber), const SizedBox(width: 6)],
+                        if (s.pinned) ...[const Icon(IcF.pin, size: 13, color: C.muted), const SizedBox(width: 6)],
                         Expanded(
                           child: Text(
                             s.title.isEmpty ? tr('Untitled', 'Sin título') : s.title,
@@ -648,7 +648,7 @@ class _SketchRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: Sp.md + 2),
-            if (s.pinned) ...[const Icon(IcF.pin, size: 13, color: C.amber), const SizedBox(width: 6)],
+            if (s.pinned) ...[const Icon(IcF.pin, size: 13, color: C.muted), const SizedBox(width: 6)],
             Expanded(
               child: Text(
                 s.title.isEmpty ? tr('Untitled', 'Sin título') : s.title,

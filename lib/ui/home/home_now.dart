@@ -651,7 +651,7 @@ class _TaskMeta extends StatelessWidget {
         ),
       if (t.notes.trim().isNotEmpty) Tooltip(message: tr('Has notes', 'Tiene notas'), child: Icon(Ic.alignLeft, size: size, color: C.faint)),
       if (t.recurrence != null) Tooltip(message: tr('Repeats', 'Se repite'), child: Icon(Ic.repeat, size: size, color: C.faint)),
-      if (when != null) Text(when, style: st.copyWith(color: late ? C.amber : (big ? C.muted : C.faint))),
+      if (when != null) Text(when, style: st.copyWith(color: late ? C.late : (big ? C.muted : C.faint))),
     ];
     // En estrecho baja de línea en vez de salirse.
     return Wrap(spacing: big ? Sp.md : Sp.sm + 2, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, alignment: big ? WrapAlignment.start : WrapAlignment.end, children: bits);
@@ -772,7 +772,7 @@ class _Fortnight extends StatelessWidget {
                 Text(() {
                   final n = calDays(today, x.date);
                   return n == 0 ? tr('today', 'hoy') : (n == 1 ? tr('tomorrow', 'mañana') : tr('in $n days', 'en $n días'));
-                }(), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: x.exam && calDays(today, x.date) <= 7 ? C.amber : C.faint)),
+                }(), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: x.exam && calDays(today, x.date) <= 7 ? C.text : C.faint)),
               ]),
           ]),
         ],

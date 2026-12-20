@@ -149,7 +149,7 @@ class DaySentence extends StatelessWidget {
     if (overdue.isNotEmpty) {
       final o = overdue.length;
       grey(tr(' Plus ', ' Arrastras '));
-      chip(Ic.clockAlert, Lang.es ? '$o ${o == 1 ? 'vencida' : 'vencidas'}' : '$o overdue', tint: C.amber, onTap: onOverdue);
+      chip(Ic.clockAlert, Lang.es ? '$o ${o == 1 ? 'vencida' : 'vencidas'}' : '$o overdue', tint: C.late, onTap: onOverdue);
       grey(tr(' from before.', '.'));
     }
 
