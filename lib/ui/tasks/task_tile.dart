@@ -129,12 +129,12 @@ List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool 
     final span = t.start != null && dateOnly(t.start!) != d;
     if (span && showDate) day = '${calDays(today, dateOnly(t.start!)) == 0 ? tr('Today', 'Hoy') : fmtShortDay(t.start!, now)} → ${diff == 0 ? tr('today', 'hoy') : fmtShortDay(t.due!, now)}';
     out.add(Row(mainAxisSize: MainAxisSize.min, children: [
-      if (day.isNotEmpty) Flexible(child: Text(day, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: t.isOverdue(now) && !t.hasTime && !calm ? C.red : tq.muted))),
+      if (day.isNotEmpty) Flexible(child: Text(day, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: t.isOverdue(now) && !t.hasTime && !calm ? C.late : tq.muted))),
       if (day.isNotEmpty && t.hasTime) const SizedBox(width: 5),
       if (t.hasTime && showTime)
         Text(fmtTime(t.due!),
-            style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: !t.isOpen ? C.muted : (t.isOverdue(now) ? (calm ? C.muted : C.red) : (hot ? C.amber : C.muted)), fontFeatures: const [FontFeature.tabularFigures()])),
-      if (showDate && todayLabel && day.isEmpty && !t.hasTime) Text(tr('Today', 'Hoy'), style: TextStyle(fontSize: Fs.xs, color: C.amber, fontWeight: FontWeight.w500)),
+            style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: !t.isOpen ? C.muted : (t.isOverdue(now) ? (calm ? C.muted : C.late) : (hot ? C.text : C.muted)), fontFeatures: const [FontFeature.tabularFigures()])),
+      if (showDate && todayLabel && day.isEmpty && !t.hasTime) Text(tr('Today', 'Hoy'), style: TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500)),
     ]));
   }
   final left = leftLabel(t, now);
@@ -349,7 +349,7 @@ class _TaskTileState extends State<TaskTile> {
                           color: done ? C.faint : tq.text,
                         ),
                         child: Row(children: [
-                          if (t.pinned) const Padding(padding: EdgeInsets.only(right: 5), child: Icon(IcF.pin, size: 12, color: C.amber)),
+                          if (t.pinned) const Padding(padding: EdgeInsets.only(right: 5), child: Icon(IcF.pin, size: 12, color: C.muted)),
                           Flexible(child: StrikeText(t.title, struck: done, color: C.faint)),
                         ]),
                       ),

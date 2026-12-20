@@ -169,7 +169,7 @@ class _TasksViewState extends State<TasksView> {
       ),
       if (!readOnly && !kanban && !timeline && nav.wide)
         Padding(
-          padding: EdgeInsets.fromLTRB(nav.wide ? 22 : 10, 4, nav.wide ? 22 : 10, 6),
+          padding: EdgeInsets.fromLTRB(nav.wide ? 26 : 10, 0, nav.wide ? 26 : 10, 6),
           child: QuickAdd(sel: sel, focusNode: nav.quickAddFocus),
         ),
       Expanded(

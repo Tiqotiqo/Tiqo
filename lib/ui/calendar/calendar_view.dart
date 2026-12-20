@@ -158,7 +158,7 @@ class _CalendarViewState extends State<CalendarView> {
       Padding(
         padding: wide ? const EdgeInsets.fromLTRB(Sp.xl + 2, Sp.xl, Sp.lg + 2, Sp.md) : const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.md),
         child: LayoutBuilder(builder: (context, c) {
-          final one = c.maxWidth >= 920;
+          final one = c.maxWidth >= 1000 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
           final phone = c.maxWidth < 520;
           final shown = phone && (_mode != CalMode.day && _mode != CalMode.year)
               ? toBeginningOfSentenceCase(DateFormat(_focus.year == DateTime.now().year ? 'MMMM' : 'MMM y', Lang.code).format(_focus))
@@ -267,7 +267,7 @@ class _CalendarViewState extends State<CalendarView> {
                 child: Text(shown,
                     maxLines: 1,
                     softWrap: false,
-                    style: TextStyle(fontSize: phone ? Fs.xl : Fs.x2, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.5, height: 1.15)),
+                    style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1.15)),
               ),
             ),
             nav,

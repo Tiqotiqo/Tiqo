@@ -280,7 +280,7 @@ class _TaskDetailState extends State<TaskDetail> {
                     icon: Ic.calendar,
                     label: tr('Date', 'Fecha'),
                     value: task.due == null ? null : fmtDue(task, now),
-                    valueColor: task.isOverdue(now) ? C.red : null,
+                    valueColor: task.isOverdue(now) ? C.late : null,
                     empty: tr('No date', 'Sin fecha'),
                     onTap: () async {
                       final d = await pickDue(context, due: task.due, hasTime: task.hasTime, recurrence: task.recurrence, duration: task.duration);

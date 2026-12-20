@@ -10,8 +10,9 @@ import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
+import '../dots.dart';
 import '../glyph.dart';
-import '../kit.dart' show SegTabs, PillTabs, PillTab, reduceMotion, KMenu, MenuOpt, askText, touchUI;
+import '../kit.dart' show SegTabs, PillTabs, PillTab, reduceMotion, KMenu, MenuOpt, askText, touchUI, PageHead, Field;
 import '../color_picker.dart';
 import '../lists/list_dialogs.dart';
 import 'quick_add.dart';
@@ -32,7 +33,7 @@ final openListSearch = ValueNotifier(0);
 
 String shortId(Task t) => 'TQ-${t.id.replaceAll('-', '').substring(0, 4).toUpperCase()}';
 
-class TasksHeader extends StatelessWidget {
+class TasksHeader extends StatefulWidget {
   const TasksHeader({
     super.key,
     required this.sel,
@@ -56,149 +57,86 @@ class TasksHeader extends StatelessWidget {
   final List<Widget> extra;
 
   @override
+  State<TasksHeader> createState() => _TasksHeaderState();
+}
+
+class _TasksHeaderState extends State<TasksHeader> {
+  late final _qc = TextEditingController(text: widget.query);
+
+  @override
+  void dispose() {
+    _qc.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final TasksHeader(:sel, :openCount, :total, :query, :onQuery, :prio, :onPrio, :onMenu, :extra) = widget;
     final s = context.watch<AppState>();
     final list = sel.listId == null ? null : s.lists[sel.listId];
     final view = s.viewOf(sel);
     final color = list?.colorValue ?? bMuted;
     final crumb = list?.folder?.isNotEmpty == true ? list!.folder! : (sel.tag != null ? tr('Tags', 'Etiquetas') : (sel.filter != null ? tr('Filters', 'Filtros') : tr('Tasks', 'Tareas')));
 
-    Widget tab(String label, IconData icon, bool on, VoidCallback onTap) => _Tab(label: label, icon: icon, on: on, onTap: onTap);
     final phone = MediaQuery.sizeOf(context).width < 600;
     final archive = sel.smart == SmartList.completed || sel.smart == SmartList.trash || sel.smart == SmartList.wontDo;
-    final double l = phone ? 16 : 28;
-    final double r = phone ? 12 : 20;
-
     if (phone) {
       return _PhoneHeader(sel: sel, openCount: openCount, query: query, onQuery: onQuery, prio: prio, onPrio: onPrio, onMenu: onMenu, extra: extra, crumb: crumb);
     }
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: EdgeInsets.fromLTRB(l, phone ? 12 : 18, r, 0),
-        child: Row(children: [
-          if (onMenu != null) ...[MenuDots(onTap: onMenu), const SizedBox(width: 4)],
-          Text(crumb, style: const TextStyle(color: bMuted, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Text('/', style: TextStyle(color: bFaint, fontSize: Fs.sm))),
-          Flexible(
-            child: Text(s.titleOf(sel),
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: bText, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
-          ),
-        ]),
-      ),
-      Padding(
-        padding: EdgeInsets.fromLTRB(l, phone ? 14 : 18, r, 0),
-        child: Row(children: [
-          list != null && list.emoji.isNotEmpty
-              ? Glyph(list.emoji, color: color, size: 22)
-              : Icon(sel.tag != null ? Ic.hash : (sel.filter != null ? Ic.funnel : Ic.squareCheckBig), size: 22, color: color),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Row(children: [
-          Flexible(
-            child: Text(s.titleOf(sel),
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: bText, fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.4)),
-          ),
-          if (!archive || total > 0) ...[
-          const SizedBox(width: 12),
-          Container(
-            height: 24,
-            padding: const EdgeInsets.symmetric(horizontal: 9),
-            decoration: BoxDecoration(color: C.hover, borderRadius: BorderRadius.circular(R.xs), border: Border.all(color: C.line)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Container(width: 6, height: 6, decoration: BoxDecoration(color: archive ? C.faint : (openCount == 0 ? C.green : C.blue), shape: BoxShape.circle)),
-              const SizedBox(width: 7),
-              Text(archive ? '$total ${total == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}' : (openCount == 0 ? tr('All caught up', 'Al día') : tr('$openCount open', '$openCount abiertas')),
-                  style: const TextStyle(color: C.text2, fontSize: Fs.xs, height: 1, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
-            ]),
-          ),
-          ],
-            ]),
-          ),
-          ...extra,
-        ]),
-      ),
-      const SizedBox(height: Sp.md + 2),
-      Stack(alignment: Alignment.bottomLeft, children: [
-      Container(height: 1, color: C.lineSoft),
-      Padding(
-        padding: EdgeInsets.symmetric(horizontal: phone ? 8 : 20),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: [
-          tab(tr('List', 'Lista'), Ic.list, view == 'list', () => s.setView(sel, 'list')),
-          tab(tr('Board', 'Tablero'), Ic.columns3, view == 'kanban', () => s.setView(sel, 'kanban')),
-          tab(tr('Timeline', 'Cronograma'), Ic.timeline, view == 'timeline', () => s.setView(sel, 'timeline')),
-          if (list != null)
-            _Tab(label: tr('Section', 'Sección'), icon: Ic.plus, on: false, faint: true, onTap: () => addSectionDialog(context, list)),
-        ]),
-        ),
-      ),
-      ]),
-      Padding(
-        padding: EdgeInsets.fromLTRB(l, 12, r, 6),
-        child: Row(children: [
-          Flexible(
-            flex: phone ? 3 : 1,
-            child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 260),
-            child: ShadInput(
-              initialValue: query,
-              placeholder: Text(phone ? tr('Search', 'Buscar') : tr('Search tasks', 'Buscar tareas'), maxLines: 1, style: const TextStyle(fontSize: Fs.sm)),
-              leading: const Padding(padding: EdgeInsets.only(right: 6), child: Icon(Ic.search, size: 14, color: bMuted)),
-              style: const TextStyle(fontSize: Fs.sm, color: bText),
-              onChanged: onQuery,
-            ),
-          ),
-          ),
-          const SizedBox(width: 8),
-          _FilterButton(prio: prio, onPrio: onPrio),
-          const SizedBox(width: 4),
-          if (phone) const _SortButton(short: true) else Flexible(child: const _SortButton()),
-        ]),
-      ),
-    ]);
-  }
-}
-
-class _Tab extends StatefulWidget {
-  const _Tab({required this.label, required this.icon, required this.on, required this.onTap, this.faint = false});
-  final String label;
-  final IconData icon;
-  final bool on;
-  final bool faint;
-  final VoidCallback onTap;
-  @override
-  State<_Tab> createState() => _TabState();
-}
-
-class _TabState extends State<_Tab> {
-  bool _h = false;
-  @override
-  Widget build(BuildContext context) {
-    final c = widget.on ? bText : (_h ? bText : (widget.faint ? bFaint : bMuted));
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _h = true),
-      onExit: (_) => setState(() => _h = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: Mo.fast,
-          height: 38,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          margin: const EdgeInsets.only(right: 4),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: widget.on ? C.text : Colors.transparent, width: 1.5)),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(widget.on ? widget.icon : widget.icon, size: 15, color: c),
-            const SizedBox(width: 6),
-            Text(widget.label, style: TextStyle(color: c, fontSize: Fs.sm, height: 1, fontWeight: widget.on ? FontWeight.w600 : FontWeight.w500)),
-          ]),
-        ),
+    final count = archive
+        ? '$total ${total == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}'
+        : (openCount == 0 ? tr('All caught up', 'Al día') : tr('$openCount open', '$openCount abiertas'));
+    final nested = list?.folder?.isNotEmpty == true || sel.tag != null || sel.filter != null;
+    final views = SizedBox(
+      width: 312 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.3),
+      child: SegTabs<String>(
+        items: [
+          ('list', tr('List', 'Lista'), Ic.list),
+          ('kanban', tr('Board', 'Tablero'), Ic.columns3),
+          ('timeline', tr('Timeline', 'Cronograma'), Ic.timeline),
+        ],
+        value: view,
+        onChanged: (v) => s.setView(sel, v),
       ),
     );
+    final search = Field(controller: _qc, hint: tr('Search tasks', 'Buscar tareas'), icon: Ic.search, dense: true, onChanged: widget.onQuery);
+    final tools = Row(mainAxisSize: MainAxisSize.min, children: [
+      _FilterButton(prio: prio, onPrio: onPrio),
+      const SizedBox(width: 4),
+      const Flexible(child: _SortButton()),
+    ]);
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      PageHead(
+        title: s.titleOf(sel),
+        sub: nested ? '${crumb.replaceAll('/', ' / ')} · $count' : count,
+        onMenu: onMenu,
+        leading: list == null
+            ? null
+            : SizedBox(
+                height: Fs.x3 * 1.15,
+                child: Center(child: list.emoji.isNotEmpty ? Glyph(list.emoji, color: color, size: 24) : Container(width: 12, height: 12, decoration: BoxDecoration(color: color, shape: BoxShape.circle))),
+              ),
+        actions: extra,
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(26, 0, 26, Sp.md),
+        child: LayoutBuilder(builder: (context, c) {
+          final k = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+          if (c.maxWidth >= 860 * k) {
+            return Row(children: [views, const Spacer(), SizedBox(width: 200, child: search), const SizedBox(width: Sp.sm), tools]);
+          }
+          final few = [_FilterButton(prio: prio, onPrio: onPrio), const _SortButton(short: true)];
+          if (c.maxWidth >= 640 * k) return Row(children: [views, const Spacer(), SizedBox(width: 170, child: search), const SizedBox(width: Sp.xs), ...few]);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [Expanded(child: Align(alignment: Alignment.centerLeft, child: views)), ...few]),
+            const SizedBox(height: Sp.sm),
+            search,
+          ]);
+        }),
+      ),
+    ]);
   }
 }
 
@@ -249,7 +187,7 @@ class _SortButton extends StatelessWidget {
       items: () => [for (final (by, label, icon) in opts) MenuOpt(by, label, icon: icon, selected: s.sortBy == by)],
       child: IgnorePointer(
         child: short
-            ? MRound(Ic.arrowDownUp, tip: tr('Sort', 'Ordenar'))
+            ? MRound(Ic.arrowDownUp, tip: tr('Sort', 'Ordenar'), color: MediaQuery.sizeOf(context).width < 600 ? null : bMuted)
             : ShadButton.ghost(
           size: ShadButtonSize.sm,
           leading: const Icon(Ic.arrowDownUp, size: 14, color: bMuted),
@@ -383,7 +321,7 @@ class Board extends StatelessWidget {
         title: tr('In progress', 'En curso'),
         hint: tr('What you\'re working on', 'Lo que tienes entre manos'),
         icon: Ic.timer,
-        color: C.amber,
+        color: bText,
         tasks: open.where((t) => t.stage == 1).toList(),
         accept: (t) => toStage(t, 1),
         onAdded: (t) => s.setStage(t, 1),
@@ -559,7 +497,7 @@ class _ColumnState extends State<_Column> {
               child: Text(widget.hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: bFaint, fontSize: Fs.xs)),
             ),
           Expanded(
-            child: ListView(padding: EdgeInsets.zero, children: [
+            child: EdgeFade(top: 16, bottom: 40, child: ListView(padding: EdgeInsets.zero, children: [
               for (final t in widget.tasks)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -587,7 +525,7 @@ class _ColumnState extends State<_Column> {
                 )
               else if (widget.canAdd)
                 _AddRow(onTap: () => setState(() => _adding = true)),
-            ]),
+            ])),
           ),
         ]),
       ),
@@ -734,7 +672,7 @@ class _BoardCardState extends State<BoardCard> {
               : diff == -1
                   ? tr('Yesterday', 'Ayer')
                   : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.due!);
-      dueColor = diff < 0 ? C.red : (diff == 0 ? C.amber : bMuted);
+      dueColor = diff < 0 ? C.late : (diff == 0 ? bText : bMuted);
     }
     return Opacity(
       opacity: _hidden ? 0 : 1,
@@ -810,10 +748,7 @@ class _BoardCardState extends State<BoardCard> {
                 Text('$doneN/$total', style: const TextStyle(color: bMuted, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()])),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(2),
-                    child: LinearProgressIndicator(value: total == 0 ? 0 : doneN / total, minHeight: 3, backgroundColor: C.s7, color: C.blue),
-                  ),
+                  child: DotTrack.count(doneN, total),
                 ),
               ]),
             ],
