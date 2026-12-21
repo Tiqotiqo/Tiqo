@@ -98,7 +98,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
             physics: const NeverScrollableScrollPhysics(),
             child: SizedBox(
               width: days * _dw,
-              child: CustomPaint(painter: _HeadPainter(first, days, _dw, today, tq.muted, tq.text, C.amber)),
+              child: CustomPaint(painter: _HeadPainter(first, days, _dw, today, tq.muted, tq.text, C.text)),
             ),
           ),
         ),
@@ -148,7 +148,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
                   width: days * _dw,
                   height: rows.length * _rowH,
                   child: Stack(children: [
-                    Positioned.fill(child: CustomPaint(painter: _GridPainter(first, days, _dw, today, rows.length, tq.line, C.amber))),
+                    Positioned.fill(child: CustomPaint(painter: _GridPainter(first, days, _dw, today, rows.length, tq.line, C.text))),
                     Positioned.fill(
                       child: CustomPaint(
                         painter: _DepPainter([
@@ -257,9 +257,8 @@ class _BarState extends State<_Bar> {
           waitDuration: const Duration(milliseconds: 600),
           child: Container(
             decoration: BoxDecoration(
-              color: t.isOpen ? C.s4 : C.s2,
-              borderRadius: BorderRadius.circular(R.xs),
-              border: Border.all(color: C.line),
+              color: t.isOpen ? C.s6 : C.s4,
+              borderRadius: BorderRadius.circular(R.sm),
             ),
             child: Stack(children: [
               Positioned.fill(

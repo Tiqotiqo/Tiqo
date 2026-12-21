@@ -464,7 +464,7 @@ class _TimelinePhoneState extends State<TimelinePhone> {
     final dragging = _dragId == t.id;
     final shift = (_dragPx / _dw).round();
 
-    final labelStart = math.max(left + 12, off + M.side);
+    final labelStart = math.max(left + (w >= 24 ? 23 : 12), off + M.side);
     // El nombre va dentro si cabe en la parte de la barra que se ve; si la barra casi ha salido por la izquierda,
     // pasa a su derecha en vez de quedarse sin sitio y desaparecer.
     final inside = !ms && right - labelStart - 8 >= math.min(_textW(t.title), 220.0);
@@ -528,7 +528,8 @@ class _TimelinePhoneState extends State<TimelinePhone> {
                               child: FractionallySizedBox(widthFactor: p, heightFactor: 1, child: const ColoredBox(color: Color(0xFF3F3F44))),
                             ),
                           ),
-                        Positioned(left: 0, top: 0, bottom: 0, width: math.min(3.0, w / 4), child: ColoredBox(color: done ? C.s6 : c)),
+                        if (w >= 24)
+                          Positioned(left: 9, top: 0, bottom: 0, child: Center(child: Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: done ? C.ghost : c)))),
                       ]),
                     ),
             ),
@@ -637,7 +638,7 @@ class _Head extends CustomPainter {
       _text(c, letter(today), Offset(tx, 28.5), dayL.copyWith(color: C.onPrimary.withValues(alpha: .6)), center: true);
       _text(c, '${today.day}', Offset(tx, 40), dayN.copyWith(color: C.onPrimary, fontWeight: FontWeight.w700), center: true);
     } else {
-      c.drawCircle(Offset(tx, size.height - 6), 4, Paint()..color = C.red);
+      c.drawCircle(Offset(tx, size.height - 6), 4, Paint()..color = C.text);
     }
   }
 
@@ -656,11 +657,15 @@ class _Grid extends CustomPainter {
   @override
   void paint(Canvas c, Size size) {
     final weekend = Paint()..color = const Color(0x06FFFFFF);
-    final line = Paint()..color = C.lineSoft;
+    final dot = Paint()..color = C.dim.withValues(alpha: .45);
     for (var i = 0; i < days; i++) {
       final d = _plus(first, i);
       if (dw >= 12 && d.weekday >= 6) c.drawRect(Rect.fromLTWH(i * dw, 0, dw, size.height), weekend);
-      if ((dw >= 12 && d.weekday == 1) || (dw < 12 && d.day == 1)) c.drawLine(Offset(i * dw, 0), Offset(i * dw, size.height), line);
+      if ((dw >= 12 && d.weekday == 1) || (dw < 12 && d.day == 1)) {
+        for (var y = 4.0; y < size.height; y += 8) {
+          c.drawCircle(Offset(i * dw, y), .9, dot);
+        }
+      }
     }
     final x = _days(first, today) * dw + dw / 2;
     c.drawLine(Offset(x, 0), Offset(x, size.height), Paint()

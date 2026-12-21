@@ -864,26 +864,32 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
         ),
       );
     } else {
-      final base = Color.alphaBlend(color.withValues(alpha: t.isDone ? .12 : .17), const Color(0xFF181818));
-      final fill = Color.alphaBlend(color.withValues(alpha: t.isDone ? .26 : .36), const Color(0xFF181818));
+      final base = t.isDone ? C.s4 : (hot ? C.s7 : C.s6);
+      final fill = t.isDone ? C.s5 : C.picked;
       body = AnimatedContainer(
         duration: Mo.fast,
         decoration: BoxDecoration(
           color: base,
-          borderRadius: BorderRadius.circular(R.xs),
-          border: Border.all(color: conflict ? _clash : color.withValues(alpha: hot ? .62 : .30), width: conflict ? 1.4 : 1),
+          borderRadius: BorderRadius.circular(R.sm),
+          border: conflict ? Border.all(color: _clash, width: 1.4) : null,
           boxShadow: dragging ? Sh.lifted : null,
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(R.xs - 1),
+          borderRadius: BorderRadius.circular(R.sm),
           child: Stack(children: [
             if (p > 0)
               Positioned(left: 0, top: 0, bottom: 0, width: r.width * p, child: ColoredBox(color: fill)),
             if (inside)
               Positioned.fill(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: AnimatedBuilder(
+                  animation: _h,
+                  builder: (context, child) {
+                    final hidden = _h.hasClients ? _h.offset - r.left : 0.0;
+                    return Padding(padding: EdgeInsets.only(left: 9 + hidden.clamp(0.0, math.max(0.0, r.width - 96)), right: 9), child: child);
+                  },
                   child: Row(children: [
+                    Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: t.isDone ? C.ghost : color)),
+                    const SizedBox(width: 7),
                     Expanded(
                       child: Text(label,
                           maxLines: 1,
@@ -895,8 +901,8 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                 ),
               ),
             if (hot && !t.milestone) ...[
-              Positioned(left: 2, top: 5, bottom: 5, width: 2.5, child: DecoratedBox(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)))),
-              Positioned(right: 2, top: 5, bottom: 5, width: 2.5, child: DecoratedBox(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)))),
+              Positioned(left: 2, top: 5, bottom: 5, width: 2.5, child: DecoratedBox(decoration: BoxDecoration(color: C.muted, borderRadius: BorderRadius.circular(2)))),
+              Positioned(right: 2, top: 5, bottom: 5, width: 2.5, child: DecoratedBox(decoration: BoxDecoration(color: C.muted, borderRadius: BorderRadius.circular(2)))),
             ],
           ]),
         ),
@@ -1215,8 +1221,8 @@ class _HeadPainter extends CustomPainter {
       text: TextSpan(text: tr('Today', 'Hoy'), style: TextStyle(fontFamily: appFont, color: C.onPrimary, fontSize: Fs.xxs, fontWeight: FontWeight.w700)),
       textDirection: TextDirection.ltr,
     )..layout();
-    final pill = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(tx, 37), width: tp.width + 14, height: 18), const Radius.circular(6));
-    canvas.drawRRect(pill, Paint()..color = C.amber);
+    final pill = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(tx, 37), width: tp.width + 14, height: 18), const Radius.circular(9));
+    canvas.drawRRect(pill, Paint()..color = C.primary);
     tp.paint(canvas, Offset(tx - tp.width / 2, 37 - tp.height / 2));
   }
 
@@ -1236,13 +1242,17 @@ class _GridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final weekend = Paint()..color = const Color(0x06FFFFFF);
-    final line = Paint()..color = C.lineSoft;
+    final dot = Paint()..color = C.dim.withValues(alpha: .45);
     for (var i = 0; i < days; i++) {
       final d = _plus(first, i);
       final x = i * dw;
       if (zoom != 'month' && d.weekday > 5) canvas.drawRect(Rect.fromLTWH(x, 0, dw, size.height), weekend);
       final mark = zoom == 'day' ? d.weekday == 1 : (zoom == 'week' ? d.weekday == 1 : d.day == 1);
-      if (mark) canvas.drawLine(Offset(x, 0), Offset(x, size.height), line);
+      if (mark) {
+        for (var y = 4.0; y < size.height; y += 8) {
+          canvas.drawCircle(Offset(x, y), .9, dot);
+        }
+      }
     }
     if (hoverRow >= 0 && hoverRow < rows) canvas.drawRect(Rect.fromLTWH(0, hoverRow * _rowH, size.width, _rowH), Paint()..color = C.hover);
     final tx = _days(first, today) * dw + dw / 2;
@@ -1250,7 +1260,7 @@ class _GridPainter extends CustomPainter {
         Offset(tx, 0),
         Offset(tx, size.height),
         Paint()
-          ..color = C.amber.withValues(alpha: .55)
+          ..color = C.text.withValues(alpha: .5)
           ..strokeWidth = 1);
   }
 
