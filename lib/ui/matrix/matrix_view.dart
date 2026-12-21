@@ -276,18 +276,6 @@ class _Plane extends StatelessWidget {
               const _Axis(vertical: false),
               Expanded(child: Row(children: [Expanded(child: _Zone(q: _quads[2], items: items(_quads[2]))), const _Axis(vertical: true), Expanded(child: _Zone(q: _quads[3], items: items(_quads[3])))])),
             ]),
-            // Los nombres de los ejes, pegados a la cruz.
-            Positioned.fill(
-              child: IgnorePointer(
-                child: LayoutBuilder(builder: (context, c) {
-                  const st = TextStyle(fontSize: Fs.micro, fontWeight: FontWeight.w700, letterSpacing: .8, color: C.dim);
-                  return Stack(children: [
-                    Positioned(left: c.maxWidth / 2 + Sp.sm, top: Sp.sm, child: Text(tr('MORE IMPORTANT ↑', 'MÁS IMPORTANTE ↑'), style: st)),
-                    Positioned(left: Sp.sm, top: c.maxHeight / 2 + Sp.sm, child: Text(tr('← MORE URGENT', '← MÁS URGENTE'), style: st)),
-                  ]);
-                }),
-              ),
-            ),
           ]),
         ),
       );
