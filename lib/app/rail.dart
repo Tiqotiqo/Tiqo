@@ -204,6 +204,13 @@ class _RailButton extends StatefulWidget {
 class _RailButtonState extends State<_RailButton> {
   bool _hover = false;
   bool _down = false;
+  final _tag = OverlayPortalController();
+  final _link = LayerLink();
+
+  void _point(bool on) {
+    setState(() => _hover = on);
+    on ? _tag.show() : _tag.hide();
+  }
 
   @override
   void initState() {
@@ -227,21 +234,39 @@ class _RailButtonState extends State<_RailButton> {
   @override
   Widget build(BuildContext context) {
     final on = widget.on;
-    return Tooltip(
-      message: widget.label,
-      preferBelow: false,
-      waitDuration: const Duration(milliseconds: 400),
-      child: MouseRegion(
+    return OverlayPortal(
+      controller: _tag,
+      overlayChildBuilder: (_) => Positioned(
+        left: 0,
+        top: 0,
+        child: CompositedTransformFollower(
+          link: _link,
+          showWhenUnlinked: false,
+          targetAnchor: Alignment.centerRight,
+          followerAnchor: Alignment.centerLeft,
+          offset: const Offset(-4, 0),
+          child: IgnorePointer(child: _RailTag(widget.label)),
+        ),
+      ),
+      child: Semantics(
+        button: true,
+        label: widget.label,
+        child: MouseRegion(
         cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
+        onEnter: (_) => _point(true),
+        onExit: (_) => _point(false),
         child: GestureDetector(
           onTap: widget.onTap,
-          onSecondaryTapUp: widget.onMenu == null ? null : (d) => widget.onMenu!(d.globalPosition),
+          onSecondaryTapUp: widget.onMenu == null ? null : (d) {
+            _tag.hide();
+            widget.onMenu!(d.globalPosition);
+          },
           onTapDown: (_) => setState(() => _down = true),
           onTapUp: (_) => setState(() => _down = false),
           onTapCancel: () => setState(() => _down = false),
-          child: SizedBox(
+          child: CompositedTransformTarget(
+            link: _link,
+            child: SizedBox(
             width: 64,
             height: widget.height,
             child: Center(
@@ -277,7 +302,44 @@ class _RailButtonState extends State<_RailButton> {
               ),
             ),
           ),
+          ),
         ),
+        ),
+      ),
+    );
+  }
+}
+
+/// El nombre de un icono: sale de él, al instante. Lo que va tras dos espacios es su atajo.
+class _RailTag extends StatelessWidget {
+  const _RailTag(this.label);
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = label.split('  ');
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: reduceMotion ? 1 : 0, end: 1),
+      duration: Mo.fast,
+      curve: Mo.enter,
+      builder: (_, v, child) => Opacity(
+        opacity: v,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(R.pill),
+          child: Align(alignment: Alignment.centerRight, widthFactor: .5 + v / 2, child: child),
+        ),
+      ),
+      child: Container(
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: 13),
+        decoration: BoxDecoration(color: C.picked, borderRadius: BorderRadius.circular(R.pill)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(parts.first, style: const TextStyle(fontSize: Fs.sm, height: 1.2, fontWeight: FontWeight.w600, color: C.text, decoration: TextDecoration.none)),
+          if (parts.length > 1) ...[
+            const SizedBox(width: 8),
+            Text(parts.last, style: const TextStyle(fontSize: Fs.xs, height: 1.2, fontWeight: FontWeight.w500, color: C.text2, decoration: TextDecoration.none)),
+          ],
+        ]),
       ),
     );
   }
