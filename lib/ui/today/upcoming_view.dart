@@ -9,7 +9,6 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
-import '../dots.dart';
 import '../kit.dart' show SegTabs, Hover, reduceMotion;
 import '../tasks/quick_add.dart';
 import '../tasks/task_tile.dart';
@@ -164,15 +163,7 @@ class _UpcomingViewState extends State<UpcomingView> {
                                             const Spacer()
                                           else
                                             Expanded(
-                                              child: Tooltip(
-                                                message: tr('$doneN of $total done', '$doneN de $total hechas'),
-                                                child: Align(
-                                                  alignment: Alignment.centerRight,
-                                                  child: total > 8
-                                                      ? Text('$doneN/$total', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))
-                                                      : SizedBox(width: total * 9 - 4, child: DotTrack.count(doneN, total)),
-                                                ),
-                                              ),
+                                              child: Align(alignment: Alignment.centerRight, child: StepDots(doneN, total)),
                                             ),
                                         ]),
                                       ),

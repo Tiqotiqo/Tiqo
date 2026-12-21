@@ -82,6 +82,10 @@ class _HomeNow extends StatelessWidget {
 
     return LayoutBuilder(builder: (context, c) {
       final wide = c.maxWidth > 760;
+      final k = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+      final roomy = c.maxWidth > 980 * k;
+      final beside = roomy && dates.isNotEmpty && s.setting('homeNow', true) && s.setting('homeComing', true);
+      final jot = QuickAdd(sel: const Sel.smart(SmartList.inbox), hint: tr('Jot something down: "Call Ana tomorrow 5pm #work"', 'Apunta algo: «Llamar a Ana mañana 17:00 #trabajo»'));
       final side = c.maxWidth > 1000 ? 40.0 : (c.maxWidth > 560 ? Sp.x2 - 2 : Sp.lg);
       return SingleChildScrollView(
         controller: scroll,
@@ -90,8 +94,7 @@ class _HomeNow extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1080),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              _NowBar(onMenu: onMenu),
-              const SizedBox(height: Sp.md),
+              if (onMenu != null) ...[_NowBar(onMenu: onMenu), const SizedBox(height: Sp.md)],
               Entrance(
                 offset: 14,
                 child: _Moment(
@@ -99,18 +102,48 @@ class _HomeNow extends StatelessWidget {
                   date: toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : 'EEEE, MMMM d', Lang.code).format(now)),
                   line: line.isEmpty ? tr('Nothing pending. A good moment to get ahead.', 'Nada pendiente. Buen momento para adelantar.') : line.join(' · '),
                   wide: wide,
+                  options: onMenu == null,
                 ),
               ),
-              const SizedBox(height: Sp.xl),
-              if (s.setting('homeQuickAdd', true)) Entrance(
-                delay: const Duration(milliseconds: 60),
-                offset: 14,
-                child: QuickAdd(sel: const Sel.smart(SmartList.inbox), hint: tr('Jot something down: "Call Ana tomorrow 5pm #work"', 'Apunta algo: «Llamar a Ana mañana 17:00 #trabajo»')),
-              ),
-              const SizedBox(height: Sp.md),
-              const _Shortcuts(),
-              const SizedBox(height: Sp.x3),
-              if (s.setting('homeNow', true)) ...[_Section(title: tr('Now', 'Ahora'), meta: todays.isEmpty ? null : tr('${todays.length - open.length} of ${todays.length} done today', '${todays.length - open.length} de ${todays.length} hechas hoy'), action: (tr('Today', 'Hoy'), () => Nav.instance.go(Dest.today))),
+              const SizedBox(height: Sp.lg),
+              if (s.setting('homeQuickAdd', true))
+                Entrance(
+                  delay: const Duration(milliseconds: 60),
+                  offset: 14,
+                  child: roomy
+                      ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Expanded(child: jot),
+                          const SizedBox(width: Sp.md),
+                          const _Shortcuts(),
+                        ])
+                      : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [jot, const SizedBox(height: Sp.md), const _Shortcuts()]),
+                )
+              else
+                const _Shortcuts(),
+              SizedBox(height: roomy ? Sp.xl + 4 : Sp.x3),
+              if (beside)
+                Entrance(
+                  delay: const Duration(milliseconds: 120),
+                  offset: 16,
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(
+                      flex: 5,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        _Section(title: tr('Now', 'Ahora'), meta: todays.isEmpty ? null : tr('${todays.length - open.length} of ${todays.length} done today', '${todays.length - open.length} de ${todays.length} hechas hoy'), action: (tr('Today', 'Hoy'), () => Nav.instance.go(Dest.today))),
+                        _Next(tasks: [...overdue, ...open]),
+                      ]),
+                    ),
+                    const SizedBox(width: Sp.xl),
+                    Expanded(
+                      flex: 3,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        _Section(title: tr('Days to go', 'Días que faltan')),
+                        _DaysToGo(today: today, dates: dates),
+                      ]),
+                    ),
+                  ]),
+                )
+              else if (s.setting('homeNow', true)) ...[_Section(title: tr('Now', 'Ahora'), meta: todays.isEmpty ? null : tr('${todays.length - open.length} of ${todays.length} done today', '${todays.length - open.length} de ${todays.length} hechas hoy'), action: (tr('Today', 'Hoy'), () => Nav.instance.go(Dest.today))),
               Entrance(delay: const Duration(milliseconds: 120), offset: 16, child: _Next(tasks: [...overdue, ...open]))],
               if (s.setting('homeReading', true) && reading.isNotEmpty) ...[
                 const SizedBox(height: Sp.x3),
@@ -130,7 +163,7 @@ class _HomeNow extends StatelessWidget {
               if (s.setting('homeRecent', true)) const _Recent(),
               if (s.setting('homeComing', true)) ...[const SizedBox(height: Sp.x3),
               _Section(title: tr('Coming up', 'Lo que viene'), meta: tr('next two weeks', 'próximas dos semanas'), action: (tr('Calendar', 'Calendario'), () => Nav.instance.go(Dest.calendar))),
-              Entrance(delay: const Duration(milliseconds: 220), offset: 16, child: _Fortnight(today: today, dates: dates))],
+              Entrance(delay: const Duration(milliseconds: 220), offset: 16, child: _Fortnight(today: today, dates: dates, list: !beside))],
             ]),
           ),
         ),
@@ -159,13 +192,14 @@ class _NowBar extends StatelessWidget {
 
 /// Cabecera del momento: el nombre grande a la izquierda y el cielo de puntos a la derecha, donde no hay texto.
 class _Moment extends StatelessWidget {
-  const _Moment({required this.name, required this.date, required this.line, required this.wide});
+  const _Moment({required this.name, required this.date, required this.line, required this.wide, this.options = false});
   final String name, date, line;
   final bool wide;
+  final bool options;
 
   @override
   Widget build(BuildContext context) {
-    final h = wide ? 248.0 : 208.0;
+    final h = wide ? 240.0 : 208.0;
     return ClipRRect(
       borderRadius: BorderRadius.circular(R.xl),
       child: SizedBox(
@@ -192,16 +226,18 @@ class _Moment extends StatelessWidget {
           Padding(
             padding: EdgeInsets.fromLTRB(wide ? 32 : Sp.xl, Sp.xl, Sp.xl, wide ? 28 : Sp.xl),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
-              Text(date, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint)),
+              Text(date, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
               const SizedBox(height: Sp.xs),
               FitText(name, minScale: .6, style: TextStyle(fontSize: wide ? 48 : Fs.x3 + 4, fontWeight: FontWeight.w700, letterSpacing: wide ? -1.8 : -1.2, height: 1.05, color: C.text)),
               const SizedBox(height: Sp.sm),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
-                child: Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.muted, height: 1.35)),
+                child: Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w500, color: C.muted, height: 1.35)),
               ),
             ]),
           ),
+          if (wide && _photo() == null) const Positioned.fill(child: _Horizon()),
+          if (options) const Positioned(top: Sp.md, right: Sp.md, child: _Options()),
         ]),
       ),
     );
@@ -282,9 +318,9 @@ class _SkyPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final hour = now.hour + now.minute / 60;
     final day = hour >= 6.5 && hour < 20.5;
-    // El astro recorre un arco de izquierda a derecha por la mitad derecha de la cabecera.
+    // El astro va a su hora: la misma escala que el horizonte de debajo.
     final k = day ? ((hour - 6.5) / 14).clamp(0.0, 1.0) : (((hour + 24 - 20.5) % 24) / 10).clamp(0.0, 1.0);
-    final sun = Offset(size.width * (.52 + .4 * k), size.height * (.86 - .62 * sin(k * pi)));
+    final sun = Offset(size.width * skyX(hour), size.height * ((day ? .74 : .5) - (day ? .5 : .2) * sin(k * pi)));
     final reach = size.height * (day ? .95 : .7);
     final phase = t.value * pi * 2;
     final m = mouse.value;
@@ -320,6 +356,86 @@ class _SkyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SkyPainter old) => old.now.hour != now.hour;
+}
+
+/// Dónde cae una hora en el ancho de la cabecera, de las 6 de la mañana a medianoche.
+double skyX(double hour) => .46 + .5 * ((hour - 6) / 18).clamp(0.0, 1.0);
+
+/// El día de hoy puesto sobre el horizonte: lo que tiene hora, en su sitio. Tocar un punto lo abre.
+class _Horizon extends StatelessWidget {
+  const _Horizon();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final now = DateTime.now();
+    final today = dateOnly(now);
+    final marks = <({DateTime at, String title, Color color, bool done, bool event, VoidCallback open})>[
+      for (final t in _dueOn(s, today))
+        if (t.hasTime) (at: t.due!, title: t.title, color: s.colorOf(t), done: !t.isOpen, event: false, open: () => openTask(context, t)),
+      for (final e in s.eventsOn(today))
+        if (!e.allDay && dateOnly(e.start) == today) (at: e.start, title: e.title, color: Color(e.color), done: e.end.isBefore(now), event: true, open: () => showEvent(context, e)),
+    ];
+    double hour(DateTime d) => d.hour + d.minute / 60;
+    return LayoutBuilder(builder: (context, c) {
+      final y = c.maxHeight - 46;
+      return Stack(children: [
+        Positioned(
+          left: c.maxWidth * skyX(6),
+          width: c.maxWidth * (skyX(24) - skyX(6)),
+          top: y,
+          height: 1,
+          child: const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Colors.transparent, C.lineStrong, C.lineStrong, Colors.transparent], stops: [0, .12, .88, 1]))),
+        ),
+        for (final h in const [9, 12, 15, 18, 21])
+          Positioned(
+            left: c.maxWidth * skyX(h.toDouble()) - 20,
+            width: 40,
+            top: y + 14,
+            child: Text(fmtHour(h), textAlign: TextAlign.center, maxLines: 1, style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, color: C.dim, fontFeatures: [ui.FontFeature.tabularFigures()])),
+          ),
+        Positioned(
+          left: c.maxWidth * skyX(hour(now)) - 1,
+          top: y - 9,
+          child: Container(width: 2, height: 18, decoration: BoxDecoration(color: C.text, borderRadius: BorderRadius.circular(R.pill))),
+        ),
+        for (final m in marks)
+          Positioned(
+            left: c.maxWidth * skyX(hour(m.at)) - 14,
+            top: y - 14,
+            child: Tooltip(
+              message: '${fmtTime(m.at)}  ${m.title}',
+              preferBelow: false,
+              child: Hover(
+                onTap: m.open,
+                r: R.pill,
+                scale: .9,
+                color: Colors.transparent,
+                hoverColor: Colors.transparent,
+                builder: (h) => SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: Center(
+                    child: AnimatedContainer(
+                      duration: Mo.fast,
+                      curve: Mo.pop,
+                      width: h ? 16 : 12,
+                      height: h ? 16 : 12,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: m.done ? C.muted : (m.event ? m.color : C.s1),
+                        border: m.done || m.event ? null : Border.all(color: m.color, width: 2),
+                      ),
+                      child: m.done && !m.event ? const Icon(Ic.check, size: 8, color: C.s1) : null,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]);
+    });
+  }
 }
 
 /// Tres o cuatro atajos en fichas, debajo de la caja de apuntar (1.35).
@@ -644,11 +760,7 @@ class _TaskMeta extends StatelessWidget {
           const SizedBox(width: 6),
           ConstrainedBox(constraints: const BoxConstraints(maxWidth: 180), child: Text(list.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: st.copyWith(color: C.muted))),
         ]),
-      if (total > 0)
-        Tooltip(
-          message: subs.isNotEmpty ? tr('Subtasks', 'Subtareas') : tr('Checklist', 'Checklist'),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(subs.isNotEmpty ? Ic.gitBranch : Ic.listChecks, size: size, color: C.faint), const SizedBox(width: 4), Text('$done/$total', style: st)]),
-        ),
+      if (total > 0) StepDots(done, total),
       if (t.notes.trim().isNotEmpty) Tooltip(message: tr('Has notes', 'Tiene notas'), child: Icon(Ic.alignLeft, size: size, color: C.faint)),
       if (t.recurrence != null) Tooltip(message: tr('Repeats', 'Se repite'), child: Icon(Ic.repeat, size: size, color: C.faint)),
       if (when != null) Text(when, style: st.copyWith(color: late ? C.late : (big ? C.muted : C.faint))),
@@ -729,11 +841,51 @@ class _RecentBoard extends StatelessWidget {
       );
 }
 
+/// Lo que falta para cada fecha que importa: la cifra y un punto por día.
+class _DaysToGo extends StatelessWidget {
+  const _DaysToGo({required this.today, required this.dates});
+  final DateTime today;
+  final List<({String title, DateTime date, Color color, bool exam})> dates;
+
+  @override
+  Widget build(BuildContext context) => Panel(
+        r: R.xl,
+        color: C.s2,
+        padding: const EdgeInsets.symmetric(vertical: Sp.sm, horizontal: Sp.sm),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final x in dates.take(4))
+            Hover(
+              onTap: () => Nav.instance.go(x.exam ? Dest.study : Dest.countdowns),
+              r: R.md,
+              scale: .99,
+              padding: const EdgeInsets.fromLTRB(Sp.sm, 9, Sp.md, 9),
+              builder: (_) {
+                final n = calDays(today, x.date);
+                return Row(children: [
+                  SizedBox(
+                    width: 46,
+                    child: FitText('$n', minScale: .6, style: const TextStyle(fontSize: Fs.x2, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: -1, color: C.text, fontFeatures: [ui.FontFeature.tabularFigures()])),
+                  ),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2)),
+                      const SizedBox(height: 7),
+                      DotCount(max(1, n), color: x.color, rows: 1, pitch: 8),
+                    ]),
+                  ),
+                ]);
+              },
+            ),
+        ]),
+      );
+}
+
 /// Las dos próximas semanas en puntos: cada día es una columna; cada tarea, un punto gris (hueco si sigue
 /// pendiente, lleno si está hecha); cada evento, un punto de su color; un examen o una fecha marcada, un
 /// aro. Debajo, las fechas que importan dichas en una línea. Tocar un día abre su carta.
 class _Fortnight extends StatelessWidget {
-  const _Fortnight({required this.today, required this.dates});
+  const _Fortnight({required this.today, required this.dates, this.list = true});
+  final bool list;
   final DateTime today;
   final List<({String title, DateTime date, Color color, bool exam})> dates;
 
@@ -758,7 +910,7 @@ class _Fortnight extends StatelessWidget {
               ),
             ),
         ]),
-        if (dates.isNotEmpty) ...[
+        if (list && dates.isNotEmpty) ...[
           const SizedBox(height: Sp.md),
           Container(height: 1, color: C.line),
           const SizedBox(height: Sp.md),

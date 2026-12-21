@@ -128,7 +128,7 @@ List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool 
       day = fmtShortDay(t.due!, now);
     }
     if (!showDate) day = '';
-    final span = t.start != null && dateOnly(t.start!) != d;
+    final span = t.start != null && dateOnly(t.start!) != d && !t.isOverdue(now) && !dateOnly(t.start!).isBefore(today);
     if (span && showDate) day = '${calDays(today, dateOnly(t.start!)) == 0 ? tr('Today', 'Hoy') : fmtShortDay(t.start!, now)} → ${diff == 0 ? tr('today', 'hoy') : fmtShortDay(t.due!, now)}';
     out.add(Row(mainAxisSize: MainAxisSize.min, children: [
       if (day.isNotEmpty) Flexible(child: Text(day, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: t.isOverdue(now) && !t.hasTime && !calm ? C.late : tq.muted))),
@@ -140,14 +140,11 @@ List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool 
     ]));
   }
   final left = leftLabel(t, now);
-  if (left != null && !(t.due != null && dateOnly(t.due!) == dateOnly(now) && !t.hasTime)) out.add(MetaPill(text: left));
+  if (left != null && t.hasTime && calDays(dateOnly(now), dateOnly(t.due!)) == 0 && !(t.due != null && dateOnly(t.due!) == dateOnly(now) && !t.hasTime)) out.add(MetaPill(text: left));
   if (t.duration != null) out.add(MetaPill(icon: Ic.clock, text: t.duration! >= 60 ? '${t.duration! ~/ 60} h${t.duration! % 60 > 0 ? ' ${t.duration! % 60}' : ''}' : '${t.duration} min'));
   if (s.isBlocked(t)) out.add(MetaPill(icon: Ic.lock, text: tr('Blocked', 'Bloqueada')));
   final subs = subtasksFast(t.id);
-  if (t.checklist.isNotEmpty) {
-    out.add(MetaPill(icon: Ic.listChecks, text: '${t.checklist.where((c) => c.done).length}/${t.checklist.length}'));
-  }
-  if (subs.isNotEmpty) out.add(MetaPill(icon: Ic.gitBranch, text: '${subs.where((c) => c.isDone).length}/${subs.length}'));
+  if (subs.isNotEmpty || t.checklist.isNotEmpty) out.add(StepDots(subs.where((c) => c.isDone).length + t.checklist.where((c) => c.done).length, subs.length + t.checklist.length));
   if (t.focusMinutes > 0) out.add(MetaPill(icon: Ic.hourglass, text: '${t.focusMinutes} min'));
   if (t.notes.isNotEmpty) out.add(Icon(Ic.alignLeft, size: 12, color: tq.muted));
   if (t.reminders.isNotEmpty && t.due != null && t.isOpen) out.add(Icon(Ic.bell, size: 12, color: tq.muted));
@@ -690,10 +687,7 @@ class _TaskCols extends StatelessWidget {
         if (t.reminders.isNotEmpty && t.due != null) mark(Ic.bell, tr('Reminder', 'Recordatorio')),
         if (total > 0) ...[
           const SizedBox(width: 12),
-          Tooltip(
-            message: tr('$made of $total steps', '$made de $total pasos'),
-            child: total > 7 ? Text('$made/$total', style: st) : SizedBox(width: total * 9 - 4, child: DotTrack.count(made, total)),
-          ),
+          StepDots(made, total),
         ],
       ],
       const SizedBox(width: Sp.lg),
@@ -713,4 +707,19 @@ class _TaskCols extends StatelessWidget {
       ),
     ]);
   }
+}
+
+/// Los pasos de una tarea, un punto por paso. Si son muchos, la cifra.
+class StepDots extends StatelessWidget {
+  const StepDots(this.done, this.total, {super.key});
+  final int done;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tr('$done of $total steps', '$done de $total pasos'),
+        child: total > 8
+            ? Text('$done/$total', style: const TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]))
+            : SizedBox(width: total * 9 - 4, height: 14, child: Center(child: DotTrack.count(done, total))),
+      );
 }
