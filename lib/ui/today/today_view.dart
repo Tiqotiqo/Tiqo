@@ -12,6 +12,7 @@ import '../../app/shell.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
+import '../calendar/calendar_view.dart' show DayHours;
 import '../habits/habits_view.dart';
 import '../kit.dart';
 import '../../app/theme.dart' show priorityColor;
@@ -299,18 +300,23 @@ class _TodayViewState extends State<TodayView> {
       ]),
     );
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 820),
-        child: Padding(
-          padding: EdgeInsets.only(top: studio ? Sp.md : 0),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            topBlock,
-            Expanded(child: listBlock),
-          ]),
-        ),
+    final list = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 820),
+      child: Padding(
+        padding: EdgeInsets.only(top: studio && !nav.wide ? Sp.md : 0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          topBlock,
+          Expanded(child: listBlock),
+        ]),
       ),
     );
+    return LayoutBuilder(builder: (context, c) {
+      if (!nav.wide || c.maxWidth < 960 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.6)) return Center(child: list);
+      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(child: Align(alignment: Alignment.topLeft, child: list)),
+        SizedBox(width: (c.maxWidth * .36).clamp(340, 460), child: _Hours(day: _day)),
+      ]);
+    });
   }
 
   void _moveOverdue(List<Task> overdue, DateTime today) {
@@ -390,6 +396,44 @@ class _TodayViewState extends State<TodayView> {
         ];
     }
     return [(null, null, open)];
+  }
+}
+
+/// El día por horas, al lado de la lista. Arrastrar una tarea hasta aquí le pone hora.
+class _Hours extends StatelessWidget {
+  const _Hours({required this.day});
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final free = s.freeSlots(day).fold<int>(0, (a, x) => a + x.$2.difference(x.$1).inMinutes);
+    final h = free ~/ 60;
+    return Container(
+      margin: const EdgeInsets.all(Sp.md),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: C.s1, borderRadius: BorderRadius.circular(R.xl - Sp.md / 2)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.sm, Sp.sm),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('By the hour', 'Por horas'), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+                const SizedBox(height: 1),
+                Text(h > 0 ? tr('$h h free. Drag a task here to give it a time', '$h h libres. Arrastra una tarea y le pones hora') : tr('Drag a task here to give it a time', 'Arrastra una tarea y le pones hora'),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+              ]),
+            ),
+            IconBtn(Ic.magic, tip: tr('Fit tasks into free slots', 'Colocar tareas en huecos libres'), iconSize: 16, onTap: () {
+              final n = s.autoSchedule(day);
+              toast(context, n == 0 ? tr('Nothing to fit that day', 'Nada que colocar ese día') : '$n ${n == 1 ? tr('task placed', 'tarea colocada') : tr('tasks placed', 'tareas colocadas')}', undo: n > 0);
+            }),
+          ]),
+        ),
+        Expanded(child: EdgeFade(child: DayHours(day: day))),
+      ]),
+    );
   }
 }
 
