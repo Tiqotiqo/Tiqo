@@ -18,6 +18,7 @@ import 'due_picker.dart';
 import 'quick_add.dart';
 import 'task_actions.dart';
 import 'task_tile.dart';
+import '../today/day_sentence.dart';
 import '../today/today_view.dart';
 import '../../app/icons.dart';
 import 'board.dart';
@@ -50,10 +51,12 @@ class _TasksViewState extends State<TasksView> {
   String? _seenFor;
   String _q = '';
   Priority? _prio;
+  TaskFact? _fact;
 
   bool _keep(Task t) =>
-      (_prio == null || t.priority == _prio) && (_q.isEmpty || '${t.title} ${t.notes} ${t.tags.join(' ')}'.toLowerCase().contains(_q.toLowerCase()));
+      (_fact == null || _fact!.has(t, DateTime.now())) && (_prio == null || t.priority == _prio) && (_q.isEmpty || '${t.title} ${t.notes} ${t.tags.join(' ')}'.toLowerCase().contains(_q.toLowerCase()));
 
+  Sel? _factFor;
   int _rev = 0;
   Object? _memoKey;
   List<Task> _memo = const [];
@@ -73,7 +76,7 @@ class _TasksViewState extends State<TasksView> {
   }
 
   List<Task> _tasks(AppState s, Sel sel) {
-    final key = (_rev, sel, _q, _prio);
+    final key = (_rev, sel, _q, _prio, _fact);
     if (key != _memoKey) {
       _memoKey = key;
       _memo = s.tasksFor(sel).where(_keep).toList();
@@ -92,6 +95,10 @@ class _TasksViewState extends State<TasksView> {
     final kanban = view == 'kanban';
     final timeline = view == 'timeline';
     final filter = sel.filter == null ? null : s.filters[sel.filter];
+    if (_factFor != sel) {
+      _factFor = sel;
+      _fact = null;
+    }
     final all = _tasks(s, sel);
     final readOnly = sel.smart == SmartList.trash || sel.smart == SmartList.completed || sel.smart == SmartList.wontDo;
 
@@ -162,6 +169,12 @@ class _TasksViewState extends State<TasksView> {
           ),
         ],
       ),
+      if (nav.wide && !readOnly)
+        TasksTalk(
+          tasks: s.tasksFor(sel),
+          fact: _fact,
+          onFact: (f) => setState(() => _fact = f == _fact ? null : f),
+        ),
       AnimatedSize(
         duration: springMs,
         curve: spring,
@@ -186,14 +199,14 @@ class _TasksViewState extends State<TasksView> {
                         : s.setting('timelineStyle', 'full') == 'simple'
                         ? TimelineSimple(tasks: all.where((t) => !t.inTrash).toList())
                             : TimelineView(tasks: all.where((t) => !t.inTrash).toList(), sections: list?.sections ?? const [], listId: list?.id))
-                    : _buildList(context, s, sel, all, tq, nav),
+                    : LayoutBuilder(builder: (context, c) => _buildList(context, s, sel, all, tq, nav, c.maxWidth)),
           ),
         ),
       ),
     ]);
   }
 
-  Widget _buildList(BuildContext context, AppState s, Sel sel, List<Task> all, Tq tq, Nav nav) {
+  Widget _buildList(BuildContext context, AppState s, Sel sel, List<Task> all, Tq tq, Nav nav, double width) {
     if (all.isEmpty) {
       return switch (sel.smart) {
         SmartList.trash => EmptyState(icon: Ic.trash2, title: tr('Trash is empty', 'Papelera vacía'), subtitle: tr('Deleted items stay here for 30 days', 'Lo borrado se guarda aquí 30 días')),
@@ -269,6 +282,7 @@ class _TasksViewState extends State<TasksView> {
     if (!flat && s.showCompleted && closed.isNotEmpty) groups.add(('done', tr('Completed', 'Completadas'), null, closed));
 
     final side = nav.wide ? 26.0 : M.side;
+    final roomy = nav.wide && width >= 900 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 2);
     final rows = <Widget Function()>[];
     final rowKeys = <String, int>{};
     var i = 0;
@@ -286,7 +300,7 @@ class _TasksViewState extends State<TasksView> {
           id: t.id,
           seen: _seen,
           index: n,
-          child: TaskTile(task: t, showList: sel.listId == null, draggable: true, showDate: !dayGrouped.contains(t.id), todayLabel: sel.smart != SmartList.today),
+          child: TaskTile(task: t, showList: sel.listId == null, draggable: true, showDate: !dayGrouped.contains(t.id), todayLabel: sel.smart != SmartList.today, columns: roomy),
         );
 
     final indent = nav.wide ? 170.0 : 0.0;
@@ -458,6 +472,66 @@ class _TasksViewState extends State<TasksView> {
   }
 }
 
+/// Un dato de la frase de arriba. Al tocarlo, la lista se queda solo con eso.
+enum TaskFact {
+  overdue,
+  week,
+  high,
+  loose;
+
+  bool has(Task t, DateTime now) => t.isOpen && switch (this) {
+        overdue => t.due != null && dateOnly(t.due!).isBefore(dateOnly(now)),
+        week => t.due != null && !dateOnly(t.due!).isBefore(dateOnly(now)) && !dateOnly(t.due!).isAfter(addDays(dateOnly(now), 7)),
+        high => t.priority == Priority.high,
+        loose => t.due == null,
+      };
+}
+
+/// La lista contada por Tiqo. Los datos son botones: tocar «3 vencidas» deja solo esas.
+class TasksTalk extends StatelessWidget {
+  const TasksTalk({super.key, required this.tasks, required this.fact, required this.onFact});
+  final List<Task> tasks;
+  final TaskFact? fact;
+  final ValueChanged<TaskFact> onFact;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final open = tasks.where((t) => t.isOpen && !t.isNote).toList();
+    final spans = <InlineSpan>[];
+    void grey(String t) => spans.add(TextSpan(text: t, style: SentenceText.grey));
+    var order = 0;
+    void chip(IconData icon, String t, {Color tint = C.text2, TaskFact? f}) => spans.add(WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: SentenceFact(key: ValueKey(f), icon: icon, text: t, tint: tint, order: order++, on: f != null && f == fact, onTap: f == null ? null : () => onFact(f)),
+        ));
+    if (open.isEmpty) {
+      grey(tr('All caught up here. Nothing is waiting for you.', 'Aquí estás al día. No te espera nada.'));
+    } else {
+      final n = open.length;
+      grey(tr('You have ', 'Tienes '));
+      chip(Ic.circleCheck, tr('$n ${n == 1 ? 'task' : 'tasks'}', '$n ${n == 1 ? 'tarea' : 'tareas'}'));
+      int c(TaskFact f) => open.where((t) => f.has(t, now)).length;
+      final parts = [
+        (TaskFact.overdue, Ic.clockAlert, (int k) => tr('$k overdue', '$k ${k == 1 ? 'vencida' : 'vencidas'}'), C.late),
+        (TaskFact.week, Ic.calendar, (int k) => tr('$k for this week', '$k para esta semana'), C.text2),
+        (TaskFact.high, Ic.flag, (int k) => tr('$k high priority', '$k de prioridad alta'), C.text2),
+        (TaskFact.loose, Ic.circleDashed, (int k) => tr('$k with no date', '$k sin fecha'), C.text2),
+      ].where((p) => c(p.$1) > 0).toList();
+      grey(parts.isEmpty ? '.' : tr(': ', ': '));
+      for (final (i, (f, icon, label, tint)) in parts.indexed) {
+        if (i > 0) grey(i == parts.length - 1 ? tr(' and ', ' y ') : ', ');
+        chip(icon, label(c(f)), tint: tint, f: f);
+      }
+      if (parts.isNotEmpty) grey('.');
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(26, 0, 26, Sp.lg),
+      child: Align(alignment: Alignment.centerLeft, child: SentenceText(spans)),
+    );
+  }
+}
+
 const _maxListWidth = 1200.0;
 
 class _Appear extends StatefulWidget {
@@ -496,7 +570,7 @@ class SelectionBar extends StatelessWidget {
         child: Row(children: [
           IconBtn(Ic.mClose, tip: tr('Clear selection', 'Quitar selección'), onTap: nav.clearSelection),
           if (nav.wide)
-            Text('${tasks.length} ${tasks.length == 1 ? 'seleccionada' : 'seleccionadas'}', style: const TextStyle(fontWeight: FontWeight.w600, color: C.text2, fontSize: Fs.sm))
+            Text(tr('${tasks.length} selected', '${tasks.length} ${tasks.length == 1 ? 'seleccionada' : 'seleccionadas'}'), style: const TextStyle(fontWeight: FontWeight.w600, color: C.text2, fontSize: Fs.sm))
           else ...[
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 180),

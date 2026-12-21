@@ -102,7 +102,7 @@ class Nav extends ChangeNotifier {
   final List<NavTab> tabs = [NavTab(Dest.home, const Sel.smart(SmartList.today))];
   int tab = 0;
 
-  String? right = 'inbox';
+  String? right;
 
   void showRight(String r) {
     right = r;
@@ -186,7 +186,7 @@ class Nav extends ChangeNotifier {
   }
 
   Dest dest = Dest.home;
-  bool sidePanel = true;
+  bool sidePanel = false;
   bool sidebar = true;
   final List<(Dest, Sel)> _back = [];
   final List<(Dest, Sel)> _forward = [];

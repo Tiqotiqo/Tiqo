@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../motion/motion.dart' show StrikeText;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -10,6 +11,7 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
+import '../dots.dart';
 import '../dust.dart';
 import 'task_actions.dart';
 import 'task_detail.dart';
@@ -176,6 +178,7 @@ class TaskTile extends StatefulWidget {
     this.draggable = false,
     this.reorder = true,
     this.card = false,
+    this.columns = false,
   });
 
   final Task task;
@@ -189,6 +192,9 @@ class TaskTile extends StatefulWidget {
   final bool draggable;
   final bool reorder;
   final bool card;
+
+  /// Título a la izquierda y los datos en columnas alineadas a la derecha.
+  final bool columns;
 
   @override
   State<TaskTile> createState() => _TaskTileState();
@@ -268,6 +274,7 @@ class _TaskTileState extends State<TaskTile> {
         (t.started || t.focusMinutes > 0 || subs.any((x) => x.isDone) || t.checklist.any((c) => c.done));
     final meta = taskMeta(context, t, showList: widget.showList, showDate: widget.showDate, todayLabel: widget.todayLabel, calm: widget.calm, showTime: widget.showTime);
     final phone = !nav.wide;
+    final cols = widget.columns && !phone;
 
     Widget buildBody(Key? key) => RepaintBoundary(key: key, child: Listener(
       onPointerDown: (e) {
@@ -289,10 +296,10 @@ class _TaskTileState extends State<TaskTile> {
               : selected || isOpenInPanel
               ? C.active
               : widget.card
-                  ? (_hover ? C.s6 : C.s4)
+                  ? (_hover ? C.s5 : C.s3)
                   : (_hover ? C.hover : Colors.transparent),
-          borderRadius: BorderRadius.circular(phone && !widget.card ? 0 : R.sm),
-          border: Border.all(color: widget.card ? C.line : Colors.transparent),
+          borderRadius: BorderRadius.circular(phone && !widget.card ? 0 : (widget.card ? R.md : R.sm)),
+          border: Border.all(color: Colors.transparent),
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -310,7 +317,7 @@ class _TaskTileState extends State<TaskTile> {
             onSecondaryTapUp: (d) => showTaskMenu(context, t, d.globalPosition),
             child: Padding(
               padding: EdgeInsets.fromLTRB(phone ? 8 : 4, widget.dense ? 1 : (phone ? 5 : 3), phone ? 14 : 10, widget.dense ? 1 : (phone ? 5 : 3)),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              child: Row(crossAxisAlignment: cols ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
                 if (nav.selecting)
                   SizedBox(
                     width: 34,
@@ -336,7 +343,7 @@ class _TaskTileState extends State<TaskTile> {
                   CheckBurst(checked: done, wontDo: t.status == TaskStatus.wontDo, color: ring, half: progress, onTap: _check, size: phone ? 18 : 16, square: false),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: EdgeInsets.only(top: cols ? 0 : 8),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       AnimatedDefaultTextStyle(
                         duration: Mo.base,
@@ -350,21 +357,22 @@ class _TaskTileState extends State<TaskTile> {
                         ),
                         child: Row(children: [
                           if (t.pinned) const Padding(padding: EdgeInsets.only(right: 5), child: Icon(IcF.pin, size: 12, color: C.muted)),
-                          Flexible(child: StrikeText(t.title, struck: done, color: C.faint)),
+                          Flexible(child: StrikeText(t.title, struck: done, maxLines: cols ? 1 : 2, color: C.faint)),
                         ]),
                       ),
-                      if (meta.isNotEmpty && !done && s.showDetails)
+                      if (!cols && meta.isNotEmpty && !done && s.showDetails)
                         Padding(
                           padding: const EdgeInsets.only(top: 4, bottom: 2),
                           child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: meta),
                         ),
-                      SizedBox(height: meta.isNotEmpty && !done && s.showDetails ? 4 : 8),
+                      if (!cols) SizedBox(height: meta.isNotEmpty && !done && s.showDetails ? 4 : 8),
                     ]),
                   ),
                 ),
+                if (cols) _TaskCols(task: t, showList: widget.showList, showDate: widget.showDate, calm: widget.calm, details: s.showDetails && !done),
                 if (subs.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: 3),
+                    padding: EdgeInsets.only(top: cols ? 0 : 3),
                     child: Hover(
                       onTap: () => setState(() => _expanded = !_expanded),
                       builder: (h) => SizedBox(
@@ -512,7 +520,7 @@ class _TaskTileState extends State<TaskTile> {
             ? const SizedBox(width: double.infinity)
             : Column(children: [
                 for (final sub in subs)
-                  if (sub.isOpen || s.showCompleted) TaskTile(key: ValueKey(sub.id), task: sub, depth: widget.depth + 1, showList: false, dense: true),
+                  if (sub.isOpen || s.showCompleted) TaskTile(key: ValueKey(sub.id), task: sub, depth: widget.depth + 1, showList: false, dense: true, columns: widget.columns),
               ]),
       ),
     ]);
@@ -636,4 +644,73 @@ class _ListPill extends StatelessWidget {
         const SizedBox(width: 4),
         Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted))),
       ]);
+}
+
+/// Los datos de una tarea en columnas fijas, para que se lean de arriba abajo.
+class _TaskCols extends StatelessWidget {
+  const _TaskCols({required this.task, required this.showList, required this.showDate, required this.calm, required this.details});
+  final Task task;
+  final bool showList;
+  final bool showDate;
+  final bool calm;
+  final bool details;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppState.instance;
+    final t = task;
+    final now = DateTime.now();
+    final list = s.listOf(t);
+    final subs = subtasksFast(t.id);
+    final total = subs.length + t.checklist.length;
+    final made = subs.where((x) => x.isDone).length + t.checklist.where((x) => x.done).length;
+    final late = t.isOverdue(now) && !calm;
+    String when = '';
+    if (t.due != null) {
+      final diff = calDays(dateOnly(now), dateOnly(t.due!));
+      final day = switch (diff) {
+        0 => showDate || !t.hasTime ? tr('Today', 'Hoy') : '',
+        1 => showDate || !t.hasTime ? tr('Tomorrow', 'Mañana') : '',
+        -1 => tr('Yesterday', 'Ayer'),
+        > 1 && < 7 => fmtShortDay(t.due!, now),
+        _ => DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.due!).replaceAll('.', ''),
+      };
+      when = [if (day.isNotEmpty) day, if (t.hasTime) fmtTime(t.due!)].join(' ');
+    }
+    const st = TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]);
+    Widget mark(IconData i, String tip) => Padding(padding: const EdgeInsets.only(left: 10), child: Tooltip(message: tip, child: Icon(i, size: 13, color: C.dim)));
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      if (details) ...[
+        for (final tag in t.tags.take(2)) Padding(padding: const EdgeInsets.only(left: 6), child: TagPill(tag)),
+        if (s.isBlocked(t)) mark(Ic.lock, tr('Blocked', 'Bloqueada')),
+        if (t.recurrence != null) mark(Ic.repeat, tr('Repeats', 'Se repite')),
+        if (t.notes.isNotEmpty) mark(Ic.alignLeft, tr('Has notes', 'Tiene notas')),
+        if (t.attachments.isNotEmpty) mark(Ic.paperclip, tr('Attachments', 'Adjuntos')),
+        if (t.comments.isNotEmpty) mark(Ic.chatText, tr('Comments', 'Comentarios')),
+        if (t.reminders.isNotEmpty && t.due != null) mark(Ic.bell, tr('Reminder', 'Recordatorio')),
+        if (total > 0) ...[
+          const SizedBox(width: 12),
+          Tooltip(
+            message: tr('$made of $total steps', '$made de $total pasos'),
+            child: total > 7 ? Text('$made/$total', style: st) : SizedBox(width: total * 9 - 4, child: DotTrack.count(made, total)),
+          ),
+        ],
+      ],
+      const SizedBox(width: Sp.lg),
+      if (showList)
+        SizedBox(
+          width: 132,
+          child: list == null ? null : _ListPill(icon: list.emoji.isEmpty ? Ic.list : glyphIcon(glyphKey(list.emoji)) ?? Ic.list, name: list.name, color: list.colorValue),
+        ),
+      SizedBox(
+        width: 104,
+        child: Text(when, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: st.copyWith(color: !t.isOpen ? C.dim : (late ? C.late : C.muted))),
+      ),
+      const SizedBox(width: Sp.md),
+      SizedBox(
+        width: 18,
+        child: t.priority == Priority.none ? null : Tooltip(message: priorityNames[t.priority]!, child: Icon(IcF.flag, size: 13, color: t.isOpen ? priorityColor(t.priority, C.dim) : C.ghost)),
+      ),
+    ]);
+  }
 }

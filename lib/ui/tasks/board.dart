@@ -12,7 +12,7 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../dots.dart';
 import '../glyph.dart';
-import '../kit.dart' show SegTabs, PillTabs, PillTab, reduceMotion, KMenu, MenuOpt, askText, touchUI, PageHead, Field;
+import '../kit.dart' show SegTabs, PillTabs, PillTab, reduceMotion, KMenu, MenuOpt, askText, PageHead, Field;
 import '../color_picker.dart';
 import '../lists/list_dialogs.dart';
 import 'quick_add.dart';
@@ -28,10 +28,12 @@ const bCol = C.s1;
 const bCard = C.s4;
 const bCardHover = C.s6;
 
+// La esquina de fuera es la de dentro más el hueco: así las dos curvas van a la par.
+const _colPad = 8.0;
+const _cardR = 12.0;
+
 /// Abre la búsqueda de la lista en el móvil (la pide la opción «Buscar» del menú ⋮).
 final openListSearch = ValueNotifier(0);
-
-String shortId(Task t) => 'TQ-${t.id.replaceAll('-', '').substring(0, 4).toUpperCase()}';
 
 class TasksHeader extends StatefulWidget {
   const TasksHeader({
@@ -84,9 +86,7 @@ class _TasksHeaderState extends State<TasksHeader> {
       return _PhoneHeader(sel: sel, openCount: openCount, query: query, onQuery: onQuery, prio: prio, onPrio: onPrio, onMenu: onMenu, extra: extra, crumb: crumb);
     }
 
-    final count = archive
-        ? '$total ${total == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}'
-        : (openCount == 0 ? tr('All caught up', 'Al día') : tr('$openCount open', '$openCount abiertas'));
+    final count = '$total ${total == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}';
     final nested = list?.folder?.isNotEmpty == true || sel.tag != null || sel.filter != null;
     final views = SizedBox(
       width: 312 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.3),
@@ -110,7 +110,7 @@ class _TasksHeaderState extends State<TasksHeader> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHead(
         title: s.titleOf(sel),
-        sub: nested ? '${crumb.replaceAll('/', ' / ')} · $count' : count,
+        sub: archive ? count : (nested ? crumb.replaceAll('/', ' / ') : null),
         onMenu: onMenu,
         leading: list == null
             ? null
@@ -213,7 +213,7 @@ class Board extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (list != null && list.sections.isNotEmpty)
         Padding(
-          padding: const EdgeInsets.fromLTRB(28, 4, 20, 8),
+          padding: const EdgeInsets.fromLTRB(26, 4, 20, 8),
           child: Align(
             alignment: Alignment.centerLeft,
             child: SizedBox(
@@ -228,13 +228,15 @@ class Board extends StatelessWidget {
           ),
         ),
       Expanded(
-        child: EdgeFade(
+        child: LayoutBuilder(builder: (context, box) => _ColWidth(
+          width: ((box.maxWidth - 26 - 20 - (cols.length <= 4 ? 150 : 0)) / cols.length - 12).clamp(300, 420),
+          child: EdgeFade(
           horizontal: true,
           top: 60,
           bottom: 160,
           child: ListView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(28, 8, 20, 20),
+          padding: const EdgeInsets.fromLTRB(26, 8, 20, 20),
           children: [
             ...cols,
             Align(
@@ -258,7 +260,7 @@ class Board extends StatelessWidget {
             ),
           ],
         ),
-        ),
+        ))),
       ),
     ]);
   }
@@ -386,6 +388,16 @@ class Board extends StatelessWidget {
   }
 }
 
+class _ColWidth extends InheritedWidget {
+  const _ColWidth({required this.width, required super.child});
+  final double width;
+
+  static double of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_ColWidth>()?.width ?? 300;
+
+  @override
+  bool updateShouldNotify(_ColWidth old) => old.width != width;
+}
+
 class _Column extends StatefulWidget {
   const _Column({
     required this.sel,
@@ -435,14 +447,10 @@ class _ColumnState extends State<_Column> {
       },
       builder: (ctx, cand, _) => AnimatedContainer(
         duration: Mo.fast,
-        width: 300,
+        width: _ColWidth.of(context),
         margin: const EdgeInsets.only(right: 12),
-        padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-        decoration: BoxDecoration(
-          color: cand.isNotEmpty ? C.s2 : bCol,
-          borderRadius: BorderRadius.circular(R.md),
-          border: Border.all(color: cand.isNotEmpty ? widget.color.withValues(alpha: .45) : bLine),
-        ),
+        padding: const EdgeInsets.fromLTRB(_colPad, 4, _colPad, _colPad),
+        decoration: BoxDecoration(color: cand.isNotEmpty ? C.s3 : bCol, borderRadius: BorderRadius.circular(_cardR + _colPad)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SizedBox(
             height: 42,
@@ -503,7 +511,7 @@ class _ColumnState extends State<_Column> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Draggable<String>(
                     data: t.id,
-                    feedback: Material(color: Colors.transparent, child: SizedBox(width: 282, child: Transform.rotate(angle: -.02, child: BoardCard(task: t, lifted: true)))),
+                    feedback: Material(color: Colors.transparent, child: SizedBox(width: _ColWidth.of(context) - _colPad * 2, child: Transform.rotate(angle: -.02, child: BoardCard(task: t, lifted: true)))),
                     childWhenDragging: _DropHole(child: BoardCard(task: t)),
                     child: BoardCard(task: t),
                   ),
@@ -684,29 +692,13 @@ class _BoardCardState extends State<BoardCard> {
         onTap: () => openTask(context, t),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+          padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
           decoration: BoxDecoration(
             color: _h || widget.lifted ? bCardHover : bCard,
-            borderRadius: BorderRadius.circular(R.sm + 2),
-            border: Border.all(color: _h || widget.lifted ? C.lineStrong : bLine),
+            borderRadius: BorderRadius.circular(_cardR),
             boxShadow: widget.lifted ? Sh.lifted : null,
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (t.tags.isNotEmpty) ...[
-              Wrap(spacing: 5, runSpacing: 5, children: [
-                for (final tag in t.tags.take(3))
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: bLine), color: C.hover),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Container(width: 6, height: 6, decoration: BoxDecoration(color: tagColor(tag), shape: BoxShape.circle)),
-                      const SizedBox(width: 5),
-                      Text(tag, style: const TextStyle(color: C.text2, fontSize: Fs.xxs, fontWeight: FontWeight.w500)),
-                    ]),
-                  ),
-              ]),
-              const SizedBox(height: 9),
-            ],
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -740,22 +732,9 @@ class _BoardCardState extends State<BoardCard> {
                 child: DefaultTextStyle.merge(style: TextStyle(color: t.isDone ? bMuted : bText, fontSize: Fs.sm + .5, fontWeight: FontWeight.w500, height: 1.4), child: StrikeText(t.title, struck: t.isDone, maxLines: 3, color: bFaint)),
               ),
             ]),
-            if (total > 0) ...[
-              const SizedBox(height: 10),
-              Row(children: [
-                const Icon(Ic.listChecks, size: 13, color: bMuted),
-                const SizedBox(width: 6),
-                Text('$doneN/$total', style: const TextStyle(color: bMuted, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()])),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: DotTrack.count(doneN, total),
-                ),
-              ]),
-            ],
-            // Pie: solo lo que dice algo. Sin prioridad no se pintan barras vacías, y en el móvil el código TQ-… sobra.
+            // Pie: solo lo que dice algo. Sin prioridad no se pintan barras vacías.
             Builder(builder: (context) {
               final bits = <Widget>[
-                if (!touchUI(context)) Text(shortId(t), style: const TextStyle(fontFamily: 'GeistMono', color: bFaint, fontSize: Fs.xxs)),
                 if (t.priority != Priority.none) _PrioBars(t.priority),
                 if (due != null && !t.isDone)
                   Row(mainAxisSize: MainAxisSize.min, children: [
@@ -764,11 +743,27 @@ class _BoardCardState extends State<BoardCard> {
                     Text(t.hasTime ? '$due, ${fmtTime(t.due!)}' : due, style: TextStyle(color: dueColor, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
                   ]),
                 if (t.recurrence != null) const Icon(Ic.repeat, size: 13, color: bMuted),
+                for (final tag in t.tags.take(3))
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Container(width: 6, height: 6, decoration: BoxDecoration(color: tagColor(tag), shape: BoxShape.circle)),
+                    const SizedBox(width: 5),
+                    Text(tag, style: const TextStyle(color: bMuted, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
+                  ]),
               ];
-              if (bits.isEmpty) return const SizedBox.shrink();
+              if (bits.isEmpty && total == 0) return const SizedBox.shrink();
               return Padding(
                 padding: const EdgeInsets.only(top: 10),
-                child: Row(children: [for (final (i, b) in bits.indexed) ...[if (i > 0) const SizedBox(width: 10), b]]),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(child: Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: bits)),
+                  if (total > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, bottom: 3),
+                      child: Tooltip(
+                        message: tr('$doneN of $total steps', '$doneN de $total pasos'),
+                        child: total > 8 ? Text('$doneN/$total', style: const TextStyle(color: bMuted, fontSize: Fs.xs)) : SizedBox(width: total * 9 - 4, child: DotTrack.count(doneN, total)),
+                      ),
+                    ),
+                ]),
               );
             }),
           ]),
@@ -833,7 +828,7 @@ class _HalfPainter extends CustomPainter {
 class _DashPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final path = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(.75), const Radius.circular(R.sm + 2)));
+    final path = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(.75), const Radius.circular(_cardR)));
     final p = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2

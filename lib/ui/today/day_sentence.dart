@@ -8,7 +8,7 @@ import '../../app/nav.dart';
 import '../../app/tokens.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
-import '../../mobile/m_kit.dart' show MPress;
+import '../kit.dart' show Hover;
 
 /// La frase de hoy, calculada sola. Para pantallas que no tienen ya las listas del día.
 class TodaySentence extends StatelessWidget {
@@ -176,10 +176,13 @@ class SentenceText extends StatelessWidget {
 /// Al aparecer, los datos entran uno tras otro según [order]: el icono salta con un
 /// muelle y la cifra del principio cuenta desde cero.
 class SentenceFact extends StatefulWidget {
-  const SentenceFact({super.key, required this.icon, required this.text, required this.tint, this.onTap, this.order = 0});
+  const SentenceFact({super.key, required this.icon, required this.text, required this.tint, this.onTap, this.order = 0, this.on = false});
   final IconData icon;
   final String text;
   final Color tint;
+
+  /// Elegido: el dato filtra lo de debajo.
+  final bool on;
   final VoidCallback? onTap;
   final int order;
 
@@ -248,6 +251,27 @@ class _SentenceFactState extends State<SentenceFact> with SingleTickerProviderSt
       },
     );
     if (widget.onTap == null) return body;
-    return MPress(onTap: widget.onTap!, radius: R.sm, child: body);
+    return Hover(
+      onTap: widget.onTap,
+      r: R.sm + 2,
+      scale: .97,
+      color: Colors.transparent,
+      hoverColor: Colors.transparent,
+      // La placa sale por fuera del dato: así la coma de después queda pegada a la palabra.
+      builder: (h) => Stack(clipBehavior: Clip.none, children: [
+        Positioned(
+          left: -3,
+          right: -5,
+          top: -3,
+          bottom: -3,
+          child: AnimatedContainer(
+            duration: Mo.fast,
+            curve: Mo.ease,
+            decoration: BoxDecoration(color: widget.on ? C.picked : (h ? C.hover : Colors.transparent), borderRadius: BorderRadius.circular(R.xs + 3)),
+          ),
+        ),
+        body,
+      ]),
+    );
   }
 }
