@@ -245,7 +245,7 @@ class _SentenceFactState extends State<SentenceFact> with SingleTickerProviderSt
                 child: Icon(widget.icon, size: 14, color: widget.tint),
               ),
             ),
-            Text(text, style: DaySentence._white.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+            Flexible(child: Text(text, style: DaySentence._white.copyWith(fontFeatures: const [FontFeature.tabularFigures()]))),
           ]),
         );
       },
