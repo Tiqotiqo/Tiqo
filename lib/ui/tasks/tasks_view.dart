@@ -169,7 +169,7 @@ class _TasksViewState extends State<TasksView> {
           ),
         ],
       ),
-      if (nav.wide && !readOnly)
+      if (!readOnly)
         TasksTalk(
           tasks: s.tasksFor(sel),
           fact: _fact,
@@ -526,7 +526,7 @@ class TasksTalk extends StatelessWidget {
       if (parts.isNotEmpty) grey('.');
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(26, 0, 26, Sp.lg),
+      padding: Nav.instance.wide ? const EdgeInsets.fromLTRB(26, 0, 26, Sp.lg) : const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),
       child: Align(alignment: Alignment.centerLeft, child: SentenceText(spans)),
     );
   }

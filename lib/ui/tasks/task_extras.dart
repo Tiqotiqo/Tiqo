@@ -68,7 +68,7 @@ List<Widget> taskExtraPills(BuildContext context, Task task) {
   return [
     Pill(
       icon: Ic.calendarPlus,
-      label: task.start == null ? tr('Home', 'Inicio') : '${tr('From', 'Desde')} ${DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(task.start!)}',
+      label: task.start == null ? tr('Start', 'Inicio') : '${tr('From', 'Desde')} ${DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(task.start!)}',
       selected: task.start != null,
       color: tq.accent,
       onTap: () async {

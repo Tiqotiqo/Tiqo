@@ -347,7 +347,7 @@ class _TaskDetailState extends State<TaskDetail> {
                             spacing: 6,
                             runSpacing: 6,
                             children: [
-                              for (final tag in task.tags) Pill(icon: Ic.hash, label: tag, color: tagColor(tag), selected: true, onTap: () => s.update(task, (t) => t.tags = [...t.tags]..remove(tag))),
+                              for (final tag in task.tags) TagPill(tag, onTap: () => s.update(task, (t) => t.tags = [...t.tags]..remove(tag))),
                             ],
                           ),
                   ),

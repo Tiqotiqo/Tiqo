@@ -748,7 +748,7 @@ class _NowMark extends StatelessWidget {
             child: Center(
               child: SizedBox(
                 width: double.infinity,
-                child: Text(label, textAlign: TextAlign.right, textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w700, color: C.red, fontFeatures: [FontFeature.tabularFigures()])),
+                child: Text(label, textAlign: TextAlign.right, textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
               ),
             ),
           ),
@@ -758,9 +758,9 @@ class _NowMark extends StatelessWidget {
             last: last,
             above: _Agenda._lived,
             below: _Agenda._ahead,
-            node: Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: C.red, border: Border.all(color: M.bg, width: 2))),
+            node: Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: C.text, border: Border.all(color: M.bg, width: 2))),
           ),
-          Expanded(child: Center(child: Container(height: 1.5, decoration: BoxDecoration(color: C.red.withValues(alpha: .55), borderRadius: BorderRadius.circular(1))))),
+          Expanded(child: Center(child: Container(height: 1.5, decoration: BoxDecoration(color: C.text, borderRadius: BorderRadius.circular(1))))),
         ]),
       );
 }
