@@ -138,6 +138,7 @@ class DotChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = series.first.length;
+    final solid = MediaQuery.sizeOf(context).width < 600;
     final top = max(1.0, series.expand((s) => s).fold<double>(0, (a, b) => max(a, b.toDouble())));
     final labelH = labels == null ? 0.0 : 24.0;
     final every = labels == null || n <= 12 || labels!.any((l) => l.isEmpty) ? 1 : (n / 7).ceil();
@@ -155,7 +156,7 @@ class DotChart extends StatelessWidget {
                       tween: Tween(begin: 0, end: 1),
                       duration: reduceMotion ? Duration.zero : Mo.panel * 2,
                       curve: Mo.settle,
-                      builder: (_, t, _) => CustomPaint(painter: _ChartPainter(g, series, colors, top, highlight, average, t)),
+                      builder: (_, t, _) => CustomPaint(painter: solid ? _BarPainter(series, colors, top, highlight, average, t) : _ChartPainter(g, series, colors, top, highlight, average, t)),
                     ),
                   ),
                 ),
@@ -176,7 +177,7 @@ class DotChart extends StatelessWidget {
                       child: (i % every != 0 && i != highlight) || labels![i].isEmpty
                           ? const SizedBox.shrink()
                           : Transform.translate(
-                              offset: Offset(g.nudge, 0),
+                              offset: Offset(solid ? 0 : g.nudge, 0),
                               child: OverflowBox(
                                 minWidth: 0,
                                 maxWidth: max(80, c.maxWidth / n),
@@ -201,6 +202,85 @@ class DotChart extends StatelessWidget {
         ),
     ]));
   }
+}
+
+/// En el móvil la misma gráfica va en barras lisas: a ese tamaño los puntos hacen ruido.
+class _BarPainter extends CustomPainter {
+  _BarPainter(this.series, this.colors, this.top, this.hi, this.average, this.t);
+  final List<List<num>> series;
+  final List<Color> colors;
+  final double top;
+  final int hi;
+  final double? average;
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final n = series.first.length, s = series.length;
+    final slot = size.width / n;
+    final total = min(slot * .68, 34.0 * s);
+    final gap = s > 1 ? min(3.0, total * .12) : 0.0;
+    final w = max(1.5, (total - gap * (s - 1)) / s);
+    final p = Paint();
+    for (var i = 0; i < n; i++) {
+      final x0 = slot * i + (slot - total) / 2;
+      final grow = _step(t * 1.6 - i / n * .6);
+      for (var k = 0; k < s; k++) {
+        final v = series[k][i].toDouble();
+        final h = v <= 0 ? 3.0 : max(5.0, v / top * (size.height - 4) * grow);
+        p.color = v <= 0 ? _off : (s > 1 || hi < 0 || i == hi ? colors[k] : const Color(0xFF5A5A61));
+        final r = Radius.circular(min(w / 2, v <= 0 ? 1.5 : 7));
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x0 + k * (w + gap), size.height - h, w, h), r), p);
+      }
+    }
+    final a = average;
+    if (a != null && a > 0) {
+      final y = size.height - a / top * (size.height - 4);
+      final d = Paint()
+        ..color = C.lineStrong
+        ..strokeWidth = 1;
+      for (var x = 0.0; x < size.width; x += 7) {
+        canvas.drawLine(Offset(x, y), Offset(min(size.width, x + 3), y), d);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BarPainter o) => o.t != t || o.series != series || o.hi != hi || o.average != average;
+}
+
+/// Miniatura de una serie: columnas de puntos de cinco de alto, la última en blanco.
+class DotSpark extends StatelessWidget {
+  const DotSpark(this.values, {super.key, this.rows = 5, this.pitch = 6});
+  final List<num> values;
+  final int rows;
+  final double pitch;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(child: CustomPaint(size: Size(values.length * pitch, rows * pitch), painter: _SparkPainter(values, rows, pitch)));
+}
+
+class _SparkPainter extends CustomPainter {
+  _SparkPainter(this.values, this.rows, this.pitch);
+  final List<num> values;
+  final int rows;
+  final double pitch;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final top = values.fold<double>(1, (a, b) => max(a, b.toDouble()));
+    final p = Paint();
+    for (var i = 0; i < values.length; i++) {
+      final lit = values[i] <= 0 ? 0 : max(1, (values[i] / top * rows).round());
+      for (var y = 0; y < rows; y++) {
+        p.color = y < lit ? (i == values.length - 1 ? C.text : dotRest) : _off;
+        canvas.drawCircle(Offset((i + .5) * pitch, size.height - (y + .5) * pitch), pitch * .33, p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SparkPainter o) => o.values != values;
 }
 
 class _Grid {
