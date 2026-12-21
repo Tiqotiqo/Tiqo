@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../data/vault.dart';
+import '../calendar/blocks.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../../app/lang.dart';
@@ -62,7 +63,7 @@ class WeekSchedule extends StatelessWidget {
     final today = DateTime.now().weekday;
     final now = DateTime.now().hour * 60 + DateTime.now().minute;
     return Container(
-      decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.lg), border: Border.all(color: C.line), boxShadow: kDepth),
+      decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.xl)),
       padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.lg),
       child: LayoutBuilder(builder: (context, c) {
         final colW = (c.maxWidth - gutter) / days;
@@ -100,17 +101,16 @@ class WeekSchedule extends StatelessWidget {
                         child: Text(fmtHour(first ~/ 60 + h), style: const TextStyle(fontSize: Fs.micro, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
                       ),
                     ),
-                    Expanded(child: Container(height: 1, color: C.lineSoft)),
+                    const Spacer(),
                   ]),
                 ),
-              for (var d = 1; d < days; d++)
-                Positioned(top: top, bottom: 0, left: gutter + d * colW, child: Container(width: 1, color: C.lineSoft)),
+              const Positioned(top: 0, bottom: 0, right: 0, left: gutter, child: RepaintBoundary(child: CustomPaint(painter: HourDots(hourH, inset: top)))),
               if (today <= days && now > first && now < last)
                 Positioned(
                   top: top + (now - first) / 60 * hourH - 1,
                   left: gutter + (today - 1) * colW,
                   width: colW,
-                  child: Container(height: 2, decoration: BoxDecoration(color: C.amber, borderRadius: BorderRadius.circular(1))),
+                  child: Container(height: 2, decoration: BoxDecoration(color: C.text, borderRadius: BorderRadius.circular(1))),
                 ),
               for (final (s, sl) in slots)
                 if (sl.day <= days)
@@ -145,23 +145,10 @@ class _Block extends StatelessWidget {
       child: Hover(
         onTap: onTap,
         r: R.sm,
-        color: Color.alphaBlend(c.withValues(alpha: .16), C.s3),
-        hoverColor: Color.alphaBlend(c.withValues(alpha: .26), C.s3),
-        padding: tight ? const EdgeInsets.fromLTRB(6, 4, 3, 3) : const EdgeInsets.fromLTRB(10, 5, 6, 4),
-        builder: (h) => LayoutBuilder(builder: (context, b) {
-          final tall = b.maxHeight >= 38;
-          final narrow = b.maxWidth < 96;
-          return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Container(width: 3, margin: EdgeInsets.only(right: tight ? 4 : 7), decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2))),
-            Expanded(
-              child: ClipRect(child: OverflowBox(alignment: Alignment.topLeft, maxHeight: double.infinity, child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(s.name, maxLines: tall && !narrow ? 2 : 1, softWrap: !narrow, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: tight ? Fs.xxs : Fs.sm, fontWeight: FontWeight.w600, color: C.text, height: 1.25)),
-                if (tall && b.maxWidth >= 52)
-                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(narrow ? fmtMinutes(sl.start) : '${fmtMinutes(sl.start)}–${fmtMinutes(sl.end)}', maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontSize: Fs.micro, color: Color.lerp(c, C.text, .4), fontFeatures: const [FontFeature.tabularFigures()]))),
-              ]))),
-            ),
-          ]);
-        }),
+        scale: .99,
+        color: Colors.transparent,
+        hoverColor: Colors.transparent,
+        builder: (h) => BlockFace(title: s.name, time: tight ? fmtMinutes(sl.start) : '${fmtMinutes(sl.start)} – ${fmtMinutes(sl.end)}', color: c, tinted: true, hot: h, tight: tight),
       ),
     );
   }

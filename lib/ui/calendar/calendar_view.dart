@@ -14,6 +14,7 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
+import 'blocks.dart';
 import '../kit.dart';
 import '../tasks/quick_add.dart';
 import '../tasks/task_detail.dart';
@@ -1039,57 +1040,8 @@ class _EventBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _BlockFace(title: event.title, time: '${fmtTime(event.start)} – ${fmtTime(event.end)}', color: Color(event.color), tinted: true);
+    return BlockFace(title: event.title, time: '${fmtTime(event.start)} – ${fmtTime(event.end)}', color: Color(event.color), tinted: true);
   }
-}
-
-/// La cara de un bloque: círculo si es tarea, punto si es evento. Con sitio, la hora baja a su línea.
-class _BlockFace extends StatelessWidget {
-  const _BlockFace({required this.title, required this.time, required this.color, this.done = false, this.ring = false, this.tinted = false});
-  final String title;
-  final String time;
-  final Color color;
-  final bool done;
-  final bool ring;
-  final bool tinted;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        clipBehavior: Clip.hardEdge,
-        decoration: BoxDecoration(
-          color: done ? C.s4 : (tinted ? Color.alphaBlend(color.withValues(alpha: .22), C.s3) : C.s7),
-          borderRadius: BorderRadius.circular(R.sm),
-        ),
-        child: LayoutBuilder(builder: (context, c) {
-          final tall = c.maxHeight >= 44;
-          final lines = tall ? max(1, ((c.maxHeight - 28) / 15).floor()).clamp(1, 4) : 1;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(8, tall ? 7 : 0, 6, 0),
-            child: Row(crossAxisAlignment: tall ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
-              Padding(
-                padding: EdgeInsets.only(top: tall ? 3 : 0),
-                child: Container(
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: ring && !done ? null : (done ? C.ghost : color), border: ring && !done ? Border.all(color: color, width: 1.5) : null),
-                ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text.rich(
-                  TextSpan(children: [
-                    TextSpan(text: title, style: TextStyle(fontWeight: FontWeight.w500, color: done ? C.faint : C.text, decoration: done ? TextDecoration.lineThrough : null, decorationColor: C.faint)),
-                    TextSpan(text: tall ? '\n$time' : '  $time', style: const TextStyle(fontSize: Fs.xxs, color: C.muted, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
-                  ]),
-                  maxLines: tall ? lines + 1 : 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: Fs.xs, height: 1.3),
-                ),
-              ),
-            ]),
-          );
-        }),
-      );
 }
 
 class _Unscheduled extends StatelessWidget {
@@ -1357,7 +1309,7 @@ class _TimeGridState extends State<_TimeGrid> {
                             color: cand.isNotEmpty ? tq.accent.withValues(alpha: .06) : Colors.transparent,
                           ),
                           child: Stack(children: [
-                            const Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _HourDots(hourH)))),
+                            const Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: HourDots(hourH)))),
                             if (d == today)
                               Positioned(
                                 top: (now.hour + now.minute / 60) * hourH - 4,
@@ -1436,29 +1388,6 @@ class _TimeGridState extends State<_TimeGrid> {
   }
 }
 
-/// Las horas en filas de puntos, con uno suelto en cada media.
-class _HourDots extends CustomPainter {
-  const _HourDots(this.hourH);
-  final double hourH;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint();
-    final n = (size.width / 9).floor();
-    final gap = size.width / max(1, n);
-    for (var h = 1; h < 48; h++) {
-      final full = h.isEven;
-      p.color = full ? C.dim.withValues(alpha: .5) : C.dim.withValues(alpha: .22);
-      for (var i = 0; i < n; i += full ? 1 : 4) {
-        canvas.drawCircle(Offset((i + .5) * gap, h * hourH / 2), .9, p);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_HourDots o) => false;
-}
-
 class _Block extends StatefulWidget {
   const _Block({required this.task, required this.width});
   final Task task;
@@ -1476,7 +1405,7 @@ class _BlockState extends State<_Block> {
     final s = AppState.instance;
     final t = widget.task;
     final c = s.colorOf(t);
-    final body = _BlockFace(title: t.title, time: fmtTime(t.due!), color: c, done: !t.isOpen, ring: true);
+    final body = BlockFace(title: t.title, time: fmtTime(t.due!), color: c, done: !t.isOpen, ring: true);
     return Stack(clipBehavior: Clip.none, children: [
       Positioned.fill(
         bottom: _dragH == null ? 0 : null,
