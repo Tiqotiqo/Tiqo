@@ -9,6 +9,8 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
+import '../dots.dart';
+import '../kit.dart' show SegTabs, Hover, reduceMotion;
 import '../tasks/quick_add.dart';
 import '../tasks/task_tile.dart';
 import 'today_view.dart';
@@ -27,6 +29,7 @@ class _UpcomingViewState extends State<UpcomingView> {
   DateTime _start = dateOnly(DateTime.now());
 
   DateTime _today = dateOnly(DateTime.now());
+  final _opened = <DateTime>{};
 
   Map<DateTime, List<Task>> _byDay(AppState s, List<DateTime> days) {
     final first = days.first, last = days.last;
@@ -87,8 +90,14 @@ class _UpcomingViewState extends State<UpcomingView> {
         onMenu: widget.onMenu,
         actions: [
           if (nav.wide) ...[
-            SoftButton(icon: Ic.columns3, tooltip: tr('Columns', 'Columnas'), on: columns, onTap: () => s.setSetting('upcomingColumns', true)),
-            SoftButton(icon: Ic.list, tooltip: tr('List', 'Lista'), on: !columns, onTap: () => s.setSetting('upcomingColumns', false)),
+            SizedBox(
+              width: 190,
+              child: SegTabs<bool>(
+                items: [(true, tr('Days', 'Días'), Ic.columns3), (false, tr('List', 'Lista'), Ic.list)],
+                value: columns,
+                onChanged: (v) => s.setSetting('upcomingColumns', v),
+              ),
+            ),
           ],
           if (_start != today) SoftButton(label: tr('Today', 'Hoy'), onTap: () => setState(() => _start = today)),
           SoftButton(icon: Ic.chevronLeft, tooltip: tr('Previous week', 'Semana anterior'), onTap: () => setState(() => _start = addDays(_start, -7))),
@@ -113,49 +122,75 @@ class _UpcomingViewState extends State<UpcomingView> {
                     final items = on(d);
                     final total = items.length;
                     final doneN = items.where((t) => !t.isOpen).length;
+                    // Un día vacío se pliega a una tira; se abre al tocarlo o al arrastrar algo encima.
+                    final folded = items.isEmpty && d != today && !_opened.contains(d);
                     return DragTarget<String>(
                       onAcceptWithDetails: (det) => _drop(s, det.data, d),
-                      builder: (ctx, cand, _) => AnimatedContainer(
-                        duration: Mo.fast,
-                        curve: Mo.ease,
-                        width: 262,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        decoration: BoxDecoration(
-                          color: cand.isNotEmpty ? C.active : Colors.transparent,
-                          border: Border(right: BorderSide(color: tq.line)),
-                        ),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(4, 4, 2, 10),
-                            child: Row(children: [
-                              Expanded(
-                                child: Text(_dayName(d, today),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
-                              ),
-                              const SizedBox(width: Sp.sm),
-                              Text(DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d),
-                                  style: const TextStyle(color: C.muted, fontSize: Fs.sm, fontFeatures: [FontFeature.tabularFigures()])),
-                              if (total > 0) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                                  decoration: BoxDecoration(color: doneN == total ? C.green.withValues(alpha: .14) : C.s4, borderRadius: BorderRadius.circular(99)),
-                                  child: Text('$doneN/$total',
-                                      style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: doneN == total ? C.green : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
+                      builder: (ctx, cand, _) {
+                        final slim = folded && cand.isEmpty;
+                        return AnimatedContainer(
+                          duration: reduceMotion ? Duration.zero : Mo.panel,
+                          curve: Mo.move,
+                          width: slim ? 58 : 282,
+                          margin: const EdgeInsets.only(right: 8),
+                          clipBehavior: Clip.hardEdge,
+                          decoration: BoxDecoration(
+                            color: cand.isNotEmpty ? C.s3 : (d == today ? C.s1 : (slim ? Colors.transparent : const Color(0x33000000))),
+                            borderRadius: BorderRadius.circular(R.xl),
+                          ),
+                          child: slim
+                              ? _FoldedDay(day: d, onTap: () => setState(() => _opened.add(d)))
+                              : OverflowBox(
+                                  minWidth: 282,
+                                  maxWidth: 282,
+                                  alignment: Alignment.topLeft,
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(8, 4, 6, 12),
+                                        child: Row(children: [
+                                          Flexible(
+                                            child: Text(_dayName(d, today),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
+                                          ),
+                                          const SizedBox(width: Sp.sm),
+                                          Text(DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d),
+                                              style: const TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+                                          const SizedBox(width: Sp.md),
+                                          if (total == 0)
+                                            const Spacer()
+                                          else
+                                            Expanded(
+                                              child: Tooltip(
+                                                message: tr('$doneN of $total done', '$doneN de $total hechas'),
+                                                child: Align(
+                                                  alignment: Alignment.centerRight,
+                                                  child: total > 8
+                                                      ? Text('$doneN/$total', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))
+                                                      : SizedBox(width: total * 9 - 4, child: DotTrack.count(doneN, total)),
+                                                ),
+                                              ),
+                                            ),
+                                        ]),
+                                      ),
+                                      Expanded(
+                                        child: EdgeFade(
+                                          top: 12,
+                                          bottom: 40,
+                                          child: ListView(padding: const EdgeInsets.only(bottom: Sp.xl), children: [
+                                            for (final t in items) TaskTile(key: ValueKey(t.id), task: t, card: true, showDate: false, draggable: true, reorder: false),
+                                            QuickAdd(sel: const Sel.smart(SmartList.inbox), day: d, compact: true, hint: tr('Add', 'Añadir')),
+                                          ]),
+                                        ),
+                                      ),
+                                    ]),
+                                  ),
                                 ),
-                              ],
-                            ]),
-                          ),
-                          Expanded(
-                            child: ListView(children: [
-                              for (final t in items) TaskTile(key: ValueKey(t.id), task: t, card: true, showDate: false, draggable: true, reorder: false),
-                              QuickAdd(sel: const Sel.smart(SmartList.inbox), day: d, compact: true, hint: tr('Add', 'Añadir')),
-                            ]),
-                          ),
-                        ]),
-                      ),
+                        );
+                      },
                     );
                   },
                 ))
@@ -222,4 +257,50 @@ class _UpcomingViewState extends State<UpcomingView> {
       ),
     ]);
   }
+}
+
+/// Un día sin nada, plegado: la fecha de pie y un aro discontinuo de puntos esperando algo.
+class _FoldedDay extends StatelessWidget {
+  const _FoldedDay({required this.day, required this.onTap});
+  final DateTime day;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tr('Free. Tap to add something', 'Libre. Toca para apuntar algo'),
+        child: Hover(
+          onTap: onTap,
+          r: R.xl,
+          scale: 1,
+          color: Colors.transparent,
+          builder: (h) => Padding(
+            padding: const EdgeInsets.only(top: 13),
+            child: Column(children: [
+              Text(toBeginningOfSentenceCase(DateFormat('EEE', Lang.code).format(day).replaceAll('.', '')),
+                  maxLines: 1, softWrap: false, style: TextStyle(fontSize: Fs.xs, height: 1.2, fontWeight: FontWeight.w500, color: h ? C.text2 : C.dim)),
+              const SizedBox(height: 4),
+              Text('${day.day}', style: TextStyle(fontSize: Fs.lg, height: 1.2, fontWeight: FontWeight.w600, color: h ? C.text : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
+              const SizedBox(height: Sp.md),
+              Expanded(child: CustomPaint(painter: _DotDrop(h ? C.muted : C.dim.withValues(alpha: .5)), child: const SizedBox(width: 2))),
+              const SizedBox(height: Sp.lg),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _DotDrop extends CustomPainter {
+  const _DotDrop(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final n = (size.height / 11).floor();
+    for (var i = 0; i < n; i++) {
+      canvas.drawCircle(Offset(size.width / 2, i * 11 + 2), 1.2, Paint()..color = color.withValues(alpha: color.a * (1 - i / n)));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotDrop o) => o.color != color;
 }
