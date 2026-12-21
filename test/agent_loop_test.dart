@@ -33,6 +33,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('tiqo_agent');
     s = await AppState.load(path: dir.path);
     await Vault.instance.load();
+    s.setSetting('aiProvider', 'custom');
   });
 
   test('consulta, recibe resultados y actúa en una segunda vuelta', () async {
@@ -41,7 +42,6 @@ void main() {
       'No tienes nada de física, te lo apunto.\n<tiqo>{"tool":"add_task","args":{"text":"Repasar física mañana"}}</tiqo>',
     ]);
     addTearDown(() => srv.close(force: true));
-    s.setSetting('aiProvider', 'custom');
     s.setSetting('aiBase:custom', 'http://127.0.0.1:${srv.port}/v1');
 
     final (reply, done) = await askAssistant([ChatMsg('user', '¿Tengo algo de física? Si no, apúntamelo para mañana')]);
