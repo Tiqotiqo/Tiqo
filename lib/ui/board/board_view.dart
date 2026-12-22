@@ -27,7 +27,10 @@ import '../notes/notes_view.dart' show mdStyle, NoteNav;
 import '../library/book_blocks.dart' show BookBlock;
 import '../library/book_editor.dart' show editBook;
 import '../library/book_links.dart' show bookFence, fencedBook, pickBook;
-import '../files/files_view.dart' show fileKind;
+import '../files/file_kind.dart' show fileKind;
+import 'live_card.dart';
+import 'live_data.dart';
+import 'live_picker.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:image/image.dart' as img;
@@ -104,8 +107,15 @@ class _Gallery extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = context.watch<Vault>();
+    final side = MediaQuery.sizeOf(context).width < 600 ? 16.0 : Sp.xl + 2;
     final items = v.boards.values.toList()..sort((a, b) => a.pinned != b.pinned ? (a.pinned ? -1 : 1) : b.updated.compareTo(a.updated));
     void create() => onOpen(v.newBoard().id);
+    void start(String title, Map<String, dynamic> canvas) {
+      final b = v.newBoard(title: title)..canvas = canvas;
+      v.saveBoard(b);
+      onOpen(b.id);
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -118,24 +128,21 @@ class _Gallery extends StatelessWidget {
         ),
         Expanded(
           child: items.isEmpty
-              ? EmptyHero(
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: EmptyHero(
                   icon: Ic.board,
                   title: tr('Think big', 'Piensa en grande'),
                   body: tr('Notes, tasks, images and links on an infinite board.', 'Notas, tareas, imágenes y enlaces en un tablero infinito.'),
                   action: tr('New board', 'Nuevo tablero'),
                   onAction: create,
-                  examples: [
-                    for (final t in [tr('Mind map', 'Mapa mental'), tr('Brainstorm', 'Lluvia de ideas'), tr('Project plan', 'Plan de proyecto'), tr('Topic summary', 'Resumen de un tema')])
-                      EmptyExample(t, () {
-                        final b = v.newBoard()..title = t;
-                        v.saveBoard(b);
-                        onOpen(b.id);
-                      }),
-                  ],
-                )
-              : GridView.builder(
-                  // Mismo borde que el título de la cabecera (Sp.xl + 2) salvo en el móvil, que usa el margen de pantalla.
-                  padding: MediaQuery.sizeOf(context).width < 600 ? const EdgeInsets.fromLTRB(16, Sp.sm, 16, 120) : EdgeInsets.fromLTRB(Sp.xl + 2, Sp.sm, Sp.xl + 2, touchUI(context) ? 120 : Sp.xl),
+                )),
+                Padding(padding: EdgeInsets.fromLTRB(side, 0, side, touchUI(context) ? 120 : Sp.x2), child: BoardShelf(onStart: start)),
+              ])
+              : EdgeFade(
+                  child: CustomScrollView(slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(side, Sp.sm, side, 0),
+                      sliver: SliverGrid.builder(
                   // Por ancho máximo también en táctil: en un móvil salen dos columnas, en una tableta las que quepan,
                   // y un solo tablero no ocupa media pantalla.
                   gridDelegate: touchUI(context) && MediaQuery.sizeOf(context).width < 600
@@ -151,6 +158,21 @@ class _Gallery extends StatelessWidget {
                             child: _BoardCard(board: items[i - 1], onTap: () => onOpen(items[i - 1].id)),
                           );
                   },
+                ),
+                    ),
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(side, Sp.x2, side, touchUI(context) ? 120 : Sp.x2),
+                      sliver: SliverToBoxAdapter(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(Sp.xs, 0, 0, Sp.sm),
+                            child: Text(tr('Ready to use', 'Listos para usar'), style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
+                          ),
+                          BoardShelf(onStart: start),
+                        ]),
+                      ),
+                    ),
+                  ]),
                 ),
         ),
       ],
@@ -299,6 +321,11 @@ class BoardPreview extends CustomPainter {
       final rect = map(_rectOf(n));
       final r = RRect.fromRectAndRadius(rect, Radius.circular(min(5.0, rect.shortestSide / 4)));
       final c = _color(n['color']);
+      if (LiveRef.of(n) case final live?) {
+        canvas.drawRRect(r, ink..color = C.s6);
+        paintLive(canvas, rect, live);
+        continue;
+      }
       // Tarjeta: color propio si lo tiene (como notas adhesivas), si no gris claro; y unas líneas que sugieren texto.
       canvas.drawRRect(r, ink..color = c == null ? C.s7 : Color.lerp(c, C.bg, .25)!);
       final lines = rect.height > 22 ? 3 : (rect.height > 12 ? 1 : 0);
@@ -651,6 +678,20 @@ class _BoardEditorState extends State<BoardEditor> {
   Future<void> _addBook() async {
     final b = await pickBook(context);
     if (b != null && mounted) _add({'type': 'text', 'text': bookFence(b), 'width': 380, 'height': 132});
+  }
+
+  Future<void> _addLive() async {
+    final l = await pickLive(context);
+    if (l != null && mounted) _add(l.node());
+  }
+
+  Future<void> _attach() async {
+    final f = await showMActions<Future<void> Function()>(context, [
+      MAction(_addImage, tr('Image', 'Imagen'), icon: Ic.imagePlus),
+      MAction(_addFile, tr('File', 'Archivo'), icon: Ic.file),
+      MAction(_addLink, tr('Link', 'Enlace'), icon: Ic.link),
+    ], title: tr('Attach', 'Adjuntar'));
+    if (f != null && mounted) await f();
   }
 
   Future<void> _addImage() async {
@@ -1366,8 +1407,9 @@ class _BoardEditorState extends State<BoardEditor> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onPanUpdate: (d) => setState(() {
-            n['width'] = max(140.0, (n['width'] as num) + d.delta.dx);
-            n['height'] = max(60.0, (n['height'] as num) + d.delta.dy);
+            final least = LiveRef.of(n)?.least ?? (140.0, 60.0);
+            n['width'] = max(least.$1, (n['width'] as num) + d.delta.dx);
+            n['height'] = max(least.$2, (n['height'] as num) + d.delta.dy);
           }),
           onPanEnd: (_) {
             n['width'] = (n['width'] as num).round();
@@ -1392,6 +1434,9 @@ class _BoardEditorState extends State<BoardEditor> {
 
   void _open(Map<String, dynamic> n) {
     switch (n['type']) {
+      case 'text' when LiveRef.of(n) != null:
+        _flush();
+        openLive(context, LiveRef.of(n)!);
       case 'text':
         final b = Vault.instance.books[fencedBook('${n['text']}')];
         b != null ? editBook(context, b) : setState(() => _editing = n['id'] as String);
@@ -1586,9 +1631,8 @@ class _BoardEditorState extends State<BoardEditor> {
             tool(Ic.alignLeft, tr('Text card', 'Tarjeta de texto'), () => _addText()),
             tool(Ic.notebook, tr('Vault note', 'Nota de la bóveda'), _addNote),
             tool(Ic.book2, tr('Book', 'Libro'), _addBook),
-            tool(Ic.imagePlus, tr('Image', 'Imagen'), _addImage),
-            tool(Ic.file, tr('File', 'Archivo'), _addFile),
-            tool(Ic.link, tr('Link', 'Enlace'), _addLink),
+            tool(Ic.lightning, tr('Something live', 'Algo vivo'), _addLive),
+            tool(Ic.paperclip, tr('Attach', 'Adjuntar'), _attach),
             tool(Ic.layers, tr('Group', 'Grupo'), _addGroup),
             tool(Ic.undo2, tr('Undo', 'Deshacer'), _undo.length > 1 ? _undoStep : null),
             tool(Ic.maximize2, tr('Fit all', 'Ver todo'), _fit),
@@ -1621,6 +1665,7 @@ class _BoardEditorState extends State<BoardEditor> {
           tool(Ic.alignLeft, tr('Text card (double-click the board)', 'Tarjeta de texto (doble clic en el tablero)'), () => _addText()),
           tool(Ic.notebook, tr('Vault note', 'Nota de la bóveda'), _addNote),
           tool(Ic.book2, tr('Book', 'Libro'), _addBook),
+          tool(Ic.lightning, tr('Something live: tasks, a database, a countdown…', 'Algo vivo: tareas, una base, una cuenta atrás…'), _addLive),
           tool(Ic.imagePlus, tr('Image', 'Imagen'), _addImage),
           tool(Ic.file, tr('File (PDF, audio, document…)', 'Archivo (PDF, audio, documento…)'), _addFile),
           tool(Ic.link, tr('Link', 'Enlace'), _addLink),
@@ -1793,6 +1838,7 @@ class _CardState extends State<_Card> {
         ),
       );
     }
+    if (LiveRef.parse(t) case final live?) return LiveCard(live: live, active: widget.on, onChanged: (l) => widget.onText(l.fence));
     if (fencedBook(t) case final id?) return IgnorePointer(child: BookBlock(id: id, bare: true));
     return SingleChildScrollView(
       physics: const NeverScrollableScrollPhysics(),
