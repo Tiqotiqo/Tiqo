@@ -20,6 +20,7 @@ import '../kit.dart';
 import '../../app/native/win_native.dart' show openExternal, connectClaudeDesktop;
 import '../notes/notes_view.dart' show mdStyle;
 import 'ai_cover.dart';
+import 'ai_parts.dart';
 import '../mascot.dart';
 import '../../logic/chatgpt_auth.dart';
 import '../../app/lang.dart';
@@ -82,10 +83,43 @@ class _AiViewState extends State<AiView> {
   Future<void> _send([String? text]) async {
     final t = (text ?? _input.text).trim();
     if (t.isEmpty || _busy) return;
-    final v = Vault.instance;
-    v.chat.add(ChatMsg('user', t));
+    Vault.instance.chat.add(ChatMsg('user', t));
     _input.clear();
-    setState(() => _busy = true);
+    await _ask();
+  }
+
+  int _undoFrom = 0;
+  bool _fresh = false;
+
+  void _again() {
+    final chat = Vault.instance.chat;
+    if (_busy || chat.length < 2 || chat.last.role != 'assistant') return;
+    chat.removeLast();
+    _ask();
+  }
+
+  void _clear() {
+    final v = Vault.instance;
+    final old = [...v.chat];
+    v.clearChat();
+    toast(context, tr('Chat cleared', 'Chat vaciado'), onUndo: () {
+      v.chat.insertAll(0, old);
+      v.saveChat();
+    });
+  }
+
+  void _connect(String id) {
+    AppState.instance.setSetting('aiProvider', id);
+    setState(() => _config = true);
+  }
+
+  Future<void> _ask() async {
+    final v = Vault.instance;
+    _undoFrom = AppState.instance.undoDepth;
+    setState(() {
+      _busy = true;
+      _fresh = false;
+    });
     v.saveChat();
     _down();
     _live.value = '';
@@ -109,7 +143,12 @@ class _AiViewState extends State<AiView> {
     if (out.isNotEmpty) v.chat.add(ChatMsg('assistant', out));
     v.saveChat();
     _live.value = '';
-    if (mounted) setState(() => _busy = false);
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _fresh = done.any((d) => !d.startsWith('✗ ')) && AppState.instance.undoDepth > _undoFrom;
+      });
+    }
     _down();
   }
 
@@ -149,6 +188,23 @@ class _AiViewState extends State<AiView> {
     }
   }
 
+  Widget _answer(ChatMsg m, int i) {
+    final last = i == Vault.instance.chat.length - 1 && !_busy;
+    return _Answer(
+      text: m.text,
+      onConfig: () => setState(() => _config = true),
+      onRetry: last ? _again : null,
+      onUndo: last && _fresh
+          ? () {
+              final s = AppState.instance;
+              while (s.undoDepth > _undoFrom && s.undo()) {}
+              setState(() => _fresh = false);
+              toast(context, tr('Undone', 'Deshecho'));
+            }
+          : null,
+    );
+  }
+
   void _down({bool animate = true}) => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted || !_scroll.hasClients) return;
     final end = _scroll.position.maxScrollExtent;
@@ -168,8 +224,6 @@ class _AiViewState extends State<AiView> {
       decoration: sqBox(
         color: C.s4,
         r: narrow ? 22 : R.xl,
-        border: C.line,
-        shadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 16, offset: Offset(0, 6), spreadRadius: -6)],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -184,7 +238,7 @@ class _AiViewState extends State<AiView> {
               keyboardType: TextInputType.multiline,
               textCapitalization: TextCapitalization.sentences,
               scrollPadding: const EdgeInsets.only(bottom: 120),
-              style: const TextStyle(color: C.text, fontSize: Fs.md, fontWeight: FontWeight.w500, height: 1.45),
+              style: const TextStyle(color: C.text, fontSize: Fs.base, fontWeight: FontWeight.w500, height: 1.45),
               cursorColor: C.text,
               decoration: InputDecoration(
                 hintText: tr('Ask or request anything…', 'Pregunta o pide algo…'),
@@ -251,7 +305,7 @@ class _AiViewState extends State<AiView> {
 
     final empty = Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: Sp.xl),
+        padding: EdgeInsets.symmetric(horizontal: widget.compact || narrow ? Sp.lg : Sp.xl, vertical: Sp.lg),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620),
           child: Column(
@@ -263,16 +317,20 @@ class _AiViewState extends State<AiView> {
               Text(
                 greeting(DateTime.now()),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w500, shadows: [Shadow(color: Colors.black, blurRadius: 16), Shadow(color: Colors.black, blurRadius: 6)]),
+                style: const TextStyle(fontSize: Fs.md, color: C.muted, fontWeight: FontWeight.w500),
               ),
               const SizedBox(height: Sp.xs + 2),
               Text(
                 tr('How can I help?', '¿En qué te ayudo?'),
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: widget.compact ? Fs.xl : Fs.x3 - 4, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.6, shadows: const [Shadow(color: Colors.black, blurRadius: 24), Shadow(color: Colors.black, blurRadius: 8)]),
+                style: TextStyle(fontSize: widget.compact ? Fs.x2 : Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1.15),
               ),
               const SizedBox(height: Sp.xl),
-              if (!widget.compact && !narrow) composer,
+              if (!widget.compact && !narrow) ...[composer, const SizedBox(height: Sp.md)],
+              if (aiReady(s))
+                IdeaList(ideas: tiqoIdeas(s, v, DateTime.now()), onPick: _send)
+              else
+                ConnectCard(plan: ChatgptAuth.supported, onPick: _connect),
             ],
           ),
         ),
@@ -347,9 +405,9 @@ class _AiViewState extends State<AiView> {
                                 : (s.setting('mascotChat', false) && s.setting('mascot', true))
                                     ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                         const Padding(padding: EdgeInsets.only(top: Sp.sm, right: Sp.sm), child: Mascot(mood: TiqoMood.idle, size: 30)),
-                                        Expanded(child: _Answer(text: m.text, onConfig: () => setState(() => _config = true))),
+                                        Expanded(child: _answer(m, i)),
                                       ])
-                                    : _Answer(text: m.text, onConfig: () => setState(() => _config = true)),
+                                    : _answer(m, i),
                           ),
                         ),
                       );
@@ -394,7 +452,7 @@ class _AiViewState extends State<AiView> {
                     style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500, height: 1.2),
                   ),
                 ),
-                if (v.chat.isNotEmpty) IconBtn(Ic.trash2, tip: tr('Clear chat', 'Vaciar chat'), size: 30, iconSize: 16, onTap: v.clearChat),
+                if (v.chat.isNotEmpty) IconBtn(Ic.trash2, tip: tr('Clear chat', 'Vaciar chat'), size: 30, iconSize: 16, onTap: _clear),
                 IconBtn(
                   Ic.maximize2,
                   tip: tr('Open full screen', 'Abrir a pantalla grande'),
@@ -436,15 +494,15 @@ class _AiViewState extends State<AiView> {
       builder: (context, box) => Stack(
         children: [
           Positioned(
-            top: 0,
+            top: 56,
             left: 0,
             right: 0,
-            height: box.maxHeight * .36,
+            height: box.maxHeight * .32,
             child: IgnorePointer(
               child: AnimatedOpacity(
                 opacity: v.chat.isEmpty && !Wallpaper.instance.hasImage ? 1 : 0,
                 duration: Mo.slow,
-                child: AiCover(fadeTop: box.maxWidth < 600),
+                child: const AiCover(fadeTop: true),
               ),
             ),
           ),
@@ -456,7 +514,7 @@ class _AiViewState extends State<AiView> {
                 sub: null,
                 onMenu: widget.onMenu,
                 actions: [
-                  if (v.chat.isNotEmpty) IconBtn(Ic.trash2, tip: tr('Clear chat', 'Vaciar chat'), onTap: v.clearChat),
+                  if (v.chat.isNotEmpty) IconBtn(Ic.trash2, tip: tr('Clear chat', 'Vaciar chat'), onTap: _clear),
                   const SizedBox(width: 4),
                   Btn(tr('Set up', 'Configurar'), icon: Ic.slidersHorizontal, onTap: () => setState(() => _config = !_config)),
                 ],
@@ -571,15 +629,16 @@ class _ConfigState extends State<_Config> {
         style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint),
       ),
     );
-    return Panel(
-      padding: const EdgeInsets.fromLTRB(Sp.md, Sp.xs, Sp.md, 0),
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: phone ? Sp.sm : 0),
       child: EdgeFade(
         top: 24,
         bottom: 32,
         child: ListView(
           padding: EdgeInsets.only(bottom: MediaQuery.sizeOf(context).width < 600 ? 130 + MediaQuery.viewPaddingOf(context).bottom : Sp.xl),
           children: [
-            _cfgCard(tr('1 · Choose your AI', '1 · Elige tu IA'), [
+            _cfgCard(tr('Choose your AI', 'Elige tu IA'), [
               if (ChatgptAuth.supported) ...[
                 label(tr('With your plan · no keys', 'Con tu plan · sin claves')),
                 Wrap(
@@ -601,13 +660,12 @@ class _ConfigState extends State<_Config> {
                 children: [for (final x in availableProviders.where((x) => x.local)) Pill(label: x.name, selected: x.id == p.id, onTap: () => _pick(s, x.id))],
               ),
               const SizedBox(height: Sp.md),
-              Container(
-                padding: const EdgeInsets.all(Sp.md),
-                decoration: sqBox(color: C.s4, r: R.md, border: C.lineSoft),
+              Padding(
+                padding: EdgeInsets.zero,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(p.local ? Ic.lock : Ic.info, size: 14, color: p.local ? C.green : C.blue),
+                    Icon(p.local ? Ic.lock : Ic.info, size: 14, color: C.faint),
                     const SizedBox(width: Sp.sm),
                     Expanded(
                       child: Text(
@@ -625,7 +683,7 @@ class _ConfigState extends State<_Config> {
                 ),
               ),
             ]),
-            _cfgCard(tr('2 · Connect it', '2 · Conéctala'), [
+            _cfgCard(tr('Connect it', 'Conéctala'), [
               if (p.kind == 'chatgpt') ...[
                 const SizedBox(height: Sp.md),
                 if (ChatgptAuth.signedIn)
@@ -717,7 +775,7 @@ class _ConfigState extends State<_Config> {
                 ],
               ),
             ]),
-            _cfgCard(tr('3 · Model', '3 · Modelo'), [
+            _cfgCard(tr('Model', 'Modelo'), [
               Builder(
                 builder: (bc) {
                   final cur = s.setting<String>('aiModel:${p.id}', p.model);
@@ -859,10 +917,9 @@ class _ConfigState extends State<_Config> {
                 ),
               ]),
             if (desktop) ...[
-              label(tr('Do you have Claude Pro, Max or Team?', '¿Tienes Claude Pro, Max o Team?')),
-              Container(
-                padding: const EdgeInsets.all(Sp.md),
-                decoration: sqBox(color: C.s4, r: R.md, border: C.lineSoft),
+              _cfgCard(tr('Do you have Claude Pro, Max or Team?', '¿Tienes Claude Pro, Max o Team?'), [
+              Padding(
+                padding: const EdgeInsets.only(top: Sp.sm),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -878,7 +935,6 @@ class _ConfigState extends State<_Config> {
                         Btn(
                           tr('Connect Claude Desktop', 'Conectar Claude Desktop'),
                           icon: Ic.link,
-                          primary: true,
                           dense: true,
                           onTap: !netSupported
                               ? null
@@ -907,7 +963,8 @@ class _ConfigState extends State<_Config> {
                   ],
                 ),
               ),
-              label(tr('MCP server', 'Servidor MCP')),
+              ]),
+              _cfgCard(tr('MCP server', 'Servidor MCP'), [
               Text(
                 netSupported ? tr('Lets other tools (Claude, Cursor…) read and create tasks in Tiqotiqo. It only listens on this computer.', 'Deja que otras herramientas (Claude, Cursor…) lean y creen tareas en Tiqotiqo. Solo escucha en este equipo.') : tr('Available in the desktop app.', 'Disponible en la app de escritorio.'),
                 style: const TextStyle(color: C.faint, fontSize: Fs.xs, height: 1.45),
@@ -933,7 +990,6 @@ class _ConfigState extends State<_Config> {
                   Btn(
                     McpHost.running ? tr('Stop', 'Parar') : tr('Turn on', 'Encender'),
                     dense: true,
-                    primary: !McpHost.running,
                     onTap: !netSupported
                         ? null
                         : () async {
@@ -984,6 +1040,7 @@ class _ConfigState extends State<_Config> {
                   ),
                 ),
               ],
+              ]),
             ],
           ],
         ),
@@ -992,9 +1049,9 @@ class _ConfigState extends State<_Config> {
   }
 
   Widget _cfgCard(String? title, List<Widget> children) => Container(
-    margin: const EdgeInsets.only(top: Sp.md),
-    padding: const EdgeInsets.fromLTRB(Sp.md, Sp.xs, Sp.md, Sp.md),
-    decoration: sqBox(color: C.s3, r: R.lg, border: C.lineSoft),
+    margin: const EdgeInsets.only(bottom: Sp.sm),
+    padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xs, Sp.lg, Sp.lg),
+    decoration: BoxDecoration(color: MediaQuery.sizeOf(context).width < 600 ? const Color(0xFF191919) : C.s3, borderRadius: BorderRadius.circular(R.xl)),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1013,7 +1070,9 @@ class _ConfigState extends State<_Config> {
 }
 
 class _Answer extends StatelessWidget {
-  const _Answer({required this.text, required this.onConfig, this.live = false});
+  const _Answer({required this.text, required this.onConfig, this.live = false, this.onRetry, this.onUndo});
+  final VoidCallback? onRetry;
+  final VoidCallback? onUndo;
   final String text;
   final VoidCallback onConfig;
 
@@ -1022,7 +1081,8 @@ class _Answer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final noKey = !live && isNoKeyNotice(text);
-    final error = !live && (noKey || text.startsWith('Error') || text.startsWith('Respuesta rara'));
+    final error = !live && isAiNotice(text);
+    final (said, done) = splitDone(text);
     return Padding(
       padding: const EdgeInsets.only(top: Sp.md, bottom: Sp.sm),
       child: Column(
@@ -1039,9 +1099,9 @@ class _Answer extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Sp.sm),
-          if (!error)
+          if (!error && said.isNotEmpty)
             MarkdownBody(
-              data: live ? text : prepRich(text),
+              data: live ? said : prepRich(said),
               selectable: !live,
               builders: {
                 'pre': RichBlockBuilder(styleSheet: mdStyle(context)),
@@ -1049,15 +1109,17 @@ class _Answer extends StatelessWidget {
               },
               inlineSyntaxes: [InlineMathSyntax()],
               styleSheet: mdStyle(context),
-            )
-          else
+            ),
+          if (!error && done.isNotEmpty) ...[if (said.isNotEmpty) const SizedBox(height: Sp.sm), DoneList(done, onUndo: onUndo)],
+          if (!error && !live) ...[const SizedBox(height: Sp.xs), AnswerTools(text: said.isEmpty ? done.join('\n') : said, onRetry: onRetry)],
+          if (error)
             Container(
               padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.md),
-              decoration: sqBox(color: C.s4, r: R.md, border: C.line),
+              decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.lg)),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Icon(noKey ? Ic.lock : Ic.triangleAlert, size: 16, color: noKey ? C.text2 : C.red),
+                  Icon(noKey ? Ic.lock : Ic.triangleAlert, size: 16, color: noKey ? C.text2 : C.late),
                   const SizedBox(width: Sp.md - 2),
                   Expanded(
                     child: Text(
@@ -1065,7 +1127,7 @@ class _Answer extends StatelessWidget {
                       style: const TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w500, height: 1.4),
                     ),
                   ),
-                  if (noKey) ...[const SizedBox(width: Sp.sm), Btn(tr('Add key', 'Añadir clave'), dense: true, primary: true, onTap: onConfig)],
+                  if (noKey) ...[const SizedBox(width: Sp.sm), Btn(tr('Add key', 'Añadir clave'), dense: true, primary: true, onTap: onConfig)] else if (onRetry != null) ...[const SizedBox(width: Sp.sm), Btn(tr('Try again', 'Reintentar'), dense: true, onTap: onRetry)],
                 ],
               ),
             ),

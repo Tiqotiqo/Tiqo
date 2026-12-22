@@ -22,6 +22,7 @@ import '../notes/md_blocks.dart';
 import '../notes/notes_view.dart' show NoteNav, mdStyle;
 import '../tasks/quick_add.dart' show QuickAddController;
 import '../voice/voice_ui.dart';
+import 'ai_parts.dart';
 import '../../app/lang.dart';
 
 Future<void> askTiqo(BuildContext context, {bool voice = false}) => showSqDialog<void>(context, width: 540, builder: (_) => _AskTiqo(startWithVoice: voice));
@@ -130,7 +131,7 @@ class _AskTiqoState extends State<_AskTiqo> {
     final when = task.due == null ? '' : ' · ${DateFormat(task.hasTime ? "EEE d MMM, $hourFmt" : "EEE d MMM", Lang.code).format(task.due!)}';
     setState(() {
       _reply = '';
-      _done = ['Apuntado: ${task.title}$when'];
+      _done = [tr('Added: ${task.title}$when', 'Apuntado: ${task.title}$when')];
       _mood = TiqoMood.happy;
     });
     haptic(true);
@@ -236,7 +237,7 @@ class _AskTiqoState extends State<_AskTiqo> {
                               padding: const EdgeInsets.only(left: 48, bottom: Sp.sm),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                decoration: sqBox(color: Color.alphaBlend(accent.withValues(alpha: .14), C.s3), r: R.lg),
+                                decoration: BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(R.lg)),
                                 child: BlurIn(
                                   _asked!,
                                   key: ValueKey(_asked),
@@ -248,8 +249,8 @@ class _AskTiqoState extends State<_AskTiqo> {
                           ),
                         Container(
                           constraints: const BoxConstraints(maxHeight: 320),
-                          padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.sm),
-                          decoration: sqBox(color: C.s3, r: R.lg, border: C.line),
+                          padding: _reply.isEmpty && !_busy ? EdgeInsets.zero : const EdgeInsets.fromLTRB(Sp.md + 2, Sp.md, Sp.md + 2, Sp.sm),
+                          decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.lg)),
                           child: SingleChildScrollView(
                             reverse: _busy,
                             child: Column(
@@ -268,29 +269,7 @@ class _AskTiqoState extends State<_AskTiqo> {
                                     },
                                     inlineSyntaxes: [InlineMathSyntax()],
                                   ),
-                                for (final (i, d) in _done.indexed)
-                                  Entrance(
-                                    delay: Duration(milliseconds: 60 * i),
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(top: 6),
-                                      child: Row(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Padding(
-                                            padding: const EdgeInsets.only(top: 1),
-                                            child: Icon(d.startsWith('✗ ') ? Ic.x : IcF.check, size: 15, color: d.startsWith('✗ ') ? C.red : C.green),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Text(
-                                              d.startsWith('✗ ') ? d.substring(2) : d,
-                                              style: const TextStyle(fontSize: Fs.sm, color: C.text2, height: 1.35),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
+                                if (_done.isNotEmpty) DoneList(_done),
                                 if (!_busy && (_done.isNotEmpty || _noteId != null))
                                   Padding(
                                     padding: const EdgeInsets.only(top: Sp.sm),
@@ -337,8 +316,8 @@ class _AskTiqoState extends State<_AskTiqo> {
           ),
 
           Container(
-            decoration: sqBox(color: C.s2, r: R.lg, border: _focus.hasFocus ? accent.withValues(alpha: .45) : C.lineStrong.withValues(alpha: .5)),
-            padding: const EdgeInsets.fromLTRB(Sp.md, 4, 6, 4),
+            decoration: BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(R.x2)),
+            padding: const EdgeInsets.fromLTRB(Sp.lg, 4, 6, 4),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [

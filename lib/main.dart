@@ -16,6 +16,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import 'app/ui_scale.dart';
 import 'app/desk/host.dart';
 import 'app/desk/app.dart';
 import 'app/desk/shape.dart';
@@ -51,7 +52,7 @@ import 'ui/mascot.dart';
 import 'app/lang.dart';
 
 Future<void> main([List<String> args = const []]) async {
-  WidgetsFlutterBinding.ensureInitialized();
+  TiqoBinding.ensureInitialized();
   if (!kIsWeb && Platform.isAndroid) {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
@@ -69,6 +70,7 @@ Future<void> main([List<String> args = const []]) async {
   await Lang.apply('');
   final state = await AppState.load(path: dataArg?.substring(7));
   await Lang.apply(state.setting<String>('lang', ''));
+  UiScale.apply(UiScale.read(state));
   if (dataArg != null) logErrorsTo('${dataArg.substring(7)}/errors.log');
   const demoBuild = bool.fromEnvironment('TIQO_DEMO');
   if ((kDebugMode && args.contains('--demo')) || demoBuild) {
@@ -286,8 +288,8 @@ class TiqoApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    context.select<AppState, (Color, AppStyle, String, String, double)>(
-        (s) => (s.accent, s.style, s.setting<String>('layout', 'studio'), s.setting<String>('font', 'Inter'), s.setting<double>('textScale', 1.0)));
+    context.select<AppState, (Color, AppStyle, String, String, double, double, double)>(
+        (s) => (s.accent, s.style, s.setting<String>('layout', 'studio'), s.setting<String>('font', 'Inter'), s.setting<double>('textScale', 1.0), accentStrength, UiScale.read(s)));
     final s = context.read<AppState>();
     final wp = context.watch<Wallpaper>();
     final glass = wp.active;
@@ -303,7 +305,8 @@ class TiqoApp extends StatelessWidget {
       darkTheme: buildTheme(Brightness.dark, accent, s.style, glass: glass, sysGlass: sys),
       builder: (context, child) {
         Wallpaper.instance.applyWindow(Theme.of(context).brightness == Brightness.dark);
-        return AnnotatedRegion<SystemUiOverlayStyle>(
+        final media = UiScale.media(MediaQuery.of(context));
+        return MediaQuery(data: media, child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: const SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
           statusBarIconBrightness: Brightness.light,
@@ -354,11 +357,11 @@ class TiqoApp extends StatelessWidget {
                 ),
                 textTheme: ShadTextTheme(family: appFont),
               ),
-              child: MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)), child: child),
+              child: MediaQuery(data: media.copyWith(textScaler: TextScaler.linear(textScale)), child: child),
             ),
           ),
         const Positioned.fill(child: MascotPet()),
-      ]));
+      ])));
       },
       themeAnimationCurve: Mo.enter,
       themeAnimationDuration: const Duration(milliseconds: 350),
