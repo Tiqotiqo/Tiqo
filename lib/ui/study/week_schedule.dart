@@ -6,6 +6,7 @@ import '../../data/vault.dart';
 import '../calendar/blocks.dart';
 import '../common.dart';
 import '../kit.dart';
+import 'study_view.dart' show subjectIcon;
 import '../../app/lang.dart';
 
 final _dayNames = [tr('Monday', 'Lunes'), tr('Tuesday', 'Martes'), tr('Wednesday', 'Miércoles'), tr('Thursday', 'Jueves'), tr('Friday', 'Viernes'), tr('Saturday', 'Sábado'), tr('Sunday', 'Domingo')];
@@ -27,7 +28,7 @@ class WeekSchedule extends StatelessWidget {
     final last = ((slots.map((x) => x.$2.end).reduce(max) + 59) ~/ 60) * 60;
     final hours = max(1, (last - first) ~/ 60);
     const hourH = 54.0;
-    const gutter = 46.0;
+    final gutter = MediaQuery.sizeOf(context).width < 600 ? 38.0 : 46.0;
     const top = 10.0;
     final lanes = <(Subject, StudySlot), (int, int)>{};
     for (var d = 1; d <= 7; d++) {
@@ -62,21 +63,23 @@ class WeekSchedule extends StatelessWidget {
     }
     final today = DateTime.now().weekday;
     final now = DateTime.now().hour * 60 + DateTime.now().minute;
-    return Container(
-      decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.xl)),
-      padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.lg),
+    final small = MediaQuery.sizeOf(context).width < 600;
+    return Panel(
+      r: R.xl,
+      padding: EdgeInsets.all(small ? Sp.lg : Sp.xl),
       child: LayoutBuilder(builder: (context, c) {
         final colW = (c.maxWidth - gutter) / days;
+        final slim = colW < 90;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            const SizedBox(width: gutter),
+            SizedBox(width: gutter),
             for (var d = 1; d <= days; d++)
               SizedBox(
                 width: colW,
                 child: Center(
                   child: Container(
                     padding: EdgeInsets.symmetric(horizontal: colW < 60 ? 4 : 10, vertical: 4),
-                    decoration: BoxDecoration(color: d == today ? C.s6 : Colors.transparent, borderRadius: BorderRadius.circular(999)),
+                    decoration: BoxDecoration(color: d == today ? C.s6 : Colors.transparent, borderRadius: BorderRadius.circular(R.pill)),
                     child: Text(colW < 90 ? _dayNames[d - 1].substring(0, 3) : _dayNames[d - 1],
                         maxLines: 1,
                         style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: d == today ? C.text : C.muted)),
@@ -104,7 +107,7 @@ class WeekSchedule extends StatelessWidget {
                     const Spacer(),
                   ]),
                 ),
-              const Positioned(top: 0, bottom: 0, right: 0, left: gutter, child: RepaintBoundary(child: CustomPaint(painter: HourDots(hourH, inset: top)))),
+              Positioned(top: 0, bottom: 0, right: 0, left: gutter, child: const RepaintBoundary(child: CustomPaint(painter: HourDots(hourH, inset: top)))),
               if (today <= days && now > first && now < last)
                 Positioned(
                   top: top + (now - first) / 60 * hourH - 1,
@@ -119,7 +122,7 @@ class WeekSchedule extends StatelessWidget {
                     left: gutter + (sl.day - 1) * colW + 3 + lanes[(s, sl)]!.$1 * (colW - 6) / lanes[(s, sl)]!.$2,
                     width: (colW - 6) / lanes[(s, sl)]!.$2 - (lanes[(s, sl)]!.$2 > 1 ? 3 : 0),
                     height: max(22.0, (sl.end - sl.start) / 60 * hourH - 4),
-                    child: _Block(s: s, sl: sl, tight: (colW - 6) / lanes[(s, sl)]!.$2 < 64, onTap: () => onOpen(s)),
+                    child: _Block(s: s, sl: sl, slim: slim, tight: (colW - 6) / lanes[(s, sl)]!.$2 < 64, onTap: () => onOpen(s)),
                   ),
             ]),
           ),
@@ -130,11 +133,18 @@ class WeekSchedule extends StatelessWidget {
 }
 
 class _Block extends StatelessWidget {
-  const _Block({required this.s, required this.sl, required this.onTap, this.tight = false});
+  const _Block({required this.s, required this.sl, required this.onTap, this.tight = false, this.slim = false});
+  final bool slim;
   final bool tight;
   final Subject s;
   final StudySlot sl;
   final VoidCallback onTap;
+
+  Widget _slim(Color c, bool h) => Container(
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: Color.alphaBlend(c.withValues(alpha: h ? .34 : .24), C.s3), borderRadius: BorderRadius.circular(R.sm)),
+        child: Icon(subjectIcon(s), size: 16, color: c),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -148,7 +158,8 @@ class _Block extends StatelessWidget {
         scale: .99,
         color: Colors.transparent,
         hoverColor: Colors.transparent,
-        builder: (h) => BlockFace(title: s.name, time: tight ? fmtMinutes(sl.start) : '${fmtMinutes(sl.start)} – ${fmtMinutes(sl.end)}', color: c, tinted: true, hot: h, tight: tight),
+        // Sin sitio para el nombre, el icono se reconoce mejor que tres letras partidas.
+        builder: (h) => slim ? _slim(c, h) : BlockFace(title: s.name, time: tight ? fmtMinutes(sl.start) : '${fmtMinutes(sl.start)} – ${fmtMinutes(sl.end)}', color: c, tinted: true, hot: h, tight: tight),
       ),
     );
   }

@@ -99,40 +99,34 @@ class _CardsTabState extends State<_CardsTab> {
     final order = {for (final (i, t) in s.topics.indexed) t.id: i};
     final keys = groups.keys.toList()..sort((a, b) => (order[a.$1] ?? 999) - (order[b.$1] ?? 999));
     return ListView(
-      padding: EdgeInsets.fromLTRB(p._px, Sp.sm, p._px, p._pb),
+      padding: p._pad,
       children: [
         if (cards.isEmpty) ...[
           _howTo(narrow),
           const SizedBox(height: Sp.lg),
           _composer(narrow),
         ] else ...[
-          Padding(padding: const EdgeInsets.symmetric(horizontal: Sp.xs), child: _talk(cards, today, now)),
+          _talk(cards, today, now),
           const SizedBox(height: Sp.lg),
           Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
-            if (today.isNotEmpty) Btn(today.length == 1 ? tr('Review 1 card', 'Repasar 1 tarjeta') : tr('Review ${today.length} cards', 'Repasar ${today.length} tarjetas'), icon: Ic.cards, primary: true, pill: true, onTap: () => StudyCards.start(s)),
+            if (today.isNotEmpty) Btn(today.length == 1 ? tr('Review 1 card', 'Repasar 1 tarjeta') : tr('Review ${today.length} cards', 'Repasar ${today.length} tarjetas'), icon: Ic.cards, primary: narrow, pill: true, onTap: () => StudyCards.start(s)),
             if (today.length < cards.length) Btn(tr('Practise all ${cards.length}', 'Practicar las ${cards.length}'), pill: true, onTap: () => StudyCards.open(CardRound([...cards]..shuffle(), title: s.name, subjectId: s.id))),
             Builder(builder: (b) => Btn(StudyCards.perDay >= 999 ? tr('No daily limit', 'Sin tope diario') : tr('${StudyCards.perDay} new a day', '${StudyCards.perDay} nuevas al día'), icon: Ic.slidersHorizontal, pill: true, onTap: () => _limit(b))),
           ]),
-          if (cards.any((c) => !c.isNew)) ...[const SizedBox(height: Sp.xl), _ahead(cards, now, narrow)],
-          const SizedBox(height: Sp.xl),
+          const SizedBox(height: Sp.lg),
           _composer(narrow),
+          if (cards.any((c) => !c.isNew)) ...[const SizedBox(height: Sp.lg), _ahead(cards, now, narrow)],
           for (final k in keys) ...[
-            const SizedBox(height: Sp.xl),
+            SizedBox(height: _gap(context)),
             _SectionHead(
               s.topics.where((t) => t.id == k.$1).firstOrNull?.name ?? groups[k]!.first.note.title,
               meta: '${groups[k]!.length}',
               trailing: _More(tr('Open note', 'Abrir nota'), () => _openNote(groups[k]!.first.note)),
             ),
-            _Box(
-              padding: const EdgeInsets.all(6),
-              child: Column(children: [for (final c in groups[k]!) _CardRow(key: ValueKey(c.card.id), c: c, now: now, narrow: narrow, onEdit: () => _edit(c), onMenu: (b) => _menu(b, c))]),
-            ),
+            _Box.list([for (final c in groups[k]!) _CardRow(key: ValueKey(c.card.id), c: c, now: now, narrow: narrow, onEdit: () => _edit(c), onMenu: (b) => _menu(b, c))]),
           ],
           const SizedBox(height: Sp.lg),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Sp.xs),
-            child: Text(tr('Any line written as "question :: answer" in this subject\'s notes becomes a card. With ":::" it is asked both ways.', 'Cualquier línea «pregunta :: respuesta» en las notas de esta asignatura es una tarjeta. Con «:::» se pregunta en los dos sentidos.'), style: const TextStyle(fontSize: Fs.xs, height: 1.45, fontWeight: FontWeight.w500, color: C.dim)),
-          ),
+          Text(tr('Any line written as "question :: answer" in this subject\'s notes becomes a card. With ":::" it is asked both ways.', 'Cualquier línea «pregunta :: respuesta» en las notas de esta asignatura es una tarjeta. Con «:::» se pregunta en los dos sentidos.'), style: const TextStyle(fontSize: Fs.xs, height: 1.45, fontWeight: FontWeight.w500, color: C.faint)),
         ],
       ],
     );
@@ -176,13 +170,15 @@ class _CardsTabState extends State<_CardsTab> {
       if (d < 14) n[d]++;
     }
     final top = n.reduce(max);
+    final c = Color(s.color);
     return _Box(
-      padding: const EdgeInsets.fromLTRB(Sp.xl - 4, Sp.xl - 4, Sp.xl - 4, Sp.lg),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(tr('What is coming back', 'Lo que va a volver'), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text)),
         const SizedBox(height: Sp.lg),
         DotChart(
           series: [n],
+          colors: [c],
+          rest: Color.lerp(c, C.s3, .35),
           height: 110,
           highlight: 0,
           peakLabel: top == 0 ? null : '$top',
@@ -227,35 +223,37 @@ class _CardsTabState extends State<_CardsTab> {
     final q = box(_q, _qf, tr('Question', 'Pregunta'), false);
     final a = box(_a, _af, tr('Answer', 'Respuesta'), true);
     return _Box(
-      padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.sm, Sp.sm, Sp.sm),
+      padding: EdgeInsets.fromLTRB(_inset(context), Sp.sm, _inset(context), Sp.lg),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (narrow) ...[
-          Padding(padding: const EdgeInsets.only(right: Sp.sm), child: q),
-          const Padding(padding: EdgeInsets.only(right: Sp.sm), child: Divider(height: 1, color: C.line)),
-          Padding(padding: const EdgeInsets.only(right: Sp.sm), child: a),
+          q,
+          const Divider(height: 1, color: C.line),
+          a,
         ] else
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: q),
-            const Padding(padding: EdgeInsets.fromLTRB(Sp.md, 12, Sp.md, 0), child: Text('::', style: TextStyle(fontSize: Fs.md, height: 1.2, fontWeight: FontWeight.w700, color: C.dim))),
-            Expanded(child: a),
-            const SizedBox(width: Sp.sm),
-          ]),
-        const SizedBox(height: Sp.xs),
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: q),
+              Container(width: 1, margin: const EdgeInsets.symmetric(horizontal: Sp.xl, vertical: Sp.sm), color: C.line),
+              Expanded(child: a),
+            ]),
+          ),
+        const SizedBox(height: Sp.sm),
         Row(children: [
-          if (s.topics.isNotEmpty)
-            Flexible(
-              child: Transform.translate(
-                offset: const Offset(-Sp.sm, 0),
-                child: Builder(
-                  builder: (b) => Btn(t?.name ?? tr('No topic', 'Sin tema'), icon: Ic.listChecks, dense: true, ghost: true, onTap: () async {
-                    final r = await menuAt<String>(b, p._below(b), [MenuOpt('', tr('No topic', 'Sin tema'), selected: _topic == null), for (final t in s.topics) MenuOpt(t.id, t.name, selected: _topic == t.id)]);
-                    if (r != null && mounted) setState(() => _topic = r.isEmpty ? null : r);
-                  }),
-                ),
-              ),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: s.topics.isEmpty
+                  ? const SizedBox.shrink()
+                  : Builder(
+                      builder: (b) => Btn(t?.name ?? tr('No topic', 'Sin tema'), icon: Ic.listChecks, onTap: () async {
+                        final r = await menuAt<String>(b, p._below(b), [MenuOpt('', tr('No topic', 'Sin tema'), selected: _topic == null), for (final t in s.topics) MenuOpt(t.id, t.name, selected: _topic == t.id)]);
+                        if (r != null && mounted) setState(() => _topic = r.isEmpty ? null : r);
+                      }),
+                    ),
             ),
-          const Spacer(),
-          Btn(tr('Add card', 'Añadir tarjeta'), icon: Ic.plus, dense: true, onTap: ready ? _add : null),
+          ),
+          const SizedBox(width: Sp.sm),
+          Btn(tr('Add card', 'Añadir tarjeta'), icon: Ic.plus, onTap: ready ? _add : null),
         ]),
       ]),
     );
@@ -278,7 +276,7 @@ class _CardsTabState extends State<_CardsTab> {
           bottom: 9,
           child: Container(
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(R.lg)),
+            decoration: BoxDecoration(color: _tint(Color(s.color), .24, C.s6), borderRadius: BorderRadius.circular(R.lg)),
             child: Text(tr('Speed', 'Velocidad'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.4, color: C.text)),
           ),
         ),
@@ -286,7 +284,7 @@ class _CardsTabState extends State<_CardsTab> {
     );
     const dots = SizedBox(width: 44, height: 24, child: Center(child: DotSpark([1, 2, 3], rows: 1, pitch: 9)));
     return _Box(
-      padding: EdgeInsets.all(narrow ? Sp.xl - 4 : Sp.x2),
+      padding: EdgeInsets.symmetric(horizontal: _inset(context), vertical: narrow ? Sp.lg : Sp.x2),
       child: Column(children: [
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620),
@@ -363,7 +361,7 @@ class _CardsTabState extends State<_CardsTab> {
       width: 480,
       scroll: true,
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(Sp.xl),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(tr('Edit card', 'Editar tarjeta'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
           label(tr('Question', 'Pregunta')),
@@ -390,6 +388,7 @@ class _CardRow extends StatelessWidget {
   final VoidCallback onEdit;
   final ValueChanged<BuildContext> onMenu;
 
+  static Color _colorOf(DeckCard c) => c.subject == null ? C.text2 : Color(c.subject!.color);
   static String _plain(String s) => s.replaceAll(RegExp(r'[*_`$]'), '').replaceAll('\n', ' ');
 
   @override
@@ -401,20 +400,24 @@ class _CardRow extends StatelessWidget {
       builder: (row) => GestureDetector(
         onSecondaryTapUp: (_) => onMenu(row),
         onLongPress: touchUI(context) ? () => onMenu(row) : null,
-        child: Hover(
+        child: _Line(
           onTap: onEdit,
-          r: R.lg - 2,
-          padding: const EdgeInsets.fromLTRB(Sp.md, 10, Sp.sm, 10),
+          v: Sp.sm + 2,
           builder: (h) => Row(children: [
             if (narrow) Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [q, a])) else ...[Expanded(flex: 4, child: q), const SizedBox(width: Sp.xl), Expanded(flex: 5, child: a)],
             const SizedBox(width: Sp.md),
             if (narrow)
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [CardStrength(c.memory), Text(when, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint))])
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [CardStrength(c.memory, color: _colorOf(c)), Text(when, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint))])
             else ...[
-              CardStrength(c.memory),
-              SizedBox(width: 84, child: Text(when, textAlign: TextAlign.end, maxLines: 1, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: c.due(now) ? C.text2 : C.faint, fontFeatures: const [FontFeature.tabularFigures()]))),
-              const SizedBox(width: Sp.xs),
-              AnimatedOpacity(duration: Mo.fast, opacity: h ? 1 : 0, child: Builder(builder: (b) => IconBtn(Ic.ellipsis, size: 26, iconSize: 14, tip: tr('Options', 'Opciones'), onTap: () => onMenu(b)))),
+              CardStrength(c.memory, color: _colorOf(c)),
+              SizedBox(
+                width: 84,
+                height: 28,
+                child: Stack(alignment: Alignment.centerRight, children: [
+                  AnimatedOpacity(duration: Mo.fast, opacity: h ? 0 : 1, child: Text(when, textAlign: TextAlign.end, maxLines: 1, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: c.due(now) ? C.text2 : C.faint, fontFeatures: const [FontFeature.tabularFigures()]))),
+                  AnimatedOpacity(duration: Mo.fast, opacity: h ? 1 : 0, child: Builder(builder: (b) => IconBtn(Ic.ellipsis, size: 28, iconSize: 16, tip: tr('Options', 'Opciones'), onTap: () => onMenu(b)))),
+                ]),
+              ),
             ],
           ]),
         ),

@@ -20,29 +20,30 @@ class _HomeTab extends StatelessWidget {
     final reviewSec = _Section(
       title: tr('To review today', 'Para repasar hoy'),
       meta: '${review.length}',
-      child: Column(children: [for (final t in review.take(5)) _ReviewRow(s: s, t: t, inside: true)]),
+      child: _Box.list([for (final t in review.take(5)) _ReviewRow(s: s, t: t, inside: true)]),
     );
     final tasksSec = _Section(
       title: tr('Tasks', 'Tareas'),
       meta: '${tasks.length}',
       trailing: _More(tr('See all', 'Ver todas'), () => p.go('tasks')),
-      child: Padding(padding: const EdgeInsets.symmetric(horizontal: Sp.xs), child: Column(children: [for (final t in tasks.take(4)) TaskTile(key: ValueKey(t.id), task: t, dense: true)])),
+      child: p._tasksBox(tasks.take(4).toList(), dense: true),
     );
     final materialsSec = _Section(
       title: tr('Materials', 'Materiales'),
       meta: recent.isEmpty ? null : '${s.items.length}',
       trailing: Builder(builder: (b) => _More(tr('Add', 'Añadir'), () => p._addMenu(p._below(b)))),
-      child: recent.isEmpty
-          ? _Empty(tr('Notes, PDFs and links of the course, one tap away.', 'Apuntes, PDFs y enlaces del curso, a un toque.'))
-          : Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Column(children: [for (final i in recent.take(5)) p._itemRow(i)])),
+      child: _Box.list([
+        if (recent.isEmpty) _Empty(touchUI(context) ? tr('Notes, PDFs and links of the course, one tap away.', 'Apuntes, PDFs y enlaces del curso, a un toque.') : tr('Drop notes and PDFs here to have them one click away.', 'Suelta aquí apuntes y PDFs para tenerlos a un clic.')),
+        for (final i in recent.take(5)) p._itemRow(i, showTopic: true),
+      ]),
     );
 
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth > 860;
-      final gap = wide ? Sp.x3 : Sp.x2;
+      final gap = _gap(context);
       final side = [if (review.isNotEmpty) reviewSec, if (tasks.isNotEmpty) tasksSec];
       final blocks = <Widget>[
-        Padding(padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.sm, Sp.xs, 0), child: _talk(context, cards.length)),
+        _talk(context, cards.length),
         SizedBox(height: wide ? Sp.xl : Sp.lg),
         _ExamHero(p: p, ex: ex, color: c, cards: cards.length, wide: wide),
         SizedBox(height: gap),
@@ -51,7 +52,7 @@ class _HomeTab extends StatelessWidget {
         if (wide && side.isNotEmpty)
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (i, w) in side.indexed) ...[if (i > 0) SizedBox(height: gap), w]])),
-            const SizedBox(width: Sp.xl),
+            const SizedBox(width: Sp.lg),
             Expanded(child: materialsSec),
           ])
         else
@@ -59,7 +60,7 @@ class _HomeTab extends StatelessWidget {
       ];
       var order = 0;
       return ListView(
-        padding: EdgeInsets.fromLTRB(p._px, Sp.xs, p._px, p._pb),
+        padding: p._pad,
         children: [for (final w in blocks) w is SizedBox ? w : Entrance(delay: Duration(milliseconds: 60 * order++), offset: 16, child: w)],
       );
     });
@@ -87,7 +88,7 @@ class _HomeTab extends StatelessWidget {
         grey('. '),
       ] else ...[
         grey(tr('Nothing studied this week yet, ', 'Esta semana aún nada, ')),
-        fact(Ic.timer, tr('start now', 'empieza ahora'), p._focus),
+        fact(Ic.timer, tr('start now', 'empieza ahora'), p.study),
         grey('. '),
       ],
       if (avg != null) ...[
@@ -106,11 +107,7 @@ class _HomeTab extends StatelessWidget {
   Widget _week(Color c, Exam? ex, double w) {
     final s = p.s;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _SectionHead(tr('This week', 'Esta semana'), meta: w < 600 ? null : tr('1 dot = 10 min', '1 punto = 10 min'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        _More('+15 min', () => p._log(15)),
-        const SizedBox(width: 6),
-        _More(tr('Study now', 'Estudiar'), p._focus, icon: Ic.timer),
-      ])),
+      _SectionHead(tr('This week', 'Esta semana'), meta: w < 600 ? null : tr('1 dot = 10 min', '1 punto = 10 min'), trailing: _More('+15 min', () => p._log(15))),
       _SubjectWeek(subject: s, color: c, exam: ex, onEdit: () => editSubject(p.context, s)),
     ]);
   }
@@ -151,11 +148,12 @@ class _ExamHero extends StatelessWidget {
         Text(tr('Add the date and Tiqo spreads the study for you.', 'Pon la fecha y Tiqo te reparte el estudio.'), style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text2, height: 1.3)),
       const SizedBox(height: Sp.xl),
       Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
+        if (_small(context)) Btn(tr('Study now', 'Estudiar ahora'), icon: IcF.play, primary: true, pill: true, onTap: p.study),
         if (e != null)
-          Btn(tr('Study plan', 'Plan de estudio'), icon: Ic.calendarPlus, primary: true, pill: true, onTap: () => p._plan(e))
+          Btn(tr('Study plan', 'Plan de estudio'), icon: Ic.calendarPlus, pill: true, onTap: () => p._plan(e))
         else
-          Btn(tr('Add exam', 'Añadir examen'), icon: Ic.calendarPlus, primary: true, pill: true, onTap: () => _editExam(p.context, s)),
-        if (cards > 0) Btn(tr('Review cards', 'Repasar tarjetas'), icon: Ic.cards, pill: true, onTap: () => StudyCards.start(s)),
+          Btn(tr('Add exam', 'Añadir examen'), icon: Ic.calendarPlus, pill: true, onTap: () => _editExam(p.context, s)),
+        if (cards > 0) Btn(cards == 1 ? tr('1 card', '1 tarjeta') : tr('$cards cards', '$cards tarjetas'), icon: Ic.cards, pill: true, onTap: () => StudyCards.start(s)),
       ]),
     ]);
     final right = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -175,13 +173,13 @@ class _ExamHero extends StatelessWidget {
         }),
       if (topics.isNotEmpty) ...[
         const SizedBox(height: Sp.sm),
-        Text(tr('Tap a topic to move it forward', 'Toca un tema para avanzarlo'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim)),
+        Text(tr('Tap a topic to move it forward', 'Toca un tema para avanzarlo'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
       ],
     ]);
     return Panel(
       r: R.xl,
-      color: C.s3,
-      padding: EdgeInsets.all(wide ? Sp.xl + 4 : Sp.xl - 4),
+      color: _tint(color, .08, C.s3),
+      padding: EdgeInsets.all(_inset(context)),
       child: wide
           ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: left), const SizedBox(width: Sp.x3), Expanded(child: right)])
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [left, const SizedBox(height: Sp.xl), right]),
@@ -198,26 +196,21 @@ class _TopicStep extends StatelessWidget {
   final VoidCallback onChanged;
 
   @override
-  Widget build(BuildContext context) => Transform.translate(
-        offset: const Offset(-Sp.sm, 0),
-        child: Hover(
-          r: R.md,
-          scale: .98,
-          onTap: () {
-            haptic();
-            t.status = (t.status + 1) % 4;
-            t.last = DateTime.now();
-            onChanged();
-          },
-          padding: EdgeInsets.symmetric(horizontal: Sp.sm, vertical: touchUI(context) ? 9 : 6),
-          builder: (h) => Row(children: [
-            _TopicMark(status: t.status, color: color, size: 16),
-            const SizedBox(width: Sp.md),
-            Expanded(child: Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: t.status == 0 ? C.muted : C.text))),
-            const SizedBox(width: Sp.sm),
-            Text(topicStates[t.status.clamp(0, 3)], style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: h ? C.text2 : C.dim)),
-          ]),
-        ),
+  Widget build(BuildContext context) => _Bleed(
+        onTap: () {
+          haptic();
+          t.status = (t.status + 1) % 4;
+          t.last = DateTime.now();
+          onChanged();
+        },
+        v: touchUI(context) ? Sp.sm + 2 : Sp.xs + 2,
+        builder: (h) => Row(children: [
+          _TopicMark(status: t.status, color: color, size: 18),
+          const SizedBox(width: Sp.md),
+          Expanded(child: Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: t.status == 0 ? C.muted : C.text))),
+          const SizedBox(width: Sp.sm),
+          Text(topicStates[t.status.clamp(0, 3)], style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: h ? C.text2 : C.faint)),
+        ]),
       );
 }
 
@@ -244,6 +237,8 @@ class _SectionHead extends StatelessWidget {
   final String? meta;
   final Widget? trailing;
 
+  Widget get _meta => Text(meta!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint));
+
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: Sp.md),
@@ -252,8 +247,8 @@ class _SectionHead extends StatelessWidget {
           child: Row(children: [
             Expanded(
               child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text))),
-                if (meta != null) ...[const SizedBox(width: Sp.md), Flexible(child: Text(meta!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint)))],
+                Flexible(flex: 3, child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text))),
+                if (meta != null) ...[const SizedBox(width: Sp.md), if (meta!.length <= 3) _meta else Flexible(flex: 2, child: _meta)],
               ]),
             ),
             ?trailing,
@@ -272,18 +267,17 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _SectionHead(title, meta: meta, trailing: trailing),
-        _Box(padding: const EdgeInsets.symmetric(vertical: 6), child: child),
+        child,
       ]);
 }
 
 class _More extends StatelessWidget {
-  const _More(this.label, this.onTap, {this.icon});
+  const _More(this.label, this.onTap);
   final String label;
   final VoidCallback onTap;
-  final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => MediaQuery.sizeOf(context).width < 600 ? MLink(label, onTap: onTap) : Btn(label, icon: icon, dense: true, onTap: onTap);
+  Widget build(BuildContext context) => _small(context) ? MLink(label, onTap: onTap) : Btn(label, dense: true, onTap: onTap);
 }
 
 /// La semana de un vistazo: las clases a su hora, el examen y, en puntos, lo que se ha estudiado cada día.
@@ -300,15 +294,15 @@ class _SubjectWeek extends StatelessWidget {
     final monday = addDays(today, -(today.weekday - 1));
     return LayoutBuilder(builder: (context, box) {
       final phone = box.maxWidth < 600;
-      final gap = phone ? 4.0 : 6.0;
-      final pad = phone ? 6.0 : Sp.sm;
+      const gap = Sp.xs;
+      final pad = _listPad(context);
       return _Box(
         padding: EdgeInsets.all(pad),
         child: IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (var d = 1; d <= 7; d++) ...[
-              if (d > 1) SizedBox(width: gap),
-              Expanded(child: _day(d, addDays(monday, d - 1), today, phone, (phone ? M.radius : R.xl) - pad)),
+              if (d > 1) const SizedBox(width: gap),
+              Expanded(child: _day(d, addDays(monday, d - 1), today, phone, _rowR(context))),
             ],
           ]),
         ),
@@ -329,8 +323,8 @@ class _SubjectWeek extends StatelessWidget {
       child: Hover(
         onTap: onEdit,
         r: r,
-        color: isToday ? C.s6 : Colors.transparent,
-        padding: EdgeInsets.fromLTRB(phone ? 5 : Sp.md, phone ? 8 : Sp.md, phone ? 5 : Sp.md, phone ? 8 : Sp.md),
+        color: isToday ? _tint(color, .16, C.s3) : Colors.transparent,
+        padding: EdgeInsets.symmetric(horizontal: phone ? Sp.xs : Sp.lg, vertical: phone ? Sp.sm : Sp.md),
         builder: (_) => Column(crossAxisAlignment: phone ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
           FittedBox(
             fit: BoxFit.scaleDown,

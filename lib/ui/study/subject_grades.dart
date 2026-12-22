@@ -26,14 +26,14 @@ Future<void> _editExam(BuildContext context, Subject s, {Exam? e}) async {
     context,
     width: 480,
     builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-      Widget label(String t) => Padding(padding: const EdgeInsets.only(top: 18, bottom: Sp.sm), child: Text(t, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)));
+      Widget label(String t) => Padding(padding: const EdgeInsets.only(top: Sp.lg, bottom: Sp.sm), child: Text(t, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)));
       final past = _daysTo(date) <= 0;
       final auto = termAt(date, mode).n;
       return ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .86),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 22, 22, 14),
+            padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xl, Sp.xl, Sp.lg),
             child: Text(e == null ? tr('New assessment', 'Nueva prueba') : tr('Edit assessment', 'Editar prueba'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
           ),
           Flexible(
@@ -41,11 +41,11 @@ Future<void> _editExam(BuildContext context, Subject s, {Exam? e}) async {
               top: 24,
               bottom: 32,
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(22, 0, 22, Sp.sm),
+                padding: const EdgeInsets.fromLTRB(Sp.xl, 0, Sp.xl, Sp.sm),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Field(controller: title, hint: tr('Name: Chapter 3, Final…', 'Nombre: Tema 3, Final…'), autofocus: e == null, onSubmit: (_) => Navigator.pop(ctx, true)),
                   const SizedBox(height: Sp.md),
-                  Wrap(spacing: 6, runSpacing: 6, children: [for (final k in Exam.kinds) Chip2(Exam.label(k), on: kind == k, color: C.text, onTap: () => set(() => kind = k))]),
+                  Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [for (final k in Exam.kinds) Chip2(Exam.label(k), raised: true, on: kind == k, color: C.text, onTap: () => set(() => kind = k))]),
                   label(tr('When', 'Cuándo')),
                   Align(
                     alignment: Alignment.centerLeft,
@@ -56,8 +56,8 @@ Future<void> _editExam(BuildContext context, Subject s, {Exam? e}) async {
                   ),
                   if (mode != TermMode.none) ...[
                     const SizedBox(height: Sp.sm),
-                    Wrap(spacing: 6, runSpacing: 6, children: [
-                      for (var i = 1; i <= (mode == TermMode.tri ? 3 : 2); i++) Chip2(termName(i, mode), on: (term ?? auto) == i, color: C.text, onTap: () => set(() => term = i == auto ? null : i)),
+                    Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
+                      for (var i = 1; i <= (mode == TermMode.tri ? 3 : 2); i++) Chip2(termName(i, mode), raised: true, on: (term ?? auto) == i, color: C.text, onTap: () => set(() => term = i == auto ? null : i)),
                     ]),
                   ],
                   label(tr('How much it counts', 'Cuánto cuenta')),
@@ -68,9 +68,9 @@ Future<void> _editExam(BuildContext context, Subject s, {Exam? e}) async {
                   ]),
                   if (s.topics.isNotEmpty) ...[
                     label(tr('What it covers', 'Qué entra')),
-                    Wrap(spacing: 6, runSpacing: 6, children: [
-                      Chip2(tr('Everything', 'Todo'), on: picked.isEmpty, color: C.text, onTap: () => set(picked.clear)),
-                      for (final t in s.topics) Chip2(t.name, on: picked.contains(t.id), color: C.text, onTap: () => set(() => picked.contains(t.id) ? picked.remove(t.id) : picked.add(t.id))),
+                    Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
+                      Chip2(tr('Everything', 'Todo'), raised: true, on: picked.isEmpty, color: C.text, onTap: () => set(picked.clear)),
+                      for (final t in s.topics) Chip2(t.name, raised: true, on: picked.contains(t.id), color: C.text, onTap: () => set(() => picked.contains(t.id) ? picked.remove(t.id) : picked.add(t.id))),
                     ]),
                   ],
                 ]),
@@ -78,7 +78,7 @@ Future<void> _editExam(BuildContext context, Subject s, {Exam? e}) async {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 14, 22, 22),
+            padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.md, Sp.xl, Sp.xl),
             child: dialogActions(ctx, ok: e == null ? tr('Add', 'Añadir') : tr('Save', 'Guardar'), onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
           ),
         ]),
@@ -117,8 +117,9 @@ class _GradesTabState extends State<_GradesTab> {
   Widget build(BuildContext context) {
     final c = Color(s.color);
     if (s.exams.isEmpty) {
-      return ListView(padding: EdgeInsets.fromLTRB(p._px, Sp.sm, p._px, p._pb), children: [
+      return ListView(padding: p._pad, children: [
         _Blank(
+          color: c,
           icon: Ic.calendarDays,
           title: tr('Your grades, one by one', 'Tus notas, una a una'),
           text: tr('Add exams, labs and assignments with their weight. Tiqo works out your average and what you need in the next one.', 'Apunta exámenes, prácticas y trabajos con su peso. Tiqo saca tu media y lo que necesitas en la siguiente.'),
@@ -154,7 +155,7 @@ class _GradesTabState extends State<_GradesTab> {
       final wide = box.maxWidth > 860;
       final next = nextUngraded(list);
       final path = runningAverage(list);
-      final add = Btn(tr('New assessment', 'Nueva prueba'), icon: Ic.plus, primary: true, pill: !narrow, onTap: () => _editExam(context, s));
+      final add = Btn(tr('New assessment', 'Nueva prueba'), icon: Ic.plus, primary: _small(context), pill: true, onTap: () => _editExam(context, s));
       final head = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(tr('Average', 'Media'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
         const SizedBox(height: Sp.sm),
@@ -176,7 +177,6 @@ class _GradesTabState extends State<_GradesTab> {
       final chart = path.length < 2
           ? null
           : _Box(
-              padding: const EdgeInsets.all(Sp.xl - 4),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
                   Expanded(child: Text(tr('How it has moved', 'Cómo se ha movido'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text))),
@@ -191,47 +191,32 @@ class _GradesTabState extends State<_GradesTab> {
       final ladder = next == null || missing
           ? null
           : _Box(
-              padding: const EdgeInsets.all(Sp.xl - 4),
-              child: _Ladder(exams: list, next: next, goal: s.goal, onGoal: (g) {
+              child: _Ladder(color: c, exams: list, next: next, goal: s.goal, onGoal: (g) {
                 haptic();
                 s.goal = s.goal == g ? null : g;
                 Vault.instance.saveSubject(s);
               }),
             );
-      return ListView(padding: EdgeInsets.fromLTRB(p._px, Sp.sm, p._px, p._pb), children: [
-        if (terms.length > 1 || (mode != TermMode.none && !narrow)) ...[
-          Row(children: [
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(children: [
-                  if (terms.length > 1) ...[
-                    _PillTab(tr('Whole course', 'Todo el curso'), on: pick == null, onTap: () => setState(() => _term = null)),
-                    for (final t in terms) _PillTab('${termName(t.n, mode)}${manyYears ? ' · ${t.year % 100}/${(t.year + 1) % 100}' : ''}', on: pick == t, onTap: () => setState(() => _term = t)),
-                  ],
-                ]),
-              ),
-            ),
-            if (!narrow) add,
-          ]),
-          const SizedBox(height: Sp.lg),
+      return ListView(padding: p._pad, children: [
+        if (terms.length > 1) ...[
+          _Filters([
+            _Filter(tr('Whole course', 'Todo el curso'), on: pick == null, onTap: () => setState(() => _term = null)),
+            for (final t in terms) _Filter('${termName(t.n, mode)}${manyYears ? ' · ${t.year % 100}/${(t.year + 1) % 100}' : ''}', on: pick == t, onTap: () => setState(() => _term = t)),
+          ], color: c),
+          SizedBox(height: _inset(context)),
         ],
-        Padding(padding: const EdgeInsets.symmetric(horizontal: Sp.xs), child: head),
-        if (narrow || (mode == TermMode.none && terms.length <= 1)) ...[const SizedBox(height: Sp.lg), Align(alignment: Alignment.centerLeft, child: add)],
+        if (narrow) ...[head, const SizedBox(height: Sp.lg), Align(alignment: Alignment.centerLeft, child: add)] else Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: head), add]),
         const SizedBox(height: Sp.xl),
         if (chart != null && ladder != null && wide)
           IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: chart), const SizedBox(width: Sp.lg), Expanded(child: ladder)]))
         else ...[
           ?chart,
-          if (chart != null && ladder != null) const SizedBox(height: Sp.md),
+          if (chart != null && ladder != null) const SizedBox(height: Sp.lg),
           ?ladder,
         ],
-        if (chart != null || ladder != null) const SizedBox(height: Sp.xl),
-        _SectionHead(tr('Assessments', 'Pruebas'), trailing: Builder(builder: (b) => IconBtn(Ic.ellipsis, tip: tr('How the course is split', 'Cómo se divide el curso'), onTap: () => _modeMenu(b)))),
-        _Box(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Column(children: [for (final e in list) _ExamLine(key: ValueKey(e.id), e: e, p: p, color: c, narrow: narrow)]),
-        ),
+        if (chart != null || ladder != null) SizedBox(height: _gap(context)),
+        _SectionHead(tr('Assessments', 'Pruebas'), trailing: Builder(builder: (b) => IconBtn(Ic.ellipsis, fill: _small(context) ? M.card : C.s4, tip: tr('How the course is split', 'Cómo se divide el curso'), onTap: () => _modeMenu(b)))),
+        _Box.list([for (final e in list) _ExamLine(key: ValueKey(e.id), e: e, p: p, color: c, narrow: narrow)]),
       ]);
     });
   }
@@ -371,7 +356,8 @@ class _PathPainter extends CustomPainter {
 
 /// Qué nota pide cada final posible. Diez puntos por columna: cuantos más encendidos, más cuesta. Tocar una la hace objetivo.
 class _Ladder extends StatelessWidget {
-  const _Ladder({required this.exams, required this.next, required this.goal, required this.onGoal});
+  const _Ladder({required this.color, required this.exams, required this.next, required this.goal, required this.onGoal});
+  final Color color;
   final List<Exam> exams;
   final Exam next;
   final double? goal;
@@ -407,7 +393,7 @@ class _Ladder extends StatelessWidget {
         onTap: () => onGoal(mark),
         r: R.md,
         scale: .97,
-        color: on ? C.picked : Colors.transparent,
+        color: on ? _tint(color, .26) : Colors.transparent,
         padding: const EdgeInsets.symmetric(vertical: Sp.sm),
         builder: (h) => Column(children: [
           SizedBox(
@@ -423,7 +409,7 @@ class _Ladder extends StatelessWidget {
               width: 5,
               height: 5,
               margin: const EdgeInsets.symmetric(vertical: 1.5),
-              decoration: BoxDecoration(color: i < lit ? (on ? C.text : dotRest) : (on ? const Color(0x24FFFFFF) : C.active), shape: BoxShape.circle),
+              decoration: BoxDecoration(color: i < lit ? (on ? C.text : Color.lerp(color, C.s3, .3)) : (on ? const Color(0x24FFFFFF) : C.active), shape: BoxShape.circle),
             ),
           const SizedBox(height: Sp.sm),
           Text(gradeText(mark), style: TextStyle(fontSize: Fs.sm, height: 1.2, fontWeight: FontWeight.w700, color: on ? C.text : C.faint, fontFeatures: fig)),
@@ -502,21 +488,12 @@ class _ExamLine extends StatelessWidget {
       builder: (row) => GestureDetector(
         onSecondaryTapUp: (_) => _menu(row),
         onLongPress: touchUI(context) ? () => _menu(row) : null,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Hover(
-            r: R.lg - 2,
+        child: _Line(
             onTap: () => _editExam(context, s, e: e),
-            padding: EdgeInsets.fromLTRB(narrow ? Sp.xs : Sp.md, Sp.md, narrow ? Sp.xs : Sp.md, Sp.md),
+            v: Sp.sm + 2,
             builder: (h) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(
-                width: narrow ? 44 : 52,
-                child: Column(children: [
-                  Text(DateFormat('d', Lang.code).format(e.date), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, height: 1.15, letterSpacing: -.4, color: past ? C.faint : C.text, fontFeatures: fig)),
-                  Text(DateFormat('MMM', Lang.code).format(e.date), maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: Fs.xs, color: C.faint)),
-                ]),
-              ),
-              SizedBox(width: narrow ? Sp.sm : Sp.lg),
+              _DatePlate(e.date, color: color, past: past),
+              const SizedBox(width: Sp.md),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(e.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, fontSize: Fs.base, height: 1.3, color: past ? C.text2 : C.text)),
@@ -526,6 +503,7 @@ class _ExamLine extends StatelessWidget {
                 ]),
               ),
               const SizedBox(width: Sp.sm),
+              if (!narrow) AnimatedOpacity(duration: Mo.fast, opacity: h ? 1 : 0, child: Padding(padding: const EdgeInsets.only(right: Sp.xs, top: 4), child: Builder(builder: (b) => IconBtn(Ic.ellipsis, size: 28, iconSize: 16, tip: tr('Options', 'Opciones'), onTap: () => _menu(b))))),
               _NumBox(key: ValueKey('w${e.id}${e.weight}'), value: e.weight, hint: tr('weight', 'peso'), suffix: ' %', hot: h, onChanged: (v) {
                 e.weight = v;
                 p._save();
@@ -535,10 +513,8 @@ class _ExamLine extends StatelessWidget {
                 e.grade = v;
                 p._save();
               }),
-              if (!narrow) AnimatedOpacity(duration: Mo.fast, opacity: h ? 1 : 0, child: Padding(padding: const EdgeInsets.only(left: Sp.xs, top: 3), child: Builder(builder: (b) => IconBtn(Ic.ellipsis, size: 30, iconSize: 15, tip: tr('Options', 'Opciones'), onTap: () => _menu(b))))),
             ]),
           ),
-        ),
       ),
     );
   }
@@ -643,36 +619,29 @@ class _CourseGradesState extends State<_CourseGrades> {
       if (terms.length > 1)
         Padding(
           padding: const EdgeInsets.only(bottom: Sp.md),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              _PillTab(tr('Whole course', 'Todo el curso'), on: pick == null, onTap: () => setState(() => _term = null)),
-              for (final t in terms) _PillTab('${termName(t.n, mode)}${years ? ' · ${t.year % 100}/${(t.year + 1) % 100}' : ''}', on: pick == t, onTap: () => setState(() => _term = t)),
+          child: _Filters([
+              _Filter(tr('Whole course', 'Todo el curso'), on: pick == null, onTap: () => setState(() => _term = null)),
+              for (final t in terms) _Filter('${termName(t.n, mode)}${years ? ' · ${t.year % 100}/${(t.year + 1) % 100}' : ''}', on: pick == t, onTap: () => setState(() => _term = t)),
             ]),
-          ),
         ),
-      _Box(
-        padding: const EdgeInsets.all(6),
-        child: Column(children: [
+      _Box.list([
           for (final (s, a) in rows)
-            Hover(
+            _Line(
               onTap: () => widget.onOpen(s),
-              r: R.lg - 2,
-              padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: 10),
+              v: Sp.sm + 2,
               builder: (_) => LayoutBuilder(builder: (context, b) {
                 final narrow = b.maxWidth < 480;
                 final name = Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text));
                 final rule = _Rule(value: a, goal: s.goal, color: Color(s.color));
                 return Row(children: [
-                  Icon(subjectIcon(s), size: 16, color: Color(s.color)),
+                  SizedBox(width: 20, child: Icon(subjectIcon(s), size: 18, color: Color(s.color))),
                   const SizedBox(width: Sp.md),
                   if (narrow) Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [name, const SizedBox(height: Sp.sm), rule])) else ...[SizedBox(width: 170, child: name), const SizedBox(width: Sp.lg), Expanded(child: rule)],
                   SizedBox(width: 52, child: Text(gradeText(a), textAlign: TextAlign.end, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()]))),
                 ]);
               }),
             ),
-        ]),
-      ),
+      ]),
     ]);
   }
 }
@@ -709,7 +678,7 @@ class _RulePainter extends CustomPainter {
     final y = size.height / 2;
     for (var i = 0; i <= n; i++) {
       final at = i / n * 10;
-      p.color = at <= v ? dotRest : C.active;
+      p.color = at <= v ? Color.lerp(color, C.s3, .45)! : C.active;
       canvas.drawCircle(Offset(4 + i * step, y), 2, p);
     }
     double x(double g) => 4 + (g / 10 * n).round().clamp(0, n) * step;

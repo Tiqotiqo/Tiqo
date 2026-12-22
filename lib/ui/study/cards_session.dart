@@ -9,7 +9,9 @@ import '../../app/lang.dart';
 import '../../data/models.dart';
 import '../../data/vault.dart';
 import '../../logic/flashcards.dart';
-import '../../mobile/m_kit.dart' show MRound;
+import '../../logic/tiqo_context.dart';
+import '../../mobile/m_kit.dart' show M, MRound;
+import '../ai/ask_tiqo.dart';
 import '../common.dart';
 import '../dots.dart';
 import '../focus/focus_view.dart' show FocusController;
@@ -91,6 +93,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
     for (final c in widget.round.cards) {
       _now[c.card.id] = c.memory;
     }
+    TiqoContext.show(this, _view);
     _home.addListener(() => setState(() => _drag = _from * (1 - _home.value)));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focus.requestFocus();
@@ -99,6 +102,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
 
   @override
   void dispose() {
+    TiqoContext.hide(this);
     _logTime();
     for (final c in [_flip, _in, _go, _home]) {
       c.dispose();
@@ -106,6 +110,31 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
     _focus.dispose();
     super.dispose();
   }
+
+  /// Lo que se ve: la respuesta solo cuando la tarjeta está girada.
+  TiqoView? _view() {
+    if (finished) return null;
+    final c = _card;
+    return TiqoView(
+      kind: 'card',
+      title: c.subject?.name ?? c.note.title,
+      text: [
+        if (c.topic != null) tr('Topic: ${c.topic!.name}', 'Tema: ${c.topic!.name}'),
+        tr('Flashcard question: ${c.card.question}', 'Pregunta de la tarjeta: ${c.card.question}'),
+        _turned ? tr('Answer: ${c.card.answer}', 'Respuesta: ${c.card.answer}') : tr('The answer is still hidden: don\'t give it away.', 'La respuesta sigue tapada: no la digas.'),
+      ].join('\n'),
+    );
+  }
+
+  Future<void> _ask() async {
+    if (finished) return;
+    await askTiqo(context, view: _view(), prompt: _turned ? tr('Explain this answer in simple words, with an example.', 'Explícame esta respuesta con palabras sencillas y un ejemplo.') : tr('Give me a hint without telling me the answer.', 'Dame una pista sin decirme la respuesta.'));
+    if (mounted) _focus.requestFocus();
+  }
+
+  Color get _endTone => switch ({for (final c in _queue) c.subject?.color}) { final x when x.length == 1 && x.first != null => Color(x.first!), _ => C.text };
+
+  Color get _tone => finished || _card.subject == null ? C.text2 : Color(_card.subject!.color);
 
   void _logTime() {
     if (FocusController.instance.running) return;
@@ -226,6 +255,10 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
       finished ? widget.onClose() : (_turned ? _rate(Grade.good) : _turn());
       return KeyEventResult.handled;
     }
+    if (k == LogicalKeyboardKey.keyT) {
+      _ask();
+      return KeyEventResult.handled;
+    }
     final n = switch (e.character) { '1' => 0, '2' => 1, '3' => 2, '4' => 3, _ => -1 };
     if (n >= 0) {
       _turned ? _rate(Grade.values[n]) : _turn();
@@ -267,9 +300,9 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
 
   Widget _top(bool phone) {
     final left = _all.length - _done.length;
-    Widget round(IconData i, String tip, VoidCallback? tap) => phone ? MRound(i, tip: tip, onTap: tap) : IconBtn(i, tip: tip, size: 34, iconSize: 17, onTap: tap);
+    Widget round(IconData i, String tip, VoidCallback? tap) => phone ? MRound(i, tip: tip, onTap: tap) : IconBtn(i, tip: tip, size: 40, fill: C.s4, onTap: tap);
     return Padding(
-      padding: EdgeInsets.fromLTRB(phone ? 16 : Sp.xl, phone ? Sp.sm : Sp.lg, phone ? 16 : Sp.xl, Sp.sm),
+      padding: EdgeInsets.fromLTRB(phone ? M.side : Sp.xl + 2, phone ? Sp.sm : Sp.lg, phone ? M.side : Sp.xl + 2, Sp.sm),
       child: Row(children: [
         round(Ic.x, tr('Leave (Esc)', 'Salir (Esc)'), widget.onClose),
         const SizedBox(width: Sp.lg),
@@ -278,7 +311,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
             child: finished
                 ? const SizedBox.shrink()
                 : _all.length > (phone ? 14 : 36)
-                    ? SizedBox(width: phone ? double.infinity : 420, child: DotTrack(_done.length / _all.length))
+                    ? SizedBox(width: phone ? double.infinity : 420, child: DotTrack(_done.length / _all.length, color: _tone))
                     : _dots(),
           ),
         ),
@@ -287,6 +320,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
           Text(left == 1 ? tr('last one', 'la última') : tr('$left left', 'quedan $left'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
           const SizedBox(width: Sp.sm),
         ],
+        if (!finished) ...[round(Ic.chatAi, tr('Ask Tiqo (T)', 'Pregúntale a Tiqo (T)'), _ask), const SizedBox(width: Sp.sm)],
         AnimatedOpacity(duration: Mo.fast, opacity: _steps.isEmpty ? .3 : 1, child: round(Ic.rotateCcw, tr('Undo (Z)', 'Deshacer (Z)'), _steps.isEmpty ? null : undo)),
       ]),
     );
@@ -303,7 +337,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
           width: id == here ? 18 : 6,
           height: 6,
           margin: const EdgeInsets.symmetric(horizontal: 3),
-          decoration: BoxDecoration(color: id == here ? C.text : (_done.contains(id) ? (_stumbled.contains(id) ? dotRest : C.text2) : (_stumbled.contains(id) ? C.ghost : C.active)), borderRadius: BorderRadius.circular(R.pill)),
+          decoration: BoxDecoration(color: id == here ? C.text : (_done.contains(id) ? (_stumbled.contains(id) ? Color.lerp(_tone, C.s3, .55) : _tone) : (_stumbled.contains(id) ? C.ghost : C.active)), borderRadius: BorderRadius.circular(R.pill)),
         ),
     ]);
   }
@@ -328,7 +362,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
                     child: Transform.scale(
                       scale: 1 - .045 * (k - rise),
                       alignment: Alignment.bottomCenter,
-                      child: Container(width: w, height: h, decoration: BoxDecoration(color: k == 1 ? C.s4 : C.s3, borderRadius: BorderRadius.circular(R.x2 + 4))),
+                      child: Container(width: w, height: h, decoration: BoxDecoration(color: Color.alphaBlend(_tone.withValues(alpha: .06), k == 1 ? C.s4 : C.s3), borderRadius: BorderRadius.circular(R.x2))),
                     ),
                   ),
                 _moving(w, h, phone),
@@ -409,9 +443,9 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
     final pull = _turned ? (_drag.dx / 120).clamp(-1.0, 1.0) : 0.0;
     final place = [if (c.subject != null) c.subject!.name, if (c.topic != null) c.topic!.name else if (c.subject == null) c.note.title].join(' · ');
     return Container(
-      decoration: BoxDecoration(color: back ? C.s7 : C.s6, borderRadius: BorderRadius.circular(R.x2 + 4)),
+      decoration: BoxDecoration(color: Color.alphaBlend(_tone.withValues(alpha: back ? .16 : .09), C.s6), borderRadius: BorderRadius.circular(R.x2)),
       clipBehavior: Clip.antiAlias,
-      padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xl - 4, Sp.xl, Sp.xl - 4),
+      padding: const EdgeInsets.all(Sp.xl),
       child: Column(children: [
         SizedBox(
           height: 24,
@@ -424,7 +458,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
             else if (_memory == null)
               Text(tr('New', 'Nueva'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))
             else
-              CardStrength(_memory),
+              CardStrength(_memory, color: _tone),
           ]),
         ),
         Expanded(
@@ -496,17 +530,17 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
     return Center(
       key: const ValueKey('end'),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(Sp.xl),
+        padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 600 ? M.side : Sp.xl, vertical: Sp.xl),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Wrap(spacing: 8, runSpacing: 8, children: [
+            Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
               for (final (i, id) in _all.take(120).indexed)
                 TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: 1),
                   duration: reduceMotion ? Duration.zero : Duration(milliseconds: 260 + i * 22),
                   curve: Mo.pop,
-                  builder: (_, v, _) => Transform.scale(scale: v, child: Container(width: 14, height: 14, decoration: BoxDecoration(color: _stumbled.contains(id) ? C.ghost : C.text, shape: BoxShape.circle))),
+                  builder: (_, v, _) => Transform.scale(scale: v, child: Container(width: 14, height: 14, decoration: BoxDecoration(color: _stumbled.contains(id) ? Color.lerp(_endTone, C.s3, .65) : _endTone, shape: BoxShape.circle))),
                 ),
             ]),
             const SizedBox(height: Sp.xl),
@@ -580,8 +614,9 @@ class CardText extends StatelessWidget {
 
 /// Lo firme que está una tarjeta: de cero a cuatro puntos.
 class CardStrength extends StatelessWidget {
-  const CardStrength(this.memory, {super.key});
+  const CardStrength(this.memory, {super.key, this.color = C.text2});
   final CardMemory? memory;
+  final Color color;
 
   static final names = [tr('New', 'Nueva'), tr('Just started', 'Recién empezada'), tr('Settling', 'Asentándose'), tr('Solid', 'Firme'), tr('Yours for good', 'Ya es tuya')];
 
@@ -591,7 +626,7 @@ class CardStrength extends StatelessWidget {
     return Tooltip(
       message: names[l],
       waitDuration: const Duration(milliseconds: 300),
-      child: SizedBox(width: 32, height: 16, child: Center(child: DotTrack.count(l, 4, color: C.text2))),
+      child: SizedBox(width: 32, height: 16, child: Center(child: DotTrack.count(l, 4, color: color))),
     );
   }
 }
