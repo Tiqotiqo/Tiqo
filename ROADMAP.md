@@ -38,22 +38,22 @@ The goal is an app that feels quiet and effortless, where every screen follows t
 - [ ] Fewer, consistent text styles, colors, corners and timings across the whole app
 - [ ] Smoother, faster navigation and lighter screens on low-end phones
 - [ ] Themes with light mode, accent strength and an optional paper texture
-- [ ] Interface scale for small and large screens
+- [x] Interface scale for small and large screens
 - [ ] Keyboard shortcuts in every section
 
 ### 2. Blocks in notes
 - [x] Type `/` to insert anything: table, callout, quote, code, to-do, heading, formula, diagram, divider, embedded note
-- [ ] Embed a canvas, a board, a database or another note inside a note
-- [ ] Drag blocks to reorder them
+- [x] Embed a canvas, a board, a database or another note inside a note
+- [x] Drag blocks to reorder them
 - [x] Daily notes: one page per day for thoughts and tasks
 - [x] Publish a note: export its Markdown as clean, basic HTML to paste into your blog or website
 
 ### 3. Databases and collections
 Tables that work as databases, for anything you want to track.
 - [x] Properties: text, number, date, select, tags, checkbox, progress, rating and link
-- [ ] File property
+- [x] File property
 - [x] Views: table, board and gallery, each with its own filters and sorting
-- [ ] Calendar view
+- [x] Calendar view
 - [x] Put a database inside a note with `/database` and edit it there
 - [x] Ready-made collections, starting with **books**: realistic covers on a wooden shelf, the page you're on, pace, status, rating, dates and notes
 - [x] Look a book up in any language by title, author or ISBN and fill in its cover, author and pages (data from Open Library)
@@ -61,8 +61,8 @@ Tables that work as databases, for anything you want to track.
 - [x] Reading time on the calendar, a nudge when you leave a book alone and what you're reading on Home
 - [x] Books inside notes, tasks, boards and canvases
 - [x] Templates to start from: courses, vocabulary, projects, movies and shows
-- [ ] More collections: readings and papers
-- [ ] Dashboards: put collections, tasks and notes together on one canvas
+- [x] More collections: readings and papers
+- [x] Dashboards: put collections, tasks and notes together on one canvas
 
 ### 4. Classes and lectures
 For the classes you can't attend, and for reviewing the ones you did.
@@ -72,11 +72,11 @@ For the classes you can't attend, and for reviewing the ones you did.
 
 ### 5. Split view
 - [x] Two sections side by side, any combination: vault and canvas, lecture and notes, PDF and board
-- [ ] Swap sides, resize and keep your favorite layouts
+- [x] Swap sides, resize and keep your favorite layouts
 
 ### 6. More for students
-- [ ] Flashcards with spaced repetition, made from your notes
-- [ ] Grade tracker and average per subject and term
+- [x] Flashcards with spaced repetition, made from your notes
+- [x] Grade tracker and average per subject and term
 - [ ] Spaces to keep school, work and personal apart
 - [ ] Classmates and group work: assign tasks to people
 - [ ] Import from Obsidian, Notion and Markdown; export to Markdown and PDF
