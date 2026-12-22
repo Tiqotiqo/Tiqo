@@ -1,0 +1,951 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+import '../../app/icons.dart';
+import '../../app/lang.dart';
+import '../../app/native/win_native.dart' show hasNativeWindow, openExternal;
+import '../../app/native/drag_zone.dart' show NativeWindow;
+import '../../app/shell.dart' show DragArea;
+import '../../app/wallpaper.dart';
+import '../../data/app_state.dart';
+import '../../data/vault.dart';
+import '../../logic/epub.dart';
+import '../../logic/flashcards.dart' show appendCard;
+import '../../logic/tiqo_context.dart';
+import '../../mobile/m_kit.dart' show onPhone;
+import '../../mobile/m_sheet.dart' show showMSheet;
+import '../ai/ask_tiqo.dart';
+import '../common.dart';
+import '../kit.dart';
+import '../library/book_editor.dart' show bookNote, openBookNote;
+import '../library/book_links.dart' show endPlan;
+import '../library/library_view.dart' show bookName;
+import '../mascot.dart';
+import 'book_files.dart';
+import 'epub_body.dart';
+import 'pdf_body.dart';
+import 'read_marks.dart';
+import 'reader_end.dart';
+import 'reader_kit.dart';
+import 'reader_panel.dart';
+import 'reader_skin.dart';
+
+/// El último libro leído se queda a mano: volver a abrirlo no espera.
+abstract final class EpubDesk {
+  static String? _path;
+  static EpubBook? _book;
+
+  static void put(String path, EpubBook b) {
+    _path = path;
+    _book = b;
+  }
+
+  static EpubBook? at(String path) => _path == path ? _book : null;
+
+  static Future<EpubBook> open(String path) async {
+    final hit = at(path);
+    if (hit != null) return hit;
+    final b = await compute(_parse, path);
+    put(path, b);
+    return b;
+  }
+
+  static EpubBook _parse(String path) => parseEpub(BookFiles.readNow(path));
+}
+
+String epubFault(Object e) => switch (e is EpubError ? e.fault : EpubFault.broken) {
+      EpubFault.drm => tr('This book is locked by the shop that sold it (DRM), so only its own app can open it.', 'Este libro lleva el candado de la tienda que lo vendió (DRM) y solo se abre en su app.'),
+      EpubFault.empty => tr('This book has no text inside.', 'Este libro no trae texto dentro.'),
+      EpubFault.tooBig => tr('This file is too big to open.', 'Este archivo es demasiado grande para abrirlo.'),
+      EpubFault.broken => tr('This file is damaged, or it isn\'t an EPUB.', 'Este archivo está dañado o no es un EPUB.'),
+    };
+
+class ReaderPage extends StatefulWidget {
+  const ReaderPage({super.key, required this.book, required this.path});
+  final Book book;
+  final String path;
+
+  @override
+  State<ReaderPage> createState() => _ReaderPageState();
+}
+
+class _ReaderPageState extends State<ReaderPage> {
+  final _ctl = ReaderCtl();
+  final _focus = FocusNode();
+  final _bar = GlobalKey();
+  var _prefs = ReaderPrefs.load();
+  late final List<ReadMark> _marks = marksOf(b);
+  EpubBook? _epub;
+  String? _fault;
+  int _pdfPages = 0;
+  bool _ui = true;
+  bool _mouseOn = false;
+  bool _panel = false;
+  bool _type = false;
+  bool _ended = false;
+  PanelTab _tab = PanelTab.chapters;
+  String _query = '';
+  String? _back;
+  Offset _shift = Offset.zero;
+  Timer? _hide;
+  Timer? _keep;
+  Timer? _warm;
+
+  late int _far = b.status == BookStatus.reading ? b.page : 0;
+  ReaderNow? _last;
+  DateTime _since = DateTime.now();
+  late double _pace = AppState.instance.setting<num>(_paceKey, b.isPdf ? 900 : 1100).toDouble();
+
+  Book get b => widget.book;
+  bool get _pdf => b.isPdf;
+  String get _paceKey => b.isPdf ? 'rdPdfPace' : 'rdPace';
+  int get _pages => b.pages > 0 ? b.pages : (_epub?.paperPages ?? max(1, _pdfPages));
+
+  @override
+  void initState() {
+    super.initState();
+    _ctl
+      ..onEnd = _end
+      ..onCenter = (() => _show(!_ui, stay: true))
+      ..onLink = ((u) => openExternal(u))
+      ..onJump = _jump
+      ..onNote = _footnote
+      ..endLabel = tr('Finish the book', 'Terminar el libro');
+    _ctl.now.addListener(_moved);
+    _ctl.pick.addListener(() {
+      final host = context.findRenderObject();
+      if (host is RenderBox && host.hasSize) _shift = host.globalToLocal(Offset.zero);
+    });
+    TiqoContext.show(this, _view);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) MascotStage.zen.value = true;
+    });
+    if (onPhone) WakelockPlus.enable().catchError((_) {});
+    // En el móvil las barras tapan texto: solo salen solas la primera vez, para que se sepa que están.
+    if (onPhone && AppState.instance.setting('rdSeen', false)) _ui = false;
+    AppState.instance.setSettingQuiet('rdSeen', true);
+    _hideSoon(3200);
+    if (_pdf) return;
+    final ready = EpubDesk.at(widget.path);
+    if (ready != null) {
+      _open(ready);
+    } else {
+      EpubDesk.open(widget.path).then((e) {
+        if (mounted) setState(() => _open(e));
+      }, onError: (Object e) {
+        if (mounted) setState(() => _fault = epubFault(e));
+      });
+    }
+  }
+
+  void _open(EpubBook e) {
+    _epub = e;
+    if (b.pages <= 0) b.pages = e.paperPages;
+    for (final m in _marks) {
+      m.settle(e);
+    }
+    _ctl
+      ..find = ((q) async => [for (final h in e.find(q)) (place: '${h.block}:${h.start}', length: h.end - h.start, before: h.before, found: h.found, after: h.after, where: e.chapterTitle(h.block))])
+      ..outline.value = [for (final c in e.toc) (title: c.title, depth: c.depth, place: '${c.block}:0', at: e.starts[c.block] / e.length)];
+  }
+
+  int get _start {
+    final e = _epub!;
+    final p = readPlace(b.place);
+    if (p != null && p.$1 < e.blocks.length) return e.offsetOf(p.$1, p.$2);
+    return b.page > 0 && b.status != BookStatus.finished ? (b.page / _pages * e.length).round().clamp(0, e.length - 1) : 0;
+  }
+
+  @override
+  void dispose() {
+    _hide?.cancel();
+    _warm?.cancel();
+    TiqoContext.hide(this);
+    if (onPhone) WakelockPlus.disable().catchError((_) {});
+    if (_keep?.isActive ?? false) {
+      _keep!.cancel();
+      scheduleMicrotask(() => Vault.instance.saveBook(b));
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => MascotStage.zen.value = false);
+    _ctl.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  TiqoView? _view() {
+    final n = _ctl.now.value;
+    if (n == null) return null;
+    return TiqoView(kind: 'book', title: [bookName(b), if (b.author.isNotEmpty) b.author, if (n.chapter.isNotEmpty) n.chapter].join(' · '), text: n.text);
+  }
+
+  // Avance
+
+  int _pageOf(ReaderNow n) => n.last ? _pages : (n.done * _pages).round().clamp(n.done > 0 ? 1 : 0, _pages);
+
+  void _moved() {
+    final n = _ctl.now.value;
+    if (n == null) return;
+    final old = _last, now = DateTime.now();
+    _last = n;
+    if (n.move == ReadMove.still && old?.place == n.place) return setState(() {});
+    if (n.move == ReadMove.turn && old != null && n.from >= old.from) {
+      final chars = old.to - old.from, took = now.difference(_since).inMilliseconds / 60000;
+      if (chars > 150 && took > .05 && took < 4) {
+        _pace = _pace * .85 + (chars / took).clamp(250, 3500) * .15;
+        AppState.instance.setSettingQuiet(_paceKey, _pace.round());
+      }
+      if (b.status == BookStatus.toRead || b.status == BookStatus.dropped) b.moveTo(BookStatus.reading);
+      b.readOn(now);
+    }
+    _since = now;
+    b.place = n.place;
+    if (b.status != BookStatus.finished && n.move != ReadMove.still) {
+      final p = _pageOf(n);
+      if (n.move == ReadMove.turn && p > _far) {
+        b.page = _far;
+        b.readTo(p, now);
+      } else {
+        b.page = p;
+      }
+      _far = max(_far, p);
+    }
+    if (n.move != ReadMove.still) _save();
+    setState(() {});
+  }
+
+  void _save() {
+    _keep?.cancel();
+    _keep = Timer(const Duration(milliseconds: 1200), () => Vault.instance.saveBook(b));
+  }
+
+  void _end() {
+    if (_ended) return;
+    if (b.status != BookStatus.finished) {
+      b.readTo(_pages);
+      b.moveTo(BookStatus.finished);
+      b.place = '';
+      endPlan(context, b);
+      _save();
+      MascotCheer.fire();
+    }
+    haptic(true);
+    _show(false);
+    setState(() {
+      _ended = true;
+      _panel = _type = false;
+    });
+  }
+
+  // Barras
+
+  void _show(bool on, {bool stay = false}) {
+    _hide?.cancel();
+    if (_ui != on) setState(() => _ui = on);
+    if (!on && (_type || _panel)) setState(() => _type = _panel = false);
+    if (on && !stay) _hideSoon(2600);
+  }
+
+  void _hideSoon(int ms) {
+    _hide?.cancel();
+    _hide = Timer(Duration(milliseconds: ms), () {
+      // Con texto elegido la hoja no se mueve: se separaría de su barra.
+      if (mounted && _ctl.pick.value != null) return _hideSoon(1200);
+      if (mounted && !_type && !_panel && !_mouseOn && _ui) setState(() => _ui = false);
+    });
+  }
+
+  void _hover(PointerEvent e, Size size) {
+    if (e.kind != PointerDeviceKind.mouse) return;
+    final near = e.localPosition.dy < 76 || e.localPosition.dy > size.height - 84;
+    if (near == _mouseOn) return;
+    _mouseOn = near;
+    near ? _show(true, stay: true) : _hideSoon(900);
+  }
+
+  void _jump(String place) {
+    final from = _ctl.now.value?.place;
+    _ctl.port?.go(place);
+    if (from != null && from != place) {
+      setState(() => _back = from);
+      _warm?.cancel();
+      _warm = Timer(const Duration(seconds: 12), () {
+        if (mounted) setState(() => _back = null);
+      });
+    }
+  }
+
+  void _goTo(String place, {int? length}) {
+    final from = _ctl.now.value?.place;
+    final e = _epub;
+    if (e != null && length != null) {
+      final p = readPlace(place)!;
+      _ctl.port?.go(place, to: e.offsetOf(p.$1, p.$2) + length, light: true);
+    } else {
+      _ctl.port?.go(place, to: length, light: length != null);
+    }
+    if (from != null && from != place) setState(() => _back = from);
+    _warm?.cancel();
+    _warm = Timer(const Duration(seconds: 12), () {
+      if (mounted) setState(() => _back = null);
+    });
+  }
+
+  void _slideTo(double at) {
+    final e = _epub;
+    if (e != null) {
+      final (k, c) = e.placeAt((at * e.length).round());
+      _jump('$k:$c');
+    } else {
+      _jump('${(at * _pdfPages).ceil().clamp(1, max(1, _pdfPages))}');
+    }
+  }
+
+  (String, String) _labelAt(double at) {
+    var t = '';
+    for (final o in _ctl.outline.value) {
+      if (o.at <= at + .0001) t = o.title;
+    }
+    final p = (at * _pages).ceil().clamp(1, _pages);
+    return (t, tr('Page $p of $_pages', 'Página $p de $_pages'));
+  }
+
+  void _setPrefs(ReaderPrefs p) {
+    p.save();
+    _ctl.port?.clear();
+    setState(() => _prefs = p);
+  }
+
+  Future<void> _openPanel(PanelTab t) async {
+    _ctl.port?.clear();
+    if (MediaQuery.sizeOf(context).width >= 700) {
+      final same = _panel && _tab == t;
+      setState(() {
+        _type = false;
+        _tab = t;
+        _panel = !same;
+        _ui = true;
+      });
+      if (same) _hideSoon(1200);
+      return;
+    }
+    _tab = t;
+    await showMSheet<void>(
+      context,
+      scroll: false,
+      builder: (ctx) => SizedBox(height: MediaQuery.sizeOf(ctx).height * .74, child: _contents(ctx, close: () => Navigator.pop(ctx))),
+    );
+  }
+
+  Widget _contents(BuildContext ctx, {VoidCallback? close}) => ReaderPanel(
+        key: ValueKey(_tab),
+        ctl: _ctl,
+        tab: _tab,
+        marks: () => _sorted,
+        pageAt: (at) => (at * _pages).floor() + 1,
+        query: _query,
+        onQuery: (q) => _query = q,
+        onErase: _erase,
+        onClose: close == null ? () => setState(() => _panel = false) : null,
+        onGo: (p, {length}) {
+          close?.call();
+          _goTo(p, length: length);
+        },
+      );
+
+  List<ReadMark> get _sorted => [..._marks]..sort((a, z) => a.page != z.page ? a.page - z.page : (a.block != z.block ? a.block - z.block : a.char - z.char));
+
+  Future<void> _openType() async {
+    _ctl.port?.clear();
+    if (MediaQuery.sizeOf(context).width >= 700) {
+      setState(() {
+        _panel = false;
+        _type = !_type;
+        _ui = true;
+      });
+      if (!_type) _hideSoon(1200);
+      return;
+    }
+    await showMSheet<void>(
+      context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => TypePanel(
+          prefs: _prefs,
+          pdf: _pdf,
+          onZoom: _ctl.zoom,
+          onChanged: (p) {
+            _setPrefs(p);
+            set(() {});
+          },
+        ),
+      ),
+    );
+  }
+
+  // Marcas
+
+  void _keepAll() {
+    keepMarks(b, _marks);
+    _ctl.port?.refresh();
+    if (mounted) setState(() {});
+  }
+
+  ReadMark? get _flagHere {
+    final n = _ctl.now.value;
+    if (n == null) return null;
+    for (final m in _marks) {
+      if (!m.flag) continue;
+      if (_pdf ? '${m.page}' == n.place : (m.from(_epub!) >= n.from && m.from(_epub!) < max(n.to, n.from + 1))) return m;
+    }
+    return null;
+  }
+
+  void _flag() {
+    final n = _ctl.now.value;
+    if (n == null) return;
+    haptic();
+    final had = _flagHere;
+    if (had != null) {
+      _marks.remove(had);
+    } else {
+      final p = readPlace(n.place)!;
+      final line = n.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+      final text = line.length > 90 ? '${line.substring(0, 90)}…' : line;
+      _marks.add(_pdf ? ReadMark(flag: true, page: p.$1, text: text.isEmpty ? tr('Page ${p.$1}', 'Página ${p.$1}') : text, chapter: n.chapter) : ReadMark(flag: true, block: p.$1, char: p.$2, text: text, chapter: n.chapter));
+    }
+    _keepAll();
+  }
+
+  void _erase(ReadMark m) {
+    final at = _marks.indexOf(m);
+    if (at < 0) return;
+    _marks.removeAt(at);
+    _ctl.port?.clear();
+    _keepAll();
+    if (m.note.isNotEmpty) {
+      toast(context, tr('Highlight removed', 'Subrayado quitado'), onUndo: () {
+        _marks.add(m);
+        _keepAll();
+      });
+    }
+  }
+
+  ReadMark _draw(ReaderPick p, int ink) {
+    final m = p.mark ?? p.fresh!;
+    m.ink = ink;
+    if (p.mark == null) {
+      final e = _epub;
+      if (e != null) _marks.removeWhere((x) => !x.flag && x.note.isEmpty && x.from(e) >= m.from(e) && x.to(e) <= m.to(e));
+      _marks.add(m);
+    }
+    AppState.instance.setSettingQuiet('rdInk', ink);
+    return m;
+  }
+
+  void _ink(ReaderPick p, int ink) {
+    haptic();
+    if (p.mark != null && p.mark!.ink == ink) return _erase(p.mark!);
+    _draw(p, ink);
+    _ctl.port?.clear();
+    _keepAll();
+  }
+
+  Future<void> _write(ReaderPick p) async {
+    final c = TextEditingController(text: p.mark?.note ?? '');
+    final ok = await showSqDialog<bool>(
+      context,
+      width: 440,
+      scroll: true,
+      builder: (ctx) => SqAlert(
+        title: tr('About this', 'Sobre esto'),
+        actions: dialogActions(ctx, ok: tr('Save', 'Guardar'), onOk: () => Navigator.pop(ctx, true)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _Quote(p.text, color: p.mark?.color ?? markInks[_lastInk]),
+          const SizedBox(height: Sp.md),
+          Field(controller: c, autofocus: true, maxLines: 4, hint: tr('What it makes you think', 'Lo que te hace pensar')),
+        ]),
+      ),
+    );
+    final t = c.text.trim();
+    Future.delayed(const Duration(milliseconds: 600), c.dispose);
+    if (ok != true || !mounted) return;
+    _draw(p, p.mark?.ink ?? _lastInk).note = t;
+    _ctl.port?.clear();
+    _keepAll();
+  }
+
+  int get _lastInk => AppState.instance.setting<int>('rdInk', 0).clamp(0, markInks.length - 1);
+
+  String get _where {
+    final n = _ctl.now.value;
+    return [if (n != null && n.chapter.isNotEmpty) n.chapter, if (n != null) tr('p. ${_pageOf(n)}', 'p. ${_pageOf(n)}')].join(', ');
+  }
+
+  void _quote(ReaderPick p) {
+    final n = bookNote(b);
+    final body = n.body.trimRight();
+    final cite = p.text.trim().split('\n').where((l) => l.trim().isNotEmpty).map((l) => '> ${l.trim()}').join('\n> \n');
+    Vault.instance.updateNote(n, (n) => n.body = '${body.isEmpty ? '' : '$body\n\n'}$cite\n> — *$_where*\n');
+    _ctl.port?.clear();
+    toast(context, tr('It\'s in the book\'s note', 'Ya está en la nota del libro'));
+  }
+
+  Future<void> _card(ReaderPick p) async {
+    final q = TextEditingController(), a = TextEditingController(text: p.text.replaceAll(RegExp(r'\s+'), ' ').trim());
+    var empty = false;
+    final ok = await showSqDialog<bool>(
+      context,
+      width: 460,
+      scroll: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SqAlert(
+          title: tr('Review card', 'Tarjeta de repaso'),
+          actions: dialogActions(ctx, ok: tr('Create', 'Crear'), onOk: () {
+            if (q.text.trim().isEmpty || a.text.trim().isEmpty) return set(() => empty = true);
+            Navigator.pop(ctx, true);
+          }),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Field(controller: q, autofocus: true, maxLines: 2, hint: tr('What do you want to be asked?', '¿Qué quieres que te pregunte?')),
+            const SizedBox(height: Sp.sm),
+            Field(controller: a, maxLines: 5, hint: tr('Answer', 'Respuesta')),
+            const SizedBox(height: Sp.md),
+            Text(
+              empty ? tr('It needs a question and an answer.', 'Le falta la pregunta o la respuesta.') : tr('It\'s kept in the book\'s note and comes up when you review.', 'Se guarda en la nota del libro y sale cuando repasas.'),
+              style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, height: 1.4, color: empty ? C.late : C.faint),
+            ),
+          ]),
+        ),
+      ),
+    );
+    final question = q.text.trim(), answer = a.text.trim();
+    Future.delayed(const Duration(milliseconds: 600), () {
+      q.dispose();
+      a.dispose();
+    });
+    if (ok != true || !mounted) return;
+    final n = bookNote(b);
+    Vault.instance.updateNote(n, (n) => n.body = appendCard(n.body, question, answer));
+    _ctl.port?.clear();
+    toast(context, tr('Card ready to review', 'Tarjeta lista para repasar'));
+  }
+
+  void _askTiqo([ReaderPick? p]) {
+    final v = _view();
+    _ctl.port?.clear();
+    askTiqo(context, view: v, prompt: p == null ? null : tr('Explain this passage from “${bookName(b)}”:\n\n“${p.text}”', 'Explícame este trozo de «${bookName(b)}»:\n\n«${p.text}»'));
+  }
+
+  Future<void> _footnote(String text, String? place, Offset at) => showSqDialog<void>(
+        context,
+        width: 420,
+        scroll: true,
+        builder: (ctx) => Padding(
+          padding: const EdgeInsets.all(Sp.xl),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(tr('Note', 'Nota'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+            const SizedBox(height: Sp.sm),
+            Text(text, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w500, color: C.text, height: 1.5)),
+            if (place != null) ...[
+              const SizedBox(height: Sp.lg),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Btn(tr('Go there', 'Ir a ella'), onTap: () {
+                  Navigator.pop(ctx);
+                  _jump(place);
+                }),
+              ),
+            ],
+          ]),
+        ),
+      );
+
+  // Teclado
+
+  KeyEventResult _key(FocusNode node, KeyEvent e) {
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    final k = e.logicalKey, ctrl = HardwareKeyboard.instance.isControlPressed || HardwareKeyboard.instance.isMetaPressed;
+    final typing = FocusManager.instance.primaryFocus?.context?.widget is EditableText;
+    if (k == LogicalKeyboardKey.escape) {
+      if (_ctl.pick.value != null) {
+        _ctl.port?.clear();
+      } else if (_panel || _type) {
+        setState(() => _panel = _type = false);
+        _focus.requestFocus();
+      } else if (_ended) {
+        setState(() => _ended = false);
+      } else {
+        Navigator.maybePop(context);
+      }
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.keyF) {
+      _openPanel(PanelTab.find);
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.keyC && _ctl.pick.value != null) {
+      copyText(context, _ctl.pick.value!.text);
+      _ctl.port?.clear();
+      return KeyEventResult.handled;
+    }
+    if (typing || ctrl) return KeyEventResult.ignored;
+    final fwd = k == LogicalKeyboardKey.arrowRight || k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.pageDown || (k == LogicalKeyboardKey.space && !HardwareKeyboard.instance.isShiftPressed);
+    final bwd = k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.pageUp || k == LogicalKeyboardKey.space;
+    if (_ended && bwd) {
+      setState(() => _ended = false);
+      return KeyEventResult.handled;
+    }
+    if (fwd || bwd) {
+      if (!_ended) _ctl.port?.turn(fwd ? 1 : -1);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.home) _slideTo(0);
+    if (k == LogicalKeyboardKey.end) _slideTo(.9999);
+    if (k == LogicalKeyboardKey.keyB || k == LogicalKeyboardKey.keyM) _flag();
+    final up = k == LogicalKeyboardKey.add || k == LogicalKeyboardKey.numpadAdd || k == LogicalKeyboardKey.equal, down = k == LogicalKeyboardKey.minus || k == LogicalKeyboardKey.numpadSubtract;
+    if (up || down) _pdf ? _ctl.zoom?.call(up ? 1 : -1) : _setPrefs(_prefs.but(size: (_prefs.size + (up ? 1 : -1)).clamp(ReaderPrefs.minSize, ReaderPrefs.maxSize)));
+    return KeyEventResult.ignored;
+  }
+
+  // Dibujo
+
+  String get _left {
+    final n = _ctl.now.value;
+    if (n == null || n.chapterLeft <= 0) return '';
+    final m = (n.chapterLeft / _pace).ceil();
+    final named = _ctl.outline.value.isNotEmpty;
+    if (m > 240) return '';
+    if (m <= 1) return named ? tr('Under a minute left in the chapter', 'Menos de un minuto de capítulo') : tr('Under a minute left', 'Menos de un minuto');
+    return named ? tr('~$m min left in the chapter', '~$m min de capítulo') : tr('~$m min left', 'Quedan ~$m min');
+  }
+
+  Widget _foot(ReaderSkin skin, EdgeInsets safe, bool phone) {
+    final n = _ctl.now.value;
+    if (n == null) return const SizedBox.shrink();
+    final style = TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: skin.faint, height: 1.3, fontFeatures: const [FontFeature.tabularFigures()]);
+    final page = tr('${_pageOf(n)} of $_pages', '${_pageOf(n)} de $_pages');
+    return Padding(
+      padding: EdgeInsets.fromLTRB(phone ? Sp.xl : Sp.x2, 0, phone ? Sp.xl : Sp.x2, safe.bottom + (phone ? Sp.md : Sp.lg)),
+      child: Row(children: [
+        Expanded(child: Text(_left.isEmpty ? n.chapter : _left, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+        const SizedBox(width: Sp.md),
+        Text(page, style: style),
+      ]),
+    );
+  }
+
+  Widget _top(ReaderSkin skin, EdgeInsets safe, bool phone) {
+    final n = _ctl.now.value;
+    final flagged = _flagHere != null;
+    final back = InkIcon(Ic.chevronLeft, skin: skin, tip: tr('Back to the Library', 'Volver a la Biblioteca'), onTap: () => Navigator.maybePop(context));
+    final flag = InkIcon(flagged ? IcF.bookmark : Ic.bookmark, skin: skin, tint: flagged ? C.late : null, tip: flagged ? tr('Remove the bookmark', 'Quitar el marcador') : tr('Bookmark this page', 'Marcar esta página'), onTap: n == null ? null : _flag);
+    final name = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: phone ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
+      Text(bookName(b), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: skin.title, height: 1.3)),
+      if (n != null && n.chapter.isNotEmpty) Text(n.chapter, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: skin.faint, height: 1.3)),
+    ]);
+    final row = Container(
+      padding: EdgeInsets.fromLTRB(safe.left + Sp.sm, safe.top + Sp.xs, safe.right + Sp.sm, Sp.xs),
+      decoration: BoxDecoration(color: skin.bar, border: Border(bottom: BorderSide(color: skin.line))),
+      child: SizedBox(
+        height: 48,
+        child: Row(children: [
+          back,
+          const SizedBox(width: Sp.xs),
+          Expanded(child: name),
+          const SizedBox(width: Sp.xs),
+          if (!phone) ...[
+            InkIcon(Ic.menu, skin: skin, on: _panel && _tab != PanelTab.find, tip: tr('Contents', 'Índice'), onTap: () => _openPanel(PanelTab.chapters)),
+            InkIcon(Ic.search, skin: skin, on: _panel && _tab == PanelTab.find, tip: tr('Search  Ctrl F', 'Buscar  Ctrl F'), onTap: () => _openPanel(PanelTab.find)),
+            InkIcon(Ic.sparkle, skin: skin, tip: tr('Ask Tiqo about this page', 'Pregúntale a Tiqo por esta página'), onTap: n == null ? null : _askTiqo),
+          ],
+          flag,
+          if (!phone) ...[
+            _Aa(key: _bar, skin: skin, on: _type, onTap: _openType),
+            if (hasNativeWindow && Wallpaper.instance.ownTitleBar) ...[
+              Container(width: 1, height: 18, margin: const EdgeInsets.symmetric(horizontal: Sp.sm), color: skin.line),
+              InkIcon(Ic.minus, skin: skin, tip: tr('Minimize', 'Minimizar'), onTap: NativeWindow.minimize),
+              InkIcon(Ic.square, skin: skin, tip: tr('Maximize', 'Maximizar'), onTap: NativeWindow.toggleMaximize),
+              InkIcon(Ic.x, skin: skin, tip: tr('Close Tiqotiqo', 'Cerrar Tiqotiqo'), onTap: NativeWindow.close),
+            ],
+          ],
+        ]),
+      ),
+    );
+    return phone ? row : DragArea(child: row);
+  }
+
+  Widget _bottom(ReaderSkin skin, EdgeInsets safe, bool phone) {
+    final n = _ctl.now.value;
+    final style = TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: skin.soft, height: 1.3, fontFeatures: const [FontFeature.tabularFigures()]);
+    final track = ReadTrack(at: n?.at ?? 0, cuts: [for (final o in _ctl.outline.value) if (o.depth == 0) o.at], skin: skin, label: _labelAt, onGo: _slideTo);
+    final page = n == null ? '' : tr('${_pageOf(n)} of $_pages', '${_pageOf(n)} de $_pages');
+    return Container(
+      padding: EdgeInsets.fromLTRB(safe.left + (phone ? Sp.lg : Sp.x2), Sp.sm, safe.right + (phone ? Sp.lg : Sp.x2), safe.bottom + (phone ? Sp.xs : Sp.md)),
+      decoration: BoxDecoration(color: skin.bar, border: Border(top: BorderSide(color: skin.line))),
+      child: phone
+          ? Column(mainAxisSize: MainAxisSize.min, children: [
+              track,
+              Padding(padding: const EdgeInsets.symmetric(horizontal: Sp.sm), child: Row(children: [Expanded(child: Text(_left, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)), Text(page, style: style)])),
+              const SizedBox(height: Sp.xs),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Transform.translate(offset: const Offset(-Sp.sm, 0), child: InkIcon(Ic.menu, size: 48, skin: skin, tip: tr('Contents', 'Índice'), onTap: () => _openPanel(PanelTab.chapters))),
+                InkIcon(Ic.search, size: 48, skin: skin, tip: tr('Search', 'Buscar'), onTap: () => _openPanel(PanelTab.find)),
+                InkIcon(Ic.sparkle, size: 48, skin: skin, tip: tr('Ask Tiqo about this page', 'Pregúntale a Tiqo por esta página'), onTap: n == null ? null : _askTiqo),
+                Transform.translate(offset: const Offset(Sp.sm, 0), child: _Aa(skin: skin, size: 48, on: false, onTap: _openType)),
+              ]),
+            ])
+          : Row(children: [
+              SizedBox(width: 210, child: Text(_left.isEmpty ? n?.chapter ?? '' : _left, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+              const SizedBox(width: Sp.lg),
+              Expanded(child: track),
+              const SizedBox(width: Sp.lg),
+              SizedBox(width: 210, child: Text(page, textAlign: TextAlign.end, style: style)),
+            ]),
+    );
+  }
+
+  Widget _reveal({required bool on, required double from, required Widget child}) => IgnorePointer(
+        ignoring: !on,
+        child: AnimatedSlide(
+          offset: Offset(0, on || reduceMotion ? 0 : from),
+          duration: on ? Mo.panel : Mo.base,
+          curve: on ? Mo.settle : Mo.exit,
+          child: AnimatedOpacity(opacity: on ? 1 : 0, duration: on ? Mo.base : Mo.fast, child: ExcludeFocus(excluding: !on, child: child)),
+        ),
+      );
+
+  Widget _picker(Size size, EdgeInsets safe) => ValueListenableBuilder(
+        valueListenable: _ctl.pick,
+        builder: (context, p, _) {
+          if (p == null) return const SizedBox.shrink();
+          final at = pickSpot(p.rect.shift(_shift), Size(PickBar.width, PickBar.height(p)), size, safe);
+          return Stack(children: [
+            Positioned(
+              left: at.dx,
+              top: at.dy,
+              child: Entrance(
+                key: ValueKey(p),
+                offset: 6,
+                child: PickBar(
+                  pick: p,
+                  onInk: (i) => _ink(p, i),
+                  onNote: () => _write(p),
+                  onCopy: () {
+                    copyText(context, p.text);
+                    _ctl.port?.clear();
+                  },
+                  onCard: () => _card(p),
+                  onQuote: () => _quote(p),
+                  onTiqo: () => _askTiqo(p),
+                  onErase: () => _erase(p.mark!),
+                ),
+              ),
+            ),
+          ]);
+        },
+      );
+
+  /// En el móvil la hoja se encoge entre las barras: así no tapan ni la primera línea ni la última.
+  Widget _shrink(Size size, EdgeInsets safe, EdgeInsets insets, bool can) {
+    final top = safe.top + 57 + Sp.sm, end = size.height - safe.bottom - 112 - Sp.sm;
+    final k = ((end - top) / (size.height - insets.vertical)).clamp(.6, .98);
+    final pivot = (top - k * insets.top) / (1 - k);
+    return AnimatedScale(
+      scale: can && _ui && _ctl.now.value != null ? k : 1,
+      alignment: Alignment(0, pivot / size.height * 2 - 1),
+      duration: reduceMotion ? Duration.zero : (_ui ? Mo.panel : Mo.base),
+      curve: Mo.settle,
+      child: _body(insets),
+    );
+  }
+
+  Widget _body(EdgeInsets insets) {
+    if (_fault != null) return _Broken(text: _fault!, skin: _prefs.skin);
+    if (_pdf) {
+      return PdfBody(
+        path: widget.path,
+        prefs: _prefs,
+        ctl: _ctl,
+        start: int.tryParse(b.place) ?? max(1, b.status == BookStatus.finished ? 1 : b.page),
+        marks: _marks,
+        insets: insets,
+        onPages: (n) {
+          _pdfPages = n;
+          if (b.pages <= 0) b.pages = n;
+          if (mounted) setState(() {});
+        },
+      );
+    }
+    final e = _epub;
+    if (e == null) return Center(child: BlockLoader(color: _prefs.skin.soft));
+    return EpubBody(book: e, prefs: _prefs, ctl: _ctl, start: _start, marks: _marks, insets: insets);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = _prefs.skin;
+    final size = MediaQuery.sizeOf(context), safe = MediaQuery.paddingOf(context);
+    final phone = size.width < 700;
+    final insets = EdgeInsets.fromLTRB(phone ? Sp.xl : Sp.x3, safe.top + (phone ? 44 : 72), phone ? Sp.xl : Sp.x3, safe.bottom + (phone ? 48 : 68));
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (skin.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Colors.transparent),
+      child: Focus(
+        focusNode: _focus,
+        autofocus: true,
+        onKeyEvent: _key,
+        child: Material(
+          color: skin.page,
+          child: Listener(
+            onPointerHover: (e) => _hover(e, size),
+            child: Stack(fit: StackFit.expand, children: [
+              Positioned.fill(child: _shrink(size, safe, insets, phone && !_pdf)),
+              Positioned(left: 0, right: 0, bottom: 0, child: IgnorePointer(child: AnimatedOpacity(opacity: _ui || _pdf ? 0 : 1, duration: Mo.base, child: _foot(skin, safe, phone)))),
+              Positioned(left: 0, right: 0, top: 0, child: _reveal(on: _ui, from: -.4, child: _top(skin, safe, phone))),
+              Positioned(left: 0, right: 0, bottom: 0, child: _reveal(on: _ui && _ctl.now.value != null, from: .4, child: _bottom(skin, safe, phone))),
+              if (_back case final to?)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: safe.bottom + (_ui ? (phone ? 136 : 80) : 52),
+                  child: Center(
+                    child: Entrance(
+                      offset: 8,
+                      child: InkBtn(tr('Back to where you were', 'Volver a donde ibas'), icon: Ic.undo2, skin: skin, onTap: () {
+                        _warm?.cancel();
+                        _ctl.port?.go(to);
+                        setState(() => _back = null);
+                      }),
+                    ),
+                  ),
+                ),
+              if (_panel || _type) Positioned.fill(top: safe.top + 57, child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: () {
+                setState(() => _panel = _type = false);
+                _hideSoon(1200);
+              })),
+              if (_panel)
+                Positioned(
+                  left: Sp.md,
+                  top: safe.top + 57 + Sp.md,
+                  bottom: safe.bottom + 57 + Sp.md,
+                  width: 372,
+                  child: Entrance(offset: 8, child: _Card(child: _contents(context))),
+                ),
+              if (_type)
+                Positioned(
+                  right: Sp.md,
+                  top: safe.top + 57 + Sp.md,
+                  width: 344,
+                  child: Entrance(
+                    offset: 8,
+                    child: _Card(child: ConstrainedBox(constraints: BoxConstraints(maxHeight: size.height - 57 * 2 - Sp.xl), child: EdgeFade(top: 0, bottom: 40, child: SingleChildScrollView(child: TypePanel(prefs: _prefs, pdf: _pdf, onZoom: _ctl.zoom, onChanged: _setPrefs))))),
+                  ),
+                ),
+              Positioned.fill(child: _picker(size, safe)),
+              if (_ended)
+                Positioned.fill(
+                  child: ReaderEnd(
+                    book: b,
+                    skin: skin,
+                    marks: _marks.where((m) => !m.flag).length,
+                    onRate: (v) => setState(() {
+                      b.rating = v;
+                      _save();
+                    }),
+                    onBack: () => setState(() => _ended = false),
+                    onNote: () {
+                      Navigator.pop(context);
+                      openBookNote(b);
+                    },
+                    onDone: () => Navigator.maybePop(context),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(color: Colors.transparent, child: Container(decoration: sqBox(color: C.s5, r: R.xl, border: C.line, shadow: Sh.lifted), clipBehavior: Clip.antiAlias, child: child));
+}
+
+class _Aa extends StatelessWidget {
+  const _Aa({super.key, required this.skin, required this.on, required this.onTap, this.size = 40});
+  final ReaderSkin skin;
+  final bool on;
+  final VoidCallback onTap;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tr('Text and page', 'Letra y hoja'),
+        child: Semantics(
+          button: true,
+          label: tr('Text and page', 'Letra y hoja'),
+          excludeSemantics: true,
+          child: Hover(
+            onTap: onTap,
+            r: R.pill,
+            scale: .92,
+            on: on,
+            hoverColor: skin.hover,
+            onColor: skin.hover,
+            builder: (h) => SizedBox(
+              width: size,
+              height: size,
+              child: Center(child: Text('Aa', textScaler: TextScaler.noScaling, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -.4, height: 1, color: h || on ? skin.title : skin.soft))),
+            ),
+          ),
+        ),
+      );
+}
+
+class _Quote extends StatelessWidget {
+  const _Quote(this.text, {required this.color});
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(width: 4, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(width: Sp.md),
+          Expanded(child: Text(text, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted, height: 1.45))),
+        ]),
+      );
+}
+
+class _Broken extends StatelessWidget {
+  const _Broken({required this.text, required this.skin});
+  final String text;
+  final ReaderSkin skin;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(Sp.xl),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (mascotOn) const Mascot(mood: TiqoMood.look, size: 96) else Icon(Ic.book, size: 36, color: skin.faint),
+              const SizedBox(height: Sp.lg),
+              Text(tr('It won\'t open', 'No se abre'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: skin.title, letterSpacing: -.3)),
+              const SizedBox(height: Sp.sm),
+              Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: skin.soft, height: 1.45)),
+              const SizedBox(height: Sp.xl),
+              InkBtn(tr('Back to the Library', 'Volver a la Biblioteca'), skin: skin, onTap: () => Navigator.maybePop(context)),
+            ]),
+          ),
+        ),
+      );
+}

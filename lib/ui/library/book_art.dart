@@ -11,21 +11,22 @@ import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../ascii/ascii_field.dart' show AsciiMotion;
 
-const _turn = .46;
+const bookTurn = .46;
 const _camera = 4.4;
 const _eye = .5;
 const _board = .013;
 const _lip = .016;
 
 class BookShape {
-  BookShape({required this.ratio, required this.depth});
+  BookShape({required this.ratio, required this.depth, this.turn = bookTurn});
 
-  factory BookShape.of(Book b, double ratio) => BookShape(ratio: ratio, depth: b.pages <= 0 ? .13 : (.055 + b.pages * .00021).clamp(.07, .25));
+  factory BookShape.of(Book b, double ratio, {double turn = bookTurn}) => BookShape(ratio: ratio, turn: turn, depth: b.pages <= 0 ? .13 : (.055 + b.pages * .00021).clamp(.07, .25));
 
   final double ratio;
   final double depth;
+  final double turn;
 
-  static final _c = cos(_turn), _s = sin(_turn);
+  late final _c = cos(turn), _s = sin(turn);
 
   Offset at(double x, double y, double z) {
     final dx = x - ratio / 2;
@@ -41,10 +42,14 @@ class BookShape {
     return r;
   }();
 
-  Matrix4 front(double scale, Offset origin) {
-    final w0 = 1 + _s * ratio / 2 / _camera, w1 = -_s / _camera / scale;
+  Matrix4 front(double scale, Offset origin) => leaf(scale, origin);
+
+  /// Una hoja sujeta por el lomo y girada [swing] hacia quien mira.
+  Matrix4 leaf(double scale, Offset origin, {double swing = 0}) {
+    final cs = cos(swing), sn = sin(swing);
+    final w0 = 1 + _s * ratio / 2 / _camera, w1 = -(cs * _s + sn * _c) / _camera / scale;
     return Matrix4.identity()
-      ..setEntry(0, 0, _c + origin.dx * w1)
+      ..setEntry(0, 0, cs * _c - sn * _s + origin.dx * w1)
       ..setEntry(0, 3, -scale * _c * ratio / 2 + origin.dx * w0)
       ..setEntry(1, 0, origin.dy * w1)
       ..setEntry(1, 3, -scale * _eye + origin.dy * w0)
@@ -53,10 +58,31 @@ class BookShape {
   }
 }
 
+typedef BookPose = ({Offset origin, double scale, BookShape shape, Color tone, Widget face, bool printed, double? mark});
+
 class BookCover extends StatefulWidget {
   const BookCover({super.key, required this.book, this.preview, this.image, this.align = Alignment.bottomCenter, this.loading = false, this.bare = false});
 
   static final coming = <String>{};
+
+  /// El libro que está volando: mientras, su hueco se queda vacío.
+  static final flying = ValueNotifier<String?>(null);
+
+  /// Cómo se ve ahora mismo [book] en la pantalla, o null si no está a la vista.
+  static BookPose? poseOf(String id, Size screen) {
+    BookPose? best;
+    for (final s in _BookCoverState._alive) {
+      if (s.widget.book.id != id || s.widget.bare || s.widget.preview != null || !s.mounted || !TickerMode.getValuesNotifier(s.context).value.enabled) continue;
+      final box = s.context.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      final p = s._pose;
+      if (p == null) continue;
+      final at = (origin: box.localToGlobal(p.origin), scale: p.scale, shape: p.shape, tone: p.tone, face: p.face, printed: p.printed, mark: p.mark);
+      if (!(Offset.zero & screen).contains(at.origin)) continue;
+      if (best == null || at.scale > best.scale) best = at;
+    }
+    return best;
+  }
 
   final Book book;
   final String? preview;
@@ -71,7 +97,22 @@ class BookCover extends StatefulWidget {
 }
 
 class _BookCoverState extends State<BookCover> {
+  static final _alive = <_BookCoverState>{};
+  BookPose? _pose;
   bool _live = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _alive.add(this);
+  }
+
+  @override
+  void dispose() {
+    _alive.remove(this);
+    super.dispose();
+  }
+
   static final _cache = <String, (int, Uint8List)>{};
   static final _looks = <int, (double, Color)>{};
 
@@ -161,10 +202,15 @@ class _BookCoverState extends State<BookCover> {
                   ? _ComingFace(key: const ValueKey('coming'), step: max(4, w / 13))
                   : _ClothFace(key: const ValueKey('cloth'), book: book, cloth: cloth, w: w, h: s);
           if (_live) face = AnimatedSwitcher(duration: Mo.panel, switchInCurve: Mo.enter, layoutBuilder: (now, old) => Stack(fit: StackFit.expand, children: [...old, ?now]), child: face);
+          final mark = book.status == BookStatus.reading && book.page > 0 ? book.progress : null;
+          _pose = (origin: origin, scale: s, shape: shape, tone: tone, face: face, printed: img != null, mark: mark);
           return SizedBox.fromSize(
             size: box,
-            child: CustomPaint(
-              painter: _BodyPainter(shape, s, origin, tone, book.status == BookStatus.reading && book.page > 0 ? book.progress : null, Tq.of(context).accent),
+            child: ValueListenableBuilder(
+              valueListenable: BookCover.flying,
+              builder: (_, id, child) => Visibility.maintain(visible: id != book.id, child: child!),
+              child: CustomPaint(
+              painter: BookBody(shape, s, origin, tone, mark: mark),
               child: Stack(clipBehavior: Clip.none, children: [
                 Positioned(
                   left: 0,
@@ -176,13 +222,14 @@ class _BookCoverState extends State<BookCover> {
                     child: ClipRRect(
                       borderRadius: BorderRadius.horizontal(left: Radius.circular(w * .01), right: Radius.circular(w * .018 + .5)),
                       child: CustomPaint(
-                        foregroundPainter: _LightPainter(printed: img != null),
+                        foregroundPainter: BookLight(printed: img != null),
                         child: face,
                       ),
                     ),
                   ),
                 ),
               ]),
+              ),
             ),
           );
         }),
@@ -191,14 +238,17 @@ class _BookCoverState extends State<BookCover> {
   }
 }
 
-class _BodyPainter extends CustomPainter {
-  _BodyPainter(this.shape, this.s, this.o, this.tone, this.mark, this.ink);
+class BookBody extends CustomPainter {
+  BookBody(this.shape, this.s, this.o, this.tone, {this.mark, this.earth = 1, this.drop = 1});
   final BookShape shape;
   final double s;
   final Offset o;
   final Color tone;
   final double? mark;
-  final Color ink;
+  final double earth;
+
+  /// Cuánto asoma la cinta: al abrirse el libro se recoge.
+  final double drop;
 
   static const _paper = Color(0xFFE7E0D1);
   static const _paperShade = Color(0xFF8F8775);
@@ -212,9 +262,9 @@ class _BodyPainter extends CustomPainter {
     final r = shape.ratio, d = shape.depth;
     final blur = s * .022;
     final ground = Path()..addPolygon([_p(0, .985, 0), _p(r, .985, 0), _p(r + .05, .985, -d), _p(r + .05, 1.0, -d), _p(r, 1.02, 0), _p(0, 1.02, 0)], true);
-    canvas.drawPath(ground, Paint()..color = Colors.black.withValues(alpha: .7)..maskFilter = MaskFilter.blur(BlurStyle.normal, blur));
+    canvas.drawPath(ground, Paint()..color = Colors.black.withValues(alpha: .7 * earth)..maskFilter = MaskFilter.blur(BlurStyle.normal, blur));
     final cast = Path()..addPolygon([_p(r, .06, -d), _p(r + .07, .12, -d), _p(r + .09, 1, -d), _p(r, 1, -d)], true);
-    canvas.drawPath(cast, Paint()..color = Colors.black.withValues(alpha: .34)..maskFilter = MaskFilter.blur(BlurStyle.normal, blur * 1.4));
+    canvas.drawPath(cast, Paint()..color = Colors.black.withValues(alpha: .34 * earth)..maskFilter = MaskFilter.blur(BlurStyle.normal, blur * 1.4));
 
     final dark = Color.lerp(tone, Colors.black, .5)!;
     final lit = Color.lerp(Color.lerp(tone, Colors.white, .14)!, Colors.black, .18)!;
@@ -247,22 +297,47 @@ class _BodyPainter extends CustomPainter {
       pages,
       Paint()..shader = ui.Gradient.linear(_p(px, 0, z1), _p(px, 1, z1), [const Color(0x00000000), const Color(0x00000000), const Color(0x59000000)], const [0, .55, 1]),
     );
-    if (mark case final m?) {
-      final z = z0 + (z1 - z0) * m.clamp(.06, .94);
-      final end = r + .05;
-      Path flag(double y0, double y1) => Path()..addPolygon([_p(px, y0, z), _p(end, y0, z), _p(end, y1, z), _p(px, y1, z)], true);
-      canvas.drawPath(flag(.145, .205), Paint()..color = Colors.black.withValues(alpha: .3));
-      canvas.drawPath(flag(.14, .195), Paint()..color = ink);
-    }
+    if (mark case final m? when drop > .02) _ribbon(canvas, m);
     canvas.drawPath(_side(r, 0, 1, -_board, 0), Paint()..color = lit);
   }
 
+  Color get _silk {
+    final h = HSLColor.fromColor(tone);
+    if (h.saturation < .16 || h.lightness > .64) return const Color(0xFFB4394B);
+    return h.withSaturation((h.saturation * 1.25).clamp(.42, .78)).withLightness((h.lightness + .2).clamp(.44, .62)).toColor();
+  }
+
+  /// La cinta sale por debajo y cae: cuanto más llevas leído, más cerca del borde.
+  void _ribbon(Canvas canvas, double m) {
+    final r = shape.ratio, z = -shape.depth * .42;
+    final x = r * (.24 + .58 * m.clamp(0, 1)), w = max(.04, 2.8 / s), top = .97, end = .97 + .155 * drop, cut = w * .62, sway = w * .32;
+    Offset p(double x, double y) => _p(x, y, z);
+    Path strip(double dx, double dy) {
+      final a = p(x + dx, top), b = p(x + w + dx, top), c = p(x + w + sway + dx, end + dy), v = p(x + w / 2 + sway + dx, end - cut + dy), d = p(x + sway + dx, end + dy);
+      final m1 = p(x + w - sway * .7 + dx, (top + end) / 2), m2 = p(x - sway * .7 + dx, (top + end) / 2);
+      return Path()
+        ..moveTo(a.dx, a.dy)
+        ..lineTo(b.dx, b.dy)
+        ..quadraticBezierTo(m1.dx, m1.dy, c.dx, c.dy)
+        ..lineTo(v.dx, v.dy)
+        ..lineTo(d.dx, d.dy)
+        ..quadraticBezierTo(m2.dx, m2.dy, a.dx, a.dy)
+        ..close();
+    }
+
+    final silk = _silk;
+    canvas.drawPath(strip(w * .28, w * .14), Paint()..color = Colors.black.withValues(alpha: .5)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * .007));
+    final shape0 = strip(0, 0);
+    canvas.drawPath(shape0, Paint()..shader = ui.Gradient.linear(p(x, 1), p(x + w + sway, 1), [Color.lerp(silk, Colors.black, .22)!, Color.lerp(silk, Colors.white, .2)!, silk, Color.lerp(silk, Colors.black, .26)!], const [0, .34, .62, 1]));
+    canvas.drawPath(shape0, Paint()..shader = ui.Gradient.linear(p(x, .995), p(x, end), const [Color(0x99000000), Color(0x00000000), Color(0x00000000), Color(0x26000000)], const [0, .3, .75, 1]));
+  }
+
   @override
-  bool shouldRepaint(_BodyPainter old) => old.s != s || old.o != o || old.tone != tone || old.mark != mark || old.ink != ink || old.shape.ratio != shape.ratio || old.shape.depth != shape.depth;
+  bool shouldRepaint(BookBody old) => old.s != s || old.o != o || old.tone != tone || old.mark != mark || old.earth != earth || old.drop != drop || old.shape.turn != shape.turn || old.shape.ratio != shape.ratio || old.shape.depth != shape.depth;
 }
 
-class _LightPainter extends CustomPainter {
-  const _LightPainter({required this.printed});
+class BookLight extends CustomPainter {
+  const BookLight({required this.printed});
   final bool printed;
 
   @override
@@ -304,7 +379,7 @@ class _LightPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LightPainter old) => old.printed != printed;
+  bool shouldRepaint(BookLight old) => old.printed != printed;
 }
 
 enum _Face { sun, plate, tide, frame }

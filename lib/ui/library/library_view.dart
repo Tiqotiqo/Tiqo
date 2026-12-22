@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -13,8 +14,11 @@ import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../common.dart';
 import '../kit.dart';
+import '../reader/book_files.dart';
+import '../reader/book_open.dart' show readBook;
 import 'book_art.dart';
 import 'book_editor.dart';
+import 'book_intake.dart';
 import 'book_links.dart';
 import 'shelf_art.dart';
 
@@ -71,7 +75,14 @@ void removeBook(BuildContext context, Book b) {
   final kept = v.blob(b.coverKey);
   v.deleteBook(b);
   toast(context, tr('Book deleted', 'Libro borrado'), onUndo: () => v.restoreBook(b, kept));
+  if (b.hasFile) {
+    Timer(const Duration(seconds: 40), () {
+      if (!v.books.containsKey(b.id)) BookFiles.forget(b.id);
+    });
+  }
 }
+
+void tapBook(BuildContext context, Book b) => b.hasFile && BookFiles.ready ? readBook(context, b) : editBook(context, b);
 
 void _move(BuildContext context, Book b, BookStatus s) {
   if (s == BookStatus.finished && b.status == BookStatus.reading && b.pages > 0) b.readTo(b.pages);
@@ -129,8 +140,10 @@ int compareBooks(Book a, Book b, BookSort by) {
 
 Future<void> _bookMenu(BuildContext context, Book b) async {
   final box = context.findRenderObject() as RenderBox;
+  final can = b.hasFile && BookFiles.ready;
   final r = await menuAt<Object>(context, TapOrigin.last ?? box.localToGlobal(box.size.center(Offset.zero)), [
-    for (final s in BookStatus.values) MenuOpt(s, bookStatusLabel(s), icon: s == b.status ? Ic.check : Ic.book2, selected: s == b.status),
+    if (can) MenuOpt('read', b.place.isEmpty ? tr('Read', 'Leer') : tr('Keep reading', 'Seguir leyendo'), icon: Ic.book),
+    for (final (i, s) in BookStatus.values.indexed) MenuOpt(s, bookStatusLabel(s), icon: s == b.status ? Ic.check : Ic.book2, selected: s == b.status, divider: can && i == 0),
     MenuOpt('edit', tr('Edit', 'Editar'), icon: Ic.pencil, divider: true),
     if (b.status == BookStatus.toRead || b.status == BookStatus.reading) MenuOpt('plan', readingPlan(b) == null ? tr('Plan time to read', 'Reservar un rato') : tr('Change its reading time', 'Cambiar su rato'), icon: Ic.calendarPlus),
     MenuOpt('note', tr('Its note in the vault', 'Su nota en la bóveda'), icon: Ic.notebook),
@@ -138,6 +151,7 @@ Future<void> _bookMenu(BuildContext context, Book b) async {
   ], title: bookName(b));
   if (!context.mounted) return;
   if (r is BookStatus) _move(context, b, r);
+  if (r == 'read') readBook(context, b);
   if (r == 'edit') editBook(context, b);
   if (r == 'plan') planReading(context, b);
   if (r == 'note') openBookNote(b);
@@ -239,7 +253,7 @@ class _LibraryViewState extends State<LibraryView> {
     }
     final showReading = (everything || _filter == _Filter.reading) && reading.isNotEmpty;
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return BookDrop(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       FabClaim(onTap: () => editBook(context, null)),
       PageHead(
         title: tr('Library', 'Biblioteca'),
@@ -364,7 +378,7 @@ class _LibraryViewState extends State<LibraryView> {
                 ),
               ]),
       ),
-    ]);
+    ]));
   }
 }
 
@@ -512,15 +526,25 @@ class _EmptyShelf extends StatelessWidget {
                     ]),
                   ]),
                 ),
-                Text(tr('This shelf is waiting for your books', 'Esta balda espera tus libros'), textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.4)),
+                Text(tr('This shelf is waiting for your books', 'Esta balda espera tus libros'), textAlign: TextAlign.center, style: TextStyle(fontSize: c.maxWidth > 430 ? Fs.x2 : Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.4)),
                 const SizedBox(height: Sp.sm),
                 Text(
-                  tr('Tap one of these to start, or look for the one on your bedside table.', 'Toca uno de estos para empezar o busca el que tienes en la mesilla.'),
+                  !BookFiles.ready
+                      ? tr('Tap one of these to start, or look for the one on your bedside table.', 'Toca uno de estos para empezar o busca el que tienes en la mesilla.')
+                      : touchUI(context)
+                          ? tr('Add an EPUB or a PDF to read it here, or note down the one you have on paper.', 'Sube un EPUB o un PDF y léelo aquí, o apunta el que tienes en papel.')
+                          : tr('Drop an EPUB or a PDF here to read it, or note down the one you have on paper.', 'Suelta aquí un EPUB o un PDF y léelo, o apunta el que tienes en papel.'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted, height: 1.45),
                 ),
                 const SizedBox(height: Sp.lg),
-                Btn(tr('Add a book', 'Añadir un libro'), icon: Ic.plus, primary: true, onTap: () => editBook(context, null)),
+                if (BookFiles.ready)
+                  Wrap(spacing: Sp.sm, runSpacing: Sp.sm, alignment: WrapAlignment.center, children: [
+                    Btn(tr('Upload a book', 'Subir un libro'), icon: Ic.upload, primary: true, onTap: () => pickBooks(context)),
+                    Btn(tr('Find it by title', 'Buscarlo por título'), icon: Ic.search, onTap: () => editBook(context, null)),
+                  ])
+                else
+                  Btn(tr('Add a book', 'Añadir un libro'), icon: Ic.plus, primary: true, onTap: () => editBook(context, null)),
               ]);
             }),
           ),
@@ -656,13 +680,13 @@ class _ReadingNowState extends State<_ReadingNow> {
           alignment: Alignment.topCenter,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.xs),
+            padding: EdgeInsets.fromLTRB(c.maxWidth < 620 ? 0 : Sp.sm, 0, Sp.sm, Sp.xs),
             child: Text(tr('Also reading', 'También leyendo'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
           ),
           if (_open && c.maxWidth >= 620 && c.maxWidth < 980)
             LayoutBuilder(builder: (_, w) => Wrap(children: [for (final o in rest) SizedBox(width: w.maxWidth / 2, child: _ReadingRow(key: ValueKey(o.id), book: o, onTap: () => widget.onHero(o.id)))]))
           else
-            for (final o in fold && !_open ? rest.take(_few) : rest) _ReadingRow(key: ValueKey(o.id), book: o, onTap: () => widget.onHero(o.id)),
+            for (final o in fold && !_open ? rest.take(_few) : rest) _ReadingRow(key: ValueKey(o.id), book: o, flush: c.maxWidth < 620, onTap: () => widget.onHero(o.id)),
           if (fold)
             Align(
               alignment: Alignment.centerLeft,
@@ -689,8 +713,9 @@ class _Hero extends StatelessWidget {
     final pace = b.pages <= 0
         ? tr('Add how many pages it has to see what\'s left', 'Pon cuántas páginas tiene y verás lo que te queda')
         : [left, if (days != null) days == 1 ? tr('about 1 day at your pace', '1 día a tu ritmo') : tr('about $days days at your pace', 'unos $days días a tu ritmo')].join(' · ');
+    final can = b.hasFile && BookFiles.ready;
     final cover = Pressable(
-      onTap: () => editBook(context, b),
+      onTap: () => tapBook(context, b),
       onLongPress: () => _bookMenu(context, b),
       child: SizedBox(width: big ? 216 : 128, height: big ? 292 : 176, child: BookCover(book: b, align: Alignment.centerLeft)),
     );
@@ -733,9 +758,12 @@ class _Hero extends StatelessWidget {
       ],
       const SizedBox(height: Sp.lg),
       Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
-        Btn(tr('Update page', 'Actualizar página'), primary: true, icon: Ic.bookmark, onTap: () => logPage(context, b)),
-        Btn(tr('Finished it', 'Lo he terminado'), icon: Ic.check, onTap: () => _move(context, b, BookStatus.finished)),
-        if (plan == null) Btn(tr('Plan time', 'Reservar un rato'), icon: Ic.calendarPlus, ghost: true, onTap: () => planReading(context, b)),
+        if (can) Btn(b.page > 0 || b.place.isNotEmpty ? tr('Keep reading', 'Seguir leyendo') : tr('Read', 'Leer'), primary: true, icon: IcF.book, onTap: () => readBook(context, b)),
+        Btn(tr('Update page', 'Actualizar página'), primary: !can, icon: Ic.bookmark, onTap: () => logPage(context, b)),
+        if (!can) Btn(tr('Finished it', 'Lo he terminado'), icon: Ic.check, onTap: () => _move(context, b, BookStatus.finished)),
+        if (plan == null && can && !big)
+          IconBtn(Ic.calendarPlus, size: 44, tip: tr('Plan time', 'Reservar un rato'), onTap: () => planReading(context, b))
+        else if (plan == null) Btn(tr('Plan time', 'Reservar un rato'), icon: Ic.calendarPlus, ghost: true, onTap: () => planReading(context, b)),
       ]),
     ]);
     if (!big) {
@@ -769,7 +797,8 @@ class _Hero extends StatelessWidget {
 }
 
 class _ReadingRow extends StatelessWidget {
-  const _ReadingRow({super.key, required this.book, required this.onTap});
+  const _ReadingRow({super.key, required this.book, required this.onTap, this.flush = false});
+  final bool flush;
   final Book book;
   final VoidCallback onTap;
 
@@ -782,7 +811,7 @@ class _ReadingRow extends StatelessWidget {
       onSecondaryTap: () => _bookMenu(context, b),
       r: R.md,
       scale: .98,
-      padding: const EdgeInsets.all(Sp.sm),
+      padding: EdgeInsets.symmetric(horizontal: flush ? 0 : Sp.sm, vertical: Sp.sm),
       builder: (_) => Row(children: [
         SizedBox(width: 54, height: 74, child: BookCover(book: b)),
         const SizedBox(width: Sp.md),
@@ -813,7 +842,7 @@ class _BookTileState extends State<_BookTile> {
   Widget build(BuildContext context) {
     final b = widget.book;
     return Hover(
-      onTap: () => editBook(context, b),
+      onTap: () => tapBook(context, b),
       onLongPress: () => _bookMenu(context, b),
       onSecondaryTap: () => _bookMenu(context, b),
       r: R.md,

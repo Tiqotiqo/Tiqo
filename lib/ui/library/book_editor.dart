@@ -19,7 +19,10 @@ import '../home/home_view.dart' show shrinkImage;
 import '../kit.dart';
 import '../notes/notes_view.dart' show NoteNav;
 import '../pickers.dart';
+import '../reader/book_files.dart';
+import '../reader/book_open.dart' show readBook;
 import 'book_art.dart';
+import 'book_intake.dart' show giveFile, pickBooks;
 import 'book_links.dart' show planReading, readingPlan;
 import 'library_view.dart' show BookStars, bookMoved, bookStatusLabel, bookTags, removeBook;
 
@@ -35,9 +38,11 @@ Future<void> editBook(BuildContext context, Book? book, {String? title, String? 
   if (r == 'plan') planReading(context, book);
   if (r == 'delete') removeBook(context, book);
   if (r == 'note') openBookNote(book);
+  if (r == 'read') readBook(context, book);
 }
 
-void openBookNote(Book b) {
+/// La nota del libro en la bóveda; si no tenía, la crea.
+Note bookNote(Book b) {
   final v = Vault.instance;
   var n = b.noteId == null ? null : v.notes[b.noteId];
   if (n == null) {
@@ -46,7 +51,11 @@ void openBookNote(Book b) {
     b.noteId = n.id;
     v.saveBook(b);
   }
-  NoteNav.instance.openNote(n.id);
+  return n;
+}
+
+void openBookNote(Book b) {
+  NoteNav.instance.openNote(bookNote(b).id);
   Nav.instance.go(Dest.notes);
 }
 
@@ -206,6 +215,34 @@ class _BookEditorState extends State<_BookEditor> {
     });
   }
 
+  Future<void> _fromFile() async {
+    final nav = Navigator.of(context);
+    final l = await pickBooks(context);
+    if (l.isNotEmpty && mounted) nav.pop('file');
+  }
+
+  Future<void> _file() async {
+    final b = widget.book!;
+    final cover = Vault.instance.blob(b.coverKey);
+    if (!await giveFile(context, b) || !mounted) return;
+    setState(() {
+      if (_title.text.trim().isEmpty) _title.text = b.title;
+      if (_author.text.trim().isEmpty) _author.text = b.author;
+      if ((int.tryParse(_pages.text) ?? 0) <= 0 && b.pages > 0) _pages.text = '${b.pages}';
+      if (cover == null && !_coverChanged) _cover = Vault.instance.blob(b.coverKey);
+    });
+  }
+
+  void _dropFile() {
+    final b = widget.book!;
+    BookFiles.forget(b.id);
+    b
+      ..file = ''
+      ..fileName = '';
+    Vault.instance.saveBook(b);
+    setState(() {});
+  }
+
   void _byHand() => setState(() {
         _finding = false;
         if (_isNew && _title.text.isEmpty && BookLookup.isbn(_query.text) == null) _title.text = _query.text.trim();
@@ -338,6 +375,27 @@ class _BookEditorState extends State<_BookEditor> {
         onChanged: _typed,
         onSubmit: (_) => _hits.isNotEmpty && !_busy ? _pick(_hits.first) : _typed(_query.text),
       ),
+      if (_isNew && BookFiles.ready && _query.text.trim().isEmpty) ...[
+        const SizedBox(height: Sp.sm),
+        Hover(
+          onTap: _fromFile,
+          r: R.md,
+          color: C.s7,
+          scale: .985,
+          padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.md),
+          builder: (h) => Row(children: [
+            Icon(Ic.upload, size: 20, color: h ? C.text : C.text2),
+            const SizedBox(width: Sp.md),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('I have the file', 'Tengo el archivo'), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, height: 1.3)),
+                Text(tr('EPUB or PDF, to read it right here', 'EPUB o PDF, para leerlo aquí mismo'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted, height: 1.4)),
+              ]),
+            ),
+            const Icon(Ic.chevronRight, size: 16, color: C.faint),
+          ]),
+        ),
+      ],
       const SizedBox(height: Sp.md),
       if (_hits.isNotEmpty)
         AnimatedOpacity(
@@ -417,7 +475,7 @@ class _BookEditorState extends State<_BookEditor> {
           ),
         ),
       ),
-      const SizedBox(height: Sp.sm),
+      SizedBox(height: _draft.status == BookStatus.reading && _draft.page > 0 ? Sp.lg : Sp.sm),
       if (_coming != null && _cover == null)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 5),
@@ -459,17 +517,41 @@ class _BookEditorState extends State<_BookEditor> {
       _head(
         _isNew ? tr('New book', 'Nuevo libro') : tr('Book', 'Libro'),
         trailing: netSupported
-            ? Btn(tr('Find details', 'Buscar datos'), icon: Ic.search, dense: true, ghost: true, onTap: () {
+            ? Transform.translate(offset: const Offset(Sp.md, 0), child: Btn(tr('Find details', 'Buscar datos'), icon: Ic.search, dense: true, ghost: true, onTap: () {
                 setState(() {
                   _finding = true;
                   _query.text = [_title.text.trim(), _author.text.trim()].where((s) => s.isNotEmpty).join(' ');
                 });
                 _typed(_query.text);
-              })
+              }))
             : null,
       ),
       const SizedBox(height: Sp.lg),
       if (phone) ...[Center(child: cover), const SizedBox(height: Sp.lg), fields] else Row(crossAxisAlignment: CrossAxisAlignment.start, children: [cover, const SizedBox(width: Sp.xl), Expanded(child: fields)]),
+      if (b != null && BookFiles.ready) ...[
+        dialogLabel(tr('File', 'Archivo')),
+        if (!b.hasFile)
+          Btn(tr('Add the EPUB or PDF', 'Añadir el EPUB o el PDF'), icon: Ic.upload, onTap: _file)
+        else
+          Row(children: [
+            Icon(b.isPdf ? Ic.pdf : Ic.book2, size: 17, color: C.text2),
+            const SizedBox(width: Sp.sm),
+            Expanded(child: Text(b.fileName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2))),
+            const SizedBox(width: Sp.sm),
+            Btn(b.place.isEmpty ? tr('Read', 'Leer') : tr('Keep reading', 'Seguir leyendo'), dense: true, onTap: () => _save('read')),
+            Builder(
+              builder: (at) => IconBtn(Ic.ellipsis, size: 28, iconSize: 16, tip: tr('Change or remove', 'Cambiar o quitar'), onTap: () async {
+                final r = await menuAt<String>(at, Offset.zero, [
+                  MenuOpt('swap', tr('Choose another file', 'Elegir otro archivo'), icon: Ic.upload),
+                  MenuOpt('drop', tr('Remove the file', 'Quitar el archivo'), icon: Ic.x),
+                ], title: tr('File', 'Archivo'), anchor: rectOf(at));
+                if (!mounted) return;
+                if (r == 'swap') _file();
+                if (r == 'drop') _dropFile();
+              }),
+            ),
+          ]),
+      ],
       dialogLabel(tr('Status', 'Estado')),
       SegTabs<BookStatus>(
         value: st,
@@ -481,13 +563,13 @@ class _BookEditorState extends State<_BookEditor> {
       ),
       if (st != BookStatus.toRead) ...[
         const SizedBox(height: Sp.sm),
-        Wrap(spacing: Sp.sm, children: [
+        Transform.translate(offset: const Offset(-Sp.sm, 0), child: Wrap(spacing: Sp.sm, children: [
           _TextBtn(_draft.started == null ? tr('When did you start?', '¿Cuándo empezaste?') : tr('Started ${_day(_draft.started!)}', 'Empezado el ${_day(_draft.started!)}'), () => _pickDay(false), icon: Ic.calendar),
           if (st == BookStatus.finished)
             _TextBtn(_draft.finished == null ? tr('When did you finish?', '¿Cuándo terminaste?') : tr('Finished ${_day(_draft.finished!)}', 'Terminado el ${_day(_draft.finished!)}'), () => _pickDay(true), icon: Ic.check),
           if (st == BookStatus.reading)
             Builder(builder: (at) => _TextBtn(_draft.nudge == 0 ? tr('Remind me if I stop', 'Avísame si lo dejo') : tr('Nudge after ${_draft.nudge} days without reading', 'Aviso tras ${_draft.nudge} días sin leer'), () => _pickNudge(at), icon: Ic.bell)),
-        ]),
+        ])),
       ],
       dialogLabel(tr('Tags', 'Etiquetas')),
       _tagRow(),
@@ -496,7 +578,7 @@ class _BookEditorState extends State<_BookEditor> {
       const SizedBox(height: Sp.sm),
       Align(
         alignment: Alignment.centerLeft,
-        child: _TextBtn(_more ? tr('Fewer details', 'Menos detalles') : tr('Series, format, lent to…', 'Serie, formato, prestado a…'), () => setState(() => _more = !_more), icon: _more ? Ic.chevronUp : Ic.chevronDown),
+        child: Transform.translate(offset: const Offset(-Sp.sm, 0), child: _TextBtn(_more ? tr('Fewer details', 'Menos detalles') : tr('Series, format, lent to…', 'Serie, formato, prestado a…'), () => setState(() => _more = !_more), icon: _more ? Ic.chevronUp : Ic.chevronDown)),
       ),
       if (_more) ...[
         dialogLabel(tr('Format', 'Formato')),
