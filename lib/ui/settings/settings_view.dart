@@ -358,6 +358,7 @@ class _SettingsViewState extends State<SettingsView> {
             child: AnimatedSwitcher(
               duration: Mo.slow,
               switchInCurve: Mo.enter,
+              layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topCenter, children: [...prev, ?cur]),
               transitionBuilder: (child, a) => FadeTransition(
                 opacity: a,
                 child: SlideTransition(position: Tween(begin: Offset(home ? -.04 : .04, 0), end: Offset.zero).animate(a), child: child),
@@ -544,6 +545,8 @@ class _SettingsViewState extends State<SettingsView> {
           control: _Switch(s.setting('mascot', true), (v) => s.setSetting('mascot', v))),
       _It('apariencia', tr('Walking mascot', 'Mascota paseando'), spot: 'tiqo', sub: Nav.instance.wide ? tr('Walks along the bottom. Drag it and it sits where you drop it; double-click and it walks again.', 'Camina por abajo. Arrástralo y se sienta donde lo sueltes; doble clic y vuelve a pasear.') : tr('Walks along the bottom. Drag it and it sits where you drop it; double-tap and it walks again.', 'Camina por abajo. Arrástralo y se sienta donde lo sueltes; toca dos veces y vuelve a pasear.'),
           control: _Switch(s.setting('mascotWalk', true), (v) => s.setSetting('mascotWalk', v))),
+      _It('apariencia', tr('Tiqo speaks up', 'Tiqo te avisa'), spot: 'tiqo', sub: tr('Now and then he offers to sort something out: overdue tasks, a close exam or cards to review. Each thing once a day at most.', 'De vez en cuando se ofrece a resolver algo: lo vencido, un examen cercano o tarjetas de repaso. Cada cosa, como mucho una vez al día.'),
+          control: _Switch(s.setting('mascotTips', true), (v) => s.setSetting('mascotTips', v))),
       _It('apariencia', tr('Open where I left off', 'Abrir donde lo dejé'), group: tr('On open', 'Al abrir'), sub: Nav.instance.wide ? tr('Your tabs and section from last time. The window remembers its size and position.', 'Las pestañas y la sección de la última vez. La ventana recuerda su tamaño y su sitio.') : tr('You go back to the section from last time.', 'Vuelves a la sección de la última vez.'),
           control: _Switch(s.setting('restoreNav', true), (v) => s.setSetting('restoreNav', v))),
       if (DeskIslandHost.supported)

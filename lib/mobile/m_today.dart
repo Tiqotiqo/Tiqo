@@ -1,5 +1,6 @@
 import '../ui/ai/ask_tiqo.dart' show askTiqo;
-import '../ui/mascot.dart' show Mascot, TiqoMood, mascotOn;
+import '../ui/mascot.dart' show LiveMascot, mascotOn;
+import '../ui/tiqo/tiqo_nudge.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -142,7 +143,7 @@ class _MTodayState extends State<MToday> {
                   onTap: () => askTiqo(context),
                   onLongPress: () => askTiqo(context, voice: true),
                   child: mascotOn
-                      ? const SizedBox(width: 42, height: 40, child: Center(child: Mascot(mood: TiqoMood.idle, size: 38)))
+                      ? const SizedBox(width: 48, height: 44, child: OverflowBox(maxWidth: 56, maxHeight: 56, child: LiveMascot(size: 52)))
                       : const IgnorePointer(child: MRound(Ic.sparkle)),
                 ),
               ),
@@ -185,6 +186,7 @@ class _MTodayState extends State<MToday> {
                 ),
               ),
             ),
+            if (isToday) const TiqoNudge(),
             if (overdue.isNotEmpty)
               _rise(0, [
                 MLabel(tr('Overdue', 'Vencidas'), count: overdue.length, trailing: MLink(tr('Move to today', 'Pasar a hoy'), onTap: () => _moveOverdue(overdue, today))),
@@ -250,7 +252,7 @@ class _MTodayState extends State<MToday> {
           child: const IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [M.bg, Color(0xE60E0E0E), Color(0x000E0E0E)], stops: [0, .6, 1]),
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xE60E0E0E), Color(0x990E0E0E), Color(0x000E0E0E)], stops: [0, .55, 1]),
               ),
             ),
           ),

@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
@@ -13,33 +13,70 @@ import '../app/nav.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
 import 'focus/focus_view.dart';
-import 'common.dart' show Entrance;
+import 'common.dart' show Entrance, Pressable;
 import 'kit.dart';
 import '../app/lang.dart';
 
-enum TiqoMood { idle, wave, walk, happy, think, sleep, focus, dance, look, love, stretch }
+export 'tiqo/tiqo_pet.dart' show MascotPet;
+
+enum TiqoMood { idle, wave, walk, happy, think, sleep, focus, dance, look, love, stretch, read, held, dizzy }
 
 bool get mascotOn => AppState.instance.setting('mascot', true);
 
 abstract final class MascotMotion {
   static bool inTests = false;
+  static bool asleep(int hour) => hour >= 23 || hour < 7;
   static bool get on => !reduceMotion && (inTests || kIsWeb || !Platform.environment.containsKey('FLUTTER_TEST'));
 }
 
+/// Dónde está el dedo o el ratón, para que Tiqo mire hacia allí.
+abstract final class TiqoGaze {
+  static Offset? at;
+  static DateTime last = DateTime.now();
+  static int _users = 0;
+
+  static void _route(PointerEvent e) {
+    if (e is PointerHoverEvent || e is PointerDownEvent || e is PointerMoveEvent) {
+      at = e.position;
+      last = DateTime.now();
+    }
+  }
+
+  static void join() {
+    if (_users++ == 0) GestureBinding.instance.pointerRouter.addGlobalRoute(_route);
+  }
+
+  static void leave() {
+    if (--_users == 0) GestureBinding.instance.pointerRouter.removeGlobalRoute(_route);
+  }
+
+  static Duration get still => DateTime.now().difference(last);
+}
+
 class Mascot extends StatefulWidget {
-  const Mascot({super.key, this.mood = TiqoMood.idle, this.size = 120, this.tint = C.violet, this.flip = false});
+  const Mascot({super.key, this.mood = TiqoMood.idle, this.size = 120, this.tint = C.violet, this.flip = false, this.glance});
   final TiqoMood mood;
   final bool flip;
   final double size;
   final Color tint;
 
+  /// Hacia dónde mira (-1 a 1 en cada eje). Sin él, sigue el dedo o el ratón.
+  final Offset? glance;
+
   @override
   State<Mascot> createState() => _MascotState();
 }
 
+class _Beat {
+  double t = .8, blend = 1, was = 0;
+  TiqoMood from = TiqoMood.idle;
+  Offset gaze = Offset.zero;
+}
+
 class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
-  final _time = ValueNotifier<double>(.8);
+  final _time = ValueNotifier<int>(0);
+  final _beat = _Beat();
   double _now = 0;
   double _base = -.8;
   double _shown = -1;
@@ -47,23 +84,50 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    TiqoGaze.join();
     _ticker = createTicker((e) {
       _now = e.inMicroseconds / 1e6;
       if (_now - _shown < 1 / 30) return;
+      final dt = (_now - _shown).clamp(0.0, .1);
       _shown = _now;
-      _time.value = _now - _base;
+      _beat
+        ..t = _now - _base
+        ..was += dt
+        ..blend = math.min(1, _beat.blend + dt / .26)
+        ..gaze += (_aim() - _beat.gaze) * math.min(1, dt * 9);
+      _time.value++;
     });
     if (MascotMotion.on) _ticker.start();
+  }
+
+  Offset _aim() {
+    final g = widget.glance;
+    if (g != null) return widget.flip ? Offset(-g.dx, g.dy) : g;
+    final at = TiqoGaze.at;
+    if (at == null || TiqoGaze.still.inMilliseconds > 3500) return Offset.zero;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return Offset.zero;
+    final d = at - box.localToGlobal(Offset(widget.size * .4, widget.size * .65));
+    if (d.distance < 2) return Offset.zero;
+    final v = d / d.distance * (d.distance / 140).clamp(0.0, 1.0);
+    return widget.flip ? Offset(-v.dx, v.dy) : v;
   }
 
   @override
   void didUpdateWidget(Mascot old) {
     super.didUpdateWidget(old);
-    if (old.mood != widget.mood) _base = _now;
+    if (old.mood == widget.mood) return;
+    _beat
+      ..from = old.mood
+      ..was = _beat.t
+      ..blend = _ticker.isActive ? 0 : 1;
+    _base = _now;
+    _beat.t = _ticker.isActive ? 0 : .8;
   }
 
   @override
   void dispose() {
+    TiqoGaze.leave();
     _ticker.dispose();
     _time.dispose();
     super.dispose();
@@ -76,7 +140,7 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
         flipX: widget.flip,
         child: CustomPaint(
           size: Size.square(widget.size),
-          painter: _MascotPainter(widget.mood, widget.tint, _time),
+          painter: _MascotPainter(widget.mood, widget.tint, _beat, _time),
         ),
       ),
     );
@@ -86,13 +150,27 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
 class _Pose {
   double dy = 0, rot = 0, sx = 1, sy = 1, shadow = 1;
   double footL = 0, footR = 0, footLa = 0, footRa = 0;
+
+  _Pose mix(_Pose o, double k) {
+    double l(double a, double b) => a + (b - a) * k;
+    return _Pose()
+      ..dy = l(dy, o.dy)
+      ..rot = l(rot, o.rot)
+      ..sx = l(sx, o.sx)
+      ..sy = l(sy, o.sy)
+      ..shadow = l(shadow, o.shadow)
+      ..footL = l(footL, o.footL)
+      ..footR = l(footR, o.footR)
+      ..footLa = l(footLa, o.footLa)
+      ..footRa = l(footRa, o.footRa);
+  }
 }
 
 class _MascotPainter extends CustomPainter {
-  _MascotPainter(this.mood, this.tint, this.time) : super(repaint: time);
+  _MascotPainter(this.mood, this.tint, this.beat, Listenable time) : super(repaint: time);
   final TiqoMood mood;
   final Color tint;
-  final ValueNotifier<double> time;
+  final _Beat beat;
 
   static final Path body = Path()
     ..moveTo(136, 512)
@@ -112,7 +190,7 @@ class _MascotPainter extends CustomPainter {
   static const _eyeR = Offset(494, 658);
   static const _pivot = Offset(420, 890);
 
-  _Pose _pose(double t) {
+  _Pose _pose(TiqoMood mood, double t) {
     final p = _Pose();
     switch (mood) {
       case TiqoMood.idle:
@@ -182,6 +260,23 @@ class _MascotPainter extends CustomPainter {
         p.sy = 1 + .14 * up;
         p.sx = 1 - .07 * up;
         p.rot = math.sin(t * math.pi * 2 / 2.6) * 2;
+      case TiqoMood.read:
+        p.rot = -2 + math.sin(t * math.pi * 2 / 5) * 1.5;
+        p.dy = math.sin(t * math.pi * 2 / 3.4) * 3;
+      case TiqoMood.held:
+        final a = math.sin(t * math.pi * 2 / .5);
+        p.sy = 1.06;
+        p.sx = .96;
+        p.shadow = 0;
+        p.footL = -26 - a * 12;
+        p.footR = -26 + a * 12;
+        p.footLa = 24 * a;
+        p.footRa = -24 * a;
+      case TiqoMood.dizzy:
+        final k = math.exp(-t * 1.4);
+        p.rot = math.sin(t * math.pi * 2 / .8) * 11 * k;
+        p.sy = 1 - .05 * k;
+        p.sx = 1 + .05 * k;
     }
     return p;
   }
@@ -196,16 +291,21 @@ class _MascotPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = time.value;
-    final pose = _pose(t);
+    final t = beat.t;
+    final k = Mo.enter.transform(beat.blend);
+    final now = _pose(mood, t);
+    final pose = k >= 1 ? now : _pose(beat.from, beat.was).mix(now, k);
+    pose.rot += beat.gaze.dx * 2.5;
     canvas.save();
     canvas.scale(size.width / 1100);
     canvas.translate(0, 60);
 
-    _oval(canvas, const Offset(420, 935), 250 * pose.shadow, 30, 0,
-        Paint()
-          ..color = tint.withValues(alpha: .22)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 22));
+    if (pose.shadow > .02) {
+      _oval(canvas, const Offset(420, 935), 250 * pose.shadow, 30, 0,
+          Paint()
+            ..color = tint.withValues(alpha: .22)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 22));
+    }
 
     canvas.save();
     canvas.translate(_pivot.dx, _pivot.dy + pose.dy);
@@ -244,17 +344,68 @@ class _MascotPainter extends CustomPainter {
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14));
     canvas.restore();
 
-    _eyes(canvas, t);
+    // El gesto cambia detrás de un parpadeo: se cierran los ojos de antes y se abren los nuevos.
+    final b = beat.blend;
+    if (b < 1) {
+      final open = (b < .45 ? 1 - b / .45 : (b - .45) / .55).clamp(.06, 1.0);
+      canvas.save();
+      canvas.translate(422, 667);
+      canvas.scale(1, open);
+      canvas.translate(-422, -667);
+      _eyes(canvas, b < .45 ? beat.from : mood, b < .45 ? beat.was : t);
+      canvas.restore();
+    } else {
+      _eyes(canvas, mood, t);
+    }
+    if (mood == TiqoMood.read) _glasses(canvas, k);
+    if (mood == TiqoMood.sleep) _cap(canvas, t, k);
     _extras(canvas, t);
     canvas.restore();
     canvas.restore();
   }
 
-  void _eyes(Canvas canvas, double t) {
+  void _glasses(Canvas canvas, double k) {
+    canvas.save();
+    canvas.translate(0, -90 * (1 - k));
+    canvas.translate(422, 667);
+    canvas.rotate(10 * math.pi / 180);
+    canvas.translate(-422, -667);
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 14
+      ..strokeCap = StrokeCap.round
+      ..color = Color.lerp(tint, Colors.white, .55)!.withValues(alpha: k);
+    for (final e in [_eyeL, _eyeR]) {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: e, width: 126, height: 156), const Radius.circular(58)), p);
+    }
+    canvas.restore();
+  }
+
+  void _cap(Canvas canvas, double t, double k) {
+    canvas.save();
+    canvas.translate(806, 200);
+    canvas.rotate((38 + math.sin(t * math.pi * 2 / 3.6) * 3) * math.pi / 180);
+    canvas.scale(k);
+    final cloth = Paint()..color = Color.lerp(tint, C.s7, .35)!;
+    canvas.drawPath(
+        Path()
+          ..moveTo(-108, 10)
+          ..quadraticBezierTo(-70, -170, 60, -190)
+          ..quadraticBezierTo(150, -196, 168, -96)
+          ..quadraticBezierTo(104, -118, 108, 10)
+          ..close(),
+        cloth);
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-124, -12, 248, 48), const Radius.circular(24)), Paint()..color = const Color(0xFFE9E8EE));
+    canvas.drawCircle(const Offset(170, -84), 30, Paint()..color = const Color(0xFFE9E8EE));
+    canvas.restore();
+  }
+
+  void _eyes(Canvas canvas, TiqoMood mood, double t) {
     canvas.save();
     canvas.translate(422, 667);
     canvas.rotate(10 * math.pi / 180);
     canvas.translate(-422, -667);
+    if (mood != TiqoMood.sleep && mood != TiqoMood.look) canvas.translate(beat.gaze.dx * 34, beat.gaze.dy * 30);
     final white = Paint()..color = Colors.white;
     final line = Paint()
       ..color = Colors.white
@@ -311,6 +462,22 @@ class _MascotPainter extends CustomPainter {
         line.strokeWidth = 24;
         for (final e in [_eyeL, _eyeR]) {
           canvas.drawLine(e + const Offset(-40, 0), e + const Offset(40, 0), line);
+        }
+      case TiqoMood.held:
+        for (final e in [_eyeL, _eyeR]) {
+          canvas.drawCircle(e, 62, white);
+        }
+      case TiqoMood.dizzy when t < 1.5:
+        line.strokeWidth = 20;
+        for (final e in [_eyeL, _eyeR]) {
+          canvas.drawLine(e + const Offset(-34, -34), e + const Offset(34, 34), line);
+          canvas.drawLine(e + const Offset(34, -34), e + const Offset(-34, 34), line);
+        }
+      case TiqoMood.read:
+        final q = (t % 2.6) / 2.6;
+        final dx = q < .8 ? -18 + 36 * q / .8 : 18 - 36 * (q - .8) / .2;
+        for (final e in [_eyeL, _eyeR]) {
+          canvas.drawOval(Rect.fromCenter(center: e + Offset(dx, 12), width: 78, height: ry * 1.24), white);
         }
       case TiqoMood.focus:
         for (final (i, e) in [_eyeL, _eyeR].indexed) {
@@ -407,7 +574,7 @@ class _MascotPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MascotPainter o) => o.mood != mood || o.tint != tint;
+  bool shouldRepaint(_MascotPainter o) => o.mood != mood || o.tint != tint || o.beat != beat;
 }
 
 abstract final class MascotCheer {
@@ -445,42 +612,117 @@ String mascotLine() {
     ],
     if (done > 0) done == 1 ? tr('1 done today already.', 'Ya llevas 1 hecha hoy.') : tr('$done done today already. That\'s it!', 'Ya llevas $done hechas hoy. ¡Así!'),
     tr('Hi! I\'m Tiqo.', '¡Hola! Soy Tiqo.'),
-    tr('Drag me and I\'ll sit wherever you want.', 'Arrástrame y me siento donde quieras.'),
+    tr('Drag me and I\'ll sit wherever you want. Throw me and I fly.', 'Arrástrame y me siento donde quieras. Si me lanzas, vuelo.'),
   ];
   return lines[_lineRnd.nextInt(lines.length)];
 }
 
 class MascotBubble extends StatelessWidget {
-  const MascotBubble({super.key, required this.text, this.tail = Alignment.bottomCenter});
+  const MascotBubble({super.key, required this.text, this.action, this.onAction, this.onClose, this.width = 250});
   final String text;
-  final Alignment tail;
+  final String? action;
+  final VoidCallback? onAction;
+  final VoidCallback? onClose;
+  final double width;
+
+  Widget _tap(String label, bool main, VoidCallback? onTap) => Semantics(
+        button: true,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: Pressable(
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(color: main ? C.text : null, borderRadius: BorderRadius.circular(999)),
+              child: Text(label, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: main ? C.s1 : C.muted)),
+            ),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) => Material(
         color: Colors.transparent,
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 220),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          constraints: BoxConstraints(maxWidth: width),
+          padding: EdgeInsets.fromLTRB(14, 10, action == null ? 14 : 10, action == null ? 10 : 10),
           decoration: BoxDecoration(
-            color: const Color(0xFF2A2A2C),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0x1FFFFFFF)),
-            boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 8), spreadRadius: -6)],
+            color: C.s7,
+            borderRadius: BorderRadius.circular(R.xl),
+            border: Border.all(color: C.line),
+            boxShadow: Sh.float,
           ),
-          child: Text(text, style: const TextStyle(fontSize: Fs.sm, color: Color(0xFFEDEDED), height: 1.3)),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(text, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text, height: 1.35)),
+            if (action != null) ...[
+              const SizedBox(height: Sp.sm + 2),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                _tap(action!, true, onAction),
+                const SizedBox(width: 2),
+                _tap(tr('Not now', 'Ahora no'), false, onClose),
+              ]),
+            ],
+          ]),
         ),
       );
 }
 
-TiqoMood _restFor(Dest d) {
+TiqoMood tiqoRest(Dest d) {
   final h = DateTime.now().hour;
-  if (h >= 23 || h < 7) return TiqoMood.sleep;
+  if (MascotMotion.asleep(h)) return TiqoMood.sleep;
   return switch (d) {
-    Dest.notes || Dest.study || Dest.ai || Dest.canvas => TiqoMood.think,
+    Dest.notes || Dest.study || Dest.files || Dest.library => TiqoMood.read,
+    Dest.ai || Dest.canvas => TiqoMood.think,
     Dest.focus => TiqoMood.focus,
     Dest.habits || Dest.stats => TiqoMood.wave,
     _ => TiqoMood.idle,
   };
+}
+
+/// Tiqo quieto en un sitio, pero atento: celebra, se concentra contigo y duerme de noche.
+class LiveMascot extends StatefulWidget {
+  const LiveMascot({super.key, required this.size});
+  final double size;
+
+  @override
+  State<LiveMascot> createState() => LiveMascotState();
+}
+
+class LiveMascotState extends State<LiveMascot> {
+  TiqoMood? _react;
+  int _gen = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    MascotCheer.cue.addListener(_cheer);
+  }
+
+  @override
+  void dispose() {
+    MascotCheer.cue.removeListener(_cheer);
+    super.dispose();
+  }
+
+  void _cheer() => play(TiqoMood.happy, 1650);
+
+  void poke() => play(const [TiqoMood.wave, TiqoMood.happy, TiqoMood.dance, TiqoMood.love][_gen % 4], 1800);
+
+  void play(TiqoMood m, int ms) {
+    if (!mounted) return;
+    final g = ++_gen;
+    setState(() => _react = m);
+    Future.delayed(Duration(milliseconds: ms), () {
+      if (mounted && g == _gen) setState(() => _react = null);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final focus = context.select<FocusController, bool>((f) => f.running);
+    final h = DateTime.now().hour;
+    return Mascot(mood: _react ?? (focus ? TiqoMood.focus : (MascotMotion.asleep(h) && TiqoGaze.still.inSeconds > 60 ? TiqoMood.sleep : TiqoMood.idle)), size: widget.size);
+  }
 }
 
 class MascotBadge extends StatefulWidget {
@@ -492,8 +734,7 @@ class MascotBadge extends StatefulWidget {
 }
 
 class _MascotBadgeState extends State<MascotBadge> {
-  TiqoMood? _react;
-  int _gen = 0;
+  final _face = GlobalKey<LiveMascotState>();
   final _tip = OverlayPortalController();
   final _link = LayerLink();
   String _say = '';
@@ -509,33 +750,8 @@ class _MascotBadgeState extends State<MascotBadge> {
   }
 
   @override
-  void initState() {
-    super.initState();
-    MascotCheer.cue.addListener(_cheer);
-  }
-
-  @override
-  void dispose() {
-    MascotCheer.cue.removeListener(_cheer);
-    super.dispose();
-  }
-
-  void _cheer() => _play(TiqoMood.happy, 1650);
-
-  void _play(TiqoMood m, int ms) {
-    if (!mounted) return;
-    final g = ++_gen;
-    setState(() => _react = m);
-    Future.delayed(Duration(milliseconds: ms), () {
-      if (mounted && g == _gen) setState(() => _react = null);
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
     if (!context.select<AppState, bool>((s) => s.setting('mascot', true))) return const SizedBox.shrink();
-    final focus = context.select<FocusController, bool>((f) => f.running);
-    final mood = _react ?? (focus ? TiqoMood.focus : TiqoMood.idle);
     return Tooltip(
       message: tr('Ask Tiqo', 'Pídeselo a Tiqo'),
       waitDuration: const Duration(milliseconds: 600),
@@ -544,7 +760,7 @@ class _MascotBadgeState extends State<MascotBadge> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () {
-            _play(const [TiqoMood.wave, TiqoMood.happy, TiqoMood.dance, TiqoMood.love][_gen % 4], 1800);
+            _face.currentState?.poke();
             askTiqo(Nav.instance.navigatorKey.currentContext ?? context);
           },
           onLongPress: _talk,
@@ -563,229 +779,11 @@ class _MascotBadgeState extends State<MascotBadge> {
                   child: IgnorePointer(child: Entrance(offset: 6, child: MascotBubble(text: _say))),
                 ),
               ),
-              child: Mascot(mood: mood, size: widget.size),
+              child: LiveMascot(key: _face, size: widget.size),
             ),
           ),
         ),
       ),
     );
-  }
-}
-
-class MascotPet extends StatefulWidget {
-  const MascotPet({super.key});
-
-  @override
-  State<MascotPet> createState() => _MascotPetState();
-}
-
-class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMixin {
-  late final Ticker _ticker;
-  final _rnd = math.Random();
-  final _x = ValueNotifier<double>(-1);
-  double _dir = 1;
-  double _walk = 6;
-  double _pause = 0;
-  double _react = 0;
-  Duration _last = Duration.zero;
-  TiqoMood _mood = TiqoMood.walk;
-  TiqoMood _rest = TiqoMood.idle;
-  double _minX = 0, _maxX = 0;
-  Dest? _dest;
-  Offset? _drag;
-  String? _say;
-  int _sayGen = 0;
-
-  Offset? get _pin {
-    final v = AppState.instance.setting<List>('mascotPin', const []);
-    if (v.length != 2) return null;
-    return Offset((v[0] as num).toDouble(), (v[1] as num).toDouble());
-  }
-
-  void _talk([String? text]) {
-    final g = ++_sayGen;
-    setState(() => _say = text ?? mascotLine());
-    Future.delayed(const Duration(milliseconds: 2800), () {
-      if (mounted && g == _sayGen) setState(() => _say = null);
-    });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = createTicker(_tick);
-    if (MascotMotion.on) _ticker.start();
-    MascotCheer.cue.addListener(_cheer);
-    MascotPoke.cue.addListener(_poke);
-    Nav.instance.addListener(_onNav);
-  }
-
-  @override
-  void dispose() {
-    MascotCheer.cue.removeListener(_cheer);
-    MascotPoke.cue.removeListener(_poke);
-    Nav.instance.removeListener(_onNav);
-    _ticker.dispose();
-    _x.dispose();
-    super.dispose();
-  }
-
-  void _set(TiqoMood m) {
-    if (m != _mood && mounted) setState(() => _mood = m);
-  }
-
-  void _cheer() {
-    _react = 1.65;
-    _set(TiqoMood.happy);
-  }
-
-  void _poke() {
-    const pool = [TiqoMood.wave, TiqoMood.happy, TiqoMood.dance, TiqoMood.love];
-    final m = pool[_rnd.nextInt(pool.length)];
-    _react = m == TiqoMood.dance ? 2.1 : 1.6;
-    _set(m);
-  }
-
-  static bool _hidden(Dest? d) => d == Dest.canvas || d == Dest.board;
-
-  void _onNav() {
-    final d = Nav.instance.dest;
-    if (d == _dest) return;
-    final hide = _hidden(d) != _hidden(_dest);
-    _dest = d;
-    _rest = _restFor(d);
-    if (hide && mounted) setState(() {});
-    if (_react <= 0) {
-      _pause = 2.5 + _rnd.nextDouble() * 2;
-      _set(_rest);
-    }
-  }
-
-  void _tick(Duration e) {
-    final dt = ((e - _last).inMicroseconds / 1e6).clamp(0.0, .05);
-    _last = e;
-    if (_maxX <= _minX) return;
-    if (_x.value < 0) _x.value = _minX + (_maxX - _minX) * .3;
-    if (reduceMotion) return;
-    if (_drag != null) return;
-    if (_react > 0) {
-      _react -= dt;
-      if (_react <= 0) {
-        _pause = 1.5;
-        _set(_rest);
-      }
-      return;
-    }
-    if (FocusController.instance.running) {
-      _set(TiqoMood.focus);
-      return;
-    }
-    if (_pin != null) {
-      if (_mood == TiqoMood.walk) _set(_rest);
-      return;
-    }
-    if (_pause > 0) {
-      _pause -= dt;
-      if (_mood == TiqoMood.walk || _mood == TiqoMood.focus) _set(_rest);
-      if (_mood == _rest && _rest == TiqoMood.idle && _pause > 2 && _rnd.nextDouble() < dt * .25) {
-        _set(_rnd.nextBool() ? TiqoMood.look : TiqoMood.stretch);
-      }
-      if (_pause <= 0) {
-        _walk = 4 + _rnd.nextDouble() * 7;
-        if (_rnd.nextDouble() < .4) _dir = -_dir;
-      }
-      return;
-    }
-    _set(TiqoMood.walk);
-    var x = _x.value + _dir * 44 * dt;
-    if (x <= _minX || x >= _maxX) {
-      x = x.clamp(_minX, _maxX);
-      _dir = -_dir;
-    }
-    _x.value = x;
-    _walk -= dt;
-    if (_walk <= 0) {
-      _pause = 3 + _rnd.nextDouble() * 5;
-      _rest = _restFor(Nav.instance.dest);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final on = context.select<AppState, bool>((s) => s.setting('mascot', true) && s.setting('mascotWalk', true));
-    if (!on) return const SizedBox.shrink();
-    final mq = MediaQuery.of(context);
-    final phone = mq.size.width < 700;
-    if (phone || _hidden(Nav.instance.dest)) return const SizedBox.shrink();
-    return ValueListenableBuilder<bool>(valueListenable: MascotStage.zen, builder: (context, zen, _) => zen ? const SizedBox.shrink() : _stage(context, mq, size: phone ? 52.0 : 60.0, phone: phone));
-  }
-
-  Widget _stage(BuildContext context, MediaQueryData mq, {required double size, required bool phone}) {
-    final railed = context.select<AppState, bool>((s) => s.setting('layout', 'studio') == 'studio');
-    _minX = phone ? 8 : (railed ? 70 : 12);
-    _maxX = mq.size.width - size - 12;
-    final bottom = phone ? mq.padding.bottom + 74 : 3.0;
-    final pin = _pin;
-    final maxY = mq.size.height - size - 4;
-    Widget body = MouseRegion(
-      cursor: _drag != null ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          _poke();
-          // La mascota del escritorio vive por encima del Navigator: abrir la ventana con el contexto de la app.
-          askTiqo(Nav.instance.navigatorKey.currentContext ?? context);
-        },
-        onDoubleTap: pin == null
-            ? null
-            : () {
-                AppState.instance.setSetting('mascotPin', const []);
-                _pause = .5;
-                _talk(tr('Off for a walk!', '¡A pasear!'));
-              },
-        onPanStart: (d) {
-          final o = pin == null ? Offset(_x.value < 0 ? _minX : _x.value, mq.size.height - bottom - size) : Offset(pin.dx * mq.size.width, pin.dy * mq.size.height);
-          setState(() {
-            _drag = o;
-            _mood = TiqoMood.happy;
-          });
-        },
-        onPanUpdate: (d) => setState(() => _drag = Offset((_drag!.dx + d.delta.dx).clamp(0.0, mq.size.width - size), (_drag!.dy + d.delta.dy).clamp(0.0, maxY))),
-        onPanEnd: (_) {
-          final o = _drag!;
-          AppState.instance.setSetting('mascotPin', [o.dx / mq.size.width, o.dy / mq.size.height]);
-          final first = pin == null;
-          setState(() {
-            _drag = null;
-            _mood = TiqoMood.idle;
-          });
-          _react = 0;
-          if (first) _talk(Nav.instance.wide ? tr('I\'ll stay here. Double-click and I\'ll walk again.', 'Aquí me quedo. Doble clic y vuelvo a pasear.') : tr('I\'ll stay here. Double-tap and I\'ll walk again.', 'Aquí me quedo. Toca dos veces y vuelvo a pasear.'));
-        },
-        child: Mascot(mood: _mood, size: size, flip: _dir < 0 && pin == null && _drag == null),
-      ),
-    );
-    if (_say != null) {
-      body = Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
-        body,
-        Positioned(
-          bottom: size + 4,
-          child: IgnorePointer(child: Entrance(offset: 6, child: MascotBubble(text: _say!))),
-        ),
-      ]);
-    }
-    final Widget placed;
-    if (_drag != null) {
-      placed = Positioned(left: _drag!.dx, top: _drag!.dy, child: Transform.scale(scale: 1.08, child: body));
-    } else if (pin != null) {
-      placed = Positioned(left: (pin.dx * mq.size.width).clamp(0.0, mq.size.width - size), top: (pin.dy * mq.size.height).clamp(0.0, maxY), child: body);
-    } else {
-      placed = ValueListenableBuilder<double>(
-        valueListenable: _x,
-        builder: (context, x, child) => Positioned(left: x < 0 ? _minX : x, bottom: bottom, child: child!),
-        child: body,
-      );
-    }
-    return Stack(clipBehavior: Clip.none, children: [placed]);
   }
 }
