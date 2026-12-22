@@ -289,7 +289,7 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
         child: const IgnorePointer(
           child: DecoratedBox(
             decoration: BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x000E0E0E), Color(0xCC0E0E0E), Color(0xF20E0E0E)], stops: [0, .55, 1]),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x000E0E0E), Color(0x260E0E0E), Color(0x990E0E0E)], stops: [0, .5, 1]),
             ),
           ),
         ),
@@ -446,7 +446,7 @@ class DockGlass extends StatelessWidget {
       child: ClipRRect(
         borderRadius: r,
         child: BackdropFilter(
-          filter: ImageFilter.compose(outer: _vivid, inner: ImageFilter.blur(sigmaX: 30, sigmaY: 30)),
+          filter: ImageFilter.compose(outer: _vivid, inner: ImageFilter.blur(sigmaX: 14, sigmaY: 14)),
           child: CustomPaint(
             foregroundPainter: _Rim(r),
             child: DecoratedBox(
@@ -455,7 +455,7 @@ class DockGlass extends StatelessWidget {
                 gradient: const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x8A2A2A2D), Color(0x9E161618)],
+                  colors: [C.lineStrong, C.active],
                 ),
               ),
               child: child,
@@ -467,11 +467,11 @@ class DockGlass extends StatelessWidget {
   }
 }
 
-/// Saturación 1.5: lo que hay debajo del cristal se ve con más color, como en el cristal de iOS.
+/// Más color y algo menos de luz: se ve lo que pasa por debajo sin que compita con los iconos.
 const _vivid = ColorFilter.matrix([
-  1.3435, -.3575, -.036, 0, 0, //
-  -.1065, 1.1425, -.036, 0, 0, //
-  -.1065, -.3575, 1.464, 0, 0, //
+  1.29, -.501, -.051, 0, 0, //
+  -.149, .939, -.051, 0, 0, //
+  -.149, -.501, 1.389, 0, 0, //
   0, 0, 0, 1, 0,
 ]);
 
@@ -492,8 +492,8 @@ class _Rim extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0x40FFFFFF), C.active, Color(0x0AFFFFFF)],
-          stops: [0, .5, 1],
+          colors: [Color(0x66FFFFFF), C.active, Color(0x0AFFFFFF), Color(0x33FFFFFF)],
+          stops: [0, .38, .7, 1],
         ).createShader(rect),
     );
     canvas.save();
@@ -506,7 +506,7 @@ class _Rim extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment(0, -.2),
-          colors: [Color(0x1FFFFFFF), Color(0x00FFFFFF)],
+          colors: [Color(0x33FFFFFF), Color(0x00FFFFFF)],
         ).createShader(rect),
     );
     canvas.restore();
