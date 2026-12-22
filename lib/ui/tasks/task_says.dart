@@ -335,6 +335,7 @@ class _Fact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final line = MediaQuery.textScalerOf(context).scale(size) * 1.35;
     final body = Hover(
       onTap: () => tap(context),
       r: R.xs,
@@ -351,9 +352,9 @@ class _Fact extends StatelessWidget {
             decoration: BoxDecoration(color: h ? C.active : Colors.transparent, borderRadius: BorderRadius.circular(R.xs)),
           ),
         ),
-        Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          if (dot != null) Padding(padding: const EdgeInsets.only(right: 6), child: Transform.translate(offset: const Offset(0, -2), child: Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: dot)))),
-          if (icon != null) Padding(padding: const EdgeInsets.only(right: 5), child: Transform.translate(offset: const Offset(0, 1), child: Icon(icon, size: 13, color: C.muted))),
+        Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (dot != null) SizedBox(width: 13, height: line, child: Align(alignment: Alignment.centerLeft, child: Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: dot)))),
+          if (icon != null) SizedBox(width: 18, height: line, child: Align(alignment: Alignment.centerLeft, child: Icon(icon, size: 13, color: C.muted))),
           Flexible(
             child: Text(text,
                 style: TextStyle(fontSize: size, height: 1.35, fontWeight: FontWeight.w600, letterSpacing: -.2, color: color, fontFeatures: const [FontFeature.tabularFigures()])),

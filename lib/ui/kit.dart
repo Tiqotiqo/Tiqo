@@ -402,7 +402,8 @@ class PageHead extends StatelessWidget {
           ]),
         );
       }
-      if (c.maxWidth < 720 && actions.isNotEmpty) {
+      final real = actions.where((a) => a is! SizedBox || a.child != null).length;
+      if (c.maxWidth < 720 && real > 1) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           PageHead(title: title, sub: sub, onMenu: onMenu, leading: leading),
           Padding(

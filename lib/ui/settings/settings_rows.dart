@@ -268,7 +268,7 @@ class _Row extends StatelessWidget {
         );
       }
       final long = control is _Slide || control is _Steps || control is _Seg;
-      final stack = control != null && (it.block || (!wide && long) || (!wide && control is! _Switch && !_fitsBeside(context, it.title, inner * .54)));
+      final stack = control != null && (it.block || (!wide && long) || (!wide && control is! _Switch && control is! _Chevron && !_fitsBeside(context, it.title, inner * .54)));
       if (stack) {
         if (control is _Slide) control = control.stretched();
         return Padding(

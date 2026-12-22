@@ -64,7 +64,7 @@ Future<void> _editExam(BuildContext context, Subject s, {Exam? e}) async {
                   Row(children: [
                     Expanded(child: Field(controller: weight, hint: tr('Weight %', 'Peso %'), keyboard: const TextInputType.numberWithOptions(decimal: true))),
                     const SizedBox(width: Sp.sm),
-                    Expanded(child: Field(controller: grade, hint: past ? tr('Grade out of 10', 'Nota sobre 10') : tr('Grade, when you have it', 'Nota, cuando la tengas'), keyboard: const TextInputType.numberWithOptions(decimal: true))),
+                    Expanded(child: Field(controller: grade, hint: past ? tr('Grade out of 10', 'Nota sobre 10') : tr('Grade, later', 'Nota, después'), keyboard: const TextInputType.numberWithOptions(decimal: true))),
                   ]),
                   if (s.topics.isNotEmpty) ...[
                     label(tr('What it covers', 'Qué entra')),
