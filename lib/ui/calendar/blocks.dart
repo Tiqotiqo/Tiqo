@@ -44,20 +44,21 @@ class BlockFace extends StatelessWidget {
   final bool tight;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => AnimatedContainer(
         clipBehavior: Clip.hardEdge,
         decoration: BoxDecoration(
           color: done ? C.s4 : (tinted ? Color.alphaBlend(color.withValues(alpha: hot ? .32 : .22), C.s3) : (hot ? C.picked : C.s7)),
           borderRadius: BorderRadius.circular(R.sm),
         ),
+        duration: Mo.fast,
         child: LayoutBuilder(builder: (context, c) {
           final slim = c.maxWidth < 60;
           final tall = c.maxHeight >= 44;
           final lines = tall ? max(1, ((c.maxHeight - 28) / 15).floor()).clamp(1, 4) : 1;
-          final name = TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w500, color: done ? C.faint : C.text, decoration: done ? TextDecoration.lineThrough : null, decorationColor: C.faint);
+          final name = TextStyle(fontSize: slim ? Fs.micro : Fs.xs, height: 1.3, fontWeight: FontWeight.w500, color: done ? C.faint : C.text, decoration: done ? TextDecoration.lineThrough : null, decorationColor: C.faint);
           const when = TextStyle(fontSize: Fs.xxs, height: 1.3, color: C.muted, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]);
           return Padding(
-            padding: EdgeInsets.fromLTRB(slim || tight ? 5 : 8, tall ? 7 : 0, slim || tight ? 2 : 6, 0),
+            padding: EdgeInsets.fromLTRB(slim ? 4 : (tight ? 5 : 8), tall ? 7 : 0, slim || tight ? 2 : 6, 0),
             child: Row(crossAxisAlignment: tall ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
               if (!slim) Padding(
                 padding: EdgeInsets.only(top: tall ? 3 : 0),

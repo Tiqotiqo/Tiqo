@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:math';
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' show ImageFilter, PointerDeviceKind;
 
 import '../../mobile/m_kit.dart';
 import '../../mobile/m_quick.dart' show showMQuickAdd;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -23,6 +26,12 @@ import '../../app/icons.dart';
 import 'calendars_dialog.dart';
 import '../../app/lang.dart';
 import '../motion/motion.dart' show StrikeText;
+
+part 'time_grid.dart';
+part 'zoom_switch.dart';
+part 'new_at.dart';
+part 'agenda.dart';
+part 'year.dart';
 
 enum CalMode { month, week, threeDays, day, agenda, year }
 
@@ -44,6 +53,40 @@ class _CalendarViewState extends State<CalendarView> {
   void _setMode(CalMode m) {
     _mode = m;
     AppState.instance.setSetting('calMode', m.index);
+  }
+
+  /// Cambia de vista sin soltar el día que se estaba mirando.
+  void _to(CalMode m, {DateTime? day}) => setState(() {
+        var d = day ?? _selected;
+        final away = _mode == CalMode.month ? d.year != _focus.year || d.month != _focus.month : _mode == CalMode.year && d.year != _focus.year;
+        if (day == null && away) {
+          final today = dateOnly(DateTime.now());
+          final same = today.year == _focus.year && (today.month == _focus.month || _mode == CalMode.year);
+          d = same ? today : DateTime(_focus.year, _mode == CalMode.year ? 1 : _focus.month);
+        }
+        _selected = d;
+        _focus = d;
+        _setMode(m);
+      });
+
+  void _goToday() => setState(() {
+        _focus = dateOnly(DateTime.now());
+        _selected = _focus;
+      });
+
+  KeyEventResult _key(FocusNode node, KeyEvent e) {
+    if (e is KeyUpEvent || HardwareKeyboard.instance.isControlPressed || HardwareKeyboard.instance.isAltPressed || HardwareKeyboard.instance.isMetaPressed) return KeyEventResult.ignored;
+    if (FocusManager.instance.primaryFocus != node) return KeyEventResult.ignored;
+    if (e.logicalKey == LogicalKeyboardKey.arrowLeft) {
+      _shift(-1);
+    } else if (e.logicalKey == LogicalKeyboardKey.arrowRight) {
+      _shift(1);
+    } else if (e.logicalKey == LogicalKeyboardKey.home) {
+      _goToday();
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
   }
 
   List<Task> _on(AppState s, DateTime d) {
@@ -82,6 +125,7 @@ class _CalendarViewState extends State<CalendarView> {
           _selected = _focus;
         case CalMode.agenda:
           _focus = addDays(_focus, 14 * dir);
+          _selected = _focus;
         case CalMode.year:
           _focus = DateTime(_focus.year + dir, _focus.month, 1);
       }
@@ -109,17 +153,11 @@ class _CalendarViewState extends State<CalendarView> {
         PillTab(CalMode.year, tr('Year', 'Año'), Ic.calendarStar),
       ],
       value: _mode,
-      onChanged: (v) => setState(() {
-        _setMode(v);
-        if (_mode == CalMode.day || _mode == CalMode.threeDays) _focus = _selected;
-      }),
+      onChanged: (v) => _to(v),
     );
     final nav = Row(mainAxisSize: MainAxisSize.min, children: [
       IconBtn(Ic.chevronLeft, tip: tr('Previous', 'Anterior'), size: 30, iconSize: 16, onTap: () => _shift(-1)),
-      Btn(tr('Today', 'Hoy'), dense: true, onTap: () => setState(() {
-        _focus = dateOnly(DateTime.now());
-        _selected = _focus;
-      })),
+      Btn(tr('Today', 'Hoy'), dense: true, onTap: _goToday),
       IconBtn(Ic.chevronRight, tip: tr('Next', 'Siguiente'), size: 30, iconSize: 16, onTap: () => _shift(1)),
     ]);
     void plan() {
@@ -155,7 +193,7 @@ class _CalendarViewState extends State<CalendarView> {
       if (wide && (_mode == CalMode.week || _mode == CalMode.day || _mode == CalMode.threeDays || _mode == CalMode.month))
         IconBtn(_side ? Ic.panelRightClose : Ic.panelRight, tip: _mode == CalMode.month ? tr('Day panel', 'Panel del día') : tr('Pending without a time', 'Pendientes sin hora'), on: _side, onTap: () => setState(() => _side = !_side)),
     ]);
-    return Column(children: [
+    return Focus(autofocus: wide, onKeyEvent: _key, child: Column(children: [
       Padding(
         padding: wide ? const EdgeInsets.fromLTRB(Sp.xl + 2, Sp.xl, Sp.lg + 2, Sp.md) : const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.md),
         child: LayoutBuilder(builder: (context, c) {
@@ -182,10 +220,7 @@ class _CalendarViewState extends State<CalendarView> {
                 PillTab(CalMode.agenda, 'Agenda', Ic.listTodo),
               ],
               value: switch (_mode) { CalMode.threeDays => CalMode.week, CalMode.year => CalMode.month, final m => m },
-              onChanged: (v) => setState(() {
-                _setMode(v);
-                if (_mode == CalMode.day) _focus = _selected;
-              }),
+              onChanged: (v) => _to(v),
             );
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -194,7 +229,7 @@ class _CalendarViewState extends State<CalendarView> {
                   child: MPress(
                     wash: false,
                     scale: .98,
-                    onTap: () => setState(() => _setMode(_mode == CalMode.year ? CalMode.month : CalMode.year)),
+                    onTap: () => _to(_mode == CalMode.year ? CalMode.month : CalMode.year),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                       const SizedBox(height: M.titleNudge),
                       Row(mainAxisSize: MainAxisSize.min, children: [
@@ -247,12 +282,9 @@ class _CalendarViewState extends State<CalendarView> {
                       if (v == 'plan') plan();
                       if (v == 'cals') showCalendars(context);
                       if (v == 'three') {
-                        setState(() {
-                          _setMode(_mode == CalMode.threeDays ? CalMode.week : CalMode.threeDays);
-                          if (_mode == CalMode.threeDays) _focus = _selected;
-                        });
+                        _to(_mode == CalMode.threeDays ? CalMode.week : CalMode.threeDays);
                       }
-                      if (v == 'year') setState(() => _setMode(_mode == CalMode.year ? CalMode.month : CalMode.year));
+                      if (v == 'year') _to(_mode == CalMode.year ? CalMode.month : CalMode.year);
                     })),
               ]),
               const SizedBox(height: Sp.lg),
@@ -285,26 +317,65 @@ class _CalendarViewState extends State<CalendarView> {
         }),
       ),
       Expanded(
-        child: _swipe(wide, wide ? _body(context, s, tq, wide) : EdgeFade(child: _body(context, s, tq, wide))),
+        child: _swipe(wide, _body(context, s, tq, wide)),
       ),
-    ]);
+    ]));
   }
 
   Widget _body(BuildContext context, AppState s, dynamic tq, bool wide) {
-    return AnimatedSwitcher(
-          duration: Mo.base,
-          child: KeyedSubtree(
-            key: ValueKey('$_mode-${_mode == CalMode.month ? _focus.month : _focus.day}'),
-            child: switch (_mode) {
-              CalMode.month => _month(context, s, tq, wide),
-              CalMode.week => _withSide(s, wide, _TimeGrid(days: _weekDays(s), tasksOn: (d) => _on(s, d))),
-              CalMode.threeDays => _withSide(s, wide, _TimeGrid(days: [for (var i = 0; i < 3; i++) addDays(_focus, i)], tasksOn: (d) => _on(s, d))),
-              CalMode.day => _withSide(s, wide, _TimeGrid(days: [_focus], tasksOn: (d) => _on(s, d))),
-              CalMode.agenda => wide ? _agenda(context, s, tq) : _mAgenda(context, s),
-              CalMode.year => _year(context, s, tq),
-            },
-          ),
-        );
+    void open(DateTime d) => _to(CalMode.day, day: d);
+    final (level, stamp) = switch (_mode) {
+      CalMode.year => (0, DateTime(_focus.year)),
+      CalMode.month => (1, DateTime(_focus.year, _focus.month)),
+      CalMode.week => (2, _weekDays(s).first),
+      CalMode.threeDays => (3, _focus),
+      CalMode.day => (4, _focus),
+      CalMode.agenda => (5, _focus),
+    };
+    return _ZoomSwitch(
+      id: '$_mode-$stamp',
+      level: level,
+      order: stamp.millisecondsSinceEpoch,
+      cell: _cell(s, wide),
+      child: switch (_mode) {
+        CalMode.month => _month(context, s, tq, wide),
+        CalMode.week => _withSide(s, wide, _TimeGrid(days: _weekDays(s), tasksOn: (d) => _on(s, d), onDay: open)),
+        CalMode.threeDays => _withSide(s, wide, _TimeGrid(days: [for (var i = 0; i < 3; i++) addDays(_focus, i)], tasksOn: (d) => _on(s, d), onDay: open)),
+        CalMode.day => _withSide(s, wide, _TimeGrid(days: [_focus], tasksOn: (d) => _on(s, d))),
+        CalMode.agenda => wide ? _agenda(context, s, tq) : EdgeFade(child: _mAgenda(context, s)),
+        CalMode.year => _year(s),
+      },
+    );
+  }
+
+  Rect? Function(Size) _cell(AppState s, bool wide) {
+    final mode = _mode, d = _selected, focus = _focus, side = _side, ws = s.weekStart;
+    return (size) {
+      final w = size.width - (wide && side ? 260 : 0);
+      switch (mode) {
+        case CalMode.year:
+          return _Year.cell(size, d.year == focus.year ? d.month : 1, wide);
+        case CalMode.month:
+          final first = DateTime(focus.year, focus.month);
+          final start = addDays(first, -((first.weekday - ws) % 7));
+          final k = calDays(start, d);
+          if (k < 0 || k >= 42) return null;
+          final box = wide
+              ? Rect.fromLTRB(20, 35, size.width - 20, size.height - Sp.lg)
+              : Rect.fromLTWH(M.side, 34, size.width - M.side * 2, min(340.0, max(280.0, size.height * .52)) - 34);
+          return Rect.fromLTWH(box.left + (k % 7) * box.width / 7, box.top + (k ~/ 7) * box.height / 6, box.width / 7, box.height / 6);
+        case CalMode.week:
+        case CalMode.threeDays:
+          final n = mode == CalMode.week ? 7 : 3;
+          final k = mode == CalMode.week ? (d.weekday - ws) % 7 : calDays(focus, d).clamp(0, 2);
+          final col = (w - 60) / n;
+          return Rect.fromLTWH(48 + k * col, 0, col, size.height);
+        case CalMode.day:
+          return Rect.fromLTWH(48, 0, w - 60, size.height);
+        case CalMode.agenda:
+          return null;
+      }
+    };
   }
 
   Widget _swipe(bool wide, Widget child) {
@@ -392,89 +463,20 @@ class _CalendarViewState extends State<CalendarView> {
     ]);
   }
 
-  Widget _year(BuildContext context, AppState s, Tq tq) {
-    final today = dateOnly(DateTime.now());
+  Widget _year(AppState s) {
     final counts = <DateTime, int>{};
     for (final t in s.tasks.values) {
       if (t.deletedAt != null || t.due == null || t.isNote || t.template) continue;
       final d = dateOnly(t.due!);
       if (d.year == _focus.year) counts[d] = (counts[d] ?? 0) + 1;
     }
-    return LayoutBuilder(builder: (context, c) {
-      final cols = c.maxWidth > 1100 ? 4 : (c.maxWidth > 700 ? 3 : 2);
-      return GridView.count(
-        crossAxisCount: cols,
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
-        childAspectRatio: 1.05,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        children: [
-          for (var m = 1; m <= 12; m++)
-            Pressable(
-              onTap: () => setState(() {
-                _focus = DateTime(_focus.year, m, 1);
-                _setMode(CalMode.month);
-              }),
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: Nav.instance.wide ? Colors.transparent : M.card, borderRadius: BorderRadius.circular(18)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(DateTime(_focus.year, m)))!,
-                      style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: today.year == _focus.year && today.month == m ? C.text : C.text2)),
-                  const SizedBox(height: 6),
-                  Row(children: [
-                    for (var i = 0; i < 7; i++)
-                      Expanded(
-                        child: Text(weekdayShort[(s.weekStart - 1 + i) % 7],
-                            textAlign: TextAlign.center, style: const TextStyle(fontSize: 9, color: C.dim, fontWeight: FontWeight.w600)),
-                      ),
-                  ]),
-                  const SizedBox(height: 2),
-                  Expanded(
-                    child: Builder(builder: (_) {
-                      final first = DateTime(_focus.year, m, 1);
-                      final offset = (first.weekday - s.weekStart) % 7;
-                      final n = DateTime(_focus.year, m + 1, 0).day;
-                      return GridView.count(
-                        crossAxisCount: 7,
-                        physics: const NeverScrollableScrollPhysics(),
-                        children: [
-                          for (var i = 0; i < offset; i++) const SizedBox(),
-                          for (var d = 1; d <= n; d++)
-                            Builder(builder: (_) {
-                              final day = DateTime(_focus.year, m, d);
-                              final k = counts[day] ?? 0;
-                              return GestureDetector(
-                                onTap: () => setState(() {
-                                  _selected = day;
-                                  _focus = day;
-                                  _setMode(CalMode.day);
-                                }),
-                                child: Container(
-                                  margin: const EdgeInsets.all(1),
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: day == today ? C.primary : (k > 0 ? Colors.white.withValues(alpha: (.06 + k * .05).clamp(.06, .28)) : null),
-                                    borderRadius: BorderRadius.circular(5),
-                                  ),
-                                  child: Text('$d',
-                                      style: TextStyle(
-                                          fontSize: Fs.micro,
-                                          fontWeight: day == today ? FontWeight.w700 : FontWeight.w500,
-                                          color: day == today ? C.onPrimary : (k > 0 ? C.text : C.faint))),
-                                ),
-                              );
-                            }),
-                        ],
-                      );
-                    }),
-                  ),
-                ]),
-              ),
-            ),
-        ],
-      );
-    });
+    return _Year(
+      year: _focus.year,
+      counts: counts,
+      weekStart: s.weekStart,
+      onMonth: (m) => _to(CalMode.month, day: m.year == DateTime.now().year && m.month == DateTime.now().month ? dateOnly(DateTime.now()) : m),
+      onDay: (d) => _to(CalMode.day, day: d),
+    );
   }
 
   List<DateTime> _weekDays(AppState s) {
@@ -499,7 +501,7 @@ class _CalendarViewState extends State<CalendarView> {
           for (var i = 0; i < 7; i++)
             Expanded(
               child: Center(
-                child: Text(weekdayShort[(ws - 1 + i) % 7], style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
+                child: Text(wide ? toBeginningOfSentenceCase(DateFormat('EEE', Lang.code).format(addDays(start, i)).replaceAll('.', '')) : weekdayShort[(ws - 1 + i) % 7], maxLines: 1, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
               ),
             ),
         ]),
@@ -544,17 +546,9 @@ class _CalendarViewState extends State<CalendarView> {
                               ? null
                               : (det) {
                                   setState(() => _selected = d);
-                                  showDayCard(context, day: d, from: det.globalPosition, tasks: () => _on(AppState.instance, d), onOpenDay: () => setState(() {
-                                    _focus = d;
-                                    _mode = CalMode.day;
-                                  }));
+                                  showDayCard(context, day: d, from: det.globalPosition, tasks: () => _on(AppState.instance, d), onOpenDay: () => _to(CalMode.day, day: d));
                                 },
-                          onDoubleTap: () => setState(() {
-                            _selected = d;
-                            _focus = d;
-                            _mode = CalMode.day;
-                          }),
-                          child: Container(
+                          child: _Hovered(builder: (over) => Container(
                             decoration: !wide ? null : BoxDecoration(
                               color: !inMonth ? const Color(0x38000000) : (d.weekday >= 6 ? const Color(0x12000000) : Colors.transparent),
                               border: Border(
@@ -568,23 +562,21 @@ class _CalendarViewState extends State<CalendarView> {
                             margin: EdgeInsets.all(wide ? 2 : 1),
                             padding: EdgeInsets.fromLTRB(wide ? 2 : 0, wide ? 2 : 0, wide ? 2 : 0, 0),
                             decoration: BoxDecoration(
-                              color: cand.isNotEmpty ? C.active : (isSel && wide ? const Color(0x0BFFFFFF) : Colors.transparent),
-                              borderRadius: BorderRadius.circular(wide ? 10 : 8),
-                              border: Border.all(color: (isSel && wide) || cand.isNotEmpty ? const Color(0x1FFFFFFF) : Colors.transparent),
+                              color: cand.isNotEmpty ? C.active : (isSel && wide ? C.hover : (over && wide ? C.lineSoft : Colors.transparent)),
+                              borderRadius: BorderRadius.circular(R.sm),
                             ),
                             clipBehavior: Clip.hardEdge,
                             child: LayoutBuilder(builder: (context, box) {
                               final dot = wide ? 24.0 : (box.maxHeight - 10).clamp(18.0, 32.0);
                               final top = wide ? 0.0 : (box.maxHeight - dot - 10).clamp(0.0, 6.0);
-                              return Column(crossAxisAlignment: wide ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
-                              AnimatedContainer(
+                              Widget number(bool numHover) => AnimatedContainer(
                                 duration: Mo.fast,
                                 height: dot,
                                 width: dot,
                                 margin: EdgeInsets.only(top: top, left: wide ? 2 : 0),
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: isToday ? tq.accent : (!wide && isSel ? const Color(0xFF2E2E2E) : Colors.transparent),
+                                  color: isToday ? C.primary : (!wide && isSel ? C.s6 : (wide && numHover ? C.s7 : Colors.transparent)),
                                   borderRadius: BorderRadius.circular(dot / 2),
                                 ),
                                 child: Text('${d.day}',
@@ -592,8 +584,31 @@ class _CalendarViewState extends State<CalendarView> {
                                         fontSize: wide ? Fs.xs : 15,
                                         fontWeight: isToday || isSel ? FontWeight.w700 : FontWeight.w500,
                                         fontFeatures: const [FontFeature.tabularFigures()],
-                                        color: isToday ? onAccent(tq.accent) : (isSel ? C.text : (inMonth ? C.muted : C.dim)))),
-                              ),
+                                        color: isToday ? C.onPrimary : (isSel ? C.text : (inMonth ? C.muted : C.dim)))),
+                              );
+                              return Column(crossAxisAlignment: wide ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
+                              if (wide)
+                                Row(children: [
+                                  Tooltip(
+                                    message: tr('Open day', 'Ver el día'),
+                                    waitDuration: const Duration(milliseconds: 600),
+                                    child: Hover(onTap: () => _to(CalMode.day, day: d), r: R.pill, hoverColor: Colors.transparent, builder: number),
+                                  ),
+                                  const Spacer(),
+                                  if (box.maxWidth >= 54) AnimatedOpacity(
+                                    duration: Mo.fast,
+                                    opacity: over ? 1 : 0,
+                                    child: Builder(
+                                      builder: (bc) => IconBtn(Ic.plus, size: 24, iconSize: 14, tip: tr('Add here', 'Añadir aquí'), onTap: () {
+                                        setState(() => _selected = d);
+                                        final at = (bc.findRenderObject() as RenderBox).localToGlobal(Offset.zero);
+                                        showNewAt(context, d, allDay: true, near: at & const Size(24, 24));
+                                      }),
+                                    ),
+                                  ),
+                                ])
+                              else
+                                number(false),
                               SizedBox(height: wide ? 3 : 2),
                               if (!wide)
                                 Builder(builder: (_) {
@@ -615,7 +630,7 @@ class _CalendarViewState extends State<CalendarView> {
                             ]);
                             }),
                           ),
-                          ),
+                          )),
                         ),
                       ),
                     );
@@ -628,11 +643,7 @@ class _CalendarViewState extends State<CalendarView> {
                     days: [for (var i = 0; i < 7; i++) DateTime(start.year, start.month, start.day + w * 7 + i)],
                     month: _focus.month,
                     tasksOn: (d) => _on(s, d),
-                    onMore: (d) => setState(() {
-                      _selected = d;
-                      _focus = d;
-                      _mode = CalMode.day;
-                    }),
+                    onMore: (d) => showDayCard(context, day: d, from: TapOrigin.recent ?? Offset.zero, tasks: () => _on(AppState.instance, d), onOpenDay: () => _to(CalMode.day, day: d)),
                   ),
                 ),
               ]),
@@ -644,7 +655,7 @@ class _CalendarViewState extends State<CalendarView> {
     final selEvents = s.eventsOn(_selected);
     final selTasks = _on(s, _selected);
     final dayList = Container(
-      decoration: wide ? sqBox(color: C.s3, r: R.lg, border: C.line) : BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(M.radius)),
+      decoration: wide ? BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.lg)) : BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(M.radius)),
       padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.md, Sp.sm, Sp.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
@@ -707,12 +718,14 @@ class _CalendarViewState extends State<CalendarView> {
     ]);
     final pad = MediaQuery.paddingOf(context);
     return LayoutBuilder(
-      builder: (context, c) => ListView(
-        padding: EdgeInsets.fromLTRB(M.side, 0, M.side, pad.bottom + 100),
-        children: [
-          SizedBox(height: min(340.0, max(280.0, c.maxHeight * .52)), child: grid),
-          mDay,
-        ],
+      builder: (context, c) => EdgeFade(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(M.side, 0, M.side, pad.bottom + 100),
+          children: [
+            SizedBox(height: min(340.0, max(280.0, c.maxHeight * .52)), child: grid),
+            mDay,
+          ],
+        ),
       ),
     );
   }
@@ -721,14 +734,7 @@ class _CalendarViewState extends State<CalendarView> {
     final days = [for (var i = 0; i < 30; i++) addDays(_focus, i)];
     final any = days.any((d) => _agendaOn(s, d, _focus).isNotEmpty || s.eventsOn(d).isNotEmpty);
     if (!any) return EmptyState(icon: Ic.calendar, title: tr('Nothing in the next 30 days', 'Nada en los próximos 30 días'), subtitle: tr('Tasks with a date and your events will show up here.', 'Las tareas con fecha y tus eventos aparecerán aquí.'));
-    return ListView(padding: const EdgeInsets.fromLTRB(Sp.xl - 4, 0, Sp.xl - 4, 100), children: [
-      for (final d in days)
-        if (_agendaOn(s, d, _focus).isNotEmpty || s.eventsOn(d).isNotEmpty) ...[
-          SectionHeader(title: fmtDay(d, DateTime.now()), count: _agendaOn(s, d, _focus).length + s.eventsOn(d).length, color: d == dateOnly(DateTime.now()) ? C.text : null),
-          for (final e in s.eventsOn(d)) _EventRow(event: e),
-          for (final t in _agendaOn(s, d, _focus)) TaskTile(key: ValueKey(t.id), task: t, showDate: _spans(t)),
-        ],
-    ]);
+    return _Agenda(start: _focus, tasksOn: (d) => _agendaOn(s, d, _focus), spans: _spans, onDay: (d) => _to(CalMode.day, day: d));
   }
 }
 
@@ -926,7 +932,7 @@ class _WeekBar {
     if (t == null) return pill;
     return Draggable<String>(
       data: t.id,
-      feedback: Material(color: Colors.transparent, child: _CalChip(task: t, width: 160)),
+      feedback: Material(color: Colors.transparent, child: _CalChip(task: t, width: 160, hot: true)),
       childWhenDragging: Opacity(opacity: .3, child: pill),
       child: pill,
     );
@@ -998,8 +1004,8 @@ class _MEventRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(Sp.lg, 8, Sp.lg, 8),
             child: Row(children: [
-              Container(width: 4, height: 30, decoration: BoxDecoration(color: Color(event.color), borderRadius: BorderRadius.circular(2))),
-              const SizedBox(width: 14),
+              SizedBox(width: 20, child: Center(child: Container(width: 10, height: 10, decoration: BoxDecoration(color: Color(event.color), shape: BoxShape.circle)))),
+              const SizedBox(width: Sp.md),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(event.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
@@ -1025,23 +1031,13 @@ class _MFree extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: 12),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: C.active, width: 1.2)),
+          decoration: BoxDecoration(color: C.hover, borderRadius: BorderRadius.circular(18)),
           child: Row(children: [
             Expanded(child: Text(label ?? tr('Free', 'Libre'), style: const TextStyle(fontSize: Fs.md, color: C.dim, fontWeight: FontWeight.w500))),
             const Icon(Ic.plus, size: 17, color: C.dim),
           ]),
         ),
       );
-}
-
-class _EventBlock extends StatelessWidget {
-  const _EventBlock({required this.event});
-  final CalEvent event;
-
-  @override
-  Widget build(BuildContext context) {
-    return BlockFace(title: event.title, time: '${fmtTime(event.start)} – ${fmtTime(event.end)}', color: Color(event.color), tinted: true);
-  }
 }
 
 class _Unscheduled extends StatelessWidget {
@@ -1061,7 +1057,7 @@ class _Unscheduled extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(left: Sp.sm, right: Sp.md, bottom: Sp.md),
       padding: const EdgeInsets.all(Sp.md),
-      decoration: sqBox(color: C.s3, r: R.lg, border: C.line),
+      decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.lg)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(tr('Unscheduled', 'Sin programar'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
         const SizedBox(height: 2),
@@ -1070,7 +1066,7 @@ class _Unscheduled extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(tr('Planned ${planned ~/ 60} h ${planned % 60} min, with ${free ~/ 60} h ${free % 60} min still free', 'Planificado ${planned ~/ 60} h ${planned % 60} min y quedan ${free ~/ 60} h ${free % 60} min libres'),
-                style: const TextStyle(fontSize: Fs.xs, color: C.amber)),
+                style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.late)),
           ),
         const SizedBox(height: 8),
         Expanded(
@@ -1080,7 +1076,7 @@ class _Unscheduled extends StatelessWidget {
                   for (final t in items.take(80))
                     Draggable<String>(
                       data: t.id,
-                      feedback: Material(color: Colors.transparent, child: _CalChip(task: t, width: 200)),
+                      feedback: Material(color: Colors.transparent, child: _CalChip(task: t, width: 200, hot: true)),
                       childWhenDragging: Opacity(opacity: .4, child: _CalChip(task: t)),
                       child: GestureDetector(
                         onTap: () => openTask(context, t),
@@ -1092,6 +1088,25 @@ class _Unscheduled extends StatelessWidget {
       ]),
     );
   }
+}
+
+class _Hovered extends StatefulWidget {
+  const _Hovered({required this.builder});
+  final Widget Function(bool over) builder;
+
+  @override
+  State<_Hovered> createState() => _HoveredState();
+}
+
+class _HoveredState extends State<_Hovered> {
+  bool _h = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: widget.builder(_h),
+      );
 }
 
 class _DayQuickAdd extends StatelessWidget {
@@ -1112,7 +1127,8 @@ class _DayQuickAdd extends StatelessWidget {
 }
 
 class _CalChip extends StatelessWidget {
-  const _CalChip({required this.task, this.width});
+  const _CalChip({required this.task, this.width, this.hot = false});
+  final bool hot;
   final Task task;
   final double? width;
 
@@ -1122,6 +1138,7 @@ class _CalChip extends StatelessWidget {
         text: task.hasTime ? '${fmtTime(task.due!)} ${task.title}' : task.title,
         done: !task.isOpen,
         width: width,
+        hot: hot,
       );
 }
 
@@ -1142,298 +1159,6 @@ class DayHours extends StatelessWidget {
           if (t.deletedAt == null && !t.isNote && !t.template && t.due != null && t.hasTime && dateOnly(t.due!) == d) t,
       ],
     );
-  }
-}
-
-class _TimeGrid extends StatefulWidget {
-  const _TimeGrid({super.key, required this.days, required this.tasksOn, this.bare = false});
-
-  /// Sin la fila de arriba: solo las horas.
-  final bool bare;
-  final List<DateTime> days;
-  final List<Task> Function(DateTime) tasksOn;
-
-  @override
-  State<_TimeGrid> createState() => _TimeGridState();
-}
-
-class _TimeGridState extends State<_TimeGrid> {
-  static const hourH = 64.0;
-  late final _scroll = ScrollController(initialScrollOffset: hourH * _firstHour);
-
-  double get _firstHour {
-    final now = DateTime.now();
-    if (!widget.bare || widget.days.first != dateOnly(now)) return 7.5;
-    return (now.hour - 2.0).clamp(0, 14);
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppState.instance;
-    final tq = Tq.of(context);
-    final now = DateTime.now();
-    final today = dateOnly(now);
-    final most = widget.days.fold<int>(0, (a, d) => max(a, s.eventsOn(d).where((e) => e.allDay).length + widget.tasksOn(d).where((t) => !t.hasTime).length));
-    final phone = MediaQuery.sizeOf(context).width < 600 && widget.days.length > 3;
-    final rows = phone ? 0 : _WeekBars.place(widget.days, widget.tasksOn, untimed: true).$2.fold<int>(0, (a, t) => max(a, t.isEmpty ? 0 : t.reduce(max) + 1));
-    final allDayH = phone ? (most == 0 ? 6.0 : min(most, 4) * 8.0 + 6) : (rows == 0 ? 6.0 : min(rows, 4) * _WeekBars.pitch + 6);
-    return Padding(padding: EdgeInsets.only(right: widget.days.length == 1 || phone ? 12 : 0), child: Column(children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const SizedBox(width: 48),
-        for (final d in widget.days)
-          Expanded(
-            child: Builder(builder: (context) {
-              final isToday = d == today;
-              return Column(children: [
-                if (widget.days.length > 1 && phone) SizedBox(
-                  height: 56,
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Text(weekdayShort[d.weekday - 1], maxLines: 1, style: TextStyle(color: isToday ? C.text : C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 4),
-                    Container(
-                      width: 30,
-                      height: 30,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: isToday ? tq.accent : Colors.transparent),
-                      child: Text('${d.day}', style: TextStyle(fontSize: Fs.base, height: 1, fontWeight: isToday ? FontWeight.w700 : FontWeight.w500, color: isToday ? onAccent(tq.accent) : C.text2, fontFeatures: const [FontFeature.tabularFigures()])),
-                    ),
-                  ]),
-                )
-                else if (widget.days.length > 1) SizedBox(
-                  height: 40,
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Flexible(
-                      child: Text(weekdayShort[d.weekday - 1],
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: isToday ? C.text : C.muted, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      width: 26,
-                      height: 26,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: isToday ? tq.accent : Colors.transparent),
-                      child: Text('${d.day}',
-                          style: TextStyle(
-                            fontSize: Fs.md,
-                            fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-                            height: 1,
-                            color: isToday ? onAccent(tq.accent) : C.muted,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          )),
-                    ),
-                  ]),
-                ),
-                if (phone)
-                  SizedBox(
-                    height: allDayH,
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      for (final (color, open) in <(Color, VoidCallback)>[
-                        for (final e in s.eventsOn(d).where((e) => e.allDay)) (Color(e.color), () => showEvent(context, e)),
-                        for (final t in widget.tasksOn(d).where((t) => !t.hasTime)) (t.isOpen ? s.colorOf(t) : C.ghost, () => openTask(context, t)),
-                      ].take(4))
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: open,
-                          child: Padding(padding: const EdgeInsets.fromLTRB(4, 3, 4, 0), child: Container(height: 5, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)))),
-                        ),
-                    ]),
-                  )
-              ]);
-            }),
-          ),
-      ]),
-      if (!phone && !widget.bare)
-        Padding(
-          padding: const EdgeInsets.only(left: 48),
-          child: SizedBox(height: allDayH, child: _WeekBars(days: widget.days, tasksOn: widget.tasksOn, untimed: true, top: 0, onMore: (d) => showDayCard(context, day: d, from: Offset.zero, tasks: () => widget.tasksOn(d), onOpenDay: () {}))),
-        ),
-      if (!widget.bare) Divider(color: tq.line),
-      Expanded(
-        child: SingleChildScrollView(
-          controller: _scroll,
-          child: SizedBox(
-            height: hourH * 24,
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(
-                width: 48,
-                child: Stack(children: [
-                  for (var h = 1; h < 24; h++)
-                    Positioned(
-                      top: h * hourH - 7,
-                      right: 6,
-                      child: Text(fmtHour(h), style: const TextStyle(fontSize: Fs.xxs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
-                    ),
-                ]),
-              ),
-              for (final d in widget.days)
-                Expanded(
-                  child: LayoutBuilder(builder: (ctx, c) {
-                    final timed = widget.tasksOn(d).where((t) => t.hasTime && dateOnly(t.due!) == d).toList();
-                    final evs = s.eventsOn(d).where((e) => !e.allDay).toList();
-                    final spans = <(DateTime, DateTime, Object)>[
-                      for (final t in timed) (t.due!, t.due!.add(Duration(minutes: t.duration ?? 30)), t),
-                      for (final e in evs) (e.start.isBefore(d) ? d : e.start, e.end, e),
-                    ]..sort((a, b) => a.$1.compareTo(b.$1));
-                    final lanes = layoutLanes([for (final x in spans) (x.$1, x.$2)]);
-                    return DragTarget<String>(
-                      onAcceptWithDetails: (det) {
-                        final box = ctx.findRenderObject() as RenderBox;
-                        final local = box.globalToLocal(det.offset);
-                        final mins = ((local.dy / hourH) * 60 / 15).round() * 15;
-                        final t = s.tasks[det.data];
-                        if (t == null) return;
-                        haptic(true);
-                        s.update(t, (t) {
-                          final m = mins.clamp(0, 24 * 60 - 15);
-                          t.due = DateTime(d.year, d.month, d.day, m ~/ 60, m % 60);
-                          t.hasTime = true;
-                          t.duration ??= 30;
-                        }, label: tr('Move block', 'Mover bloque'));
-                      },
-                      builder: (_, cand, __) => GestureDetector(
-                        onTapUp: (det) async {
-                          final mins = ((det.localPosition.dy / hourH) * 60 / 30).floor() * 30;
-                          final when = DateTime(d.year, d.month, d.day, mins ~/ 60, mins % 60);
-                          await _newAt(context, when);
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: cand.isNotEmpty ? tq.accent.withValues(alpha: .06) : Colors.transparent,
-                          ),
-                          child: Stack(children: [
-                            const Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: HourDots(hourH)))),
-                            if (d == today)
-                              Positioned(
-                                top: (now.hour + now.minute / 60) * hourH - 4,
-                                left: 0,
-                                right: 0,
-                                child: Row(children: [
-                                  Container(width: 8, height: 8, decoration: const BoxDecoration(color: C.text, shape: BoxShape.circle)),
-                                  const Expanded(child: SizedBox(height: 1.5, child: ColoredBox(color: C.text))),
-                                ]),
-                              ),
-                            for (var i = 0; i < spans.length; i++)
-                              Builder(builder: (_) {
-                                final (start, end, item) = spans[i];
-                                final (lane, count) = lanes[i];
-                                final w = (c.maxWidth - 4) / count;
-                                final mins = end.difference(start).inMinutes.clamp(15, 24 * 60);
-                                return Positioned(
-                                  top: (start.hour + start.minute / 60) * hourH,
-                                  left: 2 + lane * w,
-                                  width: w - 2,
-                                  height: min(max(26.0, mins / 60 * hourH), max(14.0, hourH * 24 - (start.hour + start.minute / 60) * hourH)),
-                                  child: switch (item) {
-                                    Task t => _Block(task: t, width: w),
-                                    CalEvent e => GestureDetector(onTap: () => showEvent(context, e), child: _EventBlock(event: e)),
-                                    _ => const SizedBox(),
-                                  },
-                                );
-                              }),
-                          ]),
-                        ),
-                      ),
-                    );
-                  }),
-                ),
-            ]),
-          ),
-        ),
-      ),
-    ]));
-  }
-
-  Future<void> _newAt(BuildContext context, DateTime when) async {
-    final c = TextEditingController();
-    final r = await showSqDialog<String>(
-      context,
-      width: 400,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(Sp.xl),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(tr('New at ${fmtTime(when)}', 'Nuevo a las ${fmtTime(when)}'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
-          const SizedBox(height: Sp.lg),
-          Field(controller: c, hint: tr('Title', 'Título'), autofocus: true, onSubmit: (_) => Navigator.pop(ctx, 'task')),
-          const SizedBox(height: Sp.xl),
-          dialogActions(ctx, cancel: tr('Event', 'Evento'), ok: tr('Task', 'Tarea'), onCancel: () => Navigator.pop(ctx, 'event'), onOk: () => Navigator.pop(ctx, 'task')),
-        ]),
-      ),
-    );
-    final title = c.text.trim();
-    c.dispose();
-    if (!context.mounted) return;
-    if (r == 'event') {
-      await editEvent(context, start: when, title: title);
-      return;
-    }
-    if (r != 'task' || title.isEmpty) return;
-    final now = DateTime.now();
-    AppState.instance.addTask(Task(
-      id: newId(),
-      title: title,
-      due: when,
-      hasTime: true,
-      duration: 30,
-      createdAt: now,
-      updatedAt: now,
-    ));
-  }
-}
-
-class _Block extends StatefulWidget {
-  const _Block({required this.task, required this.width});
-  final Task task;
-  final double width;
-
-  @override
-  State<_Block> createState() => _BlockState();
-}
-
-class _BlockState extends State<_Block> {
-  double? _dragH;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppState.instance;
-    final t = widget.task;
-    final c = s.colorOf(t);
-    final body = BlockFace(title: t.title, time: fmtTime(t.due!), color: c, done: !t.isOpen, ring: true);
-    return Stack(clipBehavior: Clip.none, children: [
-      Positioned.fill(
-        bottom: _dragH == null ? 0 : null,
-        child: Draggable<String>(
-          data: t.id,
-          feedback: Material(color: Colors.transparent, child: SizedBox(width: widget.width - 4, height: 40, child: body)),
-          childWhenDragging: Opacity(opacity: .3, child: body),
-          child: GestureDetector(onTap: () => openTask(context, t), child: body),
-        ),
-      ),
-      Positioned(
-        left: 0,
-        right: 0,
-        bottom: -4,
-        height: 10,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.resizeUpDown,
-          child: GestureDetector(
-            onVerticalDragUpdate: (d) => setState(() => _dragH = (_dragH ?? 0) + d.delta.dy),
-            onVerticalDragEnd: (_) {
-              final add = ((_dragH ?? 0) / _TimeGridState.hourH * 60 / 15).round() * 15;
-              _dragH = null;
-              s.update(t, (t) => t.duration = ((t.duration ?? 30) + add).clamp(15, 12 * 60), label: tr('Change duration', 'Cambiar duración'));
-            },
-          ),
-        ),
-      ),
-    ]);
   }
 }
 
@@ -1538,7 +1263,7 @@ class _DayCard extends StatelessWidget {
                         Container(
                           margin: const EdgeInsets.only(top: 4),
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(99)),
+                          decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(R.pill)),
                           child: Text(parts.isEmpty ? tr('Free', 'Libre') : '${ts.length + evs.length}',
                               style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
                         ),
@@ -1557,6 +1282,8 @@ class _DayCard extends StatelessWidget {
                           children: [for (final (i, r) in rows.indexed) Entrance(delay: Duration(milliseconds: 120 + min(i, 8) * 45), offset: 16, child: r)],
                         ),
                       ),
+                    if (Nav.instance.wide)
+                      Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: QuickAdd(sel: const Sel.smart(SmartList.inbox), day: day)),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                       child: Row(children: [
@@ -1566,8 +1293,10 @@ class _DayCard extends StatelessWidget {
                             onOpenDay();
                           }),
                         ),
-                        const SizedBox(width: Sp.sm),
-                        Expanded(child: Btn(tr('Add', 'Apuntar'), icon: Ic.plus, primary: true, onTap: add)),
+                        if (!Nav.instance.wide) ...[
+                          const SizedBox(width: Sp.sm),
+                          Expanded(child: Btn(tr('Add', 'Apuntar'), icon: Ic.plus, primary: true, onTap: add)),
+                        ],
                       ]),
                     ),
                   ]);

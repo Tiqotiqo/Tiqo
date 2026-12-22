@@ -250,11 +250,12 @@ Future<void> showEvent(BuildContext context, CalEvent e) async {
   );
 }
 
-Future<void> editEvent(BuildContext context, {CalEvent? e, DateTime? start, bool allDay = false, String title = ''}) =>
-    showSqDialog(context, width: 440, builder: (_) => _EventEditor(event: e, start: start, allDay: allDay, title: title));
+Future<void> editEvent(BuildContext context, {CalEvent? e, DateTime? start, int minutes = 60, bool allDay = false, String title = ''}) =>
+    showSqDialog(context, width: 440, scroll: true, builder: (_) => _EventEditor(event: e, start: start, minutes: minutes, allDay: allDay, title: title));
 
 class _EventEditor extends StatefulWidget {
-  const _EventEditor({this.event, this.start, this.allDay = false, this.title = ''});
+  const _EventEditor({this.event, this.start, this.minutes = 60, this.allDay = false, this.title = ''});
+  final int minutes;
   final CalEvent? event;
   final String title;
   final DateTime? start;
@@ -265,6 +266,9 @@ class _EventEditor extends StatefulWidget {
 
 class _EventEditorState extends State<_EventEditor> {
   late final _title = TextEditingController(text: widget.event?.title ?? widget.title);
+  late final _place = TextEditingController(text: widget.event?.location ?? '');
+  late final _notes = TextEditingController(text: widget.event?.notes ?? '');
+  bool _empty = false;
   late DateTime _day;
   late TimeOfDay _from;
   late TimeOfDay _to;
@@ -280,7 +284,7 @@ class _EventEditorState extends State<_EventEditor> {
     _day = dateOnly(s);
     _allDay = e?.allDay ?? widget.allDay;
     _from = TimeOfDay(hour: s.hour, minute: s.minute);
-    final end = e?.end ?? s.add(const Duration(hours: 1));
+    final end = e?.end ?? s.add(Duration(minutes: widget.minutes));
     _to = dateOnly(end) == _day ? TimeOfDay(hour: end.hour, minute: end.minute) : const TimeOfDay(hour: 23, minute: 59);
     if (_mins(_to) <= _mins(_from)) _to = TimeOfDay(hour: min(23, _from.hour + 1), minute: _from.hour >= 23 ? 59 : _from.minute);
     _color = e?.color ?? calColors[0];
@@ -289,6 +293,8 @@ class _EventEditorState extends State<_EventEditor> {
   @override
   void dispose() {
     _title.dispose();
+    _place.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
@@ -297,7 +303,7 @@ class _EventEditorState extends State<_EventEditor> {
 
   void _save() {
     final t = _title.text.trim();
-    if (t.isEmpty) return;
+    if (t.isEmpty) return setState(() => _empty = true);
     final s = AppState.instance;
     final old = widget.event;
     final start = _allDay ? _day : _at(_from);
@@ -310,8 +316,8 @@ class _EventEditorState extends State<_EventEditor> {
       end: end,
       allDay: _allDay,
       calendar: old?.calendar ?? '',
-      location: old?.location ?? '',
-      notes: old?.notes ?? '',
+      location: _place.text.trim(),
+      notes: _notes.text.trim(),
       color: _color,
     ));
     Navigator.pop(context);
@@ -345,69 +351,74 @@ class _EventEditorState extends State<_EventEditor> {
     });
   }
 
-  Widget _pick(String label, IconData icon, VoidCallback onTap) => Hover(
+  Widget _pick(String label, VoidCallback onTap) => Hover(
         onTap: onTap,
         r: R.sm,
-        color: C.s4,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 15, color: h ? C.text : C.muted),
-          const SizedBox(width: 8),
-          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w500))),
-        ]),
+        color: C.s7,
+        padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: 9),
+        builder: (h) => Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
       );
 
   @override
   Widget build(BuildContext context) {
     final editing = widget.event != null;
-    final dayLabel = toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEE d 'de' MMM y" : "EEE, MMM d, y", Lang.code).format(_day));
+    final dayLabel = toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : 'EEEE, MMMM d', Lang.code).format(_day));
+    final len = _mins(_to) - _mins(_from);
+    Widget row(IconData icon, Widget child) => Row(children: [
+          SizedBox(width: 30, child: Align(alignment: Alignment.centerLeft, child: Icon(icon, size: 16, color: C.faint))),
+          Expanded(child: child),
+        ]);
     return Padding(
       padding: const EdgeInsets.all(Sp.xl),
-      child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Expanded(child: Text(editing ? tr('Edit event', 'Editar evento') : tr('New event', 'Nuevo evento'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3))),
-            if (editing) IconBtn(Ic.trash2, tip: tr('Delete event', 'Borrar evento'), onTap: _delete),
-          ]),
-          const SizedBox(height: Sp.lg),
-          Field(controller: _title, hint: tr('Title', 'Título'), autofocus: !editing, onSubmit: (_) => _save()),
-          const SizedBox(height: Sp.md),
-          _pick(dayLabel, Ic.calendar, _pickDay),
-          const SizedBox(height: Sp.sm),
-          Row(children: [
-            Expanded(child: Text(tr('All day', 'Todo el día'), style: TextStyle(fontSize: Fs.md, color: C.text2))),
-            Toggle(_allDay, (v) => setState(() => _allDay = v)),
-          ]),
-          if (!_allDay) ...[
-            const SizedBox(height: Sp.sm),
-            Row(children: [
-              Expanded(child: _pick(fmtTime(_at(_from)), Ic.clock, () => _pickTime(true))),
-              const Padding(padding: EdgeInsets.symmetric(horizontal: Sp.sm), child: Text('a', style: TextStyle(color: C.faint))),
-              Expanded(child: _pick(fmtTime(_at(_to)), Ic.clock, () => _pickTime(false))),
-            ]),
-          ],
-          const SizedBox(height: Sp.md),
-          LayoutBuilder(builder: (context, box) {
-            final d = min(32.0, box.maxWidth / calColors.length - 8);
-            return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              for (final c in calColors)
-                Hover(
-                  onTap: () => setState(() => _color = c),
-                  r: 20,
-                  padding: const EdgeInsets.all(3),
-                  builder: (_) => Container(
-                    width: d,
-                    height: d,
-                    decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: _color == c ? C.text : Colors.transparent, width: 2)),
-                    child: _color == c ? Icon(Ic.mCheck, size: d * .5, color: Color(c).computeLuminance() > .45 ? Colors.black : Colors.white) : null,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text(editing ? tr('Edit event', 'Editar evento') : tr('New event', 'Nuevo evento'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4))),
+          if (editing) IconBtn(Ic.trash2, tip: tr('Delete event', 'Borrar evento'), onTap: _delete),
+        ]),
+        const SizedBox(height: Sp.lg),
+        Field(controller: _title, hint: tr('Title', 'Título'), autofocus: !editing, onSubmit: (_) => _save()),
+        AnimatedSize(
+          duration: Mo.base,
+          curve: Mo.enter,
+          alignment: Alignment.topLeft,
+          child: _empty ? Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('Give it a title to save it.', 'Ponle un título para guardarlo.'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.late))) : const SizedBox(width: double.infinity),
+        ),
+        const SizedBox(height: Sp.lg),
+        row(Ic.calendar, Row(children: [
+          Expanded(child: Align(alignment: Alignment.centerLeft, child: _pick(dayLabel, _pickDay))),
+          const SizedBox(width: Sp.sm),
+          Text(tr('All day', 'Todo el día'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted)),
+          const SizedBox(width: Sp.sm),
+          Toggle(_allDay, (v) => setState(() => _allDay = v)),
+        ])),
+        AnimatedSize(
+          duration: Mo.panel,
+          curve: Mo.enter,
+          alignment: Alignment.topCenter,
+          child: _allDay
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(top: Sp.sm),
+                  child: row(
+                    Ic.clock,
+                    Wrap(spacing: Sp.sm, runSpacing: Sp.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      _pick(fmtTime(_at(_from)), () => _pickTime(true)),
+                      Text(tr('to', 'a'), style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+                      _pick(fmtTime(_at(_to)), () => _pickTime(false)),
+                      Text(len > 0 ? studyTime(len) : tr('ends before it starts', 'acaba antes de empezar'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: len > 0 ? C.faint : C.late, fontFeatures: const [FontFeature.tabularFigures()])),
+                    ]),
                   ),
                 ),
-            ]);
-          }),
-          const SizedBox(height: Sp.xl),
-          dialogActions(context, ok: editing ? tr('Save', 'Guardar') : tr('Create', 'Crear'), onOk: _save),
-        ]),
-      ),
+        ),
+        const SizedBox(height: Sp.sm),
+        row(Ic.mapPin, Field(controller: _place, hint: tr('Place', 'Lugar'))),
+        const SizedBox(height: Sp.sm),
+        row(Ic.alignLeft, Field(controller: _notes, hint: tr('Notes', 'Notas'), maxLines: 3)),
+        const SizedBox(height: Sp.lg),
+        ColorDots(value: _color, onChanged: (v) => setState(() => _color = v)),
+        const SizedBox(height: Sp.xl),
+        dialogActions(context, ok: editing ? tr('Save', 'Guardar') : tr('Create', 'Crear'), onOk: _save),
+      ]),
     );
   }
 }
