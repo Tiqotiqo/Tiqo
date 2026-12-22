@@ -1,4 +1,3 @@
-import '../pickers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../data/vault.dart';
@@ -20,8 +19,6 @@ import '../kit.dart';
 import '../common.dart';
 import '../files/files_view.dart' show openBytes, fmtSize;
 import '../../app/lang.dart';
-import '../library/book_links.dart';
-import '../library/library_view.dart' show bookName;
 
 String taskLink(Task t) => 'tiqo://task/${t.id}';
 
@@ -60,97 +57,6 @@ Future<int?> pickReminder(BuildContext context, {required bool allDay}) async {
   return r;
 }
 
-List<Widget> taskExtraPills(BuildContext context, Task task) {
-  final s = AppState.instance;
-  final tq = Tq.of(context);
-  final habit = task.habitId == null ? null : s.habits[task.habitId];
-  final book = task.bookId == null ? null : Vault.instance.books[task.bookId];
-  return [
-    Pill(
-      icon: Ic.calendarPlus,
-      label: task.start == null ? tr('Start', 'Inicio') : '${tr('From', 'Desde')} ${DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(task.start!)}',
-      selected: task.start != null,
-      color: tq.accent,
-      onTap: () async {
-        if (task.start != null) {
-          final box = context.findRenderObject() as RenderBox?;
-          final at = box == null ? const Offset(200, 260) : box.localToGlobal(Offset(box.size.width / 2, box.size.height / 2));
-          final clear = await menuAt<String>(context, at, [MenuOpt('edit', tr('Change start', 'Cambiar inicio'), icon: Ic.calendar), MenuOpt('clear', tr('Remove start', 'Quitar inicio'), icon: Ic.x, danger: true)]);
-          if (clear == 'clear') {
-            s.update(task, (t) => t.start = null);
-            return;
-          }
-          if (clear != 'edit') return;
-        }
-        if (!context.mounted) return;
-        final d = await pickDateSq(context: context, firstDate: DateTime(2000), lastDate: DateTime(2100), initialDate: task.start ?? task.due ?? DateTime.now());
-        if (d == null) return;
-        s.update(task, (t) {
-          t.start = d;
-          if (t.due != null && t.due!.isBefore(d)) t.due = d;
-          t.due ??= d;
-        }, label: tr('Start date', 'Fecha de inicio'));
-      },
-    ),
-    if (task.due != null)
-      for (final m in task.reminders)
-        Pill(
-          icon: Ic.bell,
-          label: describeReminder(m, allDay: !task.hasTime),
-          selected: true,
-          color: tq.accent,
-          onTap: () => s.update(task, (t) => t.reminders = [...t.reminders]..remove(m), label: tr('Remove reminder', 'Quitar recordatorio')),
-        ),
-    if (task.due != null)
-      Pill(
-        icon: Ic.bell,
-        label: task.reminders.isEmpty ? tr('Reminder', 'Recordatorio') : '+',
-        onTap: () async {
-          final m = await pickReminder(context, allDay: !task.hasTime);
-          if (m != null && m >= 0 && !task.reminders.contains(m)) {
-            s.update(task, (t) => t.reminders = [...t.reminders, m]..sort(), label: tr('Reminder', 'Recordatorio'));
-          }
-        },
-      ),
-    Pill(
-      icon: Ic.flame,
-      glyph: habit != null && habit.emoji.isNotEmpty ? habit.emoji : null,
-      label: habit?.name ?? tr('Habit', 'Hábito'),
-      selected: habit != null,
-      color: habit?.colorValue,
-      onTap: () async {
-        final hs = s.activeHabits;
-        final r = await pickOneSq<String>(context, tr('Counts toward a habit when completed', 'Suma a un hábito al completarla'), [
-          PickOpt('', tr('None', 'Ninguno'), icon: Ic.x, selected: habit == null),
-          for (final h in hs) PickOpt(h.id, h.name, glyph: h.emoji.isNotEmpty ? h.emoji : null, icon: h.emoji.isEmpty ? Ic.flame : null, color: h.colorValue, selected: h.id == task.habitId),
-        ]);
-        if (r != null) s.update(task, (t) => t.habitId = r.isEmpty ? null : r, label: tr('Link habit', 'Enlazar hábito'));
-      },
-    ),
-    if (book != null || (destOn(Dest.library) && Vault.instance.books.isNotEmpty))
-      Pill(
-        icon: Ic.book2,
-        label: book == null ? tr('Book', 'Libro') : bookName(book),
-        selected: book != null,
-        color: tq.accent,
-        onTap: () async {
-          if (book != null) {
-            final r = await pickOneSq<String>(context, bookName(book), [
-              PickOpt('open', tr('Open it', 'Abrirlo'), icon: Ic.book2),
-              PickOpt('other', tr('Choose another', 'Elegir otro'), icon: Ic.search),
-              PickOpt('', tr('Unlink', 'Desenlazar'), icon: Ic.x),
-            ]);
-            if (!context.mounted || r == null) return;
-            if (r == 'open') return openBook(book.id);
-            if (r.isEmpty) return s.update(task, (t) => t.bookId = null, label: tr('Link book', 'Enlazar libro'));
-          }
-          final b = await pickBook(context);
-          if (b != null) s.update(task, (t) => t.bookId = b.id, label: tr('Link book', 'Enlazar libro'));
-        },
-      ),
-  ];
-}
-
 class NotesEditor extends StatefulWidget {
   const NotesEditor({super.key, required this.task, required this.controller});
   final Task task;
@@ -162,6 +68,29 @@ class NotesEditor extends StatefulWidget {
 
 class _NotesEditorState extends State<NotesEditor> {
   late bool _preview = widget.task.notes.trim().isNotEmpty;
+  bool _h = false;
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus && mounted && !_preview && widget.controller.text.trim().isNotEmpty) setState(() => _preview = true);
+    });
+  }
+
+  void _write() {
+    setState(() => _preview = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
 
   void _toggleBox(int index) {
     var i = -1;
@@ -187,16 +116,12 @@ class _NotesEditorState extends State<NotesEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(
-          icon: Ic.alignLeft,
-          title: tr('Notes', 'Notas'),
-          trailing: Btn(_preview ? tr('Edit', 'Editar') : tr('View', 'Ver'), icon: _preview ? Ic.pencilLine : Ic.eye, ghost: true, dense: true, onTap: () => setState(() => _preview = !_preview)),
-        ),
         if (_preview && widget.controller.text.trim().isNotEmpty)
-          Padding(
-            padding: EdgeInsets.only(left: touchUI(context) ? 28 : 0),
-            child: GestureDetector(
-              onDoubleTap: () => setState(() => _preview = false),
+          MouseRegion(
+            onEnter: (_) => setState(() => _h = true),
+            onExit: (_) => setState(() => _h = false),
+            child: Stack(children: [SizedBox(width: double.infinity, child: GestureDetector(
+              onDoubleTap: _write,
               child: Builder(
                 builder: (context) {
                   var box = 0;
@@ -233,11 +158,15 @@ class _NotesEditorState extends State<NotesEditor> {
                   );
                 },
               ),
-            ),
+            )),
+            Positioned(top: -4, right: -6, child: AnimatedOpacity(duration: Mo.fast, opacity: _h || touchUI(context) ? 1 : 0, child: IconBtn(Ic.pencilLine, size: 30, iconSize: 15, fill: touchUI(context) ? null : C.s6, tip: tr('Edit note', 'Editar nota'), onTap: _write))),
+          ]),
           )
         else
           TextField(
             controller: widget.controller,
+            focusNode: _focus,
+            style: const TextStyle(fontSize: Fs.md, height: 1.5, color: C.text2),
             maxLines: null,
             minLines: 1,
             scrollPadding: const EdgeInsets.only(bottom: 160),
@@ -247,8 +176,8 @@ class _NotesEditorState extends State<NotesEditor> {
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
               isDense: true,
-              contentPadding: touchUI(context) ? const EdgeInsets.fromLTRB(28, 4, 0, 4) : const EdgeInsets.symmetric(vertical: 4),
-              hintText: touchUI(context) ? tr('Write a note…', 'Escribe una nota…') : tr('Write a note… (Markdown: **bold**, - [ ] checkbox, # heading)', 'Escribe una nota… (Markdown: **negrita**, - [ ] casilla, # título)'),
+              contentPadding: const EdgeInsets.symmetric(vertical: 4),
+              hintText: tr('Write a note…', 'Escribe una nota…'),
             ),
             onChanged: (v) => saveSoon('t:${widget.task.id}:notes', () => s.update(widget.task, (t) => t.notes = v)),
           ),
@@ -257,23 +186,23 @@ class _NotesEditorState extends State<NotesEditor> {
   }
 }
 
+Future<void> attachFiles(BuildContext context, Task task) async {
+  final r = await FilePicker.platform.pickFiles(withData: true, allowMultiple: true);
+  if (r == null) return;
+  for (final f in r.files) {
+    final b = f.bytes;
+    if (b == null) continue;
+    if (b.length > 25 * 1024 * 1024) {
+      if (context.mounted) toast(context, tr('${f.name} is larger than 25 MB', '${f.name} pesa más de 25 MB'));
+      continue;
+    }
+    AppState.instance.attach(task, f.name, b);
+  }
+}
+
 class AttachmentsSection extends StatelessWidget {
   const AttachmentsSection({super.key, required this.task});
   final Task task;
-
-  Future<void> _add(BuildContext context) async {
-    final r = await FilePicker.platform.pickFiles(withData: true, allowMultiple: true);
-    if (r == null) return;
-    for (final f in r.files) {
-      final b = f.bytes;
-      if (b == null) continue;
-      if (b.length > 25 * 1024 * 1024) {
-        if (context.mounted) toast(context, tr('${f.name} is larger than 25 MB', '${f.name} pesa más de 25 MB'));
-        continue;
-      }
-      AppState.instance.attach(task, f.name, b);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -282,12 +211,7 @@ class AttachmentsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(
-          icon: Ic.paperclip,
-          title: tr('Attachments', 'Adjuntos'),
-          count: task.attachments.isEmpty ? null : task.attachments.length,
-          trailing: Btn(tr('Add', 'Añadir'), icon: Ic.plus, ghost: true, dense: true, onTap: () => _add(context)),
-        ),
+        _Quiet(tr('Files', 'Archivos'), action: tr('Add', 'Añadir'), onAction: () => attachFiles(context, task)),
         if (task.attachments.any((a) => a.isImage))
           SizedBox(
             height: 96,
@@ -397,12 +321,12 @@ class _CommentsSectionState extends State<CommentsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(
-          icon: _history ? Ic.clockCheck : Ic.chatText,
-          title: _history ? tr('History', 'Historial') : tr('Comments', 'Comentarios'),
-          count: _history ? (t.history.isEmpty ? null : t.history.length) : (t.comments.isEmpty ? null : t.comments.length),
-          trailing: Btn(_history ? tr('Comments', 'Comentarios') : tr('History', 'Historial'), ghost: true, dense: true, onTap: () => setState(() => _history = !_history)),
-        ),
+        if (t.comments.isNotEmpty || t.history.isNotEmpty)
+          _Quiet(
+            _history ? tr('History', 'Historial') : tr('Comments', 'Comentarios'),
+            action: _history ? tr('Comments', 'Comentarios') : tr('History', 'Historial'),
+            onAction: () => setState(() => _history = !_history),
+          ),
         if (_history)
           for (final e in t.history.reversed)
             Padding(
@@ -445,37 +369,36 @@ class _CommentsSectionState extends State<CommentsSection> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: touchUI(context)
-                    ? TextField(
-                        controller: _c,
-                        style: const TextStyle(fontSize: Fs.md, color: C.text),
-                        onSubmitted: (_) => _send(),
-                        decoration: InputDecoration(
-                          filled: false,
-                          hintText: tr('Write a comment', 'Escribe un comentario'),
-                          hintStyle: TextStyle(color: C.faint, fontSize: Fs.md),
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          isDense: true,
-                          contentPadding: EdgeInsets.symmetric(vertical: Sp.sm + 2),
-                          prefixIcon: Padding(
-                            padding: EdgeInsets.only(left: 4),
-                            child: Icon(Ic.pencilLine, size: 16, color: C.faint),
-                          ),
-                          prefixIconConstraints: BoxConstraints(minWidth: 24, maxWidth: 24, minHeight: 20),
-                        ),
-                      )
-                    : Field(controller: _c, hint: tr('Write a comment', 'Escribe un comentario'), onSubmit: (_) => _send()),
+                child: Field(controller: _c, hint: tr('Write a comment', 'Escribe un comentario'), onSubmit: (_) => _send(), onChanged: (_) => setState(() {})),
               ),
-              const SizedBox(width: Sp.sm),
-              IconBtn(Ic.send, tip: tr('Send', 'Enviar'), onTap: _send),
+              if (_c.text.trim().isNotEmpty) ...[const SizedBox(width: Sp.sm), IconBtn(Ic.send, tip: tr('Send', 'Enviar'), onTap: _send)],
             ],
           ),
         ],
       ],
     );
   }
+}
+
+class _Quiet extends StatelessWidget {
+  const _Quiet(this.text, {required this.action, required this.onAction});
+  final String text;
+  final String action;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 34,
+        child: Row(children: [
+          Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))),
+          Hover(
+            onTap: onAction,
+            r: R.sm,
+            padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 5),
+            builder: (h) => Text(action, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text2 : C.dim)),
+          ),
+        ]),
+      );
 }
 
 void copyTaskLink(BuildContext context, Task t) {

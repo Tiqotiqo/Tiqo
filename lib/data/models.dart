@@ -214,6 +214,7 @@ class Task {
     this.bookId,
     this.template = false,
     this.started = false,
+    this.held = false,
     this.column,
     this.milestone = false,
   })  : tags = tags ?? [],
@@ -262,6 +263,9 @@ class Task {
   bool template;
 
   bool started;
+
+  /// Devuelta a «Por hacer» a mano: lo avanzado hasta entonces ya no la pone en curso.
+  bool held;
   String? column;
 
   bool milestone;
@@ -274,7 +278,9 @@ class Task {
   bool get shownOpen => isOpen || (deletedAt == null && completedAt != null && DateTime.now().difference(completedAt!) < settle);
   bool get inTrash => deletedAt != null;
 
-  int get stage => isDone ? 2 : (started && isOpen ? 1 : 0);
+  bool get touched => started || !held && (focusMinutes > 0 || checklist.any((c) => c.done));
+
+  int get stage => isDone ? 2 : (touched && isOpen ? 1 : 0);
 
   bool isOverdue(DateTime now) {
     if (due == null || !isOpen) return false;
@@ -319,6 +325,7 @@ class Task {
         if (bookId != null) 'bookId': bookId,
         'template': template,
         'started': started,
+        if (held) 'held': true,
         if (column != null) 'col': column,
         if (milestone) 'milestone': true,
       };
@@ -358,6 +365,7 @@ class Task {
         bookId: j['bookId'] as String?,
         template: j['template'] == true,
         started: j['started'] == true,
+        held: j['held'] == true,
         column: j['col'] as String?,
         milestone: j['milestone'] == true,
       );

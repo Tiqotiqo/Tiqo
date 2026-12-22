@@ -2,7 +2,8 @@ import '../../mobile/m_kit.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import '../common.dart' show fmtTime, listColors, EdgeFade;
+import '../../app/nav.dart';
+import '../common.dart' show fmtTime, listColors, EdgeFade, CheckBurst, haptic, toast;
 import 'package:provider/provider.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -15,7 +16,9 @@ import '../kit.dart' show SegTabs, PillTabs, PillTab, reduceMotion, KMenu, MenuO
 import '../color_picker.dart';
 import '../lists/list_dialogs.dart';
 import 'quick_add.dart';
+import 'task_actions.dart';
 import 'task_detail.dart';
+import 'task_fx.dart';
 import 'task_tile.dart' show StepDots;
 import '../../app/lang.dart';
 import '../motion/motion.dart' show StrikeText;
@@ -66,6 +69,12 @@ class _TasksHeaderState extends State<TasksHeader> {
   late final _qc = TextEditingController(text: widget.query);
 
   @override
+  void didUpdateWidget(TasksHeader old) {
+    super.didUpdateWidget(old);
+    if (widget.query.isEmpty && old.query.isNotEmpty && _qc.text.isNotEmpty) _qc.clear();
+  }
+
+  @override
   void dispose() {
     _qc.dispose();
     super.dispose();
@@ -83,7 +92,7 @@ class _TasksHeaderState extends State<TasksHeader> {
     final phone = MediaQuery.sizeOf(context).width < 600;
     final archive = sel.smart == SmartList.completed || sel.smart == SmartList.trash || sel.smart == SmartList.wontDo;
     if (phone) {
-      return _PhoneHeader(sel: sel, openCount: openCount, query: query, onQuery: onQuery, prio: prio, onPrio: onPrio, onMenu: onMenu, extra: extra, crumb: crumb);
+      return _PhoneHeader(sel: sel, openCount: openCount, query: query, onQuery: onQuery, prio: prio, onPrio: onPrio, onMenu: onMenu, extra: extra, crumb: crumb, count: archive ? total : null);
     }
 
     final count = '$total ${total == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}';
@@ -120,7 +129,7 @@ class _TasksHeaderState extends State<TasksHeader> {
               ),
         actions: extra,
       ),
-      Padding(
+      if (!archive) Padding(
         padding: const EdgeInsets.fromLTRB(26, 0, 26, Sp.md),
         child: LayoutBuilder(builder: (context, c) {
           final k = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
@@ -178,7 +187,7 @@ class _SortButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final opts = [(SortBy.smart, tr('Smart', 'Inteligente'), Ic.sparkle), (SortBy.date, tr('Date', 'Fecha'), Ic.calendar), (SortBy.priority, tr('Priority', 'Prioridad'), Ic.flag), (SortBy.title, tr('Title', 'Título'), Ic.alignLeft), (SortBy.created, tr('Created', 'Creación'), Ic.clock)];
+    final opts = [(SortBy.smart, tr('Smart', 'Inteligente'), Ic.sparkle), (SortBy.date, tr('Date', 'Fecha'), Ic.calendar), (SortBy.priority, tr('Priority', 'Prioridad'), Ic.flag), (SortBy.title, tr('Title', 'Título'), Ic.alignLeft), (SortBy.created, tr('Created', 'Creación'), Ic.clock), (SortBy.manual, tr('Your own', 'La tuya'), Ic.layers)];
     final cur = opts.firstWhere((o) => o.$1 == s.sortBy, orElse: () => opts.first).$2;
     return KMenu<SortBy>(
       tip: tr('Sort', 'Ordenar'),
@@ -199,21 +208,60 @@ class _SortButton extends StatelessWidget {
   }
 }
 
-class Board extends StatelessWidget {
+class Board extends StatefulWidget {
   const Board({super.key, required this.sel, required this.filter});
   final Sel sel;
   final bool Function(Task) filter;
 
+  /// Las tareas del tablero columna a columna, para moverse con el teclado.
+  static List<List<Task>> columns(AppState s, Sel sel, bool Function(Task) filter) {
+    final list = sel.listId == null ? null : s.lists[sel.listId];
+    if (list != null && list.sections.isNotEmpty && s.setting('boardBy', 'status') == 'section') {
+      final open = s.tasksFor(sel).where((t) => t.isOpen && t.parentId == null).where(filter);
+      final known = {for (final x in list.sections) x.id};
+      return [
+        [for (final t in open) if (!known.contains(t.sectionId)) t],
+        for (final x in list.sections) [for (final t in open) if (t.sectionId == x.id) t],
+      ];
+    }
+    final custom = {for (final c in _BoardState._custom(s)) c['id'] as String};
+    final hidden = _BoardState._hidden(s);
+    final open = s.tasksFor(sel).where((t) => t.isOpen && t.parentId == null).where(filter).toList();
+    bool own(Task t) => custom.contains(t.column);
+    return [
+      if (!hidden.contains('todo')) [for (final t in open) if (!own(t) && s.stageOf(t) == 0) t],
+      if (!hidden.contains('doing')) [for (final t in open) if (!own(t) && s.stageOf(t) == 1) t],
+      for (final id in custom) [for (final t in open) if (t.column == id) t],
+    ];
+  }
+
+  @override
+  State<Board> createState() => _BoardState();
+}
+
+class _BoardState extends State<Board> {
+  final _scroll = ScrollController();
+  Sel get sel => widget.sel;
+  bool Function(Task) get filter => widget.filter;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    context.watch<Nav>();
+    final side = MediaQuery.sizeOf(context).width < 600 ? M.side : 26.0;
     final list = sel.listId == null ? null : s.lists[sel.listId];
     final bySection = list != null && list.sections.isNotEmpty && s.setting('boardBy', 'status') == 'section';
     final cols = bySection ? _sectionCols(s, list) : _statusCols(s, context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (list != null && list.sections.isNotEmpty)
         Padding(
-          padding: const EdgeInsets.fromLTRB(26, 4, 20, 8),
+          padding: EdgeInsets.fromLTRB(side, 4, 20, 8),
           child: Align(
             alignment: Alignment.centerLeft,
             child: SizedBox(
@@ -229,14 +277,17 @@ class Board extends StatelessWidget {
         ),
       Expanded(
         child: LayoutBuilder(builder: (context, box) => _ColWidth(
+          scroll: _scroll,
+          done: !bySection && !_hidden(s).contains('done'),
           width: ((box.maxWidth - 26 - 20 - (cols.length <= 4 ? 150 : 0)) / cols.length - 12).clamp(300, 420),
           child: EdgeFade(
           horizontal: true,
           top: 60,
           bottom: 160,
           child: ListView(
+          controller: _scroll,
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(26, 8, 20, 20),
+          padding: EdgeInsets.fromLTRB(side, 8, 20, 20),
           children: [
             ...cols,
             Align(
@@ -296,7 +347,11 @@ class Board extends StatelessWidget {
       ..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
     void toStage(Task t, int st) {
       if (t.column != null) s.update(t, (x) => x.column = null, label: tr('Move column', 'Mover columna'));
-      s.setStage(t, st);
+      if (st == 2 && t.isOpen) {
+        finishTask(context, t);
+      } else {
+        s.setStage(t, st);
+      }
     }
 
     void toCustom(Task t, String id) {
@@ -313,7 +368,7 @@ class Board extends StatelessWidget {
         hint: tr('What\'s next to start', 'Lo que toca empezar'),
         icon: Ic.circleDashed,
         color: bMuted,
-        tasks: open.where((t) => t.stage == 0).toList(),
+        tasks: open.where((t) => s.stageOf(t) == 0).toList(),
         accept: (t) => toStage(t, 0),
         onHide: hide('todo'),
       ),
@@ -324,7 +379,7 @@ class Board extends StatelessWidget {
         hint: tr('What you\'re working on', 'Lo que tienes entre manos'),
         icon: Ic.timer,
         color: bText,
-        tasks: open.where((t) => t.stage == 1).toList(),
+        tasks: open.where((t) => s.stageOf(t) == 1).toList(),
         accept: (t) => toStage(t, 1),
         onAdded: (t) => s.setStage(t, 1),
         onHide: hide('doing'),
@@ -389,8 +444,24 @@ class Board extends StatelessWidget {
 }
 
 class _ColWidth extends InheritedWidget {
-  const _ColWidth({required this.width, required super.child});
+  const _ColWidth({required this.width, required this.scroll, required this.done, required super.child});
   final double width;
+  final ScrollController scroll;
+  final bool done;
+
+  static bool keeps(BuildContext context) => context.getInheritedWidgetOfExactType<_ColWidth>()?.done ?? true;
+
+  /// Llevar una ficha al borde desliza el tablero: la columna de destino puede no verse.
+  static void pan(BuildContext context, double x) {
+    final c = context.getInheritedWidgetOfExactType<_ColWidth>()?.scroll;
+    if (c == null || !c.hasClients) return;
+    final p = c.position;
+    final box = p.context.storageContext.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final at = box.globalToLocal(Offset(x, 0)).dx;
+    final push = at < 56 ? at - 56 : (at > box.size.width - 56 ? at - box.size.width + 56 : 0.0);
+    if (push != 0) c.jumpTo((c.offset + push * .35).clamp(0.0, p.maxScrollExtent));
+  }
 
   static double of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_ColWidth>()?.width ?? 300;
 
@@ -435,6 +506,46 @@ class _Column extends StatefulWidget {
 
 class _ColumnState extends State<_Column> {
   bool _adding = false;
+
+  Widget _card(BuildContext context, Task t) {
+    final s = AppState.instance;
+    final w = _ColWidth.of(context) - _colPad * 2;
+    final card = BoardCard(key: ValueKey(t.id), task: t, stays: _ColWidth.keeps(context), showList: widget.sel.listId == null);
+    final lifted = Material(color: Colors.transparent, child: SizedBox(width: w, child: TweenAnimationBuilder<double>(tween: Tween(begin: 0, end: 1), duration: Mo.slow, curve: Mo.settle, builder: (_, v, child) => Transform.rotate(angle: -.02 * v, child: Transform.scale(scale: 1 + .02 * v, child: child)), child: BoardCard(task: t, lifted: true))));
+    final hole = _DropHole(child: BoardCard(task: t, lifted: true));
+    void move(DragUpdateDetails d) => _ColWidth.pan(context, d.globalPosition.dx);
+    // Con el dedo hay que mantener pulsado: si no, no se podría deslizar la columna.
+    final drag = Nav.instance.wide
+        ? Draggable<String>(data: t.id, feedback: lifted, childWhenDragging: hole, onDragUpdate: move, child: card)
+        : LongPressDraggable<String>(data: t.id, delay: const Duration(milliseconds: 220), onDragStarted: () => haptic(true), feedback: lifted, childWhenDragging: hole, onDragUpdate: move, child: card);
+    return DragTarget<String>(
+      onWillAcceptWithDetails: (d) => d.data != t.id && widget.tasks.any((x) => x.id == d.data),
+      onAcceptWithDetails: (d) {
+        final moved = s.tasks[d.data];
+        if (moved == null) return;
+        haptic(true);
+        final all = [...widget.tasks];
+        final down = all.indexWhere((x) => x.id == moved.id) < all.indexWhere((x) => x.id == t.id);
+        final i = all.indexWhere((x) => x.id == t.id) + (down ? 1 : 0);
+        if (s.sortBy != SortBy.manual) {
+          s.batch(tr('Move task', 'Mover tarea'), [...all]..removeWhere((x) => x.id == moved.id)..insert(down ? i - 1 : i, moved), (() {
+            var n = 0.0;
+            return (Task x) => x.order = n++;
+          })());
+          s.setSetting('sortBy', SortBy.manual.index);
+          toast(context, tr('Now in your own order', 'Ahora en tu propio orden'));
+        } else {
+          s.moveBefore(moved, i < all.length ? all[i] : null, all);
+        }
+      },
+      builder: (_, cand, _) => AnimatedContainer(
+        duration: Mo.fast,
+        curve: Mo.ease,
+        foregroundDecoration: BoxDecoration(color: cand.isEmpty ? Colors.transparent : C.active, borderRadius: BorderRadius.circular(_cardR)),
+        child: drag,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -509,21 +620,16 @@ class _ColumnState extends State<_Column> {
               for (final t in widget.tasks)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Draggable<String>(
-                    data: t.id,
-                    feedback: Material(color: Colors.transparent, child: SizedBox(width: _ColWidth.of(context) - _colPad * 2, child: Transform.rotate(angle: -.02, child: BoardCard(task: t, lifted: true)))),
-                    childWhenDragging: _DropHole(child: BoardCard(task: t)),
-                    child: BoardCard(task: t),
-                  ),
+                  child: _card(context, t),
                 ),
-              if (widget.tasks.isEmpty && !widget.canAdd)
+              if (widget.tasks.isEmpty)
                 Container(
                   height: 64,
                   margin: const EdgeInsets.only(bottom: 8),
                   alignment: Alignment.center,
                   child: CustomPaint(
                     painter: _DashPainter(),
-                    child: SizedBox.expand(child: Center(child: Text(tr('Drag here', 'Arrastra aquí'), style: TextStyle(color: bFaint, fontSize: Fs.xs)))),
+                    child: SizedBox.expand(child: Center(child: Text(cand.isEmpty ? tr('Drag a task here', 'Arrastra aquí una tarea') : tr('Drop it', 'Suéltala'), style: TextStyle(color: bFaint, fontSize: Fs.xs)))),
                   ),
                 ),
               if (_adding)
@@ -599,34 +705,51 @@ class _MiniState extends State<_Mini> {
 }
 
 class BoardCard extends StatefulWidget {
-  const BoardCard({super.key, required this.task, this.lifted = false});
+  const BoardCard({super.key, required this.task, this.lifted = false, this.stays = true, this.showList = false});
   final Task task;
   final bool lifted;
+
+  /// Al completarla sigue en el tablero (vuela a «Hecho») en vez de recogerse.
+  final bool stays;
+  final bool showList;
   @override
   State<BoardCard> createState() => _BoardCardState();
 }
 
 class _BoardCardState extends State<BoardCard> {
   bool _h = false;
-
-  static final Map<String, Rect> _from = {};
   bool _hidden = false;
+  bool _closing = false;
 
   @override
   void initState() {
     super.initState();
-    final from = widget.lifted ? null : _from.remove(widget.task.id);
+    if (widget.lifted) return;
+    TaskFx.instance.addListener(_fx);
+    _closing = TaskFx.instance.closing(widget.task.id);
+    final from = TaskFx.instance.takeRect(widget.task.id);
     if (from != null && !reduceMotion) {
       _hidden = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _fly(from));
     }
   }
 
+  void _fx() {
+    final v = TaskFx.instance.closing(widget.task.id);
+    if (mounted && v != _closing) setState(() => _closing = v);
+  }
+
+  @override
+  void dispose() {
+    TaskFx.instance.removeListener(_fx);
+    super.dispose();
+  }
+
   void _fly(Rect from) {
-    final box = context.findRenderObject() as RenderBox?;
-    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    final box = mounted ? context.findRenderObject() as RenderBox? : null;
+    final overlay = mounted ? Overlay.maybeOf(context, rootOverlay: true) : null;
     final obox = overlay?.context.findRenderObject() as RenderBox?;
-    if (!mounted || box == null || overlay == null || obox == null || !box.attached) {
+    if (box == null || overlay == null || obox == null || !box.attached) {
       if (mounted) setState(() => _hidden = false);
       return;
     }
@@ -664,111 +787,106 @@ class _BoardCardState extends State<BoardCard> {
   @override
   Widget build(BuildContext context) {
     final s = AppState.instance;
+    final nav = Nav.instance;
     final t = widget.task;
     final now = DateTime.now();
     final subs = s.subtasksOf(t.id);
     final total = t.checklist.length + subs.length;
     final doneN = t.checklist.where((c) => c.done).length + subs.where((x) => x.isDone).length;
+    final done = !t.isOpen || _closing;
+    final picked = nav.selected.contains(t.id);
+    final on = picked || (nav.wide && nav.openTask == t.id);
     Color? dueColor;
     String? due;
     if (t.due != null) {
-      final diff = dateOnly(t.due!).difference(dateOnly(now)).inDays;
+      final diff = calDays(dateOnly(now), dateOnly(t.due!));
       due = diff == 0
           ? tr('Today', 'Hoy')
           : diff == 1
               ? tr('Tomorrow', 'Mañana')
               : diff == -1
                   ? tr('Yesterday', 'Ayer')
-                  : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.due!);
-      dueColor = diff < 0 ? C.late : (diff == 0 ? bText : bMuted);
+                  : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.due!).replaceAll('.', '');
+      dueColor = t.isOverdue(now) ? C.late : (diff == 0 ? bText : bMuted);
     }
-    return Opacity(
+    final list = widget.showList ? s.listOf(t) : null;
+    final bits = <Widget>[
+      if (t.priority != Priority.none) _PrioBars(t.priority),
+      if (due != null) Text(t.hasTime ? '$due, ${fmtTime(t.due!)}' : due, style: TextStyle(color: dueColor, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
+      if (s.isBlocked(t)) Tooltip(message: tr('Blocked', 'Bloqueada'), child: const Icon(Ic.lock, size: 13, color: bMuted)),
+      if (t.recurrence != null) const Icon(Ic.repeat, size: 13, color: bMuted),
+      if (t.notes.isNotEmpty) const Icon(Ic.alignLeft, size: 13, color: bMuted),
+      if (list != null) _Dotted(list.name, list.colorValue),
+      for (final tag in t.tags.take(3)) _Dotted(tag, tagColor(tag)),
+    ];
+    final face = AnimatedContainer(
+      duration: Mo.fast,
+      padding: const EdgeInsets.fromLTRB(4, 3, 14, 13),
+      decoration: BoxDecoration(
+        color: on ? C.picked : (_h || widget.lifted ? bCardHover : bCard),
+        borderRadius: BorderRadius.circular(_cardR),
+        boxShadow: widget.lifted ? Sh.lifted : null,
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          CheckBurst(
+            checked: done,
+            wontDo: t.status == TaskStatus.wontDo,
+            color: priorityColor(t.priority, C.dim),
+            half: s.inProgress(t),
+            size: 16,
+            square: false,
+            onTap: () => finishTask(context, t),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: done ? bFaint : bText, fontSize: Fs.md, fontWeight: FontWeight.w500, height: 1.35),
+                child: StrikeText(t.title, struck: done, maxLines: 3, color: bFaint),
+              ),
+            ),
+          ),
+        ]),
+        if (!done && (bits.isNotEmpty || total > 0))
+          Padding(
+            padding: const EdgeInsets.only(left: 34, top: 7),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(child: Wrap(spacing: 10, runSpacing: 5, crossAxisAlignment: WrapCrossAlignment.center, children: bits)),
+              if (total > 0) Padding(padding: const EdgeInsets.only(left: 12), child: StepDots(doneN, total)),
+            ]),
+          ),
+      ]),
+    );
+    if (widget.lifted) return face;
+    final card = Opacity(
       opacity: _hidden ? 0 : 1,
       child: MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _h = true),
-      onExit: (_) => setState(() => _h = false),
-      child: GestureDetector(
-        onTap: () => openTask(context, t),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
-          decoration: BoxDecoration(
-            color: _h || widget.lifted ? bCardHover : bCard,
-            borderRadius: BorderRadius.circular(_cardR),
-            boxShadow: widget.lifted ? Sh.lifted : null,
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  final box = context.findRenderObject() as RenderBox?;
-                  if (box != null && box.attached) {
-                    _from[t.id] = box.localToGlobal(Offset.zero) & box.size;
-                    WidgetsBinding.instance.addPostFrameCallback((_) => WidgetsBinding.instance.addPostFrameCallback((_) => _from.remove(t.id)));
-                  }
-                  s.toggle(t);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 2, right: 9),
-                  child: Container(
-                    width: 15,
-                    height: 15,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: t.isDone ? C.green : null,
-                      border: t.isDone ? null : Border.all(color: priorityColor(t.priority, C.dim), width: 1.5),
-                    ),
-                    child: t.isDone
-                        ? const Icon(Ic.check, size: 10, color: C.s1)
-                        : t.stage == 1
-                            ? CustomPaint(painter: _HalfPainter(priorityColor(t.priority, C.muted)))
-                            : null,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: DefaultTextStyle.merge(style: TextStyle(color: t.isDone ? bMuted : bText, fontSize: Fs.sm + .5, fontWeight: FontWeight.w500, height: 1.4), child: StrikeText(t.title, struck: t.isDone, maxLines: 3, color: bFaint)),
-              ),
-            ]),
-            // Pie: solo lo que dice algo. Sin prioridad no se pintan barras vacías.
-            Builder(builder: (context) {
-              final bits = <Widget>[
-                if (t.priority != Priority.none) _PrioBars(t.priority),
-                if (due != null && !t.isDone)
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Ic.calendar, size: 13, color: dueColor),
-                    const SizedBox(width: 5),
-                    Text(t.hasTime ? '$due, ${fmtTime(t.due!)}' : due, style: TextStyle(color: dueColor, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
-                  ]),
-                if (t.recurrence != null) const Icon(Ic.repeat, size: 13, color: bMuted),
-                for (final tag in t.tags.take(3))
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    Container(width: 6, height: 6, decoration: BoxDecoration(color: tagColor(tag), shape: BoxShape.circle)),
-                    const SizedBox(width: 5),
-                    Text(tag, style: const TextStyle(color: bMuted, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
-                  ]),
-              ];
-              if (bits.isEmpty && total == 0) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Expanded(child: Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: bits)),
-                  if (total > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 12),
-                      child: StepDots(doneN, total),
-                    ),
-                ]),
-              );
-            }),
-          ]),
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          onTap: () => nav.selecting ? nav.toggleSelected(t.id) : openTask(context, t),
+          onSecondaryTapUp: (d) => showTaskMenu(context, t, d.globalPosition),
+          child: face,
         ),
       ),
-    ),
     );
+    return TaskLeave(task: t, enabled: !widget.stays, child: CursorMark(id: t.id, r: _cardR, child: TaskSpot(id: t.id, child: card)));
   }
+}
+
+class _Dotted extends StatelessWidget {
+  const _Dotted(this.text, this.color);
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 5),
+        Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: bMuted, fontSize: Fs.xs, fontWeight: FontWeight.w500))),
+      ]);
 }
 
 class _PrioBars extends StatelessWidget {
@@ -785,13 +903,13 @@ class _PrioBars extends StatelessWidget {
     final c = p == Priority.high ? C.red : C.text2;
     return Tooltip(
       message: priorityNames[p]!,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+      child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
         for (var i = 0; i < 3; i++)
           Container(
             width: 3,
             height: 5.0 + i * 3,
             margin: const EdgeInsets.only(right: 1.5),
-            decoration: BoxDecoration(color: i < n ? c : C.s6, borderRadius: BorderRadius.circular(1)),
+            decoration: BoxDecoration(color: i < n ? c : C.ghost, borderRadius: BorderRadius.circular(1)),
           ),
       ]),
     );
@@ -807,19 +925,6 @@ class _DropHole extends StatelessWidget {
         foregroundPainter: _DashPainter(),
         child: Opacity(opacity: 0, child: child),
       );
-}
-
-class _HalfPainter extends CustomPainter {
-  _HalfPainter(this.color);
-  final Color color;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = Rect.fromCircle(center: size.center(Offset.zero), radius: size.shortestSide / 2 - 2.5);
-    canvas.drawArc(r, -1.5708, 3.1416, true, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_HalfPainter o) => o.color != color;
 }
 
 class _DashPainter extends CustomPainter {
@@ -842,7 +947,8 @@ class _DashPainter extends CustomPainter {
 }
 
 class _PhoneHeader extends StatefulWidget {
-  const _PhoneHeader({required this.sel, required this.openCount, required this.query, required this.onQuery, required this.prio, required this.onPrio, required this.onMenu, required this.extra, required this.crumb});
+  const _PhoneHeader({required this.sel, required this.openCount, required this.query, required this.onQuery, required this.prio, required this.onPrio, required this.onMenu, required this.extra, required this.crumb, this.count});
+  final int? count;
   final Sel sel;
   final int openCount;
   final String query;
@@ -882,7 +988,7 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
     final list = sel.listId == null ? null : s.lists[sel.listId];
     final view = s.viewOf(sel);
     final sub = [
-      if (w.crumb != tr('Tasks', 'Tareas')) w.crumb else w.openCount == 0 ? tr('All caught up', 'Al día') : (w.openCount == 1 ? tr('1 pending', '1 pendiente') : tr('${w.openCount} pending', '${w.openCount} pendientes')),
+      if (w.count != null) (w.count == 1 ? tr('1 task', '1 tarea') : tr('${w.count} tasks', '${w.count} tareas')) else if (w.crumb != tr('Tasks', 'Tareas')) w.crumb else w.openCount == 0 ? tr('All caught up', 'Al día') : (w.openCount == 1 ? tr('1 pending', '1 pendiente') : tr('${w.openCount} pending', '${w.openCount} pendientes')),
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),
@@ -952,8 +1058,8 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
                   ),
                 ),
         ),
-        const SizedBox(height: Sp.md),
-        Row(children: [
+        if (w.count == null) const SizedBox(height: Sp.md),
+        if (w.count == null) Row(children: [
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,

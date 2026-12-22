@@ -12,6 +12,9 @@ import '../tasks/task_detail.dart';
 import '../../app/lang.dart';
 import '../motion/motion.dart' show StrikeText;
 
+/// Las tareas en el orden en que se leen en el cronograma, para el teclado.
+List<Task> timelineOrder(List<Task> tasks) => tasks.where((t) => t.isOpen && t.due != null).toList()..sort((a, b) => (a.start ?? a.due!).compareTo(b.start ?? b.due!));
+
 class TimelineSimple extends StatefulWidget {
   const TimelineSimple({super.key, required this.tasks});
   final List<Task> tasks;

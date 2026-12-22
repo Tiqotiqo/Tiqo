@@ -1,6 +1,21 @@
 part of '../app_state.dart';
 
 extension Queries on AppState {
+  /// La única regla de «en curso»: abierta y empezada a mano, con algún paso hecho o con minutos de foco.
+  bool inProgress(Task t) => t.isOpen && (t.touched || !t.held && _hasDoneSub(t));
+
+  int stageOf(Task t) => t.isDone ? 2 : (inProgress(t) ? 1 : 0);
+
+  bool _hasDoneSub(Task t) {
+    final ids = _queryCache.putIfAbsent('doneSubs', () => {
+          for (final x in tasks.values)
+            if (x.parentId != null && x.isDone && x.deletedAt == null) x.parentId!,
+        }) as Set<String>;
+    return ids.contains(t.id);
+  }
+
+  List<Task> get inProgressTasks => tasks.values.where((t) => !t.template && !t.isNote && inProgress(t)).toList()..sort(compareFor(SortBy.smart));
+
   bool _matches(Sel s, Task t, DateTime now) {
     if (t.template) return false;
     final today = dateOnly(now);
@@ -226,7 +241,7 @@ extension Queries on AppState {
           } else if (d == today) {
             add('d:1', tr('Today', 'Hoy'), t);
           } else if (t.start != null && !dateOnly(t.start!).isAfter(today)) {
-            add('d:15', tr('In progress', 'En curso'), t);
+            add('d:15', tr('Dates open', 'En plazo'), t);
           } else if (d == addDays(today, 1)) {
             add('d:2', tr('Tomorrow', 'Mañana'), t);
           } else if (!d.isAfter(addDays(today, 7))) {

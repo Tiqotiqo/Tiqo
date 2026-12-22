@@ -420,7 +420,7 @@ class AppState extends ChangeNotifier {
   ThemeMode get themeMode => ThemeMode.values[setting('themeMode', 2).clamp(0, 2)];
   Color get accent {
     final v = upColor(setting('accent', defaultAccent));
-    return Color(accents.contains(v) ? v : defaultAccent);
+    return Color(accents.contains(v) || setting('accentOwn', false) ? v : defaultAccent);
   }
   AppStyle get style => AppStyle.classic;
   int get weekStart => setting('weekStart', 1);

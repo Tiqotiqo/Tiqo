@@ -15,10 +15,10 @@ import '../dots.dart';
 import '../dust.dart';
 import 'task_actions.dart';
 import 'task_detail.dart';
+import 'task_fx.dart';
 import '../../app/icons.dart';
 import '../glyph.dart';
 import '../kit.dart';
-import '../mascot.dart';
 import '../focus/focus_view.dart';
 import '../../app/lang.dart';
 
@@ -200,8 +200,7 @@ class TaskTile extends StatefulWidget {
 bool _lastTouch = false;
 
 class _TaskTileState extends State<TaskTile> {
-  bool _pending = false;
-  bool _leaving = false;
+  bool _closing = false;
   bool _expanded = true;
   bool _hover = false;
   final _dustKey = GlobalKey();
@@ -212,6 +211,13 @@ class _TaskTileState extends State<TaskTile> {
   void initState() {
     super.initState();
     registerDust(widget.task.id, _dustKey);
+    _closing = TaskFx.instance.closing(widget.task.id);
+    TaskFx.instance.addListener(_fx);
+  }
+
+  void _fx() {
+    final v = TaskFx.instance.closing(t.id);
+    if (mounted && v != _closing) setState(() => _closing = v);
   }
 
   @override
@@ -225,36 +231,9 @@ class _TaskTileState extends State<TaskTile> {
 
   @override
   void dispose() {
+    TaskFx.instance.removeListener(_fx);
     unregisterDust(widget.task.id, _dustKey);
     super.dispose();
-  }
-
-  void _check() {
-    final s = AppState.instance;
-    if (t.inTrash || _pending) return;
-    if (t.status != TaskStatus.open) {
-      s.toggle(t);
-      return;
-    }
-    final task = t;
-    setState(() => _pending = true);
-    final leaves = !s.showCompleted && task.recurrence == null && !s.reduceMotion;
-    if (leaves) {
-      Future.delayed(const Duration(milliseconds: 300), () {
-        if (mounted && _pending) setState(() => _leaving = true);
-      });
-    }
-    Future.delayed(Duration(milliseconds: s.reduceMotion ? 0 : (leaves ? 560 : 480)), () {
-      s.complete(task);
-      MascotCheer.fire();
-      if (!mounted) return;
-      setState(() {
-        _pending = false;
-        _leaving = false;
-      });
-      final next = task.isOpen && task.recurrence != null && task.due != null;
-      if (context.mounted) toast(context, next ? tr('Done. Next: ${fmtDue(task, DateTime.now())}', 'Hecha. Siguiente: ${fmtDue(task, DateTime.now())}') : tr('Task completed', 'Tarea completada'), undo: true);
-    });
   }
 
   @override
@@ -262,13 +241,12 @@ class _TaskTileState extends State<TaskTile> {
     final tq = Tq.of(context);
     final s = AppState.instance;
     final nav = Nav.instance;
-    final done = t.status != TaskStatus.open || _pending;
+    final done = t.status != TaskStatus.open || _closing;
     final ring = t.priority == Priority.none ? C.dim : priorityColor(t.priority, tq.muted);
     final subs = subtasksFast(t.id);
     final selected = nav.selected.contains(t.id);
     final isOpenInPanel = nav.wide && nav.openTask == t.id;
-    final progress = t.isOpen &&
-        (t.started || t.focusMinutes > 0 || subs.any((x) => x.isDone) || t.checklist.any((c) => c.done));
+    final progress = s.inProgress(t);
     final meta = taskMeta(context, t, showList: widget.showList, showDate: widget.showDate, todayLabel: widget.todayLabel, calm: widget.calm, showTime: widget.showTime);
     final phone = !nav.wide;
     final cols = widget.columns && !phone;
@@ -286,16 +264,16 @@ class _TaskTileState extends State<TaskTile> {
       onExit: (_) => setState(() => _hover = false),
       child: AnimatedContainer(
         duration: Mo.fast,
-        margin: EdgeInsets.only(left: widget.depth * 26.0, bottom: widget.card ? 8 : (phone ? 0 : 2)),
+        margin: EdgeInsets.only(left: widget.depth * 26.0 + (selected && phone ? 6 : 0), right: selected && phone ? 6 : 0, bottom: widget.card ? 8 : (phone ? 0 : 2)),
         decoration: BoxDecoration(
           color: selected && phone
-              ? const Color(0xFF2A2A2A)
+              ? C.s6
               : selected || isOpenInPanel
               ? C.active
               : widget.card
                   ? (_hover ? C.s5 : C.s3)
                   : (_hover ? C.hover : Colors.transparent),
-          borderRadius: BorderRadius.circular(phone && !widget.card ? 0 : (widget.card ? R.md : R.sm)),
+          borderRadius: BorderRadius.circular(phone && !widget.card ? R.lg : (widget.card ? R.md : R.sm)),
           border: Border.all(color: Colors.transparent),
         ),
         child: Material(
@@ -313,7 +291,7 @@ class _TaskTileState extends State<TaskTile> {
             },
             onSecondaryTapUp: (d) => showTaskMenu(context, t, d.globalPosition),
             child: Padding(
-              padding: EdgeInsets.fromLTRB(phone ? 8 : 4, widget.dense ? 1 : (phone ? 5 : 3), phone ? 14 : 10, widget.dense ? 1 : (phone ? 5 : 3)),
+              padding: EdgeInsets.fromLTRB(phone ? (selected ? 2 : 8) : 4, widget.dense ? 1 : (phone ? 5 : 3), phone ? 14 : 10, widget.dense ? 1 : (phone ? 5 : 3)),
               child: Row(crossAxisAlignment: cols ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
                 if (nav.selecting)
                   SizedBox(
@@ -337,7 +315,7 @@ class _TaskTileState extends State<TaskTile> {
                 else if (t.isNote)
                   SizedBox(width: 34, height: 34, child: Center(child: Icon(Ic.stickyNote, size: 16, color: tq.muted)))
                 else
-                  CheckBurst(checked: done, wontDo: t.status == TaskStatus.wontDo, color: ring, half: progress, onTap: _check, size: phone ? 18 : 16, square: false),
+                  CheckBurst(checked: done, wontDo: t.status == TaskStatus.wontDo, color: ring, half: progress, onTap: () => finishTask(context, t), size: phone ? 18 : 16, square: false),
                 Expanded(
                   child: Padding(
                     padding: EdgeInsets.only(top: cols ? 0 : 8),
@@ -366,7 +344,7 @@ class _TaskTileState extends State<TaskTile> {
                     ]),
                   ),
                 ),
-                if (cols) _TaskCols(task: t, showList: widget.showList, showDate: widget.showDate, calm: widget.calm, details: s.showDetails && !done),
+                if (cols) _TaskCols(task: t, hover: _hover && !_lastTouch && !nav.selecting, showList: widget.showList, showDate: widget.showDate, calm: widget.calm, details: s.showDetails && !done),
                 if (subs.isNotEmpty)
                   Padding(
                     padding: EdgeInsets.only(top: cols ? 0 : 3),
@@ -404,17 +382,17 @@ class _TaskTileState extends State<TaskTile> {
             ? _HoverActions(
                 inset: widget.card ? 8 : 2,
                 actions: [
+                  (Ic.calendar, tr('Date', 'Fecha'), () => editDue(context, [t])),
                   (Ic.timer, tr('Start Focus', 'Empezar Focus'), () {
                     FocusController.instance.setTask(t.id);
                     FocusController.instance.start();
                   }),
-                  (Ic.trash2, tr('Moved to trash', 'A la papelera'), trash),
+                  (Ic.trash2, tr('Delete', 'Borrar'), trash),
                 ],
                 child: body,
               )
             : ClipRRect(
-          borderRadius: BorderRadius.circular(selected ? 0 : 14),
-          clipBehavior: selected ? Clip.hardEdge : Clip.antiAlias,
+          borderRadius: BorderRadius.circular(14),
           child: Dismissible(
             key: ValueKey('d-${t.id}'),
             background: _SwipeBg(color: C.green, icon: Ic.mCheckRounded, left: true),
@@ -423,7 +401,7 @@ class _TaskTileState extends State<TaskTile> {
             confirmDismiss: (dir) async {
               haptic(true);
               if (dir == DismissDirection.startToEnd) {
-                _check();
+                finishTask(context, t);
                 return false;
               }
               await trash();
@@ -491,24 +469,7 @@ class _TaskTileState extends State<TaskTile> {
     }
 
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      ClipRect(
-        child: AnimatedAlign(
-          duration: const Duration(milliseconds: 240),
-          curve: Mo.enter,
-          alignment: Alignment.topCenter,
-          heightFactor: _leaving ? 0 : 1,
-          child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 180),
-            opacity: _leaving ? 0 : 1,
-            child: AnimatedSlide(
-              duration: const Duration(milliseconds: 240),
-              curve: Mo.enter,
-              offset: _leaving ? const Offset(.03, 0) : Offset.zero,
-              child: tile,
-            ),
-          ),
-        ),
-      ),
+      TaskLeave(task: t, child: CursorMark(id: t.id, child: tile)),
       AnimatedSize(
         duration: springMs,
         curve: spring,
@@ -645,8 +606,9 @@ class _ListPill extends StatelessWidget {
 
 /// Los datos de una tarea en columnas fijas, para que se lean de arriba abajo.
 class _TaskCols extends StatelessWidget {
-  const _TaskCols({required this.task, required this.showList, required this.showDate, required this.calm, required this.details});
+  const _TaskCols({required this.task, this.hover = false, required this.showList, required this.showDate, required this.calm, required this.details});
   final Task task;
+  final bool hover;
   final bool showList;
   final bool showDate;
   final bool calm;
@@ -696,6 +658,10 @@ class _TaskCols extends StatelessWidget {
           width: 132,
           child: list == null ? null : _ListPill(icon: list.emoji.isEmpty ? Ic.list : glyphIcon(glyphKey(list.emoji)) ?? Ic.list, name: list.name, color: list.colorValue),
         ),
+      AnimatedOpacity(
+        duration: Mo.fast,
+        opacity: hover ? 0 : 1,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
       SizedBox(
         width: 104,
         child: Text(when, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: st.copyWith(color: !t.isOpen ? C.dim : (late ? C.late : C.muted))),
@@ -704,6 +670,8 @@ class _TaskCols extends StatelessWidget {
       SizedBox(
         width: 18,
         child: t.priority == Priority.none ? null : Tooltip(message: priorityNames[t.priority]!, child: Icon(IcF.flag, size: 13, color: t.isOpen ? priorityColor(t.priority, C.dim) : C.ghost)),
+      ),
+        ]),
       ),
     ]);
   }

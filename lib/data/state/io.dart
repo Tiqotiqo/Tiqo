@@ -1,7 +1,7 @@
 part of '../app_state.dart';
 
 bool _secret(String k) => k.startsWith('aiKey:') || k.startsWith('sync') || k == 'aiAccounts' || k == 'pinHash' || k == 'pinSalt';
-bool _volatile(String k) => k == 'focusState' || k == 'firedReminders' || k.startsWith('snooze:');
+bool _volatile(String k) => k == 'focusState' || k == 'uiScale' || k == 'firedReminders' || k.startsWith('snooze:');
 
 extension ImportExport on AppState {
   String exportJson({bool full = true}) {

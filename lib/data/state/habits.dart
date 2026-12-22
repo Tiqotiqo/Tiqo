@@ -59,6 +59,7 @@ extension HabitFocusOps on AppState {
         final t = s.taskId == null ? null : tasks[s.taskId];
         if (t != null) {
           t.focusMinutes += s.minutes;
+          t.held = false;
           _saveTask(t);
         }
         final h = s.habitId == null ? null : habits[s.habitId];

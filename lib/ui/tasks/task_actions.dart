@@ -12,6 +12,7 @@ import 'due_picker.dart';
 import '../../app/icons.dart';
 import '../focus/focus_view.dart' show FocusController;
 import 'task_extras.dart';
+import 'task_fx.dart';
 import '../../app/lang.dart';
 
 Future<String?> pickList(BuildContext context, {String? current}) async {
@@ -76,6 +77,24 @@ Future<Priority?> pickPriority(BuildContext context, Offset? at, Priority curren
   );
 }
 
+Future<void> editDue(BuildContext context, List<Task> tasks) async {
+  if (tasks.isEmpty) return;
+  final t = tasks.first;
+  final one = tasks.length == 1;
+  final d = await pickDue(context, due: t.due, hasTime: t.hasTime, recurrence: one ? t.recurrence : null, duration: one ? t.duration : null, reminders: one ? t.reminders : null);
+  if (d == null) return;
+  void set(Task x) {
+    x.due = d.due;
+    x.hasTime = d.hasTime;
+    if (one || d.recurrence != null) x.recurrence = d.recurrence;
+    if (one || d.duration != null) x.duration = d.duration;
+    if (d.reminders != null) x.reminders = d.reminders!;
+    if (x.start != null && (x.due == null || x.start!.isAfter(x.due!))) x.start = null;
+  }
+
+  one ? AppState.instance.update(t, set, label: tr('Change date', 'Cambiar fecha')) : AppState.instance.batch(tr('Change date', 'Cambiar fecha'), tasks, set);
+}
+
 Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool fromDetail = false}) async {
   final s = AppState.instance;
   final lean = fromDetail && !Nav.instance.wide;
@@ -89,7 +108,7 @@ Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool from
           ]
         : [
             MenuOpt('toggle', task.isOpen ? tr('Complete', 'Completar') : tr('Reopen', 'Reabrir'), icon: Ic.mCheckCircleOutline),
-            if (task.isOpen) MenuOpt('stage', task.started ? tr('Back to To do', 'Volver a Por hacer') : tr('Start (in progress)', 'Empezar (en curso)'), icon: task.started ? Ic.rotateCcw : Ic.play),
+            if (task.isOpen) MenuOpt('stage', s.inProgress(task) ? tr('Back to To do', 'Volver a Por hacer') : tr('Start (in progress)', 'Empezar (en curso)'), icon: s.inProgress(task) ? Ic.rotateCcw : Ic.play),
             if (!task.isNote && task.isOpen) MenuOpt('focus', tr('Start Focus', 'Empezar Focus'), icon: Ic.timer),
             if (!lean) ...[
               MenuOpt('date', tr('Date', 'Fecha'), icon: Ic.calendar, divider: true),
@@ -120,19 +139,11 @@ Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool from
       s.purge(task);
       toast(context, tr('Deleted', 'Borrada'), undo: true);
     case 'toggle':
-      s.toggle(task);
+      finishTask(context, task);
     case 'stage':
-      s.setStage(task, task.started ? 0 : 1);
+      s.setStage(task, s.inProgress(task) ? 0 : 1);
     case 'date':
-      final d = await pickDue(context, due: task.due, hasTime: task.hasTime, recurrence: task.recurrence, duration: task.duration);
-      if (d != null) {
-        s.update(task, (t) {
-          t.due = d.due;
-          t.hasTime = d.hasTime;
-          t.recurrence = d.recurrence;
-          t.duration = d.duration;
-        });
-      }
+      await editDue(context, [task]);
     case 'priority':
       if (!context.mounted) return;
       final p = await pickPriority(context, at, task.priority);

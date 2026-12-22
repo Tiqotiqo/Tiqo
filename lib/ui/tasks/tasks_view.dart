@@ -11,12 +11,11 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
 import '../kit.dart';
-import '../mascot.dart';
 import '../dust.dart';
 import '../lists/list_dialogs.dart';
-import 'due_picker.dart';
 import 'quick_add.dart';
 import 'task_actions.dart';
+import 'task_fx.dart';
 import 'task_tile.dart';
 import '../today/day_sentence.dart';
 import '../today/today_view.dart';
@@ -60,6 +59,10 @@ class _TasksViewState extends State<TasksView> {
   int _rev = 0;
   Object? _memoKey;
   List<Task> _memo = const [];
+  List<Task> _order = const [];
+  final _area = GlobalKey();
+  Sel? _wasSel;
+  String? _wasView;
 
   void _bump() => _rev++;
 
@@ -91,7 +94,14 @@ class _TasksViewState extends State<TasksView> {
     final tq = Tq.of(context);
     final sel = nav.sel;
     final list = sel.listId == null ? null : s.lists[sel.listId];
-    final view = s.viewOf(sel);
+    final readOnly = sel.smart == SmartList.trash || sel.smart == SmartList.completed || sel.smart == SmartList.wontDo;
+    final view = readOnly ? 'list' : s.viewOf(sel);
+    if (_wasSel == sel && _wasView != null && _wasView != view) {
+      _keepSeen = true;
+      TaskMorph.capture(_area.currentContext?.findRenderObject())?.play(context);
+    }
+    _wasSel = sel;
+    _wasView = view;
     final kanban = view == 'kanban';
     final timeline = view == 'timeline';
     final filter = sel.filter == null ? null : s.filters[sel.filter];
@@ -100,9 +110,35 @@ class _TasksViewState extends State<TasksView> {
       _fact = null;
     }
     final all = _tasks(s, sel);
-    final readOnly = sel.smart == SmartList.trash || sel.smart == SmartList.completed || sel.smart == SmartList.wontDo;
 
     final openCount = all.where((t) => t.isOpen).length;
+    final wideTime = timeline && MediaQuery.sizeOf(context).width >= 600;
+    return TaskKeys(
+      columns: () => kanban ? Board.columns(s, sel, _keep) : [timeline ? timelineOrder(all) : _order],
+      child: Stack(fit: StackFit.expand, children: [
+        _page(context, s, nav, tq, sel, list, filter, all, openCount, readOnly: readOnly, view: view, kanban: kanban, timeline: timeline, wideTime: wideTime),
+        if (nav.wide)
+          Positioned(
+            left: Sp.lg,
+            right: Sp.lg,
+            bottom: Sp.xl,
+            child: AnimatedSwitcher(
+              duration: Mo.slow,
+              reverseDuration: Mo.fast,
+              switchInCurve: Mo.settle,
+              switchOutCurve: Mo.ease,
+              transitionBuilder: (c, a) => FadeTransition(opacity: CurvedAnimation(parent: a, curve: const Interval(0, .6)), child: SlideTransition(position: Tween(begin: const Offset(0, .6), end: Offset.zero).animate(a), child: c)),
+              child: nav.selecting ? const Center(key: ValueKey('sel'), heightFactor: 1, child: SelectionBar()) : const SizedBox.shrink(),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  bool _keepSeen = false;
+
+  Widget _page(BuildContext context, AppState s, Nav nav, Tq tq, Sel sel, TaskList? list, SavedFilter? filter, List<Task> all, int openCount,
+      {required bool readOnly, required String view, required bool kanban, required bool timeline, required bool wideTime}) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       TasksHeader(
         sel: sel,
@@ -175,17 +211,13 @@ class _TasksViewState extends State<TasksView> {
           fact: _fact,
           onFact: (f) => setState(() => _fact = f == _fact ? null : f),
         ),
-      AnimatedSize(
-        duration: springMs,
-        curve: spring,
-        child: nav.selecting && nav.wide ? const SelectionBar() : const SizedBox(width: double.infinity),
-      ),
       if (!readOnly && !kanban && !timeline && nav.wide)
         Padding(
           padding: EdgeInsets.fromLTRB(nav.wide ? 26 : 10, 0, nav.wide ? 26 : 10, 6),
           child: QuickAdd(sel: sel, focusNode: nav.quickAddFocus),
         ),
       Expanded(
+        key: _area,
         child: AnimatedSwitcher(
           duration: Mo.page,
           switchInCurve: Mo.ease,
@@ -194,7 +226,7 @@ class _TasksViewState extends State<TasksView> {
             child: kanban
                 ? Board(sel: sel, filter: _keep)
                 : timeline
-                    ? (MediaQuery.sizeOf(context).width < 600
+                    ? (!wideTime
                         ? TimelinePhone(tasks: all.where((t) => !t.inTrash).toList(), sections: list?.sections ?? const [])
                         : s.setting('timelineStyle', 'full') == 'simple'
                         ? TimelineSimple(tasks: all.where((t) => !t.inTrash).toList())
@@ -208,6 +240,19 @@ class _TasksViewState extends State<TasksView> {
 
   Widget _buildList(BuildContext context, AppState s, Sel sel, List<Task> all, Tq tq, Nav nav, double width) {
     if (all.isEmpty) {
+      _order = const [];
+      if (_fact != null || _prio != null || _q.isNotEmpty) {
+        return EmptyState(
+          icon: Ic.search,
+          title: tr('Nothing matches', 'Nada encaja'),
+          subtitle: _q.isEmpty ? tr('There are tasks here, but not like that', 'Aquí hay tareas, pero ninguna así') : tr('No task says "$_q"', 'Ninguna tarea dice «$_q»'),
+          action: Btn(tr('See them all', 'Verlas todas'), pill: true, onTap: () => setState(() {
+                _q = '';
+                _prio = null;
+                _fact = null;
+              })),
+        );
+      }
       return switch (sel.smart) {
         SmartList.trash => EmptyState(icon: Ic.trash2, title: tr('Trash is empty', 'Papelera vacía'), subtitle: tr('Deleted items stay here for 30 days', 'Lo borrado se guarda aquí 30 días')),
         SmartList.today => EmptyState(icon: Ic.sun, title: tr('Nothing for today', 'Nada para hoy'), subtitle: tr('Enjoy, or add something above', 'Disfruta, o añade algo arriba')),
@@ -267,7 +312,7 @@ class _TasksViewState extends State<TasksView> {
       final titles = {
         'overdue': tr('Overdue', 'Vencidas'),
         'today': tr('Today', 'Hoy'),
-        'running': tr('In progress', 'En curso'),
+        'running': tr('Dates open', 'En plazo'),
         'tomorrow': tr('Tomorrow', 'Mañana'),
         'week': tr('Next 7 days', 'Próximos 7 días'),
         'later': tr('Later', 'Más adelante'),
@@ -289,7 +334,11 @@ class _TasksViewState extends State<TasksView> {
     final seenKey = '${sel.hashCode}-${s.viewOf(sel)}';
     if (_seenFor != seenKey) {
       _seenFor = seenKey;
-      _seen.clear();
+      if (!_keepSeen) _seen.clear();
+    }
+    if (_keepSeen) {
+      _keepSeen = false;
+      _seen.addAll([for (final t in all) t.id]);
     }
     final dayGrouped = {
       for (final (k, _, _, ts) in groups)
@@ -303,6 +352,7 @@ class _TasksViewState extends State<TasksView> {
           child: TaskTile(task: t, showList: sel.listId == null, draggable: true, showDate: !dayGrouped.contains(t.id), todayLabel: sel.smart != SmartList.today, columns: roomy),
         );
 
+    _order = [for (final (key, _, _, ts) in groups) if (!_collapsed.contains(key)) ...ts];
     final indent = nav.wide ? 170.0 : 0.0;
     for (final (key, title, color, tasks) in groups) {
       final collapsed = _collapsed.contains(key);
@@ -366,7 +416,7 @@ class _TasksViewState extends State<TasksView> {
               child: Text('${tasks.length} ${tasks.length == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}',
                   style: const TextStyle(color: C.faint, fontSize: Fs.sm, fontFeatures: [FontFeature.tabularFigures()])),
             ),
-            if (trailing != null) Padding(padding: const EdgeInsets.only(left: 14, top: Sp.sm), child: trailing),
+            if (trailing != null) Transform.translate(offset: Offset(sec == null ? 10 : 16, 0), child: Padding(padding: const EdgeInsets.only(top: Sp.xs), child: trailing)),
           ]),
         ),
       );
@@ -564,10 +614,10 @@ class SelectionBar extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(nav.wide ? 24 : 12, 4, nav.wide ? 24 : 12, 4),
       child: Container(
-        height: nav.wide ? null : 60,
+        height: nav.wide ? 52 : 60,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        decoration: BoxDecoration(color: nav.wide ? C.s4 : M.card, borderRadius: BorderRadius.circular(nav.wide ? R.md : M.radius), border: nav.wide ? Border.all(color: C.line) : null),
-        child: Row(children: [
+        decoration: BoxDecoration(color: nav.wide ? C.s6 : M.card, borderRadius: BorderRadius.circular(nav.wide ? R.pill : M.radius), boxShadow: nav.wide ? Sh.lifted : null),
+        child: Row(mainAxisSize: nav.wide ? MainAxisSize.min : MainAxisSize.max, children: [
           IconBtn(Ic.mClose, tip: tr('Clear selection', 'Quitar selección'), onTap: nav.clearSelection),
           if (nav.wide)
             Text(tr('${tasks.length} selected', '${tasks.length} ${tasks.length == 1 ? 'seleccionada' : 'seleccionadas'}'), style: const TextStyle(fontWeight: FontWeight.w600, color: C.text2, fontSize: Fs.sm))
@@ -580,27 +630,20 @@ class SelectionBar extends StatelessWidget {
             const SizedBox(width: 12),
             Container(width: 1, height: 22, color: C.line),
           ],
-          const Spacer(),
+          if (nav.wide) const SizedBox(width: Sp.lg) else const Spacer(),
           IconBtn(
             Ic.mCheckCircleOutline, tip: tr('Complete', 'Completar'),
             onTap: () {
               for (final t in tasks) {
-                if (t.isOpen) s.complete(t);
+                if (t.isOpen) finishTask(context, t);
               }
-              MascotCheer.fire();
               nav.clearSelection();
             },
           ),
           IconBtn(
             Ic.calendar, tip: tr('Date', 'Fecha'),
             onTap: () async {
-              final d = await pickDue(context);
-              if (d == null) return;
-              s.batch(tr('Change date', 'Cambiar fecha'), tasks, (t) {
-                t.due = d.due;
-                t.hasTime = d.hasTime;
-                if (d.recurrence != null) t.recurrence = d.recurrence;
-              });
+              await editDue(context, tasks);
               nav.clearSelection();
             },
           ),
@@ -646,7 +689,7 @@ class SelectionBar extends StatelessWidget {
             },
           ),
           IconBtn(
-            Ic.trash2, tip: tr('Delete', 'Borrar'), color: C.red,
+            Ic.trash2, tip: tr('Delete', 'Borrar'),
             onTap: () async {
               nav.clearSelection();
               await dissolve(context, tasks);
@@ -656,70 +699,6 @@ class SelectionBar extends StatelessWidget {
           ),
         ]),
       ),
-    );
-  }
-}
-
-class KanbanBoard extends StatelessWidget {
-  const KanbanBoard({super.key, required this.list});
-  final TaskList list;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.watch<AppState>();
-    final tq = Tq.of(context);
-    final tasks = s.tasksFor(Sel.list(list.id)).where((t) => t.isOpen).toList();
-    final known = list.sections.map((x) => x.id).toSet();
-    final cols = <(Section?, List<Task>)>[
-      (null, tasks.where((t) => t.sectionId == null || !known.contains(t.sectionId)).toList()),
-      for (final sec in list.sections) (sec, tasks.where((t) => t.sectionId == sec.id).toList()),
-    ];
-    return ListView(
-      scrollDirection: Axis.horizontal,
-      padding: EdgeInsets.fromLTRB(Nav.instance.wide ? 24 : 12, 8, 12, 24),
-      children: [
-        for (final (sec, ts) in cols)
-          DragTarget<String>(
-            onAcceptWithDetails: (d) {
-              final t = s.tasks[d.data];
-              if (t != null && t.sectionId != sec?.id) {
-                haptic(true);
-                s.update(t, (t) => t.sectionId = sec?.id, label: tr('Move column', 'Mover columna'));
-              }
-            },
-            builder: (ctx, cand, _) => AnimatedContainer(
-              duration: springMs,
-              curve: spring,
-              width: 290,
-              margin: const EdgeInsets.only(right: 12),
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: cand.isNotEmpty ? tq.accent.withValues(alpha: .1) : tq.surface2.withValues(alpha: tq.surface2.a * (tq.dark ? .5 : .7)),
-                borderRadius: BorderRadius.circular(tq.radius + 4),
-                border: Border.all(color: cand.isNotEmpty ? tq.accent.withValues(alpha: .5) : Colors.transparent),
-              ),
-              child: Column(children: [
-                SectionHeader(title: sec?.name ?? tr('No section', 'Sin sección'), count: ts.length),
-                Expanded(
-                  child: ListView(children: [
-                    for (final t in ts) TaskTile(key: ValueKey(t.id), task: t, showList: false, draggable: true),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: QuickAdd(sel: Sel.list(list.id), sectionId: sec?.id, compact: true),
-                    ),
-                  ]),
-                ),
-              ]),
-            ),
-          ),
-        SizedBox(
-          width: 200,
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: Btn(tr('Add column', 'Añadir columna'), icon: Ic.plus, ghost: true, onTap: () => addSectionDialog(context, list)),
-          ),
-        ),
-      ],
     );
   }
 }

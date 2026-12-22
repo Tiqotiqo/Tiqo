@@ -2,15 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/icons.dart';
+import '../../app/theme.dart' show priorityColor;
 import '../../app/nav.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
-import '../common.dart' show EdgeFade, Entrance;
+import '../common.dart' show CheckBurst, EdgeFade, Entrance, haptic;
 import 'package:intl/intl.dart';
-import '../../mobile/m_kit.dart' show M;
+import '../../mobile/m_kit.dart' show M, MRound;
 import '../kit.dart';
 import '../tasks/task_tile.dart';
+import '../tasks/task_actions.dart';
 import '../tasks/task_detail.dart' show openTask;
+import '../tasks/task_fx.dart';
+import '../motion/motion.dart' show StrikeText;
+import '../today/day_sentence.dart';
 import '../common.dart' show fmtTime;
 import '../../app/lang.dart';
 
@@ -26,9 +31,9 @@ class _Quad {
 }
 
 final _quads = [
-  _Quad(1, tr('Do it now', 'Hazlo ya'), tr('Urgent and important', 'Urgente e importante'), C.red, true, true, Ic.clockAlert),
-  _Quad(2, tr('Schedule it', 'Planifícalo'), tr('Important, not urgent', 'Importante, no urgente'), C.amber, true, false, Ic.calendar),
-  _Quad(3, tr('Delegate it', 'Delégalo'), tr('Urgent, not important', 'Urgente, no importante'), C.blue, false, true, Ic.send),
+  _Quad(1, tr('Do it now', 'Hazlo ya'), tr('Urgent and important', 'Urgente e importante'), C.muted, true, true, Ic.clockAlert),
+  _Quad(2, tr('Schedule it', 'Planifícalo'), tr('Important, not urgent', 'Importante, no urgente'), C.muted, true, false, Ic.calendar),
+  _Quad(3, tr('Delegate it', 'Delégalo'), tr('Urgent, not important', 'Urgente, no importante'), C.muted, false, true, Ic.send),
   _Quad(4, tr('Drop it', 'Déjalo'), tr('Neither urgent nor important', 'Ni urgente ni importante'), C.muted, false, false, Ic.archive),
 ];
 
@@ -53,17 +58,33 @@ class MatrixView extends StatelessWidget {
       ..sort(s.compareFor(SortBy.smart));
     List<Task> items(_Quad q) => open.where((t) => important(t) == q.imp && urgent(t, today) == q.urg).toList();
     final total = open.length;
-    final rule = tr('Urgent: due ${_days == 0 ? 'today' : 'in $_days ${_days == 1 ? 'day' : 'days'}'} · ', 'Urgente: vence ${_days == 0 ? 'hoy' : 'en $_days ${_days == 1 ? 'día' : 'días'}'} · ') +
-        tr('Important: priority ${const ['any', 'low or higher', 'medium or high', 'high'][_minPrio]}', 'Importante: prioridad ${const ['cualquiera', 'baja o más', 'media o alta', 'alta'][_minPrio]}');
+    InlineSpan grey(String t) => TextSpan(text: t, style: SentenceText.grey);
+    InlineSpan fact(IconData icon, String t, int order) => WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: icon, text: t, order: order, tint: C.text2, onTap: () => _configure(context)));
+    final rule = SentenceText([
+      grey(tr('Urgent is ', 'Urgente es ')),
+      fact(Ic.calendar, _days == 0 ? tr('due today', 'lo que vence hoy') : (_days == 1 ? tr('due by tomorrow', 'lo que vence de aquí a mañana') : tr('due within $_days days', 'lo que vence en $_days días')), 0),
+      grey(tr('. Important means priority ', '. Importante, prioridad ')),
+      fact(Ic.flag, const [('any', 'cualquiera'), ('low or higher', 'baja o más'), ('medium or higher', 'media o más'), ('high', 'alta')].map((e) => tr(e.$1, e.$2)).elementAt(_minPrio), 1),
+      if (scope.isNotEmpty) ...[
+        grey(tr('. Looking at ', '. Mirando ')),
+        fact(Ic.list, scope.length == 1 ? (s.lists[scope.first]?.name ?? tr('1 list', '1 lista')) : tr('${scope.length} lists', '${scope.length} listas'), 2),
+      ],
+      grey('.'),
+    ]);
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return TaskKeys(columns: () => [for (final q in _quads) items(q)], child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHead(
         title: tr('Matrix', 'Matriz'),
-        sub: '$total ${total == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')} · $rule',
         phoneSub: '$total ${total == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}',
         onMenu: onMenu,
-        actions: [Btn(tr('Set up', 'Configurar'), icon: Ic.slidersHorizontal, onTap: () => _configure(context))],
+        actions: [
+          if (wide)
+            Btn(tr('Set up', 'Configurar'), icon: Ic.slidersHorizontal, onTap: () => _configure(context))
+          else
+            MRound(Ic.slidersHorizontal, tip: tr('Set up', 'Configurar'), onTap: () => _configure(context)),
+        ],
       ),
+      Padding(padding: EdgeInsets.fromLTRB(wide ? 26 : M.side, 0, wide ? 26 : M.side, Sp.lg), child: rule),
       Expanded(
         child: LayoutBuilder(builder: (context, c) {
           final grid = wide && c.maxWidth >= 640 && c.maxHeight >= 440;
@@ -91,7 +112,15 @@ class MatrixView extends StatelessWidget {
           );
         }),
       ),
-    ]);
+    ]));
+  }
+
+  static void apply(Task t, bool imp, bool urg, DateTime today) {
+    final minP = _minPrio;
+    if (imp && !important(t)) t.priority = Priority.values[minP.clamp(1, 3)];
+    if (!imp && important(t)) t.priority = Priority.values[(minP - 1).clamp(0, 3)];
+    if (urg && !urgent(t, today)) t.due = today;
+    if (!urg && urgent(t, today)) t.due = addDays(today, _days + 6);
   }
 }
 
@@ -117,14 +146,7 @@ class _QuadCardState extends State<_QuadCard> {
     super.dispose();
   }
 
-  void _apply(Task t, DateTime today) {
-    final q = widget.q;
-    final minP = MatrixView._minPrio;
-    if (q.imp && !MatrixView.important(t)) t.priority = Priority.values[minP.clamp(1, 3)];
-    if (!q.imp && MatrixView.important(t)) t.priority = Priority.values[(minP - 1).clamp(0, 3)];
-    if (q.urg && !MatrixView.urgent(t, today)) t.due = today;
-    if (!q.urg && MatrixView.urgent(t, today)) t.due = addDays(today, MatrixView._days + 6);
-  }
+  void _apply(Task t, DateTime today) => MatrixView.apply(t, widget.q.imp, widget.q.urg, today);
 
   void _add(String text) {
     final title = text.trim();
@@ -148,6 +170,7 @@ class _QuadCardState extends State<_QuadCard> {
         if (t == null) return;
         final today = dateOnly(DateTime.now());
         s.update(t, (t) => _apply(t, today), label: tr('Move in the matrix', 'Mover en la matriz'));
+        haptic(true);
       },
       builder: (ctx, cand, _) {
         final hot = cand.isNotEmpty;
@@ -310,14 +333,7 @@ class _ZoneState extends State<_Zone> {
     super.dispose();
   }
 
-  void _apply(Task t, DateTime today) {
-    final q = widget.q;
-    final minP = MatrixView._minPrio;
-    if (q.imp && !MatrixView.important(t)) t.priority = Priority.values[minP.clamp(1, 3)];
-    if (!q.imp && MatrixView.important(t)) t.priority = Priority.values[(minP - 1).clamp(0, 3)];
-    if (q.urg && !MatrixView.urgent(t, today)) t.due = today;
-    if (!q.urg && MatrixView.urgent(t, today)) t.due = addDays(today, MatrixView._days + 6);
-  }
+  void _apply(Task t, DateTime today) => MatrixView.apply(t, widget.q.imp, widget.q.urg, today);
 
   void _add(String text) {
     final title = text.trim();
@@ -340,13 +356,14 @@ class _ZoneState extends State<_Zone> {
         final t = s.tasks[d.data];
         if (t == null) return;
         s.update(t, (t) => _apply(t, dateOnly(DateTime.now())), label: tr('Move in the matrix', 'Mover en la matriz'));
+        haptic(true);
       },
       builder: (ctx, cand, _) {
         final hot = cand.isNotEmpty;
         return AnimatedContainer(
           duration: Mo.fast,
           color: hot ? C.s4 : (lead ? C.s3 : Colors.transparent),
-          padding: const EdgeInsets.fromLTRB(Sp.xl - Sp.sm, Sp.xl + Sp.md, Sp.lg - Sp.sm, Sp.sm),
+          padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.lg, Sp.md, Sp.sm),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
@@ -385,17 +402,17 @@ class _ZoneState extends State<_Zone> {
               child: widget.items.isEmpty
                   ? Align(
                       alignment: Alignment.topLeft,
-                      child: Text(
+                      child: Padding(padding: const EdgeInsets.symmetric(horizontal: Sp.sm), child: Text(
                         hot ? tr('Drop here', 'Suelta aquí') : (lead ? tr('Nothing urgent and important. Well done.', 'Nada urgente e importante. Bien hecho.') : tr('Empty', 'Vacío')),
                         style: const TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500),
-                      ),
+                      )),
                     )
                   : EdgeFade(
                       top: 0,
                       bottom: 36,
                       child: ListView(
                         padding: const EdgeInsets.only(bottom: Sp.xl),
-                        children: [for (final (i, t) in widget.items.indexed) Entrance(delay: Duration(milliseconds: (i < 10 ? i : 10) * 30), offset: 10, child: _MxRow(task: t, lead: lead))],
+                        children: [for (final (i, t) in widget.items.indexed) Entrance(key: ValueKey(t.id), delay: Duration(milliseconds: (i < 10 ? i : 10) * 30), offset: 10, child: _MxRow(task: t, lead: lead))],
                       ),
                     ),
             ),
@@ -407,59 +424,97 @@ class _ZoneState extends State<_Zone> {
 }
 
 /// Una tarea en el plano: círculo, título y fecha. Se arrastra a otra zona.
-class _MxRow extends StatelessWidget {
+class _MxRow extends StatefulWidget {
   const _MxRow({required this.task, required this.lead});
   final Task task;
   final bool lead;
 
   @override
+  State<_MxRow> createState() => _MxRowState();
+}
+
+class _MxRowState extends State<_MxRow> {
+  late bool _closing = TaskFx.instance.closing(widget.task.id);
+
+  @override
+  void initState() {
+    super.initState();
+    TaskFx.instance.addListener(_fx);
+  }
+
+  void _fx() {
+    final v = TaskFx.instance.closing(widget.task.id);
+    if (mounted && v != _closing) setState(() => _closing = v);
+  }
+
+  @override
+  void dispose() {
+    TaskFx.instance.removeListener(_fx);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final t = task;
+    final t = widget.task;
+    final nav = Nav.instance;
     final today = dateOnly(DateTime.now());
     final late = t.due != null && dateOnly(t.due!).isBefore(today);
     final when = t.due == null
         ? ''
         : dateOnly(t.due!) == today
             ? (t.hasTime ? fmtTime(t.due!) : tr('today', 'hoy'))
-            : DateFormat('d MMM', Lang.code).format(t.due!);
+            : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.due!).replaceAll('.', '');
     final row = Hover(
       onTap: () => openTask(context, t),
+      onSecondaryTap: () => showTaskMenu(context, t, TapOrigin.last ?? Offset.zero),
       r: R.sm,
-      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: Sp.sm),
+      on: nav.wide && nav.openTask == t.id,
+      onColor: C.picked,
+      padding: const EdgeInsets.only(right: Sp.sm),
       builder: (h) => Row(children: [
-        GestureDetector(
-          onTap: () => AppState.instance.complete(t),
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: Container(
-              width: 16,
-              height: 16,
-              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: h ? C.text2 : C.muted, width: 1.5)),
-            ),
+        SizedBox(
+          width: 34,
+          height: 36,
+          child: OverflowBox(
+            maxWidth: 80,
+            maxHeight: 80,
+            child: CheckBurst(checked: _closing, half: AppState.instance.inProgress(t), size: 16, square: false, color: priorityColor(t.priority, C.muted), onTap: () => finishTask(context, t)),
           ),
         ),
-        const SizedBox(width: Sp.md),
-        Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: lead ? C.text : C.text2))),
+        Expanded(
+          child: DefaultTextStyle.merge(
+            style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: _closing ? C.faint : (widget.lead ? C.text : C.text2)),
+            child: StrikeText(t.title, struck: _closing, maxLines: 1, color: C.faint),
+          ),
+        ),
         if (when.isNotEmpty) ...[
           const SizedBox(width: Sp.md),
-          Text(when, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: late ? C.late : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
+          Text(when, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: late ? C.late : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
         ],
       ]),
     );
-    return Draggable<String>(
-      data: t.id,
-      feedback: Material(
-        color: Colors.transparent,
-        child: Container(
-          width: 280,
-          padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
-          decoration: BoxDecoration(color: C.s5, borderRadius: BorderRadius.circular(R.md), boxShadow: Sh.lifted),
-          child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+    return TaskLeave(
+      task: t,
+      child: CursorMark(
+        id: t.id,
+        child: TaskSpot(
+          id: t.id,
+          child: Draggable<String>(
+            data: t.id,
+            feedback: Material(
+              color: Colors.transparent,
+              child: Container(
+                width: 280,
+                padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
+                decoration: BoxDecoration(color: C.s5, borderRadius: BorderRadius.circular(R.md), boxShadow: Sh.lifted),
+                child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+              ),
+            ),
+            childWhenDragging: Opacity(opacity: .3, child: row),
+            child: row,
+          ),
         ),
       ),
-      childWhenDragging: Opacity(opacity: .3, child: row),
-      child: row,
     );
   }
 }
-

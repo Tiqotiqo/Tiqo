@@ -80,10 +80,22 @@ extension TaskOps on AppState {
 
   void update(Task t, void Function(Task t) change, {String? label}) {
     _action((label ?? tr('Edit task', 'Editar tarea')), () {
+      final before = _stepsDone(t);
       change(t);
+      if (_stepsDone(t) > before) t.held = false;
       _log(t, label == null || label == tr('Edit task', 'Editar tarea') ? tr('Edited', 'Editada') : label);
       _saveTask(t);
     });
+  }
+
+  int _stepsDone(Task t) => t.checklist.where((c) => c.done).length;
+
+  /// Un paso nuevo hecho vuelve a poner en curso a la tarea de la que cuelga.
+  void _wakeParent(Task t) {
+    final p = t.parentId == null ? null : tasks[t.parentId];
+    if (p == null || !p.held) return;
+    p.held = false;
+    _saveTask(p);
   }
 
   bool toggle(Task t) {
@@ -131,6 +143,7 @@ extension TaskOps on AppState {
         _moveTo(t, next);
         t.repeatDone += 1;
         t.started = false;
+        t.held = true;
         for (final c in t.checklist) {
           c.done = false;
         }
@@ -155,13 +168,14 @@ extension TaskOps on AppState {
         }
       }
       _saveTask(t);
+      _wakeParent(t);
       _habitStep(t, 1, now);
     });
     Future.delayed(Task.settle + const Duration(milliseconds: 80), _changed);
   }
 
   void setStage(Task t, int stage) {
-    if (t.stage == stage) return;
+    if (stageOf(t) == stage) return;
     if (stage == 2) {
       complete(t);
       return;
@@ -175,6 +189,7 @@ extension TaskOps on AppState {
         if (wasDone) _habitStep(t, -1, day);
       }
       t.started = stage == 1;
+      t.held = stage == 0;
       _log(t, stage == 1 ? tr('In progress', 'En curso') : tr('To do', 'Por hacer'));
       _saveTask(t);
     });
@@ -269,6 +284,8 @@ extension TaskOps on AppState {
     c.deletedAt = null;
     c.focusMinutes = 0;
     c.repeatDone = 0;
+    c.started = false;
+    c.held = false;
     c.template = false;
     for (final i in c.checklist) {
       i.done = false;

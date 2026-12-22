@@ -3,35 +3,45 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
 import '../../data/models.dart';
+import '../../logic/nlp.dart';
 import '../../logic/recurrence.dart';
+import '../../logic/reminders.dart' show describeReminder;
 import '../common.dart';
 import '../kit.dart';
 import '../../app/icons.dart';
 import '../../app/lang.dart';
+import 'task_extras.dart' show pickReminder;
 
 class DueResult {
-  DueResult(this.due, this.hasTime, this.recurrence, {this.duration});
+  DueResult(this.due, this.hasTime, this.recurrence, {this.duration, this.reminders});
   final DateTime? due;
   final bool hasTime;
   final Recurrence? recurrence;
   final int? duration;
+
+  /// Solo si se pidieron al abrir.
+  final List<int>? reminders;
 }
 
-Future<DueResult?> pickDue(BuildContext context, {DateTime? due, bool hasTime = false, Recurrence? recurrence, int? duration}) {
+/// Con [reminders] el selector también deja tocar los avisos.
+Future<DueResult?> pickDue(BuildContext context, {DateTime? due, bool hasTime = false, Recurrence? recurrence, int? duration, List<int>? reminders}) {
   return showSqDialog<DueResult>(
     context,
     width: 400,
     scroll: true,
-    builder: (_) => _DueDialog(due: due, hasTime: hasTime, recurrence: recurrence, duration: duration),
+    builder: (_) => _DueDialog(due: due, hasTime: hasTime, recurrence: recurrence, duration: duration, reminders: reminders),
   );
 }
 
+String fmtLength(int m) => m < 60 ? '$m min' : (m % 60 == 0 ? '${m ~/ 60} h' : '${m ~/ 60} h ${m % 60} min');
+
 class _DueDialog extends StatefulWidget {
-  const _DueDialog({this.due, required this.hasTime, this.recurrence, this.duration});
+  const _DueDialog({this.due, required this.hasTime, this.recurrence, this.duration, this.reminders});
   final DateTime? due;
   final bool hasTime;
   final Recurrence? recurrence;
   final int? duration;
+  final List<int>? reminders;
 
   @override
   State<_DueDialog> createState() => _DueDialogState();
@@ -42,130 +52,118 @@ class _DueDialogState extends State<_DueDialog> {
   late TimeOfDay? _time = widget.hasTime && widget.due != null ? TimeOfDay.fromDateTime(widget.due!) : null;
   late Recurrence? _rec = widget.recurrence;
   late int? _duration = widget.duration;
+  late List<int>? _bells = widget.reminders == null ? null : [...widget.reminders!];
+  final _words = TextEditingController();
+
+  @override
+  void dispose() {
+    _words.dispose();
+    super.dispose();
+  }
 
   DateTime get _today => dateOnly(DateTime.now());
 
   void _quick(DateTime d) => setState(() => _day = d);
 
-  DueResult _result() {
-    final due = _time == null ? _day : DateTime(_day.year, _day.month, _day.day, _time!.hour, _time!.minute);
-    return DueResult(due, _time != null, _rec, duration: _duration);
+  // Lo escrito manda en lo que nombra y deja el resto como estaba.
+  void _typed(String v) {
+    final p = parseQuick(v, DateTime.now());
+    setState(() {
+      if (p.due != null) _day = dateOnly(p.due!);
+      if (p.due != null && p.hasTime) _time = TimeOfDay.fromDateTime(p.due!);
+      if (p.recurrence != null) _rec = p.recurrence;
+      if (p.duration != null) _duration = p.duration;
+      if (_bells != null && p.reminders.isNotEmpty) _bells = [...p.reminders];
+    });
   }
+
+  DateTime get _due => _time == null ? _day : DateTime(_day.year, _day.month, _day.day, _time!.hour, _time!.minute);
+
+  void _done() => Navigator.pop(context, DueResult(_due, _time != null, _rec, duration: _duration, reminders: _bells));
 
   @override
   Widget build(BuildContext context) {
-    final t = Tq.of(context);
     final nextMonday = addDays(_today, (8 - _today.weekday) % 7 == 0 ? 7 : (8 - _today.weekday) % 7);
+    final now = DateTime.now();
+    final said = fmtDue(Task(id: '', title: '', due: _due, hasTime: _time != null, createdAt: now, updatedAt: now), now);
     return Padding(
-          padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.lg, Sp.lg, Sp.lg),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-              _QuickBtn(icon: Ic.sun, label: tr('Today', 'Hoy'), on: _day == _today, onTap: () => _quick(_today)),
-              _QuickBtn(
-                  icon: Ic.sunrise,
-                  label: tr('Tomorrow', 'Mañana'),
-                  on: _day == addDays(_today, 1),
-                  onTap: () => _quick(addDays(_today, 1))),
-              _QuickBtn(icon: Ic.calendarPlus, label: tr('Monday', 'Lunes'), on: _day == nextMonday, onTap: () => _quick(nextMonday)),
-              _QuickBtn(
-                  icon: Ic.calendarX,
-                  label: tr('No date', 'Sin fecha'),
-                  on: false,
-                  onTap: () => Navigator.pop(context, DueResult(null, false, null))),
-            ]),
-            const SizedBox(height: 4),
-            Theme(
-              data: Theme.of(context).copyWith(
-                datePickerTheme: DatePickerThemeData(
-                  backgroundColor: Colors.transparent,
-                  dayShape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(t.radius))),
-                ),
-              ),
-              child: CalendarDatePicker(
-                key: ValueKey(_day),
-                initialDate: _day,
-                firstDate: DateTime(2000),
-                lastDate: DateTime(2100),
-                onDateChanged: (d) => setState(() => _day = d),
-              ),
-            ),
-            _Row(
-              icon: Ic.clock,
-              label: tr('Time', 'Hora'),
-              value: _time == null ? tr('None', 'Ninguna') : _time!.format(context),
-              onTap: () async {
-                final r = await pickTimeSq(context: context, initialTime: _time ?? const TimeOfDay(hour: 9, minute: 0));
-                if (r != null) setState(() => _time = r);
-              },
-              onClear: _time == null ? null : () => setState(() => _time = null),
-            ),
-            _Row(
-              icon: Ic.timer,
-              label: tr('Duration', 'Duración'),
-              value: _duration == null ? tr('None', 'Ninguna') : '$_duration min',
-              onTap: () async {
-                final r = await menuAt<int>(context, TapOrigin.last ?? const Offset(200, 400), [
-                  for (final m in [15, 30, 45, 60, 90, 120, 180]) MenuOpt(m, m < 60 ? '$m min' : (m % 60 == 0 ? '${m ~/ 60} h' : '${m ~/ 60} h ${m % 60} min')),
-                ]);
-                if (r != null) setState(() => _duration = r);
-              },
-              onClear: _duration == null ? null : () => setState(() => _duration = null),
-            ),
-            _Row(
-              icon: Ic.repeat,
-              label: tr('Repeat', 'Repetir'),
-              value: _rec == null ? 'No' : describeRecurrence(_rec!),
-              onTap: () async {
-                final r = await pickRecurrence(context, _rec, _day);
-                if (r != null) setState(() => _rec = r.freq == null ? null : r.value);
-              },
-              onClear: _rec == null ? null : () => setState(() => _rec = null),
-            ),
-            const SizedBox(height: Sp.lg),
-            dialogActions(context, ok: tr('Done', 'Listo'), onOk: () => Navigator.pop(context, _result())),
-          ]),
-    );
-  }
-}
-
-class _QuickBtn extends StatelessWidget {
-  const _QuickBtn({required this.icon, required this.label, required this.on, required this.onTap});
-  final IconData icon;
-  final String label;
-  final bool on;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Pressable(
-      onTap: onTap,
-      child: Column(children: [
-        AnimatedContainer(
-          duration: Mo.fast,
-          curve: Mo.ease,
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: C.s4,
-            borderRadius: BorderRadius.circular(R.md),
-            border: Border.all(color: on ? C.text : C.line, width: on ? 2 : 1),
-          ),
-          child: Icon(icon, size: 20, color: on ? C.text : C.muted),
+      padding: const EdgeInsets.all(Sp.lg),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Field(
+          controller: _words,
+          autofocus: !touchUI(context),
+          icon: Ic.pencilLine,
+          hint: tr('friday 5pm, every week', 'viernes 17:00, cada semana'),
+          onChanged: _typed,
+          onSubmit: (_) => _done(),
         ),
-        const SizedBox(height: Sp.xs + 2),
-        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: on ? C.text : C.faint, fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
+        const SizedBox(height: Sp.sm + 2),
+        Row(children: [
+          for (final (i, (label, day)) in [(tr('Today', 'Hoy'), _today), (tr('Tomorrow', 'Mañana'), addDays(_today, 1)), (tr('Monday', 'Lunes'), nextMonday)].indexed) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(child: PickChip(label: label, on: _day == day, onTap: () => _quick(day))),
+          ],
+          const SizedBox(width: 6),
+          Expanded(child: PickChip(label: tr('No date', 'Sin fecha'), onTap: () => Navigator.pop(context, DueResult(null, false, null, reminders: _bells == null ? null : [])))),
+        ]),
+        const SizedBox(height: Sp.md),
+        DayGrid(value: _day, first: DateTime(2000), last: DateTime(2100), onPick: _quick),
+        const SizedBox(height: Sp.sm),
+        _Row(
+          icon: Ic.clock,
+          label: tr('Time', 'Hora'),
+          value: _time == null ? null : fmtTime(_due),
+          onTap: () async {
+            final r = await pickTimeSq(context: context, initialTime: _time ?? const TimeOfDay(hour: 9, minute: 0));
+            if (r != null) setState(() => _time = r);
+          },
+          onClear: () => setState(() => _time = null),
+        ),
+        _Row(
+          icon: Ic.timer,
+          label: tr('Duration', 'Duración'),
+          value: _duration == null ? null : fmtLength(_duration!),
+          onTap: () async {
+            final r = await menuAt<int>(context, TapOrigin.last ?? const Offset(200, 400), [for (final m in [15, 30, 45, 60, 90, 120, 180]) MenuOpt(m, fmtLength(m), selected: m == _duration)]);
+            if (r != null) setState(() => _duration = r);
+          },
+          onClear: () => setState(() => _duration = null),
+        ),
+        _Row(
+          icon: Ic.repeat,
+          label: tr('Repeat', 'Repetir'),
+          value: _rec == null ? null : describeRecurrence(_rec!),
+          onTap: () async {
+            final r = await pickRecurrence(context, _rec, _day);
+            if (r != null) setState(() => _rec = r.freq == null ? null : r.value);
+          },
+          onClear: () => setState(() => _rec = null),
+        ),
+        if (_bells != null)
+          _Row(
+            icon: Ic.bell,
+            label: tr('Remind me', 'Avisarme'),
+            value: _bells!.isEmpty ? null : _bells!.map((m) => describeReminder(m, allDay: _time == null)).join(', '),
+            onTap: () async {
+              final m = await pickReminder(context, allDay: _time == null);
+              if (m != null && m >= 0 && !_bells!.contains(m)) setState(() => _bells = [..._bells!, m]..sort());
+            },
+            onClear: () => setState(() => _bells = []),
+          ),
+        const SizedBox(height: Sp.md),
+        dialogActions(context, ok: said, onOk: _done),
       ]),
     );
   }
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.label, required this.value, required this.onTap, this.onClear});
+  const _Row({required this.icon, required this.label, required this.value, required this.onTap, required this.onClear});
   final IconData icon;
   final String label;
-  final String value;
+  final String? value;
   final VoidCallback onTap;
-  final VoidCallback? onClear;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
@@ -177,12 +175,12 @@ class _Row extends StatelessWidget {
         child: Row(children: [
           Icon(icon, size: 16, color: h ? C.text2 : C.faint),
           const SizedBox(width: Sp.md),
-          Text(label, style: const TextStyle(fontSize: Fs.md, color: C.text)),
+          Text(label, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
           const SizedBox(width: Sp.md),
           Expanded(
-              child: Text(value,
-                  maxLines: 1, textAlign: TextAlign.end, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: Fs.sm, fontFeatures: [FontFeature.tabularFigures()]))),
-          if (onClear != null) ...[const SizedBox(width: Sp.xs), IconBtn(Ic.mClose, size: 26, iconSize: 14, tip: tr('Remove', 'Quitar'), onTap: onClear)],
+              child: Text(value ?? tr('None', 'Nada'),
+                  maxLines: 1, textAlign: TextAlign.end, overflow: TextOverflow.ellipsis, style: TextStyle(color: value == null ? C.dim : C.text2, fontSize: Fs.sm, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()]))),
+          if (value != null) ...[const SizedBox(width: Sp.xs), IconBtn(Ic.mClose, size: 26, iconSize: 14, tip: tr('Remove', 'Quitar'), onTap: onClear)],
         ]),
       ),
     );
@@ -213,7 +211,6 @@ class _RecSheetState extends State<_RecSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Tq.of(context);
     final freqNames = {
       RepeatFreq.daily: tr('Daily', 'Diaria'),
       RepeatFreq.weekdays: tr('Weekdays', 'Laborables'),
@@ -232,7 +229,6 @@ class _RecSheetState extends State<_RecSheet> {
               Pill(
                 label: freqNames[f]!,
                 selected: _r.freq == f,
-                color: t.accent,
                 onTap: () => setState(() => _r = _r.copyWith(freq: f)),
               ),
           ]),
@@ -268,12 +264,11 @@ class _RecSheetState extends State<_RecSheet> {
                     height: 38,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: _r.weekdays.contains(d) ? C.primary : C.s4,
+                      color: _r.weekdays.contains(d) ? C.picked : C.s4,
                       shape: BoxShape.circle,
-                      border: Border.all(color: _r.weekdays.contains(d) ? C.primary : C.line),
                     ),
                     child: Text(weekdayShort[d - 1],
-                        style: TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.sm, color: _r.weekdays.contains(d) ? C.onPrimary : C.text2)),
+                        style: TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.sm, color: _r.weekdays.contains(d) ? C.text : C.faint)),
                   ),
                 ),
             ]),
@@ -286,13 +281,12 @@ class _RecSheetState extends State<_RecSheet> {
               final posName = Lang.es ? {1: 'primer', 2: 'segundo', 3: 'tercer', 4: 'cuarto', -1: 'último'} : {1: 'first', 2: 'second', 3: 'third', 4: 'fourth', -1: 'last'};
               final mode = _r.setPos != null ? 'pos' : (_r.monthDay == -1 ? 'last' : (_r.monthDay != null ? 'day' : 'same'));
               return Wrap(spacing: 8, runSpacing: 8, children: [
-                Pill(label: tr('On day ${d.day}', 'El día ${d.day}'), selected: mode == 'same' || mode == 'day', color: t.accent, onTap: () => setState(() => _r = _r.copyWith(clearMonthly: true).copyWith(monthDay: d.day))),
-                Pill(label: tr('On the last day', 'El último día'), selected: mode == 'last', color: t.accent, onTap: () => setState(() => _r = _r.copyWith(clearMonthly: true).copyWith(monthDay: -1))),
+                Pill(label: tr('On day ${d.day}', 'El día ${d.day}'), selected: mode == 'same' || mode == 'day', onTap: () => setState(() => _r = _r.copyWith(clearMonthly: true).copyWith(monthDay: d.day))),
+                Pill(label: tr('On the last day', 'El último día'), selected: mode == 'last', onTap: () => setState(() => _r = _r.copyWith(clearMonthly: true).copyWith(monthDay: -1))),
                 Pill(
                   label: tr('On the ${posName[pos]} ${weekdayLong[d.weekday - 1]}', 'El ${posName[pos]} ${weekdayLong[d.weekday - 1]}'),
                   selected: mode == 'pos',
-                  color: t.accent,
-                  onTap: () => setState(() => _r = _r.copyWith(clearMonthly: true).copyWith(setPos: pos, posWeekday: d.weekday)),
+                    onTap: () => setState(() => _r = _r.copyWith(clearMonthly: true).copyWith(setPos: pos, posWeekday: d.weekday)),
                 ),
               ]);
             }),
