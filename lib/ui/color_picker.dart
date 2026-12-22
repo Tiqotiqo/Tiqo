@@ -131,7 +131,7 @@ class _ColorPickerState extends State<_ColorPicker> {
     return Padding(
       padding: const EdgeInsets.all(Sp.xl),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(tr('Choose a color', 'Elige un color'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
+        Text(tr('Choose a color', 'Elige un color'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
         const SizedBox(height: Sp.lg),
         LayoutBuilder(builder: (context, c) {
           final w = c.maxWidth;
@@ -139,17 +139,20 @@ class _ColorPickerState extends State<_ColorPicker> {
           return GestureDetector(
             onPanDown: (d) => at(d.localPosition),
             onPanUpdate: (d) => at(d.localPosition),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(R.md),
-              child: SizedBox(
+            child: SizedBox(
                 width: w,
                 height: h,
-                child: Stack(children: [
-                  Positioned.fill(child: ColoredBox(color: HSVColor.fromAHSV(1, _c.hue, 1, 1).toColor())),
-                  const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Colors.white, Color(0x00FFFFFF)])))),
-                  const Positioned.fill(
-                      child: DecoratedBox(
-                          decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black])))),
+                child: Stack(clipBehavior: Clip.none, children: [
+                  Positioned.fill(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(R.md),
+                      child: Stack(fit: StackFit.expand, children: [
+                        ColoredBox(color: HSVColor.fromAHSV(1, _c.hue, 1, 1).toColor()),
+                        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Colors.white, Color(0x00FFFFFF)]))),
+                        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black]))),
+                      ]),
+                    ),
+                  ),
                   Positioned(
                     left: _c.saturation * w - 9,
                     top: (1 - _c.value) * h - 9,
@@ -166,7 +169,6 @@ class _ColorPickerState extends State<_ColorPicker> {
                   ),
                 ]),
               ),
-            ),
           );
         }),
         const SizedBox(height: Sp.md),
@@ -233,7 +235,7 @@ class _ColorPickerState extends State<_ColorPicker> {
               duration: Mo.fast,
               width: 30,
               height: 30,
-              decoration: BoxDecoration(color: _c.toColor(), borderRadius: BorderRadius.circular(R.sm - 2), border: Border.all(color: Colors.white.withValues(alpha: .12))),
+              decoration: BoxDecoration(color: _c.toColor(), borderRadius: BorderRadius.circular(R.xs)),
             ),
             const SizedBox(width: Sp.sm),
             Expanded(

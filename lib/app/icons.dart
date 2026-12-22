@@ -83,6 +83,8 @@ abstract final class Ic {
   static const clockCheck = SolarIconsOutline.history;
   static const close = Icons.close_rounded;
   static const columns3 = SolarIconsOutline.widget;
+  static const split = SolarIconsOutline.mirrorLeft;
+  static const transfer = SolarIconsOutline.transferHorizontal;
   static const copy = SolarIconsOutline.copy;
   static const copySimple = SolarIconsOutline.copy;
   static const cornerLeftUp = SolarIconsOutline.undoLeft;
@@ -146,6 +148,7 @@ abstract final class Ic {
   static const pdf = SolarIconsOutline.fileText;
   static const pencil = SolarIconsOutline.pen;
   static const pencilLine = SolarIconsOutline.pen2;
+  static const mapPin = SolarIconsOutline.mapPoint;
   static const pin = SolarIconsOutline.pin;
   static const play = SolarIconsOutline.play;
   static const plus = Icons.add_rounded;
@@ -326,6 +329,7 @@ abstract final class IcF {
   static const pdf = SolarIconsBold.fileText;
   static const pencil = SolarIconsBold.pen;
   static const pencilLine = SolarIconsBold.pen2;
+  static const mapPin = SolarIconsBold.mapPoint;
   static const pin = SolarIconsBold.pin;
   static const play = SolarIconsBold.play;
   static const plus = Icons.add_rounded;

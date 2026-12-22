@@ -5,6 +5,7 @@ import 'dart:math';
 
 import '../app/icons.dart';
 import 'icon_catalog.dart';
+import 'common.dart' show EdgeFade;
 import 'kit.dart';
 import '../app/lang.dart';
 
@@ -220,7 +221,6 @@ class IconGrid extends StatelessWidget {
             r: 10,
             on: value == k,
             onColor: c.withValues(alpha: .2),
-            color: Colors.white.withValues(alpha: .04),
             builder: (h) => SizedBox(width: w, height: 36, child: Icon(ic, size: 17, color: value == k ? c : (h ? kText : kMuted))),
           );
       return Wrap(spacing: 6, runSpacing: 6, children: [
@@ -234,7 +234,7 @@ class IconGrid extends StatelessWidget {
               if (k != null) onChanged(k);
             },
             r: 10,
-            color: Colors.white.withValues(alpha: .04),
+            color: C.hover,
             builder: (h) => SizedBox(width: w, height: 36, child: Icon(SolarIconsOutline.menuDots, size: 17, color: h ? kText : kMuted)),
           ),
         ),
@@ -332,7 +332,7 @@ Future<String?> pickIcon(BuildContext context, {required List<(String, IconData)
                 if (list.isEmpty) {
                   return Center(child: Text(tr('No icon with that name', 'Ningún icono con ese nombre'), style: TextStyle(fontSize: Fs.sm, color: C.faint)));
                 }
-                return RepaintBoundary(
+                return EdgeFade(top: 28, bottom: 48, child: RepaintBoundary(
                   child: GridView.builder(
                     addAutomaticKeepAlives: false,
                     gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 44, mainAxisSpacing: 6, crossAxisSpacing: 6),
@@ -345,7 +345,7 @@ Future<String?> pickIcon(BuildContext context, {required List<(String, IconData)
                       );
                     },
                   ),
-                );
+                ));
               },
             ),
           ),
@@ -378,7 +378,7 @@ class _IconCellState extends State<_IconCell> {
           onTap: widget.onTap,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: widget.on ? widget.color.withValues(alpha: .2) : Colors.white.withValues(alpha: _h ? .09 : .04),
+              color: widget.on ? widget.color.withValues(alpha: .2) : (_h ? C.active : Colors.transparent),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Center(child: Icon(widget.icon, size: 18, color: widget.on ? widget.color : (_h ? kText : kMuted))),

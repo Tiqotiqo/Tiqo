@@ -39,10 +39,81 @@ class _DateBody extends StatefulWidget {
 
 class _DateBodyState extends State<_DateBody> {
   late DateTime _sel = widget.initial.isBefore(widget.first) ? widget.first : (widget.initial.isAfter(widget.last) ? widget.last : widget.initial);
-  late DateTime _month = DateTime(_sel.year, _sel.month);
-  int _dir = 1;
 
   bool _ok(DateTime d) => !d.isBefore(widget.first) && !d.isAfter(widget.last);
+
+  @override
+  Widget build(BuildContext context) {
+    final today = _d(DateTime.now());
+    final shortcuts = <(String, DateTime)>[
+      (tr('Today', 'Hoy'), today),
+      (tr('Tomorrow', 'Mañana'), addDays(today, 1)),
+      (tr('Monday', 'Lunes'), addDays(today, (8 - today.weekday) % 7 == 0 ? 7 : (8 - today.weekday) % 7)),
+      (tr('In a week', 'En una semana'), addDays(today, 7)),
+    ].where((e) => _ok(e.$2)).toList();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Sp.lg + 2, Sp.lg, Sp.lg + 2, Sp.lg + 2),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(widget.title, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+        if (shortcuts.isNotEmpty) ...[
+          const SizedBox(height: Sp.md),
+          Row(children: [
+            for (var i = 0; i < shortcuts.length; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              Expanded(
+                child: PickChip(
+                  label: shortcuts[i].$1,
+                  on: _sel == shortcuts[i].$2,
+                  onTap: () => Navigator.pop(context, shortcuts[i].$2),
+                ),
+              ),
+            ],
+          ]),
+        ],
+        const SizedBox(height: Sp.lg),
+        DayGrid(value: _sel, first: widget.first, last: widget.last, onPick: (d) => setState(() => _sel = d)),
+        const SizedBox(height: Sp.lg),
+        dialogActions(context, ok: tr('Choose', 'Elegir'), onOk: () => Navigator.pop(context, _sel)),
+      ]),
+    );
+  }
+}
+
+/// Un mes para elegir día. Bajo cada número, un punto por tarea de ese día (hasta tres): se ve qué días van cargados.
+class DayGrid extends StatefulWidget {
+  const DayGrid({super.key, required this.value, required this.onPick, required this.first, required this.last});
+  final DateTime? value;
+  final DateTime first;
+  final DateTime last;
+  final ValueChanged<DateTime> onPick;
+
+  @override
+  State<DayGrid> createState() => _DayGridState();
+}
+
+class _DayGridState extends State<DayGrid> {
+  late DateTime _month = _of(widget.value ?? DateTime.now());
+  int _dir = 1;
+  late final _load = _count();
+
+  static DateTime _of(DateTime d) => DateTime(d.year, d.month);
+
+  static Map<DateTime, int> _count() {
+    final out = <DateTime, int>{};
+    for (final t in AppState.instance.tasks.values) {
+      if (!t.isOpen || t.isNote || t.template || t.due == null) continue;
+      out.update(_d(t.due!), (n) => n + 1, ifAbsent: () => 1);
+    }
+    return out;
+  }
+
+  @override
+  void didUpdateWidget(DayGrid old) {
+    super.didUpdateWidget(old);
+    if (widget.value == null || widget.value == old.value || _of(widget.value!) == _month) return;
+    _dir = _of(widget.value!).isAfter(_month) ? 1 : -1;
+    _month = _of(widget.value!);
+  }
 
   void _go(int delta) {
     final m = DateTime(_month.year, _month.month + delta);
@@ -56,129 +127,116 @@ class _DateBodyState extends State<_DateBody> {
 
   @override
   Widget build(BuildContext context) {
-    final today = _d(DateTime.now());
-    final shortcuts = <(String, DateTime)>[
-      (tr('Today', 'Hoy'), today),
-      (tr('Tomorrow', 'Mañana'), addDays(today, 1)),
-      (tr('Monday', 'Lunes'), addDays(today, (8 - today.weekday) % 7 == 0 ? 7 : (8 - today.weekday) % 7)),
-      (tr('In a week', 'En una semana'), addDays(today, 7)),
-    ].where((e) => _ok(e.$2)).toList();
     final title = DateFormat('MMMM y', Lang.code).format(_month);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Sp.lg + 2, Sp.lg, Sp.lg + 2, Sp.lg + 2),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(widget.title, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
-        if (shortcuts.isNotEmpty) ...[
-          const SizedBox(height: Sp.md),
-          Row(children: [
-            for (var i = 0; i < shortcuts.length; i++) ...[
-              if (i > 0) const SizedBox(width: 6),
-              Expanded(
-                child: _Chip(
-                  label: shortcuts[i].$1,
-                  on: _sel == shortcuts[i].$2,
-                  onTap: () => Navigator.pop(context, shortcuts[i].$2),
-                ),
-              ),
-            ],
-          ]),
-        ],
-        const SizedBox(height: Sp.lg),
-        Row(children: [
-          Expanded(
-            child: Text(title[0].toUpperCase() + title.substring(1),
-                maxLines: 1, style: const TextStyle(fontSize: Fs.md + 1, fontWeight: FontWeight.w600, color: C.text)),
-          ),
-          IconBtn(Ic.chevronLeft, onTap: () => _go(-1)),
-          IconBtn(Ic.chevronRight, onTap: () => _go(1)),
-        ]),
-        const SizedBox(height: Sp.sm),
-        Row(children: [
-          for (final w in weekdayShort)
-            Expanded(child: Center(child: Text(w, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w600)))),
-        ]),
-        const SizedBox(height: Sp.xs),
-        GestureDetector(
-          onHorizontalDragEnd: (e) {
-            final v = e.primaryVelocity ?? 0;
-            if (v.abs() > 200) _go(v < 0 ? 1 : -1);
-          },
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        const SizedBox(width: Sp.sm),
+        Expanded(
+          child: Text(title[0].toUpperCase() + title.substring(1), maxLines: 1, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
+        ),
+        IconBtn(Ic.chevronLeft, tip: tr('Previous month', 'Mes anterior'), onTap: () => _go(-1)),
+        IconBtn(Ic.chevronRight, tip: tr('Next month', 'Mes siguiente'), onTap: () => _go(1)),
+      ]),
+      const SizedBox(height: Sp.sm),
+      Row(children: [
+        for (final w in weekdayShort)
+          Expanded(child: Center(child: Text(w, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w600)))),
+      ]),
+      const SizedBox(height: Sp.xs),
+      GestureDetector(
+        onHorizontalDragEnd: (e) {
+          final v = e.primaryVelocity ?? 0;
+          if (v.abs() > 200) _go(v < 0 ? 1 : -1);
+        },
+        child: AnimatedSize(
+          duration: Mo.base,
+          curve: Mo.enter,
+          alignment: Alignment.topCenter,
           child: AnimatedSwitcher(
             duration: Mo.base,
             switchInCurve: Mo.ease,
+            layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topCenter, children: [for (final p in prev) Positioned(left: 0, right: 0, top: 0, child: p), ?cur]),
             transitionBuilder: (child, a) => FadeTransition(
               opacity: a,
               child: SlideTransition(position: Tween(begin: Offset(.08 * _dir, 0), end: Offset.zero).animate(a), child: child),
             ),
-            child: _grid(today, key: ValueKey(_month)),
+            child: _grid(key: ValueKey(_month)),
           ),
         ),
-        const SizedBox(height: Sp.lg),
-        dialogActions(context, ok: tr('Choose', 'Elegir'), onOk: () => Navigator.pop(context, _sel)),
-      ]),
-    );
+      ),
+    ]);
   }
 
-  Widget _grid(DateTime today, {Key? key}) {
+  Widget _grid({Key? key}) {
+    final today = _d(DateTime.now());
     final lead = DateTime(_month.year, _month.month, 1).weekday - 1;
     final days = DateTime(_month.year, _month.month + 1, 0).day;
+    final rows = ((lead + days) / 7).ceil();
     return Column(key: key, mainAxisSize: MainAxisSize.min, children: [
-      for (var r = 0; r < 6; r++)
+      for (var r = 0; r < rows; r++)
         Row(children: [
           for (var c = 0; c < 7; c++)
-            Expanded(
-              child: Builder(builder: (_) {
-                final n = r * 7 + c - lead + 1;
-                if (n < 1 || n > days) return const SizedBox(height: 40);
-                final d = DateTime(_month.year, _month.month, n);
-                final on = d == _sel;
-                final ok = _ok(d);
-                final isToday = d == today;
-                return Pressable(
-                  onTap: ok
-                      ? () {
-                          HapticFeedback.selectionClick();
-                          setState(() => _sel = d);
-                        }
-                      : null,
-                  child: AnimatedContainer(
-                    duration: Mo.fast,
-                    curve: Mo.ease,
-                    height: 40,
-                    margin: const EdgeInsets.all(1.5),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: on ? C.primary : Colors.transparent, borderRadius: BorderRadius.circular(12)),
-                    child: Text('$n',
-                        style: TextStyle(
-                          fontSize: Fs.md,
-                          fontWeight: on || isToday ? FontWeight.w700 : FontWeight.w500,
-                          color: on ? C.onPrimary : (!ok ? C.ghost : (isToday ? C.text : C.text2)),
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        )),
-                  ),
-                );
-              }),
-            ),
+            Expanded(child: _cell(r * 7 + c - lead + 1, days, today)),
         ]),
     ]);
   }
+
+  Widget _cell(int n, int days, DateTime today) {
+    if (n < 1 || n > days) return const SizedBox(height: 42);
+    final d = DateTime(_month.year, _month.month, n);
+    final on = widget.value != null && d == _d(widget.value!);
+    final ok = !d.isBefore(widget.first) && !d.isAfter(widget.last);
+    final isToday = d == today;
+    final load = (_load[d] ?? 0).clamp(0, 3);
+    return Hover(
+      onTap: ok
+          ? () {
+              HapticFeedback.selectionClick();
+              widget.onPick(d);
+            }
+          : null,
+      r: R.md,
+      on: on,
+      onColor: C.picked,
+      builder: (h) => SizedBox(
+        height: 42,
+        width: double.infinity,
+        child: Stack(alignment: Alignment.center, children: [
+          Text('$n',
+              style: TextStyle(
+                fontSize: Fs.md,
+                fontWeight: on || isToday ? FontWeight.w700 : FontWeight.w500,
+                color: !ok ? C.ghost : (on || isToday || h ? C.text : (d.isBefore(today) ? C.faint : C.text2)),
+                fontFeatures: const [FontFeature.tabularFigures()],
+              )),
+          Positioned(
+            bottom: 5,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              for (var i = 0; i < load; i++) Container(width: 3, height: 3, margin: const EdgeInsets.symmetric(horizontal: 1), decoration: BoxDecoration(shape: BoxShape.circle, color: isToday || on ? C.text2 : C.dim)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
-class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.onTap, this.on = false});
+class PickChip extends StatelessWidget {
+  const PickChip({super.key, required this.label, required this.onTap, this.on = false});
   final String label;
   final bool on;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Pressable(
+  Widget build(BuildContext context) => Hover(
         onTap: onTap,
-        child: Container(
+        r: R.pill,
+        builder: (_) => Container(
           height: 36,
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(color: on ? C.primary : C.s7, borderRadius: BorderRadius.circular(18)),
-          child: FitText(label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: on ? C.onPrimary : C.text2)),
+          decoration: BoxDecoration(color: on ? C.picked : C.s6, borderRadius: BorderRadius.circular(R.pill)),
+          child: FitText(label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: on ? C.text : C.text2)),
         ),
       );
 }
@@ -259,7 +317,7 @@ class _TimeBodyState extends State<_TimeBody> {
           for (var i = 0; i < quick.length; i++) ...[
             if (i > 0) const SizedBox(width: 6),
             Expanded(
-              child: _Chip(
+              child: PickChip(
                 label: use24 ? '${quick[i].$1}:00' : fmtHour(quick[i].$1),
                 on: _h == quick[i].$1 && _m == quick[i].$2,
                 onTap: () => _jump(quick[i].$1, quick[i].$2),

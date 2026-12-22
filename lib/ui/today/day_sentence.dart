@@ -164,9 +164,26 @@ class SentenceText extends StatelessWidget {
 
   static const grey = DaySentence._grey;
 
+  /// El signo que sigue a un dato va dentro de él: suelto, podía caer solo en la línea de abajo.
+  List<InlineSpan> get _glued {
+    final out = <InlineSpan>[];
+    for (final x in spans) {
+      final t = x is TextSpan ? x.text ?? '' : '';
+      final last = out.lastOrNull;
+      if (t.isNotEmpty && '.,;:'.contains(t[0]) && last is WidgetSpan && last.child is SentenceFact) {
+        final f = last.child as SentenceFact;
+        out.last = WidgetSpan(alignment: last.alignment, child: SentenceFact(key: f.key, icon: f.icon, text: f.text, tint: f.tint, onTap: f.onTap, order: f.order, on: f.on, tail: t[0]));
+        if (t.length > 1) out.add(TextSpan(text: t.substring(1), style: x.style));
+      } else {
+        out.add(x);
+      }
+    }
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) => Text.rich(
-        TextSpan(children: spans),
+        TextSpan(children: _glued),
         style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, height: 1.45, letterSpacing: -.3),
       );
 }
@@ -176,8 +193,9 @@ class SentenceText extends StatelessWidget {
 /// Al aparecer, los datos entran uno tras otro según [order]: el icono salta con un
 /// muelle y la cifra del principio cuenta desde cero.
 class SentenceFact extends StatefulWidget {
-  const SentenceFact({super.key, required this.icon, required this.text, required this.tint, this.onTap, this.order = 0, this.on = false});
+  const SentenceFact({super.key, required this.icon, required this.text, required this.tint, this.onTap, this.order = 0, this.on = false, this.tail = ''});
   final IconData icon;
+  final String tail;
   final String text;
   final Color tint;
 
@@ -250,8 +268,10 @@ class _SentenceFactState extends State<SentenceFact> with SingleTickerProviderSt
         );
       },
     );
-    if (widget.onTap == null) return body;
-    return Hover(
+    final tail = widget.tail.isEmpty ? null : Text(widget.tail, style: DaySentence._grey);
+    Widget glue(Widget w) => tail == null ? w : Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: w), tail]);
+    if (widget.onTap == null) return glue(body);
+    return glue(Hover(
       onTap: widget.onTap,
       r: R.sm + 2,
       scale: .97,
@@ -272,6 +292,6 @@ class _SentenceFactState extends State<SentenceFact> with SingleTickerProviderSt
         ),
         body,
       ]),
-    );
+    ));
   }
 }

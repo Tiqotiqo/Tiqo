@@ -1,5 +1,5 @@
 import '../mobile/m_kit.dart' show MenuDots, MRound, M;
-import '../mobile/m_sheet.dart' show mSheets, showMSheet, showMActions, MAction;
+import '../mobile/m_sheet.dart' show mSheets, showMSheet;
 import 'dart:async';
 import 'dart:math';
 import 'dart:ui' show FontFeature, ImageFilter;
@@ -20,10 +20,12 @@ import '../app/icons.dart';
 import '../app/native/win_native.dart' show hasNativeWindow;
 import 'common.dart';
 import 'glyph.dart';
+import 'menu.dart';
 import '../app/shell.dart' show DragArea;
 import '../app/lang.dart';
 
 export '../app/tokens.dart';
+export 'menu.dart' show MenuOpt, menuAt;
 
 const kBackdrop = C.bg;
 
@@ -175,6 +177,7 @@ class Hover extends StatefulWidget {
     this.onTap,
     this.onLongPress,
     this.onSecondaryTap,
+    this.onSecondary,
     this.r = R.sm,
     this.padding = EdgeInsets.zero,
     this.color,
@@ -190,6 +193,9 @@ class Hover extends StatefulWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final VoidCallback? onSecondaryTap;
+
+  /// Clic derecho con el sitio, para abrir un menú ahí.
+  final ValueChanged<Offset>? onSecondary;
   final double r;
   final EdgeInsetsGeometry padding;
   final Color? color;
@@ -241,6 +247,7 @@ class _HoverState extends State<Hover> {
         onTap: tap,
         onLongPress: widget.onLongPress,
         onSecondaryTap: widget.onSecondaryTap,
+        onSecondaryTapUp: widget.onSecondary == null ? null : (d) => widget.onSecondary!(d.globalPosition),
         child: FocusRing(
           on: _focus,
           r: widget.r,
@@ -490,18 +497,13 @@ class SegTabs<T> extends StatelessWidget {
           ws = natural(icons, pad);
         }
         final squeeze = !intrinsic && sum(ws) > c.maxWidth;
-        if (intrinsic) {
-          return Row(mainAxisSize: MainAxisSize.min, children: [
-            for (var i = 0; i < items.length; i++) SizedBox(width: ws[i], child: _tab(items[i], items[i].$1 == value, h, icons, pad, false, bg: true)),
-          ]);
-        }
-        final extra = c.maxWidth - sum(ws);
+        final extra = intrinsic ? 0.0 : c.maxWidth - sum(ws);
         final widths = squeeze ? [for (final w in ws) w * c.maxWidth / sum(ws)] : [for (final w in ws) w + extra / items.length];
         var left = 0.0;
         for (var i = 0; i < idx; i++) {
           left += widths[i];
         }
-        return Stack(children: [
+        final row = Stack(children: [
           Positioned.fill(
             child: StretchPill(
               left: left,
@@ -510,40 +512,116 @@ class SegTabs<T> extends StatelessWidget {
             ),
           ),
           Row(children: [
-            for (var i = 0; i < items.length; i++) SizedBox(width: widths[i], child: _tab(items[i], items[i].$1 == value, h, icons, pad, squeeze, bg: false)),
+            for (var i = 0; i < items.length; i++) SizedBox(width: widths[i], child: _tab(items[i], items[i].$1 == value, h, icons, pad, squeeze)),
           ]),
         ]);
+        return intrinsic ? SizedBox(width: sum(widths), child: row) : row;
       }),
     );
   }
 
-  Widget _tab((T, String, IconData?) item, bool on, double h, bool icons, double pad, bool squeeze, {bool bg = true}) {
+  void _go(int step) {
+    final i = items.indexWhere((e) => e.$1 == value) + step;
+    if (i >= 0 && i < items.length) onChanged(items[i].$1);
+  }
+
+  Widget _tab((T, String, IconData?) item, bool on, double h, bool icons, double pad, bool squeeze) {
     final (v, label, icon) = item;
     final showIcon = icon != null && (icons || label.isEmpty);
-    final text = Text(label, maxLines: 1, softWrap: false, style: _style(on));
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          haptic();
-          onChanged(v);
-        },
-        child: AnimatedContainer(
-          duration: Mo.base,
-          curve: Mo.ease,
+    return _SegTab(
+      on: on,
+      label: label,
+      onTap: () {
+        haptic();
+        onChanged(v);
+      },
+      onStep: _go,
+      builder: (context, hot) {
+        final ink = DefaultTextStyle.of(context).style.merge(_style(on)).copyWith(color: on ? C.text : (hot ? C.text2 : C.muted));
+        final text = AnimatedDefaultTextStyle(duration: Mo.base, style: ink, maxLines: 1, softWrap: false, child: Text(label));
+        return Container(
           height: h,
           padding: EdgeInsets.symmetric(horizontal: label.isEmpty ? Sp.xs : (squeeze ? 3 : pad)),
-          decoration: bg && on ? (h >= 34 ? BoxDecoration(color: Colors.white.withValues(alpha: .11), borderRadius: BorderRadius.circular(18)) : BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(R.pill))) : null,
           child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-            if (showIcon) Icon(icon, size: 14, color: on ? C.text : C.faint),
+            if (showIcon) Icon(icon, size: 14, color: on ? C.text : (hot ? C.text2 : C.faint)),
             if (showIcon && label.isNotEmpty) const SizedBox(width: 6),
             if (label.isNotEmpty) Flexible(child: squeeze ? FittedBox(fit: BoxFit.scaleDown, child: text) : text),
           ]),
-        ),
-      ),
+        );
+      },
     );
   }
+}
+
+class _SegTab extends StatefulWidget {
+  const _SegTab({required this.on, required this.label, required this.onTap, required this.onStep, required this.builder});
+  final bool on;
+  final String label;
+  final VoidCallback onTap;
+  final ValueChanged<int> onStep;
+  final Widget Function(BuildContext context, bool hot) builder;
+
+  @override
+  State<_SegTab> createState() => _SegTabState();
+}
+
+class _SegTabState extends State<_SegTab> {
+  final _node = FocusNode();
+  bool _hover = false, _focus = false, _down = false;
+
+  @override
+  void didUpdateWidget(_SegTab old) {
+    super.didUpdateWidget(old);
+    if (_follow && widget.on && !old.on) _node.requestFocus();
+    if (widget.on != old.on) _follow = false;
+  }
+
+  static bool _follow = false;
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FocusableActionDetector(
+        focusNode: _node,
+        mouseCursor: SystemMouseCursors.click,
+        onShowHoverHighlight: (v) => setState(() => _hover = v),
+        onShowFocusHighlight: (v) => setState(() => _focus = v),
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.arrowLeft): _StepIntent(-1),
+          SingleActivator(LogicalKeyboardKey.arrowRight): _StepIntent(1),
+        },
+        actions: {
+          _StepIntent: CallbackAction<_StepIntent>(onInvoke: (i) {
+            _follow = true;
+            widget.onStep(i.step);
+            return null;
+          }),
+          ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+            widget.onTap();
+            return null;
+          }),
+        },
+        child: Semantics(
+          button: true,
+          selected: widget.on,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onTap,
+            onTapDown: (_) => setState(() => _down = true),
+            onTapUp: (_) => setState(() => _down = false),
+            onTapCancel: () => setState(() => _down = false),
+            child: FocusRing(
+              on: _focus,
+              r: R.pill,
+              child: AnimatedScale(scale: _down ? .96 : 1, duration: const Duration(milliseconds: 110), curve: Mo.enter, child: widget.builder(context, _hover)),
+            ),
+          ),
+        ),
+      );
 }
 
 class PillTab<T> {
@@ -1011,128 +1089,26 @@ class _BtnState extends State<Btn> {
   }
 }
 
-class MenuOpt<T> {
-  const MenuOpt(this.value, this.label, {this.icon, this.danger = false, this.divider = false, this.color, this.selected = false});
-  final T value;
-  final String label;
-  final IconData? icon;
-  final bool danger;
-
-  final Color? color;
-
-  final bool selected;
-
-  final bool divider;
-}
-
-Future<T?> menuAt<T>(BuildContext context, Offset at, List<MenuOpt<T>> opts, {String? title, String? sub, Rect? anchor, double? maxHeight}) {
-  if (mSheets(context)) {
-    var g = 0;
-    return showMActions<T>(context, [
-      for (final o in opts) MAction(o.value, o.label, icon: o.icon, danger: o.danger, group: o.divider ? ++g : g, color: o.color, selected: o.selected),
-    ], title: title, sub: sub);
-  }
-  final size = MediaQuery.sizeOf(context);
-  final touch = touchUI(context);
-  final p = Offset(at.dx.clamp(0, size.width), at.dy.clamp(0, size.height));
-  final row = touch ? 44.0 : 32.0;
-  final tall = opts.fold(Sp.sm, (a, o) => a + row + (o.divider ? 9 : 0));
-  final room = min(size.height - 32, maxHeight ?? (touch ? 480.0 : 396.0));
-  final items = <PopupMenuEntry<T>>[
-      for (final o in opts) ...[
-        if (o.divider) const PopupMenuDivider(height: 9),
-        // El resaltado lo pinta Hover con esquinas redondeadas: el InkWell del menú de Material pintaba un
-        // rectángulo de esquinas vivas. Por eso el elemento va «desactivado» y Hover cierra el menú con su valor.
-        PopupMenuItem<T>(
-          enabled: false,
-          height: touch ? 44 : 32,
-          padding: EdgeInsets.zero,
-          child: Builder(builder: (mc) => Hover(
-            onTap: () => Navigator.of(mc).pop(o.value),
-            r: R.sm,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            builder: (_) => SizedBox(height: touch ? 44 : 32, child: Row(children: [
-            if (o.icon != null) ...[Icon(o.icon, size: 15, color: o.danger ? C.red : (o.color ?? C.faint)), const SizedBox(width: 10)],
-            Expanded(
-              child: Text(o.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: o.danger ? C.red : C.text2, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
-            ),
-            if (o.selected) ...[const SizedBox(width: 10), const Icon(Ic.check, size: 14, color: C.text)],
-          ])),
-          )),
-        ),
-      ],
-    ];
-  return showMenu<T>(
-    context: context,
-    position: anchor == null
-        ? RelativeRect.fromLTRB(p.dx, p.dy, size.width - p.dx, size.height - p.dy)
-        : RelativeRect.fromLTRB(anchor.left, anchor.bottom + 4, size.width - anchor.right, size.height - anchor.bottom),
-    constraints: BoxConstraints(minWidth: 160, maxWidth: max(160, min(300, size.width - 16))),
-    color: C.s5,
-    elevation: 0,
-    shadowColor: Colors.transparent,
-    menuPadding: const EdgeInsets.all(Sp.xs),
-    popUpAnimationStyle: const AnimationStyle(duration: Mo.fast, reverseDuration: Duration(milliseconds: 100)),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md - 2), side: const BorderSide(color: C.line)),
-    items: tall <= room ? items : [_MenuScroll<T>(items, width: _menuWidth(context, opts), height: room, start: opts.indexWhere((o) => o.selected) * row)],
-  );
-}
-
 Rect? rectOf(BuildContext context) {
   final box = context.findRenderObject() as RenderBox?;
   return box == null ? null : box.localToGlobal(Offset.zero) & box.size;
 }
 
-double _menuWidth(BuildContext context, List<MenuOpt<Object?>> opts) {
-  final scaler = MediaQuery.textScalerOf(context), base = DefaultTextStyle.of(context).style;
-  var w = 0.0;
-  for (final o in opts) {
-    final t = TextPainter(text: TextSpan(text: o.label, style: base.merge(const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500))), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout();
-    w = max(w, t.width + (o.icon == null ? 0 : 25));
-    t.dispose();
-  }
-  return (w + 20 + 26).clamp(168.0, 280.0);
-}
-
-class _MenuScroll<T> extends PopupMenuEntry<T> {
-  const _MenuScroll(this.items, {required this.width, required this.height, required this.start});
-  final List<PopupMenuEntry<T>> items;
-  final double width;
-  @override
-  final double height;
-  final double start;
+/// Un diálogo que solo pregunta: Intro acepta sin tener que ir al botón.
+class EnterAccepts extends StatelessWidget {
+  const EnterAccepts({super.key, required this.onAccept, required this.child});
+  final VoidCallback onAccept;
+  final Widget child;
 
   @override
-  bool represents(T? value) => false;
-
-  @override
-  State<_MenuScroll<T>> createState() => _MenuScrollState<T>();
-}
-
-class _MenuScrollState<T> extends State<_MenuScroll<T>> {
-  late final _c = ScrollController(initialScrollOffset: max(0, widget.start - widget.height / 3));
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: widget.width,
-        height: widget.height - Sp.sm,
-        child: EdgeFade(
-          top: 40,
-          bottom: 56,
-          child: ScrollConfiguration(
-            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-            child: SingleChildScrollView(controller: _c, primary: false, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.items)),
-          ),
-        ),
+  Widget build(BuildContext context) => Focus(
+        autofocus: true,
+        onKeyEvent: (node, e) {
+          if (!node.hasPrimaryFocus || e is! KeyDownEvent || (e.logicalKey != LogicalKeyboardKey.enter && e.logicalKey != LogicalKeyboardKey.numpadEnter)) return KeyEventResult.ignored;
+          onAccept();
+          return KeyEventResult.handled;
+        },
+        child: child,
       );
 }
 
@@ -1210,12 +1186,7 @@ Future<T?> pickOneSq<T>(BuildContext context, String title, List<PickOpt<T>> opt
     context,
     width: 380,
     scroll: true,
-    builder: (ctx) => SqAlert(
-      title: title,
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final o in opts) _PickRow(o, () => Navigator.pop(ctx, o.value)),
-      ]),
-    ),
+    builder: (ctx) => _PickList<T>(title: title, opts: opts),
   );
 }
 
@@ -1228,16 +1199,16 @@ class _PickRow<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Hover(
         onTap: onTap,
-        r: big ? 0 : R.sm,
+        r: big ? 0 : R.md,
         padding: EdgeInsets.symmetric(horizontal: big ? 16 : Sp.sm + 2, vertical: big ? 14 : Sp.sm + 2),
         builder: (h) => Row(children: [
-          SizedBox(
+          if (o.glyph != null || o.icon != null || big) SizedBox(
             width: big ? 22 : 18,
             child: o.glyph != null
                 ? Glyph(o.glyph!, size: big ? 18 : 15, color: o.color)
                 : (o.icon != null ? Icon(o.icon, size: big ? 20 : 15, color: o.color ?? (h ? C.text : C.faint)) : null),
           ),
-          SizedBox(width: big ? 14 : Sp.sm + 2),
+          if (o.glyph != null || o.icon != null || big) SizedBox(width: big ? 14 : Sp.sm + 2),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(o.label, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -1253,32 +1224,70 @@ class _PickRow<T> extends StatelessWidget {
 Future<T?> pickSq<T>(BuildContext context, String title, List<(T, String)> opts, {IconData? icon}) => mSheets(context)
     ? pickOneSq<T>(context, title, [for (final o in opts) PickOpt(o.$1, o.$2, icon: icon)])
     : showSqDialog<T>(
-      context,
-      width: 400,
-      scroll: true,
-      builder: (ctx) => SqAlert(
-        title: title,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (final o in opts)
-            Hover(
-              onTap: () => Navigator.pop(ctx, o.$1),
-              r: R.sm,
-              padding: const EdgeInsets.symmetric(horizontal: Sp.sm + 2, vertical: Sp.sm + 2),
-              builder: (h) => Row(children: [
-                if (icon != null) ...[Icon(icon, size: 15, color: h ? C.text : C.faint), const SizedBox(width: Sp.sm + 2)],
-                Expanded(child: Text(o.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text : C.text2))),
-              ]),
+        context,
+        width: 380,
+        scroll: true,
+        builder: (ctx) => _PickList<T>(title: title, opts: [for (final o in opts) PickOpt(o.$1, o.$2, icon: icon)]),
+      );
+
+class _PickList<T> extends StatefulWidget {
+  const _PickList({required this.title, required this.opts});
+  final String title;
+  final List<PickOpt<T>> opts;
+
+  @override
+  State<_PickList<T>> createState() => _PickListState<T>();
+}
+
+class _PickListState<T> extends State<_PickList<T>> {
+  late int _i = widget.opts.indexWhere((o) => o.selected);
+  late final _rows = [for (final _ in widget.opts) GlobalKey()];
+
+  KeyEventResult _key(FocusNode _, KeyEvent e) {
+    final n = widget.opts.length;
+    if (e is KeyUpEvent || n == 0) return KeyEventResult.ignored;
+    final step = switch (e.logicalKey) { LogicalKeyboardKey.arrowDown => 1, LogicalKeyboardKey.arrowUp => -1, _ => 0 };
+    if (step != 0) {
+      setState(() => _i = _i < 0 ? (step > 0 ? 0 : n - 1) : (_i + step) % n);
+      final c = _rows[_i].currentContext;
+      if (c != null) Scrollable.ensureVisible(c, alignment: .5, duration: reduceMotion ? Duration.zero : Mo.fast);
+      return KeyEventResult.handled;
+    }
+    if ((e.logicalKey == LogicalKeyboardKey.enter || e.logicalKey == LogicalKeyboardKey.numpadEnter) && _i >= 0) {
+      Navigator.pop(context, widget.opts[_i].value);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+        autofocus: true,
+        onKeyEvent: _key,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.xl - 10, Sp.xl, Sp.xl - 10, Sp.lg),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, Sp.md),
+              child: Text(widget.title, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
             ),
-        ]),
-      ),
-    );
+            for (final (i, o) in widget.opts.indexed)
+              DecoratedBox(
+                key: _rows[i],
+                decoration: BoxDecoration(color: i == _i ? C.hover : null, borderRadius: BorderRadius.circular(R.md)),
+                child: _PickRow(o, () => Navigator.pop(context, o.value)),
+              ),
+          ]),
+        ),
+      );
+}
 
 Future<bool> confirmSq(BuildContext context, String title, String body, {String? ok}) async {
   final r = await showSqDialog<bool>(
     context,
     width: 400,
     scroll: true,
-    builder: (ctx) => Padding(
+    builder: (ctx) => EnterAccepts(onAccept: () => Navigator.pop(ctx, true), child: Padding(
       padding: const EdgeInsets.all(Sp.xl),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(title, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
@@ -1287,7 +1296,7 @@ Future<bool> confirmSq(BuildContext context, String title, String body, {String?
         const SizedBox(height: Sp.xl),
         dialogActions(ctx, ok: (ok ?? tr('Delete', 'Borrar')), onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
       ]),
-    ),
+    )),
   );
   return r == true;
 }
@@ -1537,13 +1546,9 @@ class _BlockLoaderState extends State<BlockLoader> {
 Future<T?> showSqDialog<T>(BuildContext context, {required Widget Function(BuildContext) builder, double width = 460, bool scroll = false}) =>
     mSheets(context) ? showMSheet<T>(context, builder: builder, scroll: scroll) : _sqDialog<T>(context, builder: builder, width: width, scroll: scroll);
 
-Future<T?> _sqDialog<T>(BuildContext context, {required Widget Function(BuildContext) builder, double width = 460, bool scroll = false}) => showGeneralDialog<T>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: tr('close', 'cerrar'),
-      barrierColor: Colors.transparent,
-      transitionDuration: Mo.slow,
-      pageBuilder: (ctx, _, __) => AnimatedPadding(
+Future<T?> _sqDialog<T>(BuildContext context, {required Widget Function(BuildContext) builder, double width = 460, bool scroll = false}) => showGrown<T>(
+      context,
+      page: (ctx) => AnimatedPadding(
         duration: Mo.base,
         curve: Mo.ease,
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
@@ -1570,36 +1575,78 @@ Future<T?> _sqDialog<T>(BuildContext context, {required Widget Function(BuildCon
       ),
       ),
       ),
-      transitionBuilder: (ctx, a, _, child) {
-        final v = CurvedAnimation(parent: a, curve: Mo.settle, reverseCurve: Mo.exit);
+    );
+
+/// Una ventana que crece desde el punto que se acaba de tocar (o desde el centro, si se abrió con el teclado).
+Future<T?> showGrown<T>(BuildContext context, {required WidgetBuilder page, Alignment? from}) {
+  final size = MediaQuery.sizeOf(context);
+  final p = TapOrigin.recent;
+  return Navigator.of(context, rootNavigator: true).push(_GrownRoute<T>(
+    page: page,
+    origin: from ?? (p == null ? Alignment.center : Alignment(p.dx / size.width * 2 - 1, p.dy / size.height * 2 - 1)),
+    themes: InheritedTheme.capture(from: context, to: Navigator.of(context, rootNavigator: true).context),
+  ));
+}
+
+class _GrownRoute<T> extends RawDialogRoute<T> {
+  _GrownRoute({required WidgetBuilder page, required this.origin, required CapturedThemes themes})
+      : super(
+          barrierDismissible: true,
+          barrierLabel: tr('Close', 'Cerrar'),
+          barrierColor: Colors.transparent,
+          transitionDuration: Mo.panel,
+          pageBuilder: (ctx, _, _) => themes.wrap(Builder(builder: page)),
+        );
+  final Alignment origin;
+
+  @override
+  Duration get reverseTransitionDuration => Mo.fast;
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> a, Animation<double> b, Widget child) {
+    final veil = AppState.instance.setting<String>('backdrop', '');
+    return AnimatedBuilder(
+      animation: a,
+      child: child,
+      builder: (_, child) {
+        final out = a.status == AnimationStatus.reverse;
+        final v = out ? a.value : Mo.settle.transform(a.value);
+        final dim = ColoredBox(color: Colors.black.withValues(alpha: (veil.isEmpty || veil == 'solid' ? .46 : .5) * v));
         return Stack(children: [
           Positioned.fill(
             child: IgnorePointer(
-              child: AnimatedBuilder(
-                animation: a,
-                builder: (_, __) => AppState.instance.setting<String>('backdrop', '').isNotEmpty &&
-                        AppState.instance.setting<String>('backdrop', '') != 'solid'
-                    ? ColoredBox(color: Colors.black.withValues(alpha: .5 * a.value))
-                    : BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 3 * a.value, sigmaY: 3 * a.value, tileMode: TileMode.mirror),
-                        child: ColoredBox(color: Colors.black.withValues(alpha: .44 * a.value)),
-                      ),
-              ),
+              child: veil.isEmpty || veil == 'solid'
+                  ? BackdropFilter(filter: ImageFilter.blur(sigmaX: 3 * v, sigmaY: 3 * v, tileMode: TileMode.mirror), child: dim)
+                  : dim,
             ),
           ),
-          FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: .97, end: 1.0).animate(v), child: child)),
+          Positioned.fill(
+            child: Opacity(
+              opacity: out ? a.value : (a.value * 2).clamp(0.0, 1.0),
+              child: Transform.scale(scale: reduceMotion ? 1 : (out ? .98 + .02 * v : .9 + .1 * v), alignment: origin, child: child),
+            ),
+          ),
         ]);
       },
     );
+  }
+}
 
 abstract final class TapOrigin {
   static Offset? last;
+  static DateTime _at = DateTime(0);
   static bool _on = false;
+
+  /// El último toque, si fue lo que abrió esto.
+  static Offset? get recent => last != null && DateTime.now().difference(_at).inMilliseconds < 700 ? last : null;
+
   static void init() {
     if (_on) return;
     _on = true;
     GestureBinding.instance.pointerRouter.addGlobalRoute((e) {
-      if (e is PointerDownEvent) last = e.position;
+      if (e is! PointerDownEvent) return;
+      last = e.position;
+      _at = DateTime.now();
     });
   }
 }
@@ -1647,13 +1694,12 @@ class _OpenZoomState extends State<OpenZoom> with SingleTickerProviderStateMixin
         child: widget.child,
         builder: (_, child) {
           final t = Mo.settle.transform(_c.value);
-          if (t >= 1) return child!;
           return Opacity(
             opacity: Mo.enter.transform((_c.value * 1.8).clamp(0, 1)),
             child: Transform.scale(
               scale: .86 + .14 * t,
               alignment: _origin,
-              child: ClipRRect(borderRadius: BorderRadius.circular(R.lg * (1 - t)), child: child),
+              child: ClipRRect(borderRadius: BorderRadius.circular(R.lg * (1 - t)), clipBehavior: t >= 1 ? Clip.none : Clip.antiAlias, child: child),
             ),
           );
         },
@@ -1675,6 +1721,7 @@ class _ToggleState extends State<Toggle> with TickerProviderStateMixin {
   late final _pos = AnimationController.unbounded(vsync: this, value: widget.value ? 1 : 0);
   late final _press = AnimationController(vsync: this, duration: const Duration(milliseconds: 140), reverseDuration: const Duration(milliseconds: 260));
   bool _dragging = false;
+  bool _focus = false, _hover = false;
 
   @override
   void didUpdateWidget(Toggle old) {
@@ -1699,7 +1746,7 @@ class _ToggleState extends State<Toggle> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final on = widget.color ?? const Color(0xFFEDEBE5);
+    final on = widget.color ?? C.primary;
     final big = MediaQuery.sizeOf(context).width < 600;
     final w = big ? 46.0 : 34.0;
     final h = big ? 28.0 : 20.0;
@@ -1709,9 +1756,18 @@ class _ToggleState extends State<Toggle> with TickerProviderStateMixin {
     return Semantics(
       toggled: widget.value,
       enabled: enabled,
-      child: MouseRegion(
-        cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
-        child: GestureDetector(
+      child: FocusableActionDetector(
+        enabled: enabled,
+        mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+        onShowHoverHighlight: (v) => setState(() => _hover = v),
+        onShowFocusHighlight: (v) => setState(() => _focus = v),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+            _set(!widget.value);
+            return null;
+          }),
+        },
+        child: FocusRing(on: _focus, r: R.pill, child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: enabled ? (_) => _press.forward() : null,
           onTapCancel: enabled ? () => _press.reverse() : null,
@@ -1746,7 +1802,7 @@ class _ToggleState extends State<Toggle> with TickerProviderStateMixin {
                 width: w,
                 height: h,
                 decoration: BoxDecoration(
-                  color: Color.lerp(const Color(0xFF2A2A2A), on, pc),
+                  color: Color.lerp(_hover ? C.picked : C.s7, on, pc)!.withValues(alpha: enabled ? 1 : .45),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Stack(children: [
@@ -1757,7 +1813,7 @@ class _ToggleState extends State<Toggle> with TickerProviderStateMixin {
                       width: k + stretch,
                       height: k,
                       decoration: BoxDecoration(
-                        color: Color.lerp(const Color(0xFF8A8A8A), const Color(0xFF161616), pc),
+                        color: Color.lerp(C.muted, C.onPrimary, pc),
                         borderRadius: BorderRadius.circular(999),
                       ),
                     ),
@@ -1766,7 +1822,7 @@ class _ToggleState extends State<Toggle> with TickerProviderStateMixin {
               );
             },
           ),
-        ),
+        )),
       ),
     );
   }
@@ -2070,7 +2126,7 @@ class _StretchPillState extends State<StretchPill> with TickerProviderStateMixin
       );
 }
 
-class KMenu<T> extends StatelessWidget {
+class KMenu<T> extends StatefulWidget {
   const KMenu({super.key, required this.items, required this.onSelected, required this.child, this.tip, this.title});
   final List<MenuOpt<T>> Function() items;
   final ValueChanged<T> onSelected;
@@ -2079,20 +2135,42 @@ class KMenu<T> extends StatelessWidget {
   final String? title;
 
   @override
+  State<KMenu<T>> createState() => _KMenuState<T>();
+}
+
+class _KMenuState<T> extends State<KMenu<T>> {
+  bool _focus = false, _down = false;
+
+  Future<void> _open() async {
+    final r = rectOf(context);
+    final v = await menuAt<T>(context, r?.bottomLeft ?? Offset.zero, widget.items(), title: widget.title, anchor: r);
+    if (v != null && mounted) widget.onSelected(v);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final w = MouseRegion(
-      cursor: SystemMouseCursors.click,
+    final w = FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowFocusHighlight: (v) => setState(() => _focus = v),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+          _open();
+          return null;
+        }),
+      },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () async {
-          final box = context.findRenderObject() as RenderBox?;
-          final at = box == null ? Offset.zero : box.localToGlobal(Offset(0, box.size.height + 4));
-          final v = await menuAt<T>(context, at, items(), title: title, anchor: box == null ? null : box.localToGlobal(Offset.zero) & box.size);
-          if (v != null) onSelected(v);
-        },
-        child: IgnorePointer(child: child),
+        onTap: _open,
+        onTapDown: (_) => setState(() => _down = true),
+        onTapUp: (_) => setState(() => _down = false),
+        onTapCancel: () => setState(() => _down = false),
+        child: FocusRing(
+          on: _focus,
+          r: R.md,
+          child: AnimatedScale(scale: _down ? .97 : 1, duration: const Duration(milliseconds: 110), curve: Mo.enter, child: IgnorePointer(child: widget.child)),
+        ),
       ),
     );
-    return tip == null ? w : Tooltip(message: tip!, child: w);
+    return widget.tip == null ? w : Tooltip(message: widget.tip!, child: w);
   }
 }

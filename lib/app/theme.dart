@@ -111,6 +111,11 @@ String get appFont {
   return appFonts.contains(f) ? f : 'Inter';
 }
 
+/// Cuánto color lleva el acento: 1 entero, 0 el gris claro de la app.
+double get accentStrength => AppState.instance.setting<num>('accentStrength', 1.0).toDouble().clamp(0.0, 1.0);
+
+Color strengthen(Color c, double k) => k >= 1 ? c : Color.lerp(const Color(defaultAccent), c, .15 + .85 * k)!;
+
 double get textScale => AppState.instance.setting('textScale', 1.0);
 
 const tagPalette = [0xFF3D8BFF, 0xFF30D158, 0xFFFFCF33, 0xFFFF5A4E, 0xFF2ED3C6, 0xFF98A2B3, 0xFFFF5E8E, 0xFFA48BFF];
@@ -136,7 +141,8 @@ final priorityNames = {
   Priority.high: tr('High', 'Alta'),
 };
 
-ThemeData buildTheme(Brightness b, Color accent, AppStyle style, {bool glass = false, bool sysGlass = false}) {
+ThemeData buildTheme(Brightness b, Color color, AppStyle style, {bool glass = false, bool sysGlass = false}) {
+  final accent = strengthen(color, accentStrength);
   final lightChrome = sysGlass && b == Brightness.light;
   final dark = b == Brightness.dark;
   const radius = R.md;
