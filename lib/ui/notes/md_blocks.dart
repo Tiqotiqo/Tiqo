@@ -102,7 +102,9 @@ class InlineMathBuilder extends MarkdownElementBuilder {
   @override
   Widget? visitElementAfterWithContext(BuildContext context, md.Element element, TextStyle? preferredStyle, TextStyle? parentStyle) {
     final style = (parentStyle ?? preferredStyle ?? const TextStyle()).copyWith(color: C.text);
-    return Math.tex(element.textContent, mathStyle: MathStyle.text, textStyle: style, onErrorFallback: (_) => Text('\$${element.textContent}\$', style: style));
+    final math = Math.tex(element.textContent, mathStyle: MathStyle.text, textStyle: style, onErrorFallback: (_) => Text('\$${element.textContent}\$', style: style));
+    // Dentro de la frase, como una palabra más: suelta saltaría de línea.
+    return Text.rich(TextSpan(children: [WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: math)]));
   }
 }
 

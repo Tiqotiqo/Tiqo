@@ -7,7 +7,7 @@ import '../../logic/note_blocks.dart';
 import '../kit.dart';
 import 'note_md.dart' show CheckMark;
 
-enum FaceKind { text, head, todo, done, bullet, quote, code, piece }
+enum FaceKind { text, head, todo, done, bullet, quote, code, piece, link }
 
 class FaceLine {
   const FaceLine(this.kind, this.text, {this.icon});
@@ -29,6 +29,26 @@ String plainLine(String l) => l
     .replaceAllMapped(RegExp(r':([a-zA-Z][a-zA-Z0-9]{1,40}):'), (_) => '')
     .replaceAll(RegExp(r'\s+'), ' ')
     .trim();
+
+final _onlyLinks = RegExp(r'^(?:!?\[\[[^\]]+\]\]|[\s,·.;:]|(?<![\w#/&])#[\p{L}\d_/-]+)+$', unicode: true);
+
+const _folderHues = [0xFF3D8BFF, 0xFFA48BFF, 0xFFFF5E8E, 0xFFFF9F0A, 0xFF30D158, 0xFF2ED3C6, 0xFFFFCF33, 0xFFFF5A4E];
+
+/// Cada carpeta tiene su color, el mismo en el panel, las tarjetas y el grafo.
+Color folderColor(String folder) {
+  if (folder.isEmpty) return C.slate;
+  final roots = {for (final f in Vault.instance.folders) f.split('/').first}.toList();
+  final i = roots.indexOf(folder.split('/').first);
+  return Color(_folderHues[(i < 0 ? 0 : i) % _folderHues.length]);
+}
+
+/// Lo primero que dice una nota, en una línea.
+String noteGist(Note n) {
+  final l = faceLines(n.id, n.body);
+  final links = [for (final x in l) if (x.kind == FaceKind.link) x.text];
+  if (links.length == l.length && links.isNotEmpty) return links.join(', ');
+  return [for (final x in l) if (x.kind != FaceKind.head && x.kind != FaceKind.code && x.kind != FaceKind.link) x.text].take(3).join(' · ');
+}
 
 final _cache = <String, (int, List<FaceLine>)>{};
 
@@ -87,7 +107,13 @@ List<FaceLine> faceLines(String id, String body) {
             }
         }
       case BlockKind.para:
-        add(FaceKind.text, plainLine(src));
+        if (src.contains('[[') && _onlyLinks.hasMatch(src)) {
+          for (final m in Note.linkRe.allMatches(src)) {
+            add(FaceKind.link, (m[2] == null || m[2]!.length < 2 ? m[1]! : m[2]!.substring(1)).trim());
+          }
+        } else {
+          add(FaceKind.text, plainLine(src));
+        }
     }
   }
   if (_cache.length > 2000) _cache.clear();
@@ -105,14 +131,32 @@ class NoteFace extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lines = faceLines(id, body);
+    if (lines.isEmpty) return const _Blank();
     final out = <Widget>[];
     var left = max;
     FaceKind? last;
+    final v = Vault.instance;
+    final links = lines.where((l) => l.kind == FaceKind.link).length;
+    var shownLinks = 0;
     for (final l in lines) {
       if (left <= 0) break;
+      if (l.kind == FaceKind.link && links > 4 && shownLinks == 3) {
+        out.add(_LinkRow('+${links - 3}', last: true));
+        shownLinks++;
+        left--;
+        continue;
+      }
+      if (l.kind == FaceKind.link && shownLinks > 3) continue;
       final text = l.kind == FaceKind.text || l.kind == FaceKind.quote;
       final take = text ? (left > 4 ? 4 : left) : 1;
       left -= text ? (l.text.length / 42).ceil().clamp(1, take) : 1;
+      if (l.kind == FaceKind.link) {
+        shownLinks++;
+        final to = v.byTitle(l.text);
+        out.add(Padding(padding: EdgeInsets.only(top: last == null || last == FaceKind.link ? 0 : 6), child: _LinkRow(l.text, color: to == null ? null : folderColor(to.folder), known: to != null, last: shownLinks == links)));
+        last = l.kind;
+        continue;
+      }
       final color = switch (l.kind) { FaceKind.head => C.text2, FaceKind.done || FaceKind.quote => C.faint, _ => C.muted };
       final st = TextStyle(
         fontSize: l.kind == FaceKind.code ? Fs.xs : Fs.sm,
@@ -138,4 +182,69 @@ class NoteFace extends StatelessWidget {
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: out);
   }
+}
+
+/// Una nota que solo enlaza a otras se enseña como lo que es: una rama con sus hojas.
+class _LinkRow extends StatelessWidget {
+  const _LinkRow(this.text, {this.color, this.known = false, required this.last});
+  final String text;
+  final Color? color;
+  final bool known;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _Branch(color ?? C.dim, known, last, more: color == null && !known && text.startsWith('+')),
+        child: Padding(
+          padding: const EdgeInsets.only(left: 26, top: 2, bottom: 2),
+          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, height: 1.4, fontWeight: FontWeight.w500, color: known ? C.text2 : C.faint)),
+        ),
+      );
+}
+
+class _Branch extends CustomPainter {
+  _Branch(this.color, this.known, this.last, {this.more = false});
+  final Color color;
+  final bool known, last, more;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final y = s.height / 2;
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = C.lineStrong;
+    canvas.drawPath(
+        Path()
+          ..moveTo(3, 0)
+          ..lineTo(3, y - 5)
+          ..quadraticBezierTo(3, y, 8, y)
+          ..lineTo(12, y),
+        line);
+    if (!last) canvas.drawLine(Offset(3, y - 5), Offset(3, s.height), line);
+    if (more) return;
+    const at = 17.0;
+    if (known) {
+      canvas.drawCircle(Offset(at, y), 3, Paint()..color = color);
+    } else {
+      canvas.drawCircle(Offset(at, y), 2.6, line..color = C.dim);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Branch o) => o.color != color || o.known != known || o.last != last || o.more != more;
+}
+
+/// Una página en blanco se ve como una hoja con renglones, no como un hueco.
+class _Blank extends StatelessWidget {
+  const _Blank();
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        for (final w in const [.92, .74, .4])
+          FractionallySizedBox(
+            widthFactor: w,
+            child: Container(height: 5, margin: const EdgeInsets.only(top: 7, bottom: 3), decoration: BoxDecoration(color: C.lineStrong.withValues(alpha: .07), borderRadius: BorderRadius.circular(R.pill))),
+          ),
+      ]);
 }

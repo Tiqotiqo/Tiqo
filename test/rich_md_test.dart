@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tiqo/ui/glyph.dart';
 import 'package:tiqo/ui/icon_catalog.dart';
@@ -26,6 +27,13 @@ void main() {
     expect(out, contains('```callout-tip\nTruco\nuno\n```'));
     expect(out, contains('```math\nx^2\n```'));
     expect(out, contains('> [!NOTE] dentro'));
+  });
+
+  testWidgets('una fórmula en línea sigue en la misma línea que su frase', (t) async {
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: Align(alignment: Alignment.topLeft, child: MarkdownBody(data: r'Si $x^2$ crece, sube.', builders: {'math': InlineMathBuilder()}, inlineSyntaxes: [InlineMathSyntax()])))));
+    expect(t.takeException(), isNull);
+    expect(t.getSize(find.byType(MarkdownBody)).height, lessThan(32));
+    expect(t.widgetList<RichText>(find.descendant(of: find.byType(MarkdownBody), matching: find.byType(RichText))).where((w) => w.text.toPlainText().contains('Si') && w.text.toPlainText().contains('crece')), hasLength(1));
   });
 
   test('catálogo de iconos: claves sol: se resuelven', () {

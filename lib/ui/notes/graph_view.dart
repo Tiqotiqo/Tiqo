@@ -15,6 +15,7 @@ import '../../data/vault.dart';
 import '../../logic/graph_model.dart';
 import '../common.dart';
 import '../kit.dart';
+import 'note_face.dart' show folderColor;
 import 'notes_view.dart';
 import '../../app/lang.dart';
 
@@ -154,11 +155,10 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
         if (note != null) n.tint = coverColor(note);
       }
     } else {
-      final folders = {for (final n in v.notes.values) if (n.folder.isNotEmpty) n.folder.split('/').first}.toList()..sort();
       for (final n in nodes) {
         final note = n.noteId == null ? null : v.notes[n.noteId];
         if (note == null || note.folder.isEmpty) continue;
-        n.tint = _groupColors[folders.indexOf(note.folder.split('/').first) % _groupColors.length];
+        n.tint = folderColor(note.folder).toARGB32();
       }
     }
     var fresh = 0;

@@ -62,6 +62,15 @@ class _NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
   bool _moved = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Perezosos no: si nadie los toca, se crearían al cerrar la nota y eso falla.
+    _auto;
+    _lift;
+    _settle;
+  }
+
+  @override
   void didUpdateWidget(NoteFlow old) {
     super.didUpdateWidget(old);
     if (widget.text != _text) _sync(widget.text);
