@@ -35,6 +35,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:image/image.dart' as img;
 import 'package:pdfrx/pdfrx.dart' show PdfDocument;
+import '../../logic/tiqo_context.dart';
+import '../ai/ask_tiqo.dart';
+import '../ai/tiqo_views.dart';
 import '../color_picker.dart';
 import '../../app/lang.dart';
 
@@ -107,7 +110,7 @@ class _Gallery extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = context.watch<Vault>();
-    final side = MediaQuery.sizeOf(context).width < 600 ? 16.0 : Sp.xl + 2;
+    final side = pageSide(context);
     final items = v.boards.values.toList()..sort((a, b) => a.pinned != b.pinned ? (a.pinned ? -1 : 1) : b.updated.compareTo(a.updated));
     void create() => onOpen(v.newBoard().id);
     void start(String title, Map<String, dynamic> canvas) {
@@ -141,7 +144,7 @@ class _Gallery extends StatelessWidget {
               : EdgeFade(
                   child: CustomScrollView(slivers: [
                     SliverPadding(
-                      padding: EdgeInsets.fromLTRB(side, Sp.sm, side, 0),
+                      padding: EdgeInsets.fromLTRB(side, 0, side, 0),
                       sliver: SliverGrid.builder(
                   // Por ancho máximo también en táctil: en un móvil salen dos columnas, en una tableta las que quepan,
                   // y un solo tablero no ocupa media pantalla.
@@ -165,7 +168,7 @@ class _Gallery extends StatelessWidget {
                       sliver: SliverToBoxAdapter(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(Sp.xs, 0, 0, Sp.sm),
+                            padding: const EdgeInsets.only(bottom: Sp.md),
                             child: Text(tr('Ready to use', 'Listos para usar'), style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
                           ),
                           BoardShelf(onStart: start),
@@ -191,10 +194,13 @@ class _BoardCard extends StatelessWidget {
     Future<void> menu() async {
       final box = context.findRenderObject() as RenderBox;
       final r = await menuAt<String>(context, box.localToGlobal(box.size.center(Offset.zero)), [
+        MenuOpt('ask', tr('Ask Tiqo', 'Pregúntale a Tiqo'), icon: Ic.chatAi),
         MenuOpt('pin', board.pinned ? tr('Unpin', 'Desfijar') : tr('Pin', 'Fijar'), icon: board.pinned ? IcF.pin : Ic.pin),
         MenuOpt('del', tr('Delete', 'Borrar'), icon: Ic.trash2, danger: true, divider: true),
       ]);
-      if (r == 'pin') {
+      if (r == 'ask' && context.mounted) {
+        await askTiqo(context, view: boardView(board));
+      } else if (r == 'pin') {
         board.pinned = !board.pinned;
         Vault.instance.saveBoard(board);
       } else if (r == 'del' && context.mounted) {
@@ -380,6 +386,12 @@ class _BoardEditorState extends State<BoardEditor> {
   late final List<String> _undo = [_snap()];
   final List<String> _redo = [];
 
+  @override
+  void initState() {
+    super.initState();
+    TiqoContext.show(this, () => boardView(widget.board, nodes: _nodes, edges: _edges));
+  }
+
   String _snap() => jsonEncode({'nodes': _nodes, 'edges': _edges});
 
   void _restore(String snap) {
@@ -414,7 +426,10 @@ class _BoardEditorState extends State<BoardEditor> {
 
   @override
   void dispose() {
-    _flush();
+    TiqoContext.hide(this);
+    // Solo mirar un tablero no lo cambia de fecha ni de sitio.
+    if (_snap() != _undo.last || _title.text.trim() != widget.board.title || (_save?.isActive ?? false)) _flush();
+    _save?.cancel();
     _title.dispose();
     _focus.dispose();
     super.dispose();
@@ -431,6 +446,7 @@ class _BoardEditorState extends State<BoardEditor> {
 
   void _flush({bool record = true}) {
     _save?.cancel();
+    if (!Vault.instance.boards.containsKey(widget.board.id)) return;
     if (record) {
       final now = _snap();
       if (now != _undo.last) {
@@ -440,7 +456,7 @@ class _BoardEditorState extends State<BoardEditor> {
       }
     }
     widget.board.canvas = {'nodes': _nodes, 'edges': _edges};
-    widget.board.title = _title.text.trim().isEmpty ? 'Canvas' : _title.text.trim();
+    widget.board.title = _title.text.trim().isEmpty ? tr('Untitled', 'Sin título') : _title.text.trim();
     Vault.instance.saveBoard(widget.board, notify: false);
   }
 
@@ -462,7 +478,7 @@ class _BoardEditorState extends State<BoardEditor> {
   bool _exporting = false;
 
   Future<void> _export(String kind) async {
-    final name = (_title.text.trim().isEmpty ? 'Canvas' : _title.text.trim()).replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
+    final name = (_title.text.trim().isEmpty ? tr('Untitled', 'Sin título') : _title.text.trim()).replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
     if (kind == 'canvas') {
       final data = utf8.encode(const JsonEncoder.withIndent('  ').convert({'nodes': _nodes, 'edges': _edges}));
       final r = await FilePicker.platform.saveFile(fileName: '$name.canvas', bytes: Uint8List.fromList(data));
@@ -930,12 +946,17 @@ class _BoardEditorState extends State<BoardEditor> {
                         ? () {}
                         : () async {
                             final r = await showMActions<String>(context, [
-                              MAction('png', tr('Export as PNG', 'Exportar como PNG'), icon: Ic.imagePlus, group: 0),
-                              MAction('jpg', tr('Export as JPG', 'Exportar como JPG'), icon: Ic.imagePlus, group: 0),
-                              MAction('pdf', tr('Export as PDF', 'Exportar como PDF'), icon: Ic.pdf, group: 0),
-                              MAction('canvas', tr('.canvas file', 'Archivo .canvas'), icon: Ic.code, group: 1),
+                              MAction('ask', tr('Ask Tiqo', 'Pregúntale a Tiqo'), icon: Ic.chatAi, group: 0),
+                              MAction('png', tr('Export as PNG', 'Exportar como PNG'), icon: Ic.imagePlus, group: 1),
+                              MAction('jpg', tr('Export as JPG', 'Exportar como JPG'), icon: Ic.imagePlus, group: 1),
+                              MAction('pdf', tr('Export as PDF', 'Exportar como PDF'), icon: Ic.pdf, group: 1),
+                              MAction('canvas', tr('.canvas file', 'Archivo .canvas'), icon: Ic.code, group: 2),
                             ]);
-                            if (r != null) await _export(r);
+                            if (r == 'ask') {
+                              if (context.mounted) await askTiqo(context);
+                            } else if (r != null) {
+                              await _export(r);
+                            }
                           },
                   ),
                 ],
@@ -971,6 +992,7 @@ class _BoardEditorState extends State<BoardEditor> {
                       style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
                     ),
                     const SizedBox(width: Sp.sm),
+                    Builder(builder: (b) => IconBtn(Ic.chatAi, size: 28, iconSize: 16, tip: tr('Ask Tiqo', 'Pregúntale a Tiqo'), onTap: () => askTiqo(b))),
                     Builder(
                       builder: (b) => Btn(
                         _exporting ? tr('Exporting…', 'Exportando…') : tr('Export', 'Exportar'),

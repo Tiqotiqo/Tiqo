@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../logic/tiqo_context.dart';
+import '../ai/tiqo_views.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -68,6 +71,10 @@ class _TaskDetailState extends State<TaskDetail> {
   void initState() {
     super.initState();
     TaskFx.instance.addListener(_fx);
+    TiqoContext.show(this, () {
+      final t = AppState.instance.tasks[widget.id];
+      return t == null ? null : taskView(t);
+    });
     editTaskTitle.addListener(_wantTitle);
     _wantTitle();
   }
@@ -96,9 +103,10 @@ class _TaskDetailState extends State<TaskDetail> {
 
   @override
   void dispose() {
+    TiqoContext.hide(this);
     TaskFx.instance.removeListener(_fx);
     editTaskTitle.removeListener(_wantTitle);
-    flushSaves('t:');
+    closeSaves('t:');
     _title.dispose();
     _notes.dispose();
     _titleFocus.dispose();
@@ -246,7 +254,9 @@ class _TaskDetailState extends State<TaskDetail> {
                           hintStyle: const TextStyle(color: C.dim),
                           contentPadding: const EdgeInsets.symmetric(vertical: Sp.sm),
                         ),
-                        onChanged: (v) => saveSoon('t:${task.id}:title', () => s.update(task, (t) => t.title = v)),
+                        onChanged: (v) => saveSoon('t:${task.id}:title', () {
+                          if (s.tasks.containsKey(task.id)) s.update(task, (t) => t.title = v);
+                        }),
                       ),
                     ),
                   ],
@@ -403,7 +413,7 @@ class _CheckRowState extends State<_CheckRow> {
 
   @override
   void dispose() {
-    flushSaves('t:${widget.task.id}:c${widget.item.id}');
+    closeSaves('t:${widget.task.id}:c${widget.item.id}');
     _c.dispose();
     _focus.dispose();
     super.dispose();
@@ -440,7 +450,9 @@ class _CheckRowState extends State<_CheckRow> {
             focusNode: _focus,
             style: TextStyle(fontSize: touch ? Fs.base : Fs.md, color: widget.item.done ? tq.muted : tq.text, decoration: widget.item.done ? TextDecoration.lineThrough : null, decorationColor: C.faint),
             decoration: InputDecoration(filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 0, vertical: touch ? 10 : 8)),
-            onChanged: (v) => saveSoon('t:${widget.task.id}:c${widget.item.id}', () => _edit((c) => c.title = v)),
+            onChanged: (v) => saveSoon('t:${widget.task.id}:c${widget.item.id}', () {
+              if (AppState.instance.tasks.containsKey(widget.task.id)) _edit((c) => c.title = v);
+            }),
           ),
         ),
         if (!touch)

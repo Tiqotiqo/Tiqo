@@ -195,7 +195,9 @@ class BoardShelf extends StatelessWidget {
     final all = BoardStart.all();
     return LayoutBuilder(builder: (context, c) {
       final phone = c.maxWidth < 560;
-      final w = phone ? 220.0 : ((c.maxWidth - Sp.lg * (all.length - 1)) / all.length).clamp(180.0, 340.0);
+      final narrow = !phone && c.maxWidth < 860;
+      final n = narrow ? 2 : all.length;
+      final w = phone ? 220.0 : (c.maxWidth - Sp.lg * (n - 1)) / n;
       final tiles = [
         for (final (i, t) in all.indexed)
           Entrance(
@@ -209,12 +211,13 @@ class BoardShelf extends StatelessWidget {
                 },
                 r: R.lg,
                 scale: .98,
-                padding: const EdgeInsets.all(Sp.xs),
+                color: C.s3,
+                padding: const EdgeInsets.all(Sp.sm),
                 builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(R.md),
+                    borderRadius: BorderRadius.circular(R.md - 2),
                     child: SizedBox(
-                      height: phone ? 124 : 132,
+                      height: phone ? 124 : 140,
                       child: AnimatedScale(
                         scale: h ? 1.03 : 1,
                         duration: Mo.slow,
@@ -227,11 +230,11 @@ class BoardShelf extends StatelessWidget {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.sm + 2, Sp.sm, Sp.xs),
+                    padding: const EdgeInsets.fromLTRB(Sp.xs + 2, Sp.md, Sp.xs, Sp.xs),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
                       const SizedBox(height: 2),
-                      Text(t.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                      Text(narrow ? '${t.sub}\n' : t.sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, height: 1.35, color: C.faint)),
                     ]),
                   ),
                 ]),
@@ -239,8 +242,9 @@ class BoardShelf extends StatelessWidget {
             ),
           ),
       ];
-      final row = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final (i, t) in tiles.indexed) ...[if (i > 0) SizedBox(width: phone ? Sp.sm : Sp.lg), t]]);
-      return SingleChildScrollView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, child: row);
+      if (narrow) return Wrap(spacing: Sp.lg, runSpacing: Sp.lg, children: tiles);
+      final row = Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (i, t) in tiles.indexed) ...[if (i > 0) SizedBox(width: phone ? Sp.sm : Sp.lg), t]]);
+      return SingleChildScrollView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, child: IntrinsicHeight(child: row));
     });
   }
 }

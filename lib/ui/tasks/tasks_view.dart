@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import '../../mobile/m_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -213,7 +211,7 @@ class _TasksViewState extends State<TasksView> {
         ),
       if (!readOnly && !kanban && !timeline && nav.wide)
         Padding(
-          padding: EdgeInsets.fromLTRB(nav.wide ? 26 : 10, 0, nav.wide ? 26 : 10, 6),
+          padding: const EdgeInsets.fromLTRB(kSide, 0, kSide, 6),
           child: QuickAdd(sel: sel, focusNode: nav.quickAddFocus),
         ),
       Expanded(
@@ -312,7 +310,7 @@ class _TasksViewState extends State<TasksView> {
       final titles = {
         'overdue': tr('Overdue', 'Vencidas'),
         'today': tr('Today', 'Hoy'),
-        'running': tr('Dates open', 'En plazo'),
+        'running': tr('Ongoing', 'En plazo'),
         'tomorrow': tr('Tomorrow', 'Mañana'),
         'week': tr('Next 7 days', 'Próximos 7 días'),
         'later': tr('Later', 'Más adelante'),
@@ -320,13 +318,13 @@ class _TasksViewState extends State<TasksView> {
       };
       for (final k in titles.keys) {
         if (buckets[k]?.isNotEmpty ?? false) {
-          groups.add((k, titles[k]!, null, buckets[k]!));
+          groups.add((k, titles[k]!, k == 'overdue' ? C.late : null, buckets[k]!));
         }
       }
     }
     if (!flat && s.showCompleted && closed.isNotEmpty) groups.add(('done', tr('Completed', 'Completadas'), null, closed));
 
-    final side = nav.wide ? 26.0 : M.side;
+    final side = pageSide(context);
     final roomy = nav.wide && width >= 900 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 2);
     final rows = <Widget Function()>[];
     final rowKeys = <String, int>{};
@@ -402,9 +400,9 @@ class _TasksViewState extends State<TasksView> {
                 turns: collapsed ? -.25 : 0,
                 duration: Mo.base,
                 curve: Mo.ease,
-                child: const SizedBox(width: 18, height: 18, child: Icon(Ic.mExpandMoreRounded, size: 16, color: C.faint)),
+                child: const Icon(Ic.mExpandMoreRounded, size: 16, color: C.faint),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 6),
               Flexible(
                 child: FitText(title,
                     minScale: .85,
@@ -424,7 +422,7 @@ class _TasksViewState extends State<TasksView> {
         behavior: HitTestBehavior.opaque,
         onTap: () => setState(() => collapsed ? _collapsed.remove(key) : _collapsed.add(key)),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.lg, 0, Sp.sm),
+          padding: const EdgeInsets.fromLTRB(0, Sp.lg, 0, Sp.sm),
           child: Row(children: [
             Expanded(
               child: Row(children: [
@@ -509,10 +507,9 @@ class _TasksViewState extends State<TasksView> {
       }
     }
     return LayoutBuilder(builder: (context, c) {
-      final pad = max(side, (c.maxWidth - _maxListWidth) / 2);
       return EdgeFade(
         child: ListView.builder(
-          padding: EdgeInsets.fromLTRB(pad, 6, pad, 120),
+          padding: EdgeInsets.fromLTRB(side, 6, side, 120),
           itemCount: rows.length,
           itemBuilder: (_, k) => rows[k](),
           findChildIndexCallback: (k) => k is ValueKey<String> ? rowKeys[k.value] : null,
@@ -564,9 +561,9 @@ class TasksTalk extends StatelessWidget {
       int c(TaskFact f) => open.where((t) => f.has(t, now)).length;
       final parts = [
         (TaskFact.overdue, Ic.clockAlert, (int k) => tr('$k overdue', '$k ${k == 1 ? 'vencida' : 'vencidas'}'), C.late),
-        (TaskFact.week, Ic.calendar, (int k) => tr('$k for this week', '$k para esta semana'), C.text2),
-        (TaskFact.high, Ic.flag, (int k) => tr('$k high priority', '$k de prioridad alta'), C.text2),
-        (TaskFact.loose, Ic.circleDashed, (int k) => tr('$k with no date', '$k sin fecha'), C.text2),
+        (TaskFact.week, Ic.calendar, (int k) => tr('$k for this week', '$k para esta semana'), C.blue),
+        (TaskFact.high, Ic.flag, (int k) => tr('$k high priority', '$k de prioridad alta'), C.red),
+        (TaskFact.loose, Ic.circleDashed, (int k) => tr('$k with no date', '$k sin fecha'), C.slate),
       ].where((p) => c(p.$1) > 0).toList();
       grey(parts.isEmpty ? '.' : tr(': ', ': '));
       for (final (i, (f, icon, label, tint)) in parts.indexed) {
@@ -576,13 +573,11 @@ class TasksTalk extends StatelessWidget {
       if (parts.isNotEmpty) grey('.');
     }
     return Padding(
-      padding: Nav.instance.wide ? const EdgeInsets.fromLTRB(26, 0, 26, Sp.lg) : const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),
+      padding: Nav.instance.wide ? const EdgeInsets.fromLTRB(kSide, 0, kSide, Sp.lg) : const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),
       child: Align(alignment: Alignment.centerLeft, child: SentenceText(spans)),
     );
   }
 }
-
-const _maxListWidth = 1200.0;
 
 class _Appear extends StatefulWidget {
   const _Appear({super.key, required this.id, required this.seen, required this.index, required this.child});

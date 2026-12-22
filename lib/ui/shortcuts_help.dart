@@ -88,7 +88,7 @@ class _ShortcutsState extends State<_Shortcuts> {
           child: Row(children: [
             Expanded(child: Text(tr('Keyboard shortcuts', 'Atajos de teclado'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3))),
             const SizedBox(width: Sp.md),
-            Flexible(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 220), child: Field(dense: true, autofocus: !touchUI(context), icon: Ic.search, hint: tr('Search a key or action', 'Busca una tecla o acción'), onChanged: (v) => setState(() => _q = plain(v.trim()))))),
+            SizedBox(width: MediaQuery.sizeOf(context).width < 480 ? 150 : 220, child: Field(dense: true, autofocus: !touchUI(context), icon: Ic.search, hint: tr('Search a key or action', 'Busca una tecla o acción'), onChanged: (v) => setState(() => _q = plain(v.trim())))),
             const SizedBox(width: Sp.sm),
             IconBtn(Ic.x, tip: tr('Close  Esc', 'Cerrar  Esc'), iconSize: 16, onTap: () => Navigator.pop(context)),
           ]),

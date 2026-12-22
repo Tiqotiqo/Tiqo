@@ -30,6 +30,10 @@ import 'file_face.dart';
 import 'file_kind.dart';
 import 'pdf_marks.dart';
 import '../../app/lang.dart';
+import '../../logic/tiqo_context.dart';
+import '../tiqo/tiqo_files.dart' show readForTiqo, tiqoEats;
+import '../ai/ask_tiqo.dart';
+import '../ai/tiqo_views.dart';
 
 export 'file_kind.dart' show fileKind, fmtSize;
 
@@ -170,24 +174,25 @@ class _FilesViewState extends State<FilesView> {
         )
       else ...[
         Padding(
-          padding: EdgeInsets.fromLTRB(_narrow(context) ? M.side : 22, 0, _narrow(context) ? 0 : 22, 12),
+          padding: EdgeInsets.fromLTRB(_narrow(context) ? 0 : kSide, 0, _narrow(context) ? 0 : kSide, Sp.md),
           child: Row(children: [
             Expanded(
-              child: SingleChildScrollView(
+              child: EdgeFade(horizontal: true, top: 24, bottom: 40, child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.symmetric(horizontal: _narrow(context) ? M.side : 0),
                 child: Row(children: [
                   for (final (k, l) in [('all', tr('All', 'Todos')), ('pdf', 'PDF'), ('img', tr('Images', 'Imágenes')), ('doc', tr('Documents', 'Documentos')), ('code', tr('Code', 'Código')), ('other', tr('Other', 'Otros'))])
-                    if (k == 'all' || count(k) > 0) _Pill(l, count: k == 'all' ? all.length : count(k), on: _kind == k, onTap: () => setState(() => _kind = k)),
+                    if (k == 'all' || count(k) > 0) Padding(padding: EdgeInsets.only(right: _narrow(context) ? 6 : 2), child: TabChip(l, count: k == 'all' ? all.length : count(k), on: _kind == k, onTap: () => setState(() => _kind = k))),
                 ]),
-              ),
+              )),
             ),
             if (!_narrow(context)) ...[
-              Btn(tr('Empty', 'Vaciar'), dense: true, ghost: true, onTap: () async {
-                if (await confirmSq(context, tr('Clear recent?', '¿Vaciar recientes?'), tr('Only the list is cleared; the files aren\'t touched.', 'Solo se quita la lista; los archivos no se tocan.'), ok: tr('Empty', 'Vaciar'))) v.clearFiles();
+              Btn(tr('Clear list', 'Vaciar lista'), ghost: true, onTap: () async {
+                if (await confirmSq(context, tr('Clear recent?', '¿Vaciar recientes?'), tr('Only the list is cleared; the files aren\'t touched.', 'Solo se quita la lista; los archivos no se tocan.'), ok: tr('Clear', 'Vaciar'))) v.clearFiles();
               }),
               const SizedBox(width: 6),
-              IconBtn(Ic.layoutGrid, size: 30, iconSize: 15, tip: tr('Grid', 'Cuadrícula'), on: grid, onTap: () => st.setSetting('filesGrid', true)),
-              IconBtn(Ic.list, size: 30, iconSize: 15, tip: tr('List', 'Lista'), on: !grid, onTap: () => st.setSetting('filesGrid', false)),
+              IconBtn(Ic.layoutGrid, size: 32, iconSize: 16, tip: tr('Grid', 'Cuadrícula'), on: grid, onTap: () => st.setSetting('filesGrid', true)),
+              IconBtn(Ic.list, size: 32, iconSize: 16, tip: tr('List', 'Lista'), on: !grid, onTap: () => st.setSetting('filesGrid', false)),
             ],
           ]),
         ),
@@ -216,18 +221,18 @@ class _FilesViewState extends State<FilesView> {
                     ])
                   : grid
                   ? LayoutBuilder(builder: (context, c) {
-                      final cols = max(1, ((c.maxWidth - 44) / 200).floor());
+                      final cols = max(1, ((c.maxWidth - kSide * 2) / 200).floor());
                       return GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(22, 0, 22, 40),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1.15),
+                        padding: const EdgeInsets.fromLTRB(kSide, 0, kSide, 40),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: Sp.md, crossAxisSpacing: Sp.md, childAspectRatio: 1.1),
                         itemCount: list.length,
                         itemBuilder: (_, i) => _FileCard(e: list[i], onTap: () => _reopen(list[i]), onMenu: (at) => _menu(list[i], at)),
                       );
                     })
                   : Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 0, 22, 0),
+                      padding: const EdgeInsets.symmetric(horizontal: kSide),
                       child: Container(
-                        decoration: BoxDecoration(color: C.s2, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
+                        decoration: BoxDecoration(color: C.s1, borderRadius: BorderRadius.circular(R.lg)),
                         child: Column(children: [
                           Padding(
                             padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
@@ -292,7 +297,7 @@ class _FileRow extends StatelessWidget {
             Expanded(
               flex: 6,
               child: Row(children: [
-                Container(width: 28, height: 28, alignment: Alignment.center, decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.xs + 1)), child: Icon(icon, size: 15, color: c)),
+                Container(width: 28, height: 28, alignment: Alignment.center, decoration: BoxDecoration(color: tintBg(c), borderRadius: BorderRadius.circular(R.xs + 1)), child: Icon(icon, size: 16, color: c)),
                 const SizedBox(width: Sp.md),
                 Expanded(child: Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.sm))),
               ]),
@@ -337,6 +342,7 @@ class _FileCardState extends State<_FileCard> {
   @override
   Widget build(BuildContext context) {
     final e = widget.e;
+    final tone = fileKind(e['name']).$2;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _h = true),
@@ -351,22 +357,21 @@ class _FileCardState extends State<_FileCard> {
           padding: const EdgeInsets.all(Sp.xs + 2),
           decoration: BoxDecoration(
             color: _h ? C.s4 : C.s3,
-            borderRadius: BorderRadius.circular(R.md + 2),
-            border: Border.all(color: _h ? C.lineStrong : C.line),
+            borderRadius: BorderRadius.circular(R.lg),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Expanded(
               child: Container(
-                decoration: BoxDecoration(color: C.s1, borderRadius: BorderRadius.circular(R.sm + 1)),
+                decoration: BoxDecoration(color: Color.alphaBlend(tintBg(tone, _h ? .12 : .07), C.s1), borderRadius: BorderRadius.circular(R.sm + 2)),
                 child: Stack(children: [
-                  Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(R.sm + 1), child: FileFace(name: '${e['name']}', path: e['path'] as String?, hot: _h))),
+                  Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(R.sm + 2), child: FileFace(name: '${e['name']}', path: e['path'] as String?, hot: _h))),
                   Positioned(
                     left: Sp.sm,
                     top: Sp.sm,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.xs - 1)),
-                      child: Text(fileExt(e['name']).toUpperCase(), style: const TextStyle(fontSize: Fs.xxs, color: kMuted, fontWeight: FontWeight.w500, height: 1.2)),
+                      decoration: BoxDecoration(color: Color.alphaBlend(tintBg(tone, .24), C.s1), borderRadius: BorderRadius.circular(R.xs - 1)),
+                      child: Text(fileExt(e['name']).toUpperCase(), style: TextStyle(fontSize: Fs.xxs, color: tintInk(tone), fontWeight: FontWeight.w600, height: 1.2)),
                     ),
                   ),
                   Positioned(
@@ -389,8 +394,8 @@ class _FileCardState extends State<_FileCard> {
             Padding(
               padding: const EdgeInsets.fromLTRB(Sp.xs + 2, Sp.sm + 2, Sp.xs + 2, Sp.xs),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.sm)),
-                const SizedBox(height: 3),
+                Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: kText, fontSize: Fs.md)),
+                const SizedBox(height: 2),
                 Text('${fmtSize((e['size'] as num?)?.toInt() ?? 0)} · ${_when(e['at'])}',
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()])),
               ]),
@@ -400,46 +405,6 @@ class _FileCardState extends State<_FileCard> {
       ),
     );
   }
-}
-
-class _Pill extends StatefulWidget {
-  const _Pill(this.label, {required this.on, required this.onTap, this.count});
-  final String label;
-  final bool on;
-  final VoidCallback onTap;
-  final int? count;
-  @override
-  State<_Pill> createState() => _PillState();
-}
-
-class _PillState extends State<_Pill> {
-  bool _h = false;
-  @override
-  Widget build(BuildContext context) => MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _h = true),
-        onExit: (_) => setState(() => _h = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            margin: const EdgeInsets.only(right: 4),
-            height: touchUI(context) ? 40 : 30,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: widget.on ? C.s7 : (_h ? C.hover : Colors.transparent),
-              borderRadius: BorderRadius.circular(R.sm),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(widget.label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: widget.on || _h ? kText : kMuted)),
-              if (widget.count != null) ...[
-                const SizedBox(width: 6),
-                Text('${widget.count}', style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()])),
-              ],
-            ]),
-          ),
-        ),
-      );
 }
 
 class FileViewer extends StatefulWidget {
@@ -588,15 +553,44 @@ class _FileViewerState extends State<FileViewer> {
     if (mounted) setState(() {});
   }
 
+  int _readPage = 0;
+  String? _pageText;
+
+  /// El texto de la página que hay delante, para poder preguntarle a Tiqo por ella.
+  Future<void> _readText() async {
+    final d = _doc, p = _page;
+    if (d == null || _readPage == p || p < 1 || p > d.pages.length) return;
+    _readPage = p;
+    _pageText = null;
+    try {
+      final t = (await d.pages[p - 1].loadText())?.fullText;
+      if (_readPage == p) _pageText = t;
+    } catch (_) {}
+  }
+
+  TiqoView? _view() {
+    if (_isPdf) return fileView(widget.name, text: _pageText ?? '', page: _page);
+    if (imgExts.contains(fileExt(widget.name)) || !tiqoEats(widget.name)) return null;
+    return fileView(widget.name, bytes: widget.bytes);
+  }
+
+  Future<void> _ask() async {
+    final (f, bad) = await readForTiqo(widget.name, widget.bytes);
+    if (!mounted) return;
+    f == null ? toast(context, bad!) : await askTiqo(context, files: [f]);
+  }
+
   @override
   void initState() {
     super.initState();
     _pdf.addListener(_changed);
     _imgCtl.addListener(_changed);
+    TiqoContext.show(this, _view);
   }
 
   @override
   void dispose() {
+    TiqoContext.hide(this);
     _search?.removeListener(_changed);
     _search?.dispose();
     _pdf.removeListener(_changed);
@@ -710,6 +704,7 @@ class _FileViewerState extends State<FileViewer> {
                   builder: (b) => IconBtn(Ic.ellipsis, iconSize: 16, tip: tr('More', 'Más'), onTap: () async {
                     final box = b.findRenderObject() as RenderBox;
                     final r = await menuAt(b, box.localToGlobal(Offset(0, box.size.height + 4)), [
+                      if (tiqoEats(widget.name)) MenuOpt('ask', tr('Ask Tiqo', 'Pregúntale a Tiqo'), icon: Ic.chatAi),
                       if (widget.path != null) MenuOpt('system', tr('Open with the system app', 'Abrir con la app del sistema'), icon: Ic.appWindow),
                       if (_marks.isNotEmpty) MenuOpt('marked', tr('Save copy with marks…', 'Guardar copia con marcas…'), icon: Ic.download),
                       MenuOpt('save', tr('Save an unchanged copy…', 'Guardar una copia sin cambios…'), icon: Ic.download),
@@ -721,6 +716,8 @@ class _FileViewerState extends State<FileViewer> {
                     ]);
                     if (!mounted) return;
                     switch (r) {
+                      case 'ask':
+                        await _ask();
                       case 'system':
                         await openExternal(widget.path!);
                       case 'save':
@@ -857,6 +854,7 @@ class _FileViewerState extends State<FileViewer> {
         onViewerReady: (doc, c) => setState(() {
           _doc = doc;
           _page = c.pageNumber ?? 1;
+          _readText();
           _search ??= PdfTextSearcher(_pdf)..addListener(_changed);
           Future.delayed(const Duration(milliseconds: 80), () {
             if (!mounted) return;
@@ -867,6 +865,7 @@ class _FileViewerState extends State<FileViewer> {
         }),
         onPageChanged: (p) {
           if (p != null && p != _page) setState(() => _page = p);
+          _readText();
         },
         viewerOverlayBuilder: (context, size, handleLinkTap) => [
           PdfViewerScrollThumb(

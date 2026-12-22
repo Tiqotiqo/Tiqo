@@ -4,15 +4,15 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../app/nav.dart';
 import '../common.dart' show fmtTime, listColors, EdgeFade, CheckBurst, haptic, toast;
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:provider/provider.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../glyph.dart';
-import '../kit.dart' show SegTabs, PillTabs, PillTab, reduceMotion, KMenu, MenuOpt, askText, PageHead, Field;
+import '../kit.dart' show SegTabs, PillTabs, PillTab, reduceMotion, KMenu, MenuOpt, askText, PageHead, Field, Btn, IconBtn, kSide, pageSide, tintBg, tintInk;
 import '../color_picker.dart';
 import '../lists/list_dialogs.dart';
 import 'quick_add.dart';
@@ -130,7 +130,7 @@ class _TasksHeaderState extends State<TasksHeader> {
         actions: extra,
       ),
       if (!archive) Padding(
-        padding: const EdgeInsets.fromLTRB(26, 0, 26, Sp.md),
+        padding: const EdgeInsets.fromLTRB(kSide, 0, kSide, Sp.md),
         child: LayoutBuilder(builder: (context, c) {
           final k = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
           if (c.maxWidth >= 860 * k) {
@@ -169,12 +169,7 @@ class _FilterButton extends StatelessWidget {
       child: IgnorePointer(
         child: round
             ? MRound(Ic.slidersHorizontal, tip: tr('Filter', 'Filtro'), fill: prio == null ? null : M.card2, color: prio == null ? null : priorityColor(prio!, bMuted))
-            : ShadButton.ghost(
-          size: ShadButtonSize.sm,
-          leading: Icon(Ic.slidersHorizontal, size: 14, color: prio == null ? bMuted : bText),
-          onPressed: () {},
-          child: Text(prio == null ? tr('Filter', 'Filtro') : priorityNames[prio]!, style: TextStyle(fontSize: Fs.sm, color: prio == null ? bMuted : bText, fontWeight: FontWeight.w500)),
-        ),
+            : Btn(prio == null ? tr('Filter', 'Filtro') : priorityNames[prio]!, icon: Ic.slidersHorizontal, ghost: prio == null, onTap: () {}),
       ),
     );
   }
@@ -197,12 +192,7 @@ class _SortButton extends StatelessWidget {
       child: IgnorePointer(
         child: short
             ? MRound(Ic.arrowDownUp, tip: tr('Sort', 'Ordenar'), color: MediaQuery.sizeOf(context).width < 600 ? null : bMuted)
-            : ShadButton.ghost(
-          size: ShadButtonSize.sm,
-          leading: const Icon(Ic.arrowDownUp, size: 14, color: bMuted),
-          onPressed: () {},
-          child: short ? const SizedBox.shrink() : Flexible(child: Text(tr('Order: $cur', 'Orden: $cur'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: bMuted, fontWeight: FontWeight.w500))),
-        ),
+            : Btn(tr('Order: $cur', 'Orden: $cur'), icon: Ic.arrowDownUp, ghost: true, onTap: () {}),
       ),
     );
   }
@@ -254,14 +244,14 @@ class _BoardState extends State<Board> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     context.watch<Nav>();
-    final side = MediaQuery.sizeOf(context).width < 600 ? M.side : 26.0;
+    final side = pageSide(context);
     final list = sel.listId == null ? null : s.lists[sel.listId];
     final bySection = list != null && list.sections.isNotEmpty && s.setting('boardBy', 'status') == 'section';
     final cols = bySection ? _sectionCols(s, list) : _statusCols(s, context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (list != null && list.sections.isNotEmpty)
         Padding(
-          padding: EdgeInsets.fromLTRB(side, 4, 20, 8),
+          padding: EdgeInsets.fromLTRB(side, 4, side, 8),
           child: Align(
             alignment: Alignment.centerLeft,
             child: SizedBox(
@@ -279,7 +269,7 @@ class _BoardState extends State<Board> {
         child: LayoutBuilder(builder: (context, box) => _ColWidth(
           scroll: _scroll,
           done: !bySection && !_hidden(s).contains('done'),
-          width: ((box.maxWidth - 26 - 20 - (cols.length <= 4 ? 150 : 0)) / cols.length - 12).clamp(300, 420),
+          width: ((box.maxWidth - side * 2 - (cols.length <= 4 ? 150 : 0)) / cols.length - 12).clamp(300, 420),
           child: EdgeFade(
           horizontal: true,
           top: 60,
@@ -287,26 +277,19 @@ class _BoardState extends State<Board> {
           child: ListView(
           controller: _scroll,
           scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.fromLTRB(side, 8, 20, 20),
+          padding: EdgeInsets.fromLTRB(side, 8, side, 20),
           children: [
             ...cols,
             Align(
               alignment: Alignment.topLeft,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                ShadButton.ghost(
-                  size: ShadButtonSize.sm,
-                  leading: const Icon(Ic.plus, size: 14, color: bMuted),
-                  onPressed: () => bySection ? addSectionDialog(context, list) : _newCol(context, s),
-                  child: Text(tr('Add column', 'Añadir columna'), style: TextStyle(fontSize: Fs.sm, color: bMuted)),
+                Padding(
+                  padding: const EdgeInsets.only(top: 9),
+                  child: Btn(tr('Add column', 'Añadir columna'), icon: Ic.plus, ghost: true, onTap: () => bySection ? addSectionDialog(context, list) : _newCol(context, s)),
                 ),
                 if (!bySection)
                   for (final k in _hidden(s))
-                    ShadButton.ghost(
-                      size: ShadButtonSize.sm,
-                      leading: const Icon(Ic.eye, size: 14, color: bFaint),
-                      onPressed: () => s.setSetting('boardHidden', [for (final x in _hidden(s)) if (x != k) x]),
-                      child: Text(tr('Show "${_builtinName[k]}"', 'Mostrar «${_builtinName[k]}»'), style: const TextStyle(fontSize: Fs.xs, color: bFaint)),
-                    ),
+                    Btn(tr('Show "${_builtinName[k]}"', 'Mostrar «${_builtinName[k]}»'), icon: Ic.eye, ghost: true, onTap: () => s.setSetting('boardHidden', [for (final x in _hidden(s)) if (x != k) x])),
               ]),
             ),
           ],
@@ -581,13 +564,13 @@ class _ColumnState extends State<_Column> {
                     constraints: const BoxConstraints(minWidth: 18),
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: C.active, borderRadius: BorderRadius.circular(R.xs)),
+                    decoration: BoxDecoration(color: widget.color == bText || widget.color == bMuted ? C.active : tintBg(widget.color), borderRadius: BorderRadius.circular(R.xs)),
                     child: Text('${widget.tasks.length}',
-                        style: const TextStyle(color: C.muted, fontSize: Fs.xxs, height: 1, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+                        style: TextStyle(color: widget.color == bText || widget.color == bMuted ? C.muted : tintInk(widget.color), fontSize: Fs.xxs, height: 1, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
                   ),
                 ]),
               ),
-              if (widget.canAdd) _Mini(Ic.plus, () => setState(() => _adding = true)),
+              if (widget.canAdd) IconBtn(Ic.plus, size: 26, iconSize: 15, tip: tr('Add task', 'Añadir tarea'), onTap: () => setState(() => _adding = true)),
               if (widget.onDelete != null || widget.onHide != null)
                 KMenu<String>(
                   tip: tr('Column', 'Columna'),
@@ -606,7 +589,7 @@ class _ColumnState extends State<_Column> {
                     if (widget.onHide != null) MenuOpt('hide', tr('Hide column', 'Ocultar columna'), icon: Ic.eyeOff),
                     if (widget.onDelete != null) MenuOpt('delete', tr('Delete column', 'Borrar columna'), icon: Ic.trash2, danger: true, divider: true),
                   ],
-                  child: const _Mini(Ic.ellipsis, null),
+                  child: IconBtn(Ic.ellipsis, size: 26, iconSize: 15, onTap: () {}),
                 ),
             ]),
           ),
@@ -672,33 +655,6 @@ class _AddRowState extends State<_AddRow> {
               const SizedBox(width: 8),
               Text(tr('Add task', 'Añadir tarea'), style: TextStyle(color: _h ? bText : bMuted, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
             ]),
-          ),
-        ),
-      );
-}
-
-class _Mini extends StatefulWidget {
-  const _Mini(this.icon, this.onTap);
-  final IconData icon;
-  final VoidCallback? onTap;
-  @override
-  State<_Mini> createState() => _MiniState();
-}
-
-class _MiniState extends State<_Mini> {
-  bool _h = false;
-  @override
-  Widget build(BuildContext context) => MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _h = true),
-        onExit: (_) => setState(() => _h = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: Container(
-            width: 26,
-            height: 26,
-            decoration: BoxDecoration(color: _h ? C.active : Colors.transparent, borderRadius: BorderRadius.circular(7)),
-            child: Icon(widget.icon, size: 14, color: _h ? bText : bMuted),
           ),
         ),
       );
@@ -1063,7 +1019,7 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: PillTabs<String>(
+              child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: PillTabs<String>(
                 height: 44,
                 items: [
                   PillTab('list', tr('List', 'Lista'), Ic.list),
@@ -1072,7 +1028,7 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
                 ],
                 value: view == 'kanban' || view == 'timeline' ? view : 'list',
                 onChanged: (v) => s.setView(sel, v),
-              ),
+              )),
             ),
           ),
           const SizedBox(width: 6),

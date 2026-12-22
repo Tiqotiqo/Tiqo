@@ -85,8 +85,7 @@ class _DbBoardState extends State<DbBoard> {
   Widget build(BuildContext context) {
     final db = widget.db, view = widget.view;
     final p = db.prop(view.groupProp) ?? db.props.where(groupable).firstOrNull;
-    final phone = MediaQuery.sizeOf(context).width < 600;
-    final side = widget.embedded ? 0.0 : (phone ? Sp.lg : Sp.xl + 2);
+    final side = widget.embedded ? 0.0 : pageSide(context);
     final touch = touchUI(context);
     if (p == null) {
       return Center(
@@ -139,17 +138,21 @@ class _DbBoardState extends State<DbBoard> {
           width: 272,
           margin: const EdgeInsets.only(right: Sp.md),
           padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.sm, Sp.sm, 0),
-          decoration: BoxDecoration(color: _over == (key ?? '') ? C.active : C.s2, borderRadius: BorderRadius.circular(R.lg)),
+          decoration: BoxDecoration(color: _over == (key ?? '') ? C.active : C.s1, borderRadius: BorderRadius.circular(R.lg)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: widget.embedded ? MainAxisSize.min : MainAxisSize.max, children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(6, 0, 0, Sp.sm),
+              padding: const EdgeInsets.fromLTRB(Sp.xs, 0, 0, Sp.sm),
               child: Row(children: [
+                const SizedBox(width: Sp.xs),
                 Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(color), shape: BoxShape.circle)),
                 const SizedBox(width: 8),
-                Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text))),
-                const SizedBox(width: 6),
-                Text('${rows.length}', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
-                const Spacer(),
+                Expanded(
+                  child: Row(children: [
+                    Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text))),
+                    const SizedBox(width: 6),
+                    Text('${rows.length}', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                  ]),
+                ),
                 IconBtn(Ic.plus, size: 26, iconSize: 14, tip: tr('New', 'Nueva'), onTap: () => addRow(context, db, view, group: key)),
               ]),
             ),
@@ -189,8 +192,7 @@ class DbGallery extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final phone = MediaQuery.sizeOf(context).width < 600;
-    final side = embedded ? 0.0 : (phone ? Sp.lg : Sp.xl + 2);
+    final side = embedded ? 0.0 : pageSide(context);
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.3);
     final cover = db.props.where((p) => p.type == PropType.file && !view.hidden.contains(p.id) && db.rows.any((r) => r.cells[p.id] is Map)).firstOrNull;
     final grid = SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisSpacing: Sp.md, crossAxisSpacing: Sp.md, mainAxisExtent: (cover == null ? 168 : 252) * scale.toDouble());

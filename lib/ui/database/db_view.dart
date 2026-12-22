@@ -18,6 +18,9 @@ import '../../mobile/m_kit.dart' show MRound;
 import '../common.dart';
 import '../empty.dart';
 import '../glyph.dart';
+import '../../logic/tiqo_context.dart';
+import '../ai/ask_tiqo.dart';
+import '../ai/tiqo_views.dart';
 import '../kit.dart';
 import 'db_actions.dart';
 import 'db_calendar.dart';
@@ -139,6 +142,7 @@ class _DatabasesViewState extends State<DatabasesView> {
   Future<void> _menu(Database d, Offset at) async {
     final r = await menuAt<String>(context, at, [
       MenuOpt('open', tr('Open', 'Abrir'), icon: Ic.maximize2),
+      MenuOpt('ask', tr('Ask Tiqo', 'Pregúntale a Tiqo'), icon: Ic.chatAi),
       MenuOpt('rename', tr('Rename', 'Renombrar'), icon: Ic.pencil),
       MenuOpt('copy', tr('Duplicate', 'Duplicar'), icon: Ic.copy),
       MenuOpt('delete', tr('Delete', 'Borrar'), icon: Ic.trash2, danger: true, divider: true),
@@ -147,6 +151,8 @@ class _DatabasesViewState extends State<DatabasesView> {
     switch (r) {
       case 'open':
         setState(() => _open = d.id);
+      case 'ask':
+        await askTiqo(context, view: dbTiqoView(d, d.views.first));
       case 'rename':
         await renameDb(context, d);
       case 'copy':
@@ -171,8 +177,7 @@ class _DatabasesViewState extends State<DatabasesView> {
       );
     }
     final all = v.dbs.values.toList()..sort((a, b) => b.updated.compareTo(a.updated));
-    final wide = Nav.instance.wide;
-    final side = wide ? Sp.xl + 2 : Sp.lg;
+    final side = pageSide(context);
     final count = all.length == 1 ? tr('1 database', '1 base de datos') : tr('${all.length} databases', '${all.length} bases de datos');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       FabClaim(onTap: _new),
@@ -217,6 +222,9 @@ class _DatabasesViewState extends State<DatabasesView> {
   }
 }
 
+/// Cada base tiene su color, siempre el mismo.
+Color dbColor(Database db) => Color(listColors[db.id.codeUnits.fold(7, (a, c) => (a * 31 + c) & 0xffff) % 8]);
+
 class _DbCard extends StatelessWidget {
   const _DbCard({required this.db, required this.onTap, required this.onMenu});
   final Database db;
@@ -225,7 +233,9 @@ class _DbCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final props = [db.titleProp, ...db.props.where((p) => p.id != db.titleProp.id && p.type != PropType.url).take(1)];
+    final rest = db.props.where((p) => p.id != db.titleProp.id && p.type != PropType.url);
+    final props = [db.titleProp, ?(rest.where((p) => p.type == PropType.select).firstOrNull ?? rest.firstOrNull)];
+    final tint = dbColor(db);
     final rows = db.rows.take(3).toList();
     Widget line(List<Widget> cells, {bool last = false}) => Container(
           height: 32,
@@ -244,7 +254,11 @@ class _DbCard extends StatelessWidget {
         hoverColor: C.s4,
         padding: const EdgeInsets.all(Sp.sm),
         onTap: onTap,
-        builder: (_) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        builder: (_) => LayoutBuilder(builder: (context, box) {
+          // En dos columnas de móvil no cabe la etiqueta: queda su punto de color.
+          final tight = box.maxWidth < 210;
+          int? dot(DbRow r) => props.length < 2 || props[1].type != PropType.select ? null : props[1].options.where((o) => o.id == r.cells[props[1].id]).firstOrNull?.color;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
             child: Container(
               clipBehavior: Clip.antiAlias,
@@ -255,14 +269,14 @@ class _DbCard extends StatelessWidget {
                   bottom: 24,
                   child: ListView(padding: EdgeInsets.zero, physics: const NeverScrollableScrollPhysics(), children: [
                     line([
-                      for (final p in props) Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim)),
+                      for (final p in tight ? props.take(1) : props) Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim)),
                     ]),
                     for (final (i, r) in rows.indexed)
                       line(last: i == rows.length - 1, [
-                        for (final (k, p) in props.indexed)
+                        for (final (k, p) in (tight ? props.take(1) : props).indexed)
                           k == 0
-                              ? Text(db.rowTitle(r).isEmpty ? tr('Untitled', 'Sin título') : db.rowTitle(r),
-                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2))
+                              ? _Dotted(tight ? dot(r) : null, Text(db.rowTitle(r).isEmpty ? tr('Untitled', 'Sin título') : db.rowTitle(r),
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2)))
                               : DbCellView(prop: p, value: r.cells[p.id]),
                       ]),
                   ]),
@@ -273,7 +287,7 @@ class _DbCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.md, Sp.sm, Sp.xs),
             child: Row(children: [
-              db.icon.isEmpty ? const Icon(Ic.database, size: 16, color: C.muted) : Glyph(db.icon, size: 16, color: C.muted),
+              db.icon.isEmpty ? Icon(IcF.database, size: 16, color: tint) : Glyph(db.icon, size: 16, color: tint),
               const SizedBox(width: Sp.sm),
               Expanded(
                 child: Text(db.name.isEmpty ? tr('Untitled', 'Sin título') : db.name,
@@ -286,10 +300,26 @@ class _DbCard extends StatelessWidget {
               ),
             ]),
           ),
-        ]),
+        ]);
+        }),
       ),
     );
   }
+}
+
+class _Dotted extends StatelessWidget {
+  const _Dotted(this.color, this.child);
+  final int? color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => color == null
+      ? child
+      : Row(children: [
+          Container(width: 6, height: 6, decoration: BoxDecoration(color: Color(color!), shape: BoxShape.circle)),
+          const SizedBox(width: Sp.sm),
+          Flexible(child: child),
+        ]);
 }
 
 Future<void> renameDb(BuildContext context, Database d) async {
@@ -321,9 +351,22 @@ class _DbPageState extends State<DbPage> {
 
   Database get db => widget.db;
 
+  @override
+  void initState() {
+    super.initState();
+    TiqoContext.show(this, () => dbTiqoView(db, db.view(_view)));
+  }
+
+  @override
+  void dispose() {
+    TiqoContext.hide(this);
+    super.dispose();
+  }
+
   Future<void> _menu(Offset at) async {
     final r = await menuAt<String>(context, at, [
-      MenuOpt('rename', tr('Rename', 'Renombrar'), icon: Ic.pencil),
+      MenuOpt('ask', tr('Ask Tiqo', 'Pregúntale a Tiqo'), icon: Ic.chatAi),
+      MenuOpt('rename', tr('Rename', 'Renombrar'), icon: Ic.pencil, divider: true),
       MenuOpt('icon', tr('Change icon', 'Cambiar icono'), icon: Ic.smiley),
       MenuOpt('copy', tr('Duplicate', 'Duplicar'), icon: Ic.copy),
       MenuOpt('md', tr('Copy as Markdown', 'Copiar como Markdown'), icon: Ic.clipboardCopy),
@@ -331,6 +374,8 @@ class _DbPageState extends State<DbPage> {
     ]);
     if (!mounted || r == null) return;
     switch (r) {
+      case 'ask':
+        await askTiqo(context);
       case 'rename':
         await renameDb(context, db);
       case 'icon':
@@ -360,7 +405,7 @@ class _DbPageState extends State<DbPage> {
       PageHead(
         title: db.name.isEmpty ? tr('Untitled', 'Sin título') : db.name,
         sub: '${rowCount(db.rows.length)} · ${db.props.length == 1 ? tr('1 property', '1 propiedad') : tr('${db.props.length} properties', '${db.props.length} propiedades')}',
-        leading: phone ? MRound(Ic.chevronLeft, tip: tr('Databases', 'Bases de datos'), onTap: widget.onBack) : Padding(padding: const EdgeInsets.only(top: 4), child: IconBtn(Ic.chevronLeft, tip: tr('Databases', 'Bases de datos'), onTap: widget.onBack)),
+        leading: phone ? MRound(Ic.chevronLeft, tip: tr('Databases', 'Bases de datos'), onTap: widget.onBack) : Transform.translate(offset: const Offset(-9, 3), child: IconBtn(Ic.chevronLeft, tip: tr('Databases', 'Bases de datos'), onTap: widget.onBack)),
         actions: [
           Builder(builder: (bc) {
             void open() {
@@ -472,24 +517,13 @@ class DbToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final phone = MediaQuery.sizeOf(context).width < 600;
-    final side = compact ? 0.0 : (phone ? Sp.lg : Sp.xl + 2);
+    final side = compact ? 0.0 : pageSide(context);
     final tabs = [
       for (final v in db.views)
         Builder(
-          builder: (bc) => GestureDetector(
-            onSecondaryTapUp: (d) => _viewMenu(context, v, d.globalPosition),
-            onLongPressStart: (d) => _viewMenu(context, v, d.globalPosition),
-            child: Hover(
-              r: R.sm,
-              on: v.id == view.id,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              onTap: () => v.id == view.id ? _viewMenu(context, v, _below(bc)) : onView(v.id),
-              builder: (_) => Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(viewKindIcon(v.kind), size: 14, color: v.id == view.id ? C.text : C.faint),
-                const SizedBox(width: 6),
-                Text(v.name, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: v.id == view.id ? C.text : C.faint)),
-              ]),
-            ),
+          builder: (bc) => Padding(
+            padding: EdgeInsets.only(right: phone ? 6 : 2),
+            child: TabChip(v.name, icon: viewKindIcon(v.kind), on: v.id == view.id, onTap: () => v.id == view.id ? _viewMenu(context, v, _below(bc)) : onView(v.id), onMenu: (at) => _viewMenu(context, v, at)),
           ),
         ),
       Builder(builder: (bc) => IconBtn(Ic.plus, size: 30, iconSize: 15, tip: tr('New view', 'Nueva vista'), onTap: () => _addView(context, _below(bc)))),
@@ -521,11 +555,11 @@ class DbToolbar extends StatelessWidget {
       IconBtn(Ic.eye, size: 30, iconSize: 16, tip: tr('Properties', 'Propiedades'), onTap: () => editProps(context, db, view)),
     ];
     return Padding(
-      padding: EdgeInsets.fromLTRB(side, 0, side - (compact ? 0 : 4), Sp.md),
+      padding: EdgeInsets.fromLTRB(phone ? 0 : side, 0, phone ? 0 : side, Sp.md),
       child: phone || compact
-          ? SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [...tabs, const SizedBox(width: Sp.md), ...tools]))
+          ? EdgeFade(horizontal: true, top: 24, bottom: 40, child: SingleChildScrollView(scrollDirection: Axis.horizontal, padding: EdgeInsets.symmetric(horizontal: phone ? side : 0), child: Row(children: [...tabs, const SizedBox(width: Sp.sm), ...tools])))
           : Row(children: [
-              Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: tabs))),
+              Expanded(child: EdgeFade(horizontal: true, top: 24, bottom: 40, child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: tabs)))),
               const SizedBox(width: Sp.md),
               ...tools,
             ]),

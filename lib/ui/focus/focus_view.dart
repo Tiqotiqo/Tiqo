@@ -22,6 +22,8 @@ import 'focus_tasks.dart';
 import '../../app/icons.dart';
 import '../pickers.dart';
 import '../mascot.dart';
+import '../../logic/flashcards.dart' show subjectSlug;
+import '../study/study_view.dart' show subjectIcon;
 import '../../app/lang.dart';
 
 enum FocusPhase { work, shortBreak, longBreak }
@@ -38,7 +40,11 @@ class FocusController extends ChangeNotifier {
   String? taskId;
   String? habitId;
 
+  /// Lo que se está estudiando, si se arrancó desde una asignatura o con una tarea suya.
   String? subjectId;
+  String? topicId;
+
+  DateTime? get startedAt => _startedAt;
 
   String? lastSession;
   DateTime? _startedAt;
@@ -125,6 +131,8 @@ class FocusController extends ChangeNotifier {
         stopwatch ? 1 : 0,
         taskId ?? '',
         habitId ?? '',
+        subjectId ?? '',
+        topicId ?? '',
       ].join('|');
 
   void restore() {
@@ -139,6 +147,8 @@ class FocusController extends ChangeNotifier {
     stopwatch = p[6] == '1';
     taskId = p[7].isEmpty ? null : p[7];
     habitId = p[8].isEmpty ? null : p[8];
+    subjectId = p.length < 11 || p[9].isEmpty ? null : p[9];
+    topicId = p.length < 11 || p[10].isEmpty ? null : p[10];
     final since = DateTime.tryParse(p[2]);
     if (p[0] == '1' && since != null) {
       _base = elapsed;
@@ -191,8 +201,22 @@ class FocusController extends ChangeNotifier {
     reset();
   }
 
+  /// Una tarea con la etiqueta de una asignatura cuenta también para ella; sin tarea, la asignatura se queda.
   void setTask(String? id) {
+    if (id != null && id != taskId) {
+      final tags = _s.tasks[id]?.tags ?? const <String>[];
+      subjectId = Vault.instance.subjects.values.where((x) => tags.contains(subjectSlug(x))).firstOrNull?.id;
+      topicId = null;
+    }
     taskId = id;
+    _persist();
+    notifyListeners();
+  }
+
+  void setStudy(String? subject, {String? topic}) {
+    subjectId = subject;
+    topicId = subject == null ? null : topic;
+    taskId = null;
     _persist();
     notifyListeners();
   }
@@ -213,7 +237,7 @@ class FocusController extends ChangeNotifier {
   }
 
   void _record(int minutes) {
-    final s = FocusSession(id: newId(), start: _startedAt ?? DateTime.now(), minutes: minutes, taskId: taskId, habitId: habitId);
+    final s = FocusSession(id: newId(), start: _startedAt ?? DateTime.now(), minutes: minutes, taskId: taskId, habitId: habitId, subjectId: subjectId, topicId: topicId);
     _s.addSession(s);
     lastSession = s.id;
     final sub = subjectId == null ? null : Vault.instance.subjects[subjectId];
@@ -244,6 +268,18 @@ class FocusController extends ChangeNotifier {
     notifyListeners();
     if (autoNext && finished) start();
   }
+}
+
+/// En qué se fue una sesión: la tarea, el tema o la asignatura.
+String? sessionTitle(FocusSession x) {
+  final s = AppState.instance;
+  if (x.taskId != null) return s.tasks[x.taskId]?.title ?? tr('Task deleted', 'Tarea borrada');
+  final sub = x.subjectId == null ? null : Vault.instance.subjects[x.subjectId];
+  if (sub != null) {
+    final t = sub.topics.where((t) => t.id == x.topicId).firstOrNull;
+    return t == null ? sub.name : '${sub.name} · ${t.name}';
+  }
+  return x.habitId == null ? null : s.habits[x.habitId]?.name ?? tr('Habit', 'Hábito');
 }
 
 String _clock(int secs) {
@@ -284,7 +320,8 @@ class RollingText extends StatelessWidget {
 }
 
 class DotProgress extends StatefulWidget {
-  const DotProgress({super.key, required this.value, required this.color, required this.count, required this.running});
+  const DotProgress({super.key, required this.value, required this.color, required this.count, required this.running, this.spread = false});
+  final bool spread;
   final double value;
   final Color color;
   final int count;
@@ -321,14 +358,14 @@ class _DotProgressState extends State<DotProgress> with SingleTickerProviderStat
     final filled = (widget.value.clamp(0.0, 1.0) * widget.count).floor();
     return AnimatedBuilder(
       animation: _blink,
-      builder: (_, __) => Row(mainAxisSize: MainAxisSize.min, children: [
+      builder: (_, __) => Row(mainAxisSize: widget.spread ? MainAxisSize.max : MainAxisSize.min, mainAxisAlignment: widget.spread ? MainAxisAlignment.spaceBetween : MainAxisAlignment.start, children: [
         for (var i = 0; i < widget.count; i++)
           AnimatedContainer(
             duration: Mo.base,
             curve: Mo.ease,
             width: 7,
             height: i < filled ? 7 : (i == filled && widget.running ? 7 : 5),
-            margin: const EdgeInsets.symmetric(horizontal: 2.5),
+            margin: EdgeInsets.symmetric(horizontal: widget.spread ? 0 : 2.5),
             decoration: BoxDecoration(
               color: i < filled
                   ? widget.color
@@ -364,7 +401,7 @@ class FocusView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = FocusController.instance;
-    context.select<FocusController, Object>((x) => (x.running, x.phase, x.stopwatch, x.cycle, x.taskId, x.habitId, x.lastSession, x.elapsed > 0));
+    context.select<FocusController, Object>((x) => (x.running, x.phase, x.stopwatch, x.cycle, x.taskId, x.subjectId, x.topicId, x.habitId, x.lastSession, x.elapsed > 0));
     final s = context.watch<AppState>();
     final tq = Tq.of(context);
     final color = phaseColor(f, tq);
@@ -373,6 +410,8 @@ class FocusView extends StatelessWidget {
     final todayMin = todaySessions.fold<int>(0, (a, b) => a + b.minutes);
     final goal = s.setting('focusGoal', 120);
     final task = f.taskId == null ? null : s.tasks[f.taskId];
+    final sub = f.subjectId == null ? null : context.watch<Vault>().subjects[f.subjectId];
+    final topic = sub?.topics.where((t) => t.id == f.topicId).firstOrNull;
     final habit = f.habitId == null ? null : s.habits[f.habitId];
     final last = f.lastSession == null ? null : s.sessions[f.lastSession];
     final askNote = last != null && last.note.isEmpty && DateTime.now().difference(last.start.add(Duration(minutes: last.minutes))).inMinutes < 15;
@@ -440,8 +479,8 @@ class FocusView extends StatelessWidget {
         Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onDoubleTap: () => openZen(context), child: const FocusBackdrop())),
         Positioned(
           top: c.maxWidth < 600 ? Sp.sm : Sp.lg,
-          left: c.maxWidth < 600 ? 16 : Sp.lg + 2,
-          right: c.maxWidth < 600 ? 16 : Sp.lg,
+          left: c.maxWidth < 600 ? M.side : Sp.xl + 2,
+          right: c.maxWidth < 600 ? M.side : Sp.xl + 2,
           child: DragArea(child: bar),
         ),
         Center(
@@ -477,15 +516,15 @@ class FocusView extends StatelessWidget {
                   haptic(true);
                   f.running ? f.pause() : f.start();
                 },
-                child: RepaintBoundary(child: _FocusClock(maxWidth: min(c.maxWidth - 48 - (panel ? 340 : 0), 620), dots: panel ? (dots * .6).round().clamp(12, 56) : dots, face: focusFace(s))),
+                child: RepaintBoundary(child: FocusClock(maxWidth: min(c.maxWidth - 48 - (panel ? 340 : 0), 620), dots: panel ? (dots * .6).round().clamp(12, 56) : dots, face: focusFace(s), tint: sub != null && f.phase == FocusPhase.work ? Color(sub.color) : null)),
               ),
               const SizedBox(height: Sp.x2),
               Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
-                _RoundGlass(icon: Ic.rotateCcw, tip: tr('Finish', 'Terminar'), visible: started && !(f.strict && f.running), onTap: f.stop),
+                RoundGlass(icon: Ic.rotateCcw, tip: tr('Finish', 'Terminar'), visible: started && !(f.strict && f.running), onTap: f.stop),
                 const SizedBox(width: Sp.xl),
-                _PlayButton(f: f, color: color),
+                PlayButton(f: f, color: color),
                 const SizedBox(width: Sp.xl),
-                _RoundGlass(icon: Ic.skipForward, tip: tr('Skip', 'Saltar'), visible: !f.stopwatch && !(f.strict && f.running), onTap: f.skip),
+                RoundGlass(icon: Ic.skipForward, tip: tr('Skip', 'Saltar'), visible: !f.stopwatch && !(f.strict && f.running), onTap: f.skip),
               ]),
               const SizedBox(height: Sp.x2),
               Pressable(
@@ -493,26 +532,26 @@ class FocusView extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: Mo.base,
                   curve: Mo.ease,
-                  padding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: Sp.sm + 1),
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.lg),
                   decoration: BoxDecoration(
-                    color: task != null ? C.s7 : C.s4,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: task != null ? C.lineStrong : C.line),
+                    color: sub != null ? Color.alphaBlend(Color(sub.color).withValues(alpha: .2), C.s4) : (task != null ? C.s7 : C.s4),
+                    borderRadius: BorderRadius.circular(R.pill),
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(task != null ? Ic.target : Ic.plus, size: 15, color: task != null ? C.text : C.faint),
-                    const SizedBox(width: 8),
+                    Icon(sub != null ? subjectIcon(sub) : (task != null ? Ic.target : Ic.plus), size: 16, color: sub != null ? Color(sub.color) : (task != null ? C.text : C.faint)),
+                    const SizedBox(width: Sp.sm),
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 280),
-                      child: Text(task?.title ?? tr('Link task', 'Vincular tarea'),
+                      constraints: BoxConstraints(maxWidth: min(320, max(80, c.maxWidth - 120))),
+                      child: Text(task?.title ?? (sub == null ? tr('What are you working on?', '¿En qué vas a trabajar?') : (topic == null ? sub.name : '${sub.name} · ${topic.name}')),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: task != null ? C.text : C.muted)),
+                          style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: task != null || sub != null ? C.text : C.muted)),
                     ),
                   ]),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: Sp.sm),
               Pressable(
                 onTap: () => _pickHabit(context),
                 child: Padding(
@@ -529,7 +568,7 @@ class FocusView extends StatelessWidget {
                 ),
               ),
               if (askNote) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: Sp.sm),
                 Btn(tr('${last.minutes} min session saved · Add note', 'Sesión de ${last.minutes} min guardada · Añadir nota'), icon: Ic.pencilLine, ghost: true, dense: true, onTap: () => _noteLast(context)),
               ],
               const SizedBox(height: Sp.xl),
@@ -639,7 +678,7 @@ class FocusView extends StatelessWidget {
                         builder: (_, v, _) => Container(
                           height: 60 * v + 3,
                           margin: const EdgeInsets.symmetric(horizontal: 7),
-                          decoration: BoxDecoration(color: week[i] == today ? C.amber : C.s7, borderRadius: BorderRadius.circular(4)),
+                          decoration: BoxDecoration(color: week[i] == today ? C.text : C.picked, borderRadius: BorderRadius.circular(4)),
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -659,11 +698,11 @@ class FocusView extends StatelessWidget {
               builder: (h) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: Sp.sm),
                 child: Row(children: [
-                  const Icon(Ic.hourglass, size: 16, color: C.faint),
+                  _SessionIcon(x, size: 16),
                   const SizedBox(width: Sp.md),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(x.taskId != null ? (s.tasks[x.taskId]?.title ?? tr('Task deleted', 'Tarea borrada')) : (x.habitId != null ? (s.habits[x.habitId]?.name ?? tr('Habit', 'Hábito')) : tr('No task', 'Sin tarea')),
+                      Text(sessionTitle(x) ?? tr('Free session', 'Sesión libre'),
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
                       const SizedBox(height: 2),
                       Text('${DateFormat('EEE d, $hourFmt', Lang.code).format(x.start)}${x.note.isEmpty ? '' : ' · ${x.note}'}',
@@ -832,27 +871,53 @@ class FocusView extends StatelessWidget {
   Future<void> _pickTask(BuildContext context) async {
     final s = AppState.instance;
     final tasks = s.tasksFor(const Sel.smart(SmartList.all)).where((t) => t.isOpen).toList();
-    final r = await _pickFrom(context, tr('Link task', 'Vincular tarea'), [
-      ('', tr('No task', 'Sin tarea'), null),
+    final f = FocusController.instance;
+    final subs = Vault.instance.subjects.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+    final r = await _pickFrom(context, tr('What are you working on?', '¿En qué vas a trabajar?'), [
+      ('', tr('Nothing in particular', 'Nada en concreto'), null),
+      for (final x in subs) ('s:${x.id}', x.name, Color(x.color)),
       for (final t in tasks) (t.id, t.title, s.colorOf(t)),
     ]);
-    if (r != null) FocusController.instance.setTask(r.isEmpty ? null : r);
+    if (r == null) return;
+    if (r.isEmpty) {
+      f.setStudy(null);
+    } else if (r.startsWith('s:')) {
+      f.setStudy(r.substring(2));
+    } else {
+      f.setTask(r);
+    }
   }
 }
 
-class _FocusClock extends StatelessWidget {
-  const _FocusClock({required this.maxWidth, required this.dots, required this.face, this.zen = false, this.fg});
+class _SessionIcon extends StatelessWidget {
+  const _SessionIcon(this.x, {required this.size});
+  final FocusSession x;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final sub = x.taskId != null || x.subjectId == null ? null : Vault.instance.subjects[x.subjectId];
+    if (sub != null) return Icon(subjectIcon(sub), size: size, color: Color(sub.color));
+    return Icon(x.taskId != null ? Ic.squareCheck : (x.habitId != null ? Ic.flame : Ic.timer), size: size, color: C.faint);
+  }
+}
+
+class FocusClock extends StatelessWidget {
+  const FocusClock({super.key, required this.maxWidth, required this.dots, required this.face, this.zen = false, this.fg, this.tint});
   final double maxWidth;
   final int dots;
   final String face;
   final bool zen;
   final Color? fg;
 
+  /// Color del avance cuando el reloj es de una asignatura.
+  final Color? tint;
+
   @override
   Widget build(BuildContext context) {
     final f = context.watch<FocusController>();
     final tq = Tq.of(context);
-    final color = phaseColor(f, tq);
+    final color = tint ?? phaseColor(f, tq);
     final on = fg ?? tq.text;
     final text = _clock(f.stopwatch ? f.elapsed : f.remaining);
     return Column(mainAxisSize: MainAxisSize.min, children: [
@@ -866,14 +931,21 @@ class _FocusClock extends StatelessWidget {
               'ring' => RingFace(text: text, progress: f.progress, color: color, running: f.running, limit: zen ? 520 : 340),
               'cards' => CardsFace(text: text, color: color, limit: maxWidth),
               'plain' => PlainFace(text: text),
-              _ => DotMatrixText(text: text, on: on, off: on.withValues(alpha: zen ? .08 : .06), glow: f.running ? color : null, maxPitch: zen ? 34 : 22),
+              _ => DotMatrixText(text: text, on: on, off: on.withValues(alpha: zen ? .08 : .06), maxPitch: zen ? 34 : 22),
             },
           ),
         ),
       ),
       SizedBox(height: zen ? 20 : Sp.xl),
-      if (face != 'ring') DotProgress(value: f.progress, color: color, count: dots, running: f.running),
+      if (face != 'ring') _bar(f, color, text),
     ]);
+  }
+
+  /// Bajo los dígitos de puntos, el avance mide lo mismo que ellos.
+  Widget _bar(FocusController f, Color color, String text) {
+    if (face == 'cards' || face == 'plain') return DotProgress(value: f.progress, color: color, count: dots, running: f.running);
+    final w = DotMatrixText.inkWidth(text, max(0, maxWidth), maxPitch: zen ? 34 : 22);
+    return SizedBox(width: w, child: DotProgress(value: f.progress, color: color, count: max(8, w ~/ 12), running: f.running, spread: true));
   }
 }
 
@@ -882,8 +954,8 @@ bool _touch(BuildContext context) => switch (Theme.of(context).platform) {
       _ => false,
     };
 
-class _RoundGlass extends StatelessWidget {
-  const _RoundGlass({required this.icon, required this.tip, required this.visible, required this.onTap});
+class RoundGlass extends StatelessWidget {
+  const RoundGlass({super.key, required this.icon, required this.tip, required this.visible, required this.onTap});
   final IconData icon;
   final String tip;
   final bool visible;
@@ -915,8 +987,8 @@ class _RoundGlass extends StatelessWidget {
   }
 }
 
-class _PlayButton extends StatelessWidget {
-  const _PlayButton({required this.f, required this.color});
+class PlayButton extends StatelessWidget {
+  const PlayButton({super.key, required this.f, required this.color});
   final FocusController f;
   final Color color;
 
@@ -1063,7 +1135,7 @@ class _ZenState extends State<_Zen> {
                     Text(phaseLabel(f), style: TextStyle(fontSize: Fs.sm, letterSpacing: .2, fontWeight: FontWeight.w500, color: fg.withValues(alpha: .7))),
                     const SizedBox(height: 24),
                     RepaintBoundary(
-                      child: _FocusClock(
+                      child: FocusClock(
                         maxWidth: min(c.maxWidth * .8, 900),
                         dots: ((c.maxWidth * .8) / 12).floor().clamp(12, 60),
                         face: focusFace(context.watch<AppState>()),
@@ -1092,10 +1164,10 @@ class _ZenState extends State<_Zen> {
                     child: IgnorePointer(
                       ignoring: !_ui,
                       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        _RoundGlass(icon: Ic.minimize2, tip: tr('Exit', 'Salir'), visible: true, onTap: () => Navigator.of(context).maybePop()),
+                        RoundGlass(icon: Ic.minimize2, tip: tr('Exit', 'Salir'), visible: true, onTap: () => Navigator.of(context).maybePop()),
                         const SizedBox(width: Sp.xl),
                         Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
-                          _PlayButton(f: f, color: color),
+                          PlayButton(f: f, color: color),
                           if (context.select<AppState, bool>((s) => s.setting('mascot', true)))
                             Positioned(
                               top: -40,
@@ -1103,7 +1175,7 @@ class _ZenState extends State<_Zen> {
                             ),
                         ]),
                         const SizedBox(width: Sp.xl),
-                        _RoundGlass(icon: Ic.skipForward, tip: tr('Skip', 'Saltar'), visible: !f.stopwatch && !(f.strict && f.running), onTap: f.skip),
+                        RoundGlass(icon: Ic.skipForward, tip: tr('Skip', 'Saltar'), visible: !f.stopwatch && !(f.strict && f.running), onTap: f.skip),
                       ]),
                     ),
                   ),
@@ -1288,7 +1360,7 @@ class _FocusSettingsPage extends StatelessWidget {
                               builder: (_, v, _) => Container(
                                 height: 62 * v + 6,
                                 margin: const EdgeInsets.symmetric(horizontal: 9),
-                                decoration: BoxDecoration(color: week[i] == today ? C.red : M.card2, borderRadius: BorderRadius.circular(6)),
+                                decoration: BoxDecoration(color: week[i] == today ? C.text : C.picked, borderRadius: BorderRadius.circular(6)),
                               ),
                             ),
                             const SizedBox(height: 8),
@@ -1307,17 +1379,17 @@ class _FocusSettingsPage extends StatelessWidget {
                   child: Text(tr('Pause the timer to change them.', 'Pausa el temporizador para cambiarlos.'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
                 ),
               MGroup(children: [
-                step(Ic.timer, C.red, tr('Focus', 'Concentración'), 'pomoWork', f.workMin, 5, 180, 5),
-                step(Ic.coffee, C.green, tr('Short break', 'Descanso corto'), 'pomoShort', f.shortMin, 1, 30, 1),
-                step(Ic.moon, C.blue, tr('Long break', 'Descanso largo'), 'pomoLong', f.longMin, 5, 60, 5),
-                step(Ic.repeat, C.violet, tr('Long every', 'Largo cada'), 'pomoLongEvery', f.longEvery, 2, 8, 1, ''),
-                step(Ic.target, C.amber, tr('Daily goal', 'Objetivo diario'), 'focusGoal', goal, 15, 600, 15),
+                step(Ic.timer, C.text2, tr('Focus', 'Concentración'), 'pomoWork', f.workMin, 5, 180, 5),
+                step(Ic.coffee, C.text2, tr('Short break', 'Descanso corto'), 'pomoShort', f.shortMin, 1, 30, 1),
+                step(Ic.moon, C.text2, tr('Long break', 'Descanso largo'), 'pomoLong', f.longMin, 5, 60, 5),
+                step(Ic.repeat, C.text2, tr('Long every', 'Largo cada'), 'pomoLongEvery', f.longEvery, 2, 8, 1, ''),
+                step(Ic.target, C.text2, tr('Daily goal', 'Objetivo diario'), 'focusGoal', goal, 15, 600, 15),
               ]),
               MLabel(tr('Behavior', 'Comportamiento')),
               MGroup(children: [
-                sw(Ic.lock, C.red, tr('Strict mode', 'Modo estricto'), tr('No pausing while you focus', 'Sin pausar mientras te concentras'), f.strict, (v) => s.setSetting('pomoStrict', v)),
-                sw(Ic.skipForward, C.teal, tr('Auto-continue', 'Seguir solo'), tr('Starts the next one without touching anything', 'Empieza lo siguiente sin tocar nada'), f.autoNext, (v) => s.setSetting('pomoAuto', v)),
-                sw(Ic.sun, C.amber, tr('Screen on', 'Pantalla encendida'), tr('Doesn\'t turn off while running', 'No se apaga mientras corre'), f.keepAwake, (v) => s.setSetting('pomoAwake', v)),
+                sw(Ic.lock, C.text2, tr('Strict mode', 'Modo estricto'), tr('No pausing while you focus', 'Sin pausar mientras te concentras'), f.strict, (v) => s.setSetting('pomoStrict', v)),
+                sw(Ic.skipForward, C.text2, tr('Auto-continue', 'Seguir solo'), tr('Starts the next one without touching anything', 'Empieza lo siguiente sin tocar nada'), f.autoNext, (v) => s.setSetting('pomoAuto', v)),
+                sw(Ic.sun, C.text2, tr('Screen on', 'Pantalla encendida'), tr('Doesn\'t turn off while running', 'No se apaga mientras corre'), f.keepAwake, (v) => s.setSetting('pomoAwake', v)),
               ]),
               MLabel(tr('Log', 'Registro'), count: list.length, trailing: MPress(
                 onTap: () => onEdit(context, null),
@@ -1360,11 +1432,11 @@ class _FocusSettingsPage extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(Sp.lg, 12, Sp.lg, 12),
                         child: Row(children: [
-                          SizedBox(width: 26, child: Icon(x.taskId != null ? Ic.squareCheck : (x.habitId != null ? Ic.flame : Ic.timer), size: 20, color: C.faint)),
+                          SizedBox(width: 26, child: _SessionIcon(x, size: 20)),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(x.taskId != null ? (s.tasks[x.taskId]?.title ?? tr('Task deleted', 'Tarea borrada')) : (x.habitId != null ? (s.habits[x.habitId]?.name ?? tr('Habit', 'Hábito')) : tr('Free session', 'Sesión libre')),
+                              Text(sessionTitle(x) ?? tr('Free session', 'Sesión libre'),
                                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
                               const SizedBox(height: 2),
                               Text('${DateFormat('EEE d, $hourFmt', Lang.code).format(x.start)}${x.note.isEmpty ? '' : ' · ${x.note}'}',

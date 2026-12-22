@@ -17,6 +17,8 @@ import '../../data/vault.dart';
 import '../common.dart';
 import '../empty.dart';
 import '../kit.dart';
+import '../notes/note_face.dart' show folderColor;
+import '../../mobile/m_kit.dart' show M;
 import 'draw_board.dart';
 import '../../app/lang.dart';
 
@@ -196,7 +198,7 @@ class _CanvasViewState extends State<CanvasView> {
         PageHead(
           title: tr('Sketch', 'Lienzo'),
           phoneSub: all.isEmpty ? tr('Hand-drawn sketches and diagrams', 'Dibujos y esquemas a mano') : '${all.length} ${all.length == 1 ? tr('drawing', 'dibujo') : tr('drawings', 'dibujos')}',
-          sub: tr('${all.length} ${all.length == 1 ? 'drawing' : 'drawings'} · .excalidraw format', '${all.length} ${all.length == 1 ? 'dibujo' : 'dibujos'} · formato .excalidraw'),
+          sub: all.isEmpty ? tr('Hand-drawn sketches and diagrams', 'Dibujos y esquemas a mano') : '${all.length} ${all.length == 1 ? tr('drawing', 'dibujo') : tr('drawings', 'dibujos')}',
           onMenu: widget.onMenu,
           actions: [
             if (all.isNotEmpty) ...[
@@ -212,22 +214,24 @@ class _CanvasViewState extends State<CanvasView> {
         ),
         if (all.isNotEmpty)
           Padding(
-            padding: MediaQuery.sizeOf(context).width < 600 ? const EdgeInsets.fromLTRB(16, 0, 10, Sp.md) : const EdgeInsets.fromLTRB(Sp.xl + 2, 0, Sp.lg + 2, Sp.lg),
+            padding: MediaQuery.sizeOf(context).width < 600 ? const EdgeInsets.fromLTRB(0, 0, M.side, Sp.md) : const EdgeInsets.fromLTRB(kSide, 0, kSide, Sp.lg),
             child: Row(
               children: [
                 Expanded(
-                  child: SingleChildScrollView(
+                  child: EdgeFade(horizontal: true, top: 24, bottom: 40, child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
+                    padding: EdgeInsets.only(left: MediaQuery.sizeOf(context).width < 600 ? M.side : 0),
                     child: Row(
+                      spacing: MediaQuery.sizeOf(context).width < 600 ? 6 : 2,
                       children: [
-                        _Tab(tr('All', 'Todos'), count: all.length, on: _folder == null, onTap: () => setState(() => _folder = null)),
-                        if (all.any((s) => s.pinned)) _Tab(tr('Pinned', 'Fijados'), icon: Ic.pin, count: all.where((s) => s.pinned).length, on: _folder == '★', onTap: () => setState(() => _folder = '★')),
+                        TabChip(tr('All', 'Todos'), count: all.length, on: _folder == null, onTap: () => setState(() => _folder = null)),
+                        if (all.any((s) => s.pinned)) TabChip(tr('Pinned', 'Fijados'), icon: IcF.pin, tint: C.amber, count: all.where((s) => s.pinned).length, on: _folder == '★', onTap: () => setState(() => _folder = '★')),
                         for (final f in folders)
-                          _Tab(f, icon: Ic.folder, count: all.where((s) => s.folder == f).length, on: _folder == f, onTap: () => setState(() => _folder = f), onMenu: (at) => _folderMenu(f, at)),
-                        Btn(tr('Folder', 'Carpeta'), icon: Ic.plus, ghost: true, dense: true, onTap: _newFolder),
+                          TabChip(f, icon: IcF.folder, tint: folderColor(f), count: all.where((s) => s.folder == f).length, on: _folder == f, onTap: () => setState(() => _folder = f), onMenu: (at) => _folderMenu(f, at)),
+                        Btn(tr('Folder', 'Carpeta'), icon: Ic.plus, ghost: true, onTap: _newFolder),
                       ],
                     ),
-                  ),
+                  )),
                 ),
                 const SizedBox(width: 10),
                 _SortBtn(value: _sort, onChanged: (v) => _st.setSetting('canvasSort', v)),
@@ -261,7 +265,7 @@ class _CanvasViewState extends State<CanvasView> {
                   builder: (context, c) {
                     final phone = c.maxWidth < 600;
                     final cols = phone ? 2 : max(1, ((c.maxWidth - 2 * (Sp.xl + 2)) / 250).floor());
-                    final side = phone ? 16.0 : Sp.xl + 2;
+                    final side = pageSide(context);
                     return GridView.builder(
                       padding: EdgeInsets.fromLTRB(side, 0, side, Sp.x3),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -281,7 +285,7 @@ class _CanvasViewState extends State<CanvasView> {
                   },
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(Sp.lg + 2, 0, Sp.lg + 2, Sp.x3),
+                  padding: const EdgeInsets.fromLTRB(kSide - Sp.sm, 0, kSide - Sp.sm, Sp.x3),
                   itemCount: list.length,
                   itemBuilder: (_, i) => _SketchRow(s: list[i], onTap: () => setState(() => _id = list[i].id), onMenu: (at) => _menu(list[i], at)),
                 ),
@@ -289,76 +293,6 @@ class _CanvasViewState extends State<CanvasView> {
       ],
     );
   }
-}
-
-class _Tab extends StatefulWidget {
-  const _Tab(this.label, {this.icon, required this.count, required this.on, required this.onTap, this.onMenu});
-  final String label;
-  final IconData? icon;
-  final int count;
-  final bool on;
-  final VoidCallback onTap;
-  final void Function(Offset at)? onMenu;
-
-  @override
-  State<_Tab> createState() => _TabState();
-}
-
-class _TabState extends State<_Tab> {
-  bool _h = false;
-  @override
-  Widget build(BuildContext context) => MouseRegion(
-    cursor: SystemMouseCursors.click,
-    onEnter: (_) => setState(() => _h = true),
-    onExit: (_) => setState(() => _h = false),
-    child: GestureDetector(
-      onTap: widget.onTap,
-      onSecondaryTapUp: widget.onMenu == null ? null : (d) => widget.onMenu!(d.globalPosition),
-      onLongPressStart: widget.onMenu == null ? null : (d) => widget.onMenu!(d.globalPosition),
-      child: AnimatedContainer(
-        duration: Mo.fast,
-        curve: Mo.ease,
-        margin: const EdgeInsets.only(right: Sp.xs),
-        height: touchUI(context) ? 40 : 30,
-        padding: const EdgeInsets.only(left: 10, right: 6),
-        decoration: BoxDecoration(
-          color: widget.on ? C.s7 : (_h ? C.hover : Colors.transparent),
-          borderRadius: BorderRadius.circular(R.sm),
-          border: Border.all(color: widget.on ? C.lineSoft : Colors.transparent),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (widget.icon != null) ...[
-              Icon(widget.on ? (widget.icon == Ic.folder ? IcF.folder : (widget.icon == Ic.pin ? IcF.pin : widget.icon)) : widget.icon, size: 14, color: widget.on ? kText : C.faint),
-              const SizedBox(width: 6),
-            ],
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 160),
-              child: Text(
-                widget.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: widget.on || _h ? kText : kMuted),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Container(
-              constraints: const BoxConstraints(minWidth: 20),
-              height: 18,
-              padding: const EdgeInsets.symmetric(horizontal: 5),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: widget.on ? C.s4 : C.lineSoft, borderRadius: BorderRadius.circular(R.xs)),
-              child: Text(
-                '${widget.count}',
-                style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, color: C.muted, height: 1, fontFeatures: [FontFeature.tabularFigures()]),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class _SortBtn extends StatelessWidget {
@@ -372,7 +306,6 @@ class _SortBtn extends StatelessWidget {
     builder: (ctx) => Btn(
       _labels[value] ?? tr('Edited', 'Editados'),
       icon: Ic.arrowDownUp,
-      dense: true,
       ghost: true,
       onTap: () async {
         final box = ctx.findRenderObject() as RenderBox;

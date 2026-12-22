@@ -98,7 +98,7 @@ class _DbCalendarState extends State<DbCalendar> {
     final loose = [for (final r in widget.rows) if (r.cells[p.id] == null) r];
     return LayoutBuilder(builder: (context, c) {
       final wide = c.maxWidth >= 600;
-      final side = widget.embedded ? 0.0 : (wide ? Sp.xl + 2 : Sp.lg);
+      final side = widget.embedded ? 0.0 : pageSide(context);
       final ws = AppState.instance.weekStart;
       final weeks = (((_month.weekday - ws) % 7 + DateTime(_month.year, _month.month + 1, 0).day) / 7).ceil();
       final grid = _swap(_grid(p, days, wide, weeks, ws));
@@ -139,7 +139,6 @@ class _DbCalendarState extends State<DbCalendar> {
     return Padding(
       padding: const EdgeInsets.only(bottom: Sp.sm),
       child: Row(children: [
-        const SizedBox(width: Sp.xs),
         Expanded(
           child: Text(toBeginningOfSentenceCase(DateFormat('MMMM y', Lang.code).format(_month)),
               maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
@@ -280,7 +279,7 @@ class _DbCalendarState extends State<DbCalendar> {
 
   List<Widget> _list(DbProp p, String title, List<DbRow> rows, {VoidCallback? onAdd}) => [
         Padding(
-          padding: const EdgeInsets.fromLTRB(Sp.xs, 0, 0, Sp.xs),
+          padding: const EdgeInsets.only(bottom: Sp.xs),
           child: Row(children: [
             Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))),
             if (onAdd != null) IconBtn(Ic.plus, size: 36, iconSize: 16, tip: tr('Add here', 'Añadir aquí'), onTap: onAdd),
@@ -288,7 +287,7 @@ class _DbCalendarState extends State<DbCalendar> {
         ),
         if (rows.isEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(Sp.xs, 0, Sp.xs, Sp.sm),
+            padding: const EdgeInsets.only(bottom: Sp.sm),
             child: Text(tr('Nothing on this day.', 'Nada este día.'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.dim)),
           ),
         for (final r in rows)
@@ -297,7 +296,7 @@ class _DbCalendarState extends State<DbCalendar> {
             child: Hover(
               r: R.md,
               onTap: () => openRow(context, db, r, among: rows),
-              padding: const EdgeInsets.symmetric(horizontal: Sp.xs, vertical: 13),
+              padding: const EdgeInsets.symmetric(vertical: 13),
               builder: (_) => Row(children: [
                 Container(width: 8, height: 8, decoration: BoxDecoration(color: _color(r), shape: BoxShape.circle)),
                 const SizedBox(width: Sp.md),

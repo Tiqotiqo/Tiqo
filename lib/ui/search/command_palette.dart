@@ -9,6 +9,10 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../../logic/nlp.dart';
+import '../../logic/plain.dart';
+import '../ai/ask_tiqo.dart';
+import '../files/file_kind.dart' show fileKind;
+import '../files/files_view.dart' show FilesNav;
 import '../common.dart';
 import '../shortcuts_help.dart';
 import '../kit.dart';
@@ -82,6 +86,8 @@ class _PaletteState extends State<_Palette> {
   final _q = TextEditingController();
   final _scroll = ScrollController();
   int _index = 0;
+  List<double> _tops = const [];
+  static const _rowH = 40.0, _headH = 32.0;
 
   @override
   void dispose() {
@@ -95,7 +101,7 @@ class _PaletteState extends State<_Palette> {
     final v = Vault.instance;
     final nav = Nav.instance;
     final q = _q.text.trim();
-    final ql = q.toLowerCase();
+    final ql = plain(q);
     final out = <_Cmd>[];
     final linked = q.isEmpty ? null : resolveTaskLink(q);
     if (linked != null) {
@@ -106,14 +112,15 @@ class _PaletteState extends State<_Palette> {
       out.add(_Cmd(tr('Create', 'Crear'), Ic.plus, tr('Task: ${p.title}', 'Tarea: ${p.title}'), (c) {
         s.addParsed(p, context: nav.sel);
         toast(c, tr('Task created', 'Tarea creada'), undo: true);
-      }, hint: nav.wide ? tr('Enter', 'Intro') : null));
+      }));
       out.add(_Cmd(tr('Create', 'Crear'), Ic.notebook, tr('Note: $q', 'Nota: $q'), (_) {
         final n = v.byTitle(q) ?? v.newNote(title: q);
         NoteNav.instance.openNote(n.id);
         nav.go(Dest.notes);
       }));
+      out.add(_Cmd(tr('Create', 'Crear'), Ic.chatAi, tr('Ask Tiqo: $q', 'Pregúntale a Tiqo: $q'), (c) => askTiqo(c, prompt: q)));
     }
-    bool hit(_Cmd c) => ql.isEmpty || c.label.toLowerCase().contains(ql);
+    bool hit(_Cmd c) => ql.isEmpty || plain(c.label).contains(ql);
     out.addAll([
       for (final e in destIcons.entries)
         if (destOn(e.key) && !(e.key == Dest.home && !nav.wide)) _Cmd(tr('Go to', 'Ir a'), e.value.$1, e.value.$2, (_) => nav.go(e.key)),
@@ -160,7 +167,7 @@ class _PaletteState extends State<_Palette> {
           openTask(Nav.instance.navigatorKey.currentContext ?? c, t);
         }, hint: s.listOf(t)?.name ?? tr('Inbox', 'Bandeja'), color: s.colorOf(t)));
       }
-      for (final k in v.sketches.values.where((k) => k.title.toLowerCase().contains(ql)).take(5)) {
+      for (final k in v.sketches.values.where((k) => plain(k.title).contains(ql)).take(5)) {
         out.add(_Cmd(tr('Sketches', 'Lienzos'), Ic.pencilLine, k.title, (_) {
           CanvasNav.open = k.id;
           nav.go(Dest.home);
@@ -168,7 +175,7 @@ class _PaletteState extends State<_Palette> {
         }));
       }
       if (destOn(Dest.habits)) {
-        for (final h in s.activeHabits.where((h) => h.name.toLowerCase().contains(ql)).take(5)) {
+        for (final h in s.activeHabits.where((h) => plain(h.name).contains(ql)).take(5)) {
           out.add(_Cmd(tr('Habits', 'Hábitos'), Ic.flame, '${h.emoji} ${h.name}'.trim(), (_) {
             nav.go(Dest.habits);
             HabitNav.open.value = h.id;
@@ -176,7 +183,7 @@ class _PaletteState extends State<_Palette> {
         }
       }
       if (destOn(Dest.board)) {
-        for (final b in v.boards.values.where((b) => b.title.toLowerCase().contains(ql)).take(5)) {
+        for (final b in v.boards.values.where((b) => plain(b.title).contains(ql)).take(5)) {
           out.add(_Cmd(tr('Canvases', 'Tableros'), Ic.board, b.title, (_) {
             BoardNav.open = b.id;
             nav.go(Dest.home);
@@ -185,7 +192,7 @@ class _PaletteState extends State<_Palette> {
         }
       }
       if (destOn(Dest.study)) {
-        for (final sj in v.subjects.values.where((x) => x.name.toLowerCase().contains(ql)).take(5)) {
+        for (final sj in v.subjects.values.where((x) => plain(x.name).contains(ql)).take(5)) {
           out.add(_Cmd(tr('Subjects', 'Asignaturas'), Ic.student, '${sj.emoji} ${sj.name}'.trim(), (_) {
             StudyNav.open = sj.id;
             nav.go(Dest.home);
@@ -194,12 +201,22 @@ class _PaletteState extends State<_Palette> {
         }
       }
       if (destOn(Dest.data)) {
-        for (final d in v.dbs.values.where((x) => x.name.toLowerCase().contains(ql)).take(5)) {
+        for (final d in v.dbs.values.where((x) => plain(x.name).contains(ql)).take(5)) {
           out.add(_Cmd(tr('Databases', 'Bases de datos'), Ic.database, d.name, (_) => openDbPage(d.id)));
         }
       }
+      if (destOn(Dest.files)) {
+        for (final f in v.recentFiles.where((x) => x['path'] != null && plain('${x['name']}').contains(ql)).take(5)) {
+          final (icon, color) = fileKind('${f['name']}');
+          out.add(_Cmd(tr('Files', 'Archivos'), icon, '${f['name']}', (_) {
+            FilesNav.open = f['path'] as String;
+            nav.go(Dest.home);
+            nav.go(Dest.files);
+          }, color: color));
+        }
+      }
       if (destOn(Dest.library)) {
-        for (final b in v.books.values.where((x) => '${x.title} ${x.author}'.toLowerCase().contains(ql)).take(5)) {
+        for (final b in v.books.values.where((x) => plain('${x.title} ${x.author}').contains(ql)).take(5)) {
           out.add(_Cmd(tr('Library', 'Biblioteca'), Ic.book2, bookLine(b), (c) {
             nav.go(Dest.library);
             editBook(c, b);
@@ -207,11 +224,11 @@ class _PaletteState extends State<_Palette> {
         }
       }
       if (destOn(Dest.countdowns)) {
-        for (final cd in s.countdowns.values.where((x) => x.title.toLowerCase().contains(ql)).take(5)) {
+        for (final cd in s.countdowns.values.where((x) => plain(x.title).contains(ql)).take(5)) {
           out.add(_Cmd(tr('Countdowns', 'Cuentas atrás'), Ic.hourglass, '${cd.emoji} ${cd.title}'.trim(), (_) => nav.go(Dest.countdowns), color: Color(cd.color)));
         }
       }
-      for (final n in v.notes.values.where((n) => '${n.title} ${n.body}'.toLowerCase().contains(ql)).take(8)) {
+      for (final n in v.notes.values.where((n) => plain('${n.title} ${n.body}').contains(ql)).take(8)) {
         out.add(_Cmd(tr('Notes', 'Notas'), Ic.stickyNote, n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title, (_) {
           NoteNav.instance.openNote(n.id);
           nav.go(Dest.notes);
@@ -229,15 +246,15 @@ class _PaletteState extends State<_Palette> {
   void _move(int d, int n) {
     if (n == 0) return;
     setState(() => _index = (_index + d) % n);
-    final y = _index * 40.0;
-    if (_scroll.hasClients && (y < _scroll.offset || y > _scroll.offset + 330)) {
-      _scroll.animateTo((y - 150).clamp(0, _scroll.position.maxScrollExtent), duration: Mo.base, curve: Mo.ease);
-    }
+    if (!_scroll.hasClients || _index >= _tops.length) return;
+    final p = _scroll.position, y = _tops[_index];
+    final to = y - _headH < p.pixels ? y - _headH : (y + _rowH + Sp.sm > p.pixels + p.viewportDimension ? y + _rowH + Sp.sm - p.viewportDimension : p.pixels);
+    if (to != p.pixels) _scroll.animateTo(to.clamp(0, p.maxScrollExtent), duration: Mo.fast, curve: Mo.ease);
   }
 
   Widget _label(String text, String q, bool on) {
     final base = TextStyle(color: on ? C.text : C.text2, fontWeight: FontWeight.w500, fontSize: Fs.md);
-    final i = q.isEmpty ? -1 : text.toLowerCase().indexOf(q.toLowerCase());
+    final i = q.isEmpty ? -1 : plain(text).indexOf(plain(q));
     if (i < 0) return Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: base);
     return Text.rich(
       TextSpan(style: base.copyWith(color: on ? C.text2 : C.faint), children: [
@@ -257,15 +274,22 @@ class _PaletteState extends State<_Palette> {
     if (_index >= cmds.length) _index = cmds.isEmpty ? 0 : cmds.length - 1;
     final rows = <Widget>[];
     String? group;
+    final tops = <double>[];
+    var y = 0.0;
     for (var i = 0; i < cmds.length; i++) {
       final c = cmds[i];
       if (c.group != group) {
         group = c.group;
-        rows.add(Padding(
-          padding: EdgeInsets.fromLTRB(Sp.md, rows.isEmpty ? Sp.sm : Sp.lg, Sp.md, Sp.xs + 2),
-          child: Text(group, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+        y += _headH;
+        rows.add(Container(
+          height: _headH,
+          alignment: Alignment.bottomLeft,
+          padding: const EdgeInsets.fromLTRB(Sp.md, 0, Sp.md, 6),
+          child: Text(group, maxLines: 1, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
         ));
       }
+      tops.add(y);
+      y += _rowH;
       final on = i == _index;
       rows.add(MouseRegion(
         onEnter: (_) => setState(() => _index = i),
@@ -274,7 +298,7 @@ class _PaletteState extends State<_Palette> {
           onTap: () => _run(context, c),
           child: AnimatedContainer(
             duration: Mo.fast,
-            height: 40,
+            height: _rowH,
             padding: const EdgeInsets.symmetric(horizontal: Sp.md),
             decoration: sqBox(color: on ? C.active : Colors.transparent, r: R.sm),
             child: Row(children: [
@@ -295,13 +319,14 @@ class _PaletteState extends State<_Palette> {
               if (Nav.instance.wide) AnimatedOpacity(
                 opacity: on ? 1 : 0,
                 duration: Mo.fast,
-                child: Padding(padding: EdgeInsets.only(left: Sp.sm), child: Text(tr('Open  ↵', 'Abrir  ↵'), style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500))),
+                child: Padding(padding: EdgeInsets.only(left: Sp.sm), child: Text(c.group == tr('Create', 'Crear') ? tr('Create  ↵', 'Crear  ↵') : tr('Open  ↵', 'Abrir  ↵'), style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500))),
               ),
             ]),
           ),
         ),
       ));
     }
+    _tops = tops;
     final phone = !Nav.instance.wide;
     return Align(
       alignment: phone ? Alignment.bottomCenter : const Alignment(0, -.55),
@@ -326,9 +351,9 @@ class _PaletteState extends State<_Palette> {
                     const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-1, cmds.length),
                   },
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(Sp.lg + 2, Sp.xs, Sp.lg, Sp.xs),
+                    padding: const EdgeInsets.fromLTRB(Sp.xl - 4, Sp.xs, Sp.xl - 4, Sp.xs),
                     child: Row(children: [
-                      const Icon(Ic.search, color: C.faint, size: 18),
+                      const Icon(Ic.search, color: C.muted, size: 16),
                       const SizedBox(width: Sp.md),
                       Expanded(
                         child: TextField(
@@ -361,11 +386,11 @@ class _PaletteState extends State<_Palette> {
                           padding: EdgeInsets.all(Sp.x2),
                           child: Text(tr('Nothing with that name.', 'Nada con ese nombre.'), textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
                         )
-                      : ListView(controller: _scroll, shrinkWrap: true, padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), children: rows),
+                      : EdgeFade(child: ListView(controller: _scroll, shrinkWrap: true, padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), children: rows)),
                 ),
                 if (Nav.instance.wide) const Divider(height: 1, thickness: 1, color: C.lineSoft),
                 if (Nav.instance.wide) Padding(
-                  padding: EdgeInsets.fromLTRB(Sp.lg, Sp.md - 2, Sp.lg, Sp.md),
+                  padding: EdgeInsets.fromLTRB(Sp.xl - 4, Sp.md, Sp.xl - 4, Sp.md),
                   child: Row(children: [
                     Kbd('esc'),
                     Text(tr('  to exit', '  para salir'), style: TextStyle(color: C.faint, fontSize: Fs.xs)),
@@ -389,9 +414,9 @@ class _PaletteState extends State<_Palette> {
                     const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-1, cmds.length),
                   },
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(Sp.lg + 2, Sp.xs, Sp.lg, Sp.xs),
+                    padding: const EdgeInsets.fromLTRB(Sp.xl - 4, Sp.xs, Sp.xl - 4, Sp.xs),
                     child: Row(children: [
-                      const Icon(Ic.search, color: C.faint, size: 18),
+                      const Icon(Ic.search, color: C.muted, size: 16),
                       const SizedBox(width: Sp.md),
                       Expanded(
                         child: TextField(

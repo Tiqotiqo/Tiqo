@@ -481,7 +481,7 @@ class _ListsPanelState extends State<ListsPanel> {
       'views': tr('Ready-made filters: tomorrow, next 7 days, all, notes, trash…', 'Filtros ya hechos: mañana, los próximos 7 días, todo, notas, papelera…'),
     };
     Widget sectionHead(String title, String key, {VoidCallback? onAdd}) => Padding(
-          padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.lg + 2, Sp.xs + 2, Sp.xs),
+          padding: const EdgeInsets.fromLTRB(PanelRow.padL, Sp.lg, 0, Sp.xs),
           child: Row(children: [
             GestureDetector(
               onTap: () => _toggle(key),
@@ -520,13 +520,13 @@ class _ListsPanelState extends State<ListsPanel> {
             ),
           );
 
-    Widget dot(Color c) => Center(child: Container(width: 7, height: 7, decoration: BoxDecoration(color: c, shape: BoxShape.circle)));
-    Widget listLead(TaskList l) => l.emoji.isEmpty ? dot(l.colorValue) : Glyph(l.emoji, color: l.colorValue, size: 15);
+    Widget dot(Color c) => Center(child: Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)));
+    Widget listLead(TaskList l) => l.emoji.isEmpty ? dot(l.colorValue) : Glyph(l.emoji, color: l.colorValue, size: PanelRow.iconW);
 
     final rows = <Widget>[];
     if (_tab == 'lists') {
       rows.add(row(
-        lead: const Icon(Ic.inbox, size: 15, color: kMuted),
+        lead: const Icon(Ic.inbox, size: PanelRow.iconW, color: kMuted),
         label: tr('Inbox', 'Bandeja de entrada'),
         count: cn.inbox,
         on: nav.dest == Dest.tasks && nav.sel == const Sel.smart(SmartList.inbox),
@@ -606,7 +606,7 @@ class _ListsPanelState extends State<ListsPanel> {
       if (!_closed.contains('filters')) {
         for (final f in s.filterList) {
           rows.add(row(
-            lead: const Icon(Ic.funnel, size: 15, color: kMuted),
+            lead: const Icon(Ic.funnel, size: PanelRow.iconW, color: kMuted),
             label: f.name,
             count: s.countFor(Sel.filter(f.id)),
             on: nav.dest == Dest.tasks && nav.sel == Sel.filter(f.id),
@@ -616,7 +616,7 @@ class _ListsPanelState extends State<ListsPanel> {
         }
         if (s.filters.isEmpty) {
           rows.add(Padding(
-            padding: const EdgeInsets.fromLTRB(14, 2, 8, 4),
+            padding: const EdgeInsets.fromLTRB(PanelRow.padL, 2, PanelRow.padL, 4),
             child: GestureDetector(
               onTap: () => filterDialog(context),
               child: Text(tr('Create views with your own rules', 'Crea vistas con tus condiciones'), style: TextStyle(color: kFaint, fontSize: Fs.xs)),
@@ -628,7 +628,7 @@ class _ListsPanelState extends State<ListsPanel> {
       if (!_closed.contains('views')) {
         for (final sm in [SmartList.tomorrow, SmartList.week, SmartList.all, SmartList.notes, SmartList.wontDo, SmartList.trash].where((x) => !s.hiddenSmart.contains(x.name))) {
           rows.add(row(
-            lead: Icon(smartIcons[sm], size: 15, color: kMuted),
+            lead: Icon(smartIcons[sm], size: PanelRow.iconW, color: kMuted),
             label: smartNames[sm]!,
             on: nav.dest == Dest.tasks && nav.sel == Sel.smart(sm),
             onTap: () => nav.select(Sel.smart(sm)),
@@ -647,7 +647,7 @@ class _ListsPanelState extends State<ListsPanel> {
     } else {
       if (tags.isEmpty) {
         rows.add(Padding(
-          padding: EdgeInsets.fromLTRB(16, 14, 16, 0),
+          padding: const EdgeInsets.fromLTRB(PanelRow.padL, 14, PanelRow.padL, 0),
           child: Text(tr('Type #tag when creating a task', 'Escribe #etiqueta al crear una tarea'), style: TextStyle(color: kFaint, fontSize: Fs.sm)),
         ));
       }
@@ -665,58 +665,31 @@ class _ListsPanelState extends State<ListsPanel> {
     return Container(
       color: Colors.transparent,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        DragArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.sm, Sp.sm),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Expanded(
-                child: SizedBox(
-                  height: 28,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(tr('Tasks', 'Tareas'),
-                        style: TextStyle(fontSize: Fs.lg + 1, fontWeight: FontWeight.w700, color: C.text, height: 1.3, letterSpacing: -.4, leadingDistribution: TextLeadingDistribution.even)),
-                  ),
-                ),
-              ),
-              IconBtn(Ic.plus, size: 28, iconSize: 15, tip: tr('New list', 'Nueva lista'), onTap: () => newListDialog(context)),
-            ]),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Sp.md - 2),
-          child: _PanelSearch(onTap: () => showCommandPalette(context)),
-        ),
-        const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Sp.md - 2),
-          child: _PanelRow(
-            lead: const Icon(Ic.plus, size: 15, color: kText),
-            label: tr('New task', 'Nueva tarea'),
-            on: false,
-            onTap: () {
-              widget.onPicked?.call();
-              if (nav.dest != Dest.today && nav.dest != Dest.tasks) nav.go(Dest.today);
-              WidgetsBinding.instance.addPostFrameCallback((_) => nav.quickAddFocus.requestFocus());
-            },
-            hint: 'N',
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-          child: _PanelSwitch(value: _tab, onChanged: (v) => setState(() => _tab = v)),
+        PanelTop(
+          title: tr('Tasks', 'Tareas'),
+          actions: [IconBtn(Ic.plus, size: 28, iconSize: 16, tip: tr('New list', 'Nueva lista'), onTap: () => newListDialog(context))],
+          create: tr('New task', 'Nueva tarea'),
+          onCreate: () {
+            widget.onPicked?.call();
+            if (nav.dest != Dest.today && nav.dest != Dest.tasks) nav.go(Dest.today);
+            WidgetsBinding.instance.addPostFrameCallback((_) => nav.quickAddFocus.requestFocus());
+          },
+          hint: 'N',
+          tabs: [('lists', tr('Lists', 'Listas'), null), ('tags', tr('Tags', 'Etiquetas'), null)],
+          tab: _tab,
+          onTab: (v) => setState(() => _tab = v),
         ),
         Expanded(
           child: EdgeFade(
             top: 6,
             bottom: 30,
-            child: ListView(padding: const EdgeInsets.fromLTRB(10, 4, 10, 16), children: rows),
+            child: ListView(padding: const EdgeInsets.fromLTRB(PanelRow.gutter, 4, PanelRow.gutter, 16), children: rows),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Sp.md - 2),
+          padding: const EdgeInsets.symmetric(horizontal: PanelRow.gutter),
           child: _PanelRow(
-            lead: const Icon(Ic.circleCheck, size: 15, color: kMuted),
+            lead: const Icon(Ic.circleCheck, size: PanelRow.iconW, color: kMuted),
             label: tr('Done', 'Hechas'),
             on: nav.dest == Dest.tasks && nav.sel == const Sel.smart(SmartList.completed),
             onTap: () => pick(() => nav.select(const Sel.smart(SmartList.completed))),
@@ -729,94 +702,55 @@ class _ListsPanelState extends State<ListsPanel> {
   }
 }
 
-class _PanelSearch extends StatefulWidget {
-  const _PanelSearch({required this.onTap});
-  final VoidCallback onTap;
-  @override
-  State<_PanelSearch> createState() => _PanelSearchState();
-}
+/// Cabecera de los paneles de la izquierda (Tareas y Bóveda): título, buscar, crear y pestañas en la misma rejilla.
+class PanelTop extends StatelessWidget {
+  const PanelTop({super.key, required this.title, required this.create, required this.onCreate, required this.tabs, required this.tab, required this.onTab, this.actions = const [], this.hint});
+  final String title;
+  final List<Widget> actions;
+  final String create;
+  final VoidCallback onCreate;
+  final String? hint;
+  final List<(String, String, IconData?)> tabs;
+  final String tab;
+  final ValueChanged<String> onTab;
 
-class _PanelSearchState extends State<_PanelSearch> {
-  bool _h = false;
   @override
-  Widget build(BuildContext context) => MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _h = true),
-        onExit: (_) => setState(() => _h = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
-            height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: Sp.md - 2),
-            decoration: BoxDecoration(
-              color: _h ? C.hover : Colors.transparent,
-              borderRadius: BorderRadius.circular(9),
-            ),
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        DragArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(PanelRow.gutter + PanelRow.padL, Sp.md, PanelRow.gutter, Sp.sm),
             child: Row(children: [
-              Icon(Ic.search, size: 15, color: kMuted),
-              SizedBox(width: 10),
-              Expanded(child: Text(tr('Search', 'Buscar'), style: TextStyle(color: kMuted, fontSize: Fs.sm, fontWeight: FontWeight.w500))),
-              Text('Ctrl K', style: TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()])),
+              Expanded(
+                child: Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: Fs.lg + 1, fontWeight: FontWeight.w700, color: C.text, height: 1.3, letterSpacing: -.4, leadingDistribution: TextLeadingDistribution.even)),
+              ),
+              ...actions,
             ]),
           ),
         ),
-      );
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: PanelRow.gutter),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            _PanelRow(lead: const Icon(Ic.search, size: PanelRow.iconW, color: kMuted), label: tr('Search', 'Buscar'), on: false, onTap: () => showCommandPalette(context), hint: 'Ctrl K'),
+            _PanelRow(lead: const Icon(Ic.plus, size: PanelRow.iconW, color: C.text), label: create, on: false, onTap: onCreate, hint: hint),
+            const SizedBox(height: Sp.sm),
+            SegTabs<String>(dense: true, items: tabs, value: tab, onChanged: onTab),
+            const SizedBox(height: Sp.sm),
+          ]),
+        ),
+      ]);
 }
 
-class _PanelSwitch extends StatelessWidget {
-  const _PanelSwitch({required this.value, required this.onChanged});
-  final String value;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final items = [('lists', tr('Lists', 'Listas')), ('tags', tr('Tags', 'Etiquetas'))];
-    return Container(
-      height: 34,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: Colors.black.withValues(alpha: .45), borderRadius: BorderRadius.circular(R.pill)),
-      child: LayoutBuilder(builder: (context, c) {
-        final w = c.maxWidth / items.length;
-        final idx = items.indexWhere((e) => e.$1 == value);
-        return Stack(children: [
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 260),
-            curve: Mo.enter,
-            left: idx * w,
-            width: w,
-            top: 0,
-            bottom: 0,
-            child: Container(decoration: BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(R.pill))),
-          ),
-          Row(children: [
-            for (final (k, label) in items)
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onChanged(k),
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: Center(
-                      child: AnimatedDefaultTextStyle(
-                        duration: const Duration(milliseconds: 160),
-                        style: TextStyle(
-                          fontFamily: appFont,
-                          fontSize: Fs.sm,
-                          fontWeight: FontWeight.w500,
-                          color: k == value ? Colors.white : kMuted,
-                        ),
-                        child: Text(label),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ]),
-        ]);
-      }),
-    );
-  }
+/// Medidas de una fila de panel: el icono empieza bajo el título y el texto siempre en la misma columna.
+abstract final class PanelRow {
+  static const double gutter = 10;
+  static const double padL = 6;
+  static const double iconW = 16;
+  static const double gap = 10;
+  static const double indent = 22;
+  static const double height = 34;
 }
 
 class _PanelRow extends StatefulWidget {
@@ -851,12 +785,6 @@ class _PanelRow extends StatefulWidget {
 
   final bool longPressMenu;
 
-  static const double rowH = 34;
-  static const double padL = 6;
-  static const double chevronW = 16;
-  static const double iconW = 20;
-  static const double indent = 22;
-
   @override
   State<_PanelRow> createState() => _PanelRowState();
 }
@@ -867,7 +795,7 @@ class _PanelRowState extends State<_PanelRow> {
   @override
   Widget build(BuildContext context) {
     final on = widget.on;
-    const lineX = _PanelRow.padL + _PanelRow.chevronW + _PanelRow.iconW / 2;
+    const lineX = PanelRow.padL + PanelRow.iconW / 2;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _h = true),
@@ -877,7 +805,7 @@ class _PanelRowState extends State<_PanelRow> {
         onSecondaryTap: widget.onMenu,
         onLongPress: widget.longPressMenu ? widget.onMenu : null,
         child: SizedBox(
-          height: touchUI(context) ? 40 : _PanelRow.rowH,
+          height: touchUI(context) ? 40 : PanelRow.height,
           child: Stack(children: [
             if (widget.depth > 0)
               Positioned.fill(
@@ -887,45 +815,49 @@ class _PanelRowState extends State<_PanelRow> {
                     pass: widget.pass,
                     last: widget.last,
                     x0: lineX,
-                    endX: widget.depth * _PanelRow.indent + _PanelRow.padL + (widget.open == null ? _PanelRow.chevronW - 3 : 1),
+                    endX: widget.depth * PanelRow.indent + PanelRow.padL - 4,
                     lit: on,
                   ),
                 ),
               ),
             Positioned.fill(
-              left: widget.depth * _PanelRow.indent,
+              left: widget.depth * PanelRow.indent,
               child: AnimatedContainer(
                 duration: Mo.fast,
-                padding: const EdgeInsets.only(left: _PanelRow.padL, right: 10),
+                padding: const EdgeInsets.only(left: PanelRow.padL, right: PanelRow.gap),
                 decoration: BoxDecoration(
                   color: on ? C.active : (_h ? C.hover : Colors.transparent),
                   borderRadius: BorderRadius.circular(R.sm),
                 ),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                  SizedBox(
-                    width: _PanelRow.chevronW,
-                    child: widget.open == null
-                        ? null
-                        : GestureDetector(
-                            onTap: widget.onChevron,
+                  SizedBox(width: PanelRow.iconW, child: Center(child: widget.lead)),
+                  const SizedBox(width: PanelRow.gap),
+                  Expanded(
+                    child: Row(children: [
+                      Flexible(
+                        child: FitText(widget.label,
+                            minScale: .85,
+                            style: TextStyle(
+                              fontSize: Fs.sm,
+                              height: 1.2,
+                              fontWeight: FontWeight.w500,
+                              color: on || _h ? C.text : C.text2,
+                            )),
+                      ),
+                      if (widget.open != null)
+                        GestureDetector(
+                          onTap: widget.onChevron,
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 3),
                             child: AnimatedRotation(
                               turns: widget.open! ? 0 : -.25,
-                              duration: const Duration(milliseconds: 160),
-                              child: const Icon(Ic.mExpandMoreRounded, size: 13, color: C.faint),
+                              duration: Mo.base,
+                              curve: Mo.ease,
+                              child: const Icon(Ic.mExpandMoreRounded, size: 14, color: C.faint),
                             ),
                           ),
-                  ),
-                  SizedBox(width: _PanelRow.iconW, child: Center(child: widget.lead)),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: FitText(widget.label,
-                        minScale: .85,
-                        style: TextStyle(
-                          fontSize: Fs.sm,
-                          height: 1.2,
-                          fontWeight: FontWeight.w500,
-                          color: on || _h ? C.text : C.text2,
-                        )),
+                        ),
+                    ]),
                   ),
                   if (widget.hint != null) ...[const SizedBox(width: Sp.sm), Text(widget.hint!, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]))],
                   if (widget.count != null && widget.count! > 0)
@@ -953,7 +885,7 @@ class _ElbowPainter extends CustomPainter {
   final double x0, endX;
   final bool lit;
 
-  double _x(int level) => x0 + (level - 1) * _PanelRow.indent;
+  double _x(int level) => x0 + (level - 1) * PanelRow.indent;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -998,7 +930,7 @@ class _StatusLine extends StatelessWidget {
     final started = f.running || f.elapsed > 0;
     final secs = f.stopwatch ? f.elapsed : f.remaining;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Sp.md - 2 + _PanelRow.padL + _PanelRow.chevronW + _PanelRow.iconW / 2 - 2, 6, 14, 16),
+      padding: const EdgeInsets.fromLTRB(PanelRow.gutter + PanelRow.padL + PanelRow.iconW / 2 - 2, 6, 14, 16),
       child: Row(children: [
         AnimatedContainer(
           duration: springMs,
@@ -1009,7 +941,7 @@ class _StatusLine extends StatelessWidget {
             borderRadius: BorderRadius.circular(2),
           ),
         ),
-        const SizedBox(width: _PanelRow.iconW / 2 - 2 + 10),
+        const SizedBox(width: PanelRow.iconW / 2 - 2 + PanelRow.gap),
         if (started)
           GestureDetector(
             onTap: () => nav.go(Dest.focus),

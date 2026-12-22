@@ -14,6 +14,7 @@ import '../focus/focus_view.dart' show FocusController;
 import 'task_extras.dart';
 import 'task_fx.dart';
 import '../../app/lang.dart';
+import '../ai/ask_tiqo.dart';
 
 Future<String?> pickList(BuildContext context, {String? current}) async {
   final s = AppState.instance;
@@ -110,6 +111,7 @@ Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool from
             MenuOpt('toggle', task.isOpen ? tr('Complete', 'Completar') : tr('Reopen', 'Reabrir'), icon: Ic.mCheckCircleOutline),
             if (task.isOpen) MenuOpt('stage', s.inProgress(task) ? tr('Back to To do', 'Volver a Por hacer') : tr('Start (in progress)', 'Empezar (en curso)'), icon: s.inProgress(task) ? Ic.rotateCcw : Ic.play),
             if (!task.isNote && task.isOpen) MenuOpt('focus', tr('Start Focus', 'Empezar Focus'), icon: Ic.timer),
+            MenuOpt('ask', tr('Ask Tiqo', 'Pregúntale a Tiqo'), icon: Ic.chatAi),
             if (!lean) ...[
               MenuOpt('date', tr('Date', 'Fecha'), icon: Ic.calendar, divider: true),
               MenuOpt('priority', tr('Priority', 'Prioridad'), icon: Ic.flag),
@@ -140,6 +142,8 @@ Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool from
       toast(context, tr('Deleted', 'Borrada'), undo: true);
     case 'toggle':
       finishTask(context, task);
+    case 'ask':
+      await askTiqo(context, task: task);
     case 'stage':
       s.setStage(task, s.inProgress(task) ? 0 : 1);
     case 'date':

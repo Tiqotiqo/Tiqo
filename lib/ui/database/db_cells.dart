@@ -62,11 +62,11 @@ class OptChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.fromLTRB(7, 2, 8, 2),
-        decoration: BoxDecoration(color: C.active, borderRadius: BorderRadius.circular(R.pill)),
+        decoration: BoxDecoration(color: tintBg(Color(o.color)), borderRadius: BorderRadius.circular(R.pill)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 7, height: 7, decoration: BoxDecoration(color: Color(o.color), shape: BoxShape.circle)),
           const SizedBox(width: 6),
-          Flexible(child: Text(o.name.isEmpty ? '—' : o.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2))),
+          Flexible(child: Text(o.name.isEmpty ? '—' : o.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: tintInk(Color(o.color))))),
         ]),
       );
 }

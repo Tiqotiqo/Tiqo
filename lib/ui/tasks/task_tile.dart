@@ -29,7 +29,6 @@ class TagPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tq = Tq.of(context);
     final c = tagColor(tag);
     return GestureDetector(
       onTap: onTap,
@@ -37,11 +36,11 @@ class TagPill extends StatelessWidget {
         height: 20,
         constraints: const BoxConstraints(maxWidth: 140),
         padding: const EdgeInsets.symmetric(horizontal: 7),
-        decoration: BoxDecoration(color: C.hover, borderRadius: BorderRadius.circular(R.xs), border: Border.all(color: C.line)),
+        decoration: BoxDecoration(color: tintBg(c), borderRadius: BorderRadius.circular(R.xs)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 6, height: 6, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
           const SizedBox(width: 5),
-          Flexible(child: Text(tag, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xxs, height: 1, fontWeight: FontWeight.w500, color: tq.dark ? C.text2 : tq.text))),
+          Flexible(child: Text(tag, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xxs, height: 1, fontWeight: FontWeight.w500, color: tintInk(c)))),
         ]),
       ),
     );
@@ -655,7 +654,7 @@ class _TaskCols extends StatelessWidget {
       const SizedBox(width: Sp.lg),
       if (showList)
         SizedBox(
-          width: 132,
+          width: 164,
           child: list == null ? null : _ListPill(icon: list.emoji.isEmpty ? Ic.list : glyphIcon(glyphKey(list.emoji)) ?? Ic.list, name: list.name, color: list.colorValue),
         ),
       AnimatedOpacity(

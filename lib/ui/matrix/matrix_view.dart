@@ -31,10 +31,10 @@ class _Quad {
 }
 
 final _quads = [
-  _Quad(1, tr('Do it now', 'Hazlo ya'), tr('Urgent and important', 'Urgente e importante'), C.muted, true, true, Ic.clockAlert),
-  _Quad(2, tr('Schedule it', 'Planifícalo'), tr('Important, not urgent', 'Importante, no urgente'), C.muted, true, false, Ic.calendar),
-  _Quad(3, tr('Delegate it', 'Delégalo'), tr('Urgent, not important', 'Urgente, no importante'), C.muted, false, true, Ic.send),
-  _Quad(4, tr('Drop it', 'Déjalo'), tr('Neither urgent nor important', 'Ni urgente ni importante'), C.muted, false, false, Ic.archive),
+  _Quad(1, tr('Do it now', 'Hazlo ya'), tr('Urgent and important', 'Urgente e importante'), C.late, true, true, Ic.clockAlert),
+  _Quad(2, tr('Schedule it', 'Planifícalo'), tr('Important, not urgent', 'Importante, no urgente'), C.blue, true, false, Ic.calendar),
+  _Quad(3, tr('Delegate it', 'Delégalo'), tr('Urgent, not important', 'Urgente, no importante'), C.amber, false, true, Ic.send),
+  _Quad(4, tr('Drop it', 'Déjalo'), tr('Neither urgent nor important', 'Ni urgente ni importante'), C.slate, false, false, Ic.archive),
 ];
 
 class MatrixView extends StatelessWidget {
@@ -84,7 +84,7 @@ class MatrixView extends StatelessWidget {
             MRound(Ic.slidersHorizontal, tip: tr('Set up', 'Configurar'), onTap: () => _configure(context)),
         ],
       ),
-      Padding(padding: EdgeInsets.fromLTRB(wide ? 26 : M.side, 0, wide ? 26 : M.side, Sp.lg), child: rule),
+      Padding(padding: EdgeInsets.fromLTRB(pageSide(context), 0, pageSide(context), Sp.lg), child: rule),
       Expanded(
         child: LayoutBuilder(builder: (context, c) {
           final grid = wide && c.maxWidth >= 640 && c.maxHeight >= 440;
@@ -92,7 +92,7 @@ class MatrixView extends StatelessWidget {
             return EdgeFade(
               bottom: 0,
               child: ListView(
-              padding: EdgeInsets.fromLTRB(wide ? 22 : M.side, 2, wide ? 22 : M.side, MediaQuery.paddingOf(context).bottom + 24),
+              padding: EdgeInsets.fromLTRB(pageSide(context), 0, pageSide(context), MediaQuery.paddingOf(context).bottom + 24),
               children: [
                 for (final q in _quads)
                   Builder(builder: (_) {
@@ -107,7 +107,7 @@ class MatrixView extends StatelessWidget {
             );
           }
           return Padding(
-            padding: const EdgeInsets.fromLTRB(22, 2, 22, 22),
+            padding: const EdgeInsets.fromLTRB(kSide, 0, kSide, kSide),
             child: _Plane(items: items),
           );
         }),
@@ -185,13 +185,12 @@ class _QuadCardState extends State<_QuadCard> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 10, 10),
-              // El icono va en gris: el color de cada tarea ya dice su prioridad, y repetirlo en el rótulo era ruido.
               child: Row(children: [
-                SizedBox(width: 26, height: 26, child: Center(child: Icon(q.icon, size: phone ? 20 : 16, color: C.muted))),
+                SizedBox(width: 26, height: 26, child: Center(child: Icon(q.icon, size: phone ? 20 : 18, color: q.color))),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(q.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: phone ? Fs.lg : Fs.md, fontWeight: phone ? FontWeight.w700 : FontWeight.w500, color: kText)),
+                    Text(q.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, letterSpacing: -.3, color: kText)),
                     Text(q.hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: kFaint)),
                   ]),
                 ),
@@ -362,7 +361,7 @@ class _ZoneState extends State<_Zone> {
         final hot = cand.isNotEmpty;
         return AnimatedContainer(
           duration: Mo.fast,
-          color: hot ? C.s4 : (lead ? C.s3 : Colors.transparent),
+          color: hot ? Color.alphaBlend(tintBg(q.color, .1), C.s4) : (lead ? Color.alphaBlend(tintBg(q.color, .05), C.s3) : Colors.transparent),
           padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.lg, Sp.md, Sp.sm),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
@@ -371,6 +370,7 @@ class _ZoneState extends State<_Zone> {
             Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               Expanded(
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Padding(padding: const EdgeInsets.only(right: Sp.sm + 2, bottom: 5), child: Icon(q.icon, size: 18, color: q.color)),
                   Flexible(child: Text(q.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, color: lead ? C.text : C.text2))),
                   const SizedBox(width: Sp.sm),
                   Padding(

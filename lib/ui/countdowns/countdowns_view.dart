@@ -56,7 +56,7 @@ class CountdownsView extends StatelessWidget {
             : EdgeFade(
                 bottom: 0,
                 child: GridView.builder(
-                padding: EdgeInsets.fromLTRB(wide ? Sp.xl + 2 : 16, Sp.xs, wide ? Sp.xl + 2 : 16, 120),
+                padding: EdgeInsets.fromLTRB(wide ? Sp.xl + 2 : M.side, Sp.xs, wide ? Sp.xl + 2 : M.side, 120),
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisSpacing: Sp.md, crossAxisSpacing: Sp.md, childAspectRatio: 1.15, mainAxisExtent: (wide ? 210 : 184) * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.4)),
                 itemCount: items.length + (wide || items.length.isOdd ? 1 : 0),
                 itemBuilder: (_, j) {
@@ -86,19 +86,19 @@ class CountdownsView extends StatelessWidget {
           padding: const EdgeInsets.all(Sp.xl),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(c == null ? tr('New countdown', 'Nueva cuenta atrás') : tr('Edit countdown', 'Editar cuenta atrás'),
-                style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+                style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
             const SizedBox(height: Sp.lg),
             if (MediaQuery.sizeOf(ctx).width < 600)
               Container(
-                height: 58,
-                padding: const EdgeInsets.symmetric(horizontal: 18),
+                height: 56,
+                padding: const EdgeInsets.symmetric(horizontal: Sp.lg),
                 alignment: Alignment.centerLeft,
-                decoration: BoxDecoration(color: M.card2, borderRadius: BorderRadius.circular(20)),
+                decoration: BoxDecoration(color: M.card2, borderRadius: BorderRadius.circular(M.radius)),
                 child: TextField(
                   controller: titleC,
                   textCapitalization: TextCapitalization.sentences,
                   onSubmitted: (_) => FocusScope.of(ctx).unfocus(),
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: C.text),
+                  style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
                   cursorColor: C.text,
                   decoration: InputDecoration(
                     isCollapsed: true,
@@ -109,7 +109,7 @@ class CountdownsView extends StatelessWidget {
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
                     hintText: tr('What are you waiting for? Trip, birthday…', '¿Qué esperas? Viaje, cumple…'),
-                    hintStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: C.dim),
+                    hintStyle: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w500, color: C.dim),
                   ),
                 ),
               )
@@ -119,7 +119,7 @@ class CountdownsView extends StatelessWidget {
             if (MediaQuery.sizeOf(ctx).width < 600) ...[
               const SizedBox(height: Sp.xs),
               ClipRRect(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(M.radius),
                 child: ColoredBox(
                   color: M.card2,
                   child: Column(children: [
@@ -209,15 +209,16 @@ class _Card extends StatelessWidget {
     final when = DateFormat(calDays(now, date).abs() < 330 ? (Lang.es ? 'd MMM' : 'MMM d') : (Lang.es ? 'd MMM y' : 'MMM d, y'), Lang.code).format(date).replaceAll('.', '');
     return Hover(
       onTap: onTap,
-      r: R.lg,
-      color: C.s3,
+      r: MediaQuery.sizeOf(context).width < 600 ? M.radius : R.xl,
+      // Lo que ya pasó se apaga; lo que viene lleva su color.
+      color: Color.alphaBlend(color.withValues(alpha: days < 0 ? .03 : .1), C.s3),
       hoverColor: C.hover,
       scale: .98,
       depth: true,
       padding: const EdgeInsets.all(Sp.lg),
       builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Glyph(c.emoji, color: color, size: 18),
+          Glyph(c.emoji, color: color, size: 20),
           const SizedBox(width: Sp.sm),
           Expanded(
             child: Text(c.title.isEmpty ? tr('Untitled', 'Sin título') : c.title,
@@ -237,7 +238,7 @@ class _Card extends StatelessWidget {
           ),
           const SizedBox(width: Sp.sm),
           Padding(
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.only(bottom: Sp.xs),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               if (days != 0) Text(unit, maxLines: 1, style: const TextStyle(fontSize: Fs.sm, height: 1.25, color: C.text2, fontWeight: FontWeight.w600)),
               Text(c.hasTime ? _left(c, now) : when, maxLines: 1, style: const TextStyle(fontSize: Fs.xs, height: 1.25, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
@@ -245,7 +246,7 @@ class _Card extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: Sp.md),
-        DotCount(days, color: days < 0 ? C.dim : color),
+        DotCount(days, color: days < 0 ? Color.lerp(color, C.s3, .55)! : color),
       ]),
     );
   }

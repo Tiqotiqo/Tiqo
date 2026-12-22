@@ -40,6 +40,12 @@ class DotMatrixText extends StatefulWidget {
   final Color? glow;
   final double maxPitch;
 
+  /// Lo que mide de punto a punto, para cuadrar lo que vaya debajo.
+  static double inkWidth(String text, double maxWidth, {double maxPitch = 22}) {
+    final cols = _grid(text).first.length, pitch = min(maxPitch, maxWidth / cols);
+    return max(0, pitch * cols - pitch * .3);
+  }
+
   @override
   State<DotMatrixText> createState() => _DotMatrixTextState();
 }

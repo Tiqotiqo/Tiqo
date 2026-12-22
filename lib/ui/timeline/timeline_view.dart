@@ -12,6 +12,7 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
 import '../kit.dart';
+import '../../mobile/m_kit.dart' show M;
 import '../tasks/task_detail.dart';
 import '../../app/lang.dart';
 import '../motion/motion.dart' show StrikeText;
@@ -478,7 +479,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
           SizedBox(
             width: leftW,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(Sp.lg, 0, Sp.md, 8),
+              padding: EdgeInsets.fromLTRB(pageSide(context), 0, Sp.md, 8),
               child: Align(
                 alignment: Alignment.bottomLeft,
                 child: Text(tr('${all.where((t) => t.begin != null || t.isOpen).length} tasks', '${all.where((t) => t.begin != null || t.isOpen).length} tareas'),
@@ -519,7 +520,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                     : i == rows.length
                         ? _newRow(context, today)
                         : Padding(
-                            padding: EdgeInsets.only(left: 28, right: Sp.md),
+                            padding: EdgeInsets.only(left: pageSide(context) + 20, right: Sp.md),
                             child: Align(
                               alignment: Alignment.centerLeft,
                               child: Text(tr('or drag in the space on the right', 'o arrastra en el hueco de la derecha'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.dim, fontSize: Fs.xs)),
@@ -605,14 +606,14 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
         ]);
         }),
       ),
-      _statusBar(hint, hintBad),
+      _statusBar(hint, hintBad, leftW),
     ]);
   }
 
   Widget _toolbar(BuildContext context, int count, int pct, String group, bool canSection) {
     if (MediaQuery.sizeOf(context).width < 600) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(Sp.md, Sp.xs, Sp.md, Sp.sm),
+        padding: const EdgeInsets.fromLTRB(M.side, Sp.xs, M.side, Sp.sm),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SegTabs<String>(
             dense: true,
@@ -636,33 +637,45 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
         ]),
       );
     }
+    final groups = SegTabs<String>(
+      dense: true,
+      items: [if (canSection) ('section', tr('Section', 'Sección'), null), ('list', tr('List', 'Lista'), null), ('none', tr('No groups', 'Sin grupos'), null)],
+      value: group,
+      onChanged: (v) => AppState.instance.setSetting('timelineGroup', v),
+    );
+    final zoom = SegTabs<String>(
+      dense: true,
+      items: [('day', tr('Day', 'Día'), null), ('week', tr('Week', 'Semana'), null), ('month', tr('Month', 'Mes'), null)],
+      value: _zoomKey,
+      onChanged: _setZoom,
+    );
+    final made = count == 0
+        ? const SizedBox()
+        : Text(tr('$pct% done', '$pct % hecho'),
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]));
+    final simple = IconBtn(Ic.list, tip: tr('Simple view (the classic one)', 'Vista simple (la de siempre)'), size: 32, iconSize: 16, onTap: () => AppState.instance.setSetting('timelineStyle', 'simple'));
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, Sp.xs, 22, Sp.sm),
-      child: Row(children: [
-        SegTabs<String>(
-          dense: true,
-          items: [if (canSection) ('section', tr('Section', 'Sección'), null), ('list', tr('List', 'Lista'), null), ('none', tr('No groups', 'Sin grupos'), null)],
-          value: group,
-          onChanged: (v) => AppState.instance.setSetting('timelineGroup', v),
-        ),
-        const SizedBox(width: Sp.md),
-        Expanded(
-          child: count == 0
-              ? const SizedBox()
-              : Text(tr('$pct% done', '$pct % hecho'),
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
-        ),
-        SegTabs<String>(
-          dense: true,
-          items: [('day', tr('Day', 'Día'), null), ('week', tr('Week', 'Semana'), null), ('month', tr('Month', 'Mes'), null)],
-          value: _zoomKey,
-          onChanged: _setZoom,
-        ),
-        const SizedBox(width: Sp.sm),
-        Btn(tr('Today', 'Hoy'), icon: Ic.calendar, dense: true, onTap: _goToday),
-        const SizedBox(width: Sp.xs),
-        IconBtn(Ic.list, tip: tr('Simple view (the classic one)', 'Vista simple (la de siempre)'), size: 30, iconSize: 16, onTap: () => AppState.instance.setSetting('timelineStyle', 'simple')),
-      ]),
+      padding: const EdgeInsets.fromLTRB(kSide, Sp.xs, kSide, Sp.sm),
+      child: LayoutBuilder(builder: (context, c) {
+        // Con la ficha de una tarea al lado no caben en una fila: los días bajan a la segunda.
+        if (c.maxWidth < 660) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: groups)), const SizedBox(width: Sp.md), Expanded(child: made), simple]),
+            const SizedBox(height: Sp.sm),
+            Row(children: [Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: zoom)), const Spacer(), IconBtn(Ic.calendar, size: 32, iconSize: 16, tip: tr('Today', 'Hoy'), onTap: _goToday)]),
+          ]);
+        }
+        return Row(children: [
+          groups,
+          const SizedBox(width: Sp.md),
+          Expanded(child: made),
+          zoom,
+          const SizedBox(width: Sp.sm),
+          Btn(tr('Today', 'Hoy'), icon: Ic.calendar, onTap: _goToday),
+          const SizedBox(width: Sp.xs),
+          simple,
+        ]);
+      }),
     );
   }
 
@@ -679,7 +692,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
           onTap: () => setState(() => open ? _collapsed.add(r.key) : _collapsed.remove(r.key)),
           child: Container(
             color: hot ? C.hover : null,
-            padding: const EdgeInsets.only(left: Sp.sm, right: Sp.md),
+            padding: EdgeInsets.only(left: pageSide(context), right: Sp.md),
             child: Row(children: [
               AnimatedRotation(turns: open ? .25 : 0, duration: Mo.base, curve: Mo.ease, child: const Icon(Ic.chevronRight, size: 14, color: C.faint)),
               const SizedBox(width: 6),
@@ -702,7 +715,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
         onSecondaryTapUp: (d) => _menu(context, t, d.globalPosition),
         child: Container(
           color: hot ? C.hover : null,
-          padding: const EdgeInsets.only(left: 28, right: Sp.md),
+          padding: EdgeInsets.only(left: pageSide(context) + 20, right: Sp.md),
           child: Row(children: [
             _StatusDot(color: r.color, progress: _progress(t), done: t.isDone, milestone: t.milestone),
             const SizedBox(width: Sp.sm + 2),
@@ -719,7 +732,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
             ),
             const SizedBox(width: Sp.sm),
             if (t.due != null)
-              Text(_d(t.due!), style: TextStyle(color: late ? C.red : C.faint, fontSize: Fs.xs, fontFeatures: const [FontFeature.tabularFigures()])),
+              Text(_d(t.due!), style: TextStyle(color: late ? C.late : C.faint, fontSize: Fs.xs, fontFeatures: const [FontFeature.tabularFigures()])),
           ]),
         ),
       ),
@@ -761,7 +774,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
         r: 0,
         onTap: () => _create(today, today),
         builder: (h) => Padding(
-          padding: const EdgeInsets.only(left: 26, right: Sp.md),
+          padding: EdgeInsets.only(left: pageSide(context) + 20, right: Sp.md),
           child: Row(children: [
             Icon(Ic.plus, size: 14, color: h ? C.text : C.faint),
             const SizedBox(width: Sp.sm + 2),
@@ -1043,11 +1056,12 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
     );
   }
 
-  Widget _statusBar(String text, bool bad) {
-    final context = this.context;
+  Widget _statusBar(String text, bool bad, double leftW) {
+    return LayoutBuilder(builder: (context, c) {
+    final narrow = c.maxWidth < 760;
     return Container(
       height: 40,
-      padding: const EdgeInsets.fromLTRB(Sp.lg, 0, Sp.sm, 0),
+      padding: EdgeInsets.fromLTRB(MediaQuery.sizeOf(context).width < 600 ? M.side : leftW + Sp.lg, 0, Sp.sm, 0),
       decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.lineSoft))),
       child: Row(children: [
         if (bad) ...[const Icon(Ic.triangleAlert, size: 14, color: _clash), const SizedBox(width: Sp.sm)],
@@ -1062,7 +1076,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                 style: TextStyle(color: bad ? _clash : C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
           ),
         ),
-        if (MediaQuery.sizeOf(context).width < 600) ...[
+        if (narrow) ...[
           IconBtn(Ic.undo2, tip: tr('Undo', 'Deshacer'), onTap: _canUndo ? _undo : null),
           IconBtn(Ic.rotateCcw, tip: tr('Reset', 'Restablecer'), onTap: _canUndo ? _reset : null),
         ] else ...[
@@ -1071,6 +1085,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
         ],
       ]),
     );
+    });
   }
 }
 
