@@ -47,7 +47,7 @@ class _TimeGridState extends State<_TimeGrid> {
   final _cols = <DateTime, GlobalKey>{};
   _Live? _live;
   bool _all = false;
-  Timer? _edge;
+  Timer? _pulling;
   Timer? _tick;
   double _pull = 0;
 
@@ -69,7 +69,7 @@ class _TimeGridState extends State<_TimeGrid> {
 
   @override
   void dispose() {
-    _edge?.cancel();
+    _pulling?.cancel();
     _tick?.cancel();
     _scroll.dispose();
     super.dispose();
@@ -91,11 +91,11 @@ class _TimeGridState extends State<_TimeGrid> {
     }
     _pull = v.clamp(-10, 10);
     if (_pull == 0) {
-      _edge?.cancel();
-      _edge = null;
+      _pulling?.cancel();
+      _pulling = null;
       return;
     }
-    _edge ??= Timer.periodic(const Duration(milliseconds: 16), (_) {
+    _pulling ??= Timer.periodic(const Duration(milliseconds: 16), (_) {
       if (!_scroll.hasClients) return;
       _scroll.jumpTo((_scroll.offset + _pull).clamp(0, _scroll.position.maxScrollExtent));
     });
@@ -166,18 +166,21 @@ class _TimeGridState extends State<_TimeGrid> {
     final slim = phone && widget.days.length > 3;
     final rows = slim || widget.bare ? 0 : _WeekBars.place(widget.days, widget.tasksOn, untimed: true).$2.fold<int>(0, (a, t) => max(a, t.isEmpty ? 0 : t.reduce(max) + 1));
     const few = 4;
+    // Las horas empiezan en el mismo margen que el título.
+    final double? hoursAt = widget.bare ? null : (phone ? M.side : _edge);
+    final gutter = widget.bare || slim ? 48.0 : (phone ? 54.0 : _edge + 38);
     final nowMin = now.hour * 60 + now.minute;
     final showNow = widget.days.contains(today);
 
     return Padding(
-      padding: EdgeInsets.only(right: phone ? 12 : (widget.bare ? 12 : Sp.md)),
+      padding: EdgeInsets.only(right: phone || widget.bare ? 12 : _edge),
       child: LayoutBuilder(builder: (context, all) {
         final fullH = min(rows * _WeekBars.pitch, max(few * _WeekBars.pitch, all.maxHeight * .45));
         final barsH = (_all ? fullH : min(rows, few) * _WeekBars.pitch) + (rows == 0 ? 0 : 6);
         return Column(children: [
           if (widget.days.length > 1)
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const SizedBox(width: 48),
+              SizedBox(width: gutter),
               for (final d in widget.days) Expanded(child: _DayHead(day: d, today: d == today, slim: slim, dots: slim ? _dots(s, d) : const [], onTap: widget.onDay == null ? null : () => widget.onDay!(d))),
             ]),
           if (rows > 0)
@@ -187,7 +190,7 @@ class _TimeGridState extends State<_TimeGrid> {
               height: barsH,
               child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 SizedBox(
-                  width: 48,
+                  width: gutter,
                   child: rows <= few
                       ? null
                       : Align(
@@ -237,12 +240,13 @@ class _TimeGridState extends State<_TimeGrid> {
                   height: hourH * 24,
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     SizedBox(
-                      width: 48,
+                      width: gutter,
                       child: Stack(children: [
                         for (var h = 1; h < 24; h++)
                           Positioned(
                             top: h * hourH - 7,
-                            right: 6,
+                            left: hoursAt,
+                            right: hoursAt == null ? 6 : null,
                             child: AnimatedOpacity(
                               duration: Mo.fast,
                               opacity: showNow && (h * 60 - nowMin).abs() < 14 ? 0 : 1,
@@ -252,8 +256,9 @@ class _TimeGridState extends State<_TimeGrid> {
                         if (showNow)
                           Positioned(
                             top: nowMin / 60 * hourH - 7,
-                            right: 6,
-                            child: Text(fmtTime(now), style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                            left: hoursAt,
+                            right: hoursAt == null ? 6 : null,
+                            child: Text(fmtTime(now), style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w700, color: todayColor, fontFeatures: const [FontFeature.tabularFigures()])),
                           ),
                       ]),
                     ),
@@ -270,7 +275,7 @@ class _TimeGridState extends State<_TimeGrid> {
 
   List<Color> _dots(AppState s, DateTime d) => [
         for (final e in s.eventsOn(d).where((e) => e.allDay)) Color(e.color),
-        for (final t in widget.tasksOn(d).where((t) => !t.hasTime)) t.isOpen ? C.muted : C.ghost,
+        for (final t in widget.tasksOn(d).where((t) => !t.hasTime)) t.isOpen ? _tint(s, t) : C.ghost,
       ];
 
   Widget _column(AppState s, DateTime d, int? nowMin, bool phone) {
@@ -360,18 +365,6 @@ class _TimeGridState extends State<_TimeGrid> {
             },
             child: Stack(children: [
               const Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: HourDots(hourH)))),
-              if (nowMin != null)
-                Positioned(
-                  top: nowMin / 60 * hourH - 4,
-                  left: 0,
-                  right: 0,
-                  child: IgnorePointer(
-                    child: Row(children: [
-                      Container(width: 8, height: 8, decoration: const BoxDecoration(color: C.text, shape: BoxShape.circle)),
-                      const Expanded(child: SizedBox(height: 1.5, child: ColoredBox(color: C.text))),
-                    ]),
-                  ),
-                ),
               for (final (i, (_, _, item)) in spans.indexed)
                 AnimatedPositioned.fromRect(
                   key: ValueKey(item is Task ? 't${item.id}' : 'e${(item as CalEvent).id}'),
@@ -384,6 +377,18 @@ class _TimeGridState extends State<_TimeGrid> {
                     ghost: live != null && live.id != null && live.id == (item is Task ? item.id : (item as CalEvent).id),
                     onPull: _near,
                     onResize: (len) => _resized(item, len),
+                  ),
+                ),
+              if (nowMin != null)
+                Positioned(
+                  top: nowMin / 60 * hourH - 4,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    child: Row(children: [
+                      Container(width: 8, height: 8, decoration: BoxDecoration(color: todayColor, shape: BoxShape.circle)),
+                      Expanded(child: SizedBox(height: 1.5, child: ColoredBox(color: todayColor))),
+                    ]),
                   ),
                 ),
               if (live != null && live.day == d)
@@ -461,17 +466,17 @@ class _DayHead extends StatelessWidget {
       maxLines: 1,
       softWrap: false,
       overflow: TextOverflow.fade,
-      style: TextStyle(color: today ? C.text : C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w600),
+      style: TextStyle(color: today ? todayColor : C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w600),
     );
     Widget number(bool h) => AnimatedContainer(
           duration: Mo.fast,
           width: slim ? 30 : 26,
           height: slim ? 30 : 26,
           alignment: Alignment.center,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: today ? C.primary : (h ? C.s7 : Colors.transparent)),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: today ? todayColor : (h ? C.s7 : Colors.transparent)),
           child: Text('${day.day}',
               textScaler: TextScaler.noScaling,
-              style: TextStyle(fontSize: slim ? Fs.base : Fs.md, height: 1, fontWeight: today ? FontWeight.w700 : FontWeight.w600, color: today ? C.onPrimary : C.text2, fontFeatures: const [FontFeature.tabularFigures()])),
+              style: TextStyle(fontSize: slim ? Fs.base : Fs.md, height: 1, fontWeight: today ? FontWeight.w700 : FontWeight.w600, color: today ? todayInk : C.text2, fontFeatures: const [FontFeature.tabularFigures()])),
         );
     return Hover(
       onTap: onTap,

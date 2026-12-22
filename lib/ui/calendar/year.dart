@@ -12,7 +12,7 @@ class _Year extends StatelessWidget {
   /// Hueco de un mes dentro de la vista, para que la vista crezca desde él.
   static Rect cell(Size s, int month, bool wide) {
     final n = cols(s.width);
-    final (side, gap) = wide ? (20.0, Sp.md) : (M.side, 10.0);
+    final (side, gap) = wide ? (_edge - Sp.lg, Sp.md) : (M.side, 10.0);
     final w = (s.width - side * 2 - gap * (n - 1)) / n;
     final h = height(w, wide);
     return Rect.fromLTWH(side + ((month - 1) % n) * (w + gap), 4 + ((month - 1) ~/ n) * (h + gap), w, h);
@@ -30,7 +30,7 @@ class _Year extends StatelessWidget {
     final top = counts.values.fold<int>(1, max);
     return LayoutBuilder(builder: (context, c) {
       final n = cols(c.maxWidth);
-      final (side, gap) = wide ? (20.0, Sp.md) : (M.side, 10.0);
+      final (side, gap) = wide ? (_edge - Sp.lg, Sp.md) : (M.side, 10.0);
       final w = (c.maxWidth - side * 2 - gap * (n - 1)) / n;
       return EdgeFade(
         child: SingleChildScrollView(
@@ -127,11 +127,11 @@ class _YearDayState extends State<_YearDay> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: widget.today ? C.primary : (_h ? C.picked : (n > 0 ? Colors.white.withValues(alpha: .07 + .2 * min(1, n / widget.top)) : null)),
+                color: widget.today ? todayColor : (_h ? C.picked : (n > 0 ? Colors.white.withValues(alpha: .07 + .2 * min(1, n / widget.top)) : null)),
               ),
               child: Text('${widget.day.day}',
                   textScaler: TextScaler.noScaling,
-                  style: TextStyle(fontSize: Fs.micro, fontWeight: widget.today || n > 0 ? FontWeight.w700 : FontWeight.w500, color: widget.today ? C.onPrimary : (_h || n > 0 ? C.text : C.faint), fontFeatures: const [FontFeature.tabularFigures()])),
+                  style: TextStyle(fontSize: Fs.micro, fontWeight: widget.today || n > 0 ? FontWeight.w700 : FontWeight.w500, color: widget.today ? todayInk : (_h || n > 0 ? C.text : C.faint), fontFeatures: const [FontFeature.tabularFigures()])),
             ),
           ),
         ),

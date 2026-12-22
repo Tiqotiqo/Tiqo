@@ -18,6 +18,8 @@ String momentName(DateTime now, {required int open, required int? examIn}) {
   return busy ? tr('One last push', 'Último empujón') : tr('Quiet night', 'Noche tranquila');
 }
 
+String _short(DateTime d) => DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d).replaceAll('.', '');
+
 /// Lo que viene con fecha: exámenes de las asignaturas y cuentas atrás.
 List<({String title, DateTime date, Color color, bool exam})> _comingDates(AppState s, DateTime today, {int days = 60}) {
   final out = <({String title, DateTime date, Color color, bool exam})>[];
@@ -114,7 +116,7 @@ class _HomeNow extends StatelessWidget {
                       ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Expanded(child: jot),
                           const SizedBox(width: Sp.md),
-                          const _Shortcuts(),
+                          _Shortcuts(height: k == 1 ? 37 : null),
                         ])
                       : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [jot, const SizedBox(height: Sp.md), const _Shortcuts()]),
                 )
@@ -230,9 +232,16 @@ class _Moment extends StatelessWidget {
               const SizedBox(height: Sp.xs),
               FitText(name, minScale: .6, style: TextStyle(fontSize: wide ? 48 : Fs.x3 + 4, fontWeight: FontWeight.w700, letterSpacing: wide ? -1.8 : -1.2, height: 1.05, color: C.text)),
               const SizedBox(height: Sp.sm),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w500, color: C.muted, height: 1.35)),
+              FractionallySizedBox(
+                widthFactor: wide && _photo() == null ? .43 : 1,
+                alignment: Alignment.centerLeft,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w500, color: C.muted, height: 1.35)),
+                  ),
+                ),
               ),
             ]),
           ),
@@ -440,7 +449,10 @@ class _Horizon extends StatelessWidget {
 
 /// Tres o cuatro atajos en fichas, debajo de la caja de apuntar (1.35).
 class _Shortcuts extends StatelessWidget {
-  const _Shortcuts();
+  const _Shortcuts({this.height});
+
+  /// Al lado de la caja de apuntar, su mismo alto.
+  final double? height;
 
   @override
   Widget build(BuildContext context) {
@@ -454,7 +466,7 @@ class _Shortcuts extends StatelessWidget {
       if (Vault.instance.subjects.isNotEmpty) (Ic.student, tr('Study', 'Estudiar'), () => Nav.instance.go(Dest.study)),
     ];
     return Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
-      for (final (icon, label, onTap) in items) Btn(label, icon: icon, dense: true, pill: true, onTap: onTap),
+      for (final (icon, label, onTap) in items) SizedBox(height: height, child: Btn(label, icon: icon, dense: true, pill: true, onTap: onTap)),
     ]);
   }
 }
@@ -479,7 +491,8 @@ class _Section extends StatelessWidget {
               ],
             ]),
           ),
-          if (action != null) Btn(action!.$1, dense: true, ghost: true, onTap: action!.$2),
+          // Su letra acaba en el borde de lo de debajo; el fondo al pasar el ratón sale por fuera.
+          if (action != null) Transform.translate(offset: const Offset(Sp.md, 0), child: Btn(action!.$1, dense: true, ghost: true, onTap: action!.$2)),
         ]),
       );
 }
@@ -749,7 +762,7 @@ class _TaskMeta extends StatelessWidget {
     final when = t.due == null
         ? null
         : late
-            ? (big ? tr('overdue since ${DateFormat('d MMM', Lang.code).format(t.due!)}', 'vencida desde el ${DateFormat('d MMM', Lang.code).format(t.due!)}') : DateFormat('d MMM', Lang.code).format(t.due!))
+            ? (big ? tr('overdue since ${_short(t.due!)}', 'vencida desde el ${_short(t.due!)}') : _short(t.due!))
             : (t.hasTime ? (big ? tr('today at ${fmtTime(t.due!)}', 'hoy a las ${fmtTime(t.due!)}') : fmtTime(t.due!)) : tr('today', 'hoy'));
     final st = TextStyle(fontSize: big ? Fs.sm : Fs.xs, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: const [ui.FontFeature.tabularFigures()]);
     final size = big ? 15.0 : 13.0;
@@ -949,7 +962,7 @@ class _DayDots extends StatelessWidget {
     final dots = <Widget>[
       for (final c in marks) _dot(ring: c),
       for (final e in events) _dot(fill: Color(e.color)),
-      for (final t in tasks) t.isDone ? _dot(fill: C.dim) : _dot(ring: C.muted, thin: true),
+      for (final t in tasks) t.isDone ? _dot(fill: C.dim) : _dot(ring: AppState.instance.listOf(t)?.colorValue ?? C.muted, thin: true),
     ];
     final more = dots.length - _max;
     return Hover(
@@ -963,13 +976,14 @@ class _DayDots extends StatelessWidget {
           width: 30,
           height: 30,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: isToday ? C.text : (h ? C.s5 : null), shape: BoxShape.circle),
-          child: Text('${day.day}', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: isToday ? C.bg : (weekend ? C.muted : C.text2), fontFeatures: const [ui.FontFeature.tabularFigures()])),
+          decoration: BoxDecoration(color: isToday ? todayColor : (h ? C.s5 : null), shape: BoxShape.circle),
+          child: Text('${day.day}', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: isToday ? todayInk : (weekend ? C.muted : C.text2), fontFeatures: const [ui.FontFeature.tabularFigures()])),
         ),
         const SizedBox(height: Sp.sm),
         SizedBox(
           // Dos filas de puntos como mucho; el resto se cuenta con «+N».
           height: 8 * 2 + 4,
+          width: 52,
           child: Wrap(alignment: WrapAlignment.center, spacing: 4, runSpacing: 4, children: [
             ...dots.take(more > 0 ? _max - 1 : _max),
             if (more > 0) Text('+${more + 1}', style: const TextStyle(fontSize: Fs.micro, fontWeight: FontWeight.w700, color: C.faint, height: 1)),

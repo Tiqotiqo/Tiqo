@@ -12,6 +12,7 @@ import '../common.dart';
 import '../kit.dart' show SegTabs, Hover, reduceMotion;
 import '../tasks/quick_add.dart';
 import '../tasks/task_tile.dart';
+import 'day_strip.dart' show todayColor;
 import 'today_view.dart';
 import '../../app/icons.dart';
 import '../../app/lang.dart';
@@ -149,22 +150,21 @@ class _UpcomingViewState extends State<UpcomingView> {
                                       Padding(
                                         padding: const EdgeInsets.fromLTRB(8, 4, 6, 12),
                                         child: Row(children: [
-                                          Flexible(
-                                            child: Text(_dayName(d, today),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
+                                          Expanded(
+                                            child: Row(children: [
+                                              Flexible(
+                                                child: Text(_dayName(d, today),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
+                                              ),
+                                              if (d == today) Container(width: 6, height: 6, margin: const EdgeInsets.only(left: 5), decoration: BoxDecoration(color: todayColor, shape: BoxShape.circle)),
+                                              const SizedBox(width: Sp.sm),
+                                              Text(DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d),
+                                                  style: const TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+                                            ]),
                                           ),
-                                          const SizedBox(width: Sp.sm),
-                                          Text(DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d),
-                                              style: const TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
-                                          const SizedBox(width: Sp.md),
-                                          if (total == 0)
-                                            const Spacer()
-                                          else
-                                            Expanded(
-                                              child: Align(alignment: Alignment.centerRight, child: StepDots(doneN, total)),
-                                            ),
+                                          if (total > 0) ...[const SizedBox(width: Sp.sm), StepDots(doneN, total)],
                                         ]),
                                       ),
                                       Expanded(

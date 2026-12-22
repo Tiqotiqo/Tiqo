@@ -274,10 +274,10 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
               wash: false,
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
-                width: 44,
-                height: 44,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: empty ? Colors.white.withValues(alpha: .08) : accent),
-                child: Icon(Ic.mArrowUpwardRounded, size: 24, color: empty ? C.dim : onAccent(accent)),
+                child: Icon(Ic.mArrowUpwardRounded, size: 22, color: empty ? C.dim : onAccent(accent)),
               ),
             ),
           ]),

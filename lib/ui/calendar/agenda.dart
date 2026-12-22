@@ -53,10 +53,10 @@ class _Agenda extends StatelessWidget {
               builder: (_) => SizedBox(
                 width: 68,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${d.day}', style: TextStyle(fontSize: Fs.x3, height: 1, fontWeight: FontWeight.w700, letterSpacing: -1, color: d == today ? C.text : C.text2, fontFeatures: const [FontFeature.tabularFigures()])),
+                  Text('${d.day}', style: TextStyle(fontSize: Fs.x3, height: 1, fontWeight: FontWeight.w700, letterSpacing: -1, color: d == today ? todayColor : C.text2, fontFeatures: const [FontFeature.tabularFigures()])),
                   const SizedBox(height: 4),
                   Text(d == today ? tr('Today', 'Hoy') : (d == addDays(today, 1) ? tr('Tomorrow', 'Mañana') : toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(d))),
-                      maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: d == today ? C.text2 : C.faint)),
+                      maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: d == today ? todayColor : C.faint)),
                 ]),
               ),
             ),
@@ -82,7 +82,7 @@ class _Agenda extends StatelessWidget {
     }
     flush();
     return EdgeFade(
-      child: ListView(padding: const EdgeInsets.fromLTRB(Sp.xl - 4, Sp.sm, Sp.xl, 100), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(_edge - Sp.sm, Sp.sm, _edge, 100), children: [
         for (final r in rows) Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 860), child: r)),
       ]),
     );

@@ -49,7 +49,7 @@ class MUpcoming extends StatelessWidget {
     for (final d in days) {
       final String key;
       if (d.isBefore(monthStart)) {
-        final mon = addDays(d, -(d.weekday - 1));
+        final mon = addDays(d, -((d.weekday - s.weekStart) % 7));
         key = tr('Week of ${DateFormat('MMM d', 'en').format(mon)}', 'Semana del ${DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(mon)}');
       } else {
         key = toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(d));
@@ -246,7 +246,7 @@ class _Day extends StatelessWidget {
                       label: tr('${tasks.length} tasks', '${tasks.length} tareas'),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         for (var i = 0; i < tasks.length && i < 6; i++)
-                          Container(width: 5, height: 5, margin: const EdgeInsets.only(left: 4), decoration: const BoxDecoration(shape: BoxShape.circle, color: C.muted)),
+                          Container(width: 5, height: 5, margin: const EdgeInsets.only(left: 4), decoration: BoxDecoration(shape: BoxShape.circle, color: AppState.instance.listOf(tasks[i])?.colorValue ?? C.muted)),
                         if (tasks.length > 6) Padding(padding: const EdgeInsets.only(left: 5), child: Text('+${tasks.length - 6}', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w600))),
                       ]),
                     ),

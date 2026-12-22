@@ -305,14 +305,16 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
             final c = Mo.move.transform(_compact.value);
             final squeeze = 22.0 * c;
             final height = dockHeight - 10 * c;
-            // El botón + ocupa exactamente su círculo, así su borde derecho cae en el mismo margen que el izquierdo de la barra.
-            final fabW = widget.fab != null ? height : 0.0;
+            // El botón + mide lo mismo que la barra, y su borde derecho cae en el mismo margen que el izquierdo de ella.
+            final fabW = widget.fab != null ? height + 10 : 0.0;
             final barW = screenW - dockMargin * 2 - fabW - squeeze * 2;
             _slot = (barW - _inset * 2) / n;
             final press = Mo.enter.transform(_press.value);
-            final left = _inset + _slot * _from.value + 2;
-            final right = _inset + _slot * (_to.value + 1) - 2;
             final lensH = height - _inset * 2 + 2 * press;
+            // La lente es un disco, como el del día elegido: viaja estirándose y se cierra al llegar.
+            final trim = _max(2, (_slot - lensH) / 2);
+            final left = _inset + _slot * _from.value + trim;
+            final right = _inset + _slot * (_to.value + 1) - trim;
             return Transform.translate(offset: Offset(0, -12 * Mo.enter.transform(_tug.value)), child: Padding(padding: EdgeInsets.symmetric(horizontal: squeeze), child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               RawGestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -364,7 +366,7 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
                                 gradient: LinearGradient(
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter,
-                                  colors: [Colors.white.withValues(alpha: .16 + .05 * press), Colors.white.withValues(alpha: .08 + .05 * press)],
+                                  colors: [Colors.white.withValues(alpha: .24 + .05 * press), Colors.white.withValues(alpha: .14 + .05 * press)],
                                 ),
                               ),
                             ),
@@ -390,9 +392,9 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
               if (widget.fab != null) ...[
                 const SizedBox(width: 10),
                 SizedBox(
-                  width: height - 10,
+                  width: height,
                   height: height,
-                  child: Center(child: SizedBox(width: height - 10, height: height - 10, child: widget.fab)),
+                  child: widget.fab,
                 ),
               ],
             ])));
@@ -467,11 +469,11 @@ class DockGlass extends StatelessWidget {
   }
 }
 
-/// Más color y algo menos de luz: se ve lo que pasa por debajo sin que compita con los iconos.
+/// Más color y bastante menos de luz: se ve lo que pasa por debajo, pero una portada clara no se come los iconos.
 const _vivid = ColorFilter.matrix([
-  1.29, -.501, -.051, 0, 0, //
-  -.149, .939, -.051, 0, 0, //
-  -.149, -.501, 1.389, 0, 0, //
+  .955, -.371, -.038, 0, 0, //
+  -.110, .695, -.038, 0, 0, //
+  -.110, -.371, 1.028, 0, 0, //
   0, 0, 0, 1, 0,
 ]);
 
@@ -526,7 +528,7 @@ class _Item extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = destShort(dest);
-    final tint = Color.lerp(C.text.withValues(alpha: .55), C.text, lit)!;
+    final tint = Color.lerp(C.text.withValues(alpha: .74), C.text, lit)!;
     return Semantics(
       button: true,
       selected: lit > .5,

@@ -15,6 +15,7 @@ import '../common.dart';
 import '../dots.dart';
 import '../glyph.dart';
 import '../kit.dart';
+import '../today/day_strip.dart' show todayColor;
 import '../../app/lang.dart';
 
 final _weekdays = Lang.es ? ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'] : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -131,7 +132,7 @@ class _StatsViewState extends State<StatsView> {
                             Text(tr('${st.avgPerDay.toStringAsFixed(1)} per day · ${st.created} created', '${st.avgPerDay.toStringAsFixed(1)} al día · ${st.created} creadas'),
                                 maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: _tab)),
                             const SizedBox(height: Sp.xl),
-                            _Bars(values: st.perDay, labels: labels, highlight: _days - 1, height: 188, average: true),
+                            _Bars(values: st.perDay, labels: labels, highlight: _days - 1, color: todayColor, height: 188, average: true),
                           ]),
                         ),
                         _Card(
@@ -168,7 +169,7 @@ class _StatsViewState extends State<StatsView> {
                                 ),
                               )
                             else
-                              _Bars(values: st.focusPerDay, labels: labels, highlight: _days - 1, unit: ' min', height: 132),
+                              _Bars(values: st.focusPerDay, labels: labels, highlight: _days - 1, color: todayColor, unit: ' min', height: 132),
                           ]),
                         ),
                         _Card(
@@ -546,7 +547,8 @@ class _Overdue extends StatelessWidget {
 }
 
 class _Bars extends StatelessWidget {
-  const _Bars({required this.values, this.labels, this.highlight = -1, this.unit = '', this.height = 140, this.average = false});
+  const _Bars({required this.values, this.labels, this.highlight = -1, this.unit = '', this.height = 140, this.average = false, this.color = C.text});
+  final Color color;
   final List<int> values;
   final List<String>? labels;
   final int highlight;
@@ -571,6 +573,7 @@ class _Bars extends StatelessWidget {
     }
     return DotChart(
       series: [shown],
+      colors: [color],
       labels: labels,
       tips: [for (final v in shown) '$v$unit'],
       highlight: hi,

@@ -152,7 +152,7 @@ class _Groups extends StatelessWidget {
           for (final (gi, (name, list)) in groups.indexed) ...[
             if (name != null)
               Padding(
-                padding: EdgeInsets.fromLTRB(Sp.xs, gi == 0 && first ? 0 : Sp.xl, Sp.xs, Sp.sm),
+                padding: EdgeInsets.only(top: gi == 0 && first ? 0 : Sp.xl, bottom: Sp.sm),
                 child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted)),
               )
             else if (gi > 0)

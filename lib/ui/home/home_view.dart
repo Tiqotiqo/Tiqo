@@ -31,6 +31,7 @@ import '../calendar/calendars_dialog.dart' show showEvent;
 import '../dots.dart' show DotCount;
 import '../library/book_links.dart' show ReadingCard, readingNow;
 import '../mascot.dart';
+import '../today/day_strip.dart' show todayColor, todayInk;
 import '../motion/motion.dart' show StrikeText;
 import '../ai/ask_tiqo.dart';
 import '../ascii/ascii_field.dart' show AsciiMotion;

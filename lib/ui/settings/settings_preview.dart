@@ -114,8 +114,8 @@ class _LookPreview extends StatelessWidget {
                 width: 28,
                 height: 28,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: addDays(from, i) == dateOnly(now) ? accent : null),
-                child: Text('${addDays(from, i).day}', textScaler: TextScaler.noScaling, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: addDays(from, i) == dateOnly(now) ? onAccent(accent) : C.muted)),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: addDays(from, i) == dateOnly(now) ? todayColor : null),
+                child: Text('${addDays(from, i).day}', textScaler: TextScaler.noScaling, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: addDays(from, i) == dateOnly(now) ? todayInk : C.muted)),
               ),
             ]),
           ),
@@ -447,7 +447,7 @@ class _TasksPreview extends StatelessWidget {
                       Text(DateFormat('EEEEE', Lang.code).format(addDays(from, i)).toUpperCase(), textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: Fs.micro, color: C.dim, fontWeight: FontWeight.w600)),
                       SizedBox(
                         height: 28,
-                        child: Center(child: Text('${addDays(from, i).day}', textScaler: TextScaler.noScaling, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: addDays(from, i) == dateOnly(now) ? C.text : C.faint))),
+                        child: Center(child: Text('${addDays(from, i).day}', textScaler: TextScaler.noScaling, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: addDays(from, i) == dateOnly(now) ? todayColor : C.faint))),
                       ),
                     ]),
                   ),
@@ -507,17 +507,13 @@ class _RemindPreview extends StatelessWidget {
         const SizedBox(height: Sp.lg),
         SizedBox(
           height: 10,
-          child: Row(children: [
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             for (var h = 0; h < 24; h++)
-              Expanded(
-                child: Center(
-                  child: AnimatedContainer(
-                    duration: Mo.base,
-                    width: rows.any((r) => r.$1 ~/ 60 == h) ? 9 : 5,
-                    height: rows.any((r) => r.$1 ~/ 60 == h) ? 9 : 5,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: rows.any((r) => r.$1 ~/ 60 == h) ? C.text : C.s7),
-                  ),
-                ),
+              AnimatedContainer(
+                duration: Mo.base,
+                width: rows.any((r) => r.$1 ~/ 60 == h) ? 9 : 5,
+                height: rows.any((r) => r.$1 ~/ 60 == h) ? 9 : 5,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: rows.any((r) => r.$1 ~/ 60 == h) ? C.text : C.s7),
               ),
           ]),
         ),
@@ -525,9 +521,9 @@ class _RemindPreview extends StatelessWidget {
         for (final (m, t, id) in rows)
           _Spot(
             {id},
-            grow: 0,
+            grow: 6,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 7),
+              padding: const EdgeInsets.symmetric(vertical: 7),
               child: Row(children: [
                 ConstrainedBox(constraints: const BoxConstraints(minWidth: 46), child: Text(fmtMinutes(m), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [ui.FontFeature.tabularFigures()]))),
                 const SizedBox(width: Sp.md),

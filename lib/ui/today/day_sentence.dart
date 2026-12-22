@@ -8,6 +8,7 @@ import '../../app/nav.dart';
 import '../../app/tokens.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
+import '../common.dart' show fmtTime;
 import '../kit.dart' show Hover;
 
 /// La frase de hoy, calculada sola. Para pantallas que no tienen ya las listas del día.
@@ -78,7 +79,7 @@ class DaySentence extends StatelessWidget {
   static const _grey = TextStyle(color: C.faint, fontWeight: FontWeight.w600);
   static const _white = TextStyle(color: C.text, fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.3, height: 1.2);
 
-  String _hm(DateTime d) => DateFormat.Hm(Lang.code).format(d);
+  String _hm(DateTime d) => fmtTime(d);
 
   String get _hello {
     final h = now.hour;
@@ -268,7 +269,7 @@ class _SentenceFactState extends State<SentenceFact> with SingleTickerProviderSt
         );
       },
     );
-    final tail = widget.tail.isEmpty ? null : Text(widget.tail, style: DaySentence._grey);
+    final tail = widget.tail.isEmpty ? null : Text(widget.tail, style: DaySentence._white.copyWith(color: C.faint));
     Widget glue(Widget w) => tail == null ? w : Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: w), tail]);
     if (widget.onTap == null) return glue(body);
     return glue(Hover(

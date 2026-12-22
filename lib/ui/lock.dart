@@ -4,6 +4,7 @@ import 'dart:math' show max, pi, sin;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:solar_icons/solar_icons.dart';
 
 import '../app/icons.dart';
 import '../data/app_state.dart';
@@ -230,7 +231,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
               scale: .92,
               color: k == 'ok' ? C.primary : null,
               hoverColor: k == 'ok' ? const Color(0x14000000) : C.hover,
-              builder: (h) => Center(child: Icon(k == 'ok' ? Ic.check : Ic.chevronLeft, size: 20, color: k == 'ok' ? C.onPrimary : (h ? C.text : C.muted))),
+              builder: (h) => Center(child: Icon(k == 'ok' ? Ic.check : SolarIconsOutline.backspace, size: 22, color: k == 'ok' ? C.onPrimary : (h ? C.text : C.muted))),
             ),
           ),
         ),

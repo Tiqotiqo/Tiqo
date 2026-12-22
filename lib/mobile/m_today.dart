@@ -27,6 +27,7 @@ import '../ui/review/week_review.dart';
 import '../ui/search/command_palette.dart';
 import '../ui/tasks/task_tile.dart';
 import '../ui/today/day_sentence.dart';
+import '../ui/today/day_strip.dart';
 import 'm_kit.dart';
 import '../app/lang.dart';
 
@@ -38,7 +39,9 @@ class MToday extends StatefulWidget {
   State<MToday> createState() => _MTodayState();
 }
 
-class _MTodayState extends State<MToday> {
+class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
+  late final _turn = AnimationController(vsync: this, duration: Mo.panel, value: 1);
+  double _side = 1;
   DateTime _day = dateOnly(DateTime.now());
   DateTime _today = dateOnly(DateTime.now());
   Timer? _midnight;
@@ -54,6 +57,7 @@ class _MTodayState extends State<MToday> {
   @override
   void dispose() {
     _midnight?.cancel();
+    _turn.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -69,9 +73,23 @@ class _MTodayState extends State<MToday> {
   }
 
   void _setDay(DateTime d) {
+    final to = dateOnly(d);
+    if (to == _day) return;
     HapticFeedback.selectionClick();
-    setState(() => _day = dateOnly(d));
+    _side = to.isAfter(_day) ? 1 : -1;
+    setState(() => _day = to);
+    if (!reduceMotion) _turn.forward(from: 0);
   }
+
+  /// Lo del día entra desde el lado hacia el que vas.
+  Widget _slide(Widget child) => AnimatedBuilder(
+        animation: _turn,
+        child: child,
+        builder: (_, child) {
+          final v = Mo.enter.transform(_turn.value);
+          return Opacity(opacity: v, child: Transform.translate(offset: Offset(_side * Sp.xl * (1 - v), 0), child: child));
+        },
+      );
 
   /// Cada bloque del día entra un poco después que el anterior, subiendo con un muelle.
   Widget _rise(int k, List<Widget> children) => Entrance(
@@ -100,10 +118,6 @@ class _MTodayState extends State<MToday> {
     final habits = destOn(Dest.habits) && s.setting('todayHabits', true)
         ? (s.habits.values.where((h) => !h.archived && h.scheduledOn(_day)).toList()..sort((a, b) => a.order.compareTo(b.order)))
         : <Habit>[];
-    final busy = <DateTime>{
-      for (final t in s.tasks.values)
-        if (t.isOpen && !t.isNote && t.due != null && t.deletedAt == null) dateOnly(t.due!),
-    };
 
     final title = isToday
         ? tr('Today', 'Hoy')
@@ -131,8 +145,7 @@ class _MTodayState extends State<MToday> {
           padding: EdgeInsets.fromLTRB(M.side, barH + 6 + Sp.xl, M.side, pad.bottom + Sp.xl),
           children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: Entrance(offset: 14, child: _DayHead(day: _day, isToday: isToday, title: title))),
-              if (!isToday) ...[const SizedBox(width: Sp.sm), MLink(tr('Today', 'Hoy'), onTap: () => _setDay(today))],
+              Expanded(child: Entrance(offset: 14, child: _DayHead(day: _day, isToday: isToday, title: title, onToday: () => _setDay(today)))),
               const SizedBox(width: Sp.sm),
               Semantics(
                 button: true,
@@ -152,6 +165,7 @@ class _MTodayState extends State<MToday> {
               const SizedBox(width: 6),
               Builder(builder: (bc) => MRound(Ic.ellipsis, tip: tr('Today options', 'Opciones de Hoy'), onTap: () => _options(bc, overdue, today))),
             ]),
+            _slide(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             ListenableBuilder(
               listenable: _scroll,
               builder: (_, child) {
@@ -242,6 +256,7 @@ class _MTodayState extends State<MToday> {
                 child: _doneOpen ? _TaskCard(tasks: done) : const SizedBox(width: double.infinity),
               ),
             ],
+            ])),
           ],
         ),
         Positioned(
@@ -270,7 +285,7 @@ class _MTodayState extends State<MToday> {
               child: Row(children: [
                 MenuDots(size: 44, fill: Colors.white.withValues(alpha: .07), onTap: widget.onMenu),
                 const SizedBox(width: 4),
-                Expanded(child: _Week(day: _day, today: today, busy: busy, onPick: _setDay)),
+                Expanded(child: DayStrip(day: _day, today: today, load: DayLoad.all(s), onPick: _setDay)),
                 const SizedBox(width: 4),
                 _DayRing(got: got, total: total, onTap: () => showDayReview(context)),
               ]),
@@ -313,109 +328,6 @@ class _MTodayState extends State<MToday> {
   }
 }
 
-class _Week extends StatefulWidget {
-  const _Week({required this.day, required this.today, required this.busy, required this.onPick});
-  final DateTime day;
-  final DateTime today;
-  final Set<DateTime> busy;
-  final ValueChanged<DateTime> onPick;
-
-  @override
-  State<_Week> createState() => _WeekState();
-}
-
-class _WeekState extends State<_Week> {
-  static const _mid = 500;
-  late final _page = PageController(initialPage: _mid);
-  late final DateTime _base = _monday(widget.today);
-
-  static DateTime _monday(DateTime d) => addDays(d, -(d.weekday - 1));
-
-  @override
-  void didUpdateWidget(covariant _Week old) {
-    super.didUpdateWidget(old);
-    final want = _monday(widget.day);
-    final shown = _page.hasClients ? addDays(_base, ((_page.page ?? _mid.toDouble()).round() - _mid) * 7) : _base;
-    if (want != shown && _page.hasClients) {
-      final diff = want.difference(_base).inDays ~/ 7;
-      _page.animateToPage(_mid + diff, duration: MMo.draw, curve: MMo.ease);
-    }
-  }
-
-  @override
-  void dispose() {
-    _page.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 52,
-      child: PageView.builder(
-        controller: _page,
-        onPageChanged: (p) {
-          HapticFeedback.selectionClick();
-          final start = addDays(_base, (p - _mid) * 7);
-          widget.onPick(addDays(start, widget.day.weekday - 1));
-        },
-        itemBuilder: (_, p) {
-          final start = addDays(_base, (p - _mid) * 7);
-          return Row(children: [
-            for (var i = 0; i < 7; i++)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 1.5),
-                  child: _DayCell(day: addDays(start, i), today: widget.today, selected: widget.day, has: widget.busy.contains(addDays(start, i)), onTap: widget.onPick),
-                ),
-              ),
-          ]);
-        },
-      ),
-    );
-  }
-}
-
-class _DayCell extends StatelessWidget {
-  const _DayCell({required this.day, required this.today, required this.selected, required this.has, required this.onTap});
-  final DateTime day;
-  final DateTime today;
-  final DateTime selected;
-  final bool has;
-  final ValueChanged<DateTime> onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final sel = day == selected;
-    final isToday = day == today;
-    final letter = DateFormat('EEEEE', Lang.code).format(day).toUpperCase();
-    final strong = sel || isToday;
-    return MPress(
-      onTap: () => onTap(day),
-      radius: 14,
-      scale: .9,
-      wash: false,
-      child: AnimatedContainer(
-        duration: MMo.base,
-        curve: MMo.ease,
-        decoration: BoxDecoration(
-          color: sel ? Colors.white.withValues(alpha: .10) : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Text(letter, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: Fs.micro, fontWeight: FontWeight.w600, color: strong ? C.text2 : C.dim)),
-          const SizedBox(height: 2),
-          Text('${day.day}',
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(fontSize: Fs.base, fontWeight: strong ? FontWeight.w700 : FontWeight.w500, color: strong ? C.text : C.muted, fontFeatures: const [FontFeature.tabularFigures()])),
-          const SizedBox(height: 2),
-          Container(width: 3, height: 3, decoration: BoxDecoration(shape: BoxShape.circle, color: has && !sel ? C.dim : Colors.transparent)),
-        ]),
-      ),
-    );
-  }
-}
-
 class _Ring extends CustomPainter {
   _Ring(this.v, this.color, {this.width = 4.5});
   final double v;
@@ -430,7 +342,7 @@ class _Ring extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = w
       ..color = Colors.white.withValues(alpha: .08));
-    if (v <= 0) return;
+    if (v < .01) return;
     canvas.drawArc(r, -math.pi / 2, math.pi * 2 * v.clamp(0, 1), false, Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = w
@@ -750,7 +662,7 @@ class _NowMark extends StatelessWidget {
             child: Center(
               child: SizedBox(
                 width: double.infinity,
-                child: Text(label, textAlign: TextAlign.right, textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                child: Text(label, textAlign: TextAlign.right, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w700, color: todayColor, fontFeatures: const [FontFeature.tabularFigures()])),
               ),
             ),
           ),
@@ -760,9 +672,9 @@ class _NowMark extends StatelessWidget {
             last: last,
             above: _Agenda._lived,
             below: _Agenda._ahead,
-            node: Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: C.text, border: Border.all(color: M.bg, width: 2))),
+            node: Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: todayColor, border: Border.all(color: M.bg, width: 2))),
           ),
-          Expanded(child: Center(child: Container(height: 1.5, decoration: BoxDecoration(color: C.text, borderRadius: BorderRadius.circular(1))))),
+          Expanded(child: Center(child: Container(height: 1.5, decoration: BoxDecoration(color: todayColor, borderRadius: BorderRadius.circular(1))))),
         ]),
       );
 }
@@ -795,7 +707,8 @@ class _MoreDot extends StatelessWidget {
 
 /// Cabecera del día: el nombre grande y, si es hoy, un punto que lo marca (diseño.md 1.37).
 class _DayHead extends StatelessWidget {
-  const _DayHead({required this.day, required this.isToday, required this.title});
+  const _DayHead({required this.day, required this.isToday, required this.title, required this.onToday});
+  final VoidCallback onToday;
   final DateTime day;
   final bool isToday;
   final String title;
@@ -820,12 +733,29 @@ class _DayHead extends StatelessWidget {
                   width: 7,
                   height: 7,
                   margin: const EdgeInsets.only(left: 5, bottom: 8),
-                  decoration: const BoxDecoration(color: C.red, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: todayColor, shape: BoxShape.circle),
                 ),
             ]),
           )),
-          const SizedBox(height: 4),
-          Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.faint, height: 1.3)),
+          SizedBox(
+            height: 24,
+            child: Row(children: [
+              Flexible(child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.faint, height: 1.3))),
+              if (!isToday)
+                MPress(
+                  onTap: onToday,
+                  radius: R.sm,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Ic.rotateCcw, size: 14, color: todayColor),
+                      const SizedBox(width: Sp.xs),
+                      Text(tr('Today', 'Hoy'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, height: 1.3, color: todayColor)),
+                    ]),
+                  ),
+                ),
+            ]),
+          ),
         ]),
       ),
     );

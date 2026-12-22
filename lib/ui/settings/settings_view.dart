@@ -38,6 +38,7 @@ import '../dots.dart';
 import '../mascot.dart';
 import '../shortcuts_help.dart';
 import '../kit.dart';
+import '../today/day_strip.dart' show todayColor, todayInk;
 import '../lock.dart';
 import '../tasks/task_extras.dart' show pickReminder;
 import '../../logic/updates.dart';

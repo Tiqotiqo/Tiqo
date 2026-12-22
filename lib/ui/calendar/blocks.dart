@@ -31,6 +31,34 @@ class HourDots extends CustomPainter {
   bool shouldRepaint(HourDots o) => o.hourH != hourH || o.inset != inset;
 }
 
+/// El fondo de una tarea: gris con un aire del color de su lista. Sin lista se queda en gris.
+Color listTint(Color c, bool hot) => Color.alphaBlend(c.withValues(alpha: HSVColor.fromColor(c).saturation < .15 ? 0 : (hot ? .2 : .12)), hot ? C.picked : C.s7);
+
+/// Un nombre en una columna estrecha: una palabra por línea y nunca partida; lo que no cabe se desvanece.
+class _Words extends StatelessWidget {
+  const _Words(this.text, {required this.lines, required this.style});
+  final String text;
+  final int lines;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final scale = MediaQuery.textScalerOf(context);
+        double wide(String t) => (TextPainter(text: TextSpan(text: t, style: DefaultTextStyle.of(context).style.merge(style)), textScaler: scale, textDirection: Directionality.of(context), maxLines: 1)..layout()).width;
+        final out = <String>[];
+        for (final w in text.split(' ').where((w) => w.isNotEmpty)) {
+          if (out.isNotEmpty && wide('${out.last} $w') <= c.maxWidth) {
+            out.last = '${out.last} $w';
+          } else {
+            out.add(w);
+          }
+        }
+        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final w in out.take(lines)) Text(w, maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: style),
+        ]);
+      });
+}
+
 /// La cara de un bloque: círculo si es tarea, punto si es evento. Con sitio, la hora baja a su línea.
 class BlockFace extends StatelessWidget {
   const BlockFace({super.key, required this.title, required this.time, required this.color, this.done = false, this.ring = false, this.tinted = false, this.hot = false, this.tight = false});
@@ -47,7 +75,7 @@ class BlockFace extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedContainer(
         clipBehavior: Clip.hardEdge,
         decoration: BoxDecoration(
-          color: done ? C.s4 : (tinted ? Color.alphaBlend(color.withValues(alpha: hot ? .32 : .22), C.s3) : (hot ? C.picked : C.s7)),
+          color: done ? C.s4 : (tinted ? Color.alphaBlend(color.withValues(alpha: hot ? .32 : .22), C.s3) : listTint(color, hot)),
           borderRadius: BorderRadius.circular(R.sm),
         ),
         duration: Mo.fast,
@@ -70,7 +98,9 @@ class BlockFace extends StatelessWidget {
               ),
               if (!slim) SizedBox(width: tight ? 4 : 7),
               Expanded(
-                child: tall
+                child: slim && !done
+                    ? _Words(title, lines: tall ? lines + 1 : 1, style: name)
+                    : tall
                     ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(title, maxLines: slim ? lines + 1 : (c.maxWidth < 100 ? 1 : lines), overflow: slim ? TextOverflow.clip : TextOverflow.ellipsis, style: name),
                         if (!slim) Text(c.maxWidth < 116 ? time.split(' – ').first : time, maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: when),

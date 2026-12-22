@@ -19,6 +19,7 @@ import '../../app/theme.dart' show priorityColor;
 import '../tasks/quick_add.dart';
 import '../tasks/task_tile.dart';
 import 'day_sentence.dart';
+import 'day_strip.dart';
 import '../../app/icons.dart';
 import '../review/day_review.dart';
 import '../review/week_review.dart';
@@ -127,10 +128,10 @@ class TodayView extends StatefulWidget {
   State<TodayView> createState() => _TodayViewState();
 }
 
-class _TodayViewState extends State<TodayView> {
+class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMixin {
+  late final _turn = AnimationController(vsync: this, duration: Mo.panel, value: 1);
+  double _way = 1;
   DateTime _day = dateOnly(DateTime.now());
-  DateTime _stripStart = dateOnly(DateTime.now());
-  final _strip = ScrollController();
 
   DateTime _today = dateOnly(DateTime.now());
   Timer? _midnight;
@@ -144,7 +145,7 @@ class _TodayViewState extends State<TodayView> {
   @override
   void dispose() {
     _midnight?.cancel();
-    _strip.dispose();
+    _turn.dispose();
     super.dispose();
   }
 
@@ -162,20 +163,26 @@ class _TodayViewState extends State<TodayView> {
   void _rollDay(DateTime today) {
     if (today == _today) return;
     if (_day == _today) _day = today;
-    if (_stripStart == _today) _stripStart = today;
     _today = today;
   }
 
   void _setDay(DateTime d) {
-    var reset = false;
-    setState(() {
-      _day = dateOnly(d);
-      if (_day.isBefore(_stripStart) || _day.isAfter(addDays(_stripStart, 20))) {
-        _stripStart = _day;
-        reset = true;
-      }
-    });
-    if (reset && _strip.hasClients) _strip.jumpTo(0);
+    final to = dateOnly(d);
+    if (to == _day) return;
+    _way = to.isAfter(_day) ? 1 : -1;
+    setState(() => _day = to);
+    if (!reduceMotion) _turn.forward(from: 0);
+  }
+
+  void _dropped(String id, DateTime d) {
+    final s = AppState.instance;
+    final t = s.tasks[id];
+    if (t == null) return;
+    haptic(true);
+    s.update(t, (t) {
+      final o = t.due;
+      t.due = o != null && t.hasTime ? DateTime(d.year, d.month, d.day, o.hour, o.minute) : d;
+    }, label: tr('Change date', 'Cambiar fecha'));
   }
 
   @override
@@ -193,10 +200,6 @@ class _TodayViewState extends State<TodayView> {
     final done = dayTasks.where((t) => !t.shownOpen).toList();
     final habits = s.habits.values.where((h) => !h.archived && h.scheduledOn(_day)).toList()..sort((a, b) => a.order.compareTo(b.order));
     final side = nav.wide ? Sp.x2 - 2 : Sp.md;
-    final busy = <DateTime>{
-      for (final t in s.tasks.values)
-        if (t.isOpen && !t.isNote && t.due != null) dateOnly(t.due!),
-    };
 
     final title = isToday
         ? tr('Today', 'Hoy')
@@ -224,28 +227,18 @@ class _TodayViewState extends State<TodayView> {
           SoftButton(icon: Ic.chevronRight, tooltip: tr('Next day', 'Día siguiente'), onTap: () => _setDay(addDays(_day, 1))),
         ],
       ),
-      const SizedBox(height: Sp.xs),
-      SizedBox(
-        height: 64,
-        child: EdgeFade(
-          horizontal: true,
-          top: 40,
-          bottom: 132,
-          child: ListView.builder(
-            controller: _strip,
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.symmetric(horizontal: side - 3),
-            itemCount: 60,
-            itemBuilder: (_, i) => _DayCell(
-              day: addDays(_stripStart, i),
-              today: today,
-              selected: _day,
-              has: busy.contains(addDays(_stripStart, i)),
-              onTap: _setDay,
-            ),
-          ),
-        ),
-      ),
+      const SizedBox(height: Sp.sm),
+      LayoutBuilder(builder: (context, c) {
+        // El primer disco empieza en el margen del contenido y el último acaba en él.
+        const disc = 34.0;
+        final w = c.maxWidth - side * 2;
+        final weeks = w >= 620 ? 2 : 1;
+        final out = ((w - disc) / (7 * weeks - 1) - disc) / 2;
+        return Padding(
+          padding: EdgeInsets.symmetric(horizontal: max(0, side - out)),
+          child: DayStrip(day: _day, today: today, load: DayLoad.all(s), weeks: weeks, disc: disc, roomy: true, onPick: _setDay, onDrop: _dropped),
+        );
+      }),
     ]);
 
     final group = s.setting<String>('todayGroup', 'none');
@@ -306,7 +299,16 @@ class _TodayViewState extends State<TodayView> {
         padding: EdgeInsets.only(top: studio && !nav.wide ? Sp.md : 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           topBlock,
-          Expanded(child: listBlock),
+          Expanded(
+            child: AnimatedBuilder(
+              animation: _turn,
+              child: listBlock,
+              builder: (_, child) {
+                final v = Mo.enter.transform(_turn.value);
+                return Opacity(opacity: v, child: Transform.translate(offset: Offset(_way * Sp.xl * (1 - v), 0), child: child));
+              },
+            ),
+          ),
         ]),
       ),
     );
@@ -471,83 +473,6 @@ class _Summary extends StatelessWidget {
         focus: focus,
         onOverdue: () => Nav.instance.select(const Sel.smart(SmartList.all)),
         onHabits: () => Nav.instance.go(Dest.habits),
-      ),
-    );
-  }
-}
-
-class _DayCell extends StatefulWidget {
-  const _DayCell({required this.day, required this.today, required this.selected, required this.onTap, this.has = false});
-  final DateTime day;
-  final bool has;
-  final DateTime today;
-  final DateTime selected;
-  final ValueChanged<DateTime> onTap;
-
-  @override
-  State<_DayCell> createState() => _DayCellState();
-}
-
-class _DayCellState extends State<_DayCell> {
-  bool _h = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.read<AppState>();
-    final d = widget.day;
-    final on = d == widget.selected;
-    final isToday = d == widget.today;
-    final has = widget.has;
-    final weekend = d.weekday >= 6;
-    return DragTarget<String>(
-      onAcceptWithDetails: (det) {
-        final t = s.tasks[det.data];
-        if (t == null) return;
-        haptic(true);
-        s.update(t, (t) {
-          final o = t.due;
-          t.due = o != null && t.hasTime ? DateTime(d.year, d.month, d.day, o.hour, o.minute) : d;
-        }, label: tr('Change date', 'Cambiar fecha'));
-      },
-      builder: (ctx, cand, _) => MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _h = true),
-        onExit: (_) => setState(() => _h = false),
-        child: Pressable(
-          onTap: () => widget.onTap(d),
-          child: AnimatedContainer(
-            duration: Mo.fast,
-            curve: Mo.ease,
-            width: 46,
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            decoration: BoxDecoration(
-              color: on ? C.s7 : (cand.isNotEmpty ? C.active : (_h ? C.hover : Colors.transparent)),
-              borderRadius: BorderRadius.circular(R.md),
-            ),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(
-                toBeginningOfSentenceCase(DateFormat('E', Lang.code).format(d).replaceAll('.', '')),
-                maxLines: 1,
-                overflow: TextOverflow.clip,
-                style: TextStyle(fontSize: Fs.xs - 1, fontWeight: FontWeight.w500, color: on ? C.muted : (weekend ? C.dim : C.faint)),
-              ),
-              const SizedBox(height: 2),
-              Text('${d.day}',
-                  style: TextStyle(
-                      fontSize: Fs.lg + 1,
-                      fontWeight: isToday ? FontWeight.w700 : FontWeight.w600,
-                      height: 1.1,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: on || isToday ? C.text : C.text2)),
-              const SizedBox(height: 4),
-              Container(
-                width: 4,
-                height: 4,
-                decoration: BoxDecoration(color: isToday ? C.red : (has ? (on ? C.text2 : C.dim) : Colors.transparent), shape: BoxShape.circle),
-              ),
-            ]),
-          ),
-        ),
       ),
     );
   }

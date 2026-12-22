@@ -371,7 +371,7 @@ class MLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(Sp.xs, Sp.xl, trailing == null ? Sp.xs : 0, Sp.sm),
+        padding: const EdgeInsets.fromLTRB(0, Sp.xl, 0, Sp.sm),
         child: Row(children: [
           Expanded(
             child: Row(children: [
