@@ -29,6 +29,14 @@ class VoiceRecorder {
   bool get recording => _from != null;
   Duration get elapsed => _from == null ? Duration.zero : DateTime.now().difference(_from!);
 
+  Future<bool> allowed() async {
+    try {
+      return await _rec.hasPermission();
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<String?> start() async {
     try {
       if (!await _rec.hasPermission()) return tr('Tiqo doesn\'t have permission to use the microphone.', 'Tiqo no tiene permiso para usar el micrófono.');

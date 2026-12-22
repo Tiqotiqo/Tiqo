@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tiqo/app/theme.dart';
 import 'package:provider/provider.dart';
 import 'package:tiqo/data/app_state.dart';
+import 'package:tiqo/data/vault.dart';
 import 'package:tiqo/ui/focus/focus_view.dart';
 import 'package:tiqo/ui/mascot.dart';
 
@@ -16,6 +17,7 @@ void main() {
     MascotMotion.inTests = true;
     final dir = await Directory.systemTemp.createTemp('tiqo_mascot');
     s = await AppState.load(path: dir.path);
+    await Vault.instance.load();
   });
 
   testWidgets('la mascota pinta todas sus acciones sin fallar', (t) async {

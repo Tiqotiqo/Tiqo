@@ -9,12 +9,13 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../data/vault.dart';
 import '../../logic/flashcards.dart';
+import '../../logic/nlp.dart';
 import '../focus/focus_view.dart';
 import '../mascot.dart' show TiqoMood;
 
 /// Lo que Tiqo contesta con lo que hay en el dispositivo, sin IA.
 class TiqoAnswer {
-  const TiqoAnswer(this.text, {this.tasks = const [], this.done = const [], this.go, this.addInstead = false, this.mood = TiqoMood.idle});
+  const TiqoAnswer(this.text, {this.tasks = const [], this.done = const [], this.go, this.addInstead = false, this.mood = TiqoMood.idle, this.noteId, this.picks = const [], this.start = false, this.focus = false, this.connect = false});
   final String text;
   final List<Task> tasks;
   final List<String> done;
@@ -23,6 +24,26 @@ class TiqoAnswer {
   /// La frase también podría ser una tarea: se ofrece apuntarla.
   final bool addInstead;
   final TiqoMood mood;
+  final String? noteId;
+
+  /// Montones de tarjetas entre los que elegir. Con [start] se empieza el primero sin preguntar.
+  final List<TiqoPile> picks;
+  final bool start;
+
+  /// Ofrece un rato de foco.
+  final bool focus;
+
+  /// Para esto hace falta una IA y no la hay.
+  final bool connect;
+}
+
+/// Un montón de tarjetas listo para repasar. Sin [keep] es solo práctica: no toca lo que se recuerda de ellas.
+class TiqoPile {
+  const TiqoPile(this.title, this.cards, {this.subject, this.keep = true});
+  final String title;
+  final List<DeckCard> cards;
+  final Subject? subject;
+  final bool keep;
 }
 
 /// Algo que merece la pena decir ahora, con un botón que lo resuelve.
@@ -93,7 +114,136 @@ String inDays(int d) => d == 0 ? tr('today', 'hoy') : (d == 1 ? tr('tomorrow', '
 
 int cardsToday(DateTime now) => Deck.all(Vault.instance).where((c) => c.due(now)).length;
 
-bool _asks(String raw, String q) => raw.contains('?') || RegExp(r"^(que|cuando|cuant\w*|cual|hay|tengo|what|what's|when|when's|how|which|do i|am i|is there|show|muestra\w*|ensena\w*|dime|tell)\b").hasMatch(q);
+/// «Hay que…», «Tengo que…» o «Cuando llegue…» no preguntan nada: son cosas que apuntar.
+bool _asks(String raw, String q) =>
+    raw.contains('?') ||
+    RegExp(r"^(que (tengo|hay|toca|me|queda\w*|hago|he|hice|estudio|repaso|deberia|examen\w*|vence|esta)|cuando (es|son|tengo|estoy|toca|empieza|hay|me)|cuant\w+|cual\w*|hay (algo|algun\w*|tarea\w*|examen\w*|hueco\w*)|tengo (algo|algun\w*|hueco\w*|tarea\w*|libre)|what|what's|when('s| is| are| am i| do i)|how (long|many|much|am|is|did)|which|do i|am i|is there|show me|muestrame|ensename|dime|tell me)\b").hasMatch(q);
+
+const _stop = {'el', 'la', 'los', 'las', 'de', 'del', 'mi', 'mis', 'un', 'una', 'the', 'my', 'a', 'of', 'in', 'on', 'en', 'para', 'for', 'examen', 'exam', 'y', 'and', 'asignatura', 'subject'};
+List<String> _words(String s) => [for (final w in _fold(s).split(RegExp(r'[^a-z0-9]+'))) if (w.isNotEmpty && !_stop.contains(w)) w];
+
+Subject? subjectNamed(String raw) {
+  final want = _words(raw);
+  if (want.isEmpty) return null;
+  final all = Vault.instance.subjects.values;
+  for (final s in all) {
+    if (_fold(s.name) == _fold(raw)) return s;
+  }
+  final hits = [
+    for (final s in all)
+      if (_words(s.name) case final have when have.isNotEmpty && (want.every(have.contains) || have.every(want.contains) && want.length <= have.length + 1)) s,
+  ];
+  return hits.length == 1 ? hits.first : null;
+}
+
+/// Lo que toca repasar, asignatura por asignatura: primero la del examen más cercano.
+List<TiqoPile> tiqoPiles(DateTime now) {
+  final all = Deck.all(Vault.instance);
+  final out = <TiqoPile>[
+    for (final s in Vault.instance.subjects.values)
+      if (Deck.today(all, now, subjectId: s.id) case final c when c.isNotEmpty) TiqoPile(s.name, c, subject: s),
+  ];
+  int near(TiqoPile p) => p.cards.first.examDay(now) == null ? 999 : calDays(now, p.cards.first.examDay(now)!);
+  out.sort((a, b) => near(a) != near(b) ? near(a).compareTo(near(b)) : b.cards.length.compareTo(a.cards.length));
+  final loose = Deck.today([for (final c in all) if (c.subject == null) c], now);
+  if (loose.isNotEmpty) out.add(TiqoPile(tr('Other notes', 'Otras notas'), loose));
+  return out;
+}
+
+TiqoPile? studyOf(Subject s, DateTime now) {
+  final all = Deck.all(Vault.instance);
+  final due = Deck.today(all, now, subjectId: s.id);
+  if (due.isNotEmpty) return TiqoPile(s.name, due, subject: s);
+  final mine = [for (final c in all) if (c.subject?.id == s.id) c];
+  return mine.isEmpty ? null : TiqoPile(s.name, mine, subject: s, keep: false);
+}
+
+TiqoAnswer _studyAnswer(Subject? s, DateTime now, {bool ask = false}) {
+  if (s != null) {
+    final p = studyOf(s, now);
+    if (p == null) {
+      return TiqoAnswer(
+          tr('${s.name} has no cards yet. Open one of its notes and ask me for cards, or write them as "question :: answer".', '${s.name} aún no tiene tarjetas. Abre una de sus notas y pídeme tarjetas, o escríbelas como «pregunta :: respuesta».'),
+          go: Dest.study,
+          addInstead: ask,
+          mood: TiqoMood.look);
+    }
+    final n = p.cards.length;
+    final text = p.keep
+        ? tr('${_n(n, 'card', 'cards', '', '')} of ${s.name}. Shall we?', '${_n(n, '', '', 'tarjeta', 'tarjetas')} de ${s.name}. ¿Vamos?')
+        : tr('${s.name} is up to date. A practice round anyway?', '${s.name} está al día. ¿Una vuelta de práctica?');
+    return TiqoAnswer(text, picks: [p], start: !ask && p.keep, addInstead: ask, mood: TiqoMood.point);
+  }
+  final picks = tiqoPiles(now);
+  if (picks.isEmpty) {
+    final any = Deck.all(Vault.instance);
+    if (any.isNotEmpty) return TiqoAnswer(tr('Nothing is due today. A practice round anyway?', 'Hoy no toca repasar nada. ¿Una vuelta de práctica?'), picks: [TiqoPile(tr('Practice', 'Práctica'), ([...any]..shuffle()).take(12).toList(), keep: false)], mood: TiqoMood.proud);
+    return TiqoAnswer(
+        tr('There are no cards yet. Write "question :: answer" in a note, or drop me your notes and I will pull them out.', 'Aún no hay tarjetas. Escribe «pregunta :: respuesta» en una nota, o dame tus apuntes y las saco yo.'),
+        focus: true,
+        mood: TiqoMood.look);
+  }
+  return TiqoAnswer(picks.length == 1 ? tr('Here we go.', 'Vamos allá.') : tr('What shall we review?', '¿Qué repasamos?'), picks: picks, start: picks.length == 1, mood: TiqoMood.point);
+}
+
+/// El día del que se habla en «a mañana», «el lunes» o «al 3 de enero».
+DateTime? _dayIn(String words, DateTime now) {
+  final p = parseQuick('x $words', now);
+  return p.title.trim() == 'x' && p.due != null ? dateOnly(p.due!) : null;
+}
+
+String _longDay(DateTime d) => Lang.es ? DateFormat("EEEE d 'de' MMMM", Lang.code).format(d) : DateFormat('EEEE, MMM d', 'en').format(d);
+
+TiqoAnswer? _until(String what, DateTime now) {
+  final today = dateOnly(now);
+  final want = _words(what);
+  TiqoAnswer say(String name, DateTime day) {
+    final d = calDays(today, day);
+    final text = d == 0
+        ? tr('$name is today.', '$name es hoy.')
+        : d == 1
+            ? tr('$name is tomorrow.', '$name es mañana.')
+            : tr('$d days until $name: ${_longDay(day)}.', 'Quedan $d días para $name: ${_longDay(day)}.');
+    return TiqoAnswer(text, mood: d <= 3 ? TiqoMood.scared : TiqoMood.think, focus: d <= 7);
+  }
+
+  if (want.isEmpty) return nextExam(now) == null ? null : say('${nextExam(now)!.$2.title} (${nextExam(now)!.$1.name})', nextExam(now)!.$2.date);
+  final exams = [
+    for (final s in Vault.instance.subjects.values)
+      for (final e in s.exams)
+        if (!dateOnly(e.date).isBefore(today) && want.every(_words('${e.title} ${s.name}').contains)) (s, e),
+  ]..sort((a, b) => a.$2.date.compareTo(b.$2.date));
+  if (exams.isNotEmpty) return say('${exams.first.$2.title} (${exams.first.$1.name})', exams.first.$2.date);
+  final tasks = [for (final t in _open(AppState.instance)) if (t.due != null && !dateOnly(t.due!).isBefore(today) && want.every(_words(t.title).contains)) t]..sort((a, b) => a.due!.compareTo(b.due!));
+  if (tasks.isNotEmpty) return say('«${tasks.first.title}»', tasks.first.due!);
+  if (want.length == 1 && const {'navidad', 'christmas'}.contains(want.first)) {
+    final x = DateTime(now.year, 12, 25);
+    return say(tr('Christmas', 'Navidad'), x.isBefore(today) ? DateTime(now.year + 1, 12, 25) : x);
+  }
+  final day = _dayIn(what, now);
+  if (day != null) return say(what, day);
+  return TiqoAnswer(tr('I have no date for that. Tell me when it is and I will jot it down.', 'No tengo ninguna fecha para eso. Dime cuándo es y te lo apunto.'), mood: TiqoMood.look);
+}
+
+const _quips = [
+  (r'^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|hi|hello|good morning)( tiqo)?$', TiqoMood.wave),
+  (r'^(gracias|muchas gracias|thanks|thank you|thx)( tiqo)?$', TiqoMood.love),
+  (r'^(te quiero|eres el mejor|i love you|you are the best|good boy)( tiqo)?$', TiqoMood.love),
+  (r'^(baila|dance)( tiqo)?$', TiqoMood.dance),
+  (r'^(buu+|boo+|bu)$', TiqoMood.scared),
+  (r'^(duerme|a dormir|sleep|go to sleep)$', TiqoMood.sleep),
+  (r'^(cuentame un chiste|un chiste|tell me a joke|a joke)$', TiqoMood.laugh),
+];
+
+String _quip(int i) => switch (i) {
+      0 => tr('Hi! What shall we do?', '¡Hola! ¿Qué hacemos?'),
+      1 => tr('Any time.', 'A mandar.'),
+      2 => tr('Stop, I am turning purple.', 'Para, que me pongo morado.'),
+      3 => tr('This one goes out to you.', 'Esta va por ti.'),
+      4 => tr('Don\'t do that!', '¡No hagas eso!'),
+      5 => tr('Five more minutes…', 'Cinco minutitos más…'),
+      _ => tr('Why do I never lose? Because I am always checked.', '¿Por qué nunca suspendo? Porque siempre me ponen un tic.'),
+    };
 
 /// Nulo cuando la frase no es una pregunta ni una orden que conozca: entonces es una tarea.
 TiqoAnswer? tiqoAnswer(String raw, {DateTime? at}) {
@@ -104,12 +254,65 @@ TiqoAnswer? tiqoAnswer(String raw, {DateTime? at}) {
   final ask = _asks(raw, q);
   bool has(String re) => RegExp(re).hasMatch(q);
 
+  for (final (i, (re, mood)) in _quips.indexed) {
+    if (has(re)) return TiqoAnswer(_quip(i), mood: mood);
+  }
+
   if (has(r'^(ayuda|help|que (puedes|sabes) hacer|what can you do)$')) {
     return TiqoAnswer(
-      tr('Ask me about today, tomorrow, what is overdue, your free time or your next exam. I can also move what is late, start a focus round, open a section or find something. Anything else, I jot it down.',
-          'Pregúntame por hoy, mañana, lo vencido, tus huecos o tu próximo examen. También paso lo vencido a hoy, empiezo un rato de foco, abro una sección o busco algo. Lo demás te lo apunto.'),
+      tr('Ask me about today, tomorrow, what is overdue, your free time or how long until an exam. I can quiz you on your cards, create a note, postpone a task, start a focus round, open a section or find something. Drop me a file and I will pull cards out of it. Anything else, I jot it down.',
+          'Pregúntame por hoy, mañana, lo vencido, tus huecos o cuánto falta para un examen. Te pregunto tus tarjetas, creo una nota, aplazo una tarea, empiezo un rato de foco, abro una sección o busco algo. Dame un archivo y le saco tarjetas. Lo demás te lo apunto.'),
       mood: TiqoMood.wave,
     );
+  }
+
+  // Estudiar: «ayúdame con física» empieza ya; «repasar física» también podría ser una tarea, así que pregunta.
+  final study = tiqoStudy(raw, at: now);
+  if (study != null) return study;
+
+  if (has(r'\b(que (estudio|repaso|deberia (estudiar|repasar)|tengo que (estudiar|repasar)|me toca (estudiar|repasar)|toca (estudiar|repasar))|what (should|do) i (study|review))\b')) {
+    final e = nextExam(now);
+    final picks = tiqoPiles(now);
+    final d = e == null ? 99 : calDays(today, e.$2.date);
+    final near = e != null && d <= 14;
+    final p = near ? studyOf(e.$1, now) : picks.firstOrNull;
+    final why = near
+        ? tr('${e.$1.name}: ${e.$2.title} is ${inDays(d)}.', '${e.$1.name}: ${e.$2.title} es ${inDays(d)}.')
+        : (picks.isEmpty ? tr('No exam is close and no cards are due. Pick the subject you like least and give it 25 minutes.', 'No hay exámenes cerca ni tarjetas pendientes. Coge la asignatura que menos te guste y dale 25 minutos.') : tr('No exam is close, so start with what you are about to forget.', 'No hay exámenes cerca, así que empieza por lo que estás a punto de olvidar.'));
+    return TiqoAnswer(why, picks: [?p], focus: true, mood: near && d <= 3 ? TiqoMood.focus : TiqoMood.point);
+  }
+
+  final until = RegExp(r"^(?:cuanto|cuantos dias|cuantas semanas|how long|how many days|how many weeks) (?:falta\w*|queda\w*|until|till|left until|is it until|to|are left until|do i have until)(?: (?:para|hasta|until|till))?(?: (.+))?$").firstMatch(q);
+  if (until != null) {
+    final a = _until(until[1] ?? '', now);
+    if (a != null) return a;
+  }
+
+  final note = RegExp(r'^\s*(?:(?:crea|cr[eé]ame|hazme|create|make|start)(?: me)? (?:una nota(?: nueva)?|una nueva nota|nota nueva|a note|a new note|new note)|nueva nota|new note)(?:\s*:\s*|\s+(?:sobre|llamada|titulada|que se llame|about|called|named|titled)\s+|\s*$)(.*)$', caseSensitive: false, dotAll: true).firstMatch(raw.trim());
+  if (note != null) {
+    final body = note[1]!.trim().replaceAll(RegExp(r'^[«"]|[»"]$'), '');
+    final lines = body.split('\n');
+    final title = lines.first.length > 80 ? '${lines.first.substring(0, 78)}…' : lines.first;
+    final n = Vault.instance.newNote(title: title.isEmpty ? '' : title[0].toUpperCase() + title.substring(1), body: lines.first.length > 80 ? body : lines.skip(1).join('\n').trim());
+    return TiqoAnswer('', done: [n.title.isEmpty ? tr('New note', 'Nota nueva') : tr('Note created: ${n.title}', 'Nota creada: ${n.title}')], noteId: n.id, mood: TiqoMood.write);
+  }
+
+  // Aplazar solo si la tarea existe tal cual y lo que sigue es un día.
+  final put = RegExp(r'^(?:pospon|aplaza|retrasa|mueve|pasa|cambia|postpone|delay|snooze|move|push|reschedule) (?:la tarea |lo de |the task )?(.+?) (?:a|al|para|hasta|to|until|for) (.+)$').firstMatch(q);
+  if (put != null) {
+    final day = _dayIn(put[2]!, now);
+    final name = put[1]!.replaceFirst(RegExp(r'^(el|la|los|las|the|my|mi) '), '');
+    final exact = [for (final t in _open(s)) if (_fold(t.title) == name || _fold(t.title) == put[1]) t];
+    final part = exact.isEmpty && has(r'^(pospon|aplaza|retrasa|postpone|delay|snooze|reschedule)') ? [for (final t in _open(s)) if (_fold(t.title).contains(name)) t] : exact;
+    if (day != null && part.length == 1) {
+      final t = part.first;
+      s.batch(tr('Move', 'Mover'), [t], (t) {
+        final d = t.due;
+        t.due = DateTime(day.year, day.month, day.day, d?.hour ?? 0, d?.minute ?? 0);
+      });
+      return TiqoAnswer('', done: ['${t.title} → ${calDays(today, day) <= 1 && !day.isBefore(today) ? inDays(calDays(today, day)) : _longDay(day)}'], mood: TiqoMood.happy);
+    }
+    if (day != null && part.length > 1) return TiqoAnswer(tr('Which one?', '¿Cuál de estas?'), tasks: part, mood: TiqoMood.look);
   }
 
   if (has(r'^(pasa|mueve|trae|move|bring|push)\b.*\b(vencid\w+|atrasad\w+|overdue)\b')) {
@@ -193,6 +396,10 @@ TiqoAnswer? tiqoAnswer(String raw, {DateTime? at}) {
     return TiqoAnswer(tr('$when: ${_n(n, 'task', 'tasks', '', '')} done${m > 0 ? ' and $m min of focus' : ''}.', '$when: ${_n(n, '', '', 'tarea hecha', 'tareas hechas')}${m > 0 ? ' y $m min de foco' : ''}.'), mood: n > 0 ? TiqoMood.happy : TiqoMood.idle);
   }
 
+  final about = RegExp(r"^(?:que (?:tengo|hay|me queda|queda)|what do i have|what's left|what is left)(?: pendiente)? (?:de|en|para|in|for|of) (.+)$").firstMatch(q);
+  final sub = about == null ? null : subjectNamed(about[1]!);
+  if (sub != null) return subjectAnswer(sub, now);
+
   final day = has(r'\b(manana|tomorrow)\b') ? tomorrow : (has(r'\b(hoy|today|ahora|now)\b') ? today : null);
   if (day != null && has(r"\b(tengo|hay|toca|queda\w*|pendiente\w*|have|do|is there|what's|left|on|due)\b")) {
     final list = openOn(day);
@@ -202,7 +409,46 @@ TiqoAnswer? tiqoAnswer(String raw, {DateTime? at}) {
     if (list.isEmpty) return TiqoAnswer(tr('Nothing for $name.', 'Nada para $name.') + extra, mood: late > 0 ? TiqoMood.look : TiqoMood.happy);
     return TiqoAnswer(tr('You have ${_n(list.length, 'task', 'tasks', '', '')} for $name.', 'Tienes ${_n(list.length, '', '', 'tarea', 'tareas')} para $name.') + extra, tasks: list);
   }
+  // Una pregunta de verdad que no sé contestar no se apunta a escondidas como tarea.
+  if (raw.trim().endsWith('?')) {
+    return TiqoAnswer(tr('I can\'t answer that on my own. With an AI connected, I can.', 'Eso no lo sé responder por mi cuenta. Con una IA conectada, sí.'), connect: true, addInstead: true, mood: TiqoMood.look);
+  }
   return null;
+}
+
+/// Las órdenes de estudiar, que funcionan igual con IA o sin ella.
+TiqoAnswer? tiqoStudy(String raw, {DateTime? at}) {
+  final now = at ?? DateTime.now();
+  final q = _fold(raw);
+  final go = RegExp(r"^(?:ayudame (?:a (?:estudiar|repasar)|con)|(?:quiero|vamos a) (?:estudiar|repasar)|estudiemos|repasemos|preguntame|hazme preguntas|tomame la leccion|examiname|estudia conmigo|quiz me|help me (?:to )?(?:study|review|revise)|help me with|study with me|let's (?:study|review)|ask me questions|test me)(?: (?:de|del|sobre|about|on|for|in|with|para))?(?: (?:el |la |mi |the |my )?(.+))?$").firstMatch(q);
+  if (go != null) {
+    if (go[1] == null) return _studyAnswer(null, now);
+    final s = subjectNamed(go[1]!);
+    return s == null ? null : _studyAnswer(s, now);
+  }
+  final maybe = RegExp(r'^(?:repasa|repasar|estudia|estudiar|review|revise|study) (?:el |la |the )?(.+)$').firstMatch(q);
+  if (maybe == null) return null;
+  for (final s in Vault.instance.subjects.values) {
+    if (_fold(s.name) == maybe[1] || _words(s.name).join(' ') == maybe[1]) return _studyAnswer(s, now, ask: true);
+  }
+  return null;
+}
+
+/// Todo lo que se sabe de una asignatura: tareas suyas, examen y tarjetas.
+TiqoAnswer subjectAnswer(Subject s, DateTime now) {
+  final slug = subjectSlug(s), words = _words(s.name);
+  final tasks = [
+    for (final t in _open(AppState.instance))
+      if (t.tags.any((g) => g.toLowerCase() == slug) || (words.isNotEmpty && words.every(_words(t.title).contains))) t,
+  ]..sort(AppState.instance.compareFor(SortBy.date));
+  final e = [for (final e in s.exams) if (e.grade == null && !dateOnly(e.date).isBefore(dateOnly(now))) e]..sort((a, b) => a.date.compareTo(b.date));
+  final p = studyOf(s, now);
+  final bits = [
+    if (e.isNotEmpty) tr('${e.first.title} is ${inDays(calDays(now, e.first.date))}.', '${e.first.title} es ${inDays(calDays(now, e.first.date))}.'),
+    if (tasks.isNotEmpty) tr('${_n(tasks.length, 'open task', 'open tasks', '', '')}.', '${_n(tasks.length, '', '', 'tarea pendiente', 'tareas pendientes')}.'),
+    if (p != null && p.keep) tr('${_n(p.cards.length, 'card is', 'cards are', '', '')} due.', 'Toca${p.cards.length == 1 ? '' : 'n'} ${_n(p.cards.length, '', '', 'tarjeta', 'tarjetas')}.'),
+  ];
+  return TiqoAnswer(bits.isEmpty ? tr('Nothing pending in ${s.name}.', 'No hay nada pendiente de ${s.name}.') : bits.join(' '), tasks: tasks, picks: [?p], mood: bits.isEmpty ? TiqoMood.happy : TiqoMood.think);
 }
 
 /// Frases que ahora mismo tienen sentido. Las que acaban en puntos suspensivos se escriben, no se envían.

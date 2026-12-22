@@ -16,10 +16,11 @@ import 'focus/focus_view.dart';
 import 'common.dart' show Entrance, Pressable;
 import 'kit.dart';
 import '../app/lang.dart';
+import 'tiqo/tiqo_talk.dart' show TiqoTalk;
 
 export 'tiqo/tiqo_pet.dart' show MascotPet;
 
-enum TiqoMood { idle, wave, walk, happy, think, sleep, focus, dance, look, love, stretch, read, held, dizzy }
+enum TiqoMood { idle, wave, walk, happy, think, sleep, focus, dance, look, love, stretch, read, held, dizzy, listen, talk, hungry, eat, point, write, proud, scared, laugh }
 
 bool get mascotOn => AppState.instance.setting('mascot', true);
 
@@ -54,7 +55,7 @@ abstract final class TiqoGaze {
 }
 
 class Mascot extends StatefulWidget {
-  const Mascot({super.key, this.mood = TiqoMood.idle, this.size = 120, this.tint = C.violet, this.flip = false, this.glance});
+  const Mascot({super.key, this.mood = TiqoMood.idle, this.size = 120, this.tint = C.violet, this.flip = false, this.glance, this.level});
   final TiqoMood mood;
   final bool flip;
   final double size;
@@ -62,6 +63,9 @@ class Mascot extends StatefulWidget {
 
   /// Hacia dónde mira (-1 a 1 en cada eje). Sin él, sigue el dedo o el ratón.
   final Offset? glance;
+
+  /// Volumen de 0 a 1: lo que oye al escuchar o lo que mueve la boca al hablar.
+  final ValueListenable<double>? level;
 
   @override
   State<Mascot> createState() => _MascotState();
@@ -71,6 +75,7 @@ class _Beat {
   double t = .8, blend = 1, was = 0;
   TiqoMood from = TiqoMood.idle;
   Offset gaze = Offset.zero;
+  double loud = 0;
 }
 
 class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
@@ -94,7 +99,8 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
         ..t = _now - _base
         ..was += dt
         ..blend = math.min(1, _beat.blend + dt / .26)
-        ..gaze += (_aim() - _beat.gaze) * math.min(1, dt * 9);
+        ..gaze += (_aim() - _beat.gaze) * math.min(1, dt * 9)
+        ..loud += ((widget.level?.value ?? 0) - _beat.loud) * math.min(1, dt * 14);
       _time.value++;
     });
     if (MascotMotion.on) _ticker.start();
@@ -277,8 +283,98 @@ class _MascotPainter extends CustomPainter {
         p.rot = math.sin(t * math.pi * 2 / .8) * 11 * k;
         p.sy = 1 - .05 * k;
         p.sx = 1 + .05 * k;
+      case TiqoMood.listen:
+        p.rot = 8 + math.sin(t * math.pi * 2 / 3.4) * 1.5 + beat.loud * 4;
+        p.dy = -beat.loud * 12;
+        p.sy = 1 + .02 * beat.loud;
+      case TiqoMood.talk:
+        p.rot = math.sin(t * math.pi * 2 / 1.7) * 3;
+        p.dy = -_mouth(mood, t).$1 * 10;
+      case TiqoMood.hungry:
+        final a = math.sin(t * math.pi * 2 / .8);
+        p.sy = 1.05 + .015 * a;
+        p.sx = .97;
+        p.rot = -3;
+      case TiqoMood.eat:
+        final a = math.sin(t * math.pi * 2 / .42).abs();
+        p.sy = 1 - .05 * a;
+        p.sx = 1 + .035 * a;
+        p.dy = 4 * a;
+      case TiqoMood.point:
+        final a = math.sin(t * math.pi * 2 / 1.1).abs();
+        p.rot = 15 + 4 * a;
+        p.footLa = -8;
+      case TiqoMood.write:
+        p.rot = -4 + math.sin(t * math.pi * 2 / .56) * 1.2;
+        p.dy = 4;
+      case TiqoMood.proud:
+        final a = math.sin(t * math.pi * 2 / 2.2);
+        p.sy = 1.05 + .012 * a;
+        p.sx = 1.045;
+        p.rot = -5;
+        p.dy = -3;
+      case TiqoMood.scared:
+        p.rot = -7 + math.sin(t * 58) * 1.3;
+        p.sy = 1.08;
+        p.sx = .94;
+        p.footLa = -14;
+        p.footRa = 14;
+      case TiqoMood.laugh:
+        final a = math.sin(t * math.pi * 2 / .3).abs();
+        p.dy = -a * 14;
+        p.rot = math.sin(t * math.pi * 2 / 1.1) * 7;
+        p.sy = 1 - .035 * a;
+        p.sx = 1 + .025 * a;
     }
     return p;
+  }
+
+  /// Cuánto abre la boca (0 a 1) y de qué ancho. Casi siempre no se le ve.
+  (double, double) _mouth(TiqoMood mood, double t) => switch (mood) {
+        TiqoMood.talk => (math.max(beat.loud, .12 + .75 * (.5 + .5 * math.sin(t * 15.7)) * (.5 + .5 * math.sin(t * 6.1 + 1)).clamp(.15, 1.0)), 62.0),
+        TiqoMood.hungry => (.86 + .1 * math.sin(t * math.pi * 2 / .8), 92.0),
+        TiqoMood.eat => (.1 + .34 * math.sin(t * math.pi * 2 / .42).abs(), 64.0),
+        TiqoMood.scared => (.5, 48.0),
+        TiqoMood.laugh => (.62 + .2 * math.sin(t * math.pi * 2 / .3).abs(), 86.0),
+        _ => (0.0, 48.0),
+      };
+
+  void _drawMouth(Canvas canvas, double open, double w) {
+    if (open < .04) return;
+    final h = 76 * open;
+    canvas.save();
+    canvas.translate(432, 774);
+    canvas.rotate(-7 * math.pi / 180);
+    final lips = Path()
+      ..moveTo(-w / 2, 0)
+      ..quadraticBezierTo(0, 10, w / 2, 0)
+      ..cubicTo(w / 2, h * .8, w * .28, h, 0, h)
+      ..cubicTo(-w * .28, h, -w / 2, h * .8, -w / 2, 0)
+      ..close();
+    canvas.drawPath(lips, Paint()..color = const Color(0xFF7A2340));
+    canvas.save();
+    canvas.clipPath(lips);
+    canvas.drawOval(Rect.fromCenter(center: Offset(0, h * 1.02), width: w * .8, height: h * .8), Paint()..color = const Color(0xFFFF6B8B));
+    canvas.restore();
+    canvas.drawPath(
+        lips,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = 9
+          ..color = Colors.white);
+    canvas.restore();
+  }
+
+  void _blush(Canvas canvas, double k) {
+    final p = Paint()
+      ..color = const Color(0xFFFF6B8B).withValues(alpha: .42 * k)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
+    canvas.save();
+    canvas.clipPath(body);
+    _oval(canvas, const Offset(264, 764), 40, 24, 8, p);
+    _oval(canvas, const Offset(578, 726), 40, 24, -12, p);
+    canvas.restore();
   }
 
   void _oval(Canvas c, Offset o, double rx, double ry, double deg, Paint paint) {
@@ -346,6 +442,11 @@ class _MascotPainter extends CustomPainter {
 
     // El gesto cambia detrás de un parpadeo: se cierran los ojos de antes y se abren los nuevos.
     final b = beat.blend;
+    final to = _mouth(mood, t), was = k >= 1 ? to : _mouth(beat.from, beat.was);
+    final gape = was.$1 + (to.$1 - was.$1) * k;
+    if (const {TiqoMood.proud, TiqoMood.laugh, TiqoMood.eat, TiqoMood.love}.contains(mood)) _blush(canvas, k);
+    canvas.save();
+    canvas.translate(0, -34 * math.min(1, gape * 1.6));
     if (b < 1) {
       final open = (b < .45 ? 1 - b / .45 : (b - .45) / .55).clamp(.06, 1.0);
       canvas.save();
@@ -357,10 +458,45 @@ class _MascotPainter extends CustomPainter {
     } else {
       _eyes(canvas, mood, t);
     }
+    canvas.restore();
+    _drawMouth(canvas, gape, was.$2 + (to.$2 - was.$2) * k);
     if (mood == TiqoMood.read) _glasses(canvas, k);
     if (mood == TiqoMood.sleep) _cap(canvas, t, k);
     _extras(canvas, t);
     canvas.restore();
+    canvas.restore();
+  }
+
+  void _pencil(Canvas canvas, double t, Color soft) {
+    final q = (t % 2.24) / 2.24;
+    final x = 640 + 210 * q, up = 16 * math.sin(t * math.pi * 2 / .28).abs();
+    final trace = Path()..moveTo(640, 900);
+    for (var i = 1; i <= 24 * q; i++) {
+      trace.lineTo(640 + 210 * i / 24, 900 + (i.isEven ? 9 : -9));
+    }
+    canvas.drawPath(
+        trace,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 13
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = soft);
+    canvas.save();
+    canvas.translate(x, 896 - up);
+    canvas.rotate(32 * math.pi / 180);
+    canvas.drawPath(
+        Path()
+          ..moveTo(0, 0)
+          ..lineTo(-24, -52)
+          ..lineTo(24, -52)
+          ..close(),
+        Paint()..color = const Color(0xFFF1D9B8));
+    canvas.drawCircle(const Offset(0, -8), 8, Paint()..color = _ink);
+    canvas.drawRect(const Rect.fromLTWH(-24, -210, 48, 158), Paint()..color = C.amber);
+    canvas.drawRect(const Rect.fromLTWH(-8, -210, 16, 158), Paint()..color = const Color(0xFFFFE08A));
+    canvas.drawRect(const Rect.fromLTWH(-24, -228, 48, 20), Paint()..color = C.text2);
+    canvas.drawRRect(RRect.fromRectAndCorners(const Rect.fromLTWH(-24, -268, 48, 42), topLeft: const Radius.circular(20), topRight: const Radius.circular(20)), Paint()..color = const Color(0xFFFF8FA8));
     canvas.restore();
   }
 
@@ -405,7 +541,7 @@ class _MascotPainter extends CustomPainter {
     canvas.translate(422, 667);
     canvas.rotate(10 * math.pi / 180);
     canvas.translate(-422, -667);
-    if (mood != TiqoMood.sleep && mood != TiqoMood.look) canvas.translate(beat.gaze.dx * 34, beat.gaze.dy * 30);
+    if (mood != TiqoMood.sleep && mood != TiqoMood.look && mood != TiqoMood.write && mood != TiqoMood.point) canvas.translate(beat.gaze.dx * 34, beat.gaze.dy * 30);
     final white = Paint()..color = Colors.white;
     final line = Paint()
       ..color = Colors.white
@@ -415,7 +551,7 @@ class _MascotPainter extends CustomPainter {
     final blink = b < .16 ? math.sin(b / .16 * math.pi) : 0.0;
     final ry = 86 * (1 - .92 * blink);
     switch (mood) {
-      case TiqoMood.happy || TiqoMood.wave || TiqoMood.dance:
+      case TiqoMood.happy || TiqoMood.wave || TiqoMood.dance || TiqoMood.proud || TiqoMood.eat:
         line.strokeWidth = 30;
         for (final e in [_eyeL, _eyeR]) {
           canvas.drawPath(
@@ -478,6 +614,41 @@ class _MascotPainter extends CustomPainter {
         final dx = q < .8 ? -18 + 36 * q / .8 : 18 - 36 * (q - .8) / .2;
         for (final e in [_eyeL, _eyeR]) {
           canvas.drawOval(Rect.fromCenter(center: e + Offset(dx, 12), width: 78, height: ry * 1.24), white);
+        }
+      case TiqoMood.laugh:
+        line
+          ..strokeWidth = 26
+          ..strokeJoin = StrokeJoin.round;
+        for (final (e, d) in [(_eyeL, 1.0), (_eyeR, -1.0)]) {
+          canvas.drawPath(
+              Path()
+                ..moveTo(e.dx - 34 * d, e.dy - 40)
+                ..lineTo(e.dx + 34 * d, e.dy)
+                ..lineTo(e.dx - 34 * d, e.dy + 40),
+              line);
+        }
+      case TiqoMood.scared:
+        final s = 1 + .05 * math.sin(t * 40);
+        for (final e in [_eyeL, _eyeR]) {
+          canvas.drawCircle(e, 70 * s, white);
+          canvas.drawCircle(e, 20, Paint()..color = _ink);
+        }
+      case TiqoMood.hungry:
+        for (final e in [_eyeL, _eyeR]) {
+          canvas.drawOval(Rect.fromCenter(center: e, width: 116, height: 176 * (1 - .92 * blink)), white);
+        }
+      case TiqoMood.listen:
+        for (final e in [_eyeL, _eyeR]) {
+          canvas.drawOval(Rect.fromCenter(center: e + const Offset(10, -10), width: 112, height: ry * (2 + .12 * beat.loud)), white);
+        }
+      case TiqoMood.point:
+        for (final e in [_eyeL, _eyeR]) {
+          canvas.drawOval(Rect.fromCenter(center: e + const Offset(24, -26), width: 104, height: ry * 1.9), white);
+        }
+      case TiqoMood.write:
+        final dx = 10 * math.sin(t * math.pi * 2 / 1.12);
+        for (final e in [_eyeL, _eyeR]) {
+          canvas.drawOval(Rect.fromCenter(center: e + Offset(26 + dx, 32), width: 92, height: ry * 1.3), white);
         }
       case TiqoMood.focus:
         for (final (i, e) in [_eyeL, _eyeR].indexed) {
@@ -569,6 +740,72 @@ class _MascotPainter extends CustomPainter {
           final a = q < 1 ? math.sin(math.pi * q) : 0.0;
           canvas.drawCircle(Offset(960.0 + i * 46, 170.0 - i * 50), 14.0 + i * 6, Paint()..color = soft.withValues(alpha: .25 + .75 * a));
         }
+      case TiqoMood.listen:
+        // El brazo largo hace de oreja: las ondas le llegan más fuertes cuanto más alto hablas.
+        for (var i = 0; i < 3; i++) {
+          final on = ((beat.loud * 3.4 - i).clamp(0.0, 1.0) * .8 + .2 * (.5 + .5 * math.sin(t * 5 - i * 1.1))).clamp(0.0, 1.0);
+          canvas.drawArc(
+              Rect.fromCircle(center: const Offset(846, 214), radius: 112.0 + i * 46),
+              -62 * math.pi / 180,
+              76 * math.pi / 180,
+              false,
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 16
+                ..strokeCap = StrokeCap.round
+                ..color = soft.withValues(alpha: .14 + .86 * on));
+        }
+      case TiqoMood.eat when t < 1.6:
+        for (var i = 0; i < 6; i++) {
+          final q = (t / .8 + i / 6) % 1;
+          final side = i.isEven ? 1.0 : -1.0;
+          canvas.drawCircle(Offset(434 + side * (46 + 90 * q + 14 * i), 812 - 70 * math.sin(math.pi * q) + 60 * q), 11 * (1 - q * .5), Paint()..color = C.text2.withValues(alpha: 1 - q));
+        }
+      case TiqoMood.point:
+        final a = math.sin(t * math.pi * 2 / 1.1).abs();
+        final p = Paint()
+          ..strokeWidth = 18
+          ..strokeCap = StrokeCap.round
+          ..color = soft.withValues(alpha: .35 + .65 * a);
+        for (final deg in [-78.0, -44.0, -10.0]) {
+          final d = Offset.fromDirection(deg * math.pi / 180);
+          canvas.drawLine(const Offset(846, 214) + d * (116 + 14 * a), const Offset(846, 214) + d * (162 + 26 * a), p);
+        }
+      case TiqoMood.write:
+        _pencil(canvas, t, soft);
+      case TiqoMood.proud:
+        final a = .5 + .5 * math.sin(t * math.pi * 2 / 1.6);
+        canvas.save();
+        canvas.translate(858, 66 - 8 * a);
+        canvas.rotate(.18 + .12 * math.sin(t * math.pi * 2 / 2.2));
+        final star = Path();
+        for (var i = 0; i < 10; i++) {
+          final o = Offset.fromDirection(-math.pi / 2 + i * math.pi / 5, (i.isEven ? 74 : 36) * (.94 + .06 * a));
+          i == 0 ? star.moveTo(o.dx, o.dy) : star.lineTo(o.dx, o.dy);
+        }
+        star.close();
+        canvas.drawPath(star, Paint()..color = C.amber);
+        canvas.drawPath(
+            star,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeJoin = StrokeJoin.round
+              ..strokeWidth = 16
+              ..color = C.amber);
+        canvas.restore();
+      case TiqoMood.scared:
+        final q = (t / 1.1) % 1;
+        canvas.save();
+        canvas.translate(214, 330 + 60 * q);
+        canvas.drawPath(
+            Path()
+              ..moveTo(0, -46)
+              ..cubicTo(14, -16, 28, 0, 28, 18)
+              ..arcToPoint(const Offset(-28, 18), radius: const Radius.circular(28))
+              ..cubicTo(-28, 0, -14, -16, 0, -46)
+              ..close(),
+            Paint()..color = const Color(0xFF8ED0FF).withValues(alpha: math.sin(math.pi * q)));
+        canvas.restore();
       default:
     }
   }
@@ -706,7 +943,7 @@ class LiveMascotState extends State<LiveMascot> {
 
   void _cheer() => play(TiqoMood.happy, 1650);
 
-  void poke() => play(const [TiqoMood.wave, TiqoMood.happy, TiqoMood.dance, TiqoMood.love][_gen % 4], 1800);
+  void poke() => play(const [TiqoMood.wave, TiqoMood.happy, TiqoMood.dance, TiqoMood.love, TiqoMood.laugh][_gen % 5], 1800);
 
   void play(TiqoMood m, int ms) {
     if (!mounted) return;
@@ -721,7 +958,13 @@ class LiveMascotState extends State<LiveMascot> {
   Widget build(BuildContext context) {
     final focus = context.select<FocusController, bool>((f) => f.running);
     final h = DateTime.now().hour;
-    return Mascot(mood: _react ?? (focus ? TiqoMood.focus : (MascotMotion.asleep(h) && TiqoGaze.still.inSeconds > 60 ? TiqoMood.sleep : TiqoMood.idle)), size: widget.size);
+    final face = Mascot(mood: _react ?? (focus ? TiqoMood.focus : (MascotMotion.asleep(h) && TiqoGaze.still.inSeconds > 60 ? TiqoMood.sleep : TiqoMood.idle)), size: widget.size);
+    // Con el panel abierto está dentro: aquí deja el hueco.
+    return ValueListenableBuilder<bool>(
+      valueListenable: TiqoTalk.open,
+      child: face,
+      builder: (_, away, child) => AnimatedScale(scale: away ? 0 : 1, duration: reduceMotion ? Duration.zero : Mo.slow, curve: away ? Mo.exit : Mo.pop, alignment: const Alignment(-.1, .7), child: child),
+    );
   }
 }
 
@@ -761,7 +1004,8 @@ class _MascotBadgeState extends State<MascotBadge> {
           behavior: HitTestBehavior.opaque,
           onTap: () {
             _face.currentState?.poke();
-            askTiqo(Nav.instance.navigatorKey.currentContext ?? context);
+            final at = MediaQuery.sizeOf(context).width < 700 ? null : rectOf(context);
+            askTiqo(Nav.instance.navigatorKey.currentContext ?? context, from: at?.shift(Offset(at.width + Sp.lg, 0)));
           },
           onLongPress: _talk,
           child: CompositedTransformTarget(

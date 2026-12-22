@@ -4,8 +4,10 @@ import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../data/app_state.dart';
 import '../../mobile/m_kit.dart';
+import '../ai/ask_tiqo.dart' show askTiqo;
 import '../common.dart';
 import 'tiqo_mind.dart';
+import 'tiqo_talk.dart';
 
 /// En el móvil Tiqo no pasea: lo que tiene que decir sale aquí, debajo de la frase del día.
 class TiqoNudge extends StatefulWidget {
@@ -24,7 +26,12 @@ class _TiqoNudgeState extends State<TiqoNudge> {
     final s = AppState.instance;
     final from = s.undoDepth;
     tipSeen(tip.id);
-    run?.call();
+    if (run != null && tip.id == 'cards') {
+      askTiqo(context);
+      TiqoTalk.instance.send(tr('Help me study', 'Ayúdame a estudiar'));
+    } else {
+      run?.call();
+    }
     if (s.undoDepth > from) toast(context, tr('Done', 'Hecho'), undo: true);
     if (mounted) setState(() => _tip = null);
   }
