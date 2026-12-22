@@ -1,7 +1,13 @@
+String csvSeparator(String text) {
+  final first = text.split('\n').firstWhere((l) => l.trim().isNotEmpty, orElse: () => '');
+  int n(String s) => s.allMatches(first).length;
+  if (n('\t') > n(',') && n('\t') > n(';')) return '\t';
+  return n(';') > n(',') ? ';' : ',';
+}
+
 List<List<String>> parseCsv(String raw) {
   final text = raw.startsWith('﻿') ? raw.substring(1) : raw;
-  final firstLine = text.split('\n').firstWhere((l) => l.trim().isNotEmpty, orElse: () => '');
-  final sep = ';'.allMatches(firstLine).length > ','.allMatches(firstLine).length ? ';' : ',';
+  final sep = csvSeparator(text);
   final rows = <List<String>>[];
   var row = <String>[];
   final cell = StringBuffer();

@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 import '../../app/back_layer.dart';
 import '../../app/icons.dart';
 import '../../app/native/win_native.dart';
+import '../../app/nav.dart';
 import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../common.dart';
@@ -21,6 +22,10 @@ import '../notes/md_blocks.dart';
 import '../kit.dart';
 import '../notes/notes_view.dart' show mdStyle;
 import 'package:solar_icons/solar_icons.dart';
+import '../../logic/csv.dart';
+import '../../logic/csv_db.dart';
+import '../database/db_view.dart' show openDbPage;
+import 'csv_sheet.dart';
 import 'file_face.dart';
 import 'file_kind.dart';
 import 'pdf_marks.dart';
@@ -461,6 +466,17 @@ class _FileViewerState extends State<FileViewer> {
   bool get _showThumbs => _thumbs ?? MediaQuery.sizeOf(context).width >= 700;
   bool _searching = false;
   bool _wrap = false;
+  bool _plain = false;
+  late final bool _isCsv = const {'csv', 'tsv'}.contains(fileExt(widget.name));
+  late final List<List<String>> _sheet = _isCsv ? parseCsv(utf8.decode(widget.bytes, allowMalformed: true)) : const [];
+
+  void _toDatabase() {
+    final d = dbFromCsv(utf8.decode(widget.bytes, allowMalformed: true), name: widget.name.replaceAll(RegExp(r'\.(csv|tsv)$', caseSensitive: false), ''));
+    if (d == null) return;
+    Vault.instance.saveDb(d);
+    toast(context, tr('Database created with ${d.rows.length} rows', 'Base de datos creada con ${d.rows.length} filas'));
+    openDbPage(d.id);
+  }
   String? _tool;
   Color _ink = markColors[0];
   Offset? _dragA;
@@ -653,7 +669,7 @@ class _FileViewerState extends State<FileViewer> {
             child: SizedBox(
               height: 36,
               child: Row(children: [
-                IconBtn(Ic.chevronLeft, size: 32, iconSize: 17, tip: tr('Back to Files (Esc)', 'Volver a Archivos (Esc)'), onTap: widget.onBack),
+                MediaQuery.sizeOf(context).width < 600 ? MRound(Ic.chevronLeft, size: 36, tip: tr('Back to Files', 'Volver a Archivos'), onTap: widget.onBack) : IconBtn(Ic.chevronLeft, size: 32, iconSize: 17, tip: tr('Back to Files (Esc)', 'Volver a Archivos (Esc)'), onTap: widget.onBack),
                 const SizedBox(width: Sp.sm),
                 Container(width: 32, height: 32, alignment: Alignment.center, decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.sm)), child: Icon(icon, size: 16, color: color)),
                 const SizedBox(width: Sp.md),
@@ -670,7 +686,8 @@ class _FileViewerState extends State<FileViewer> {
                 ),
                 const SizedBox(width: Sp.md),
                 if (_isPdf && pages > 0) IconBtn(Ic.panelLeft, iconSize: 16, tip: _showThumbs ? tr('Hide thumbnails', 'Ocultar miniaturas') : tr('Show thumbnails', 'Ver miniaturas'), on: _showThumbs, onTap: () => setState(() => _thumbs = !_showThumbs)),
-                if (textExts.contains(e) && e != 'md') IconBtn(Ic.alignLeft, iconSize: 16, tip: tr('Wrap lines', 'Ajustar líneas'), on: _wrap, onTap: () => setState(() => _wrap = !_wrap)),
+                if (_sheet.length > 1) IconBtn(_plain ? Ic.columns3 : Ic.fileText, iconSize: 16, tip: _plain ? tr('See as a table', 'Ver como tabla') : tr('See as text', 'Ver como texto'), onTap: () => setState(() => _plain = !_plain)),
+                if (textExts.contains(e) && e != 'md' && (_plain || _sheet.length < 2)) IconBtn(Ic.alignLeft, iconSize: 16, tip: tr('Wrap lines', 'Ajustar líneas'), on: _wrap, onTap: () => setState(() => _wrap = !_wrap)),
                 if (_isPdf && pages > 0) ...[
                   if (_marks.isNotEmpty) IconBtn(SolarIconsOutline.cursor, iconSize: 16, tip: tr('Select: move, recolor or delete marks', 'Seleccionar: mover, recolorear o borrar marcas'), on: _tool == 'select', onTap: () => setState(() {
                     _tool = _tool == 'select' ? null : 'select';
@@ -698,6 +715,7 @@ class _FileViewerState extends State<FileViewer> {
                       MenuOpt('save', tr('Save an unchanged copy…', 'Guardar una copia sin cambios…'), icon: Ic.download),
                       MenuOpt('info', tr('File info', 'Ver información del archivo'), icon: Ic.info),
                       if (_marks.isNotEmpty) MenuOpt('clear', tr('Remove all marks', 'Quitar todas las marcas'), icon: Ic.x),
+                      if (_sheet.length > 1 && destOn(Dest.data)) MenuOpt('db', tr('Turn into a database', 'Convertir en base de datos'), icon: Ic.database),
                       if (e == 'md' || e == 'markdown') MenuOpt('vault', tr('Send to the vault', 'Pasar a la bóveda'), icon: Ic.notebook),
                       if (widget.onOpenOther != null) MenuOpt('other', tr('Open another file', 'Abrir otro archivo'), icon: Ic.folderOpen, divider: true),
                     ]);
@@ -714,6 +732,8 @@ class _FileViewerState extends State<FileViewer> {
                       case 'clear':
                         _marks.clear();
                         _repaint();
+                      case 'db':
+                        _toDatabase();
                       case 'vault':
                         Vault.instance.newNote(title: widget.name.replaceAll(RegExp(r'\.(md|markdown)$'), ''), body: utf8.decode(widget.bytes, allowMalformed: true));
                         if (context.mounted) toast(context, tr('Note created in the vault', 'Nota creada en la bóveda'));
@@ -792,6 +812,7 @@ class _FileViewerState extends State<FileViewer> {
         ),
       );
     }
+    if (_sheet.length > 1 && !_plain) return CsvSheet(rows: _sheet);
     if (textExts.contains(e) || !text.contains('\u0000')) {
       final lines = text.split('\n');
       final list = ListView.builder(

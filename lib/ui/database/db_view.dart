@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'dart:math';
+
+import 'package:file_picker/file_picker.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +13,8 @@ import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../app/nav.dart';
 import '../../data/vault.dart';
+import '../../logic/csv_db.dart';
+import '../../mobile/m_kit.dart' show MRound;
 import '../common.dart';
 import '../empty.dart';
 import '../glyph.dart';
@@ -59,8 +64,10 @@ Future<Database?> newDatabase(BuildContext context, {String? template}) async {
     final how = await pickOneSq<String>(context, tr('Start from', 'Empezar desde'), [
       PickOpt('', tr('Blank', 'En blanco'), icon: Ic.plus),
       for (final t in dbTemplates) PickOpt(t, templateName(t), icon: templateIcon(t)),
+      PickOpt('csv', tr('A CSV file…', 'Un archivo CSV…'), icon: Ic.fileSpreadsheet),
     ]);
     if (how == null || !context.mounted) return null;
+    if (how == 'csv') return _fromCsv(context);
     if (how.isNotEmpty) template = how;
   }
   if (template != null) {
@@ -71,6 +78,21 @@ Future<Database?> newDatabase(BuildContext context, {String? template}) async {
   final name = await askText(context, tr('New database', 'Nueva base de datos'), hint: tr('Name: Courses, Recipes, Trips…', 'Nombre: Cursos, Recetas, Viajes…'), ok: tr('Create', 'Crear'));
   if (name == null) return null;
   return v.newDb(name: name.isEmpty ? tr('Untitled', 'Sin título') : name);
+}
+
+Future<Database?> _fromCsv(BuildContext context) async {
+  try {
+    final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'tsv'], withData: true);
+    final f = r?.files.single;
+    if (f?.bytes == null) return null;
+    final d = dbFromCsv(utf8.decode(f!.bytes!, allowMalformed: true), name: f.name.replaceAll(RegExp(r'\.(csv|tsv)$', caseSensitive: false), ''));
+    if (d != null) {
+      Vault.instance.saveDb(d);
+      return d;
+    }
+  } catch (_) {}
+  if (context.mounted) toast(context, tr('That file has no rows to import', 'Ese archivo no tiene filas que importar'));
+  return null;
 }
 
 Future<void> deleteDatabase(BuildContext context, Database d) async {
@@ -338,12 +360,16 @@ class _DbPageState extends State<DbPage> {
       PageHead(
         title: db.name.isEmpty ? tr('Untitled', 'Sin título') : db.name,
         sub: '${rowCount(db.rows.length)} · ${db.props.length == 1 ? tr('1 property', '1 propiedad') : tr('${db.props.length} properties', '${db.props.length} propiedades')}',
-        leading: Padding(padding: const EdgeInsets.only(top: 4), child: IconBtn(Ic.chevronLeft, tip: tr('Databases', 'Bases de datos'), onTap: widget.onBack)),
+        leading: phone ? MRound(Ic.chevronLeft, tip: tr('Databases', 'Bases de datos'), onTap: widget.onBack) : Padding(padding: const EdgeInsets.only(top: 4), child: IconBtn(Ic.chevronLeft, tip: tr('Databases', 'Bases de datos'), onTap: widget.onBack)),
         actions: [
-          Builder(builder: (bc) => IconBtn(Ic.ellipsis, tip: tr('More', 'Más'), onTap: () {
-                final b = bc.findRenderObject() as RenderBox;
-                _menu(b.localToGlobal(Offset(0, b.size.height + 4)));
-              })),
+          Builder(builder: (bc) {
+            void open() {
+              final b = bc.findRenderObject() as RenderBox;
+              _menu(b.localToGlobal(Offset(0, b.size.height + 4)));
+            }
+
+            return phone ? MRound(Ic.ellipsis, tip: tr('More', 'Más'), onTap: open) : IconBtn(Ic.ellipsis, tip: tr('More', 'Más'), onTap: open);
+          }),
           if (!phone) ...[const SizedBox(width: Sp.sm), Btn(tr('New', 'Nueva'), icon: Ic.plus, primary: true, onTap: () => addRow(context, db, view))],
         ],
       ),
