@@ -1,0 +1,642 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+
+import '../../app/icons.dart';
+import '../../app/lang.dart';
+import '../../data/models.dart';
+import '../../data/vault.dart';
+import '../../logic/flashcards.dart';
+import '../../mobile/m_kit.dart' show MRound;
+import '../common.dart';
+import '../dots.dart';
+import '../focus/focus_view.dart' show FocusController;
+import '../kit.dart';
+import '../motion/motion.dart' show springTo;
+import '../notes/md_blocks.dart';
+import '../notes/md_extras.dart' show noteImage;
+import '../notes/notes_view.dart' show mdStyle;
+import '../today/day_sentence.dart' show SentenceFact, SentenceText;
+
+class CardRound {
+  const CardRound(this.cards, {this.title = '', this.subjectId});
+  final List<DeckCard> cards;
+  final String title;
+  final String? subjectId;
+}
+
+String gapText(int days) => days == 0
+    ? tr('today', 'hoy')
+    : days < 30
+        ? '$days d'
+        : days < 365
+            ? tr('${(days / 30.44).round()} mo', '${(days / 30.44).round()} m')
+            : tr('1 y', '1 a');
+
+final gradeNames = [tr('Again', 'Otra vez'), tr('Hard', 'Difícil'), tr('Good', 'Bien'), tr('Easy', 'Fácil')];
+
+class _Step {
+  _Step(this.at, this.memory, this.oldId, this.requeued, this.stumbled);
+  final int at;
+  final String? memory;
+  final String? oldId;
+  final bool requeued;
+  final bool stumbled;
+}
+
+/// Una vuelta de tarjetas. La tarjeta gira desde donde se toca; lo que se falla vuelve al montón de esta misma vuelta.
+class CardsSession extends StatefulWidget {
+  const CardsSession({super.key, required this.round, required this.onClose, this.more});
+  final CardRound round;
+  final VoidCallback onClose;
+  final CardRound? Function()? more;
+
+  @override
+  State<CardsSession> createState() => CardsSessionState();
+}
+
+class CardsSessionState extends State<CardsSession> with TickerProviderStateMixin {
+  late List<DeckCard> _queue = [...widget.round.cards];
+  late final Set<String> _all = {for (final c in _queue) c.card.id};
+  final _now = <String, CardMemory?>{};
+  final _stumbled = <String>{};
+  final _done = <String>{};
+  final _steps = <_Step>[];
+  final _focus = FocusNode();
+  final _spent = <String, int>{};
+  int _seconds = 0;
+  DateTime _since = DateTime.now();
+  int _i = 0;
+  bool _turned = false;
+  bool _leaving = false;
+  Offset _axis = const Offset(0, 1);
+  Offset _drag = Offset.zero;
+  Offset _out = Offset.zero;
+
+  late final _flip = AnimationController.unbounded(vsync: this);
+  late final _in = AnimationController.unbounded(vsync: this, value: 1);
+  late final _go = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+  late final _home = AnimationController.unbounded(vsync: this, value: 0);
+  Offset _from = Offset.zero;
+
+  bool get finished => _i >= _queue.length;
+  DeckCard get _card => _queue[_i];
+  CardMemory? get _memory => _now.containsKey(_card.card.id) ? _now[_card.card.id] : _card.memory;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in widget.round.cards) {
+      _now[c.card.id] = c.memory;
+    }
+    _home.addListener(() => setState(() => _drag = _from * (1 - _home.value)));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _logTime();
+    for (final c in [_flip, _in, _go, _home]) {
+      c.dispose();
+    }
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _logTime() {
+    if (FocusController.instance.running) return;
+    final v = Vault.instance;
+    final spent = Map.of(_spent);
+    _spent.clear();
+    Future.microtask(() {
+      for (final e in spent.entries) {
+        final s = v.subjects[e.key];
+        final min = (e.value / 60).round();
+        if (s == null || min == 0) continue;
+        final k = dayKey(DateTime.now());
+        s.log[k] = (s.log[k] ?? 0) + min;
+        v.saveSubject(s);
+      }
+    });
+  }
+
+  void _turn([Offset? at, Size? size]) {
+    if (finished || _leaving) return;
+    if (!_turned) {
+      if (at != null && size != null) {
+        final v = Offset(at.dx / size.width * 2 - 1, (at.dy / size.height * 2 - 1) * .7);
+        _axis = v.distance < .12 ? const Offset(0, 1) : Offset(v.dy, -v.dx) / v.distance;
+      } else {
+        _axis = const Offset(0, 1);
+      }
+    }
+    haptic();
+    setState(() => _turned = !_turned);
+    springTo(_flip, _turned ? 1 : 0, Spr.present);
+  }
+
+  Future<void> _rate(Grade g) async {
+    if (finished || !_turned || _leaving) return;
+    final c = _card;
+    final id = c.card.id;
+    final now = DateTime.now();
+    haptic(g == Grade.easy);
+    final sec = min(60, now.difference(_since).inSeconds);
+    _seconds += sec;
+    if (c.subject != null) _spent[c.subject!.id] = (_spent[c.subject!.id] ?? 0) + sec;
+    final again = g == Grade.again;
+    _steps.add(_Step(_i, Vault.instance.memory(c.memoryId ?? id), c.memoryId, again, _stumbled.contains(id)));
+    _out = _drag.dx.abs() > 40 ? Offset(_drag.dx.sign, _drag.dy / 400) : switch (g) { Grade.again => const Offset(-1, .1), Grade.hard => const Offset(-.5, 1), Grade.good => const Offset(1, .1), Grade.easy => const Offset(.4, -1) };
+    setState(() => _leaving = true);
+    if (!reduceMotion) await _go.forward(from: 0);
+    if (!mounted) return;
+    final from = _now[id];
+    setState(() {
+      if (again) {
+        _stumbled.add(id);
+        _queue.insert(min(_queue.length, _i + 1 + min(4, _queue.length - _i - 1)), c);
+      } else {
+        _done.add(id);
+      }
+      _i++;
+      _reset();
+    });
+    _now[id] = Deck.rate(Vault.instance, c, from, g, now);
+    if (finished) _logTime();
+  }
+
+  void _reset() {
+    _turned = false;
+    _leaving = false;
+    _drag = Offset.zero;
+    _flip.value = 0;
+    _go.value = 0;
+    _since = DateTime.now();
+    if (reduceMotion) {
+      _in.value = 1;
+    } else {
+      _in.value = 0;
+      springTo(_in, 1, Spr.present);
+    }
+  }
+
+  @visibleForTesting
+  void debugAnswer(Grade g) {
+    _turned = true;
+    _rate(g);
+  }
+
+  void undo() {
+    if (_steps.isEmpty || _leaving) return;
+    final x = _steps.removeLast();
+    final c = _queue[x.at];
+    final id = c.card.id;
+    if (x.requeued) _queue.removeAt(_queue.lastIndexOf(c));
+    final v = Vault.instance;
+    if (x.oldId != null && x.oldId != id) v.setMemory(id, null);
+    v.setMemory(x.oldId ?? id, x.memory);
+    _now[id] = CardMemory.decode(x.memory);
+    setState(() {
+      _i = x.at;
+      _done.remove(id);
+      x.stumbled ? _stumbled.add(id) : _stumbled.remove(id);
+      _reset();
+    });
+    _focus.requestFocus();
+  }
+
+  KeyEventResult _key(FocusNode _, KeyEvent e) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    final kb = HardwareKeyboard.instance;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.escape) {
+      widget.onClose();
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.keyZ || k == LogicalKeyboardKey.backspace) {
+      undo();
+      return KeyEventResult.handled;
+    }
+    if (kb.isControlPressed || kb.isAltPressed || kb.isMetaPressed) return KeyEventResult.ignored;
+    if (k == LogicalKeyboardKey.space || k == LogicalKeyboardKey.enter) {
+      finished ? widget.onClose() : (_turned ? _rate(Grade.good) : _turn());
+      return KeyEventResult.handled;
+    }
+    final n = switch (e.character) { '1' => 0, '2' => 1, '3' => 2, '4' => 3, _ => -1 };
+    if (n >= 0) {
+      _turned ? _rate(Grade.values[n]) : _turn();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _dragEnd(DragEndDetails d, double w) {
+    final v = d.velocity.pixelsPerSecond.dx;
+    if (_drag.dx.abs() > w * .28 || (v.abs() > 700 && v.sign == _drag.dx.sign)) {
+      _rate(_drag.dx > 0 ? Grade.good : Grade.again);
+      return;
+    }
+    _from = _drag;
+    _home.value = 0;
+    springTo(_home, 1, Spr.back);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Focus(
+      focusNode: _focus,
+      onKeyEvent: _key,
+      child: Column(children: [
+        _top(phone),
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: Mo.panel,
+            switchInCurve: Mo.enter,
+            switchOutCurve: Mo.exit,
+            child: finished ? _end(phone) : KeyedSubtree(key: const ValueKey('round'), child: _round(phone)),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _top(bool phone) {
+    final left = _all.length - _done.length;
+    Widget round(IconData i, String tip, VoidCallback? tap) => phone ? MRound(i, tip: tip, onTap: tap) : IconBtn(i, tip: tip, size: 34, iconSize: 17, onTap: tap);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(phone ? 16 : Sp.xl, phone ? Sp.sm : Sp.lg, phone ? 16 : Sp.xl, Sp.sm),
+      child: Row(children: [
+        round(Ic.x, tr('Leave (Esc)', 'Salir (Esc)'), widget.onClose),
+        const SizedBox(width: Sp.lg),
+        Expanded(
+          child: Center(
+            child: finished
+                ? const SizedBox.shrink()
+                : _all.length > (phone ? 14 : 36)
+                    ? SizedBox(width: phone ? double.infinity : 420, child: DotTrack(_done.length / _all.length))
+                    : _dots(),
+          ),
+        ),
+        const SizedBox(width: Sp.lg),
+        if (!finished && !phone) ...[
+          Text(left == 1 ? tr('last one', 'la última') : tr('$left left', 'quedan $left'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+          const SizedBox(width: Sp.sm),
+        ],
+        AnimatedOpacity(duration: Mo.fast, opacity: _steps.isEmpty ? .3 : 1, child: round(Ic.rotateCcw, tr('Undo (Z)', 'Deshacer (Z)'), _steps.isEmpty ? null : undo)),
+      ]),
+    );
+  }
+
+  Widget _dots() {
+    final ids = _all.toList();
+    final here = finished ? null : _card.card.id;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      for (final id in ids)
+        AnimatedContainer(
+          duration: Mo.slow,
+          curve: Mo.settle,
+          width: id == here ? 18 : 6,
+          height: 6,
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          decoration: BoxDecoration(color: id == here ? C.text : (_done.contains(id) ? (_stumbled.contains(id) ? dotRest : C.text2) : (_stumbled.contains(id) ? C.ghost : C.active)), borderRadius: BorderRadius.circular(R.pill)),
+        ),
+    ]);
+  }
+
+  Widget _round(bool phone) {
+    return LayoutBuilder(builder: (context, box) {
+      final w = min(box.maxWidth - (phone ? 32 : 96), 660.0);
+      final h = min(box.maxHeight - (phone ? 124 : 150), phone ? 560.0 : 430.0).clamp(160.0, 560.0);
+      final left = _queue.length - _i;
+      return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        SizedBox(
+          width: w,
+          height: h + 22,
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_in, _go]),
+            builder: (context, _) {
+              final rise = _leaving ? Mo.settle.transform(_go.value) : 0.0;
+              return Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
+                for (var k = min(2, left - 1); k >= 1; k--)
+                  Positioned(
+                    top: 11.0 * (k - (k == 1 ? rise * .9 : rise)),
+                    child: Transform.scale(
+                      scale: 1 - .045 * (k - rise),
+                      alignment: Alignment.bottomCenter,
+                      child: Container(width: w, height: h, decoration: BoxDecoration(color: k == 1 ? C.s4 : C.s3, borderRadius: BorderRadius.circular(R.x2 + 4))),
+                    ),
+                  ),
+                _moving(w, h, phone),
+              ]);
+            },
+          ),
+        ),
+        SizedBox(height: phone ? Sp.md : Sp.xl),
+        SizedBox(width: w, height: phone ? 64 : 52, child: _answers(phone)),
+        if (!phone) ...[
+          const SizedBox(height: Sp.md),
+          SizedBox(height: 22, child: _hint()),
+        ],
+      ]);
+    });
+  }
+
+  Widget _moving(double w, double h, bool phone) {
+    final go = Mo.exit.transform(_go.value);
+    final at = _drag + Offset(_out.dx * w * 1.15, _out.dy * h * .9) * go;
+    final tilt = (_drag.dx / w * .1) + _out.dx * .12 * go;
+    final arrive = _in.value.clamp(0.0, 1.2);
+    return Opacity(
+      opacity: (1 - go * go).clamp(0.0, 1.0),
+      child: Transform.translate(
+        offset: at + Offset(0, 11 * (1 - arrive)),
+        child: Transform.rotate(
+          angle: tilt,
+          child: Transform.scale(
+            scale: .955 + .045 * arrive,
+            child: SizedBox(
+              width: w,
+              height: h,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (d) => _turn(d.localPosition, Size(w, h)),
+                onHorizontalDragStart: _turned ? (_) => _home.stop() : null,
+                onHorizontalDragUpdate: _turned ? (d) => setState(() => _drag += Offset(d.delta.dx, d.delta.dy * .3)) : null,
+                onHorizontalDragEnd: _turned ? (d) => _dragEnd(d, w) : null,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: AnimatedBuilder(
+                    animation: _flip,
+                    builder: (_, _) {
+                      final a = _flip.value * pi;
+                      final back = a > pi / 2;
+                      return Transform(
+                        alignment: Alignment.center,
+                        transform: _spin(back ? a - pi : a),
+                        child: _face(back, phone),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Matrix4 _spin(double a) {
+    final c = cos(a), s = sin(a), x = _axis.dx, y = _axis.dy;
+    return Matrix4.identity()
+      ..setEntry(3, 2, .0011)
+      ..multiply(Matrix4(
+        c + x * x * (1 - c), x * y * (1 - c), -y * s, 0,
+        x * y * (1 - c), c + y * y * (1 - c), x * s, 0,
+        y * s, -x * s, c, 0,
+        0, 0, 0, 1,
+      ));
+  }
+
+  Widget _face(bool back, bool phone) {
+    final c = _card;
+    final size = c.card.question.length > 160 ? Fs.lg : (c.card.question.length > 70 ? Fs.xl : Fs.x2);
+    final pull = _turned ? (_drag.dx / 120).clamp(-1.0, 1.0) : 0.0;
+    final place = [if (c.subject != null) c.subject!.name, if (c.topic != null) c.topic!.name else if (c.subject == null) c.note.title].join(' · ');
+    return Container(
+      decoration: BoxDecoration(color: back ? C.s7 : C.s6, borderRadius: BorderRadius.circular(R.x2 + 4)),
+      clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xl - 4, Sp.xl, Sp.xl - 4),
+      child: Column(children: [
+        SizedBox(
+          height: 24,
+          child: Row(children: [
+            if (c.subject != null) ...[Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(c.subject!.color), shape: BoxShape.circle)), const SizedBox(width: Sp.sm)],
+            Expanded(child: Text(place, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))),
+            const SizedBox(width: Sp.md),
+            if (pull != 0)
+              Opacity(opacity: pull.abs(), child: Text(gradeNames[pull > 0 ? 2 : 0], style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text)))
+            else if (_memory == null)
+              Text(tr('New', 'Nueva'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))
+            else
+              CardStrength(_memory),
+          ]),
+        ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (_, b) => EdgeFade(
+              top: 20,
+              bottom: 28,
+              child: SingleChildScrollView(
+                key: ValueKey(back),
+                padding: const EdgeInsets.symmetric(vertical: Sp.md),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: max(0, b.maxHeight - Sp.xl - 1), minWidth: b.maxWidth),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    if (back) ...[
+                      CardText(c.card.question, size: Fs.md, color: C.muted),
+                      Padding(padding: const EdgeInsets.symmetric(vertical: Sp.lg), child: Row(mainAxisSize: MainAxisSize.min, children: [for (var i = 0; i < 3; i++) Container(width: 3, height: 3, margin: const EdgeInsets.symmetric(horizontal: 3), decoration: const BoxDecoration(color: C.dim, shape: BoxShape.circle))])),
+                      CardText(c.card.answer, size: c.card.answer.length > 160 ? Fs.lg : (c.card.answer.length > 70 ? Fs.xl : Fs.x2)),
+                    ] else
+                      CardText(c.card.question, size: size),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _answers(bool phone) => AnimatedSwitcher(
+        duration: Mo.base,
+        reverseDuration: const Duration(milliseconds: 90),
+        switchInCurve: Mo.enter,
+        switchOutCurve: Mo.exit,
+        transitionBuilder: (c, a) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: .96, end: 1.0).animate(a), child: c)),
+        child: _turned
+            ? Row(key: const ValueKey('grades'), children: [
+                for (final g in Grade.values) ...[
+                  if (g.index > 0) const SizedBox(width: Sp.sm),
+                  Expanded(child: _GradeBtn(name: gradeNames[g.index], gap: _gap(g), main: g == Grade.good, onTap: () => _rate(g))),
+                ],
+              ])
+            : Center(key: const ValueKey('show'), child: SizedBox(width: phone ? double.infinity : 220, height: phone ? 52 : 44, child: _ShowBtn(onTap: _turn))),
+      );
+
+  String _gap(Grade g) {
+    final now = DateTime.now();
+    return g == Grade.again ? tr('now', 'ahora') : gapText(Srs.capDays(Srs.intervals(_memory, now)[g.index], now, _card.examDay(now)));
+  }
+
+  Widget _hint() {
+    Widget t(String s) => Text(s, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim));
+    const gap = SizedBox(width: 6);
+    return Row(mainAxisSize: MainAxisSize.min, children: _turned
+        ? [for (var i = 1; i <= 4; i++) ...[Kbd('$i'), gap], t(tr('to answer,', 'para responder,')), gap, Kbd(tr('Space', 'Espacio')), gap, t(tr('is Good', 'es Bien'))]
+        : [Kbd(tr('Space', 'Espacio')), gap, t(tr('to turn it, or tap where you like', 'para girarla, o toca donde quieras'))]);
+  }
+
+  Widget _end(bool phone) {
+    final clean = _all.length - _stumbled.length;
+    final more = widget.more?.call();
+    final due = <int>[for (final m in _now.values) if (m != null) max(1, calDays(DateTime.now(), m.due))];
+    final next = due.isEmpty ? null : due.reduce(min);
+    final n = next == null ? 0 : due.where((d) => d == next).length;
+    var o = 0;
+    TextSpan grey(String t) => TextSpan(text: t, style: SentenceText.grey);
+    InlineSpan fact(IconData i, String t) => WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: i, text: t, tint: C.text2, order: o++));
+    final min_ = (_seconds / 60).round();
+    return Center(
+      key: const ValueKey('end'),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(Sp.xl),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final (i, id) in _all.take(120).indexed)
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: reduceMotion ? Duration.zero : Duration(milliseconds: 260 + i * 22),
+                  curve: Mo.pop,
+                  builder: (_, v, _) => Transform.scale(scale: v, child: Container(width: 14, height: 14, decoration: BoxDecoration(color: _stumbled.contains(id) ? C.ghost : C.text, shape: BoxShape.circle))),
+                ),
+            ]),
+            const SizedBox(height: Sp.xl),
+            Text(clean == _all.length ? tr('All of them, first time', 'Todas, a la primera') : tr('Done for now', 'Hecho por ahora'), style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.15, color: C.text)),
+            const SizedBox(height: Sp.md),
+            SentenceText([
+              grey(tr('You went through ', 'Has pasado ')),
+              fact(Ic.cards, _all.length == 1 ? tr('1 card', '1 tarjeta') : tr('${_all.length} cards', '${_all.length} tarjetas')),
+              grey(min_ < 1 ? tr(' in under a minute', ' en menos de un minuto') : tr(' in $min_ min', ' en $min_ min')),
+              if (clean < _all.length) ...[grey(tr('; ', '; ')), fact(Ic.circleCheck, '$clean'), grey(tr(' came out first time', clean == 1 ? ' salió a la primera' : ' salieron a la primera'))],
+              grey('. '),
+              if (next != null) ...[
+                grey(n == 1 ? tr('The next one comes back ', 'La próxima vuelve ') : tr('The next $n come back ', 'Las próximas $n vuelven ')),
+                fact(Ic.calendar, next == 1 ? tr('tomorrow', 'mañana') : tr('in $next days', 'en $next días')),
+                grey('.'),
+              ],
+            ]),
+            const SizedBox(height: Sp.xl),
+            Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
+              Btn(tr('Finish', 'Terminar'), primary: true, pill: true, onTap: widget.onClose),
+              if (more != null && more.cards.isNotEmpty)
+                Btn(tr('${more.cards.length} more', '${more.cards.length} más'), icon: Ic.cards, pill: true, onTap: () {
+                  setState(() {
+                    _queue = [...more.cards];
+                    _all
+                      ..clear()
+                      ..addAll([for (final c in _queue) c.card.id]);
+                    _now
+                      ..clear()
+                      ..addAll({for (final c in _queue) c.card.id: c.memory});
+                    _done.clear();
+                    _stumbled.clear();
+                    _steps.clear();
+                    _seconds = 0;
+                    _i = 0;
+                    _reset();
+                  });
+                  _focus.requestFocus();
+                }),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class CardText extends StatelessWidget {
+  const CardText(this.text, {super.key, this.size = Fs.xl, this.color = C.text});
+  final String text;
+  final double size;
+  final Color color;
+
+  static final _rich = RegExp(r'[*_`$\[\]!|~#>\n-]');
+
+  @override
+  Widget build(BuildContext context) {
+    final base = TextStyle(fontSize: size, fontWeight: size >= Fs.xl ? FontWeight.w600 : FontWeight.w500, height: 1.35, letterSpacing: size >= Fs.xl ? -.4 : Fs.track, color: color);
+    if (!_rich.hasMatch(text)) return Text(text, textAlign: TextAlign.center, style: base);
+    final st = mdStyle(context);
+    return MarkdownBody(
+      data: prepRich(text),
+      softLineBreak: true,
+      builders: {'pre': RichBlockBuilder(styleSheet: st), 'math': InlineMathBuilder()},
+      inlineSyntaxes: [InlineMathSyntax()],
+      imageBuilder: (uri, title, alt) => noteImage(context, uri, title, alt),
+      styleSheet: st.copyWith(p: base, listBullet: base.copyWith(color: C.muted), textAlign: text.contains(RegExp(r'^\s*[-*\d]', multiLine: true)) ? WrapAlignment.start : WrapAlignment.center),
+    );
+  }
+}
+
+/// Lo firme que está una tarjeta: de cero a cuatro puntos.
+class CardStrength extends StatelessWidget {
+  const CardStrength(this.memory, {super.key});
+  final CardMemory? memory;
+
+  static final names = [tr('New', 'Nueva'), tr('Just started', 'Recién empezada'), tr('Settling', 'Asentándose'), tr('Solid', 'Firme'), tr('Yours for good', 'Ya es tuya')];
+
+  @override
+  Widget build(BuildContext context) {
+    final l = memory?.level ?? 0;
+    return Tooltip(
+      message: names[l],
+      waitDuration: const Duration(milliseconds: 300),
+      child: SizedBox(width: 32, height: 16, child: Center(child: DotTrack.count(l, 4, color: C.text2))),
+    );
+  }
+}
+
+class _GradeBtn extends StatelessWidget {
+  const _GradeBtn({required this.name, required this.gap, required this.onTap, this.main = false});
+  final String name;
+  final String gap;
+  final bool main;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Hover(
+        onTap: onTap,
+        r: R.lg,
+        scale: .97,
+        color: main ? C.primary : C.s6,
+        hoverColor: main ? const Color(0x14000000) : C.hover,
+        builder: (_) => SizedBox.expand(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Sp.xs),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+                Text(name, maxLines: 1, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, height: 1.2, color: main ? C.onPrimary : C.text)),
+                const SizedBox(height: 2),
+                Text(gap, maxLines: 1, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, height: 1.2, color: main ? const Color(0xFF5A5A61) : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+class _ShowBtn extends StatelessWidget {
+  const _ShowBtn({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Hover(
+        onTap: onTap,
+        r: R.pill,
+        scale: .97,
+        color: C.primary,
+        hoverColor: const Color(0x14000000),
+        builder: (_) => Center(child: Text(tr('Show answer', 'Ver respuesta'), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.onPrimary))),
+      );
+}

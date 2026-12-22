@@ -75,7 +75,7 @@ class WeekSchedule extends StatelessWidget {
                 width: colW,
                 child: Center(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: EdgeInsets.symmetric(horizontal: colW < 60 ? 4 : 10, vertical: 4),
                     decoration: BoxDecoration(color: d == today ? C.s6 : Colors.transparent, borderRadius: BorderRadius.circular(999)),
                     child: Text(colW < 90 ? _dayNames[d - 1].substring(0, 3) : _dayNames[d - 1],
                         maxLines: 1,
