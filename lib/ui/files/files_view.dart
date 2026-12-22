@@ -21,36 +21,12 @@ import '../notes/md_blocks.dart';
 import '../kit.dart';
 import '../notes/notes_view.dart' show mdStyle;
 import 'package:solar_icons/solar_icons.dart';
+import 'file_face.dart';
+import 'file_kind.dart';
 import 'pdf_marks.dart';
 import '../../app/lang.dart';
 
-const _img = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'};
-const _doc = {'md', 'markdown', 'txt', 'log', 'csv', 'rtf'};
-const _text = {'txt', 'log', 'csv', 'json', 'yaml', 'yml', 'xml', 'html', 'css', 'js', 'ts', 'dart', 'py', 'java', 'c', 'cpp', 'h', 'cs', 'go', 'rs', 'kt', 'swift', 'sh', 'ps1', 'ini', 'toml', 'sql'};
-
-String _ext(String n) => n.contains('.') ? n.split('.').last.toLowerCase() : '';
-
-(IconData, Color) fileKind(String name) {
-  final e = _ext(name);
-  if (e == 'pdf') return (Ic.pdf, C.red);
-  if (_img.contains(e)) return (Ic.imagePlus, C.green);
-  if (e == 'md' || e == 'markdown') return (Ic.notebook, C.slate);
-  if (e == 'csv') return (Ic.fileSpreadsheet, C.green);
-  if (e == 'txt' || e == 'log' || e == 'rtf') return (Ic.alignLeft, C.slate);
-  if (_text.contains(e)) return (Ic.code, C.blue);
-  return (Ic.file, C.muted);
-}
-
-String fmtSize(int b) => b < 1024 ? '$b B' : b < 1 << 20 ? '${(b / 1024).toStringAsFixed(0)} KB' : '${(b / (1 << 20)).toStringAsFixed(1)} MB';
-
-String _kindOf(String name) {
-  final e = _ext(name);
-  if (e == 'pdf') return 'pdf';
-  if (_img.contains(e)) return 'img';
-  if (_doc.contains(e)) return 'doc';
-  if (_text.contains(e)) return 'code';
-  return 'other';
-}
+export 'file_kind.dart' show fileKind, fmtSize;
 
 abstract final class FilesNav {
   static String? open;
@@ -156,10 +132,10 @@ class _FilesViewState extends State<FilesView> {
     }
     final v = context.watch<Vault>();
     final st = context.watch<AppState>();
-    final grid = st.setting('filesGrid', false);
+    final grid = st.setting('filesGrid', true);
     final all = v.recentFiles;
-    final list = all.where((e) => (e['name'] as String).toLowerCase().contains(_q.toLowerCase()) && (_kind == 'all' || _kindOf(e['name']) == _kind)).toList();
-    int count(String k) => all.where((e) => _kindOf(e['name']) == k).length;
+    final list = all.where((e) => (e['name'] as String).toLowerCase().contains(_q.toLowerCase()) && (_kind == 'all' || kindOf(e['name']) == _kind)).toList();
+    int count(String k) => all.where((e) => kindOf(e['name']) == k).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       FabClaim(onTap: _pick),
       PageHead(
@@ -222,7 +198,7 @@ class _FilesViewState extends State<FilesView> {
                             return MRow(
                               leading: SizedBox(width: 26, child: Icon(icon, size: 22, color: c)),
                               title: e['name'],
-                              sub: '${_ext(e['name']).toUpperCase()} · ${fmtSize((e['size'] as num?)?.toInt() ?? 0)} · ${_when(e['at'])}',
+                              sub: '${fileExt(e['name']).toUpperCase()} · ${fmtSize((e['size'] as num?)?.toInt() ?? 0)} · ${_when(e['at'])}',
                               chevron: false,
                               onTap: () => _reopen(e),
                               onLongPress: () {
@@ -317,7 +293,7 @@ class _FileRow extends StatelessWidget {
               ]),
             ),
             if (!narrow) ...[
-              Expanded(flex: 2, child: Text(_ext(e['name']).toUpperCase(), maxLines: 1, style: _meta)),
+              Expanded(flex: 2, child: Text(fileExt(e['name']).toUpperCase(), maxLines: 1, style: _meta)),
               Expanded(flex: 2, child: Text(fmtSize((e['size'] as num?)?.toInt() ?? 0), maxLines: 1, style: _meta)),
             ],
             Expanded(flex: narrow ? 3 : 2, child: Text(_when(e['at']), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: _meta.copyWith(color: kFaint))),
@@ -356,7 +332,6 @@ class _FileCardState extends State<_FileCard> {
   @override
   Widget build(BuildContext context) {
     final e = widget.e;
-    final (icon, c) = fileKind(e['name']);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _h = true),
@@ -379,14 +354,14 @@ class _FileCardState extends State<_FileCard> {
               child: Container(
                 decoration: BoxDecoration(color: C.s1, borderRadius: BorderRadius.circular(R.sm + 1)),
                 child: Stack(children: [
-                  Center(child: Icon(icon, size: 28, color: c)),
+                  Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(R.sm + 1), child: FileFace(name: '${e['name']}', path: e['path'] as String?, hot: _h))),
                   Positioned(
                     left: Sp.sm,
                     top: Sp.sm,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.xs - 1)),
-                      child: Text(_ext(e['name']).toUpperCase(), style: const TextStyle(fontSize: Fs.xxs, color: kMuted, fontWeight: FontWeight.w500, height: 1.2)),
+                      child: Text(fileExt(e['name']).toUpperCase(), style: const TextStyle(fontSize: Fs.xxs, color: kMuted, fontWeight: FontWeight.w500, height: 1.2)),
                     ),
                   ),
                   Positioned(
@@ -591,7 +566,7 @@ class _FileViewerState extends State<FileViewer> {
     }
   }
 
-  bool get _isPdf => _ext(widget.name) == 'pdf';
+  bool get _isPdf => fileExt(widget.name) == 'pdf';
 
   void _changed() {
     if (mounted) setState(() {});
@@ -643,8 +618,8 @@ class _FileViewerState extends State<FileViewer> {
   @override
   Widget build(BuildContext context) {
     final (icon, color) = fileKind(widget.name);
-    final e = _ext(widget.name);
-    final zoomable = _isPdf || _img.contains(e);
+    final e = fileExt(widget.name);
+    final zoomable = _isPdf || imgExts.contains(e);
     final pages = _isPdf && _pdf.isReady ? _pdf.pageCount : 0;
     return CallbackShortcuts(
       bindings: {
@@ -695,7 +670,7 @@ class _FileViewerState extends State<FileViewer> {
                 ),
                 const SizedBox(width: Sp.md),
                 if (_isPdf && pages > 0) IconBtn(Ic.panelLeft, iconSize: 16, tip: _showThumbs ? tr('Hide thumbnails', 'Ocultar miniaturas') : tr('Show thumbnails', 'Ver miniaturas'), on: _showThumbs, onTap: () => setState(() => _thumbs = !_showThumbs)),
-                if (_text.contains(e) && e != 'md') IconBtn(Ic.alignLeft, iconSize: 16, tip: tr('Wrap lines', 'Ajustar líneas'), on: _wrap, onTap: () => setState(() => _wrap = !_wrap)),
+                if (textExts.contains(e) && e != 'md') IconBtn(Ic.alignLeft, iconSize: 16, tip: tr('Wrap lines', 'Ajustar líneas'), on: _wrap, onTap: () => setState(() => _wrap = !_wrap)),
                 if (_isPdf && pages > 0) ...[
                   if (_marks.isNotEmpty) IconBtn(SolarIconsOutline.cursor, iconSize: 16, tip: tr('Select: move, recolor or delete marks', 'Seleccionar: mover, recolorear o borrar marcas'), on: _tool == 'select', onTap: () => setState(() {
                     _tool = _tool == 'select' ? null : 'select';
@@ -798,7 +773,7 @@ class _FileViewerState extends State<FileViewer> {
 
   Widget _body(String e) {
     if (_isPdf) return _pdfBody();
-    if (_img.contains(e)) {
+    if (imgExts.contains(e)) {
       return InteractiveViewer(
         transformationController: _imgCtl,
         minScale: .2,
@@ -817,7 +792,7 @@ class _FileViewerState extends State<FileViewer> {
         ),
       );
     }
-    if (_text.contains(e) || !text.contains('\u0000')) {
+    if (textExts.contains(e) || !text.contains('\u0000')) {
       final lines = text.split('\n');
       final list = ListView.builder(
         padding: const EdgeInsets.symmetric(vertical: 16),
