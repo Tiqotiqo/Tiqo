@@ -13,6 +13,7 @@ import '../../data/models.dart';
 import '../../data/vault.dart';
 import '../../logic/assistant.dart';
 import '../../logic/net/net.dart';
+import '../../logic/tiqo_context.dart';
 import '../../logic/nlp.dart';
 import '../../logic/voice.dart';
 import '../common.dart';
@@ -29,7 +30,7 @@ import '../tiqo/tiqo_mind.dart';
 import 'ai_parts.dart';
 import '../../app/lang.dart';
 
-Future<void> askTiqo(BuildContext context, {bool voice = false}) => showSqDialog<void>(context, width: 540, builder: (_) => _AskTiqo(startWithVoice: voice));
+Future<void> askTiqo(BuildContext context, {bool voice = false, String? prompt, List<TiqoFile> files = const [], TiqoView? view}) => showSqDialog<void>(context, width: 540, builder: (_) => _AskTiqo(startWithVoice: voice));
 
 class _AskTiqo extends StatefulWidget {
   const _AskTiqo({this.startWithVoice = false});

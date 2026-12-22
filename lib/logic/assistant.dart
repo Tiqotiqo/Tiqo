@@ -9,6 +9,7 @@ import 'net/net.dart';
 import 'chatgpt_auth.dart';
 import 'nlp.dart';
 import '../app/lang.dart';
+import 'tiqo_context.dart';
 
 class AiProvider {
   const AiProvider(this.id, this.name, this.base, this.model, {this.kind = 'openai', this.needsKey = true, this.keyUrl, this.local = false});
@@ -802,7 +803,7 @@ String humanAction(String out) {
 
 const maxAgentRounds = 6;
 
-Future<(String, List<String>)> askAssistant(List<ChatMsg> history, {void Function(String text)? onDelta, NetCancel? cancel}) async {
+Future<(String, List<String>)> askAssistant(List<ChatMsg> history, {void Function(String text)? onDelta, NetCancel? cancel, TiqoView? view, List<TiqoFile> files = const []}) async {
   final msgs = _cleanHistory(history);
   if (msgs.isEmpty) return ('', <String>[]);
   final said = <String>[];

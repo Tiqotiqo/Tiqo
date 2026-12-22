@@ -46,6 +46,9 @@ dependencies:
   image: 4.13.1
   record: ^6.2.1
   audioplayers: ^6.7.1
+  archive: ^4.7.1
+  xml: ^6.6.1
+  desktop_drop: ^0.8.4
 
 dev_dependencies:
   flutter_test:
