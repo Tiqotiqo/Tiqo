@@ -5,23 +5,36 @@ import 'package:solar_icons/solar_icons.dart';
 import '../app/theme.dart';
 import '../ui/common.dart' show EdgeFade;
 import 'm_kit.dart';
+import 'm_sheet_route.dart';
 import '../app/lang.dart';
 
 bool mSheets(BuildContext context) => MediaQuery.sizeOf(context).width < 600;
 
 Future<T?> showMSheet<T>(BuildContext context, {required WidgetBuilder builder, bool scroll = true}) {
   HapticFeedback.selectionClick();
-  return showModalBottomSheet<T>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: false,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: .5),
-    elevation: 0,
-    sheetAnimationStyle: const AnimationStyle(duration: MMo.enter, reverseDuration: Duration(milliseconds: 180)),
-    builder: (ctx) => _Sheet(scroll: scroll, child: Builder(builder: builder)),
-  );
+  return pushMSheet<T>(context, (ctx) => _Sheet(scroll: scroll, child: Builder(builder: builder)));
+}
+
+/// Abre [builder] como hoja arrastrable sin ponerle caja: la pone quien llama.
+Future<T?> pushMSheet<T>(BuildContext context, WidgetBuilder builder) {
+  final nav = Navigator.of(context);
+  return nav.push<T>(MSheetRoute<T>(
+    themes: InheritedTheme.capture(from: context, to: nav.context),
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.only(top: MediaQuery.paddingOf(ctx).top),
+      child: MSheetDrag(
+        child: BottomSheet(
+          enableDrag: false,
+          onClosing: () {},
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          shape: const RoundedRectangleBorder(),
+          constraints: const BoxConstraints(maxWidth: 640),
+          builder: builder,
+        ),
+      ),
+    ),
+  ));
 }
 
 class _Sheet extends StatelessWidget {

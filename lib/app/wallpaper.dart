@@ -10,6 +10,7 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 
 import '../data/app_state.dart';
 import 'native/win_native.dart';
+import 'ui_scale.dart';
 import 'lang.dart';
 
 bool get systemGlassSupported => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
@@ -151,7 +152,7 @@ class Wallpaper extends ChangeNotifier {
       if (r == null) return;
       final view = WidgetsBinding.instance.platformDispatcher.views.firstOrNull;
       if (view == null) return;
-      final dpr = view.devicePixelRatio;
+      final dpr = view.devicePixelRatio * UiScale.value;
       final disp = view.display;
       screen = Size(disp.size.width / dpr, disp.size.height / dpr);
       final o = Offset(r.left / dpr, r.top / dpr);
@@ -297,7 +298,7 @@ Future<Uint8List?> readFileBytes(String path) async {
 Size windowLogicalSize() {
   final v = WidgetsBinding.instance.platformDispatcher.views.firstOrNull;
   if (v == null) return Size.zero;
-  return v.physicalSize / v.devicePixelRatio;
+  return v.physicalSize / (v.devicePixelRatio * UiScale.value);
 }
 
 class Backdrop extends LeafRenderObjectWidget {

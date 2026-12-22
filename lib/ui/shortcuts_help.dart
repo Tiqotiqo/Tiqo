@@ -1,108 +1,126 @@
 import 'package:flutter/material.dart';
 
-import 'kit.dart';
+import '../app/icons.dart';
+import '../app/keymap.dart';
 import '../app/lang.dart';
+import '../app/nav.dart';
+import '../logic/plain.dart';
+import 'common.dart';
+import 'kit.dart';
 
-final shortcutGroups = <(String, List<(String, String)>)>[
-  ('General', [
-    ('Ctrl S', tr('Save now', 'Guardar ya')),
-    ('Ctrl K', tr('Search and commands', 'Buscar y comandos')),
-    ('Ctrl F', tr('Search', 'Buscar')),
-    ('Ctrl Z', tr('Undo', 'Deshacer')),
-    ('Ctrl Y', tr('Redo', 'Rehacer')),
-    ('Ctrl ,', tr('Settings', 'Ajustes')),
-    ('Ctrl /', tr('This list of shortcuts', 'Esta lista de atajos')),
-    ('Ctrl L', tr('Lock (if there\'s a PIN)', 'Bloquear (si hay PIN)')),
-  ]),
-  (tr('Create', 'Crear'), [
-    ('N', tr('New task', 'Nueva tarea')),
-    ('Ctrl N', tr('New task from a field', 'Nueva tarea desde un campo')),
-    (tr('Ctrl Shift N', 'Ctrl Mayús N'), tr('New note', 'Nueva nota')),
-  ]),
-  (tr('Desktop island', 'Isla de escritorio'), [
-    (tr('Over', 'Encima'), tr('Hover: the island opens', 'Pasar el ratón: se abre la isla')),
-    (tr('Click', 'Clic'), tr('Open it right away', 'Abrirla al momento')),
-    (tr('Away', 'Fuera'), tr('Move the mouse away: it folds back', 'Quitar el ratón: se recoge sola')),
-    (tr('Type Enter', 'Escribe Intro'), tr('Add task (Tasks tab)', 'Apuntar tarea (pestaña Tareas)')),
-    (tr('Click', 'Clic'), tr('On a task: open it in Tiqotiqo', 'En una tarea: abrirla en Tiqotiqo')),
-  ]),
-  (tr('Window and tabs', 'Ventana y pestañas'), [
-    ('Ctrl T', tr('New tab', 'Nueva pestaña')),
-    ('Ctrl W', tr('Close tab', 'Cerrar pestaña')),
-    ('Ctrl Tab', tr('Next tab', 'Pestaña siguiente')),
-    (tr('Ctrl Shift Tab', 'Ctrl Mayús Tab'), tr('Previous tab', 'Pestaña anterior')),
-    ('Alt ←', tr('Back', 'Atrás')),
-    ('Alt →', tr('Forward', 'Adelante')),
-    ('Ctrl \\', tr('Side panel', 'Panel lateral')),
-    (tr('Ctrl Shift \\', 'Ctrl Mayús \\'), tr('Split view', 'Vista dividida')),
-    ('Ctrl .', tr('Right panel', 'Panel derecho')),
-    ('Ctrl J', tr('Tiqo (AI)', 'Tiqo (IA)')),
-    ('Ctrl +', tr('Bigger text', 'Texto más grande')),
-    ('Ctrl −', tr('Smaller text', 'Texto más pequeño')),
-    ('Ctrl 0', tr('Normal text', 'Texto normal')),
-  ]),
-  (tr('Go to', 'Ir a'), [
-    ('Ctrl 1', tr('Today', 'Hoy')),
-    ('Ctrl 2', tr('Tomorrow', 'Mañana')),
-    ('Ctrl 3', tr('Next 7 days', 'Próximos 7 días')),
-    ('Ctrl 4', tr('Calendar', 'Calendario')),
-    ('Ctrl 5', tr('Matrix', 'Matriz')),
-    ('Ctrl 6', tr('Habits', 'Hábitos')),
-    ('Ctrl 7', 'Focus'),
-    ('Ctrl 8', tr('Vault', 'Bóveda')),
-    ('Ctrl 9', tr('Studies', 'Estudios')),
-  ]),
-  (tr('Tasks', 'Tareas'), [
-    (tr('Ctrl Enter', 'Ctrl Intro'), tr('Complete', 'Completar')),
-    (tr('Del', 'Supr'), tr('Selected to trash', 'Elegidas a la papelera')),
-    ('Esc', tr('Close or clear the selection', 'Cerrar o quitar la selección')),
-    (tr('Space', 'Espacio'), tr('Start or pause Focus', 'Empezar o pausar Focus')),
-  ]),
-  (tr('Notes', 'Notas'), [
-    ('Ctrl B', tr('Bold', 'Negrita')),
-    ('Ctrl I', tr('Italic', 'Cursiva')),
-    ('Ctrl E', tr('Inline code', 'Código en línea')),
-    (tr('Ctrl Shift X', 'Ctrl Mayús X'), tr('Strikethrough', 'Tachado')),
-    ('[[', tr('Link another note', 'Enlazar otra nota')),
-    ('```', tr('Code block', 'Bloque de código')),
-  ]),
-];
+final shortcutGroups = <(String, List<(String, String)>)>[for (final g in keyGroups) (g.title, g.rows)];
 
-Future<void> showShortcuts(BuildContext context) => showSqDialog(
-      context,
-      width: 680,
-      scroll: true,
-      builder: (ctx) => SqAlert(
-        title: tr('Keyboard shortcuts', 'Atajos de teclado'),
-        actions: Btn(tr('Close', 'Cerrar'), pill: true, onTap: () => Navigator.pop(ctx)),
-        child: LayoutBuilder(builder: (context, box) {
-          final two = box.maxWidth > 520;
-          Widget group((String, List<(String, String)>) g) => Padding(
-                padding: const EdgeInsets.only(bottom: Sp.lg),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(g.$1, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
-                  const SizedBox(height: Sp.sm),
-                  for (final r in g.$2)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: Row(children: [
-                        Expanded(child: Text(r.$2, style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
-                        const SizedBox(width: Sp.sm),
-                        Wrap(spacing: 3, children: [for (final p in r.$1.split(' ').where((x) => x.isNotEmpty)) Kbd(p)]),
-                      ]),
-                    ),
-                ]),
-              );
-          if (!two) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final g in shortcutGroups) group(g)]);
-          final left = <Widget>[], right = <Widget>[];
-          for (var i = 0; i < shortcutGroups.length; i++) {
-            (i.isEven ? left : right).add(group(shortcutGroups[i]));
-          }
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: left)),
-            const SizedBox(width: Sp.xl),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: right)),
-          ]);
-        }),
-      ),
+Future<void> showShortcuts(BuildContext context) => showSqDialog(context, width: 760, builder: (ctx) => _Shortcuts(dest: Nav.instance.dest));
+
+class _Shortcuts extends StatefulWidget {
+  const _Shortcuts({required this.dest});
+  final Dest dest;
+
+  @override
+  State<_Shortcuts> createState() => _ShortcutsState();
+}
+
+class _ShortcutsState extends State<_Shortcuts> {
+  String _q = '';
+
+  bool _hit(KeyGroup g, (String, String) r) => _q.isEmpty || plain('${g.title} ${r.$2} ${r.$1}').contains(_q) || plain(r.$1.replaceAll(' ', '')).contains(_q.replaceAll(RegExp(r'[ +]'), ''));
+
+  Widget _row((String, String) r) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(children: [
+          Expanded(child: Text(r.$2, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2, height: 1.3))),
+          const SizedBox(width: Sp.md),
+          for (final (i, p) in r.$1.split(' ').where((x) => x.isNotEmpty).indexed) ...[if (i > 0) const SizedBox(width: 4), Kbd(p)],
+        ]),
+      );
+
+  Widget _group(KeyGroup g) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(g.title, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
+        const SizedBox(height: Sp.xs),
+        for (final r in g.rows) if (_hit(g, r)) _row(r),
+      ]);
+
+  /// Reparte los grupos en columnas parejas, por número de filas.
+  List<List<KeyGroup>> _columns(List<KeyGroup> gs, int n) {
+    final cols = List.generate(n, (_) => <KeyGroup>[]);
+    final tall = List.filled(n, 0);
+    for (final g in gs) {
+      final i = tall.indexOf(tall.reduce((a, b) => a <= b ? a : b));
+      cols[i].add(g);
+      tall[i] += g.rows.where((r) => _hit(g, r)).length + 2;
+    }
+    return cols;
+  }
+
+  Widget _here(KeyGroup g, bool two) {
+    final rows = [for (final r in g.rows) if (_hit(g, r)) r];
+    final cut = (rows.length / 2).ceil();
+    return Container(
+      margin: const EdgeInsets.only(bottom: Sp.xl),
+      padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md + 2, Sp.lg, Sp.md),
+      decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(R.lg)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          Expanded(child: Text(g.title, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text))),
+          Text(tr('You are here', 'Estás aquí'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+        ]),
+        const SizedBox(height: Sp.sm),
+        if (!two) for (final r in rows) _row(r) else
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Column(children: [for (final r in rows.take(cut)) _row(r)])),
+            const SizedBox(width: Sp.x2),
+            Expanded(child: Column(children: [for (final r in rows.skip(cut)) _row(r)])),
+          ]),
+      ]),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final all = [for (final g in keysFor(widget.dest)) if (g.rows.any((r) => _hit(g, r))) g];
+    final here = [for (final g in all) if (g.dests.contains(widget.dest)) g];
+    final rest = [for (final g in all) if (!g.dests.contains(widget.dest)) g];
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .82),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.lg + 2, Sp.lg, Sp.md),
+          child: Row(children: [
+            Expanded(child: Text(tr('Keyboard shortcuts', 'Atajos de teclado'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3))),
+            const SizedBox(width: Sp.md),
+            Flexible(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 220), child: Field(dense: true, autofocus: !touchUI(context), icon: Ic.search, hint: tr('Search a key or action', 'Busca una tecla o acción'), onChanged: (v) => setState(() => _q = plain(v.trim()))))),
+            const SizedBox(width: Sp.sm),
+            IconBtn(Ic.x, tip: tr('Close  Esc', 'Cerrar  Esc'), iconSize: 16, onTap: () => Navigator.pop(context)),
+          ]),
+        ),
+        Flexible(
+          child: EdgeFade(
+            top: 24,
+            bottom: 56,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xs, Sp.xl, Sp.lg),
+              child: LayoutBuilder(builder: (context, box) {
+                final two = box.maxWidth > 520;
+                if (all.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Sp.x3),
+                    child: Text(tr('No shortcut does that yet.', 'Ningún atajo hace eso todavía.'), textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.md, color: C.faint)),
+                  );
+                }
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final g in here) _here(g, two),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    for (final (i, col) in _columns(rest, two ? 2 : 1).indexed) ...[
+                      if (i > 0) const SizedBox(width: Sp.x2 + Sp.sm),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final g in col) Padding(padding: const EdgeInsets.only(bottom: Sp.xl), child: _group(g))])),
+                    ],
+                  ]),
+                ]);
+              }),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}

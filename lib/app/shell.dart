@@ -63,6 +63,7 @@ import 'lang.dart';
 import '../ui/library/library_view.dart';
 import '../ui/database/db_view.dart';
 import 'split_view.dart';
+import 'go_strip.dart';
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -83,7 +84,6 @@ class _ShellState extends State<Shell> {
   bool _sideways = true;
   bool _forward = true;
   final _scaffold = GlobalKey<ScaffoldState>();
-  bool _drawerOpen = false;
   final _rootFocus = FocusNode(debugLabel: 'root');
 
   @override
@@ -161,6 +161,7 @@ class _ShellState extends State<Shell> {
 
   bool _globalKey(KeyEvent e) {
     if (e is! KeyDownEvent || !mounted || Nav.instance.dest == Dest.canvas) return false;
+    if (GoStrip.instance.key(e)) return true;
     final kb = HardwareKeyboard.instance;
     if ((kb.isControlPressed || kb.isMetaPressed) && !kb.isShiftPressed && !kb.isAltPressed && e.logicalKey == LogicalKeyboardKey.keyK) {
       showCommandPalette(context);
@@ -178,7 +179,7 @@ class _ShellState extends State<Shell> {
         HardwareKeyboard.instance.isMetaPressed;
     final k = e.logicalKey;
     if (ctrl && k == LogicalKeyboardKey.keyT) {
-      nav.newTab();
+      HardwareKeyboard.instance.isShiftPressed ? nav.reopenTab() : nav.newTab();
       return KeyEventResult.handled;
     }
     if (ctrl && k == LogicalKeyboardKey.keyW) {
@@ -191,7 +192,7 @@ class _ShellState extends State<Shell> {
     }
     final shift = HardwareKeyboard.instance.isShiftPressed;
     final alt = HardwareKeyboard.instance.isAltPressed;
-    if (ctrl && k == LogicalKeyboardKey.keyS) {
+    if (ctrl && !alt && k == LogicalKeyboardKey.keyS) {
       flushSaves();
       AppState.instance.flushDisk();
       Vault.instance.flushDisk();
@@ -218,9 +219,21 @@ class _ShellState extends State<Shell> {
       if (nav.canForward) nav.forward();
       return KeyEventResult.handled;
     }
-    if (ctrl && shift && k == LogicalKeyboardKey.backslash) {
+    if (ctrl && ((shift && k == LogicalKeyboardKey.backslash) || (alt && k == LogicalKeyboardKey.keyD))) {
       if (nav.wide) toggleSplit(context);
       return KeyEventResult.handled;
+    }
+    if (ctrl && alt && k == LogicalKeyboardKey.keyS) {
+      if (nav.wide) nav.swapSplit();
+      return KeyEventResult.handled;
+    }
+    if (ctrl && alt) {
+      final n = k.keyId - LogicalKeyboardKey.digit1.keyId;
+      final list = [for (final l in nav.layouts) if (l.usable) l];
+      if (n >= 0 && n < 9) {
+        if (nav.wide && n < list.length) nav.applyLayout(list[n]);
+        return KeyEventResult.handled;
+      }
     }
     if (ctrl && k == LogicalKeyboardKey.backslash) {
       nav.toggleSidebar();
@@ -270,12 +283,20 @@ class _ShellState extends State<Shell> {
     }
     if ((ctrl && HardwareKeyboard.instance.isShiftPressed && k == LogicalKeyboardKey.keyZ) || (ctrl && k == LogicalKeyboardKey.keyY)) {
       final label = s.redoLabel;
-      if (s.redo()) toast(context, 'Rehecho: $label');
+      if (s.redo()) toast(context, tr('Redone: $label', 'Rehecho: $label'));
       return KeyEventResult.handled;
     }
     if (ctrl && k == LogicalKeyboardKey.keyZ) {
       final label = s.undoLabel;
       if (s.undo()) toast(context, tr('Undone: $label', 'Deshecho: $label'));
+      return KeyEventResult.handled;
+    }
+    if (!ctrl && !alt && k == LogicalKeyboardKey.keyG && nav.wide) {
+      GoStrip.instance.arm();
+      return KeyEventResult.handled;
+    }
+    if (!ctrl && k == LogicalKeyboardKey.question) {
+      showShortcuts(context);
       return KeyEventResult.handled;
     }
     if (!ctrl && k == LogicalKeyboardKey.keyN) {
@@ -379,14 +400,12 @@ class _ShellState extends State<Shell> {
     final plat = Theme.of(context).platform;
     final touch = plat == TargetPlatform.android || plat == TargetPlatform.iOS;
     final root = destOn(Dest.home) && nav.wide ? Dest.home : Dest.today;
-    final canPop = !touch || (!_drawerOpen && nav.layers.isEmpty && !nav.selecting && nav.openTask == null && nav.dest == root);
+    final canPop = !touch || (nav.layers.isEmpty && !nav.selecting && nav.openTask == null && nav.dest == root);
     return PopScope(
       canPop: canPop,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (_drawerOpen) {
-          _scaffold.currentState?.closeDrawer();
-        } else if (nav.selecting) {
+        if (nav.selecting) {
           nav.clearSelection();
         } else if (nav.popLayer()) {
         } else if (nav.openTask != null) {
@@ -454,17 +473,16 @@ class _ShellState extends State<Shell> {
               key: ValueKey(nav.dest),
               child: _page(
                 nav.dest,
-                wide ? null : () => _scaffold.currentState?.openDrawer(),
+                wide ? null : () => showMMenu(context),
               ),
             ),
           );
           final splitD = nav.split;
           final main = KeyedSubtree(key: _mainKey, child: content);
           Widget body = main;
-          if (wide && splitD != null && splitD != nav.dest && destOn(splitD)) {
-            body = LayoutBuilder(builder: (context, cc) => cc.maxWidth < SplitView.minWidth
-                ? main
-                : SplitView(main: main, sideDest: splitD, side: _page(splitD, null)));
+          if (wide) {
+            final on = splitD != null && splitD != nav.dest && destOn(splitD);
+            body = SplitView(main: main, sideDest: on ? splitD : null, side: on ? _page(splitD, null) : null);
           }
           if (wide &&
               context.select<AppState, dynamic>((s) => s.setting('layout', 'studio')) ==
@@ -796,7 +814,7 @@ class _ShellState extends State<Shell> {
           }
           if (Shell.debugMore) {
             Shell.debugMore = false;
-            WidgetsBinding.instance.addPostFrameCallback((_) => _scaffold.currentState?.openDrawer());
+            WidgetsBinding.instance.addPostFrameCallback((_) => showMMenu(context));
           }
           if (nav.dest == Dest.home) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -806,15 +824,6 @@ class _ShellState extends State<Shell> {
           return Scaffold(
             key: _scaffold,
             backgroundColor: M.bg,
-            drawerScrimColor: Colors.black.withValues(alpha: .55),
-            onDrawerChanged: (o) => setState(() => _drawerOpen = o),
-            drawer: Drawer(
-              width: min(340, c.maxWidth * .88),
-              backgroundColor: M.bg,
-              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(right: Radius.circular(28))),
-              clipBehavior: Clip.antiAlias,
-              child: MobileMenu(onClose: () => _scaffold.currentState?.closeDrawer()),
-            ),
             body: Dock(
               selection: const SelectionBar(),
               fab: const {Dest.settings, Dest.personalize}.contains(nav.dest) && nav.fab == null ? null : _DockAdd(
@@ -1231,9 +1240,8 @@ class _DockAddState extends State<_DockAdd> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: a,
-                  boxShadow: [
-                    BoxShadow(color: a.withValues(alpha: .22), blurRadius: 24, offset: const Offset(0, 8), spreadRadius: -6),
-                    const BoxShadow(color: Color(0x80000000), blurRadius: 20, offset: Offset(0, 8), spreadRadius: -4),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x80000000), blurRadius: 20, offset: Offset(0, 8), spreadRadius: -4),
                   ],
                 ),
                 child: Icon(Ic.mAddRounded, size: 26, color: onAccent(a)),

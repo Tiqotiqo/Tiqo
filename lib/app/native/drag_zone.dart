@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart';
 
 import '../lang.dart';
+import '../ui_scale.dart';
 import 'win_native.dart' show hasNativeWindow, isWindowsDesktop;
 
 const _channel = MethodChannel('tiqo/window');
@@ -132,7 +133,7 @@ class _DragZoneState extends State<DragZone> {
       if (z._route != null && !z._route!.isCurrent) continue;
       final box = z.context.findRenderObject() as RenderBox?;
       if (box == null || !box.attached || !box.hasSize) continue;
-      final dpr = View.of(z.context).devicePixelRatio;
+      final dpr = View.of(z.context).devicePixelRatio * UiScale.value;
       final o = box.localToGlobal(Offset.zero) * dpr;
       final w = box.size.width * dpr, h = box.size.height * dpr;
       if (w < 1 || h < 1) continue;

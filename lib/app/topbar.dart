@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,10 +13,12 @@ import 'nav.dart';
 import 'shell.dart' show DragArea;
 import 'sidebar.dart' show destIcons, smartIcons;
 import 'theme.dart';
+import '../ui/common.dart' show EdgeFade;
 import '../ui/kit.dart';
 import '../ui/mascot.dart';
 import 'native/drag_zone.dart';
 import 'lang.dart';
+import 'split_view.dart' show pickSplit, splitMenu;
 
 const kTopH = 42.0;
 
@@ -45,70 +50,40 @@ class TopBar2 extends StatelessWidget {
         children: [
           const SizedBox(width: 4),
           if (!context.select<AppState, bool>((s) => s.setting('layout', 'studio') == 'studio')) ...[const SizedBox(width: 6), const MascotBadge(size: 34), const SizedBox(width: 2)],
-          if (nav.hasSidebar) _Bare(Ic.panelLeft, tr('Side panel', 'Panel lateral'), nav.toggleSidebar),
-          _Bare(Ic.chevronLeft, tr('Back', 'Atrás'), nav.canBack ? nav.back : null),
+          if (nav.hasSidebar) _Bare(Ic.panelLeft, tr('Side panel  Ctrl \\', 'Panel lateral  Ctrl \\'), nav.toggleSidebar),
+          _Bare(Ic.chevronLeft, tr('Back  Alt ←', 'Atrás  Alt ←'), nav.canBack ? nav.back : null),
           _Bare(
             Ic.chevronRight,
-            tr('Forward', 'Adelante'),
+            tr('Forward  Alt →', 'Adelante  Alt →'),
             nav.canForward ? nav.forward : null,
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: Row(
-              children: [
-                Flexible(
-                  child: LayoutBuilder(
-                    builder: (context, c) {
-                      final w = (c.maxWidth - 36) / nav.tabs.length;
-                      final tw = w.clamp(90.0, 210.0);
-                      return SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var i = 0; i < nav.tabs.length; i++)
-                            _Tab(
-                              key: ObjectKey(nav.tabs[i]),
-                              width: tw,
-                              icon: info(nav.tabs[i]).$1,
-                              label: info(nav.tabs[i]).$2,
-                              on: i == nav.tab,
-                              canClose: nav.tabs.length > 1,
-                              chrome: chrome,
-                              fill: fill,
-                              onTap: () => nav.switchTab(i),
-                              onClose: () => nav.closeTab(i),
-                            ),
-                          _Bare(
-                            Ic.plus,
-                            tr('New tab (Ctrl T)', 'Nueva pestaña (Ctrl T)'),
-                            () => nav.newTab(),
-                          ),
-                        ],
-                      ),
-                      );
-                    },
-                  ),
-                ),
-                const Expanded(child: DragZone()),
-              ],
-            ),
+            child: _TabStrip(info: info, chrome: chrome, fill: fill),
           ),
+          if (nav.wide)
+            Builder(
+              builder: (bc) => _Bare(
+                Ic.split,
+                nav.split == null ? tr('Split view  Ctrl Alt D', 'Vista dividida  Ctrl Alt D') : tr('Split view options', 'Opciones de la vista dividida'),
+                () => nav.split == null ? pickSplit(bc, at: rectOf(bc)?.bottomLeft) : splitMenu(bc, at: rectOf(bc)?.bottomLeft),
+                on: nav.split != null,
+              ),
+            ),
           _Bare(
             s.setting('topPinned', true) ? IcF.pin : Ic.pin,
             s.setting('topPinned', true) ? tr('Hide bar (shows when the mouse gets close)', 'Ocultar barra (sale al acercar el ratón)') : tr('Pin bar', 'Fijar barra'),
             () => s.setSetting('topPinned', !s.setting('topPinned', true)),
-            on: s.setting('topPinned', true),
           ),
           if (nav.dest != Dest.ai && destOn(Dest.ai)) _Bare(
             nav.right == 'ai' ? IcF.sparkle : Ic.sparkle,
-            'Tiqo',
+            'Tiqo  Ctrl J',
             () => nav.setRight('ai'),
             on: nav.right == 'ai',
           ),
           _Bare(
             Ic.panelRight,
-            tr('Right panel', 'Panel derecho'),
+            tr('Right panel  Ctrl .', 'Panel derecho  Ctrl .'),
             () {
               if (nav.openTask != null) {
                 nav.open(null);
@@ -143,7 +118,7 @@ class _Bare extends StatefulWidget {
 }
 
 class _BareState extends State<_Bare> {
-  bool _h = false;
+  bool _h = false, _down = false;
   @override
   Widget build(BuildContext context) {
     final en = widget.onTap != null;
@@ -157,16 +132,19 @@ class _BareState extends State<_Bare> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
+          onTapDown: (_) => setState(() => _down = true),
+          onTapUp: (_) => setState(() => _down = false),
+          onTapCancel: () => setState(() => _down = false),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 140),
-            width: 32,
+            width: 30,
             height: 30,
-            margin: const EdgeInsets.symmetric(horizontal: 1),
+            margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: BoxDecoration(
               color: (_h && en) || widget.on
-                  ? Colors.white.withValues(alpha: widget.on ? .1 : .07)
+                  ? Colors.white.withValues(alpha: _down ? .14 : (widget.on ? .1 : .07))
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
+              shape: BoxShape.circle,
             ),
             child: Icon(
               widget.icon,
@@ -182,28 +160,254 @@ class _BareState extends State<_Bare> {
   }
 }
 
+class _Slot {
+  _Slot(this.tab);
+  final NavTab tab;
+  bool leaving = false;
+  double left = 0, width = 0;
+}
+
+/// Las pestañas: encogen hasta quedarse en su icono, se arrastran para ordenarlas y nacen y mueren en su sitio.
+class _TabStrip extends StatefulWidget {
+  const _TabStrip({required this.info, required this.chrome, required this.fill});
+  final (IconData, String) Function(NavTab) info;
+  final bool chrome;
+  final Color fill;
+
+  @override
+  State<_TabStrip> createState() => _TabStripState();
+}
+
+class _TabStripState extends State<_TabStrip> {
+  final _slots = <_Slot>[];
+  final _scroll = ScrollController();
+  NavTab? _drag;
+  double _dx = 0;
+  NavTab? _seen;
+
+  static const _min = 38.0, _max = 200.0, _active = 128.0;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _sync(List<NavTab> tabs) {
+    for (final x in _slots) {
+      x.leaving = !tabs.contains(x.tab);
+    }
+    if (reduceMotion) _slots.removeWhere((x) => x.leaving);
+    final gone = [for (final (i, x) in _slots.indexed) if (x.leaving) (i, x)];
+    final kept = {for (final x in _slots) if (!x.leaving) x.tab: x};
+    _slots
+      ..clear()
+      ..addAll([for (final t in tabs) kept[t] ?? _Slot(t)]);
+    for (final (i, x) in gone) {
+      _slots.insert(min(i, _slots.length), x);
+    }
+  }
+
+  void _follow(NavTab cur, double view) {
+    if (_seen == cur) return;
+    _seen = cur;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients || _scroll.position.maxScrollExtent <= 0) return;
+      final x = _slots.where((e) => e.tab == cur).firstOrNull;
+      if (x == null) return;
+      final to = (x.left + x.width / 2 - view / 2).clamp(0.0, _scroll.position.maxScrollExtent);
+      reduceMotion ? _scroll.jumpTo(to) : _scroll.animateTo(to, duration: Mo.slow, curve: Mo.enter);
+    });
+  }
+
+  void _dragged(double d) {
+    final nav = Nav.instance;
+    final i = nav.tabs.indexOf(_drag!);
+    if (i < 0) return;
+    setState(() => _dx += d);
+    double w(int k) => _slots.firstWhere((x) => x.tab == nav.tabs[k]).width;
+    if (_dx > 0 && i < nav.tabs.length - 1 && _dx > w(i + 1) / 2) {
+      _dx -= w(i + 1);
+      nav.moveTab(i, i + 1);
+    } else if (_dx < 0 && i > 0 && -_dx > w(i - 1) / 2) {
+      _dx += w(i - 1);
+      nav.moveTab(i, i - 1);
+    }
+  }
+
+  Future<void> _menu(NavTab t, Offset at) async {
+    final nav = Nav.instance;
+    final i = nav.tabs.indexOf(t);
+    if (i < 0) return;
+    final many = nav.tabs.length > 1;
+    final r = await menuAt<String>(context, at, [
+      MenuOpt('dup', tr('Duplicate', 'Duplicar'), icon: Ic.copy),
+      if (t.dest != nav.dest && !Nav.noSplit.contains(t.dest)) MenuOpt('side', tr('Open on the side', 'Abrir al lado'), icon: Ic.split),
+      if (nav.canReopenTab) MenuOpt('back', tr('Reopen the closed tab', 'Reabrir la cerrada'), icon: Ic.rotateCcw, keys: tr('Ctrl Shift T', 'Ctrl Mayús T')),
+      if (many) MenuOpt('close', tr('Close', 'Cerrar'), icon: Ic.x, divider: true, keys: i == nav.tab ? 'Ctrl W' : null),
+      if (nav.tabs.length > 2) MenuOpt('others', tr('Close the others', 'Cerrar las demás')),
+      if (nav.tabs.length > 2 && i > 0 && i < nav.tabs.length - 1) MenuOpt('right', tr('Close to the right', 'Cerrar las de la derecha')),
+    ]);
+    final now = nav.tabs.indexOf(t);
+    if (now < 0) return;
+    switch (r) {
+      case 'dup':
+        nav.duplicateTab(now);
+      case 'side':
+        nav.openSplit(t.dest);
+      case 'back':
+        nav.reopenTab();
+      case 'close':
+        nav.closeTab(now);
+      case 'others':
+        nav.closeTabsWhere(now);
+      case 'right':
+        nav.closeTabsWhere(now, rightOnly: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = context.watch<Nav>();
+    final tabs = nav.tabs;
+    _sync(tabs);
+    final cur = tabs[nav.tab];
+    return LayoutBuilder(builder: (context, c) {
+      final room = max(_active, c.maxWidth - 38 - 40);
+      final n = tabs.length;
+      final even = room / n;
+      final w = even >= _active ? min(even, _max) : max(_min, (room - _active) / max(1, n - 1));
+      final aw = max(w, _active);
+      var x = 0.0;
+      for (final e in _slots) {
+        e.left = x;
+        e.width = e.leaving ? 0 : (e.tab == cur ? aw : w);
+        x += e.width;
+      }
+      final total = x;
+      final view = min(total, room);
+      _follow(cur, view);
+      final ordered = [for (final e in _slots) if (e.tab != _drag) e, for (final e in _slots) if (e.tab == _drag) e];
+      final strip = SizedBox(
+        width: total,
+        height: kTopH,
+        child: Stack(clipBehavior: Clip.none, children: [
+          for (final e in ordered)
+            _Moving(
+              key: ObjectKey(e.tab),
+              left: e.left + (e.tab == _drag ? _dx : 0),
+              width: e.width,
+              still: e.tab == _drag,
+              onGone: e.leaving ? () => setState(() => _slots.remove(e)) : null,
+              child: _Tab(
+                icon: widget.info(e.tab).$1,
+                label: widget.info(e.tab).$2,
+                on: e.tab == cur && !e.leaving,
+                tight: e.width < 64,
+                lifted: e.tab == _drag,
+                canClose: n > 1,
+                chrome: widget.chrome,
+                fill: widget.fill,
+                onTap: () => nav.switchTab(tabs.indexOf(e.tab)),
+                onClose: () => nav.closeTab(tabs.indexOf(e.tab)),
+                onMenu: (at) => _menu(e.tab, at),
+                onDragStart: n < 2 ? null : () => setState(() {
+                  _drag = e.tab;
+                  _dx = 0;
+                }),
+                onDrag: _dragged,
+                onDragEnd: () => setState(() => _drag = null),
+              ),
+            ),
+        ]),
+      );
+      return Row(children: [
+        SizedBox(
+          width: view,
+          height: kTopH,
+          child: total <= room + .5
+              ? strip
+              : Listener(
+                  onPointerSignal: (e) {
+                    if (e is! PointerScrollEvent || !_scroll.hasClients) return;
+                    final d = e.scrollDelta.dy.abs() > e.scrollDelta.dx.abs() ? e.scrollDelta.dy : e.scrollDelta.dx;
+                    _scroll.jumpTo((_scroll.offset + d).clamp(0.0, _scroll.position.maxScrollExtent));
+                  },
+                  child: EdgeFade(
+                    horizontal: true,
+                    top: 36,
+                    bottom: 36,
+                    child: ScrollConfiguration(
+                      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                      child: SingleChildScrollView(controller: _scroll, scrollDirection: Axis.horizontal, child: strip),
+                    ),
+                  ),
+                ),
+        ),
+        const SizedBox(width: 4),
+        _Bare(Ic.plus, tr('New tab  Ctrl T', 'Nueva pestaña  Ctrl T'), nav.newTab),
+        const Expanded(child: DragZone()),
+      ]);
+    });
+  }
+}
+
+class _Moving extends StatelessWidget {
+  const _Moving({super.key, required this.left, required this.width, required this.still, required this.child, this.onGone});
+  final double left;
+  final double width;
+  final bool still;
+  final VoidCallback? onGone;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<Offset>(
+        tween: Tween(begin: Offset(left, reduceMotion ? width : 0), end: Offset(left, width)),
+        duration: still || reduceMotion ? Duration.zero : (onGone == null ? Mo.slow : Mo.fast),
+        curve: Mo.enter,
+        onEnd: onGone,
+        child: child,
+        builder: (_, v, child) => Positioned(
+          left: v.dx,
+          width: v.dy,
+          top: 0,
+          bottom: 0,
+          child: Opacity(opacity: (v.dy / _TabStripState._min).clamp(0.0, 1.0), child: child),
+        ),
+      );
+}
+
 class _Tab extends StatefulWidget {
   const _Tab({
-    super.key,
-    required this.width,
     required this.icon,
     required this.label,
     required this.on,
+    required this.tight,
+    required this.lifted,
     required this.canClose,
     required this.onTap,
     required this.onClose,
+    required this.onMenu,
+    required this.onDragStart,
+    required this.onDrag,
+    required this.onDragEnd,
     this.chrome = false,
     this.fill = Colors.transparent,
   });
   final bool chrome;
   final Color fill;
-  final double width;
   final IconData icon;
   final String label;
   final bool on;
+  final bool tight;
+  final bool lifted;
   final bool canClose;
   final VoidCallback onTap;
   final VoidCallback onClose;
+  final ValueChanged<Offset> onMenu;
+  final VoidCallback? onDragStart;
+  final ValueChanged<double> onDrag;
+  final VoidCallback onDragEnd;
   @override
   State<_Tab> createState() => _TabState();
 }
@@ -212,71 +416,65 @@ class _TabState extends State<_Tab> {
   bool _h = false;
   @override
   Widget build(BuildContext context) {
-    final on = widget.on;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _h = true),
-      onExit: (_) => setState(() => _h = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        onTertiaryTapUp: widget.canClose ? (_) => widget.onClose() : null,
-        child: SizedBox(
-          height: widget.chrome ? kTopH : null,
-          child: Align(
-          alignment: widget.chrome ? Alignment.bottomCenter : Alignment.center,
-          child: CustomPaint(
-          painter: widget.chrome && on ? _TabFeet(widget.fill) : null,
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: widget.chrome ? 8 : 0),
-            child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          width: widget.width,
-          height: widget.chrome ? 36 : 28,
-          margin: widget.chrome ? const EdgeInsets.only(right: 0) : const EdgeInsets.only(right: 2),
-          padding: const EdgeInsets.only(left: 12, right: 4),
-          decoration: BoxDecoration(
-            color: on
-                ? (widget.chrome ? widget.fill : const Color(0xFF222222))
-                : (_h
-                      ? Colors.white.withValues(alpha: .05)
-                      : Colors.transparent),
-            borderRadius: widget.chrome ? const BorderRadius.vertical(top: Radius.circular(10)) : BorderRadius.circular(9),
-            border: on && !widget.chrome
-                ? Border.all(color: Colors.white.withValues(alpha: .07))
-                : null,
-          ),
-          child: Row(
-            children: [
-              Icon(
-                widget.icon,
-                size: 14,
-                color: on ? Tq.of(context).accent : Colors.white54,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  widget.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.fade,
-                  softWrap: false,
-                  style: TextStyle(
-                    fontSize: Fs.sm,
-                    fontWeight: on ? FontWeight.w500 : FontWeight.w500,
-                    color: on ? Colors.white : Colors.white60,
+    final on = widget.on, chrome = widget.chrome, drag = widget.onDragStart != null;
+    final body = LayoutBuilder(builder: (context, c) {
+      final small = c.maxWidth < 56;
+      return AnimatedContainer(
+        duration: Mo.fast,
+        height: chrome ? 36 : 30,
+        padding: EdgeInsets.only(left: small ? 0 : 11, right: small ? 0 : 5),
+        decoration: BoxDecoration(
+          color: widget.lifted && !chrome ? C.picked : (on ? (chrome ? widget.fill : C.s6) : (_h ? C.hover : Colors.transparent)),
+          borderRadius: chrome ? const BorderRadius.vertical(top: Radius.circular(10)) : BorderRadius.circular(R.pill),
+        ),
+        child: small
+            ? (c.maxWidth < 16 ? null : Center(child: Icon(widget.icon, size: 15, color: on ? C.text : (_h ? C.text2 : C.faint))))
+            : Row(children: [
+                Icon(widget.icon, size: 14, color: on ? C.text : C.faint),
+                const SizedBox(width: Sp.sm),
+                Expanded(
+                  child: Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.fade,
+                    softWrap: false,
+                    style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: on ? C.text : (_h ? C.text2 : C.muted)),
                   ),
                 ),
-              ),
-              if (widget.canClose)
-                AnimatedOpacity(
-                  opacity: on || _h ? 1 : 0,
-                  duration: const Duration(milliseconds: 120),
-                  child: _Bare(Ic.x, tr('Close', 'Cerrar'), widget.onClose),
-                ),
-            ],
-          ),
-        ),
-          ),
-        ),
+                if (widget.canClose && c.maxWidth > 84)
+                  AnimatedOpacity(
+                    opacity: on || _h ? 1 : 0,
+                    duration: Mo.fast,
+                    child: Hover(
+                      onTap: widget.onClose,
+                      r: R.pill,
+                      hoverColor: C.lineStrong,
+                      builder: (h) => SizedBox.square(dimension: 20, child: Icon(Ic.x, size: 12, color: h ? C.text : C.faint)),
+                    ),
+                  ),
+              ]),
+      );
+    });
+    return Tooltip(
+      message: widget.tight ? widget.label : '',
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _h = true),
+        onExit: (_) => setState(() => _h = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          onTertiaryTapUp: widget.canClose ? (_) => widget.onClose() : null,
+          onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
+          onHorizontalDragStart: drag ? (_) => widget.onDragStart!() : null,
+          onHorizontalDragUpdate: drag ? (d) => widget.onDrag(d.delta.dx) : null,
+          onHorizontalDragEnd: drag ? (_) => widget.onDragEnd() : null,
+          onHorizontalDragCancel: drag ? widget.onDragEnd : null,
+          child: Align(
+            alignment: chrome ? Alignment.bottomCenter : Alignment.center,
+            child: CustomPaint(
+              painter: chrome && on ? _TabFeet(widget.fill) : null,
+              child: Padding(padding: EdgeInsets.symmetric(horizontal: chrome ? 8 : 1), child: body),
+            ),
           ),
         ),
       ),

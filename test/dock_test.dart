@@ -103,4 +103,17 @@ void main() {
     expect(dockTabs(s).length, 4);
     s.setSetting('mobileTabs4', null);
   });
+
+  testWidgets('tirar de la barra hacia arriba abre el menú; un tirón corto no', (t) async {
+    await boot(t);
+    final at = t.getCenter(find.byType(DockGlass).first);
+    await t.dragFrom(at, const Offset(0, -34));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byType(MobileMenu), findsNothing);
+    await t.dragFrom(at, const Offset(0, -140));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byType(MobileMenu), findsOneWidget);
+    expect(t.takeException(), null);
+  });
 }

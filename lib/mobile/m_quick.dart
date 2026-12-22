@@ -11,17 +11,10 @@ import '../ui/kit.dart';
 import '../ui/tasks/due_picker.dart';
 import '../ui/tasks/quick_add.dart' show QuickAddController;
 import 'm_kit.dart';
+import 'm_sheet.dart';
 import '../app/lang.dart';
 
-Future<void> showMQuickAdd(BuildContext context, Sel sel, {DateTime? day}) => showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: false,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: .5),
-      elevation: 0,
-      builder: (_) => _Sheet(sel: sel, day: day),
-    );
+Future<void> showMQuickAdd(BuildContext context, Sel sel, {DateTime? day}) => pushMSheet<void>(context, (_) => _Sheet(sel: sel, day: day));
 
 class _Sheet extends StatefulWidget {
   const _Sheet({required this.sel, this.day});
@@ -202,15 +195,13 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
     return Padding(
       padding: EdgeInsets.fromLTRB(8, 0, 8, 8 + (inset > 0 ? inset : safe)),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(18, 10, 12, 12),
+        padding: const EdgeInsets.fromLTRB(20, 8, 12, 12),
         decoration: BoxDecoration(
-          color: const Color(0xFF1C1C1C),
+          color: M.card,
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: Colors.white.withValues(alpha: .06)),
-          boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 40, offset: Offset(0, 16))],
         ),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Center(child: Container(width: 36, height: 4, margin: const EdgeInsets.only(bottom: 10), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(2)))),
+          Center(child: Container(width: 36, height: 4, margin: const EdgeInsets.only(bottom: 14, right: 8), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(2)))),
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: Builder(builder: (fc) => TextField(
@@ -227,6 +218,7 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: C.text, height: 1.3),
               decoration: InputDecoration(
                 isCollapsed: true,
+                contentPadding: EdgeInsets.zero,
                 filled: false,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
@@ -237,8 +229,8 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
             )),
           ),
           AnimatedSize(
-            duration: const Duration(milliseconds: 220),
-            curve: const Cubic(0.23, 1, 0.32, 1),
+            duration: Mo.page,
+            curve: Mo.enter,
             alignment: Alignment.topLeft,
             child: empty
                 ? Padding(

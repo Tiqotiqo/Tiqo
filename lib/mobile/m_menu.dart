@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:solar_icons/solar_icons.dart';
 
@@ -15,6 +18,7 @@ import '../ui/lists/list_dialogs.dart';
 import '../ui/search/command_palette.dart';
 import 'm_kit.dart';
 import 'm_sheet.dart';
+import 'm_sheet_route.dart';
 import '../app/lang.dart';
 
 class _Spot {
@@ -40,6 +44,21 @@ final _spots = [
 ];
 
 const _more = [Dest.matrix, Dest.countdowns, Dest.stats, Dest.study, Dest.library, Dest.data, Dest.files, Dest.canvas, Dest.board, Dest.ai];
+
+/// Abre el menú desde la barra de abajo. Devuelve la ruta para que un gesto pueda llevarla con el dedo.
+MDockMenuRoute showMMenu(BuildContext context) {
+  final nav = Navigator.of(context, rootNavigator: true);
+  HapticFeedback.selectionClick();
+  final r = MDockMenuRoute(
+    themes: InheritedTheme.capture(from: context, to: nav.context),
+    builder: (ctx) => MSheetDrag(
+      span: MDockMenuRoute.panelOf(ctx).height * .8,
+      child: MobileMenu(onClose: () => Navigator.of(ctx).pop()),
+    ),
+  );
+  nav.push(r);
+  return r;
+}
 
 class MobileMenu extends StatelessWidget {
   const MobileMenu({super.key, required this.onClose});
@@ -72,54 +91,35 @@ class MobileMenu extends StatelessWidget {
     bool isOn(_Spot x) => nav.dest == x.dest && (x.sel == null || nav.sel == x.sel);
 
     return Material(
-      color: M.bg,
-      child: SafeArea(
-        right: false,
+      color: M.card,
+      child: MediaQuery.removePadding(
+        context: context,
+        removeTop: true,
+        removeBottom: true,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(M.side, Sp.md, M.side, Sp.md),
-            child: Row(children: [
-              Expanded(
-                child: MPress(
-                  radius: 22,
-                  scale: .98,
-                  onTap: () => go(() => showCommandPalette(context)),
-                  child: Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(22)),
-                    child: Row(children: [
-                      Icon(Ic.search, size: 19, color: C.faint),
-                      SizedBox(width: 10),
-                      Expanded(child: Text(tr('Search', 'Buscar'), maxLines: 1, style: TextStyle(fontSize: Fs.base, color: C.faint, fontWeight: FontWeight.w500))),
-                    ]),
-                  ),
-                ),
-              ),
-              const SizedBox(width: Sp.sm),
-              MRound(SolarIconsOutline.settings, tip: tr('Settings', 'Ajustes'), size: 44, onTap: () => go(() => nav.go(Dest.settings))),
-            ]),
+            padding: const EdgeInsets.only(top: 8, bottom: 6),
+            child: Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: C.lineStrong, borderRadius: BorderRadius.circular(2)))),
           ),
           Expanded(
-            child: EdgeFade(top: 18, bottom: 40, child: ListView(padding: const EdgeInsets.fromLTRB(M.side, 0, M.side, Sp.x2), children: [
-              GridView.count(
-                crossAxisCount: 3,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 1.12,
-                children: [
+            child: EdgeFade(top: 18, bottom: 40, child: ListView(padding: const EdgeInsets.fromLTRB(_pad, 0, _pad, Sp.x2), children: [
+              LayoutBuilder(builder: (context, c) {
+                final w = (c.maxWidth - 16) / 3;
+                return Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final x in tiles)
-                    _Tile(
-                      spot: x,
-                      on: isOn(x),
-                      count: count(x),
-                      onTap: () => go(() => x.sel != null ? nav.select(x.sel!) : nav.go(x.dest)),
-                      onLongPress: x.sel != null || dockTabs(s).contains(x.dest) ? null : () => _pinSheet(context, x.dest),
+                    SizedBox(
+                      width: w,
+                      height: math.max(84, 52 + 32 * MediaQuery.textScalerOf(context).scale(1)),
+                      child: _Tile(
+                        spot: x,
+                        on: isOn(x),
+                        count: count(x),
+                        onTap: () => go(() => x.sel != null ? nav.select(x.sel!) : nav.go(x.dest)),
+                        onLongPress: x.sel != null || dockTabs(s).contains(x.dest) ? null : () => _pinSheet(context, x.dest),
+                      ),
                     ),
-                ],
-              ),
+                ]);
+              }),
               _Head(tr('Lists', 'Listas'), onAdd: () => newListDialog(context)),
               for (final l in lists)
                 _Line(
@@ -145,30 +145,49 @@ class MobileMenu extends StatelessWidget {
                   ),
               ],
               Padding(
-                padding: const EdgeInsets.only(top: Sp.xl),
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white.withValues(alpha: .06))),
-                  child: Row(children: [
-                    Icon(SolarIconsOutline.pinList, size: 20, color: C.faint),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(tr('Your bottom bar', 'Tu barra de abajo'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
-                        SizedBox(height: 2),
-                        Text(tr('Hold your finger on a section and choose which slot it takes.', 'Deja el dedo sobre una sección y elige qué hueco ocupa.'), style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.35)),
-                      ]),
-                    ),
-                  ]),
-                ),
+                padding: const EdgeInsets.fromLTRB(12, Sp.xl, 12, Sp.sm),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const SizedBox(width: 24, child: Icon(SolarIconsOutline.pinList, size: 20, color: C.dim)),
+                  const SizedBox(width: 14),
+                  Expanded(child: Text(tr('Hold your finger on a section to put it in your bottom bar.', 'Deja el dedo sobre una sección para ponerla en tu barra de abajo.'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.35))),
+                ]),
               ),
             ])),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(_pad, 4, _pad, _pad),
+            child: Row(children: [
+              Expanded(
+                child: MPress(
+                  radius: 24,
+                  scale: .98,
+                  onTap: () {
+                    final root = Nav.instance.navigatorKey.currentContext ?? context;
+                    go(() => showCommandPalette(root));
+                  },
+                  child: Container(
+                    height: 48,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(color: M.card2, borderRadius: BorderRadius.circular(24)),
+                    child: Row(children: [
+                      const Icon(Ic.search, size: 20, color: C.faint),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(tr('Search', 'Buscar'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, color: C.faint, fontWeight: FontWeight.w500))),
+                    ]),
+                  ),
+                ),
+              ),
+              const SizedBox(width: Sp.sm),
+              MRound(SolarIconsOutline.settings, tip: tr('Settings', 'Ajustes'), size: 48, fill: M.card2, onTap: () => go(() => nav.go(Dest.settings))),
+            ]),
           ),
         ]),
       ),
     );
   }
 }
+
+const _pad = 10.0;
 
 Future<void> _pinSheet(BuildContext context, Dest d) async {
   final tabs = dockTabs(AppState.instance);
@@ -235,9 +254,8 @@ class _Tile extends StatelessWidget {
           curve: MMo.ease,
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
           decoration: BoxDecoration(
-            color: on ? M.card2 : M.card,
+            color: on ? C.picked : M.card2,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: on ? Colors.white.withValues(alpha: .10) : Colors.transparent),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
@@ -260,7 +278,7 @@ class _Head extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.xl, 0, Sp.xs),
+        padding: const EdgeInsets.fromLTRB(12, Sp.lg, 4, Sp.xs),
         child: Row(children: [
           Expanded(child: Text(text, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.faint))),
           if (onAdd != null) MRound(Ic.plus, tip: tr('New list', 'Nueva lista'), size: 32, fill: Colors.transparent, color: C.faint, onTap: onAdd),
@@ -282,13 +300,13 @@ class _Line extends StatelessWidget {
   Widget build(BuildContext context) => MPress(
         onTap: onTap,
         onLongPress: onLongPress,
-        radius: 14,
+        radius: 18,
         scale: .98,
         child: AnimatedContainer(
           duration: MMo.base,
-          height: 48,
+          constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(color: on ? M.card : Colors.transparent, borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: on ? C.picked : Colors.transparent, borderRadius: BorderRadius.circular(18)),
           child: Row(children: [
             SizedBox(width: 24, child: Center(child: lead)),
             const SizedBox(width: 14),

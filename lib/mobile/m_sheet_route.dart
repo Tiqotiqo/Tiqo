@@ -1,0 +1,262 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
+
+import '../app/lang.dart';
+import '../app/theme.dart';
+import '../ui/kit.dart' show reduceMotion;
+import 'm_kit.dart' show M;
+
+/// Hoja que sigue al dedo: se arrastra desde cualquier sitio, también con la lista de dentro arriba del todo,
+/// y lo de detrás retrocede y se aclara con el mismo gesto.
+class MSheetRoute<T> extends PopupRoute<T> {
+  MSheetRoute({required this.builder, this.themes, this.recede = .06});
+  final WidgetBuilder builder;
+  final CapturedThemes? themes;
+  final double recede;
+
+  @override
+  Color? get barrierColor => Colors.black.withValues(alpha: .55);
+  @override
+  bool get barrierDismissible => true;
+  @override
+  String? get barrierLabel => tr('Close', 'Cerrar');
+  @override
+  Curve get barrierCurve => Curves.linear;
+  @override
+  Duration get transitionDuration => Mo.panel;
+
+  @override
+  Simulation? createSimulation({required bool forward}) {
+    final from = controller?.value ?? 0;
+    if (reduceMotion) return _Leave(from, forward ? 1 : 0, .001);
+    return forward ? SpringSimulation(Spr.present, from, 1, 0) : _Leave(from, 0, .2);
+  }
+
+  double get shown => controller?.value ?? 0;
+
+  /// Mueve la hoja [dy] píxeles (hacia abajo la cierra) sobre un recorrido de [span].
+  void pull(double dy, double span) {
+    final c = controller;
+    if (c == null || span <= 0) return;
+    c.stop();
+    c.value -= dy / span;
+  }
+
+  void release(double velocity, double span) {
+    final c = controller;
+    if (c == null || !isActive) return;
+    if (velocity > 650 || (velocity > -200 && c.value < .62)) {
+      HapticFeedback.selectionClick();
+      navigator?.maybePop();
+    } else {
+      c.animateWith(SpringSimulation(Spr.back, c.value, 1, span <= 0 ? 0 : -velocity / span));
+    }
+  }
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
+    final page = Builder(builder: builder);
+    return themes?.wrap(page) ?? page;
+  }
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => AnimatedBuilder(
+        animation: Listenable.merge([animation, secondaryAnimation]),
+        child: child,
+        builder: (_, child) {
+          final under = secondaryAnimation.value;
+          return Align(
+            alignment: Alignment.bottomCenter,
+            child: FractionalTranslation(
+              translation: Offset(0, 1 - animation.value),
+              child: Transform.translate(
+                offset: Offset(0, -14 * under),
+                child: Transform.scale(
+                  scale: 1 - .06 * under,
+                  alignment: Alignment.topCenter,
+                  child: Opacity(opacity: 1 - .35 * under, child: child),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition => (context, animation, secondaryAnimation, allowSnapshotting, child) => AnimatedBuilder(
+        animation: secondaryAnimation,
+        child: child,
+        builder: (_, child) {
+          final v = reduceMotion ? 0.0 : secondaryAnimation.value;
+          return Transform.scale(
+            scale: 1 - recede * v,
+            child: ClipRRect(borderRadius: BorderRadius.circular(R.x2 * v), clipBehavior: v == 0 ? Clip.none : Clip.antiAlias, child: child),
+          );
+        },
+      );
+}
+
+class _Leave extends Simulation {
+  _Leave(this.from, this.to, this.seconds);
+  final double from, to, seconds;
+
+  @override
+  double x(double time) => from + (to - from) * Mo.exit.transform((time / seconds).clamp(0.0, 1.0));
+  @override
+  double dx(double time) => 0;
+  @override
+  bool isDone(double time) => time >= seconds;
+}
+
+/// Hace arrastrable lo que haya dentro de una [MSheetRoute].
+class MSheetDrag extends StatefulWidget {
+  const MSheetDrag({super.key, required this.child, this.span});
+  final Widget child;
+
+  /// Recorrido del gesto; sin él, el alto de la propia hoja.
+  final double? span;
+
+  @override
+  State<MSheetDrag> createState() => _MSheetDragState();
+}
+
+class _MSheetDragState extends State<MSheetDrag> {
+  VelocityTracker? _speed;
+  late final _physics = _PullPhysics(_consume);
+
+  MSheetRoute<dynamic>? get _route => switch (ModalRoute.of(context)) {
+        final MSheetRoute<dynamic> r => r,
+        _ => null,
+      };
+  double get _span => widget.span ?? context.size?.height ?? 400;
+
+  double _consume(ScrollMetrics m, double dy) {
+    final r = _route;
+    if (r == null || m.axisDirection != AxisDirection.down) return dy;
+    if (r.shown < 1 || (dy > 0 && m.pixels <= m.minScrollExtent)) _moved = true;
+    if (r.shown < 1 && dy < 0) {
+      final room = (1 - r.shown) * _span;
+      final used = -dy > room ? -room : dy;
+      r.pull(used, _span);
+      return dy - used;
+    }
+    if (dy > 0 && m.pixels <= m.minScrollExtent) {
+      r.pull(dy, _span);
+      return 0;
+    }
+    return dy;
+  }
+
+  void _end(PointerEvent e) {
+    final v = _speed?.getVelocity().pixelsPerSecond.dy ?? 0;
+    _speed = null;
+    final r = _route;
+    if (_moved && r != null && r.isCurrent) r.release(v, _span);
+    _moved = false;
+  }
+
+  bool _moved = false;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (e) => _speed = VelocityTracker.withKind(e.kind)..addPosition(e.timeStamp, e.position),
+        onPointerMove: (e) {
+          _speed?.addPosition(e.timeStamp, e.position);
+          if ((_route?.shown ?? 1) < 1) _moved = true;
+        },
+        onPointerUp: _end,
+        onPointerCancel: _end,
+        child: GestureDetector(
+          onVerticalDragUpdate: (d) {
+            _moved = true;
+            _route?.pull(d.delta.dy, _span);
+          },
+          child: ScrollConfiguration(behavior: _PullBehavior(_physics), child: widget.child),
+        ),
+      );
+}
+
+class _PullBehavior extends MaterialScrollBehavior {
+  const _PullBehavior(this.physics);
+  final _PullPhysics physics;
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) => physics.applyTo(const ClampingScrollPhysics());
+
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
+
+  @override
+  bool shouldNotify(_PullBehavior old) => old.physics != physics;
+}
+
+class _PullPhysics extends ScrollPhysics {
+  const _PullPhysics(this.consume, {super.parent});
+  final double Function(ScrollMetrics, double) consume;
+
+  @override
+  _PullPhysics applyTo(ScrollPhysics? ancestor) => _PullPhysics(consume, parent: buildParent(ancestor));
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    final left = consume(position, offset);
+    return left == 0 ? 0 : super.applyPhysicsToUserOffset(position, left);
+  }
+}
+
+/// La barra de abajo que se abre en menú: la misma píldora crece hasta ser el panel y vuelve a ella al cerrarse.
+class MDockMenuRoute extends MSheetRoute<void> {
+  MDockMenuRoute({required super.builder, super.themes, this.hasAdd = true}) : super(recede: .04);
+  final bool hasAdd;
+
+  static Rect panelOf(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final h = (mq.size.height - mq.viewPadding.top - mq.viewPadding.bottom - 6) * .86;
+    return Rect.fromLTWH(8, mq.size.height - mq.viewPadding.bottom - 6 - h, mq.size.width - 16, h);
+  }
+
+  Rect _bar(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    return Rect.fromLTWH(16, mq.size.height - mq.viewPadding.bottom - 64, mq.size.width - 32 - (hasAdd ? 58 : 0), 58);
+  }
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => AnimatedBuilder(
+        animation: Listenable.merge([animation, secondaryAnimation]),
+        child: child,
+        builder: (context, child) {
+          final v = animation.value, under = secondaryAnimation.value;
+          final end = panelOf(context);
+          final r = Rect.lerp(_bar(context), end, v)!;
+          final radius = 28 + (1 - v);
+          final ink = const Interval(.28, .9).transform(v);
+          return Stack(children: [
+            Positioned.fromRect(
+              rect: r,
+              child: Opacity(
+                opacity: (v * 8).clamp(0.0, 1.0),
+                child: Transform.scale(
+                  scale: 1 - .06 * under,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(radius),
+                    child: ColoredBox(
+                      color: M.card,
+                      child: OverflowBox(
+                        alignment: Alignment.bottomCenter,
+                        minWidth: end.width,
+                        maxWidth: end.width,
+                        minHeight: end.height,
+                        maxHeight: end.height,
+                        child: Opacity(opacity: ink * (1 - .35 * under), child: Transform.scale(scale: .94 + .06 * ink, alignment: Alignment.bottomCenter, child: child)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ]);
+        },
+      );
+}

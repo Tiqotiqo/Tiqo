@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
 import '../mobile/m_kit.dart';
+import '../mobile/m_menu.dart' show showMMenu;
 import 'icons.dart';
 import 'nav.dart';
 import 'theme.dart';
@@ -109,6 +110,7 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
   late final _to = AnimationController.unbounded(vsync: this);
   late final _shown = AnimationController(vsync: this, duration: const Duration(milliseconds: 200), value: 1);
   late final _press = AnimationController(vsync: this, duration: const Duration(milliseconds: 200));
+  late final _tug = AnimationController(vsync: this, duration: Mo.base);
   late final _compact = AnimationController(vsync: this, duration: const Duration(milliseconds: 350));
   double _scrollAcc = 0;
   Dest? _lastDest;
@@ -156,6 +158,7 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
     _shown.dispose();
     _press.dispose();
     _compact.dispose();
+    _tug.dispose();
     super.dispose();
   }
 
@@ -202,6 +205,31 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
       _lastIndex = i;
       HapticFeedback.selectionClick();
     }
+  }
+
+  double _up = 0;
+
+  /// Tirar de la barra hacia arriba la despega un poco y, pasado el tope, la abre en el menú.
+  void _lift(DragUpdateDetails d) {
+    if (_up < 0) return;
+    _up = _max(0, _up - d.delta.dy);
+    _tug.value = _up / 44;
+    if (_up >= 44) _openMenu();
+  }
+
+  void _openMenu() {
+    _up = -1;
+    _tug.reverse();
+    showMMenu(context);
+  }
+
+  void _letGo(double velocity) {
+    if (_up > 0 && velocity < -400) {
+      _openMenu();
+    } else {
+      _tug.reverse();
+    }
+    _up = 0;
   }
 
   void _drop(List<Dest> tabs) {
@@ -272,7 +300,7 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
         bottom: 6 + bottom,
         height: dockHeight,
         child: AnimatedBuilder(
-          animation: Listenable.merge([_from, _to, _press, _shown, _compact]),
+          animation: Listenable.merge([_from, _to, _press, _shown, _compact, _tug]),
           builder: (context, _) {
             final c = Mo.move.transform(_compact.value);
             final squeeze = 22.0 * c;
@@ -285,7 +313,7 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
             final left = _inset + _slot * _from.value + 2;
             final right = _inset + _slot * (_to.value + 1) - 2;
             final lensH = height - _inset * 2 + 2 * press;
-            return Padding(padding: EdgeInsets.symmetric(horizontal: squeeze), child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            return Transform.translate(offset: Offset(0, -12 * Mo.enter.transform(_tug.value)), child: Padding(padding: EdgeInsets.symmetric(horizontal: squeeze), child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               RawGestureDetector(
                 behavior: HitTestBehavior.opaque,
                 gestures: {
@@ -295,6 +323,13 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
                       ..onTapDown = ((d) => setState(() => _down = _at(d.localPosition, n).round()))
                       ..onTapCancel = (() => setState(() => _down = -1))
                       ..onTapUp = ((d) => _tap(d, tabs)),
+                  ),
+                  VerticalDragGestureRecognizer: GestureRecognizerFactoryWithHandlers<VerticalDragGestureRecognizer>(
+                    VerticalDragGestureRecognizer.new,
+                    (v) => v
+                      ..onUpdate = _lift
+                      ..onEnd = ((d) => _letGo(d.primaryVelocity ?? 0))
+                      ..onCancel = (() => _letGo(0)),
                   ),
                   LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
                     () => LongPressGestureRecognizer(duration: const Duration(milliseconds: 220)),
@@ -360,7 +395,7 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
                   child: Center(child: SizedBox(width: height - 10, height: height - 10, child: widget.fab)),
                 ),
               ],
-            ]));
+            ])));
           },
         ),
       ),
