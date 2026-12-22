@@ -5,6 +5,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
@@ -13,6 +14,7 @@ import '../app/theme.dart';
 export '../app/tokens.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
+import '../data/vault.dart';
 import '../app/icons.dart';
 import 'empty.dart';
 import '../app/island.dart';
@@ -107,6 +109,9 @@ void flushSaves([String? prefix]) {
     e.$2();
   }
 }
+
+/// Lo mismo desde un `dispose`: se guarda ya y se avisa después.
+void closeSaves(String prefix) => AppState.instance.whileClosing(() => Vault.instance.whileClosing(() => flushSaves(prefix)));
 
 final _b64Cache = <String, Uint8List>{};
 
@@ -1024,10 +1029,16 @@ class _EdgeFadeState extends State<EdgeFade> {
     final a = _top <= 0 ? 0.0 : (m.extentBefore / _top).clamp(0.0, 1.0);
     final z = widget.bottom <= 0 ? 0.0 : (m.extentAfter / widget.bottom).clamp(0.0, 1.0);
     if ((a - _a).abs() > .01 || (z - _z).abs() > .01 || (a == 0) != (_a == 0) || (z == 0) != (_z == 0)) {
-      setState(() {
-        _a = a;
-        _z = z;
-      });
+      _a = a;
+      _z = z;
+      // El desplazamiento puede avisar en mitad de la maquetación: entonces se repinta al acabar el cuadro.
+      if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+        SchedulerBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() {});
+        });
+      } else {
+        setState(() {});
+      }
     }
     return false;
   }

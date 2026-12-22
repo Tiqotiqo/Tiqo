@@ -32,4 +32,4 @@ void flashWindow() {}
 
 Future<bool> openExternal(String target) async => false;
 
-Future<String?> connectClaudeDesktop(int port) async => tr('Only in the desktop app.', 'Solo en la app de escritorio.');
+Future<String?> connectClaudeDesktop(int port, {required String token}) async => tr('Only in the desktop app.', 'Solo en la app de escritorio.');

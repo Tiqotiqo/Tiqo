@@ -871,13 +871,15 @@ class CalSource {
 }
 
 class FocusSession {
-  FocusSession({required this.id, required this.start, required this.minutes, this.taskId, this.habitId, this.note = '', this.counted = 0});
+  FocusSession({required this.id, required this.start, required this.minutes, this.taskId, this.habitId, this.subjectId, this.topicId, this.note = '', this.counted = 0});
 
   final String id;
   DateTime start;
   int minutes;
   String? taskId;
   String? habitId;
+  String? subjectId;
+  String? topicId;
   String note;
 
   int counted;
@@ -888,6 +890,8 @@ class FocusSession {
         'minutes': minutes,
         'taskId': taskId,
         'habitId': habitId,
+        if (subjectId != null) 'subjectId': subjectId,
+        if (topicId != null) 'topicId': topicId,
         'note': note,
         if (counted != 0) 'counted': counted,
       };
@@ -898,6 +902,8 @@ class FocusSession {
         minutes: (j['minutes'] as num?)?.toInt() ?? 0,
         taskId: j['taskId'] as String?,
         habitId: j['habitId'] as String?,
+        subjectId: j['subjectId'] as String?,
+        topicId: j['topicId'] as String?,
         note: j['note'] as String? ?? '',
         counted: (j['counted'] as num?)?.toInt() ?? 0,
       );

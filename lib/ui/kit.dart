@@ -40,6 +40,15 @@ const kMuted = C.muted;
 const kFaint = C.faint;
 const kGreen = C.green;
 
+/// Fondo teñido de una etiqueta o un estado y su letra: el color se reconoce sin gritar.
+Color tintBg(Color c, [double a = .13]) => c.withValues(alpha: a);
+Color tintInk(Color c) => Color.lerp(c, C.text, .55)!;
+
+/// Margen de la página: cabecera, pestañas, frase, lista y tarjetas empiezan y acaban aquí.
+const kSide = Sp.xl + 2;
+
+double pageSide(BuildContext context) => MediaQuery.sizeOf(context).width < 600 ? M.side : kSide;
+
 bool touchUI(BuildContext context) {
   if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)) return true;
   return MediaQuery.sizeOf(context).width < 600;
@@ -213,7 +222,7 @@ class Hover extends StatefulWidget {
 }
 
 class _HoverState extends State<Hover> {
-  bool _h = false;
+  bool _over = false;
   bool _down = false;
   bool _focus = false;
 
@@ -223,15 +232,16 @@ class _HoverState extends State<Hover> {
 
   @override
   Widget build(BuildContext context) {
+    final h = _over || _MenuHot.of(context);
     final base = widget.color ?? Colors.transparent;
     final hov = Color.alphaBlend(widget.hoverColor, base);
     final touch = touchUI(context);
-    final bg = widget.on ? Color.alphaBlend(widget.onColor, base) : (_down ? (touch ? Color.alphaBlend(C.hover, base) : Color.alphaBlend(widget.hoverColor, hov)) : (_h && !touch ? hov : base));
+    final bg = widget.on ? Color.alphaBlend(widget.onColor, base) : (_down ? (touch ? Color.alphaBlend(C.hover, base) : Color.alphaBlend(widget.hoverColor, hov)) : (h && !touch ? hov : base));
     final tap = widget.onTap;
     return FocusableActionDetector(
       enabled: tap != null,
       mouseCursor: tap == null ? MouseCursor.defer : widget.cursor,
-      onShowHoverHighlight: (v) => _set(() => _h = v),
+      onShowHoverHighlight: (v) => _set(() => _over = v),
       onShowFocusHighlight: (v) => _set(() => _focus = v),
       actions: {
         ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
@@ -264,11 +274,11 @@ class _HoverState extends State<Hover> {
                 r: widget.r,
                 shadow: !widget.depth
                     ? null
-                    : (_h && !_down
+                    : (h && !_down
                         ? const [BoxShadow(color: Color(0x29000000), blurRadius: 2, offset: Offset(0, 1)), BoxShadow(color: Color(0x40000000), blurRadius: 26, offset: Offset(0, 12), spreadRadius: -8)]
                         : kDepth),
               ),
-              child: widget.builder(_h),
+              child: widget.builder(h),
             ),
           ),
         ),
@@ -373,8 +383,9 @@ class PageHead extends StatelessWidget {
         }
         final acts = [for (final a in actions) if (!field(a) && !isAdd(a)) ?phoneAct(a)];
         final s = phoneSub ?? sub;
+        final phone = MediaQuery.sizeOf(context).width < 600;
         return Padding(
-          padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.md),
+          padding: phone ? const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.md) : const EdgeInsets.fromLTRB(kSide, Sp.lg, kSide, Sp.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
@@ -407,9 +418,9 @@ class PageHead extends StatelessWidget {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           PageHead(title: title, sub: sub, onMenu: onMenu, leading: leading),
           Padding(
-            padding: const EdgeInsets.fromLTRB(Sp.xl, 0, Sp.lg, Sp.md),
+            padding: const EdgeInsets.fromLTRB(kSide, 0, kSide, Sp.md),
             child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              for (final a in actions) a is SizedBox && (a.width ?? 0) > 100 ? SizedBox(width: min(a.width!, c.maxWidth - 36), child: a.child) : a,
+              for (final a in actions) a is SizedBox && (a.width ?? 0) > 100 ? SizedBox(width: min(a.width!, c.maxWidth - kSide * 2), child: a.child) : a,
             ]),
           ),
         ]);
@@ -420,7 +431,7 @@ class PageHead extends StatelessWidget {
 
   Widget _row() {
     Widget row = Padding(
-      padding: const EdgeInsets.fromLTRB(Sp.xl + 2, Sp.xl, Sp.xl + 2, Sp.lg),
+      padding: const EdgeInsets.fromLTRB(kSide, Sp.xl, kSide, Sp.lg),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (onMenu != null) ...[MenuDots(onTap: onMenu), const SizedBox(width: 6)],
         if (leading != null) ...[leading!, const SizedBox(width: Sp.md + 2)],
@@ -446,7 +457,7 @@ class PageHead extends StatelessWidget {
       ]),
     );
     if (maxWidth != null) {
-      row = Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth! + 2 * (Sp.xl + 2)), child: row));
+      row = Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth! + 2 * kSide), child: row));
     }
     if (!hasNativeWindow) return row;
     return DragArea(child: row);
@@ -623,6 +634,54 @@ class _SegTabState extends State<_SegTab> {
           ),
         ),
       );
+}
+
+/// Una pestaña suelta en fila (tipos de archivo, vistas de una base, carpetas): la misma en toda la app.
+class TabChip extends StatelessWidget {
+  const TabChip(this.label, {super.key, required this.on, required this.onTap, this.icon, this.count, this.tint, this.onMenu});
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+  final IconData? icon;
+  final Color? tint;
+  final int? count;
+  final ValueChanged<Offset>? onMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Semantics(
+      selected: on,
+      button: true,
+      child: GestureDetector(
+        onLongPressStart: onMenu == null ? null : (d) => onMenu!(d.globalPosition),
+        child: Hover(
+          onTap: () {
+            haptic();
+            onTap();
+          },
+          onSecondary: onMenu,
+          r: R.pill,
+          scale: .97,
+          color: phone ? M.card : null,
+          on: on,
+          onColor: C.s7,
+          padding: EdgeInsets.symmetric(horizontal: phone ? 14 : 12),
+          builder: (h) => SizedBox(
+            height: phone ? 36 : 30,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (icon != null) ...[Icon(icon, size: 14, color: tint ?? (on ? C.text : (h ? C.text2 : C.faint))), const SizedBox(width: 6)],
+              Text(label, maxLines: 1, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, height: 1.25, leadingDistribution: TextLeadingDistribution.even, color: on ? C.text : (h ? C.text2 : C.muted))),
+              if (count != null) ...[
+                const SizedBox(width: 6),
+                Text('$count', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, height: 1.25, leadingDistribution: TextLeadingDistribution.even, color: on ? C.muted : C.dim, fontFeatures: const [FontFeature.tabularFigures()])),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class PillTab<T> {
@@ -1021,7 +1080,7 @@ class _BtnState extends State<Btn> {
   Widget build(BuildContext context) {
     final w = widget;
     final off = w.onTap == null;
-    final hot = _h && !off;
+    final hot = (_h || _MenuHot.of(context)) && !off;
     final phone = MediaQuery.sizeOf(context).width < 600;
     final fg = off
         ? C.dim
@@ -2127,6 +2186,17 @@ class _StretchPillState extends State<StretchPill> with TickerProviderStateMixin
       );
 }
 
+/// El ratón está sobre un botón de menú: su contenido no recibe el puntero, así que se entera por aquí.
+class _MenuHot extends InheritedWidget {
+  const _MenuHot({required this.hot, required super.child});
+  final bool hot;
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_MenuHot>()?.hot ?? false;
+
+  @override
+  bool updateShouldNotify(_MenuHot old) => old.hot != hot;
+}
+
 class KMenu<T> extends StatefulWidget {
   const KMenu({super.key, required this.items, required this.onSelected, required this.child, this.tip, this.title});
   final List<MenuOpt<T>> Function() items;
@@ -2140,7 +2210,7 @@ class KMenu<T> extends StatefulWidget {
 }
 
 class _KMenuState<T> extends State<KMenu<T>> {
-  bool _focus = false, _down = false;
+  bool _focus = false, _down = false, _hot = false;
 
   Future<void> _open() async {
     final r = rectOf(context);
@@ -2152,6 +2222,7 @@ class _KMenuState<T> extends State<KMenu<T>> {
   Widget build(BuildContext context) {
     final w = FocusableActionDetector(
       mouseCursor: SystemMouseCursors.click,
+      onShowHoverHighlight: (v) => setState(() => _hot = v),
       onShowFocusHighlight: (v) => setState(() => _focus = v),
       actions: {
         ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
@@ -2168,7 +2239,7 @@ class _KMenuState<T> extends State<KMenu<T>> {
         child: FocusRing(
           on: _focus,
           r: R.md,
-          child: AnimatedScale(scale: _down ? .97 : 1, duration: const Duration(milliseconds: 110), curve: Mo.enter, child: IgnorePointer(child: widget.child)),
+          child: AnimatedScale(scale: _down ? .97 : 1, duration: const Duration(milliseconds: 110), curve: Mo.enter, child: _MenuHot(hot: _hot, child: IgnorePointer(child: widget.child))),
         ),
       ),
     );

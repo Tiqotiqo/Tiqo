@@ -14,6 +14,7 @@ import '../logic/nlp.dart';
 import '../logic/recurrence.dart';
 import '../app/theme.dart' show accents, defaultAccent;
 import 'models.dart';
+import 'quiet.dart';
 import 'vault.dart';
 import '../app/lang.dart';
 
@@ -109,7 +110,7 @@ class _Undo {
   final List<_Snap> snaps;
 }
 
-class AppState extends ChangeNotifier {
+class AppState extends ChangeNotifier with QuietNotify {
   AppState._();
 
   static late AppState instance;
@@ -331,6 +332,17 @@ class AppState extends ChangeNotifier {
   bool get canUndo => _undo.isNotEmpty;
 
   int get undoDepth => _undo.length;
+
+  /// Dónde está la pila ahora, para volver justo aquí aunque se hayan perdido los pasos más viejos.
+  Object? get undoMark => _undo.lastOrNull;
+
+  bool undoTo(Object? mark) {
+    if (mark != null && !_undo.contains(mark)) return false;
+    while (_undo.lastOrNull != mark) {
+      undo();
+    }
+    return true;
+  }
   bool get canRedo => _redo.isNotEmpty;
 
   _Undo _apply(_Undo u) {

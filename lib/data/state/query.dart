@@ -241,7 +241,7 @@ extension Queries on AppState {
           } else if (d == today) {
             add('d:1', tr('Today', 'Hoy'), t);
           } else if (t.start != null && !dateOnly(t.start!).isAfter(today)) {
-            add('d:15', tr('Dates open', 'En plazo'), t);
+            add('d:15', tr('Ongoing', 'En plazo'), t);
           } else if (d == addDays(today, 1)) {
             add('d:2', tr('Tomorrow', 'Mañana'), t);
           } else if (!d.isAfter(addDays(today, 7))) {

@@ -124,6 +124,7 @@ class DotChart extends StatelessWidget {
     this.height = 140,
     this.average,
     this.peakLabel,
+    this.rest,
   });
 
   final List<List<num>> series;
@@ -134,6 +135,9 @@ class DotChart extends StatelessWidget {
   final double height;
   final double? average;
   final String? peakLabel;
+
+  /// Color de lo que no se resalta (gris si no se dice).
+  final Color? rest;
 
   @override
   Widget build(BuildContext context) {
@@ -156,7 +160,7 @@ class DotChart extends StatelessWidget {
                       tween: Tween(begin: 0, end: 1),
                       duration: reduceMotion ? Duration.zero : Mo.panel * 2,
                       curve: Mo.settle,
-                      builder: (_, t, _) => CustomPaint(painter: solid ? _BarPainter(series, colors, top, highlight, average, t) : _ChartPainter(g, series, colors, top, highlight, average, t)),
+                      builder: (_, t, _) => CustomPaint(painter: solid ? _BarPainter(series, colors, top, highlight, average, t, rest) : _ChartPainter(g, series, colors, top, highlight, average, t, rest)),
                     ),
                   ),
                 ),
@@ -206,7 +210,8 @@ class DotChart extends StatelessWidget {
 
 /// En el móvil la misma gráfica va en barras lisas: a ese tamaño los puntos hacen ruido.
 class _BarPainter extends CustomPainter {
-  _BarPainter(this.series, this.colors, this.top, this.hi, this.average, this.t);
+  _BarPainter(this.series, this.colors, this.top, this.hi, this.average, this.t, this.rest);
+  final Color? rest;
   final List<List<num>> series;
   final List<Color> colors;
   final double top;
@@ -228,7 +233,7 @@ class _BarPainter extends CustomPainter {
       for (var k = 0; k < s; k++) {
         final v = series[k][i].toDouble();
         final h = v <= 0 ? 3.0 : max(5.0, v / top * (size.height - 4) * grow);
-        p.color = v <= 0 ? _off : (s > 1 || hi < 0 || i == hi ? colors[k] : const Color(0xFF5A5A61));
+        p.color = v <= 0 ? _off : (s > 1 || hi < 0 || i == hi ? colors[k] : rest ?? const Color(0xFF5A5A61));
         final r = Radius.circular(min(w / 2, v <= 0 ? 1.5 : 7));
         canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x0 + k * (w + gap), size.height - h, w, h), r), p);
       }
@@ -310,7 +315,8 @@ class _Grid {
 }
 
 class _ChartPainter extends CustomPainter {
-  _ChartPainter(this.g, this.series, this.colors, this.top, this.hi, this.average, this.t);
+  _ChartPainter(this.g, this.series, this.colors, this.top, this.hi, this.average, this.t, this.rest);
+  final Color? rest;
   final _Grid g;
   final List<List<num>> series;
   final List<Color> colors;
@@ -333,7 +339,7 @@ class _ChartPainter extends CustomPainter {
       for (var y = 0; y < g.rows; y++) {
         final Color c;
         if (y < lit) {
-          c = g.s > 1 || hi < 0 || col == hi ? colors[k] : dotRest;
+          c = g.s > 1 || hi < 0 || col == hi ? colors[k] : rest ?? dotRest;
         } else {
           c = y == avg && x.isEven ? C.dim : _off;
         }

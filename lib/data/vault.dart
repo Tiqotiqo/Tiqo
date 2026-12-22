@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import 'models.dart' show calDays, dayKey;
 import '../app/lang.dart';
 import 'database.dart';
+import 'quiet.dart';
 
 export 'database.dart';
 
@@ -347,6 +348,10 @@ class Book {
     this.lent = '',
     this.ref = '',
     this.nudge = 0,
+    this.file = '',
+    this.fileName = '',
+    this.place = '',
+    List<Map<String, dynamic>>? marks,
     List<String>? tags,
     Map<String, int>? log,
     this.status = BookStatus.toRead,
@@ -359,6 +364,7 @@ class Book {
     DateTime? updated,
   })  : tags = tags ?? [],
         log = log ?? {},
+        marks = marks ?? [],
         added = added ?? DateTime.now(),
         updated = updated ?? DateTime.now();
   final String id;
@@ -379,6 +385,14 @@ class Book {
   String ref;
 
   int nudge;
+
+  /// Dónde estaba el archivo en este equipo; [fileName] dice de qué tipo es.
+  String file;
+  String fileName;
+
+  /// Por dónde va la lectura dentro del archivo («bloque:letra», o la página de un PDF).
+  String place;
+  List<Map<String, dynamic>> marks;
   List<String> tags;
 
   Map<String, int> log;
@@ -392,6 +406,9 @@ class Book {
   DateTime updated;
 
   String get coverKey => 'book:$id';
+
+  bool get hasFile => fileName.isNotEmpty;
+  bool get isPdf => fileName.toLowerCase().endsWith('.pdf');
 
   double get progress => status == BookStatus.finished ? 1 : (pages <= 0 ? 0 : (page / pages).clamp(0, 1).toDouble());
 
@@ -441,7 +458,10 @@ class Book {
       finished ??= at;
       if (pages > 0) page = pages;
     } else {
-      if (status == BookStatus.finished && s != BookStatus.dropped) page = 0;
+      if (status == BookStatus.finished && s != BookStatus.dropped) {
+        page = 0;
+        place = '';
+      }
       finished = null;
       if (s == BookStatus.reading) started ??= at;
     }
@@ -462,6 +482,10 @@ class Book {
         if (lent.isNotEmpty) 'lent': lent,
         if (ref.isNotEmpty) 'ref': ref,
         if (nudge > 0) 'nudge': nudge,
+        if (file.isNotEmpty) 'file': file,
+        if (fileName.isNotEmpty) 'fileName': fileName,
+        if (place.isNotEmpty) 'place': place,
+        if (marks.isNotEmpty) 'marks': marks,
         if (tags.isNotEmpty) 'tags': tags,
         if (log.isNotEmpty) 'log': log,
         if (notes.isNotEmpty) 'notes': notes,
@@ -486,6 +510,10 @@ class Book {
         lent: m['lent'] as String? ?? '',
         ref: m['ref'] as String? ?? '',
         nudge: (m['nudge'] as num?)?.toInt() ?? 0,
+        file: m['file'] as String? ?? '',
+        fileName: m['fileName'] as String? ?? '',
+        place: m['place'] as String? ?? '',
+        marks: [for (final e in (m['marks'] as List? ?? const [])) if (e is Map) Map<String, dynamic>.from(e)],
         tags: [for (final t in (m['tags'] as List? ?? const [])) '$t'],
         log: {for (final e in (m['log'] as Map? ?? const {}).entries) '${e.key}': (e.value as num).toInt()},
         notes: m['notes'] as String? ?? '',
@@ -497,13 +525,109 @@ class Book {
       );
 }
 
+/// Lo que acompaña a un mensaje. Las imágenes van aparte, en `file:<blob>`, para no repetirlas.
+class ChatFile {
+  ChatFile({required this.name, this.mime = '', this.size = 0, this.text, this.blob, this.note = ''});
+  final String name;
+  final String mime;
+  final int size;
+  final String? text;
+  final String? blob;
+
+  /// Qué se ha quedado fuera, si no cabía entero.
+  final String note;
+
+  bool get isImage => mime.startsWith('image/');
+
+  Map<String, dynamic> toJson() => {'n': name, if (mime.isNotEmpty) 'm': mime, 's': size, 'x': ?text, 'b': ?blob, if (note.isNotEmpty) 'o': note};
+  factory ChatFile.fromJson(Map m) => ChatFile(name: '${m['n'] ?? ''}', mime: '${m['m'] ?? ''}', size: (m['s'] as num?)?.toInt() ?? 0, text: m['x'] as String?, blob: m['b'] as String?, note: '${m['o'] ?? ''}');
+}
+
+/// La pantalla que se veía al preguntar.
+class ChatView {
+  const ChatView({required this.kind, required this.title, required this.text});
+  final String kind, title, text;
+  Map<String, dynamic> toJson() => {'k': kind, 't': title, 'x': text};
+  factory ChatView.fromJson(Map m) => ChatView(kind: '${m['k'] ?? ''}', title: '${m['t'] ?? ''}', text: '${m['x'] ?? ''}');
+}
+
+/// Un paso del asistente: ha mirado algo (`read`), ha cambiado algo (`act`) o no ha podido (`fail`).
+class ChatStep {
+  const ChatStep(this.kind, this.tool, this.text);
+  final String kind, tool, text;
+  Map<String, dynamic> toJson() => {'k': kind, 'n': tool, 't': text};
+  factory ChatStep.fromJson(Map m) => ChatStep('${m['k'] ?? 'read'}', '${m['n'] ?? ''}', '${m['t'] ?? ''}');
+}
+
 class ChatMsg {
-  ChatMsg(this.role, this.text, {DateTime? at}) : at = at ?? DateTime.now();
+  ChatMsg(this.role, this.text, {DateTime? at, this.files = const [], this.view, this.steps = const [], this.mode = '', this.error = ''}) : at = at ?? DateTime.now();
   final String role;
   String text;
   final DateTime at;
-  Map<String, dynamic> toJson() => {'r': role, 't': text, 'at': at.toIso8601String()};
-  factory ChatMsg.fromJson(Map m) => ChatMsg(m['r'], m['t'], at: DateTime.tryParse(m['at'] ?? ''));
+  final List<ChatFile> files;
+  final ChatView? view;
+  final List<ChatStep> steps;
+
+  /// Modo de estudio con el que se hizo la pregunta.
+  final String mode;
+  final String error;
+
+  Map<String, dynamic> toJson() => {
+        'r': role,
+        't': text,
+        'at': at.toIso8601String(),
+        if (files.isNotEmpty) 'f': [for (final f in files) f.toJson()],
+        if (view != null) 'v': view!.toJson(),
+        if (steps.isNotEmpty) 's': [for (final x in steps) x.toJson()],
+        if (mode.isNotEmpty) 'mo': mode,
+        if (error.isNotEmpty) 'e': error,
+      };
+  factory ChatMsg.fromJson(Map m) => ChatMsg(
+        m['r'],
+        m['t'],
+        at: DateTime.tryParse(m['at'] ?? ''),
+        files: [for (final f in (m['f'] as List? ?? const [])) ChatFile.fromJson(f as Map)],
+        view: m['v'] is Map ? ChatView.fromJson(m['v'] as Map) : null,
+        steps: [for (final x in (m['s'] as List? ?? const [])) ChatStep.fromJson(x as Map)],
+        mode: '${m['mo'] ?? ''}',
+        error: '${m['e'] ?? ''}',
+      );
+}
+
+class ChatThread {
+  ChatThread({required this.id, this.name = '', List<ChatMsg>? msgs, DateTime? created, DateTime? updated})
+      : msgs = msgs ?? [],
+        created = created ?? DateTime.now(),
+        updated = updated ?? DateTime.now();
+  final String id;
+
+  /// El nombre puesto a mano; vacío, sale de la primera pregunta.
+  String name;
+  final List<ChatMsg> msgs;
+  final DateTime created;
+  DateTime updated;
+
+  String get title => name.isNotEmpty ? name : chatTitle(msgs.where((m) => m.role == 'user').map((m) => m.text).firstOrNull ?? '');
+
+  Map<String, dynamic> toJson() => {'id': id, if (name.isNotEmpty) 'name': name, 'created': created.toIso8601String(), 'updated': updated.toIso8601String(), 'msgs': [for (final m in msgs) m.toJson()]};
+  factory ChatThread.fromJson(Map m) => ChatThread(
+        id: m['id'] as String,
+        name: '${m['name'] ?? ''}',
+        created: DateTime.tryParse('${m['created'] ?? ''}'),
+        updated: DateTime.tryParse('${m['updated'] ?? ''}'),
+        msgs: [for (final e in (m['msgs'] as List? ?? const [])) if (_ok(() => ChatMsg.fromJson(e as Map)) case final ChatMsg x) x],
+      );
+}
+
+String chatTitle(String first) {
+  final parts = first.split(RegExp(r'\n\s*\n')).map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
+  if (parts.isEmpty) return tr('New chat', 'Chat nuevo');
+  final long = parts.length > 1 && parts.first.length > 80;
+  final t = (long ? parts.last : parts.first).split('\n').first.replaceAll(RegExp(r'[#*_`>]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (t.isEmpty) return tr('New chat', 'Chat nuevo');
+  if (t.length <= 48) return t;
+  final cut = t.substring(0, 48), sp = cut.lastIndexOf(' ');
+  return '${(sp > 24 ? cut.substring(0, sp) : cut).replaceAll(RegExp(r'[,;:.]$'), '')}…';
 }
 
 class Board {
@@ -531,11 +655,11 @@ class Board {
       );
 }
 
-class Vault extends ChangeNotifier {
+class Vault extends ChangeNotifier with QuietNotify {
   Vault._();
   static final instance = Vault._();
 
-  late Box<String> _notes, _subjects, _sketches, _boards, _books, _dbs, _misc;
+  late Box<String> _notes, _subjects, _sketches, _boards, _books, _dbs, _misc, _chats;
   final Map<String, Note> notes = {};
   final Map<String, Subject> subjects = {};
   final Map<String, Sketch> sketches = {};
@@ -543,7 +667,12 @@ class Vault extends ChangeNotifier {
   final Map<String, Book> books = {};
   final Map<String, Database> dbs = {};
   List<Map<String, dynamic>> recentFiles = [];
-  List<ChatMsg> chat = [];
+  final Map<String, ChatThread> threads = {};
+  ChatThread _thread = ChatThread(id: _uuid.v4());
+
+  /// La conversación abierta. Una recién empezada no se guarda hasta que tiene algo dentro.
+  ChatThread get thread => _thread;
+  List<ChatMsg> get chat => _thread.msgs;
   bool _ready = false;
 
   Future<void> load() async {
@@ -555,6 +684,7 @@ class Vault extends ChangeNotifier {
     _books = await _open('books');
     _dbs = await _open('databases');
     _misc = await _open('vaultMisc');
+    _chats = await _open('chats');
     void read<T>(Box<String> box, Map<String, T> into, T Function(Map) f, String Function(T) id) {
       for (final v in box.values) {
         try {
@@ -582,7 +712,7 @@ class Vault extends ChangeNotifier {
     read(_books, books, Book.fromJson, (b) => b.id);
     read(_dbs, dbs, Database.fromJson, (d) => d.id);
     recentFiles = list('recent', (e) => Map<String, dynamic>.from(e as Map));
-    chat = list('chat', (e) => ChatMsg.fromJson(e as Map));
+    _loadChats();
     if (_misc.get('seeded') == null) {
       if (notes.isEmpty) _seed();
       _misc.put('seeded', 'true');
@@ -650,7 +780,7 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
   void _saveNote(Note n) => _put(_notes, n.id, n.toJson());
 
   Future<void> flushDisk() async {
-    for (final b in [_notes, _subjects, _sketches, _boards, _books, _dbs, _misc]) {
+    for (final b in [_notes, _subjects, _sketches, _boards, _books, _dbs, _misc, _chats]) {
       if (b.isOpen) await b.flush();
     }
   }
@@ -849,7 +979,7 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
   }
 
   Board newBoard({String? title}) {
-    final b = Board(id: _uuid.v4(), title: title ?? 'Canvas ${boards.length + 1}');
+    final b = Board(id: _uuid.v4(), title: title ?? tr('Canvas ${boards.length + 1}', 'Tablero ${boards.length + 1}'));
     boards[b.id] = b;
     saveBoard(b);
     return b;
@@ -1008,6 +1138,7 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
         'books': [for (final b in books.values) b.toJson()],
         'databases': [for (final d in dbs.values) d.toJson()],
         'misc': {for (final k in _misc.keys) k.toString(): _misc.get(k)},
+        'chats': {for (final k in _chats.keys) k.toString(): _chats.get(k)},
       };
 
   int importMap(Map j) {
@@ -1052,20 +1183,107 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
       }
       _homeCards = null;
       recentFiles = [for (final e in _miscList('recent')) if (e is Map) Map<String, dynamic>.from(e)];
-      chat = [for (final e in _miscList('chat')) if (_ok(() => ChatMsg.fromJson(e as Map)) case final ChatMsg m) m];
     }
+    if (j['chats'] case final Map m) {
+      for (final e in m.entries) {
+        if (e.key is String && e.key != 'open' && e.value is String) _chats.put(e.key as String, e.value as String);
+      }
+    }
+    _loadChats();
     notifyListeners();
     return n;
   }
 
-  void saveChat() {
-    _misc.put('chat', jsonEncode([for (final m in chat.length > 200 ? chat.sublist(chat.length - 200) : chat) m.toJson()]));
+  /// Lee las conversaciones y pasa a una propia la única que había antes.
+  @visibleForTesting
+  void reloadChats() => _loadChats();
+
+  void _loadChats() {
+    threads.clear();
+    for (final k in _chats.keys) {
+      if (k is! String || !k.startsWith('chat:')) continue;
+      if (_ok(() => ChatThread.fromJson(jsonDecode(_chats.get(k)!) as Map)) case final ChatThread t) threads[t.id] = t;
+    }
+    final old = [for (final e in _miscList('chat')) if (_ok(() => ChatMsg.fromJson(e as Map)) case final ChatMsg m) m];
+    if (old.isNotEmpty) {
+      final id = 'old-${old.first.at.microsecondsSinceEpoch}';
+      if ((threads[id]?.msgs.length ?? 0) < old.length) {
+        final t = threads[id] = ChatThread(id: id, msgs: old, created: old.first.at, updated: old.last.at);
+        _chats.put('open', id);
+        _chats.put('chat:$id', jsonEncode(t.toJson())).then((_) => _misc.delete('chat'));
+      } else {
+        _misc.delete('chat');
+      }
+    }
+    _thread = threads[_chats.get('open')] ?? ChatThread(id: _uuid.v4());
+    final used = {for (final t in threads.values) for (final m in t.msgs) for (final f in m.files) ?f.blob};
+    for (final k in _chats.keys.toList()) {
+      if (k is String && k.startsWith('file:') && !used.contains(k.substring(5))) _chats.delete(k);
+    }
+  }
+
+  List<ChatThread> get threadList => threads.values.where((t) => t.msgs.isNotEmpty).toList()..sort((a, b) => b.updated.compareTo(a.updated));
+
+  void saveChat() => saveThread(_thread);
+
+  void saveThread(ChatThread t) {
+    if (t.msgs.isEmpty && !threads.containsKey(t.id)) return notifyListeners();
+    t.updated = DateTime.now();
+    _keepThread(t);
+  }
+
+  void _keepThread(ChatThread t) {
+    threads[t.id] = t;
+    _chats.put('chat:${t.id}', jsonEncode(t.toJson()));
+    if (t == _thread) _chats.put('open', t.id);
     notifyListeners();
+  }
+
+  void newChat() {
+    if (_thread.msgs.isEmpty) return;
+    _thread = ChatThread(id: _uuid.v4());
+    _chats.delete('open');
+    notifyListeners();
+  }
+
+  void openChat(String id) {
+    final t = threads[id];
+    if (t == null || t == _thread) return;
+    _thread = t;
+    _chats.put('open', id);
+    notifyListeners();
+  }
+
+  void renameChat(ChatThread t, String name) {
+    t.name = name.trim();
+    _keepThread(t);
+  }
+
+  void deleteChat(ChatThread t) {
+    threads.remove(t.id);
+    _chats.delete('chat:${t.id}');
+    if (t == _thread) {
+      _thread = ChatThread(id: _uuid.v4());
+      _chats.delete('open');
+    }
+    notifyListeners();
+  }
+
+  void restoreChat(ChatThread t, {bool open = false}) {
+    if (open) _thread = t;
+    _keepThread(t);
   }
 
   void clearChat() {
     chat.clear();
     saveChat();
+  }
+
+  String? chatBlob(String id) => _chats.get('file:$id');
+  String putChatBlob(String b64) {
+    final id = _uuid.v4();
+    _chats.put('file:$id', b64);
+    return id;
   }
 }
 

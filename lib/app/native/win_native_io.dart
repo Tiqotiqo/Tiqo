@@ -147,7 +147,7 @@ Future<Uint8List?> readNativeFile(String path) async {
   }
 }
 
-Future<String?> connectClaudeDesktop(int port) async {
+Future<String?> connectClaudeDesktop(int port, {required String token}) async {
   if (!Platform.isWindows && !Platform.isMacOS && !Platform.isLinux) return tr('Desktop only.', 'Solo en el ordenador.');
   try {
     final npx = await Process.run(Platform.isWindows ? 'where' : 'which', ['npx']);
@@ -173,9 +173,14 @@ Future<String?> connectClaudeDesktop(int port) async {
     }
     final servers = Map<String, dynamic>.from((cfg['mcpServers'] as Map?) ?? {});
     final url = 'http://127.0.0.1:$port/mcp';
-    servers['tiqo'] = Platform.isWindows
-        ? {'command': 'cmd', 'args': ['/c', 'npx', '-y', 'mcp-remote', url]}
-        : {'command': 'npx', 'args': ['-y', 'mcp-remote', url]};
+    // La clave va en una variable: con espacios en los argumentos, Windows la parte en dos.
+    const args = ['-y', 'mcp-remote'];
+    const header = ['--header', r'Authorization:${TIQO_AUTH}'];
+    servers['tiqo'] = {
+      'command': Platform.isWindows ? 'cmd' : 'npx',
+      'args': [if (Platform.isWindows) ...['/c', 'npx'], ...args, url, ...header],
+      'env': {'TIQO_AUTH': 'Bearer $token'},
+    };
     cfg['mcpServers'] = servers;
     await file.writeAsString(const JsonEncoder.withIndent('  ').convert(cfg));
     return null;
