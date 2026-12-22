@@ -93,7 +93,7 @@ class Topic {
 }
 
 class Exam {
-  Exam({required this.id, required this.title, required this.date, this.grade, this.topicIds = const [], this.kind = 'Examen', this.weight, this.note = ''});
+  Exam({required this.id, required this.title, required this.date, this.grade, this.topicIds = const [], this.kind = 'Examen', this.weight, this.note = '', this.term});
   final String id;
   String title;
   DateTime date;
@@ -104,6 +104,8 @@ class Exam {
 
   double? weight;
   String note;
+
+  int? term;
 
   static const kinds = ['Examen', 'Parcial', 'Final', 'Práctica', 'Trabajo', 'Oral', 'Test'];
 
@@ -118,6 +120,7 @@ class Exam {
         'kind': kind,
         if (weight != null) 'weight': weight,
         if (note.isNotEmpty) 'note': note,
+        if (term != null) 'term': term,
       };
   factory Exam.fromJson(Map m) => Exam(
       id: m['id'],
@@ -127,7 +130,8 @@ class Exam {
       topicIds: [...(m['topics'] as List? ?? const []).cast<String>()],
       kind: m['kind'] ?? 'Examen',
       weight: (m['weight'] as num?)?.toDouble(),
-      note: m['note'] ?? '');
+      note: m['note'] ?? '',
+      term: (m['term'] as num?)?.toInt());
 }
 
 class StudyItem {
@@ -955,6 +959,20 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
   void setBlob(String k, String? v) {
     v == null ? _mdel('blob:$k') : _mput('blob:$k', v);
     notifyListeners();
+  }
+
+  String? memory(String id) => _misc.get('srs:$id');
+  void setMemory(String id, String? v) {
+    v == null ? _mdel('srs:$id') : _mput('srs:$id', v);
+    notifyListeners();
+  }
+
+  Iterable<(String, String)> get memories sync* {
+    for (final k in _misc.keys) {
+      if (k is String && k.startsWith('srs:')) {
+        if (_misc.get(k) case final String v) yield (k.substring(4), v);
+      }
+    }
   }
 
   List<Map<String, dynamic>> get homeCards {

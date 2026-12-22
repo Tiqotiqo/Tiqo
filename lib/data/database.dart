@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:uuid/uuid.dart';
 
 import '../app/lang.dart';
@@ -5,7 +7,7 @@ import '../app/lang.dart';
 const _uuid = Uuid();
 String dbId() => _uuid.v4().substring(0, 8);
 
-enum PropType { text, number, select, multi, date, check, url, progress, rating }
+enum PropType { text, number, select, multi, date, check, url, progress, rating, file }
 
 String propTypeLabel(PropType t) => switch (t) {
       PropType.text => tr('Text', 'Texto'),
@@ -17,6 +19,7 @@ String propTypeLabel(PropType t) => switch (t) {
       PropType.url => tr('Link', 'Enlace'),
       PropType.progress => tr('Progress', 'Progreso'),
       PropType.rating => tr('Rating', 'Valoración'),
+      PropType.file => tr('File', 'Archivo'),
     };
 
 class DbOption {
@@ -66,7 +69,7 @@ class DbRow {
       );
 }
 
-enum ViewKind { table, board, gallery }
+enum ViewKind { table, board, gallery, calendar }
 
 enum FilterOp { contains, notContains, isEmpty, notEmpty, equals, notEquals, greater, less, checked, unchecked }
 
@@ -84,7 +87,7 @@ String filterOpLabel(FilterOp o) => switch (o) {
     };
 
 List<FilterOp> opsFor(PropType t) => switch (t) {
-      PropType.text || PropType.url => [FilterOp.contains, FilterOp.notContains, FilterOp.isEmpty, FilterOp.notEmpty],
+      PropType.text || PropType.url || PropType.file => [FilterOp.contains, FilterOp.notContains, FilterOp.isEmpty, FilterOp.notEmpty],
       PropType.number || PropType.progress || PropType.rating || PropType.date => [FilterOp.equals, FilterOp.greater, FilterOp.less, FilterOp.isEmpty, FilterOp.notEmpty],
       PropType.select => [FilterOp.equals, FilterOp.notEquals, FilterOp.isEmpty, FilterOp.notEmpty],
       PropType.multi => [FilterOp.contains, FilterOp.notContains, FilterOp.isEmpty, FilterOp.notEmpty],
@@ -104,10 +107,11 @@ class DbFilter {
 }
 
 class DbView {
-  DbView({required this.id, required this.name, this.kind = ViewKind.table, List<DbFilter>? filters, this.sortProp, this.asc = true, this.groupProp, List<String>? hidden, Map<String, double>? widths})
+  DbView({required this.id, required this.name, this.kind = ViewKind.table, List<DbFilter>? filters, this.sortProp, this.asc = true, this.groupProp, this.dateProp, List<String>? hidden, Map<String, double>? widths, Map<String, String>? calcs})
       : filters = filters ?? [],
         hidden = hidden ?? [],
-        widths = widths ?? {};
+        widths = widths ?? {},
+        calcs = calcs ?? {};
   final String id;
   String name;
   ViewKind kind;
@@ -115,8 +119,10 @@ class DbView {
   String? sortProp;
   bool asc;
   String? groupProp;
+  String? dateProp;
   final List<String> hidden;
   final Map<String, double> widths;
+  final Map<String, String> calcs;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -126,8 +132,10 @@ class DbView {
         if (sortProp != null) 'sort': sortProp,
         'asc': asc,
         if (groupProp != null) 'group': groupProp,
+        if (dateProp != null) 'date': dateProp,
         if (hidden.isNotEmpty) 'hidden': hidden,
         if (widths.isNotEmpty) 'widths': widths,
+        if (calcs.isNotEmpty) 'calcs': calcs,
       };
   factory DbView.fromJson(Map m) => DbView(
         id: m['id'] as String,
@@ -137,8 +145,10 @@ class DbView {
         sortProp: m['sort'] as String?,
         asc: m['asc'] != false,
         groupProp: m['group'] as String?,
+        dateProp: m['date'] as String?,
         hidden: [for (final h in (m['hidden'] as List? ?? const [])) '$h'],
         widths: {for (final e in (m['widths'] as Map? ?? const {}).entries) '${e.key}': (e.value as num).toDouble()},
+        calcs: {for (final e in (m['calcs'] as Map? ?? const {}).entries) '${e.key}': '${e.value}'},
       );
 }
 
@@ -219,7 +229,10 @@ class Database {
       v.filters.removeWhere((f) => f.prop == p.id);
       if (v.sortProp == p.id) v.sortProp = null;
       if (v.groupProp == p.id) v.groupProp = null;
+      if (v.dateProp == p.id) v.dateProp = null;
       v.hidden.remove(p.id);
+      v.widths.remove(p.id);
+      v.calcs.remove(p.id);
     }
   }
 
@@ -236,7 +249,38 @@ class Database {
     for (final v in views) {
       v.filters.removeWhere((f) => f.prop == p.id);
       if (v.groupProp == p.id && !groupable(p)) v.groupProp = null;
+      if (v.dateProp == p.id && to != PropType.date) v.dateProp = null;
+      if (!calcsFor(to).contains(v.calcs[p.id])) v.calcs.remove(p.id);
     }
+  }
+
+  /// Vuelve a como estaba en [snap] (lo que dio `jsonEncode(toJson())`), sin cambiar de objeto.
+  void restore(String snap) {
+    final o = Database.fromJson(jsonDecode(snap) as Map);
+    name = o.name;
+    icon = o.icon;
+    props
+      ..clear()
+      ..addAll(o.props);
+    rows
+      ..clear()
+      ..addAll(o.rows);
+    views
+      ..clear()
+      ..addAll(o.views);
+  }
+
+  void moveProp(DbProp p, int to) {
+    final from = props.indexOf(p);
+    if (from <= 0) return;
+    if (to > from) to--;
+    props.insert(to.clamp(1, props.length - 1), props.removeAt(from));
+  }
+
+  DbRow copyRow(DbRow r) {
+    final c = DbRow(id: dbId(), cells: copyCells(r.cells));
+    rows.insert(rows.indexOf(r) + 1, c);
+    return c;
   }
 
   DbRow addRow({Map<String, Object?>? cells}) {
@@ -245,6 +289,10 @@ class Database {
     return r;
   }
 }
+
+Map<String, Object?> copyCells(Map<String, Object?> cells) => (jsonDecode(jsonEncode(cells)) as Map).cast<String, Object?>();
+
+Map<String, Object?> fileCell(String name, {String? path, int size = 0, String? blob}) => {'name': name, 'path': ?path, 'size': size, 'blob': ?blob};
 
 bool groupable(DbProp p) => p.type == PropType.select || p.type == PropType.check;
 
@@ -269,6 +317,8 @@ Object? convertCell(String text, PropType to, DbProp p) {
       return const {'true', 'yes', 'sí', 'si', 'x', '1', '✓'}.contains(t.toLowerCase());
     case PropType.select:
       return optionFor(p, t.split(',').first.trim()).id;
+    case PropType.file:
+      return null;
     case PropType.multi:
       return [for (final s in t.split(',')) if (s.trim().isNotEmpty) optionFor(p, s.trim()).id];
   }
@@ -290,12 +340,13 @@ String cellText(DbProp p, Object? v) {
     PropType.check => v == true ? tr('Yes', 'Sí') : '',
     PropType.progress => v is num ? '${v.round()} %' : '',
     PropType.rating => v is num && v > 0 ? '★' * v.round() : '',
+    PropType.file => v is Map ? '${v['name'] ?? ''}' : '$v',
     PropType.number => v is num ? (v == v.roundToDouble() ? '${v.toInt()}' : '$v') : '$v',
     _ => '$v',
   };
 }
 
-bool _empty(Object? v) => v == null || (v is String && v.trim().isEmpty) || (v is List && v.isEmpty) || v == false;
+bool _empty(Object? v) => v == null || (v is String && v.trim().isEmpty) || (v is List && v.isEmpty) || (v is Map && v.isEmpty) || v == false;
 
 bool rowMatches(Database db, DbRow r, DbFilter f) {
   final p = db.prop(f.prop);
@@ -318,7 +369,8 @@ bool rowMatches(Database db, DbRow r, DbFilter f) {
   switch (p.type) {
     case PropType.text:
     case PropType.url:
-      final has = '${v ?? ''}'.toLowerCase().contains('$want'.toLowerCase());
+    case PropType.file:
+      final has = cellText(p, v).toLowerCase().contains('$want'.toLowerCase());
       return f.op == FilterOp.notContains ? !has : has;
     case PropType.multi:
       final has = v is List && v.contains(want);
@@ -386,6 +438,66 @@ List<(String? key, String label, int color, List<DbRow> rows)> groupRows(DbProp 
   ];
 }
 
+const _numCalcs = ['avg', 'sum', 'min', 'max'];
+
+List<String> calcsFor(PropType t) => switch (t) {
+      PropType.number => _numCalcs,
+      PropType.progress || PropType.rating => const ['avg', 'min', 'max'],
+      PropType.check => const ['checked', 'unchecked'],
+      PropType.date => const ['first', 'last', 'filled', 'empty'],
+      _ => const ['filled', 'empty', 'unique'],
+    };
+
+String calcLabel(String k) => switch (k) {
+      'avg' => tr('Average', 'Media'),
+      'sum' => tr('Sum', 'Suma'),
+      'min' => tr('Minimum', 'Mínimo'),
+      'max' => tr('Maximum', 'Máximo'),
+      'checked' => tr('Checked', 'Marcadas'),
+      'unchecked' => tr('Not checked', 'Sin marcar'),
+      'first' => tr('Earliest', 'La primera'),
+      'last' => tr('Latest', 'La última'),
+      'filled' => tr('Filled', 'Con valor'),
+      'empty' => tr('Empty', 'Vacías'),
+      _ => tr('Unique', 'Distintas'),
+    };
+
+/// Un número, o una fecha en texto para «first» y «last». Nulo si no hay de dónde sacarlo.
+Object? calcValue(String k, DbProp p, List<DbRow> rows) {
+  final all = [for (final r in rows) r.cells[p.id]];
+  final full = all.where((v) => !_empty(v)).toList();
+  switch (k) {
+    case 'filled' || 'checked':
+      return full.length;
+    case 'empty' || 'unchecked':
+      return all.length - full.length;
+    case 'unique':
+      return {for (final v in full) cellText(p, v).toLowerCase()}.length;
+    case 'first' || 'last':
+      final d = full.whereType<String>().toList()..sort();
+      return d.isEmpty ? null : (k == 'first' ? d.first : d.last);
+  }
+  final n = all.whereType<num>().toList();
+  if (n.isEmpty) return null;
+  return switch (k) {
+    'sum' => n.reduce((a, b) => a + b),
+    'min' => n.reduce((a, b) => a < b ? a : b),
+    'max' => n.reduce((a, b) => a > b ? a : b),
+    _ => n.reduce((a, b) => a + b) / n.length,
+  };
+}
+
+/// Las filas de cada día («2026-12-21») según la fecha [p].
+Map<String, List<DbRow>> rowsByDay(DbProp p, List<DbRow> rows) {
+  final out = <String, List<DbRow>>{};
+  for (final r in rows) {
+    final v = r.cells[p.id];
+    if (v is! String || v.length < 10 || DateTime.tryParse(v) == null) continue;
+    (out[v.substring(0, 10)] ??= []).add(r);
+  }
+  return out;
+}
+
 String dbMarkdown(Database db, DbView v) {
   final props = [for (final p in db.props) if (!v.hidden.contains(p.id)) p];
   String esc(String s) => s.replaceAll('|', r'\|').replaceAll('\n', ' ');
@@ -396,10 +508,11 @@ String dbMarkdown(Database db, DbView v) {
   ].join('\n');
 }
 
-const dbTemplates = ['courses', 'vocabulary', 'projects', 'watch'];
+const dbTemplates = ['courses', 'readings', 'projects', 'vocabulary', 'watch'];
 
 String templateName(String key) => switch (key) {
       'courses' => tr('Courses', 'Cursos'),
+      'readings' => tr('Readings and papers', 'Lecturas y artículos'),
       'vocabulary' => tr('Vocabulary', 'Vocabulario'),
       'projects' => tr('Projects', 'Proyectos'),
       _ => tr('Movies and shows', 'Películas y series'),
@@ -423,9 +536,22 @@ Database dbFromTemplate(String key) {
       d.titleProp.name = tr('Course', 'Curso');
       d.addProp(PropType.text, name: tr('Teacher', 'Profesor'));
       sel(tr('Term', 'Cuatrimestre'), [(tr('First', 'Primero'), 0), (tr('Second', 'Segundo'), 1)]);
-      d.addProp(PropType.number, name: tr('Credits', 'Créditos'));
-      d.addProp(PropType.number, name: tr('Grade', 'Nota'));
+      d.views.first.calcs[d.addProp(PropType.number, name: tr('Credits', 'Créditos')).id] = 'sum';
+      d.views.first.calcs[d.addProp(PropType.number, name: tr('Grade', 'Nota')).id] = 'avg';
       d.addProp(PropType.check, name: tr('Passed', 'Aprobado'));
+    case 'readings':
+      d.icon = 'sol:documentText';
+      d.titleProp.name = tr('Title', 'Título');
+      d.addProp(PropType.text, name: tr('Authors', 'Autores'));
+      d.addProp(PropType.number, name: tr('Year', 'Año'));
+      d.addProp(PropType.text, name: tr('Source', 'Fuente'));
+      sel(tr('Status', 'Estado'), [(tr('To read', 'Por leer'), 8), (tr('Reading', 'Leyendo'), 0), (tr('Read', 'Leído'), 2)]);
+      d.addProp(PropType.multi, name: tr('Topic', 'Tema'));
+      d.addProp(PropType.progress, name: tr('Progress', 'Progreso'));
+      d.addProp(PropType.date, name: tr('Read by', 'Leer antes de'));
+      d.addProp(PropType.file, name: tr('File', 'Archivo'));
+      d.addProp(PropType.url, name: tr('Link', 'Enlace'));
+      d.addProp(PropType.text, name: tr('Notes', 'Notas'));
     case 'vocabulary':
       d.icon = 'sol:translation';
       d.titleProp.name = tr('Word', 'Palabra');
@@ -449,6 +575,9 @@ Database dbFromTemplate(String key) {
   }
   final status = d.props.where((p) => p.type == PropType.select).firstOrNull;
   if (status != null) d.views.add(DbView(id: dbId(), name: tr('Board', 'Tablero'), kind: ViewKind.board, groupProp: status.id));
+  final date = d.props.where((p) => p.type == PropType.date).firstOrNull;
+  if (date != null) d.views.add(DbView(id: dbId(), name: tr('Calendar', 'Calendario'), kind: ViewKind.calendar, dateProp: date.id));
+  if (d.props.any((p) => p.type == PropType.file)) d.views.add(DbView(id: dbId(), name: tr('Gallery', 'Galería'), kind: ViewKind.gallery));
   for (var i = 0; i < 3; i++) {
     d.addRow();
   }

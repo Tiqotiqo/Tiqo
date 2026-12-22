@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:solar_icons/solar_icons.dart';
 
 import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../app/native/win_native.dart' show openExternal;
 import '../../app/theme.dart';
 import '../../data/vault.dart';
-import '../common.dart' show StarMark;
+import '../common.dart' show StarMark, haptic;
 import '../dots.dart';
 import '../kit.dart';
 import '../pickers.dart';
+import 'db_file.dart';
 
 IconData propIcon(PropType t) => switch (t) {
       PropType.text => Ic.alignLeft,
@@ -22,6 +24,7 @@ IconData propIcon(PropType t) => switch (t) {
       PropType.url => Ic.link,
       PropType.progress => Ic.target,
       PropType.rating => Ic.star,
+      PropType.file => Ic.paperclip,
     };
 
 double defaultWidth(DbProp p, bool title) => title
@@ -29,7 +32,7 @@ double defaultWidth(DbProp p, bool title) => title
     : switch (p.type) {
         PropType.check => 110,
         PropType.number || PropType.rating || PropType.progress => 140,
-        PropType.text || PropType.url => 200,
+        PropType.text || PropType.url || PropType.file => 200,
         _ => 170,
       };
 
@@ -41,7 +44,15 @@ void saveDb(Database db, [DbRow? r]) {
 String dateLabel(String iso) {
   final d = DateTime.tryParse(iso);
   if (d == null) return iso;
-  return DateFormat(Lang.es ? 'd MMM y' : 'MMM d, y', Lang.code).format(d);
+  final now = d.year == DateTime.now().year;
+  return DateFormat(Lang.es ? (now ? 'd MMM' : 'd MMM y') : (now ? 'MMM d' : 'MMM d, y'), Lang.code).format(d);
+}
+
+String dayKey(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
+
+Offset belowOf(BuildContext c) {
+  final b = c.findRenderObject() as RenderBox;
+  return b.localToGlobal(Offset(0, b.size.height + 4));
 }
 
 class OptChip extends StatelessWidget {
@@ -49,15 +60,15 @@ class OptChip extends StatelessWidget {
   final DbOption o;
 
   @override
-  Widget build(BuildContext context) {
-    final c = Color(o.color);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(color: c.withValues(alpha: .16), borderRadius: BorderRadius.circular(R.xs)),
-      child: Text(o.name.isEmpty ? '—' : o.name,
-          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: Color.lerp(c, C.text, .45))),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(7, 2, 8, 2),
+        decoration: BoxDecoration(color: C.active, borderRadius: BorderRadius.circular(R.pill)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 7, height: 7, decoration: BoxDecoration(color: Color(o.color), shape: BoxShape.circle)),
+          const SizedBox(width: 6),
+          Flexible(child: Text(o.name.isEmpty ? '—' : o.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2))),
+        ]),
+      );
 }
 
 class DbCheck extends StatelessWidget {
@@ -110,12 +121,14 @@ class DbCellView extends StatelessWidget {
         ]);
       case PropType.rating:
         final n = v is num ? v.round() : 0;
-        if (n == 0 && !wrap) return const SizedBox.shrink();
+        if (n == 0) return const SizedBox.shrink();
         return Row(mainAxisSize: MainAxisSize.min, children: [for (var i = 1; i <= 5; i++) StarMark(size: 14, color: i <= n ? C.text2 : C.s7)]);
       case PropType.date:
         return Text(v is String ? dateLabel(v) : '', maxLines: 1, overflow: TextOverflow.ellipsis, style: st);
       case PropType.url:
-        return Text('${v ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: st.copyWith(color: C.blue, decoration: TextDecoration.underline, decorationColor: C.blue.withValues(alpha: .4)));
+        return Text('${v ?? ''}'.replaceFirst(RegExp(r'^https?://(www\.)?'), ''), maxLines: 1, overflow: TextOverflow.ellipsis, style: st.copyWith(decoration: TextDecoration.underline, decorationColor: C.ghost));
+      case PropType.file:
+        return FileTag(v);
       case PropType.number:
         return Text(cellText(prop, v), maxLines: 1, textAlign: TextAlign.right, style: st.copyWith(fontFeatures: const [FontFeature.tabularFigures()]));
       case PropType.text:
@@ -125,7 +138,7 @@ class DbCellView extends StatelessWidget {
 }
 
 class DbCell extends StatefulWidget {
-  const DbCell({super.key, required this.db, required this.prop, required this.row, this.title = false, this.padding = const EdgeInsets.symmetric(horizontal: 10), this.wrap = false, this.placeholder, this.autofocus = false});
+  const DbCell({super.key, required this.db, required this.prop, required this.row, this.title = false, this.padding = const EdgeInsets.symmetric(horizontal: 10), this.wrap = false, this.placeholder, this.autofocus = false, this.slots, this.onSelect, this.onMove});
   final Database db;
   final DbProp prop;
   final DbRow row;
@@ -135,11 +148,16 @@ class DbCell extends StatefulWidget {
   final String? placeholder;
   final bool autofocus;
 
+  /// Dónde se apunta la celda para que la tabla la maneje con el teclado, por «fila/propiedad».
+  final Map<String, DbCellState>? slots;
+  final VoidCallback? onSelect;
+  final void Function(int dx, int dy)? onMove;
+
   @override
-  State<DbCell> createState() => _DbCellState();
+  State<DbCell> createState() => DbCellState();
 }
 
-class _DbCellState extends State<DbCell> {
+class DbCellState extends State<DbCell> {
   bool _editing = false;
   TextEditingController? _c;
   final _focus = FocusNode();
@@ -149,9 +167,49 @@ class _DbCellState extends State<DbCell> {
   DbRow get r => widget.row;
   bool get _textual => p.type == PropType.text || p.type == PropType.url || p.type == PropType.number;
 
+  bool get editing => _editing;
+  String get _slot => '${r.id}/${p.id}';
+
+  /// Abre la celda desde el teclado. Con [typed], lo escrito sustituye a lo que había.
+  void open({String? typed}) {
+    if (p.type == PropType.rating) {
+      final n = int.tryParse(typed ?? '');
+      if (n != null) _set(n == 0 ? null : n.clamp(1, 5));
+      return;
+    }
+    if (typed != null && !_textual) return;
+    _tap(belowOf(context));
+    if (typed != null) {
+      _c!.text = typed;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _c?.selection = TextSelection.collapsed(offset: _c!.text.length));
+    }
+  }
+
+  void clear() => _set(null);
+
+  @override
+  void didUpdateWidget(DbCell oldWidget) {
+    final old = oldWidget;
+    super.didUpdateWidget(old);
+    if (old.row.id == r.id && old.prop.id == p.id) return;
+    if (old.slots?['${old.row.id}/${old.prop.id}'] == this) old.slots?.remove('${old.row.id}/${old.prop.id}');
+    widget.slots?[_slot] = this;
+  }
+
+  void _cancel() {
+    setState(() => _editing = false);
+    widget.onMove?.call(0, 0);
+  }
+
+  void _done(int dx, int dy) {
+    _commit();
+    widget.onMove?.call(dx, dy);
+  }
+
   @override
   void initState() {
     super.initState();
+    widget.slots?[_slot] = this;
     _focus.addListener(() {
       if (!_focus.hasFocus && _editing) _commit();
     });
@@ -160,6 +218,7 @@ class _DbCellState extends State<DbCell> {
 
   @override
   void dispose() {
+    if (widget.slots?[_slot] == this) widget.slots?.remove(_slot);
     _focus.dispose();
     _c?.dispose();
     super.dispose();
@@ -167,6 +226,7 @@ class _DbCellState extends State<DbCell> {
 
   void _set(Object? v) {
     if (v == null || (v is String && v.trim().isEmpty) || (v is List && v.isEmpty)) {
+      if (!r.cells.containsKey(p.id)) return;
       r.cells.remove(p.id);
     } else {
       r.cells[p.id] = v;
@@ -175,8 +235,10 @@ class _DbCellState extends State<DbCell> {
   }
 
   void _commit() {
+    if (!_editing) return;
     final t = _c?.text ?? '';
     setState(() => _editing = false);
+    if (t == (p.type == PropType.number ? cellText(p, r.cells[p.id]) : '${r.cells[p.id] ?? ''}')) return;
     if (p.type == PropType.number) {
       _set(t.trim().isEmpty ? null : num.tryParse(t.replaceAll(',', '.').trim()) ?? r.cells[p.id]);
     } else {
@@ -194,12 +256,14 @@ class _DbCellState extends State<DbCell> {
         setState(() => _editing = true);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _focus.requestFocus();
-          _c!.selection = TextSelection(baseOffset: 0, extentOffset: _c!.text.length);
+          if (!widget.wrap) _c!.selection = TextSelection(baseOffset: 0, extentOffset: _c!.text.length);
         });
       case PropType.check:
         _set(r.cells[p.id] == true ? null : true);
       case PropType.select:
         await _pickSelect(at);
+      case PropType.file:
+        await fileMenu(context, value: r.cells[p.id], title: p.name, at: at, set: _set);
       case PropType.multi:
         await editTags(context, db, p, r);
       case PropType.date:
@@ -253,15 +317,26 @@ class _DbCellState extends State<DbCell> {
         child: Align(
           alignment: Alignment.centerLeft,
           child: CallbackShortcuts(
-            bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => _focus.unfocus()},
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): _cancel,
+              if (widget.onMove != null) ...{
+                const SingleActivator(LogicalKeyboardKey.tab): () => _done(1, 0),
+                const SingleActivator(LogicalKeyboardKey.tab, shift: true): () => _done(-1, 0),
+              },
+            },
             child: TextField(
               controller: _c,
               focusNode: _focus,
               maxLines: widget.wrap && p.type == PropType.text ? null : 1,
               keyboardType: p.type == PropType.number ? const TextInputType.numberWithOptions(decimal: true, signed: true) : (p.type == PropType.url ? TextInputType.url : TextInputType.text),
               textAlign: p.type == PropType.number && !widget.wrap ? TextAlign.right : TextAlign.left,
-              onSubmitted: (_) => _focus.unfocus(),
-              style: TextStyle(fontSize: widget.title ? Fs.sm : Fs.sm, fontWeight: widget.title ? FontWeight.w600 : FontWeight.w500, color: C.text),
+              onEditingComplete: () {},
+              onSubmitted: (_) {
+                if (widget.onMove != null) return _done(0, 1);
+                _commit();
+                _focus.unfocus();
+              },
+              style: TextStyle(fontSize: Fs.sm, fontWeight: widget.title ? FontWeight.w600 : FontWeight.w500, color: C.text),
               cursorColor: C.text,
               decoration: const InputDecoration(isDense: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.symmetric(vertical: 6)),
             ),
@@ -283,30 +358,40 @@ class _DbCellState extends State<DbCell> {
             ),
           ),
       ]);
+    } else if (p.type == PropType.progress && widget.wrap) {
+      child = DotSlider(value: v is num ? v : null, onChanged: _set);
+    } else if (p.type == PropType.file && v != null) {
+      child = FileTag(v, onOpen: () => openDbFile(context, v));
     } else if (widget.title) {
       final t = '${v ?? ''}';
       child = Text(t.isEmpty ? (widget.placeholder ?? tr('Untitled', 'Sin título')) : t,
           maxLines: widget.wrap ? null : 1, overflow: widget.wrap ? null : TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: t.isEmpty ? C.dim : C.text));
-    } else if ((v == null || v == '' || (v is List && v.isEmpty)) && widget.placeholder != null) {
+    } else if ((v == null || v == '' || (v is List && v.isEmpty)) && widget.placeholder != null && p.type != PropType.check) {
       child = Text(widget.placeholder!, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.dim));
     } else {
       child = DbCellView(prop: p, value: v, wrap: widget.wrap);
     }
     final url = p.type == PropType.url && '${v ?? ''}'.isNotEmpty;
+    final own = p.type == PropType.rating || (p.type == PropType.progress && widget.wrap);
     return Builder(
       builder: (bc) => GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapUp: p.type == PropType.rating ? null : (d) => _tap(d.globalPosition),
+        onTapUp: own
+            ? null
+            : (d) {
+                widget.onSelect?.call();
+                _tap(d.globalPosition);
+              },
         child: MouseRegion(
-          cursor: p.type == PropType.rating ? MouseCursor.defer : SystemMouseCursors.click,
+          cursor: own ? MouseCursor.defer : SystemMouseCursors.click,
           child: Padding(
             padding: widget.padding,
             child: Align(
               alignment: p.type == PropType.number && !widget.wrap ? Alignment.centerRight : Alignment.centerLeft,
               child: url
                   ? Row(children: [
-                      Expanded(child: child),
-                      IconBtn(Ic.share, size: 24, iconSize: 13, tip: tr('Open link', 'Abrir enlace'), onTap: () {
+                      Flexible(child: child),
+                      IconBtn(SolarIconsOutline.roundArrowRightUp, size: 24, iconSize: 13, tip: tr('Open link', 'Abrir enlace'), onTap: () {
                         final s = '$v';
                         openExternal(s.contains('://') ? s : 'https://$s');
                       }),
@@ -318,6 +403,74 @@ class _DbCellState extends State<DbCell> {
       ),
     );
   }
+}
+
+/// El avance se arrastra sobre sus propios puntos, de cinco en cinco.
+class DotSlider extends StatefulWidget {
+  const DotSlider({super.key, required this.value, required this.onChanged});
+  final num? value;
+  final ValueChanged<int?> onChanged;
+
+  @override
+  State<DotSlider> createState() => _DotSliderState();
+}
+
+class _DotSliderState extends State<DotSlider> {
+  int? _live;
+
+  int get _now => _live ?? (widget.value ?? 0).round().clamp(0, 100);
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        slider: true,
+        value: '$_now %',
+        increasedValue: '${(_now + 5).clamp(0, 100)} %',
+        decreasedValue: '${(_now - 5).clamp(0, 100)} %',
+        onIncrease: () => widget.onChanged((_now + 5).clamp(0, 100)),
+        onDecrease: () => widget.onChanged((_now - 5).clamp(0, 100)),
+        child: Row(children: [
+          Expanded(
+            child: LayoutBuilder(builder: (_, c) {
+              int at(double x) => ((x / c.maxWidth) * 20).round().clamp(0, 20) * 5;
+              void move(double x) {
+                final n = at(x);
+                if (n == _live) return;
+                haptic();
+                setState(() => _live = n);
+              }
+
+              void end() {
+                final n = _live;
+                if (n == null) return;
+                widget.onChanged(n);
+                setState(() => _live = null);
+              }
+
+              return MouseRegion(
+                cursor: SystemMouseCursors.resizeLeftRight,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (d) => widget.onChanged(at(d.localPosition.dx)),
+                  onHorizontalDragStart: (d) => move(d.localPosition.dx),
+                  onHorizontalDragUpdate: (d) => move(d.localPosition.dx),
+                  onHorizontalDragEnd: (_) => end(),
+                  onHorizontalDragCancel: end,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Sp.md),
+                    child: AnimatedScale(scale: _live == null ? 1 : 1.02, duration: Mo.fast, child: DotTrack(_now / 100, dot: 6)),
+                  ),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(width: Sp.sm + 2),
+          SizedBox(
+            width: 40,
+            child: Text(widget.value == null && _live == null ? '—' : '$_now %',
+                textAlign: TextAlign.right, maxLines: 1, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
+          ),
+        ]),
+      );
 }
 
 Future<void> editTags(BuildContext context, Database db, DbProp p, DbRow r) async {
