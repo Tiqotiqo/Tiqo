@@ -3,10 +3,11 @@ import 'package:intl/intl.dart';
 
 import '../../app/icons.dart';
 import '../../app/lang.dart';
+import '../common.dart' show EdgeFade;
 import '../kit.dart';
 
 class SlashItem {
-  const SlashItem(this.icon, this.en, this.es, this.snippet, {this.keys = '', this.block = false, this.inline = false, this.glyph, this.stage});
+  const SlashItem(this.icon, this.en, this.es, this.snippet, {this.keys = '', this.block = false, this.inline = false, this.glyph, this.stage, this.sub});
   final IconData? icon;
 
   final String? glyph;
@@ -22,6 +23,8 @@ class SlashItem {
   final bool inline;
 
   final String? stage;
+
+  final String? sub;
 
   String get label => tr(en, es);
 }
@@ -44,7 +47,9 @@ final slashItems = <SlashItem>[
   const SlashItem(Ic.database, 'Database', 'Base de datos', '', keys: 'database base datos db collection coleccion colección', block: true, stage: 'db'),
   const SlashItem(Ic.book2, 'Book', 'Libro', '', keys: 'book libro library biblioteca lectura reading', block: true, stage: 'book'),
   const SlashItem(Ic.book, 'Bookshelf', 'Estantería', '', keys: 'shelf estanteria books libros library biblioteca reading lectura', block: true, stage: 'shelf'),
-  const SlashItem(Ic.notebook, 'Embed a note', 'Incrustar nota', '![[‸]]', keys: 'embed incrustar insertar nota note', inline: true),
+  const SlashItem(Ic.board, 'Canvas', 'Tablero', '', keys: 'canvas board tablero whiteboard pizarra embed incrustar', block: true, stage: 'board'),
+  const SlashItem(Ic.pencilLine, 'Sketch', 'Lienzo', '', keys: 'sketch drawing canvas lienzo dibujo embed incrustar', block: true, stage: 'sketch'),
+  const SlashItem(Ic.notebook, 'Embed a note', 'Incrustar nota', '', keys: 'embed incrustar insertar nota note', block: true, stage: 'note'),
   const SlashItem(Ic.link, 'Link to a note', 'Enlace a nota', '[[‸', keys: 'link enlace wiki', inline: true),
   SlashItem(Ic.calendar, 'Today\'s date', 'Fecha de hoy', '', keys: 'date fecha today hoy', inline: true),
 ];
@@ -70,6 +75,11 @@ String slashSnippet(SlashItem it) {
   if (it.en == 'Table') return tableSnippet(2, 2);
   if (it.en != 'Today\'s date') return it.snippet;
   return '${DateFormat(Lang.es ? "d 'de' MMMM 'de' y" : 'MMMM d, y', Lang.code).format(DateTime.now())}‸';
+}
+
+List<SlashItem> pickMatches(List<SlashItem> all, String q) {
+  final f = _fold(q.trim());
+  return f.isEmpty ? all : [for (final it in all) if (it.stage == null ? _fold(it.label).contains(f) : it.stage!.startsWith('new')) it];
 }
 
 String _fold(String s) => s.toLowerCase().replaceAll('á', 'a').replaceAll('é', 'e').replaceAll('í', 'i').replaceAll('ó', 'o').replaceAll('ú', 'u').replaceAll('ñ', 'n');
@@ -101,7 +111,7 @@ class SlashPanel extends StatefulWidget {
   final ValueChanged<SlashItem> onPick;
   final ValueChanged<int> onHover;
 
-  static const width = 248.0;
+  static const width = 264.0;
   static double rowH(bool touch) => touch ? 42 : 34;
   static const maxRows = 8;
 
@@ -145,9 +155,9 @@ class _SlashPanelState extends State<SlashPanel> {
           constraints: BoxConstraints(maxHeight: SlashPanel.heightFor(items.length, touch)),
           decoration: BoxDecoration(
             color: C.s5,
-            borderRadius: BorderRadius.circular(R.md - 2),
+            borderRadius: BorderRadius.circular(R.md),
             border: Border.all(color: C.line),
-            boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10), spreadRadius: -6)],
+            boxShadow: Sh.float,
           ),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Container(
@@ -158,7 +168,7 @@ class _SlashPanelState extends State<SlashPanel> {
                   style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
             ),
             Flexible(
-              child: ListView.builder(
+              child: EdgeFade(top: 14, bottom: 22, child: ListView.builder(
                 controller: _scroll,
                 padding: const EdgeInsets.all(Sp.xs),
                 shrinkWrap: true,
@@ -191,13 +201,18 @@ class _SlashPanelState extends State<SlashPanel> {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: on ? C.text : C.text2)),
                           ),
-                          if (on && !touch) const Text('↵', style: TextStyle(fontSize: Fs.xs, color: C.faint)),
+                          if (it.sub != null)
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 88),
+                              child: Padding(padding: const EdgeInsets.only(left: Sp.sm), child: Text(it.sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim))),
+                            ),
+                          if (on && !touch) const Text('  ↵', style: TextStyle(fontSize: Fs.xs, color: C.faint)),
                         ]),
                       ),
                     ),
                   );
                 },
-              ),
+              )),
             ),
           ]),
         ),
@@ -226,9 +241,9 @@ class TablePicker extends StatelessWidget {
             width: width,
             decoration: BoxDecoration(
               color: C.s5,
-              borderRadius: BorderRadius.circular(R.md - 2),
+              borderRadius: BorderRadius.circular(R.md),
               border: Border.all(color: C.line),
-              boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10), spreadRadius: -6)],
+              boxShadow: Sh.float,
             ),
             padding: const EdgeInsets.symmetric(horizontal: Sp.md),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [

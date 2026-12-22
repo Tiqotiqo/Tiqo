@@ -1,0 +1,141 @@
+import 'package:flutter/material.dart';
+
+import '../../app/icons.dart';
+import '../../app/lang.dart';
+import '../../data/vault.dart';
+import '../../logic/note_blocks.dart';
+import '../kit.dart';
+import 'note_md.dart' show CheckMark;
+
+enum FaceKind { text, head, todo, done, bullet, quote, code, piece }
+
+class FaceLine {
+  const FaceLine(this.kind, this.text, {this.icon});
+  final FaceKind kind;
+  final String text;
+  final IconData? icon;
+}
+
+final _tag = RegExp(r'(?<![\w#/&])#[\p{L}\d_/-]+', unicode: true);
+
+/// El texto de una línea sin sus marcas de Markdown.
+String plainLine(String l) => l
+    .replaceAll(RegExp(r'\]\]\s+\[\['), ']], [[')
+    .replaceAll(RegExp(r'!\[[^\]]*\]\([^)]*\)'), '')
+    .replaceAllMapped(RegExp(r'!?\[\[([^\]|]+)(?:\|([^\]]*))?\]\]'), (m) => m[2] ?? m[1]!)
+    .replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)]*\)'), (m) => m[1]!)
+    .replaceAll(_tag, '')
+    .replaceAllMapped(RegExp(r'(\*\*|__|~~|`|\*|\$)(.+?)\1'), (m) => m[2]!)
+    .replaceAllMapped(RegExp(r':([a-zA-Z][a-zA-Z0-9]{1,40}):'), (_) => '')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
+final _cache = <String, (int, List<FaceLine>)>{};
+
+/// Las primeras líneas de una nota, cada una como lo que es: título, casilla, código, tablero…
+List<FaceLine> faceLines(String id, String body) {
+  final hit = _cache[id];
+  if (hit != null && hit.$1 == body.hashCode) return hit.$2;
+  final v = Vault.instance;
+  final out = <FaceLine>[];
+  void add(FaceKind k, String t, {IconData? icon}) {
+    if (t.isNotEmpty) out.add(FaceLine(k, t, icon: icon));
+  }
+
+  for (final b in splitBlocks(body.length > 4000 ? body.substring(0, 4000) : body)) {
+    if (out.length >= 9) break;
+    final src = b.source.trim();
+    switch (b.kind) {
+      case BlockKind.front || BlockKind.rule:
+        break;
+      case BlockKind.heading:
+        add(FaceKind.head, plainLine(src.replaceFirst(RegExp(r'^#+\s*'), '')));
+      case BlockKind.item:
+        for (final l in src.split(RegExp(r'\r?\n'))) {
+          final m = RegExp(r'^\s*(?:[-*+]|\d+[.)])\s+(?:\[([ xX])\]\s+)?(.*)$').firstMatch(l);
+          if (m != null) add(m[1] == null ? FaceKind.bullet : (m[1] == ' ' ? FaceKind.todo : FaceKind.done), plainLine(m[2]!));
+        }
+      case BlockKind.quote:
+        add(FaceKind.quote, plainLine(src.replaceAll(RegExp(r'^\s*> ?(\[!\w+\][+-]?)?', multiLine: true), '')));
+      case BlockKind.table:
+        add(FaceKind.piece, src.split('\n').first.split('|').map(plainLine).where((x) => x.isNotEmpty).join(' · '), icon: Ic.columns3);
+      case BlockKind.math:
+        add(FaceKind.piece, tr('Formula', 'Fórmula'), icon: Ic.sigma);
+      case BlockKind.embed:
+        add(FaceKind.piece, plainLine(src), icon: Ic.notebook);
+      case BlockKind.fence || BlockKind.indented:
+        final ls = src.split(RegExp(r'\r?\n'));
+        final lang = ls.first.replaceAll(RegExp(r'^[`~]+'), '').trim().toLowerCase();
+        final ref = ls.length > 1 ? ls[1].trim() : '';
+        switch (lang) {
+          case 'board' || 'tablero' || 'sketch' || 'canvas' || 'lienzo':
+            final name = v.boards[ref]?.title ?? v.sketches[ref]?.title;
+            if (name != null) add(FaceKind.piece, name, icon: v.boards.containsKey(ref) ? Ic.board : Ic.pencilLine);
+          case 'db' || 'database':
+            add(FaceKind.piece, v.dbs[ref]?.name ?? '', icon: Ic.database);
+          case 'book':
+            add(FaceKind.piece, v.books[ref]?.title ?? '', icon: Ic.book2);
+          case 'books':
+            add(FaceKind.piece, tr('Bookshelf', 'Estantería'), icon: Ic.book);
+          case 'audio':
+            add(FaceKind.piece, tr('Voice note', 'Nota de voz'), icon: IcF.play);
+          case 'mermaid':
+            add(FaceKind.piece, tr('Diagram', 'Diagrama'), icon: Ic.gitBranch);
+          default:
+            for (final l in ls.skip(b.kind == BlockKind.fence ? 1 : 0).where((l) => l.trim().isNotEmpty && !l.startsWith('```')).take(3)) {
+              out.add(FaceLine(FaceKind.code, l.trimRight()));
+            }
+        }
+      case BlockKind.para:
+        add(FaceKind.text, plainLine(src));
+    }
+  }
+  if (_cache.length > 2000) _cache.clear();
+  _cache[id] = (body.hashCode, out);
+  return out;
+}
+
+/// La nota en pequeño: se reconoce por su forma, no solo por su título.
+class NoteFace extends StatelessWidget {
+  const NoteFace({super.key, required this.id, required this.body, this.max = 7});
+  final String id;
+  final String body;
+  final int max;
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = faceLines(id, body);
+    final out = <Widget>[];
+    var left = max;
+    FaceKind? last;
+    for (final l in lines) {
+      if (left <= 0) break;
+      final text = l.kind == FaceKind.text || l.kind == FaceKind.quote;
+      final take = text ? (left > 4 ? 4 : left) : 1;
+      left -= text ? (l.text.length / 42).ceil().clamp(1, take) : 1;
+      final color = switch (l.kind) { FaceKind.head => C.text2, FaceKind.done || FaceKind.quote => C.faint, _ => C.muted };
+      final st = TextStyle(
+        fontSize: l.kind == FaceKind.code ? Fs.xs : Fs.sm,
+        height: 1.4,
+        color: color,
+        fontFamily: l.kind == FaceKind.code ? 'GeistMono' : null,
+        fontWeight: l.kind == FaceKind.head ? FontWeight.w600 : FontWeight.w500,
+        decoration: l.kind == FaceKind.done ? TextDecoration.lineThrough : null,
+        decorationColor: C.dim,
+      );
+      final t = Text(l.text, maxLines: take, overflow: TextOverflow.ellipsis, softWrap: text, style: st);
+      final Widget? lead = switch (l.kind) {
+        FaceKind.todo || FaceKind.done => CheckMark(l.kind == FaceKind.done, size: 12),
+        FaceKind.bullet => const SizedBox(width: 12, child: Center(child: SizedBox(width: 4, height: 4, child: DecoratedBox(decoration: BoxDecoration(color: C.dim, shape: BoxShape.circle))))),
+        FaceKind.piece => Icon(l.icon, size: 13, color: C.faint),
+        _ => null,
+      };
+      out.add(Padding(
+        padding: EdgeInsets.only(top: last == null ? 0 : (l.kind == last ? 2 : 6)),
+        child: lead == null ? t : Row(children: [SizedBox(width: 13, child: lead), const SizedBox(width: 8), Expanded(child: t)]),
+      ));
+      last = l.kind;
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: out);
+  }
+}

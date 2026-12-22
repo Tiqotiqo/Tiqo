@@ -15,6 +15,8 @@ import '../../app/icons.dart';
 import '../common.dart' show toast;
 import '../kit.dart';
 import 'md_extras.dart';
+import 'note_embeds.dart' show DrawingBlock;
+import 'note_md.dart' show openNoteLink;
 import '../../app/lang.dart';
 import '../../app/theme.dart' show appFont;
 import '../database/db_block.dart' show DbBlock;
@@ -105,9 +107,10 @@ class InlineMathBuilder extends MarkdownElementBuilder {
 }
 
 class RichBlockBuilder extends MarkdownElementBuilder {
-  RichBlockBuilder({this.styleSheet, this.depth = 0});
+  RichBlockBuilder({this.styleSheet, this.depth = 0, this.trail = const {}});
   final MarkdownStyleSheet? styleSheet;
   final int depth;
+  final Set<String> trail;
 
   @override
   bool isBlockElement() => true;
@@ -122,14 +125,15 @@ class RichBlockBuilder extends MarkdownElementBuilder {
     }
     var code = element.textContent;
     if (code.endsWith('\n')) code = code.substring(0, code.length - 1);
-    if (lang == 'embed') return depth > 2 ? const SizedBox.shrink() : EmbedBlock(source: code, styleSheet: styleSheet, depth: depth);
+    if (lang == 'embed') return EmbedBlock(source: code, depth: depth, trail: trail);
+    if (DrawingBlock.langs[lang] case final sketch? when !code.contains(' ')) return DrawingBlock(id: code, sketch: sketch);
     if (lang == 'mermaid') return FlowDiagram(source: code);
     if (lang == 'book') return BookBlock(id: code);
     if (lang == 'books') return ShelfBlock(filter: code);
     if (lang == 'db' || lang == 'database') return DbBlock(code: code);
     if (lang == 'audio') return AudioBlock.fromCode(code) ?? CodeBlock(code: code, lang: lang);
     if (lang == 'math' || lang == 'latex' || lang == 'tex' || lang == 'katex') return MathBlock(code);
-    if (lang.startsWith('callout-')) return Callout(kind: lang.substring(8), source: code, styleSheet: styleSheet);
+    if (lang.startsWith('callout-')) return Callout(kind: lang.substring(8), source: code, styleSheet: styleSheet, depth: depth, trail: trail);
     return CodeBlock(code: code, lang: lang);
   }
 }
@@ -173,12 +177,11 @@ class CodeBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: Sp.sm),
-      decoration: sqBox(color: const Color(0xFF151515), r: R.md, border: C.line),
+      decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(R.md)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
           height: 34,
           padding: const EdgeInsets.only(left: Sp.md, right: 4),
-          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.lineSoft))),
           child: Row(children: [
             Icon(Ic.code, size: 13, color: C.faint),
             const SizedBox(width: 6),
@@ -200,7 +203,7 @@ class CodeBlock extends StatelessWidget {
         ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.md, Sp.md + 2, Sp.md),
+          padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.xs, Sp.md + 2, Sp.md + 2),
           child: SelectableText.rich(highlightCode(code, lang)),
         ),
       ]),
@@ -230,7 +233,9 @@ class MathBlock extends StatelessWidget {
 }
 
 class Callout extends StatelessWidget {
-  const Callout({super.key, required this.kind, required this.source, this.styleSheet});
+  const Callout({super.key, required this.kind, required this.source, this.styleSheet, this.depth = 0, this.trail = const {}});
+  final int depth;
+  final Set<String> trail;
   final String kind;
   final String source;
   final MarkdownStyleSheet? styleSheet;
@@ -258,16 +263,16 @@ class Callout extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: Sp.sm),
       padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.md, Sp.md + 2, Sp.md),
-      decoration: sqBox(color: color.withValues(alpha: .09), r: R.md, border: color.withValues(alpha: .22)),
+      decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.md)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Icon(icon, size: 16, color: color),
           const SizedBox(width: 8),
-          Expanded(child: Text(title.isEmpty ? name : title, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: color))),
+          Expanded(child: Text(title.isEmpty ? name : title, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text))),
         ]),
         if (body.isNotEmpty) ...[
           const SizedBox(height: 6),
-          MarkdownBody(data: body, styleSheet: styleSheet, builders: {'pre': RichBlockBuilder(styleSheet: styleSheet), 'math': InlineMathBuilder()}, inlineSyntaxes: [InlineMathSyntax()]),
+          MarkdownBody(data: body, styleSheet: styleSheet, builders: {'pre': RichBlockBuilder(styleSheet: styleSheet, depth: depth, trail: trail), 'math': InlineMathBuilder(), 'icon': IconBuilder()}, inlineSyntaxes: [InlineMathSyntax(), IconSyntax()], onTapLink: (_, href, _) => openNoteLink(context, href)),
         ],
       ]),
     );
@@ -406,7 +411,7 @@ class FlowDiagram extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: Sp.sm),
       padding: const EdgeInsets.all(Sp.lg),
-      decoration: sqBox(color: const Color(0xFF151515), r: R.md, border: C.line),
+      decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(R.md)),
       child: LayoutBuilder(builder: (context, c) {
         final scale = max(.8, min(1.0, c.maxWidth / max(1.0, w)));
         final box = SizedBox(
@@ -577,7 +582,7 @@ class _FlowPainter extends CustomPainter {
           final mid = m.getTangentForOffset(m.length / 2)!.position;
           final tp = TextPainter(text: TextSpan(text: e.label, style: TextStyle(fontFamily: appFont, fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w500)), textDirection: TextDirection.ltr)..layout(maxWidth: 140);
           final rr = RRect.fromRectAndRadius(Rect.fromCenter(center: mid, width: tp.width + 12, height: tp.height + 6), const Radius.circular(6));
-          canvas.drawRRect(rr, Paint()..color = const Color(0xFF151515));
+          canvas.drawRRect(rr, Paint()..color = C.bg);
           tp.paint(canvas, mid - Offset(tp.width / 2, tp.height / 2));
         }
       }

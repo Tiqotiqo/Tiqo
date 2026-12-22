@@ -13,7 +13,11 @@ import '../files/files_view.dart' show openBytes;
 import '../glyph.dart' show pickIcon;
 import '../icon_catalog.dart';
 import '../kit.dart';
-import 'md_blocks.dart';
+import 'package:provider/provider.dart';
+
+import '../../logic/note_blocks.dart';
+import 'note_embeds.dart';
+import 'note_md.dart';
 import 'notes_view.dart' show NoteNav;
 import '../../app/lang.dart';
 
@@ -148,15 +152,7 @@ Widget noteImage(BuildContext context, Uri uri, String? title, String? alt) {
   );
 }
 
-Widget _missing(String t) => Container(
-      padding: const EdgeInsets.all(Sp.md),
-      decoration: sqBox(color: C.s4, r: R.md, border: C.line),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Ic.imagePlus, size: 15, color: C.faint),
-        const SizedBox(width: Sp.sm),
-        Text(t, style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
-      ]),
-    );
+Widget _missing(String t) => MissingBlock(Ic.imagePlus, t);
 
 class IconSyntax extends md.InlineSyntax {
   IconSyntax() : super(r':([a-zA-Z][a-zA-Z0-9]{1,40}):');
@@ -186,10 +182,12 @@ class IconBuilder extends MarkdownElementBuilder {
 }
 
 class EmbedBlock extends StatelessWidget {
-  const EmbedBlock({super.key, required this.source, this.styleSheet, this.depth = 0});
+  const EmbedBlock({super.key, required this.source, this.depth = 0, this.trail = const {}});
   final String source;
-  final MarkdownStyleSheet? styleSheet;
   final int depth;
+
+  /// Notas abiertas por encima: una que ya está no se vuelve a incrustar.
+  final Set<String> trail;
 
   @override
   Widget build(BuildContext context) {
@@ -228,39 +226,32 @@ class EmbedBlock extends StatelessWidget {
         ]),
       );
     }
-    final n = Vault.instance.byTitle(target.split('#').first.trim());
-    if (n == null) return _missing(tr('The note "$target" doesn\'t exist', 'No existe la nota «$target»'));
-    final body = depth >= 1 ? n.body.replaceAll(_embedLineAll, '') : n.body;
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: Sp.sm),
-      padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.sm + 2, Sp.md + 2, Sp.md),
-      decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.md), border: const Border(left: BorderSide(color: C.lineStrong, width: 3))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Hover(
-          onTap: () => NoteNav.instance.openNote(n.id),
-          r: R.xs,
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          builder: (h) => Row(children: [
-            Icon(Ic.notebook, size: 14, color: h ? C.text : C.faint),
-            const SizedBox(width: 6),
-            Expanded(child: Text(n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: h ? C.text : C.muted))),
-            Icon(Ic.chevronRight, size: 13, color: h ? C.text2 : C.dim),
-          ]),
-        ),
-        const SizedBox(height: 4),
-        MarkdownBody(
-          data: prepRich(body.length > 6000 ? '${body.substring(0, 6000)}…' : body),
-          styleSheet: styleSheet,
-          builders: {'pre': RichBlockBuilder(styleSheet: styleSheet, depth: depth + 1), 'math': InlineMathBuilder()},
-          inlineSyntaxes: [InlineMathSyntax()],
-          imageBuilder: (uri, title, alt) => noteImage(context, uri, title, alt),
-        ),
-      ]),
+    final name = target.split('#').first.trim();
+    final n = context.select<Vault, Note?>((v) => v.byTitle(name));
+    context.select<Vault, DateTime?>((v) => v.byTitle(name)?.updated);
+    if (n == null) {
+      return MissingBlock(Ic.circleDashed, tr('"$name" doesn\'t exist. Tap to create it', '«$name» no existe. Toca para crearla'),
+          onTap: () => NoteNav.instance.openNote(Vault.instance.newNote(title: name).id));
+    }
+    if (trail.contains(n.id)) {
+      return MissingBlock(Ic.notebook, tr('"$name" is already open above', '«$name» ya está abierta más arriba'), onTap: () => NoteNav.instance.openNote(n.id));
+    }
+    if (depth >= 2) return MissingBlock(Ic.notebook, n.title, onTap: () => NoteNav.instance.openNote(n.id));
+    final blocks = splitBlocks(n.body.length > 6000 ? '${n.body.substring(0, 6000)}…' : n.body).where((b) => b.kind != BlockKind.front);
+    return EmbedFrame(
+      icon: Ic.notebook,
+      title: n.title,
+      sub: n.folder.isEmpty ? null : n.folder,
+      onOpen: () => NoteNav.instance.openNote(n.id),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm),
+        child: blocks.isEmpty
+            ? Text(tr('Empty note', 'Nota vacía'), style: const TextStyle(fontSize: Fs.sm, color: C.dim))
+            : NoteMd(n.body.substring(blocks.first.start, blocks.last.end), folder: n.folder, depth: depth + 1, trail: {...trail, n.id}),
+      ),
     );
   }
 }
-
-final _embedLineAll = RegExp(r'^\s*!\[\[[^\]]+\]\]\s*$', multiLine: true);
 
 Future<String?> insertImage(BuildContext context) async {
   try {
