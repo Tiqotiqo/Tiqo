@@ -36,6 +36,7 @@ String netError(Object e) {
 HttpClient _client(NetCancel? cancel) {
   final c = HttpClient()..connectionTimeout = const Duration(seconds: 20);
   cancel?._c = c;
+  if (cancel?.cancelled == true) c.close(force: true);
   return c;
 }
 
@@ -131,19 +132,26 @@ Future<(int, String)> getText(String url, {Map<String, String> headers = const {
   }
 }
 
+/// Cómo entra una petición al servidor MCP: con la clave, sin ella pero permitida, o fuera.
+enum McpDoor { key, noKey, closed }
+
+typedef McpHandle = Future<Map<String, dynamic>?> Function(Object? message, {McpDoor door});
+
 class McpHost {
   static HttpServer? _s;
   static Future<String?>? _starting;
   static bool get running => _s != null;
   static int get port => _s?.port ?? 0;
 
-  static Future<String?> start(int port, Future<Map<String, dynamic>> Function(Map<String, dynamic>) handle) {
+  static const _maxBody = 4 * 1024 * 1024;
+
+  static Future<String?> start(int port, McpHandle handle, {required McpDoor Function(String? authorization) allow}) {
     if (_s != null) return Future.value(null);
-    return _starting ??= _start(port, handle).whenComplete(() => _starting = null);
+    return _starting ??= _start(port, handle, allow).whenComplete(() => _starting = null);
   }
 
-  static Future<String?> _start(int port, Future<Map<String, dynamic>> Function(Map<String, dynamic>) handle) async {
-    if (port < 1 || port > 65535) return tr('Port $port isn\'t valid.', 'Puerto $port no válido.');
+  static Future<String?> _start(int port, McpHandle handle, McpDoor Function(String?) allow) async {
+    if (port < 0 || port > 65535) return tr('Port $port isn\'t valid.', 'Puerto $port no válido.');
     try {
       _s = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
     } on SocketException catch (e) {
@@ -156,59 +164,80 @@ class McpHost {
       return tr('Couldn\'t open port $port: $e', 'No se pudo abrir el puerto $port: $e');
     }
     _s!.listen(
-      (req) => _serve(req, handle),
+      (req) => _serve(req, handle, allow),
       onError: (_) {},
       cancelOnError: false,
     );
     return null;
   }
 
-  static Future<void> _serve(HttpRequest req, Future<Map<String, dynamic>> Function(Map<String, dynamic>) handle) async {
-    final res = req.response;
-    try {
-      final ct = req.headers.contentType?.mimeType;
-      if (req.headers.value('origin') != null || (req.method == 'POST' && ct != 'application/json')) {
-        res.statusCode = 403;
-      } else if (req.method == 'GET') {
-        res.statusCode = 405;
-      } else if (req.method == 'POST') {
-        final body = await utf8.decoder.bind(req).join();
-        final msg = jsonDecode(body);
-        Future<Map<String, dynamic>> one(Object? m) {
-          if (m is! Map) return Future.value(_err(null, -32600, tr('Invalid request', 'Petición no válida')));
-          return handle(Map<String, dynamic>.from(m));
-        }
+  /// Una web que apunte su dominio a este equipo llega con su propio Host: fuera.
+  static bool _local(HttpRequest req) {
+    final h = req.headers.value('host')?.toLowerCase();
+    return h != null && const ['127.0.0.1', 'localhost', '[::1]'].any((x) => h == '$x:$port' || (port == 80 && h == x));
+  }
 
-        if (msg is List) {
-          final out = <Map<String, dynamic>>[];
-          for (final m in msg) {
-            final r = await one(m);
-            if (m is! Map || m['id'] != null) out.add(r);
-          }
-          if (out.isEmpty) {
-            res.statusCode = 202;
-          } else {
-            res.headers.contentType = ContentType.json;
-            res.write(jsonEncode(out));
-          }
-        } else if (msg is Map && msg['id'] == null) {
-          await one(msg);
+  static Future<void> _serve(HttpRequest req, McpHandle handle, McpDoor Function(String?) allow) async {
+    final res = req.response;
+    void json(int code, Object body) {
+      res.statusCode = code;
+      res.headers.contentType = ContentType.json;
+      res.write(jsonEncode(body));
+    }
+
+    Future<void> answer() async {
+      if (!_local(req) || req.headers.value('origin') != null) return json(403, _err(-32600, 'Forbidden'));
+      if (req.uri.path != '/mcp' && req.uri.path != '/mcp/' && req.uri.path != '/') return json(404, _err(-32600, 'Not found'));
+      if (req.method != 'POST') {
+        res.headers.set('allow', 'POST');
+        return json(405, _err(-32600, 'Use POST'));
+      }
+      final door = allow(req.headers.value('authorization'));
+      if (door == McpDoor.closed) {
+        res.headers.set('www-authenticate', 'Bearer realm="tiqo"');
+        return json(401, _err(-32001, 'The key is missing or wrong. Copy the setup again from Tiqotiqo: Tiqo, Set up, Other apps.'));
+      }
+      if (req.headers.contentType?.mimeType != 'application/json') return json(415, _err(-32600, 'Content-Type must be application/json'));
+      final version = req.headers.value('mcp-protocol-version');
+      if (version != null && !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(version)) return json(400, _err(-32600, 'Unsupported protocol version'));
+      var size = 0;
+      final bytes = BytesBuilder(copy: false);
+      await for (final part in req) {
+        size += part.length;
+        // Se lee hasta el final aunque sobre: cortar a medias deja al otro sin saber por qué.
+        if (size > _maxBody * 16) break;
+        if (size <= _maxBody) bytes.add(part);
+      }
+      if (size > _maxBody) return json(413, _err(-32600, 'Request too large'));
+      final Object? msg;
+      try {
+        msg = jsonDecode(utf8.decode(bytes.takeBytes()));
+      } on FormatException {
+        return json(400, _err(-32700, 'Parse error'));
+      }
+      if (msg is List) {
+        if (msg.isEmpty) return json(400, _err(-32600, 'Invalid Request'));
+        final out = [for (final m in msg.take(50)) ?await handle(m, door: door)];
+        if (out.isEmpty) {
           res.statusCode = 202;
         } else {
-          res.headers.contentType = ContentType.json;
-          res.write(jsonEncode(await one(msg)));
+          json(200, out);
         }
-      } else {
-        res.statusCode = 204;
+        return;
       }
-    } on FormatException catch (e) {
-      res.statusCode = 400;
-      res.headers.contentType = ContentType.json;
-      res.write(jsonEncode(_err(null, -32700, tr('Invalid JSON: ${e.message}', 'JSON no válido: ${e.message}'))));
-    } catch (e) {
+      final r = await handle(msg, door: door);
+      if (r == null) {
+        res.statusCode = 202;
+      } else {
+        json(r['id'] == null && r['error'] != null ? 400 : 200, r);
+      }
+    }
+
+    try {
+      await answer();
+    } catch (_) {
       try {
-        res.statusCode = 500;
-        res.write(jsonEncode(_err(null, -32603, '$e')));
+        json(500, _err(-32603, 'Internal error'));
       } catch (_) {}
     }
     try {
@@ -216,7 +245,7 @@ class McpHost {
     } catch (_) {}
   }
 
-  static Map<String, dynamic> _err(Object? id, int code, String msg) => {'jsonrpc': '2.0', 'id': id, 'error': {'code': code, 'message': msg}};
+  static Map<String, dynamic> _err(int code, String msg) => {'jsonrpc': '2.0', 'id': null, 'error': {'code': code, 'message': msg}};
 
   static Future<void> stop() async {
     final s = _s;

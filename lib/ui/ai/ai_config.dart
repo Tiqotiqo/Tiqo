@@ -1,0 +1,427 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../app/icons.dart';
+import '../../app/lang.dart';
+import '../../app/native/win_native.dart' show openExternal;
+import '../../data/app_state.dart';
+import '../../logic/assistant.dart';
+import '../../logic/chatgpt_auth.dart';
+import '../../logic/net/net.dart';
+import '../common.dart';
+import '../kit.dart';
+import '../voice/voice_ui.dart' show SttSettings;
+import 'ai_cover.dart';
+import 'mcp_panel.dart';
+
+class AiConfig extends StatefulWidget {
+  const AiConfig({super.key, this.side = 0});
+  final double side;
+  @override
+  State<AiConfig> createState() => _AiConfigState();
+}
+
+class _AiConfigState extends State<AiConfig> {
+  static bool _apps = false;
+  bool _testing = false, _ok = false, _adv = false;
+  String? _status;
+  List<String> _models = const [];
+
+  final _key = TextEditingController(), _model = TextEditingController(), _base = TextEditingController();
+
+  void _syncCtrls(AppState s, AiProvider p) {
+    void set(TextEditingController c, String v) {
+      if (c.text != v) {
+        c.value = TextEditingValue(
+          text: v,
+          selection: TextSelection.collapsed(offset: v.length),
+        );
+      }
+    }
+
+    set(_key, s.setting<String>('aiKey:${p.id}', ''));
+    set(_base, s.setting<String>('aiBase:${p.id}', p.base));
+    set(_model, s.setting<String>('aiModel:${p.id}', p.model));
+  }
+
+  @override
+  void dispose() {
+    _key.dispose();
+    _model.dispose();
+    _base.dispose();
+    super.dispose();
+  }
+
+  bool _signing = false;
+
+  void _pick(AppState s, String id) {
+    s.setSetting('aiProvider', id);
+    setState(() {
+      _status = null;
+      _models = const [];
+    });
+  }
+
+  Future<void> _test() async {
+    setState(() {
+      _testing = true;
+      _status = null;
+    });
+    final (models, err) = await listModels();
+    if (!mounted) return;
+    setState(() {
+      _testing = false;
+      _ok = err == null;
+      _models = models;
+      _status = err ?? (models.isEmpty ? tr('Connected', 'Conectado') : tr('Connected · ${models.length} models', 'Conectado · ${models.length} modelos'));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final p = providerById(s.setting('aiProvider', 'anthropic'));
+    _syncCtrls(s, p);
+    final desktop = netSupported && !kIsWeb && (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.linux);
+    Widget label(String t) => Padding(
+      padding: const EdgeInsets.fromLTRB(0, Sp.md, 0, Sp.sm),
+      child: Text(
+        t,
+        style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint),
+      ),
+    );
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (desktop)
+        Padding(
+          padding: EdgeInsets.fromLTRB(widget.side, 0, widget.side, Sp.sm),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: SegTabs<bool>(items: [(false, tr('Your AI', 'Tu IA'), null), (true, tr('Other apps', 'Otras apps'), null)], value: _apps, onChanged: (v) => setState(() => _apps = v)),
+          ),
+        ),
+      Expanded(
+        child: EdgeFade(
+        top: 12,
+        bottom: 32,
+        child: _apps && desktop ? McpPanel(side: widget.side) : ListView(
+          padding: EdgeInsets.fromLTRB(widget.side, 0, widget.side, phone ? 130 + MediaQuery.viewPaddingOf(context).bottom : Sp.xl),
+          children: [
+            _cfgCard(tr('Choose your AI', 'Elige tu IA'), [
+              if (ChatgptAuth.supported) ...[
+                label(tr('With your plan · no keys', 'Con tu plan · sin claves')),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [for (final x in availableProviders.where((x) => x.kind == 'chatgpt')) Pill(label: x.name, selected: x.id == p.id, onTap: () => _pick(s, x.id))],
+                ),
+              ],
+              label(tr('In the cloud · with your API key', 'En la nube · con tu clave de API')),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [for (final x in availableProviders.where((x) => !x.local && x.kind != 'chatgpt')) Pill(label: x.name, selected: x.id == p.id, onTap: () => _pick(s, x.id))],
+              ),
+              label(tr('On your computer · free and offline', 'En tu equipo · gratis y sin internet')),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [for (final x in availableProviders.where((x) => x.local)) Pill(label: x.name, selected: x.id == p.id, onTap: () => _pick(s, x.id))],
+              ),
+              const SizedBox(height: Sp.md),
+              Padding(
+                padding: EdgeInsets.zero,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(p.local ? Ic.lock : Ic.info, size: 14, color: C.faint),
+                    const SizedBox(width: Sp.sm),
+                    Expanded(
+                      child: Text(
+                        p.kind == 'chatgpt'
+                            ? tr('Sign in with your ChatGPT account (Go, Plus or Pro) on OpenAI\'s official site. Tiqotiqo uses your plan with no keys or extra payments, ', 'Entra con tu cuenta de ChatGPT (Go, Plus o Pro) en la web oficial de OpenAI. Tiqotiqo usa tu plan sin claves ni pagos aparte, ') +
+                                  tr('doesn\'t see your chats or memory, and the session is only saved on this computer. Claude doesn\'t allow this: with Claude you need a key.', 'no ve tus chats ni tu memoria y la sesión se guarda solo en este equipo. Claude no permite esto: con Claude hace falta una clave.')
+                            : p.local
+                            ? tr('${p.name} runs on your computer: nothing leaves it. Install it, download a model and press "Test".', '${p.name} corre en tu ordenador: nada sale de él. Instálalo, descarga un modelo y pulsa «Probar».')
+                            : tr('Tiqotiqo doesn\'t sign in to your Claude.ai or ChatGPT account. It uses a ${p.name} API key: you only pay for what you use, ', 'Tiqotiqo no entra en tu cuenta de Claude.ai o ChatGPT. Usa una clave de API de ${p.name}: pagas solo lo que uses, ') +
+                                  tr('it\'s only saved on this computer, and the assistant can work with your tasks and notes. To pay nothing: a local model (Ollama, LM Studio).', 'se guarda solo en este equipo y el asistente puede tocar tus tareas y notas. Sin pagar nada: un modelo local (Ollama, LM Studio).'),
+                        style: const TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.45),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ]),
+            _cfgCard(tr('Connect it', 'Conéctala'), [
+              if (p.kind == 'chatgpt') ...[
+                const SizedBox(height: Sp.md),
+                if (ChatgptAuth.signedIn)
+                  Row(
+                    children: [
+                      const Icon(Ic.check, size: 15, color: C.green),
+                      const SizedBox(width: Sp.sm),
+                      Expanded(
+                        child: Text(
+                          tr('Signed in as ${ChatgptAuth.email ?? 'your account'}', 'Dentro como ${ChatgptAuth.email ?? 'tu cuenta'}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                      Btn(
+                        tr('Exit', 'Salir'),
+                        dense: true,
+                        ghost: true,
+                        onTap: () {
+                          ChatgptAuth.signOut();
+                          setState(() {
+                            _status = null;
+                            _models = const [];
+                          });
+                        },
+                      ),
+                    ],
+                  )
+                else
+                  SizedBox(
+                    width: double.infinity,
+                    child: Btn(
+                      _signing ? tr('Waiting for the browser…', 'Esperando al navegador…') : tr('Continue with ChatGPT', 'Continuar con ChatGPT'),
+                      pill: true,
+                      primary: true,
+                      onTap: _signing
+                          ? null
+                          : () async {
+                              setState(() => _signing = true);
+                              final err = await ChatgptAuth.signIn();
+                              if (!mounted) return;
+                              setState(() => _signing = false);
+                              if (context.mounted) toast(context, err ?? tr('Done: you can now talk with your ChatGPT plan', 'Listo: ya puedes hablar con tu plan de ChatGPT'));
+                              if (err == null) _test();
+                            },
+                    ),
+                  ),
+              ],
+              if (p.needsKey || p.id == 'custom') ...[
+                label(tr('API key', 'Clave de API')),
+                Field(
+                  key: ValueKey('k${p.id}'),
+                  controller: _key,
+                  hint: tr('Only saved on this computer', 'Se guarda solo en este equipo'),
+                  icon: Ic.lock,
+                  obscure: true,
+                  mono: true,
+                  onChanged: (t) => s.setSetting('aiKey:${p.id}', t.trim()),
+                ),
+              ],
+              const SizedBox(height: Sp.md),
+              Wrap(spacing: Sp.xs + 2, runSpacing: Sp.xs + 2, children: [
+                Btn(_testing ? tr('Testing…', 'Probando…') : tr('Test connection', 'Probar conexión'), icon: Ic.refreshCw, dense: true, onTap: _testing ? null : () => _test()),
+                if (p.keyUrl != null)
+                  Btn(
+                    p.kind == 'chatgpt' ? tr('See how much usage I have left', 'Ver cuánto uso me queda') : (p.local ? tr('Download ${p.name}', 'Descargar ${p.name}') : tr('Get my ${p.name} key', 'Conseguir mi clave de ${p.name}')),
+                    icon: Ic.link,
+                    dense: true,
+                    onTap: () => openExternal(p.keyUrl!),
+                  ),
+              ]),
+              if (_status != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: Sp.sm),
+                  child: Text(_status!, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, height: 1.4, color: _ok ? C.green : C.late, fontWeight: FontWeight.w500)),
+                ),
+            ]),
+            _cfgCard(tr('Model', 'Modelo'), [
+              Builder(
+                builder: (bc) {
+                  final cur = s.setting<String>('aiModel:${p.id}', p.model);
+                  final options = <String>{if (cur.isNotEmpty) cur, ...?knownModels[p.id], ..._models}.toList();
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: Hover(
+                          onTap: () async {
+                            final box = bc.findRenderObject() as RenderBox;
+                            final r = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height + 4)), [
+                              for (final m in options.take(30)) MenuOpt(m, modelName(m), icon: Ic.sparkle, selected: m == cur),
+                              MenuOpt('', tr('Type another…', 'Escribir otro…'), icon: Ic.pencil, divider: true),
+                            ], title: options.isEmpty ? tr('Press "Test connection" to see the models', 'Pulsa «Probar conexión» para ver los modelos') : null);
+                            if (r == null || !mounted) return;
+                            if (r.isEmpty) {
+                              final t = await askText(this.context, tr('Model', 'Modelo'), initial: cur, hint: tr('The exact name ${p.name} uses', 'El nombre exacto que da ${p.name}'), ok: tr('Use', 'Usar'));
+                              if (t != null && t.trim().isNotEmpty) s.setSetting('aiModel:${p.id}', t.trim());
+                            } else {
+                              s.setSetting('aiModel:${p.id}', r);
+                            }
+                          },
+                          r: R.sm,
+                          color: C.s4,
+                          padding: const EdgeInsets.symmetric(horizontal: Sp.md),
+                          builder: (h) => SizedBox(
+                            height: 36,
+                            child: Row(
+                              children: [
+                                const Icon(Ic.sparkle, size: 15, color: C.faint),
+                                const SizedBox(width: Sp.sm),
+                                Expanded(
+                                  child: Text(
+                                    modelName(cur),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w500),
+                                  ),
+                                ),
+                                const SizedBox(width: Sp.xs),
+                                Icon(Ic.mExpandMoreRounded, size: 16, color: h ? C.text : C.faint),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+              if (_models.isEmpty && (knownModels[p.id] == null))
+                Padding(
+                  padding: EdgeInsets.only(top: Sp.sm),
+                  child: Text(
+                    tr('Press "Test connection" and the models you actually have will show up here.', 'Pulsa «Probar conexión» y aquí saldrán los modelos que tienes de verdad.'),
+                    style: TextStyle(fontSize: Fs.xs, color: C.faint),
+                  ),
+                ),
+            ]),
+            _cfgCard(tr('Speech to text', 'Voz a texto'), const [SttSettings()]),
+            _cfgCard(tr('Saved accounts', 'Cuentas guardadas'), [
+              for (final a in aiAccounts(s))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Hover(
+                    onTap: () => useAiAccount(s, a),
+                    on: activeAiAccount(s) == a.name,
+                    r: R.sm,
+                    padding: const EdgeInsets.only(left: Sp.md, right: 2),
+                    builder: (h) => SizedBox(
+                      height: 36,
+                      child: Row(
+                        children: [
+                          Icon(activeAiAccount(s) == a.name ? Ic.check : Ic.sparkle, size: 14, color: activeAiAccount(s) == a.name ? C.text : C.faint),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              a.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text),
+                            ),
+                          ),
+                          Text(
+                            providerById(a.provider).name,
+                            style: const TextStyle(fontSize: Fs.xs, color: C.faint),
+                          ),
+                          IconBtn(Ic.trash2, tip: tr('Remove account', 'Quitar cuenta'), size: 28, iconSize: 13, onTap: () => saveAiAccounts(s, aiAccounts(s)..removeWhere((x) => x.name == a.name))),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Btn(
+                  tr('Save this setup', 'Guardar esta configuración'),
+                  icon: Ic.plus,
+                  dense: true,
+                  onTap: () async {
+                    final name = await _askName(context, '${p.name} ${aiAccounts(s).length + 1}');
+                    if (name == null || name.isEmpty) return;
+                    saveAiAccounts(s, [...aiAccounts(s)..removeWhere((x) => x.name == name), currentAiAccount(s, name)]);
+                    s.setSetting('aiAccount', name);
+                  },
+                ),
+              ),
+            ]),
+            Padding(
+              padding: const EdgeInsets.only(top: Sp.md),
+              child: Hover(
+                onTap: () => setState(() => _adv = !_adv),
+                r: R.sm,
+                hoverColor: Colors.transparent,
+                padding: const EdgeInsets.symmetric(vertical: Sp.sm),
+                builder: (h) => Row(
+                  children: [
+                    Text(
+                      tr('Advanced', 'Avanzado'),
+                      style: TextStyle(fontSize: Fs.sm, color: h ? C.text : C.text2, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(width: 4),
+                    AnimatedRotation(
+                      turns: _adv ? .5 : 0,
+                      duration: Mo.fast,
+                      child: Icon(Ic.mExpandMoreRounded, size: 16, color: h ? C.text : C.faint),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_adv)
+              _cfgCard(null, [
+                label(tr('Address', 'Dirección')),
+                Field(key: ValueKey('b${p.id}'), controller: _base, mono: true, icon: Ic.link, onChanged: (t) => s.setSetting('aiBase:${p.id}', t.trim())),
+                const SizedBox(height: Sp.sm),
+                Text(
+                  tr('Tiqo can create and complete tasks, read and create notes and see your studies.', 'Tiqo puede crear y completar tareas, leer y crear notas y ver tus estudios.'),
+                  style: TextStyle(color: C.faint, fontSize: Fs.xs, height: 1.45),
+                ),
+              ]),
+          ],
+        ),
+      )),
+    ]);
+  }
+
+  Widget _cfgCard(String? title, List<Widget> children) => Padding(
+        padding: const EdgeInsets.only(top: Sp.md, bottom: Sp.md),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (title != null) Padding(padding: const EdgeInsets.only(bottom: Sp.xs), child: Text(title, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2))),
+          ...children,
+        ]),
+      );
+}
+
+Future<String?> _askName(BuildContext context, String initial) {
+  final ctrl = TextEditingController(text: initial);
+  return showSqDialog<String>(
+    context,
+    width: 380,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.all(Sp.lg + 2),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            tr('Account name', 'Nombre de la cuenta'),
+            style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
+          ),
+          const SizedBox(height: Sp.xs),
+          Text(
+            tr('For example "Work" or "Personal". Saves provider, key and model.', 'Por ejemplo «Trabajo» o «Personal». Guarda proveedor, clave y modelo.'),
+            style: TextStyle(fontSize: Fs.xs, color: C.faint),
+          ),
+          const SizedBox(height: Sp.md),
+          Field(controller: ctrl, autofocus: true, onSubmit: (v) => Navigator.pop(ctx, v.trim())),
+          const SizedBox(height: Sp.lg),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Btn(tr('Cancel', 'Cancelar'), dense: true, onTap: () => Navigator.pop(ctx)),
+              const SizedBox(width: Sp.sm),
+              Btn(tr('Save', 'Guardar'), dense: true, primary: true, onTap: () => Navigator.pop(ctx, ctrl.text.trim())),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}

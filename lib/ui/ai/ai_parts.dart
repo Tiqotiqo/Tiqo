@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
 import '../../app/icons.dart';
 import '../../app/lang.dart';
-import '../../data/app_state.dart';
-import '../../data/models.dart';
+import '../../app/native/win_native.dart' show openExternal;
 import '../../data/vault.dart';
+import '../../logic/assistant.dart';
 import '../common.dart';
 import '../kit.dart';
+import '../notes/md_blocks.dart';
+import '../notes/notes_view.dart' show mdStyle;
+import 'chat_run.dart';
 
 /// Lo que Tiqo ha hecho, aparte de lo que ha dicho.
 (String, List<String>) splitDone(String text) {
@@ -24,146 +28,337 @@ import '../kit.dart';
   return (said.join('\n').trim(), done);
 }
 
-/// Preguntas que salen de lo que tienes, no de una lista fija.
-List<(IconData, String)> tiqoIdeas(AppState s, Vault v, DateTime now) {
-  final today = dateOnly(now);
-  final late = s.tasks.values.where((t) => t.isOpen && t.deletedAt == null && !t.template && t.due != null && dateOnly(t.due!).isBefore(today)).length;
-  final note = (v.notes.values.where((n) => n.title.trim().isNotEmpty).toList()..sort((a, b) => b.updated.compareTo(a.updated))).firstOrNull;
-  return [
-    (Ic.sun, tr('What do I have today?', '¿Qué tengo hoy?')),
-    if (late > 0)
-      (Ic.calendar, late == 1 ? tr('Find a day for my overdue task', 'Busca un día para mi tarea vencida') : tr('Spread my $late overdue tasks over this week', 'Reparte mis $late tareas vencidas por esta semana'))
-    else
-      (Ic.calendar, tr('Plan my week', 'Organízame la semana')),
-    if (note != null) (Ic.notebook, tr('Summarize "${note.title}"', 'Resume «${note.title}»')),
-    (Ic.student, tr('Make me a study plan for my next exam', 'Hazme un plan para estudiar mi próximo examen')),
-  ];
-}
-
-class IdeaList extends StatelessWidget {
-  const IdeaList({super.key, required this.ideas, required this.onPick});
-  final List<(IconData, String)> ideas;
-  final ValueChanged<String> onPick;
+/// El texto de una respuesta. Las imágenes de fuera no se cargan: pedirlas ya contaría algo a otro servidor.
+class ChatMarkdown extends StatelessWidget {
+  const ChatMarkdown(this.text, {super.key, this.live = false});
+  final String text;
+  final bool live;
 
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        for (final (i, (icon, text)) in ideas.indexed)
-          Entrance(
-            delay: Duration(milliseconds: 40 * i),
-            offset: 6,
-            child: Hover(
-              onTap: () => onPick(text),
-              r: R.md,
-              padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm + 2),
-              builder: (h) => Row(children: [
-                Icon(icon, size: 16, color: h ? C.text : C.faint),
-                const SizedBox(width: Sp.md),
-                Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: h ? C.text : C.muted))),
-                AnimatedOpacity(duration: Mo.fast, opacity: h ? 1 : 0, child: const Icon(Icons.arrow_upward_rounded, size: 15, color: C.muted)),
-              ]),
-            ),
-          ),
-      ]);
+  Widget build(BuildContext context) => SelectionArea(child: MarkdownBody(
+        data: live ? text : prepRich(text),
+        builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder()},
+        inlineSyntaxes: [InlineMathSyntax()],
+        styleSheet: mdStyle(context),
+        imageBuilder: (uri, title, alt) => Text(alt?.isNotEmpty == true ? alt! : '$uri', style: const TextStyle(color: C.faint, fontSize: Fs.sm)),
+        onTapLink: (_, href, _) {
+          final u = Uri.tryParse(href ?? '');
+          if (u != null && (u.scheme == 'https' || u.scheme == 'http') && u.host.isNotEmpty) openExternal('$u');
+        },
+      ));
 }
 
-/// Sin conectar: las tres maneras de darle voz a Tiqo, cada una en una línea.
-class ConnectCard extends StatelessWidget {
-  const ConnectCard({super.key, required this.plan, required this.onPick});
-  final bool plan;
-  final ValueChanged<String> onPick;
+const _line = SizedBox(height: Sp.xs + 2);
+
+/// Los pasos: lo hecho siempre se ve; lo mirado se resume en una línea que se abre.
+class StepList extends StatefulWidget {
+  const StepList(this.steps, {super.key, this.live = false, this.onUndo});
+  final List<ChatStep> steps;
+  final bool live;
+  final VoidCallback? onUndo;
+
+  @override
+  State<StepList> createState() => _StepListState();
+}
+
+class _StepListState extends State<StepList> {
+  bool _open = false;
+
+  Widget _row(ChatStep s) {
+    final (icon, tint) = switch (s.kind) {
+      'act' => (Ic.check, C.green),
+      'fail' => (Ic.x, C.late),
+      'note' => (Ic.info, C.faint),
+      _ => (_toolIcon(s.tool), C.faint),
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 16, height: 20, child: Icon(icon, size: 14, color: tint)),
+        const SizedBox(width: Sp.sm),
+        Expanded(child: Text(s.text, style: TextStyle(fontSize: Fs.sm, height: 20 / Fs.sm, fontWeight: FontWeight.w500, color: s.kind == 'act' ? C.text2 : C.muted))),
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final ways = [
-      if (plan) ('chatgpt', Ic.sparkle, tr('With your ChatGPT plan', 'Con tu plan de ChatGPT'), tr('Sign in, no keys', 'Entras y ya, sin claves')),
-      ('anthropic', Ic.lock, tr('With an API key', 'Con una clave de API'), tr('Claude, GPT, Gemini… you pay what you use', 'Claude, GPT, Gemini… pagas lo que uses')),
-      ('ollama', Ic.shieldCheck, tr('On this computer', 'En tu ordenador'), tr('Free and offline, with Ollama', 'Gratis y sin conexión, con Ollama')),
-    ];
-    final phone = MediaQuery.sizeOf(context).width < 600;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(R.xl),
-      child: ColoredBox(
-        color: phone ? const Color(0xFF191919) : C.s3,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md + 2, Sp.lg, Sp.sm),
-            child: Text(tr('Tiqo needs an AI to talk', 'Tiqo necesita una IA para hablar'), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+    final looked = widget.steps.where((s) => s.kind == 'read' || (s.kind == 'fail' && s.tool.isNotEmpty)).toList();
+    final shown = widget.steps.where((s) => !looked.contains(s)).toList();
+    final reads = looked.where((s) => s.kind == 'read').length, fails = looked.length - reads;
+    final sum = [
+      if (reads > 0) reads == 1 ? looked.firstWhere((s) => s.kind == 'read').text : tr('Looked at $reads things', 'Ha mirado $reads cosas'),
+      if (fails > 0) fails == 1 ? tr('1 step failed', '1 paso ha fallado') : tr('$fails steps failed', '$fails pasos han fallado'),
+    ].join(' · ');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (looked.length == 1 && fails == 0)
+        _row(looked.first)
+      else if (looked.isNotEmpty) ...[
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Hover(
+            onTap: () => setState(() => _open = !_open),
+            r: R.xs,
+            hoverColor: Colors.transparent,
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(
+                width: 16,
+                height: 20,
+                child: AnimatedRotation(turns: _open ? .25 : 0, duration: reduceMotion ? Duration.zero : Mo.fast, child: Icon(Ic.chevronRight, size: 14, color: h ? C.text : C.faint)),
+              ),
+              const SizedBox(width: Sp.sm),
+              Flexible(child: Text(sum, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, height: 20 / Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text : C.muted))),
+            ]),
           ),
-          for (final (id, icon, title, sub) in ways)
-            Hover(
-              onTap: () => onPick(id),
-              r: 0,
-              padding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: Sp.sm + 2),
-              builder: (h) => Row(children: [
-                Icon(icon, size: 18, color: h ? C.text : C.muted),
-                const SizedBox(width: Sp.md + 2),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
-                    Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.4)),
-                  ]),
-                ),
-                Icon(Ic.chevronRight, size: 16, color: h ? C.text : C.dim),
-              ]),
-            ),
-          const SizedBox(height: Sp.xs + 2),
+        ),
+        AnimatedSize(
+          duration: reduceMotion ? Duration.zero : Mo.panel,
+          curve: Mo.settle,
+          alignment: Alignment.topCenter,
+          child: _open
+              ? Padding(padding: const EdgeInsets.only(left: Sp.xl), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final s in looked) _row(s)]))
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
+      for (final s in shown) Entrance(offset: 4, child: _row(s)),
+      if (widget.onUndo != null)
+        Padding(
+          padding: const EdgeInsets.only(top: Sp.xs + 2),
+          child: Align(alignment: Alignment.centerLeft, child: Btn(tr('Undo', 'Deshacer'), icon: Ic.rotateCcw, dense: true, onTap: widget.onUndo)),
+        ),
+    ]);
+  }
+}
+
+IconData _toolIcon(String tool) {
+  bool has(List<String> w) => w.any(tool.contains);
+  if (has(['note'])) return Ic.notebook;
+  if (has(['subject', 'study', 'exam', 'topic'])) return Ic.student;
+  if (has(['calendar', 'free', 'event', 'week'])) return Ic.calendarDays;
+  if (has(['card'])) return Ic.cards;
+  if (has(['task', 'filter', 'overview'])) return Ic.listChecks;
+  return Ic.search;
+}
+
+/// Un archivo pegado a la pregunta: miniatura si es una foto, tipo y tamaño si no.
+class FileChip extends StatelessWidget {
+  const FileChip(this.f, {super.key, this.onRemove, this.color = C.s6});
+  final ChatFile f;
+  final VoidCallback? onRemove;
+  final Color color;
+
+  static final _cache = <String, Uint8List>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final id = f.blob, b64 = id == null ? null : Vault.instance.chatBlob(id);
+    if (_cache.length > 40) _cache.clear();
+    final bytes = b64 == null ? null : _cache.putIfAbsent(id!, () => b64Bytes(b64));
+    final dot = f.name.lastIndexOf('.');
+    final ext = dot > 0 && f.name.length - dot <= 6 ? f.name.substring(dot + 1).toUpperCase() : tr('File', 'Archivo');
+    final kb = f.size / 1024;
+    final sub = f.note.isNotEmpty ? f.note : (f.size == 0 ? ext : '$ext · ${kb < 1024 ? '${kb.ceil()} KB' : '${(kb / 1024).toStringAsFixed(1)} MB'}');
+    return Tooltip(
+      message: f.note.isEmpty ? f.name : '${f.name}\n${f.note}',
+      child: Container(
+        height: 44,
+        constraints: const BoxConstraints(maxWidth: 232),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(R.md)),
+        clipBehavior: Clip.antiAlias,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (bytes != null)
+            Image.memory(bytes, width: 44, height: 44, cacheWidth: 132, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.square(dimension: 44, child: Icon(Ic.gallery, size: 16, color: C.muted)))
+          else
+            const SizedBox.square(dimension: 40, child: Icon(Ic.fileText, size: 17, color: C.muted)),
+          SizedBox(width: bytes == null ? 0 : Sp.sm + 2),
+          Flexible(
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15), style: const TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w600, color: C.text)),
+              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15), style: const TextStyle(fontSize: Fs.xxs, height: 1.3, fontWeight: FontWeight.w500, color: C.faint)),
+            ]),
+          ),
+          if (onRemove != null) Padding(padding: const EdgeInsets.only(left: 2, right: Sp.xs), child: SmallX(tip: tr('Remove', 'Quitar'), onTap: onRemove!)) else const SizedBox(width: Sp.md),
         ]),
       ),
     );
   }
 }
 
-/// Resultado de las herramientas: una fila por cosa hecha.
-class DoneList extends StatelessWidget {
-  const DoneList(this.done, {super.key, this.onUndo});
-  final List<String> done;
-  final VoidCallback? onUndo;
+class SmallX extends StatelessWidget {
+  const SmallX({super.key, required this.tip, required this.onTap});
+  final String tip;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(maxWidth: 520),
-        padding: const EdgeInsets.symmetric(horizontal: Sp.md + 2, vertical: Sp.sm + 2),
-        decoration: BoxDecoration(color: MediaQuery.sizeOf(context).width < 600 ? const Color(0xFF191919) : C.s3, borderRadius: BorderRadius.circular(R.lg)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          for (final (i, d) in done.indexed)
-            Entrance(
-              delay: Duration(milliseconds: 60 * i),
-              offset: 4,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Container(
-                    width: 18,
-                    height: 18,
-                    margin: const EdgeInsets.only(top: 1),
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: d.startsWith('✗ ') ? C.late.withValues(alpha: .18) : C.picked),
-                    child: Icon(d.startsWith('✗ ') ? Ic.x : Ic.mCheck, size: 11, color: d.startsWith('✗ ') ? C.late : C.text),
-                  ),
-                  const SizedBox(width: Sp.sm + 2),
-                  Expanded(child: Text(d.startsWith('✗ ') ? d.substring(2) : d, style: const TextStyle(fontSize: Fs.sm, color: C.text2, height: 1.45, fontWeight: FontWeight.w500))),
-                ]),
-              ),
-            ),
-          if (onUndo != null)
-            Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(top: Sp.xs), child: Btn(tr('Undo', 'Deshacer'), icon: Ic.rotateCcw, dense: true, onTap: onUndo))),
+  Widget build(BuildContext context) => Tooltip(
+        message: tip,
+        child: Hover(onTap: onTap, r: R.xs, builder: (h) => SizedBox.square(dimension: 28, child: Icon(Ic.x, size: 13, color: h ? C.text : C.faint))),
+      );
+}
+
+/// Lo que tenía delante al preguntar.
+class ViewTag extends StatelessWidget {
+  const ViewTag({super.key, required this.kind, required this.title, this.onRemove});
+  final String kind, title;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tr('Tiqo can see this', 'Tiqo puede ver esto'),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Ic.eye, size: 14, color: C.teal),
+          const SizedBox(width: Sp.xs + 2),
+          Flexible(child: Text(title.isEmpty ? kind : title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.text2))),
+          if (onRemove != null) SmallX(tip: tr('Don\'t show it', 'No enseñárselo'), onTap: onRemove!),
         ]),
       );
 }
 
-class AnswerTools extends StatelessWidget {
-  const AnswerTools({super.key, required this.text, this.onRetry});
-  final String text;
+class ChatQuestion extends StatefulWidget {
+  const ChatQuestion(this.m, {super.key, this.onEdit});
+  final ChatMsg m;
+  final VoidCallback? onEdit;
+
+  @override
+  State<ChatQuestion> createState() => _ChatQuestionState();
+}
+
+class _ChatQuestionState extends State<ChatQuestion> {
+  bool _over = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = widget.m, touch = touchUI(context);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _over = true),
+      onExit: (_) => setState(() => _over = false),
+      child: Padding(
+        padding: const EdgeInsets.only(top: Sp.lg),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          if (m.files.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Sp.xs + 2),
+              child: Wrap(alignment: WrapAlignment.end, spacing: Sp.xs + 2, runSpacing: Sp.xs + 2, children: [for (final f in m.files) FileChip(f, color: C.s4)]),
+            ),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            // A la izquierda de la pregunta: así no deja un hueco debajo cuando no se usan.
+            AnimatedOpacity(
+              duration: Mo.fast,
+              opacity: _over || touch ? 1 : 0,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (!touch) IconBtn(Ic.copy, size: 28, iconSize: 14, tip: tr('Copy', 'Copiar'), color: C.faint, onTap: () => copyText(context, m.text)),
+                if (widget.onEdit != null) IconBtn(Ic.pencil, size: 28, iconSize: 14, tip: tr('Edit and ask again', 'Editar y volver a preguntar'), color: C.faint, onTap: widget.onEdit),
+                const SizedBox(width: Sp.xs),
+              ]),
+            ),
+            if (m.text.isNotEmpty)
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: Sp.lg - 2, vertical: Sp.sm + 2),
+                    decoration: sqBox(color: C.s7, r: R.xl - 2),
+                    child: SelectableText(m.text, style: const TextStyle(color: C.text, fontWeight: FontWeight.w500, fontSize: Fs.md, height: 1.45)),
+                  ),
+                ),
+              ),
+          ]),
+          if (m.view != null) Padding(padding: const EdgeInsets.only(top: Sp.xs + 2), child: ViewTag(kind: m.view!.kind, title: m.view!.title)),
+          const SizedBox(height: Sp.lg),
+        ]),
+      ),
+    );
+  }
+}
+
+void copyText(BuildContext context, String t) {
+  Clipboard.setData(ClipboardData(text: t));
+  toast(context, tr('Copied', 'Copiado'));
+}
+
+class ChatAnswer extends StatefulWidget {
+  const ChatAnswer(this.m, {super.key, this.last = false, this.onRetry, this.onUndo, this.onNote, this.onCards, this.onTasks, required this.onConfig});
+  final ChatMsg m;
+  final bool last;
+  final VoidCallback? onRetry, onUndo, onNote, onCards, onTasks;
+  final VoidCallback onConfig;
+
+  @override
+  State<ChatAnswer> createState() => _ChatAnswerState();
+}
+
+class _ChatAnswerState extends State<ChatAnswer> {
+  bool _over = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget, m = w.m, touch = touchUI(context);
+    final old = m.error.isEmpty && isAiNotice(m.text);
+    final error = old ? m.text : m.error;
+    final (said, done) = old ? ('', const <String>[]) : splitDone(m.text);
+    final steps = [...m.steps, for (final d in done) d.startsWith('✗ ') ? ChatStep('fail', '', d.substring(2)) : ChatStep('act', '', d)];
+    return MouseRegion(
+      onEnter: (_) => setState(() => _over = true),
+      onExit: (_) => setState(() => _over = false),
+      child: Padding(
+        padding: const EdgeInsets.only(top: Sp.xs),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (steps.isNotEmpty) ...[StepList(steps, onUndo: w.onUndo), if (said.isNotEmpty) const SizedBox(height: Sp.sm)],
+          if (said.isNotEmpty) ChatMarkdown(said),
+          if (error.isNotEmpty) ...[if (said.isNotEmpty || steps.isNotEmpty) const SizedBox(height: Sp.md), _Problem(error, onConfig: w.onConfig, onRetry: w.onRetry)],
+          if (said.isNotEmpty)
+            Transform.translate(
+              // El dibujo del primer botón, en línea con el texto.
+              offset: Offset(touch ? -13 : -7, 0),
+              child: AnimatedOpacity(
+                duration: Mo.fast,
+                opacity: w.last || touch || _over ? 1 : 0,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: Sp.xs),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconBtn(Ic.copy, size: 28, iconSize: 14, color: C.muted, tip: tr('Copy', 'Copiar'), onTap: () => copyText(context, said)),
+                    if (w.onRetry != null && error.isEmpty) IconBtn(Ic.refreshCw, size: 28, iconSize: 14, color: C.muted, tip: tr('Ask again', 'Preguntar otra vez'), onTap: w.onRetry),
+                    if (w.onNote != null) IconBtn(Ic.notebook, size: 28, iconSize: 14, color: C.muted, tip: tr('Save as a note', 'Guardar como nota'), onTap: w.onNote),
+                    if (w.onCards != null) IconBtn(Ic.cards, size: 28, iconSize: 14, color: C.muted, tip: tr('Make cards', 'Hacer tarjetas'), onTap: w.onCards),
+                    if (w.onTasks != null) IconBtn(Ic.listChecks, size: 28, iconSize: 14, color: C.muted, tip: tr('Make tasks', 'Hacer tareas'), onTap: w.onTasks),
+                  ]),
+                ),
+              ),
+            )
+          else
+            _line,
+        ]),
+      ),
+    );
+  }
+}
+
+class _Problem extends StatelessWidget {
+  const _Problem(this.error, {required this.onConfig, this.onRetry});
+  final String error;
+  final VoidCallback onConfig;
   final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context) => Transform.translate(
-        offset: const Offset(-7, 0),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconBtn(Ic.copy, size: 28, iconSize: 14, tip: tr('Copy', 'Copiar'), onTap: () {
-            Clipboard.setData(ClipboardData(text: text));
-            toast(context, tr('Copied', 'Copiado'));
-          }),
-          if (onRetry != null) IconBtn(Ic.refreshCw, size: 28, iconSize: 14, tip: tr('Ask again', 'Preguntar otra vez'), onTap: onRetry),
+  Widget build(BuildContext context) {
+    final none = error == ChatRun.noAi, key = isNoKeyNotice(error);
+    final text = none
+        ? tr('For that I need an AI. On my own I can tell you about your day, exams and tasks.', 'Para eso necesito una IA. Por mi cuenta puedo contarte tu día, tus exámenes y tus tareas.')
+        : (key ? tr('Tiqo needs your key to answer.', 'A Tiqo le falta tu clave para responder.') : error.replaceFirst(RegExp(r'^Error: '), ''));
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(width: 16, height: 21, child: Icon(none || key ? Ic.link : Ic.triangleAlert, size: 15, color: none || key ? C.muted : C.late)),
+      const SizedBox(width: Sp.sm),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SelectableText(text.isEmpty ? error : text[0].toUpperCase() + text.substring(1), style: const TextStyle(fontSize: Fs.md, height: 1.5, fontWeight: FontWeight.w500, color: C.text2)),
+          const SizedBox(height: Sp.sm + 2),
+          Wrap(spacing: Sp.xs + 2, runSpacing: Sp.xs + 2, children: [
+            if (none || key) Btn(none ? tr('Connect an AI', 'Conectar una IA') : tr('Add key', 'Añadir clave'), dense: true, onTap: onConfig),
+            if (!none && !key && onRetry != null) Btn(tr('Try again', 'Reintentar'), icon: Ic.refreshCw, dense: true, onTap: onRetry),
+          ]),
         ]),
-      );
+      ),
+    ]);
+  }
 }

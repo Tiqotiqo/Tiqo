@@ -24,10 +24,14 @@ Future<(int, String)> postStream(String url, Map<String, String> headers, String
 
 Future<(int, String)> getText(String url, {Map<String, String> headers = const {}}) async => (0, tr('Not available in the web version.', 'No disponible en la versión web.'));
 
+enum McpDoor { key, noKey, closed }
+
+typedef McpHandle = Future<Map<String, dynamic>?> Function(Object? message, {McpDoor door});
+
 class McpHost {
   static bool get running => false;
   static int get port => 0;
-  static Future<String?> start(int port, Future<Map<String, dynamic>> Function(Map<String, dynamic>) handle) async => tr('Not available on web', 'No disponible en web');
+  static Future<String?> start(int port, McpHandle handle, {required McpDoor Function(String? authorization) allow}) async => tr('Not available on web', 'No disponible en web');
   static Future<void> stop() async {}
 }
 
