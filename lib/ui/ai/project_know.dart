@@ -47,7 +47,12 @@ class KnowLoad extends ChangeNotifier {
           if (data == null) continue;
           final k = KnowFile(id: v.putKnowledge(data), name: f.name, mime: f.mime, size: f.size, chars: f.isImage ? 0 : data.length, info: f.note);
           final i = p.files.indexWhere((x) => !x.isNote && x.name == f.name);
-          i < 0 ? p.files.add(k) : p.files[i] = k;
+          if (i < 0) {
+            p.files.add(k);
+          } else {
+            k.pinned = p.files[i].pinned;
+            p.files[i] = k;
+          }
         }
         if (ok.isNotEmpty) v.saveProject(p);
       } catch (_) {
@@ -114,6 +119,40 @@ Future<void> knowMenu(BuildContext context, Project p) async {
       v.saveProject(p);
     default:
       if (v.subjects[got.substring(2)] case final Subject s) await addSubject(context, p, s);
+  }
+}
+
+enum KnowSort { added, name, size }
+
+List<KnowFile> sortKnowledge(Vault v, List<KnowFile> files, KnowSort by) {
+  int len(KnowFile f) => f.isNote ? knowText(v, f).length : f.chars;
+  final list = switch (by) {
+    KnowSort.added => files.reversed.toList(),
+    KnowSort.name => [...files]..sort((a, b) => foldText(knowName(v, a)).compareTo(foldText(knowName(v, b)))),
+    KnowSort.size => [...files]..sort((a, b) => len(b).compareTo(len(a))),
+  };
+  return [...list.where((f) => f.pinned), ...list.where((f) => !f.pinned)];
+}
+
+void pinKnowledge(Project p, KnowFile f) {
+  f.pinned = !f.pinned;
+  Vault.instance.saveProject(p);
+}
+
+Future<void> knowFileMenu(BuildContext context, Project p, KnowFile f, Offset at) async {
+  final r = await menuAt<String>(context, at, [
+    MenuOpt('open', tr('Open', 'Abrir'), icon: Ic.fileText),
+    MenuOpt('pin', f.pinned ? tr('Unpin', 'Dejar de fijar') : tr('Pin', 'Fijar'), icon: Ic.pin),
+    MenuOpt('drop', tr('Remove from the project', 'Quitar del proyecto'), icon: Ic.trash2, danger: true, divider: true),
+  ], title: knowName(Vault.instance, f));
+  if (r == null || !context.mounted) return;
+  switch (r) {
+    case 'open':
+      await openKnowledge(context, f);
+    case 'pin':
+      pinKnowledge(p, f);
+    case 'drop':
+      dropKnowledge(context, p, f);
   }
 }
 

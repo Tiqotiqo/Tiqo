@@ -5,6 +5,7 @@ import '../../app/lang.dart';
 import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../../logic/assistant.dart';
+import '../../logic/epub.dart' show foldText;
 import '../../logic/projects.dart';
 import '../common.dart';
 import '../dots.dart';
@@ -141,8 +142,11 @@ class KnowMeter extends StatelessWidget {
 }
 
 class ProjectSide extends StatelessWidget {
-  const ProjectSide(this.p, {super.key});
+  const ProjectSide(this.p, {super.key, this.chat, this.onChat});
   final Project p;
+
+  final ChatThread? chat;
+  final ValueChanged<ChatThread>? onChat;
 
   @override
   Widget build(BuildContext context) {
@@ -160,15 +164,81 @@ class ProjectSide extends StatelessWidget {
           icon: p.rules.isEmpty ? Ic.plus : Ic.pencil,
           tip: tr('Edit the instructions', 'Editar las instrucciones'),
           onTap: () => editRules(context, p),
-          child: Text(
-            p.rules.isEmpty ? tr('How you want Tiqo to answer here', 'Cómo quieres que conteste Tiqo aquí') : p.rules,
-            maxLines: 6,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: Fs.sm, height: 1.5, fontWeight: FontWeight.w500, color: p.rules.isEmpty ? C.faint : C.text2),
-          ),
+          child: p.rules.isEmpty
+              ? Text(tr('How you want Tiqo to answer here', 'Cómo quieres que conteste Tiqo aquí'), style: TextStyle(fontSize: Fs.sm, height: 1.5, fontWeight: FontWeight.w500, color: C.faint))
+              : FadedText(p.rules, onTap: () => editRules(context, p)),
         ),
+        if (onChat != null) OtherChats(p, chat: chat, onChat: onChat!, top: line),
       ]),
     );
+  }
+}
+
+class OtherChats extends StatelessWidget {
+  const OtherChats(this.p, {super.key, this.chat, required this.onChat, this.top});
+  final Project p;
+  final ChatThread? chat;
+  final ValueChanged<ChatThread> onChat;
+  final Widget? top;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = [for (final t in projectChats(Vault.instance, p)) if (t != chat) t];
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ?top,
+      _Label(tr('Other chats', 'Otros chats'), count: list.length),
+      const SizedBox(height: Sp.xs),
+      for (final t in list.take(6))
+        Bleed(
+          child: Hover(
+            onTap: () => onChat(t),
+            r: R.sm,
+            padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+            builder: (h) => SizedBox(
+              height: touchUI(context) ? 44 : 32,
+              child: Row(children: [
+                Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text : C.text2))),
+                const SizedBox(width: Sp.sm),
+                Text(fmtShortDay(t.updated, DateTime.now()), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+              ]),
+            ),
+          ),
+        ),
+      if (list.length > 6) Padding(padding: const EdgeInsets.only(top: Sp.xs), child: Text(tr('and ${list.length - 6} more', 'y ${list.length - 6} más'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint))),
+    ]);
+  }
+}
+
+class FadedText extends StatelessWidget {
+  const FadedText(this.text, {super.key, required this.onTap, this.lines = 7});
+  final String text;
+  final VoidCallback onTap;
+  final int lines;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(fontSize: Fs.sm, height: 1.5, fontWeight: FontWeight.w500, color: C.text2);
+    return LayoutBuilder(builder: (context, box) {
+      final paint = TextPainter(text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)), textDirection: Directionality.of(context), textScaler: MediaQuery.textScalerOf(context), maxLines: lines)..layout(maxWidth: box.maxWidth);
+      final long = paint.didExceedMaxLines;
+      paint.dispose();
+      final body = Text(text, maxLines: lines, overflow: TextOverflow.clip, style: style);
+      return MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: !long
+              ? body
+              : ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Colors.white, Colors.transparent], stops: [0, .5, 1]).createShader(r),
+                  child: body,
+                ),
+        ),
+      );
+    });
   }
 }
 
@@ -254,19 +324,52 @@ class _Files extends StatelessWidget {
       );
 }
 
-class KnowList extends StatelessWidget {
+class KnowList extends StatefulWidget {
   const KnowList(this.p, {super.key});
   final Project p;
 
   @override
+  State<KnowList> createState() => _KnowListState();
+}
+
+class _KnowListState extends State<KnowList> {
+  final _find = TextEditingController();
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
+  }
+
+  static String _say(KnowSort k) => switch (k) {
+        KnowSort.added => tr('Latest first', 'Últimos primero'),
+        KnowSort.name => tr('Name', 'Nombre'),
+        KnowSort.size => tr('Size', 'Tamaño'),
+      };
+
+  Future<void> _order(BuildContext context, KnowSort now) async {
+    final r = rectOf(context);
+    final got = await menuAt<KnowSort>(context, r?.bottomLeft ?? Offset.zero, [for (final k in KnowSort.values) MenuOpt(k, _say(k), selected: k == now)], title: tr('Sort by', 'Ordenar por'), anchor: r);
+    if (got == null || !mounted) return;
+    AppState.instance.setSetting('aiKnowSort', got.name);
+    setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final p = widget.p;
+    final by = KnowSort.values.asNameMap()[AppState.instance.setting<String>('aiKnowSort', 'added')] ?? KnowSort.added;
+    final search = p.files.length > 6, q = search ? foldText(_find.text.trim()) : '';
+    final files = [for (final f in sortKnowledge(Vault.instance, p.files, by)) if (q.isEmpty || foldText(knowName(Vault.instance, f)).contains(q)) f];
     final v = Vault.instance, s = AppState.instance, subject = v.subjects[p.subjectId];
     final pr = providerById(s.setting('aiProvider', 'anthropic'));
     final sees = modelSees(pr, s.setting<String>('aiModel:${pr.id}', pr.model)) == true;
     final pics = p.files.where((f) => f.isImage).length;
-    Widget row({required Widget icon, required String name, required String sub, VoidCallback? onTap, VoidCallback? onRemove, bool dead = false}) => Bleed(
-          child: Hover(
+    Widget row({required Widget icon, required String name, required String sub, VoidCallback? onTap, VoidCallback? onRemove, KnowFile? file, bool dead = false}) => Bleed(
+          child: Builder(builder: (bc) => Hover(
             onTap: onTap,
+            onSecondary: file == null ? null : (at) => knowFileMenu(bc, p, file, at),
+            onLongPress: file == null ? null : () => knowFileMenu(bc, p, file, rectOf(bc)!.centerLeft),
             r: R.sm,
             padding: const EdgeInsets.only(left: Sp.sm, right: Sp.xs),
             builder: (h) => SizedBox(
@@ -276,13 +379,18 @@ class KnowList extends StatelessWidget {
                 const SizedBox(width: Sp.sm + 2),
                 Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: dead ? C.dim : (h ? C.text : C.text2)))),
                 const SizedBox(width: Sp.sm),
+                if (file != null && (file.pinned || (h && !touchUI(context))))
+                  Tooltip(
+                    message: file.pinned ? tr('Unpin', 'Dejar de fijar') : tr('Pin', 'Fijar'),
+                    child: Hover(onTap: () => pinKnowledge(p, file), r: R.xs, builder: (x) => SizedBox.square(dimension: 24, child: Icon(Ic.pin, size: 13, color: x ? C.text : (file.pinned ? C.muted : C.faint)))),
+                  ),
                 if (onRemove != null && (h || touchUI(context)))
                   Tooltip(message: tr('Remove from the project', 'Quitar del proyecto'), child: Hover(onTap: onRemove, r: R.xs, builder: (x) => SizedBox.square(dimension: 24, child: Icon(Ic.x, size: 13, color: x ? C.text : C.faint))))
                 else
                   Padding(padding: const EdgeInsets.only(right: Sp.xs), child: Text(sub, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
               ]),
             ),
-          ),
+          )),
         );
     return ListenableBuilder(
       listenable: KnowLoad.instance,
@@ -296,9 +404,37 @@ class KnowList extends StatelessWidget {
             KnowMeter(p),
             const SizedBox(height: Sp.sm),
           ],
+          if (search) Padding(padding: const EdgeInsets.only(bottom: Sp.xs), child: Field(controller: _find, dense: true, icon: Ic.search, hint: tr('Search files', 'Buscar archivos'), onChanged: (_) => setState(() {}))),
+          if (p.files.length > 1)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Transform.translate(
+                offset: const Offset(-Sp.sm, 0),
+                child: Tooltip(
+                  message: tr('Sort by', 'Ordenar por'),
+                  child: Builder(
+                    builder: (bc) => Hover(
+                      onTap: () => _order(bc, by),
+                      r: R.sm,
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+                      builder: (h) => SizedBox(
+                        height: touchUI(context) ? 40 : 28,
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Text(_say(by), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: h ? C.text : C.faint)),
+                          const SizedBox(width: Sp.xs),
+                          Icon(Ic.mExpandMoreRounded, size: 13, color: h ? C.text : C.faint),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           if (subject != null) row(icon: Glyph(subjectGlyph(subject), size: 15, color: C.ink(pigment(Color(subject.color)))), name: tr('${subject.name}: topics and exams', '${subject.name}: temas y exámenes'), sub: '', onRemove: () => v.saveProject(p..subjectId = '')),
-          for (final f in p.files)
+          if (q.isNotEmpty && files.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: Sp.xs), child: Text(tr('Nothing with "${_find.text.trim()}"', 'Nada con «${_find.text.trim()}»'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint))),
+          for (final f in files)
             row(
+              file: f,
               icon: Icon(f.isNote ? Ic.notebook : (f.isImage ? Ic.gallery : Ic.fileText), size: 15, color: C.muted),
               name: knowName(v, f),
               dead: knowLost(v, f),
@@ -328,7 +464,8 @@ String sizeText(int chars) {
 }
 
 class ProjectBrief extends StatelessWidget {
-  const ProjectBrief(this.p, {super.key});
+  const ProjectBrief(this.p, {super.key, this.inSheet = false});
+  final bool inSheet;
   final Project p;
 
   void _files(BuildContext context) => showSqDialog<void>(
@@ -373,7 +510,7 @@ class ProjectBrief extends StatelessWidget {
               );
           return Container(
             padding: const EdgeInsets.all(Sp.xs),
-            decoration: sqBox(color: C.light && !phone ? C.s3 : C.s4, r: R.lg),
+            decoration: sqBox(color: C.light && (inSheet || !phone) ? C.s3 : C.s4, r: R.lg),
             child: Column(children: [
               row(Ic.fileText, tr('Knowledge', 'Lo que sabe'), left > 0 ? tr('Reading…', 'Leyendo…') : (n == 0 ? tr('Add files or notes', 'Añade archivos o notas') : '${countOf(n, 'file', 'files', 'archivo', 'archivos')}${fit.whole ? '' : tr(' · in parts', ' · por partes')}'), () => _files(context)),
               row(Ic.magic, tr('Memory', 'Memoria'), m == 0 ? (p.remembers ? tr('Empty', 'Vacía') : tr('Off', 'Apagada')) : countOf(m, 'thing', 'things', 'cosa', 'cosas'), () => editMemory(context, p)),
@@ -383,3 +520,26 @@ class ProjectBrief extends StatelessWidget {
         },
       );
 }
+
+Future<void> projectSheet(BuildContext context, Project p, {ChatThread? chat, required ValueChanged<ChatThread> onChat}) => showSqDialog<void>(
+      context,
+      scroll: true,
+      builder: (ctx) => ListenableBuilder(
+        listenable: Vault.instance,
+        builder: (ctx, _) => SqAlert(
+          title: p.name,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            ProjectBrief(p, inSheet: true),
+            OtherChats(
+              p,
+              chat: chat,
+              top: const SizedBox(height: Sp.xl),
+              onChat: (t) {
+                Navigator.pop(ctx);
+                onChat(t);
+              },
+            ),
+          ]),
+        ),
+      ),
+    );

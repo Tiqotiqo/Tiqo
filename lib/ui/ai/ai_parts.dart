@@ -30,6 +30,22 @@ import 'chat_run.dart';
   return (said.join('\n').trim(), done);
 }
 
+String withoutHalfMath(String t) {
+  var fence = false, at = 0, open = -1;
+  for (final l in t.split('\n')) {
+    final s = l.trimLeft();
+    if (open < 0 && (s.startsWith('```') || s.startsWith('~~~'))) {
+      fence = !fence;
+    } else if (!fence) {
+      for (final m in r'$$'.allMatches(l)) {
+        open = open < 0 ? at + m.start : -1;
+      }
+    }
+    at += l.length + 1;
+  }
+  return open < 0 ? t : t.substring(0, open).trimRight();
+}
+
 class ChatMarkdown extends StatelessWidget {
   const ChatMarkdown(this.text, {super.key, this.live = false});
   final String text;
@@ -37,7 +53,7 @@ class ChatMarkdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SelectionArea(child: MarkdownBody(
-        data: live ? withoutGaps(text) : prepRich(withoutGaps(text)),
+        data: prepRich(withoutGaps(live ? withoutHalfMath(text) : text)),
         builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder(), ...InkBuilder.both()},
         inlineSyntaxes: [InlineMathSyntax(), MarkSyntax()],
         styleSheet: mdStyle(context),
@@ -270,7 +286,7 @@ class _ChatQuestionState extends State<ChatQuestion> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: Sp.lg - 2, vertical: Sp.sm + 2),
                     decoration: sqBox(color: C.s7, r: R.xl - 2),
-                    child: SelectableText(m.text, style: TextStyle(color: C.text, fontWeight: FontWeight.w500, fontSize: Fs.md, height: 1.45)),
+                    child: _LongText(m),
                   ),
                 ),
               ),
@@ -280,6 +296,84 @@ class _ChatQuestionState extends State<ChatQuestion> {
         ]),
       ),
     );
+  }
+}
+
+class _LongText extends StatefulWidget {
+  const _LongText(this.m);
+  final ChatMsg m;
+
+  @override
+  State<_LongText> createState() => _LongTextState();
+}
+
+class _LongTextState extends State<_LongText> {
+  static const _shown = 9, _most = 14;
+
+  static final _opened = Expando<bool>();
+  final _btn = GlobalKey();
+  (String, double, TextScaler, TextStyle)? _for;
+  double? _cut;
+
+  bool get _open => _opened[widget.m] ?? false;
+
+  double? _measure(BuildContext context, double w, TextStyle style) {
+    final text = widget.m.text;
+    if (text.length < 300 && '\n'.allMatches(text).length < _most) return null;
+    final key = (text, w, MediaQuery.textScalerOf(context), DefaultTextStyle.of(context).style.merge(style));
+    if (key == _for) return _cut;
+    _for = key;
+    final p = TextPainter(text: TextSpan(text: text, style: key.$4), textDirection: TextDirection.ltr, textScaler: key.$3)..layout(maxWidth: w);
+    final lines = p.computeLineMetrics();
+    _cut = lines.length <= _most ? null : p.height / lines.length * _shown;
+    p.dispose();
+    return _cut;
+  }
+
+  void _toggle() {
+    final scroll = Scrollable.maybeOf(context)?.position, view = Scrollable.maybeOf(context)?.context;
+    final top = view == null ? 0.0 : rectOf(view)?.top ?? 0.0;
+    final hidden = _open && (rectOf(context)?.top ?? top) < top, was = _btn.currentContext == null ? null : rectOf(_btn.currentContext!)?.top;
+    setState(() => _opened[widget.m] = !_open);
+    if (!hidden || was == null || scroll == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _btn.currentContext == null) return;
+      final now = rectOf(_btn.currentContext!)?.top ?? was;
+      scroll.jumpTo((scroll.pixels + now - was).clamp(scroll.minScrollExtent, scroll.maxScrollExtent));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(color: C.text, fontWeight: FontWeight.w500, fontSize: Fs.md, height: 1.45);
+    return LayoutBuilder(builder: (context, box) {
+      final cut = _measure(context, box.maxWidth, style);
+      final text = SelectableText(widget.m.text, style: style);
+      if (cut == null) return text;
+      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (_open)
+          text
+        else
+          ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Color(0x00FFFFFF)], stops: [.6, 1]).createShader(r),
+            child: ClipRect(child: SizedBox(height: cut, child: OverflowBox(alignment: Alignment.topLeft, minHeight: 0, maxHeight: double.infinity, child: text))),
+          ),
+        Transform.translate(
+          offset: const Offset(-Sp.sm, 0),
+          child: Hover(
+            key: _btn,
+            onTap: _toggle,
+            r: R.sm,
+            padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+            builder: (h) => SizedBox(
+              height: touchUI(context) ? 40 : 28,
+              child: Center(widthFactor: 1, child: Text(_open ? tr('Show less', 'Mostrar menos') : tr('Show more', 'Mostrar más'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: h ? C.text : C.text2))),
+            ),
+          ),
+        ),
+      ]);
+    });
   }
 }
 

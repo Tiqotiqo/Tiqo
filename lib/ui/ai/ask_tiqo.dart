@@ -15,7 +15,7 @@ Future<void> askTiqo(BuildContext context, {bool voice = false, String? prompt, 
     return;
   }
   talk.begin(view: view, files: files, task: task);
-  final panel = TiqoPanel(voice: voice, prompt: prompt, ate: files.isNotEmpty);
+  final panel = TiqoPanel(voice: voice, prompt: prompt, ate: files.isNotEmpty, from: from);
   try {
     if (mSheets(context)) {
       await showMSheet<void>(context, scroll: false, builder: (_) => panel);
@@ -40,10 +40,7 @@ class _FromTiqo extends RawDialogRoute<void> {
             delegate: _Beside(from),
             child: Material(
               color: Colors.transparent,
-              child: Container(
-                decoration: sqBox(color: C.s5, r: R.x2, border: C.line, shadow: Sh.modal),
-                child: child,
-              ),
+              child: child,
             ),
           )),
         );
@@ -61,7 +58,7 @@ class _FromTiqo extends RawDialogRoute<void> {
       child: child,
       builder: (_, child) {
         final v = reduceMotion ? 1.0 : (a.status == AnimationStatus.reverse ? Mo.exit.transform(a.value) : Mo.enter.transform(a.value));
-        return Opacity(opacity: a.value.clamp(0, 1), child: Transform.scale(scale: .82 + .18 * v, alignment: at, child: child));
+        return Opacity(opacity: (a.value * 2.4).clamp(0, 1), child: Transform.scale(scale: .94 + .06 * v, alignment: at, child: child));
       },
     );
   }
@@ -72,7 +69,7 @@ class _Beside extends SingleChildLayoutDelegate {
   final Rect pet;
 
   @override
-  BoxConstraints getConstraintsForChild(BoxConstraints c) => BoxConstraints(maxWidth: 440, minWidth: 440, maxHeight: (c.maxHeight - Sp.xl).clamp(0, 640)).enforce(c.loosen());
+  BoxConstraints getConstraintsForChild(BoxConstraints c) => BoxConstraints(maxWidth: 440, minWidth: 440, maxHeight: (c.maxHeight - Sp.xl).clamp(0, 640 + TiqoPanel.lift)).enforce(c.loosen());
 
   @override
   Offset getPositionForChild(Size size, Size child) {

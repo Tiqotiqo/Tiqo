@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../dots.dart' show pigment;
 import '../../app/icons.dart';
 import '../../app/lang.dart';
+import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../data/vault.dart';
 import '../../logic/epub.dart' show foldText;
@@ -16,11 +17,20 @@ import 'project_edit.dart';
 
 String _group(DateTime d, DateTime now) {
   final n = calDays(d, now);
-  if (n <= 0) return tr('Today', 'Hoy');
-  if (n == 1) return tr('Yesterday', 'Ayer');
-  if (n < 7) return tr('This week', 'Esta semana');
-  return n < 31 ? tr('This month', 'Este mes') : tr('Older', 'Antes');
+  if (n <= 0) return 'today';
+  if (n == 1) return 'yesterday';
+  if (n < 7) return 'week';
+  return n < 31 ? 'month' : 'older';
 }
+
+String _groupName(String g) => switch (g) {
+      'pinned' => tr('Pinned', 'Fijados'),
+      'today' => tr('Today', 'Hoy'),
+      'yesterday' => tr('Yesterday', 'Ayer'),
+      'week' => tr('This week', 'Esta semana'),
+      'month' => tr('This month', 'Este mes'),
+      _ => tr('Older', 'Antes'),
+    };
 
 class ChatList extends StatefulWidget {
   const ChatList({super.key, required this.onOpen, required this.onNew, required this.onProjects, required this.onProject, this.at, this.inProjects = false, this.side = kSide});
@@ -44,6 +54,48 @@ class _ChatListState extends State<ChatList> {
     super.dispose();
   }
 
+  Set<String> get _folded => AppState.instance.setting<String>('chatFolds', '').split(',').where((x) => x.isNotEmpty).toSet();
+
+  void _fold(String g) {
+    final now = _folded;
+    if (!now.remove(g)) now.add(g);
+    AppState.instance.setSettingQuiet('chatFolds', now.join(','));
+    setState(() {});
+  }
+
+  Widget _head(String g, double side, {required bool first, required bool folded}) => Padding(
+        padding: EdgeInsets.fromLTRB(side - Sp.sm, first ? Sp.xs : Sp.md, side - Sp.sm, 0),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Semantics(
+            button: true,
+            expanded: !folded,
+            child: Hover(
+              onTap: () => _fold(g),
+              r: R.sm,
+              hoverColor: Colors.transparent,
+              padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+              builder: (h) => ConstrainedBox(
+                constraints: BoxConstraints(minHeight: touchUI(context) ? 36 : 26),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Flexible(child: Text(_groupName(g), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: h ? C.text2 : C.faint))),
+                  const SizedBox(width: Sp.xs),
+                  AnimatedOpacity(
+                    duration: Mo.fast,
+                    opacity: h || folded || touchUI(context) ? 1 : 0,
+                    child: AnimatedRotation(turns: folded ? 0 : .25, duration: reduceMotion ? Duration.zero : Mo.fast, child: Icon(Ic.chevronRight, size: 12, color: h ? C.text2 : C.faint)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _project(Project p) => Builder(
+        builder: (bc) => _Entry(p.name, glyph: p.icon, tint: C.ink(pigment(Color(p.color))), on: widget.at == p, onTap: () => widget.onProject(p), onMenu: (at) => projectMenu(bc, p, at)),
+      );
+
   @override
   Widget build(BuildContext context) {
     final v = Vault.instance, now = DateTime.now();
@@ -62,20 +114,30 @@ class _ChatListState extends State<ChatList> {
       for (final p in found) {
         rows.add(Padding(
           padding: EdgeInsets.symmetric(horizontal: side - Sp.sm),
-          child: _Entry(p.name, glyph: p.icon, tint: C.ink(pigment(Color(p.color))), on: widget.at == p, onTap: () => widget.onProject(p)),
+          child: _project(p),
         ));
       }
     }
+    final folds = q.isEmpty ? _folded : const <String>{};
+    final pins = q.isEmpty ? [for (final p in projectList(v)) if (p.pinned) p] : const <Project>[];
+    final open = !folds.contains('pinned');
+    if (pins.isNotEmpty) {
+      group = 'pinned';
+      rows.add(_head(group, side, first: true, folded: !open));
+      if (open) {
+        for (final p in pins) {
+          rows.add(Padding(key: ValueKey('p:${p.id}'), padding: EdgeInsets.symmetric(horizontal: side - Sp.sm), child: _project(p)));
+        }
+      }
+    }
     for (final t in list) {
-      final g = t.pinned ? tr('Pinned', 'Fijados') : _group(t.updated, now);
+      final g = t.pinned ? 'pinned' : _group(t.updated, now);
       final p = v.projectOf(t), bit = q.isEmpty || foldText(t.title).contains(q) ? '' : _snippet(t, q);
       if (g != group) {
         group = g;
-        rows.add(Padding(
-          padding: EdgeInsets.fromLTRB(side, rows.isEmpty ? Sp.sm : Sp.lg, side, Sp.xs),
-          child: Text(g, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
-        ));
+        rows.add(_head(g, side, first: rows.isEmpty, folded: folds.contains(g)));
       }
+      if (folds.contains(g)) continue;
       rows.add(Padding(
         key: ValueKey(t.id),
         padding: EdgeInsets.symmetric(horizontal: side - Sp.sm),
@@ -118,7 +180,7 @@ class _ChatListState extends State<ChatList> {
         padding: EdgeInsets.fromLTRB(side - Sp.sm, 0, side - Sp.sm, Sp.sm),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _Entry(tr('New chat', 'Chat nuevo'), icon: Ic.squarePen, strong: true, onTap: widget.onNew),
-          _Entry(tr('Projects', 'Proyectos'), icon: Ic.folder, strong: true, on: widget.inProjects || widget.at != null, onTap: widget.onProjects),
+          _Entry(tr('Projects', 'Proyectos'), icon: Ic.folder, strong: true, on: widget.inProjects || (widget.at != null && !(open && pins.contains(widget.at))), onTap: widget.onProjects),
         ]),
       ),
       if (v.threadList.length + v.projects.length > 5 || _find.text.isNotEmpty)
@@ -127,7 +189,7 @@ class _ChatListState extends State<ChatList> {
           child: Field(controller: _find, dense: true, icon: Ic.search, hint: tr('Search chats and projects', 'Buscar chats y proyectos'), onChanged: (_) => setState(() {})),
         ),
       Expanded(
-        child: list.isEmpty && found.isEmpty
+        child: rows.isEmpty
             ? Padding(
                 padding: EdgeInsets.fromLTRB(side, Sp.md, side, 0),
                 child: Text(q.isEmpty ? tr('Your chats will be here', 'Aquí estarán tus chats') : tr('Nothing with "${_find.text.trim()}"', 'Nada con «${_find.text.trim()}»'), style: TextStyle(fontSize: Fs.sm, height: 1.4, color: C.faint)),
@@ -149,29 +211,33 @@ String _snippet(ChatThread t, String q) {
 }
 
 class _Entry extends StatelessWidget {
-  const _Entry(this.label, {this.icon, this.glyph, this.tint, required this.onTap, this.on = false, this.strong = false});
+  const _Entry(this.label, {this.icon, this.glyph, this.tint, required this.onTap, this.onMenu, this.on = false, this.strong = false});
   final String label;
   final IconData? icon;
   final String? glyph;
   final Color? tint;
   final bool on, strong;
   final VoidCallback onTap;
+  final ValueChanged<Offset>? onMenu;
 
   @override
   Widget build(BuildContext context) {
     final phone = MediaQuery.sizeOf(context).width < 600;
     return Hover(
       onTap: onTap,
+      onSecondary: onMenu,
+      onLongPress: onMenu == null ? null : () => onMenu!(rectOf(context)!.centerLeft + const Offset(Sp.xl, 0)),
       on: on,
       onColor: C.active,
       r: R.sm,
-      padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+      padding: EdgeInsets.only(left: Sp.sm, right: onMenu == null ? Sp.sm : 0),
       builder: (h) => SizedBox(
-        height: touchUI(context) ? 44 : 34,
+        height: touchUI(context) ? (phone && glyph != null ? 48 : 44) : 34,
         child: Row(children: [
           if (glyph != null) Glyph(glyph!, size: 16, color: tint) else Icon(icon, size: 16, color: h || on ? C.text : C.text2),
           const SizedBox(width: Sp.sm + 2),
-          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: phone ? Fs.base : Fs.sm, fontWeight: strong ? FontWeight.w600 : FontWeight.w500, color: h || on ? C.text : C.text2))),
+          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: phone ? Fs.base : Fs.sm, fontWeight: strong ? FontWeight.w600 : FontWeight.w500, color: h || on || (phone && glyph != null) ? C.text : C.text2))),
+          if (onMenu != null && (h || touchUI(context))) Builder(builder: (ic) => IconBtn(Ic.ellipsis, size: 30, iconSize: 15, color: C.faint, tip: tr('More', 'Más'), onTap: () => onMenu!(rectOf(ic)!.bottomLeft))),
         ]),
       ),
     );

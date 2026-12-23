@@ -58,7 +58,15 @@ class ProjectFolder extends StatelessWidget {
                 child: Row(children: [
                   Glyph(p.icon, size: 20, color: C.ink(c)),
                   const Spacer(),
-                  if (p.pinned && !(h && !touch)) Icon(Ic.pin, size: 14, color: C.muted),
+                  if (p.pinned || (h && !touch))
+                    Tooltip(
+                      message: p.pinned ? tr('Unpin', 'Dejar de fijar') : tr('Pin', 'Fijar'),
+                      child: Hover(
+                        onTap: () => v.saveProject(p..pinned = !p.pinned, touch: false),
+                        r: R.xs,
+                        builder: (x) => SizedBox.square(dimension: 24, child: Icon(p.pinned ? IcF.pin : Ic.pin, size: 14, color: x ? C.text : (p.pinned ? C.text2 : C.muted))),
+                      ),
+                    ),
                   if (h && !touch) Builder(builder: (bc) => IconBtn(Ic.ellipsis, size: 24, iconSize: 15, color: C.muted, tip: tr('More', 'Más'), onTap: () => onMenu(rectOf(bc)!.bottomLeft))),
                 ]),
               ),

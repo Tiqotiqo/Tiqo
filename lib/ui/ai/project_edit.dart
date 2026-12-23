@@ -11,10 +11,13 @@ import '../glyph.dart';
 import '../kit.dart';
 import 'project_folder.dart';
 import 'project_know.dart';
+import 'project_settings.dart';
+
+export 'project_settings.dart' show ProjectPart, projectSettings;
 
 const _icons = ['sol:folder2', 'book', 'student', 'brain', 'pen', 'code', 'rocket', 'target', 'briefcase', 'flag', 'music', 'heart'];
 
-Future<Project?> editProject(BuildContext context, {Project? p, Subject? from}) => showSqDialog<Project>(context, width: 500, scroll: true, builder: (_) => _Edit(p, from));
+Future<Project?> editProject(BuildContext context, {Subject? from}) => showSqDialog<Project>(context, width: 500, scroll: true, builder: (_) => _Edit(from));
 
 Project projectFromSubject(BuildContext context, Subject s) {
   final v = Vault.instance, p = projectFrom(v, s)..icon = subjectGlyph(s);
@@ -24,8 +27,7 @@ Project projectFromSubject(BuildContext context, Subject s) {
 }
 
 class _Edit extends StatefulWidget {
-  const _Edit(this.p, this.from);
-  final Project? p;
+  const _Edit(this.from);
   final Subject? from;
 
   @override
@@ -33,12 +35,12 @@ class _Edit extends StatefulWidget {
 }
 
 class _EditState extends State<_Edit> {
-  late final _name = TextEditingController(text: widget.p?.name ?? widget.from?.name ?? '');
-  late final _about = TextEditingController(text: widget.p?.about ?? '');
-  late final _cat = TextEditingController(text: widget.p?.category ?? widget.from?.name ?? '');
-  late int _color = widget.p?.color ?? widget.from?.color ?? C.palette[Vault.instance.projects.length % C.palette.length];
-  late String _icon = widget.p?.icon ?? subjectGlyph(widget.from);
-  late String _subject = widget.p?.subjectId ?? widget.from?.id ?? '';
+  late final _name = TextEditingController(text: widget.from?.name ?? '');
+  late final _about = TextEditingController();
+  late final _cat = TextEditingController(text: widget.from?.name ?? '');
+  late int _color = widget.from?.color ?? C.palette[Vault.instance.projects.length % C.palette.length];
+  late String _icon = subjectGlyph(widget.from);
+  late String _subject = widget.from?.id ?? '';
   bool _bring = true;
 
   @override
@@ -52,8 +54,7 @@ class _EditState extends State<_Edit> {
   void _save() {
     final v = Vault.instance, name = _name.text.trim();
     if (name.isEmpty) return;
-    final fresh = widget.p == null;
-    final p = widget.p ?? Project(id: v.newId(), name: name);
+    final p = Project(id: v.newId(), name: name);
     p
       ..name = name
       ..about = _about.text.trim()
@@ -63,7 +64,7 @@ class _EditState extends State<_Edit> {
       ..subjectId = _subject;
     v.saveProject(p);
     final s = v.subjects[_subject];
-    if (fresh && _bring && s != null) unawaited(addSubject(context, p, s));
+    if (_bring && s != null) unawaited(addSubject(context, p, s));
     Navigator.pop(context, p);
   }
 
@@ -75,13 +76,13 @@ class _EditState extends State<_Edit> {
     return CallbackShortcuts(
       bindings: const {},
       child: SqAlert(
-        title: widget.p == null ? tr('New project', 'Proyecto nuevo') : tr('Edit project', 'Editar proyecto'),
+        title: tr('New project', 'Proyecto nuevo'),
         actions: ListenableBuilder(
           listenable: _name,
           builder: (ctx, _) => Row(children: [
             Expanded(child: Btn(tr('Cancel', 'Cancelar'), pill: true, onTap: () => Navigator.pop(context))),
             const SizedBox(width: Sp.sm + 2),
-            Expanded(child: Btn(widget.p == null ? tr('Create', 'Crear') : tr('Save', 'Guardar'), pill: true, primary: true, onTap: _name.text.trim().isEmpty ? null : _save)),
+            Expanded(child: Btn(tr('Create', 'Crear'), pill: true, primary: true, onTap: _name.text.trim().isEmpty ? null : _save)),
           ]),
         ),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -110,7 +111,7 @@ class _EditState extends State<_Edit> {
                       final off = foldEq(_cat.text, c);
                       _cat.text = off ? '' : c;
                       _subject = off ? '' : s?.id ?? '';
-                      if (!off && s != null && widget.p == null) {
+                      if (!off && s != null) {
                         _color = s.color;
                         _icon = subjectGlyph(s);
                         if (_name.text.trim().isEmpty) _name.text = s.name;
@@ -127,29 +128,39 @@ class _EditState extends State<_Edit> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(tr('Linked to ${linked.name}: Tiqo knows its topics and exams', 'Enlazado con ${linked.name}: Tiqo sabe sus temas y exámenes'), style: TextStyle(fontSize: Fs.sm, height: 1.4, color: C.muted, fontWeight: FontWeight.w500)),
-                    if (widget.p == null && has > 0) Text(countOf(has, 'note or file goes in', 'notes and files go in', 'apunte entra ya puesto', 'apuntes entran ya puestos'), style: TextStyle(fontSize: Fs.sm, height: 1.4, color: C.faint, fontWeight: FontWeight.w500)),
+                    if (has > 0) Text(countOf(has, 'note or file goes in', 'notes and files go in', 'apunte entra ya puesto', 'apuntes entran ya puestos'), style: TextStyle(fontSize: Fs.sm, height: 1.4, color: C.faint, fontWeight: FontWeight.w500)),
                   ]),
                 ),
-                if (widget.p == null && has > 0) ...[const SizedBox(width: Sp.md), Toggle(_bring, (x) => setState(() => _bring = x))],
+                if (has > 0) ...[const SizedBox(width: Sp.md), Toggle(_bring, (x) => setState(() => _bring = x))],
               ]),
             ),
           dialogLabel(tr('Color and icon', 'Color e icono')),
           ColorDots(value: _color, onChanged: (c) => setState(() => _color = c)),
           const SizedBox(height: Sp.md),
-          IconGrid(
-            value: _icon.startsWith('sol:') ? _icon : glyphKey(_icon),
-            color: C.ink(Color(_color)),
-            onChanged: (k) => setState(() => _icon = k),
-            resolve: glyphIcon,
-            items: [
-              for (final k in _icons) if (glyphIcon(k) case final IconData i) (k, i),
-              for (final e in glyphs.entries) if (!_icons.contains(e.key) && e.key != 'dot') (e.key, e.value),
-            ],
-          ),
+          ProjectIcons(value: _icon, color: _color, onChanged: (k) => setState(() => _icon = k)),
         ]),
       ),
     );
   }
+}
+
+class ProjectIcons extends StatelessWidget {
+  const ProjectIcons({super.key, required this.value, required this.color, required this.onChanged});
+  final String value;
+  final int color;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => IconGrid(
+        value: value.startsWith('sol:') ? value : glyphKey(value),
+        color: C.ink(Color(color)),
+        onChanged: onChanged,
+        resolve: glyphIcon,
+        items: [
+          for (final k in _icons) if (glyphIcon(k) case final IconData i) (k, i),
+          for (final e in glyphs.entries) if (!_icons.contains(e.key) && e.key != 'dot') (e.key, e.value),
+        ],
+      );
 }
 
 Future<void> editRules(BuildContext context, Project p) async {
@@ -209,19 +220,27 @@ Future<bool> projectMenu(BuildContext context, Project p, Offset at) async {
   if (r == null || !context.mounted) return false;
   switch (r) {
     case 'edit':
-      await editProject(context, p: p);
-      return false;
+      return projectSettings(context, p);
     case 'pin':
       v.saveProject(p..pinned = !p.pinned, touch: false);
       return false;
     case 'archive':
-      v.saveProject(p..archived = !p.archived, touch: false);
-      toast(context, p.archived ? tr('Archived. Its chats stay inside', 'Archivado. Sus chats siguen dentro') : tr('Back with the others', 'De vuelta con los demás'), onUndo: () => v.saveProject(p..archived = !p.archived, touch: false));
-      return p.archived;
+      return archiveProject(context, p);
     default:
-      final n = projectChats(v, p).length;
-      v.deleteProject(p);
-      toast(context, n == 0 ? tr('Project deleted', 'Proyecto borrado') : tr('Project deleted. Its chats are still in your list', 'Proyecto borrado. Sus chats siguen en tu lista'), onUndo: () => v.saveProject(p, touch: false));
-      return true;
+      return deleteProject(context, p);
   }
+}
+
+bool archiveProject(BuildContext context, Project p) {
+  final v = Vault.instance;
+  v.saveProject(p..archived = !p.archived, touch: false);
+  toast(context, p.archived ? tr('Archived. Its chats stay inside', 'Archivado. Sus chats siguen dentro') : tr('Back with the others', 'De vuelta con los demás'), onUndo: () => v.saveProject(p..archived = !p.archived, touch: false));
+  return p.archived;
+}
+
+bool deleteProject(BuildContext context, Project p) {
+  final v = Vault.instance, n = projectChats(v, p).length;
+  v.deleteProject(p);
+  toast(context, n == 0 ? tr('Project deleted', 'Proyecto borrado') : tr('Project deleted. Its chats are still in your list', 'Proyecto borrado. Sus chats siguen en tu lista'), onUndo: () => v.saveProject(p, touch: false));
+  return true;
 }

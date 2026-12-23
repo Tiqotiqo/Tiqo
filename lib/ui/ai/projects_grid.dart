@@ -1,9 +1,11 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 
 import '../../app/icons.dart';
 import '../../app/lang.dart';
+import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../../logic/epub.dart' show foldText;
 import '../../logic/projects.dart';
@@ -25,7 +27,82 @@ class ProjectsGrid extends StatefulWidget {
 
 class _ProjectsGridState extends State<ProjectsGrid> {
   final _find = TextEditingController();
-  bool _old = false;
+  bool _old = false, _seek = false, _had = false;
+
+  static const _sorts = ['recent', 'name', 'created'];
+  static String _sortName(String k) => switch (k) {
+        'name' => tr('Name', 'Nombre'),
+        'created' => tr('Date created', 'Fecha de creación'),
+        _ => tr('Most recent', 'Más recientes'),
+      };
+
+  String get _sort => AppState.instance.setting<String>('projectSort', 'recent');
+
+  List<Project> _sorted(List<Project> l) {
+    final by = _sort;
+    if (by == 'recent') return l;
+    final names = {for (final p in l) p: foldText(p.name)};
+    return l..sort((a, b) => a.pinned != b.pinned ? (a.pinned ? -1 : 1) : (by == 'name' ? names[a]!.compareTo(names[b]!) : b.created.compareTo(a.created)));
+  }
+
+  Future<void> _order(BuildContext context) async {
+    final at = rectOf(context)!, now = _sort;
+    final r = await menuAt<String>(context, at.bottomLeft, [for (final k in _sorts) MenuOpt(k, _sortName(k), selected: k == now)], title: tr('Sort by', 'Ordenar por'), anchor: at);
+    if (r == null || !mounted) return;
+    AppState.instance.setSettingQuiet('projectSort', r);
+    setState(() {});
+  }
+
+  void _search(bool on) => setState(() {
+        _seek = on;
+        if (!on) _find.clear();
+      });
+
+  Widget _tab(String label, int n, bool old) {
+    final on = _old == old;
+    return Semantics(
+      selected: on,
+      child: Hover(
+        onTap: () => setState(() => _old = old),
+        r: R.sm,
+        padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+        builder: (h) => ConstrainedBox(
+          constraints: BoxConstraints(minHeight: touchUI(context) ? 40 : 32),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: on ? C.text : (h ? C.text2 : C.faint)))),
+            if (n > 0) Padding(padding: const EdgeInsets.only(left: Sp.xs + 2), child: Text('$n', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: on ? C.muted : C.faint))),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _bar(double w, int live, int old) => _seek
+      ? Row(children: [
+          Expanded(
+            child: CallbackShortcuts(
+              bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => _search(false)},
+              child: Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: Field(controller: _find, dense: true, autofocus: true, icon: Ic.search, hint: tr('Search projects', 'Buscar proyectos'), onChanged: (_) => setState(() {})))),
+            ),
+          ),
+          const SizedBox(width: Sp.sm),
+          IconBtn(Ic.x, iconSize: 16, color: C.muted, tip: tr('Close search', 'Cerrar la búsqueda'), onTap: () => _search(false)),
+        ])
+      : Row(children: [
+          Expanded(
+            child: Transform.translate(
+              offset: const Offset(-Sp.sm, 0),
+              child: Row(children: [
+                Flexible(child: _tab(w < 480 ? tr('Yours', 'Tuyos') : tr('Your projects', 'Tus proyectos'), live, false)),
+                Flexible(child: _tab(tr('Archived', 'Archivados'), old, true)),
+              ]),
+            ),
+          ),
+          if (live + old > 1) ...[
+            IconBtn(Ic.search, iconSize: 16, color: C.muted, tip: tr('Search projects', 'Buscar proyectos'), onTap: () => _search(true)),
+            Builder(builder: (bc) => IconBtn(Ic.arrowDownUp, iconSize: 16, color: C.muted, tip: tr('Sort: ${_sortName(_sort)}', 'Orden: ${_sortName(_sort)}'), onTap: () => _order(bc))),
+          ],
+        ]);
 
   @override
   void dispose() {
@@ -38,8 +115,10 @@ class _ProjectsGridState extends State<ProjectsGrid> {
     final v = Vault.instance, side = widget.side;
     final q = foldText(_find.text.trim());
     bool hit(Project p) => q.isEmpty || foldText('${p.name} ${p.about} ${p.category}').contains(q);
-    final all = projectList(v), old = projectList(v, archived: true);
-    final list = all.where(hit).toList(), gone = old.where(hit).toList();
+    final all = _sorted(projectList(v)), old = _sorted(projectList(v, archived: true));
+    if (_old && _had && old.isEmpty) _old = false;
+    _had = old.isNotEmpty;
+    final list = q.isEmpty ? (_old ? old : all) : [...all, ...old].where(hit).toList();
     if (all.isEmpty && old.isEmpty) return _Empty(side: side, bottom: widget.bottom, onOpen: widget.onOpen);
     return LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth - side * 2, gap = w < 480 ? Sp.md : Sp.lg;
@@ -64,37 +143,16 @@ class _ProjectsGridState extends State<ProjectsGrid> {
         child: ListView(
           padding: EdgeInsets.fromLTRB(side, Sp.xs, side, Sp.x2 + widget.bottom),
           children: [
-            if (all.length + old.length > 6 || _find.text.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: Sp.lg),
-                child: Align(alignment: Alignment.centerLeft, child: SizedBox(width: w < 480 ? w : 320, child: Field(controller: _find, dense: true, icon: Ic.search, hint: tr('Search projects', 'Buscar proyectos'), onChanged: (_) => setState(() {})))),
-              ),
-            if (list.isEmpty && gone.isEmpty) Text(tr('No project with "${_find.text.trim()}"', 'Ningún proyecto con «${_find.text.trim()}»'), style: TextStyle(fontSize: Fs.md, color: C.faint, fontWeight: FontWeight.w500)) else grid(list),
-            if (gone.isNotEmpty) ...[
-              const SizedBox(height: Sp.xl),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Transform.translate(
-                  offset: const Offset(-Sp.sm, 0),
-                  child: Hover(
-                    onTap: () => setState(() => _old = !_old),
-                    r: R.sm,
-                    padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
-                    builder: (h) => SizedBox(
-                      height: touchUI(context) ? 40 : 32,
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text(tr('Archived', 'Archivados'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text : C.muted)),
-                        const SizedBox(width: Sp.xs + 2),
-                        Text('${gone.length}', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
-                        const SizedBox(width: Sp.xs),
-                        AnimatedRotation(turns: _old || q.isNotEmpty ? .25 : 0, duration: reduceMotion ? Duration.zero : Mo.fast, child: Icon(Ic.chevronRight, size: 14, color: C.faint)),
-                      ]),
-                    ),
-                  ),
-                ),
-              ),
-              if (_old || q.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: grid(gone)),
-            ],
+            Padding(padding: const EdgeInsets.only(bottom: Sp.md), child: _bar(w, all.length, old.length)),
+            if (list.isEmpty)
+              Text(
+                q.isNotEmpty
+                    ? tr('No project with "${_find.text.trim()}"', 'Ningún proyecto con «${_find.text.trim()}»')
+                    : (_old ? tr('Nothing archived. Finished ones can wait here, with their chats inside.', 'Nada archivado. Los que termines pueden esperar aquí, con sus chats dentro.') : tr('They are all archived', 'Están todos archivados')),
+                style: TextStyle(fontSize: Fs.md, height: 1.45, color: C.faint, fontWeight: FontWeight.w500),
+              )
+            else
+              grid(list),
           ],
         ),
       );

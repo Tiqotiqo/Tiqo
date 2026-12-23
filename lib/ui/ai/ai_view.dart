@@ -24,6 +24,7 @@ import '../../mobile/m_kit.dart' show M, MRound;
 import '../common.dart';
 import '../glyph.dart';
 import '../kit.dart';
+import '../mascot.dart' show MascotStage, mascotOn;
 import '../tiqo/tiqo_talk.dart' show TiqoTalk;
 import 'ai_config.dart';
 import 'ai_cover.dart';
@@ -32,6 +33,7 @@ import 'chat_composer.dart';
 import 'chat_list.dart';
 import 'chat_run.dart';
 import 'chat_start.dart';
+import 'chat_tiqo.dart';
 import 'project_edit.dart';
 import 'project_folder.dart';
 import 'project_know.dart';
@@ -79,7 +81,8 @@ class _AiViewState extends State<AiView> {
   final _focus = FocusNode();
   final _run = ChatRun.instance;
   _Face _face = _Face.chat;
-  bool _stick = true, _over = false;
+  bool _stick = true, _over = false, _overSide = false;
+  final _sideKey = GlobalKey();
   String _shown = '';
   Timer? _look;
   TiqoView? _front;
@@ -119,6 +122,7 @@ class _AiViewState extends State<AiView> {
     _run.live.removeListener(_follow);
     _focus.removeListener(_onFocus);
     _look?.cancel();
+    WidgetsBinding.instance.addPostFrameCallback((_) => MascotStage.chat.value = false);
     _scroll.dispose();
     _focus.dispose();
     super.dispose();
@@ -165,12 +169,14 @@ class _AiViewState extends State<AiView> {
     if (stick != _stick) setState(() => _stick = stick);
   }
 
+  bool get _leaving => _scroll.hasClients && _scroll.position.isScrollingNotifier.value && _scroll.position.userScrollDirection == ScrollDirection.forward;
+
   void _follow() {
-    if (_stick) _down(jump: true);
+    if (_stick && !_leaving) _down(jump: true);
   }
 
   void _down({bool jump = false, int tries = 5}) => WidgetsBinding.instance.addPostFrameCallback((_) async {
-        if (!mounted || !_scroll.hasClients || !_stick) return;
+        if (!mounted || !_scroll.hasClients || !_stick || (jump && _leaving)) return;
         final p = _scroll.position;
         if (!jump && !reduceMotion) {
           await _scroll.animateTo(p.maxScrollExtent, duration: Mo.slow, curve: Mo.ease);
@@ -281,9 +287,26 @@ class _AiViewState extends State<AiView> {
     if (on != _over) setState(() => _over = on);
   }
 
+  bool _onSide(Offset at) {
+    final c = _sideKey.currentContext;
+    return c != null && (rectOf(c)?.contains(at) ?? false);
+  }
+
+  void _hovering(DropEventDetails d) {
+    final side = _onSide(d.globalPosition);
+    if (side != _overSide) setState(() => _overSide = side);
+    _dragging(true);
+  }
+
+  void _toggleSide(BuildContext context, Project p, {required bool fits}) {
+    final s = AppState.instance, v = Vault.instance;
+    if (fits) return s.setSetting('aiContext', !s.setting<bool>('aiContext', true));
+    projectSheet(context, p, chat: v.thread, onChat: (t) => v.openChat(t.id));
+  }
+
   Future<void> _dropped(DropDoneDetails d) async {
     if (TiqoTalk.takes) return _dragging(false);
-    final p = _project;
+    final p = _project ?? (_onSide(d.globalPosition) ? Vault.instance.projectOf(Vault.instance.thread) : null);
     final list = [for (final f in d.files) (f.name.isEmpty ? f.path.split(RegExp(r'[\\/]')).last : f.name, () => f.readAsBytes())];
     setState(() {
       _over = false;
@@ -330,6 +353,17 @@ class _AiViewState extends State<AiView> {
   }
 
 
+  final _him = GlobalKey();
+
+  Widget _tiqo(ChatThread t, bool busy) => ValueListenableBuilder<String>(
+        valueListenable: _run.live,
+        builder: (_, text, _) => ChatTiqo(key: _him, busy: busy, writing: busy && text.isNotEmpty, steps: busy ? [...?_run.trace?.steps] : const [], last: t.msgs.lastOrNull, small: widget.compact || MediaQuery.sizeOf(context).width < 600),
+      );
+
+  void _stage(bool on) => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) MascotStage.chat.value = on;
+      });
+
   Widget _messages(Vault v, double side) {
     final t = v.thread, busy = _run.busyIn(t), ai = aiReady(AppState.instance);
     final ask = t.msgs.lastIndexWhere((m) => m.role == 'user');
@@ -344,8 +378,9 @@ class _AiViewState extends State<AiView> {
             key: ValueKey(t.id),
             controller: _scroll,
             padding: EdgeInsets.fromLTRB(side, 0, side, Sp.xl),
-            itemCount: t.msgs.length + extra,
+            itemCount: t.msgs.length + extra + (mascotOn ? 1 : 0),
             itemBuilder: (_, i) {
+              if (i == t.msgs.length + extra) return wrap(_tiqo(t, busy));
               if (i == t.msgs.length) return wrap(busy ? _Live(_run) : _Stopped(onRetry: _again));
               final m = t.msgs[i];
               void edit() {
@@ -408,11 +443,15 @@ class _AiViewState extends State<AiView> {
     final phone = MediaQuery.sizeOf(context).width < 600;
     final side = phone && !widget.compact ? M.side : (widget.compact ? Sp.lg : Sp.xl);
     if (_face == _Face.project && _project == null) _face = _Face.projects;
+    _stage(mascotOn && !empty && _face == _Face.chat);
     final cover = empty && _face == _Face.chat && !Wallpaper.instance.hasImage;
 
     return LayoutBuilder(builder: (context, box) {
       final wide = !widget.compact && box.maxWidth >= 900;
       final pr = _project;
+      final talk = _face == _Face.chat && !empty ? v.projectOf(v.thread) : null;
+      final fits = wide && box.maxWidth >= 1160;
+      final beside = talk != null && fits && s.setting<bool>('aiContext', true);
       final inside = pr != null || (empty && !widget.compact && !phone);
       final composer = ChatComposer(
         draft: _draft,
@@ -431,7 +470,7 @@ class _AiViewState extends State<AiView> {
         if (!empty && (!widget.compact || v.projectOf(v.thread) != null))
           Padding(
             padding: EdgeInsets.fromLTRB(side, 0, side, Sp.xs),
-            child: Center(child: SizedBox(width: _col, child: _Crumb(v.thread, short: widget.compact, onProject: _open))),
+            child: Center(child: SizedBox(width: _col, child: _Crumb(v.thread, short: widget.compact, onProject: _open, onSide: talk == null || fits ? null : (bc) => _toggleSide(bc, talk, fits: false)))),
           ),
         Expanded(
           child: empty
@@ -509,8 +548,14 @@ class _AiViewState extends State<AiView> {
       final inProjects = _face == _Face.projects || pr != null;
       final small = widget.compact ? 30.0 : 32.0, ico = widget.compact ? 16.0 : 18.0;
       final actions = [
+        if (talk != null && fits)
+          Builder(builder: (bc) => IconBtn(Ic.panelRight, tip: beside ? tr('Hide what the project knows', 'Ocultar lo que sabe el proyecto') : tr('What the project knows', 'Lo que sabe el proyecto'), size: small, iconSize: ico, on: beside, onTap: () => _toggleSide(bc, talk, fits: true))),
         if (_face == _Face.projects)
           if (widget.compact) IconBtn(Ic.plus, tip: tr('New project', 'Proyecto nuevo'), size: small, iconSize: ico, onTap: _create) else if (phone) IconBtn(Ic.plus, onTap: _create) else ...[Btn(tr('New project', 'Proyecto nuevo'), icon: Ic.plus, primary: true, onTap: _create), const SizedBox(width: Sp.sm)],
+        if (pr != null && !phone && !widget.compact)
+          IconBtn(Ic.settings, tip: tr('Project settings', 'Ajustes del proyecto'), size: small, iconSize: ico, onTap: () async {
+            if (await projectSettings(context, pr) && mounted) setState(() => _face = _Face.projects);
+          }),
         if (pr != null)
           Builder(
             builder: (bc) => phone && !widget.compact
@@ -574,17 +619,45 @@ class _AiViewState extends State<AiView> {
             ),
           Expanded(
             child: wide
-                ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SizedBox(width: 264, child: list), Expanded(child: body)])
+                ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SizedBox(width: 264, child: list),
+                    Expanded(child: body),
+                    if (beside)
+                      SizedBox(
+                        key: _sideKey,
+                        width: (box.maxWidth >= 1400 ? 336.0 : 288.0) + pageSide(context),
+                        child: Entrance(
+                          key: ValueKey(talk.id),
+                          offset: 0,
+                          child: EdgeFade(
+                            top: 12,
+                            bottom: 32,
+                            child: SingleChildScrollView(
+                              primary: false,
+                              padding: EdgeInsets.fromLTRB(0, Sp.xs, pageSide(context), Sp.x2),
+                              child: ProjectSide(talk, chat: v.thread, onChat: (t) => v.openChat(t.id)),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ])
                 : body,
           ),
         ]),
-        if (_over) Positioned.fill(child: IgnorePointer(child: _DropHint(compact: widget.compact, project: pr?.name))),
+        if (_over)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: _DropHint(compact: widget.compact, project: pr?.name, on: !beside || !_overSide)),
+                if (beside) SizedBox(width: (box.maxWidth >= 1400 ? 336.0 : 288.0) + pageSide(context), child: _DropHint(compact: true, project: talk.name, on: _overSide)),
+              ]),
+            ),
+          ),
       ]);
       final desk = !kIsWeb && (defaultTargetPlatform == TargetPlatform.linux || defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.macOS);
       if (!desk) return page;
       return DropTarget(
-        onDragEntered: (_) => _dragging(true),
-        onDragUpdated: (_) => _dragging(true),
+        onDragEntered: _hovering,
+        onDragUpdated: _hovering,
         onDragExited: (_) => _dragging(false),
         onDragDone: _dropped,
         child: page,
@@ -604,16 +677,18 @@ class BackLayerIf extends StatelessWidget {
 }
 
 class _Crumb extends StatelessWidget {
-  const _Crumb(this.t, {required this.onProject, this.short = false});
+  const _Crumb(this.t, {required this.onProject, this.short = false, this.onSide});
   final ChatThread t;
   final bool short;
   final ValueChanged<Project> onProject;
+  final ValueChanged<BuildContext>? onSide;
 
   @override
   Widget build(BuildContext context) {
     final p = Vault.instance.projectOf(t), tall = touchUI(context) ? 40.0 : 30.0;
-    return Bleed(
-      child: Row(children: [
+    return Row(children: [
+        Expanded(
+          child: Bleed(child: Row(children: [
         if (p != null) ...[
           Flexible(
             child: Hover(
@@ -651,8 +726,11 @@ class _Crumb extends StatelessWidget {
               ),
             ),
           ),
-      ]),
-    );
+          ])),
+        ),
+        if (onSide != null)
+          Builder(builder: (bc) => IconBtn(Ic.panelRight, tip: tr('What the project knows', 'Lo que sabe el proyecto'), size: tall, iconSize: 16, color: C.muted, onTap: () => onSide!(bc))),
+      ]);
   }
 }
 
@@ -670,7 +748,7 @@ class _Live extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (steps.isNotEmpty) ...[StepList(steps, live: true), const SizedBox(height: Sp.sm)],
               if (text.isNotEmpty) ChatMarkdown(text, live: true),
-              Padding(
+              if (!mascotOn) Padding(
                 padding: EdgeInsets.only(top: text.isEmpty ? 0 : Sp.sm),
                 child: SizedBox(
                   height: 24,
@@ -691,29 +769,64 @@ class _Stopped extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => Row(children: [
-        Expanded(child: Text(tr('No answer yet', 'Sin respuesta todavía'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint))),
-        const SizedBox(width: Sp.sm),
-        Btn(tr('Ask again', 'Volver a preguntar'), icon: Ic.refreshCw, dense: true, onTap: onRetry),
-      ]);
+  Widget build(BuildContext context) => SizedBox(
+        width: double.infinity,
+        child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: Sp.sm, runSpacing: Sp.sm, children: [
+          Text(tr('No answer yet', 'Sin respuesta todavía'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
+          Btn(tr('Ask again', 'Volver a preguntar'), icon: Ic.refreshCw, dense: true, onTap: onRetry),
+        ]),
+      );
 }
 
 class _DropHint extends StatelessWidget {
-  const _DropHint({required this.compact, this.project});
+  const _DropHint({required this.compact, this.project, this.on = true});
+  final bool on;
   final bool compact;
   final String? project;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
         color: C.bg.withValues(alpha: .86),
-        child: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Ic.paperclip, size: 28, color: C.text),
-            const SizedBox(height: Sp.md),
-            Text(project == null ? tr('Drop it and ask', 'Suéltalo y pregunta') : tr('Drop it into $project', 'Suéltalo en $project'), textAlign: TextAlign.center, style: TextStyle(fontSize: compact ? Fs.lg : Fs.xl, fontWeight: FontWeight.w600, color: C.text)),
-            const SizedBox(height: Sp.xs),
-            Text(tr('PDF, images, Word, slides, books or text', 'PDF, imágenes, Word, diapositivas, libros o texto'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.sm, color: C.muted)),
-          ]),
+        child: Padding(
+          padding: EdgeInsets.all(compact ? Sp.sm : Sp.lg),
+          child: CustomPaint(
+            painter: _DotFrame(on ? C.text2 : C.dim),
+            child: Center(
+              child: Opacity(
+                opacity: on ? 1 : .5,
+                child: Padding(
+                  padding: const EdgeInsets.all(Sp.lg),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(project == null ? Ic.paperclip : Ic.folderInput, size: 28, color: C.text),
+                    const SizedBox(height: Sp.md),
+                    Text(project == null ? tr('Drop it and ask', 'Suéltalo y pregunta') : tr('Drop it into $project', 'Suéltalo en $project'), textAlign: TextAlign.center, style: TextStyle(fontSize: compact ? Fs.lg : Fs.xl, fontWeight: FontWeight.w600, color: C.text)),
+                    const SizedBox(height: Sp.xs),
+                    Text(tr('PDF, images, Word, slides, books or text', 'PDF, imágenes, Word, diapositivas, libros o texto'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.sm, color: C.muted)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
         ),
       );
+}
+
+class _DotFrame extends CustomPainter {
+  _DotFrame(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(2), const Radius.circular(R.xl)));
+    final dot = Paint()..color = color;
+    for (final m in path.computeMetrics()) {
+      final n = (m.length / 9).round();
+      for (var i = 0; i < n; i++) {
+        canvas.drawCircle(m.getTangentForOffset(m.length * i / n)!.position, 1.5, dot);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotFrame o) => o.color != color;
 }

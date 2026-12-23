@@ -33,20 +33,31 @@ class ChatStart extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = DateTime.now(), s = AppState.instance;
     final open = openOn(dateOnly(now)).length, exam = nextExam(now);
+    final fact = TextStyle(color: C.text, fontWeight: FontWeight.w700);
     final day = [
-      open == 0 ? tr('Nothing due today', 'Hoy no tienes nada pendiente') : tr('$open ${open == 1 ? 'task' : 'tasks'} today', '$open ${open == 1 ? 'tarea' : 'tareas'} hoy'),
-      if (exam != null) tr('${exam.$1.name} exam ${inDays(calDays(now, exam.$2.date))}', 'examen de ${exam.$1.name} ${inDays(calDays(now, exam.$2.date))}'),
-    ].join(' · ');
+      if (open == 0) TextSpan(text: tr('Nothing due today', 'Hoy no tienes nada pendiente')) else ...[
+        TextSpan(text: tr('You have ', 'Tienes ')),
+        TextSpan(text: open == 1 ? tr('1 task', '1 tarea') : tr('$open tasks', '$open tareas'), style: fact),
+        TextSpan(text: tr(' today', ' hoy')),
+      ],
+      if (exam != null) ...[
+        TextSpan(text: tr(', and the ', ', y el examen de ')),
+        TextSpan(text: exam.$1.name, style: fact),
+        TextSpan(text: tr(' exam is ', ' es ')),
+        TextSpan(text: inDays(calDays(now, exam.$2.date)), style: fact),
+      ],
+      const TextSpan(text: '.'),
+    ];
     final modes = [for (final m in StudyMode.main) if (bestAim(m, Vault.instance, now) case final StudyAim a) (m, a)];
     final label = TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint);
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 560;
       final study = [for (final (i, (m, a)) in modes.indexed) Entrance(delay: Duration(milliseconds: 40 * i), offset: 6, child: _Mode(m, a, onTap: () => onMode(m, a)))];
       return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (s.setting('mascotChat', false) && s.setting('mascot', true)) Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(bottom: Sp.sm), child: Mascot(mood: TiqoMood.wave, size: 64))),
+        if (mascotOn && (s.setting('mascotChat', false) || MediaQuery.sizeOf(context).width < 600)) Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(bottom: Sp.sm), child: Mascot(mood: TiqoMood.wave, size: 64))),
         Text(greeting(now), style: TextStyle(fontSize: compact ? Fs.x2 : Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1.15)),
         const SizedBox(height: Sp.xs + 2),
-        Text(day, style: TextStyle(fontSize: Fs.base, height: 1.4, color: C.muted, fontWeight: FontWeight.w500)),
+        Text.rich(TextSpan(children: day), style: TextStyle(fontSize: compact ? Fs.base : Fs.lg, height: 1.35, letterSpacing: -.2, color: C.faint, fontWeight: FontWeight.w600)),
         const SizedBox(height: Sp.xl),
         if (composer != null) ...[composer!, const SizedBox(height: Sp.xl)],
         if (ai) ...[
