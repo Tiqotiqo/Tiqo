@@ -88,7 +88,7 @@ class _AiConfigState extends State<AiConfig> {
       padding: const EdgeInsets.fromLTRB(0, Sp.md, 0, Sp.sm),
       child: Text(
         t,
-        style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint),
+        style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint),
       ),
     );
     final phone = MediaQuery.sizeOf(context).width < 600;
@@ -146,7 +146,7 @@ class _AiConfigState extends State<AiConfig> {
                             ? tr('${p.name} runs on your computer: nothing leaves it. Install it, download a model and press "Test".', '${p.name} corre en tu ordenador: nada sale de él. Instálalo, descarga un modelo y pulsa «Probar».')
                             : tr('Tiqotiqo doesn\'t sign in to your Claude.ai or ChatGPT account. It uses a ${p.name} API key: you only pay for what you use, ', 'Tiqotiqo no entra en tu cuenta de Claude.ai o ChatGPT. Usa una clave de API de ${p.name}: pagas solo lo que uses, ') +
                                   tr('it\'s only saved on this computer, and the assistant can work with your tasks and notes. To pay nothing: a local model (Ollama, LM Studio).', 'se guarda solo en este equipo y el asistente puede tocar tus tareas y notas. Sin pagar nada: un modelo local (Ollama, LM Studio).'),
-                        style: const TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.45),
+                        style: TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.45),
                       ),
                     ),
                   ],
@@ -159,14 +159,14 @@ class _AiConfigState extends State<AiConfig> {
                 if (ChatgptAuth.signedIn)
                   Row(
                     children: [
-                      const Icon(Ic.check, size: 15, color: C.green),
+                      Icon(Ic.check, size: 15, color: C.green),
                       const SizedBox(width: Sp.sm),
                       Expanded(
                         child: Text(
                           tr('Signed in as ${ChatgptAuth.email ?? 'your account'}', 'Dentro como ${ChatgptAuth.email ?? 'tu cuenta'}'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500),
+                          style: TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500),
                         ),
                       ),
                       Btn(
@@ -262,14 +262,14 @@ class _AiConfigState extends State<AiConfig> {
                             height: 36,
                             child: Row(
                               children: [
-                                const Icon(Ic.sparkle, size: 15, color: C.faint),
+                                Icon(Ic.sparkle, size: 15, color: C.faint),
                                 const SizedBox(width: Sp.sm),
                                 Expanded(
                                   child: Text(
                                     modelName(cur),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w500),
+                                    style: TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w500),
                                   ),
                                 ),
                                 const SizedBox(width: Sp.xs),
@@ -292,6 +292,7 @@ class _AiConfigState extends State<AiConfig> {
                   ),
                 ),
             ]),
+            _cfgCard(tr('How much it can read', 'Cuánto puede leer'), [_Room(p, key: ValueKey('r${p.id}${s.setting<String>('aiModel:${p.id}', p.model)}'))]),
             _cfgCard(tr('Speech to text', 'Voz a texto'), const [SttSettings()]),
             _cfgCard(tr('Saved accounts', 'Cuentas guardadas'), [
               for (final a in aiAccounts(s))
@@ -313,12 +314,12 @@ class _AiConfigState extends State<AiConfig> {
                               a.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text),
+                              style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text),
                             ),
                           ),
                           Text(
                             providerById(a.provider).name,
-                            style: const TextStyle(fontSize: Fs.xs, color: C.faint),
+                            style: TextStyle(fontSize: Fs.xs, color: C.faint),
                           ),
                           IconBtn(Ic.trash2, tip: tr('Remove account', 'Quitar cuenta'), size: 28, iconSize: 13, onTap: () => saveAiAccounts(s, aiAccounts(s)..removeWhere((x) => x.name == a.name))),
                         ],
@@ -383,7 +384,7 @@ class _AiConfigState extends State<AiConfig> {
   Widget _cfgCard(String? title, List<Widget> children) => Padding(
         padding: const EdgeInsets.only(top: Sp.md, bottom: Sp.md),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (title != null) Padding(padding: const EdgeInsets.only(bottom: Sp.xs), child: Text(title, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2))),
+          if (title != null) Padding(padding: const EdgeInsets.only(bottom: Sp.xs), child: Text(title, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2))),
           ...children,
         ]),
       );
@@ -424,4 +425,51 @@ Future<String?> _askName(BuildContext context, String initial) {
       ),
     ),
   );
+}
+
+class _Room extends StatefulWidget {
+  const _Room(this.p, {super.key});
+  final AiProvider p;
+
+  @override
+  State<_Room> createState() => _RoomState();
+}
+
+class _RoomState extends State<_Room> {
+  late final _c = TextEditingController(text: _mine > 0 ? '$_mine' : '');
+  int get _mine => AppState.instance.setting<num>('aiContext:${widget.p.id}', 0).toInt();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppState.instance, p = widget.p, room = ModelRoom.now;
+    final why = switch (room.from) {
+      RoomFrom.user => tr('You set it', 'Lo has puesto tú'),
+      RoomFrom.service => tr('${p.name} says so', 'Lo dice ${p.name}'),
+      RoomFrom.guess => p.local ? tr('A guess. Set the context size you gave it in ${p.name}', 'A ojo. Pon el contexto que le has dado en ${p.name}') : tr('A cautious guess. "Test connection" may find out', 'A ojo y por lo bajo. «Probar conexión» puede averiguarlo'),
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Field(
+        controller: _c,
+        hint: tr('${fmtCount(room.tokens)} tokens', '${fmtCount(room.tokens)} tokens'),
+        keyboard: TextInputType.number,
+        mono: true,
+        onChanged: (t) {
+          final n = int.tryParse(t.replaceAll(RegExp(r'\D'), '')) ?? 0;
+          s.setSetting('aiContext:${p.id}', n >= 1000 ? n : null);
+          setState(() {});
+        },
+      ),
+      const SizedBox(height: Sp.sm),
+      Text(
+        '$why. ${tr('About ${fmtCount((room.chars / 1800).round())} pages between your files and the chat.', 'Unas ${fmtCount((room.chars / 1800).round())} páginas entre tus archivos y la conversación.')}',
+        style: TextStyle(fontSize: Fs.xs, height: 1.45, color: C.faint, fontWeight: FontWeight.w500),
+      ),
+    ]);
+  }
 }

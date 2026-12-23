@@ -12,7 +12,6 @@ import '../../logic/mcp.dart';
 import '../common.dart';
 import '../kit.dart';
 
-/// Otras apps de este ordenador que entran en Tiqotiqo: encender, conectar, permisos y qué han hecho.
 class McpPanel extends StatefulWidget {
   const McpPanel({super.key, this.side = 0});
   final double side;
@@ -52,14 +51,14 @@ class _McpPanelState extends State<McpPanel> {
     if (mounted) toast(context, err ?? tr('Done: close and reopen Claude Desktop', 'Listo: cierra y vuelve a abrir Claude Desktop'));
   }
 
-  static const _body = TextStyle(fontSize: Fs.sm, height: 1.45, color: C.muted);
+  static TextStyle get _body => TextStyle(fontSize: Fs.sm, height: 1.45, color: C.muted);
 
   Widget _head(String t, {Widget? end}) => Padding(
         padding: const EdgeInsets.only(top: Sp.xl, bottom: Sp.xs),
         child: SizedBox(
           height: 32,
           child: Row(children: [
-            Expanded(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2))),
+            Expanded(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2))),
             ?end,
           ]),
         ),
@@ -70,8 +69,8 @@ class _McpPanelState extends State<McpPanel> {
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: Fs.md, height: 1.4, fontWeight: FontWeight.w500, color: C.text)),
-              Text(sub, style: const TextStyle(fontSize: Fs.xs, height: 1.45, color: C.faint)),
+              Text(title, style: TextStyle(fontSize: Fs.md, height: 1.4, fontWeight: FontWeight.w500, color: C.text)),
+              Text(sub, style: TextStyle(fontSize: Fs.xs, height: 1.45, color: C.faint)),
             ]),
           ),
           const SizedBox(width: Sp.lg),
@@ -84,8 +83,8 @@ class _McpPanelState extends State<McpPanel> {
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: Fs.md, height: 1.4, fontWeight: FontWeight.w500, color: C.text)),
-              Text(sub, style: const TextStyle(fontSize: Fs.xs, height: 1.45, color: C.faint)),
+              Text(title, style: TextStyle(fontSize: Fs.md, height: 1.4, fontWeight: FontWeight.w500, color: C.text)),
+              Text(sub, style: TextStyle(fontSize: Fs.xs, height: 1.45, color: C.faint)),
             ]),
           ),
           const SizedBox(width: Sp.lg),
@@ -107,7 +106,7 @@ class _McpPanelState extends State<McpPanel> {
             m.running,
             _busy ? null : _turn,
           ),
-          if (m.error != null && !m.running) Text(m.error!, style: const TextStyle(fontSize: Fs.sm, height: 1.45, color: C.late)),
+          if (m.error != null && !m.running) Text(m.error!, style: TextStyle(fontSize: Fs.sm, height: 1.45, color: C.late)),
           _switch(
             tr('They can change things', 'Pueden cambiar cosas'),
             m.writes ? tr('Read and write · you can undo each change below', 'Leer y escribir · abajo puedes deshacer cada cambio') : tr('Read only', 'Solo leer'),
@@ -128,7 +127,7 @@ class _McpPanelState extends State<McpPanel> {
           _way('Claude Code', tr('A command for the terminal', 'Un comando para la terminal'), tr('Copy', 'Copiar'), Ic.copy, () => _copy(m.claudeCode, tr('Command copied: paste it in the terminal', 'Comando copiado: pégalo en la terminal'))),
           _way(tr('Cursor and others', 'Cursor y otras'), tr('JSON for its MCP settings', 'JSON para sus ajustes de MCP'), tr('Copy', 'Copiar'), Ic.copy, () => _copy(m.jsonConfig, tr('Setup copied', 'Configuración copiada'))),
           const SizedBox(height: Sp.xs),
-          Text(tr('What you copy includes your key: treat it like a password.', 'Lo que copias lleva tu clave: trátala como una contraseña.'), style: const TextStyle(fontSize: Fs.xs, height: 1.45, color: C.faint)),
+          Text(tr('What you copy includes your key: treat it like a password.', 'Lo que copias lleva tu clave: trátala como una contraseña.'), style: TextStyle(fontSize: Fs.xs, height: 1.45, color: C.faint)),
           const SizedBox(height: Sp.sm),
           Align(
             alignment: Alignment.centerLeft,
@@ -148,12 +147,12 @@ class _McpPanelState extends State<McpPanel> {
                 child: Row(children: [
                   Container(width: 6, height: 6, decoration: BoxDecoration(shape: BoxShape.circle, color: c.failed ? C.late : C.green)),
                   const SizedBox(width: Sp.sm + 2),
-                  Expanded(child: Text(c.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2))),
+                  Expanded(child: Text(c.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2))),
                   if (c.undo?.ready ?? false) IconBtn(Ic.rotateCcw, size: 28, iconSize: 14, tip: tr('Undo', 'Deshacer'), onTap: () => m.undo(c)),
                   const SizedBox(width: Sp.sm),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 150),
-                    child: Text([if (!c.keyed) tr('no key', 'sin clave'), if (c.client.isNotEmpty) c.client, DateFormat.Hm(Lang.code).format(c.at)].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                    child: Text([if (!c.keyed) tr('no key', 'sin clave'), if (c.client.isNotEmpty) c.client, DateFormat.Hm(Lang.code).format(c.at)].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
                   ),
                 ]),
               ),
@@ -164,7 +163,7 @@ class _McpPanelState extends State<McpPanel> {
           Text(m.writes ? tr('${reads.length} to look things up and ${writes.length} to change them', '${reads.length} para consultar y ${writes.length} para cambiar') : tr('${reads.length} to look things up. The ${writes.length} that change things are off.', '${reads.length} para consultar. Las ${writes.length} que cambian cosas están apagadas.'), style: _body),
           if (_tools)
             for (final (name, list, on) in [(tr('Read', 'Leer'), reads, true), (tr('Write', 'Escribir'), writes, m.writes)]) ...[
-              Padding(padding: const EdgeInsets.only(top: Sp.lg, bottom: Sp.xs), child: Text(name, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
+              Padding(padding: const EdgeInsets.only(top: Sp.lg, bottom: Sp.xs), child: Text(name, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
               LayoutBuilder(
                 builder: (_, box) => Wrap(children: [
                   for (final t in list)

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
@@ -9,11 +10,12 @@ import '../../data/vault.dart';
 import '../../logic/assistant.dart';
 import '../common.dart';
 import '../kit.dart';
+import '../tiqo/tiqo_know.dart' show withoutGaps;
+import '../../logic/note_gaps.dart';
 import '../notes/md_blocks.dart';
 import '../notes/notes_view.dart' show mdStyle;
 import 'chat_run.dart';
 
-/// Lo que Tiqo ha hecho, aparte de lo que ha dicho.
 (String, List<String>) splitDone(String text) {
   final said = <String>[], done = <String>[];
   for (final l in text.split('\n')) {
@@ -28,7 +30,6 @@ import 'chat_run.dart';
   return (said.join('\n').trim(), done);
 }
 
-/// El texto de una respuesta. Las imágenes de fuera no se cargan: pedirlas ya contaría algo a otro servidor.
 class ChatMarkdown extends StatelessWidget {
   const ChatMarkdown(this.text, {super.key, this.live = false});
   final String text;
@@ -36,11 +37,11 @@ class ChatMarkdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SelectionArea(child: MarkdownBody(
-        data: live ? text : prepRich(text),
-        builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder()},
-        inlineSyntaxes: [InlineMathSyntax()],
+        data: live ? withoutGaps(text) : prepRich(withoutGaps(text)),
+        builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder(), ...InkBuilder.both()},
+        inlineSyntaxes: [InlineMathSyntax(), MarkSyntax()],
         styleSheet: mdStyle(context),
-        imageBuilder: (uri, title, alt) => Text(alt?.isNotEmpty == true ? alt! : '$uri', style: const TextStyle(color: C.faint, fontSize: Fs.sm)),
+        imageBuilder: (uri, title, alt) => Text(alt?.isNotEmpty == true ? alt! : '$uri', style: TextStyle(color: C.faint, fontSize: Fs.sm)),
         onTapLink: (_, href, _) {
           final u = Uri.tryParse(href ?? '');
           if (u != null && (u.scheme == 'https' || u.scheme == 'http') && u.host.isNotEmpty) openExternal('$u');
@@ -48,9 +49,20 @@ class ChatMarkdown extends StatelessWidget {
       ));
 }
 
+Color _paper(BuildContext context) => C.light && MediaQuery.sizeOf(context).width < 600 ? C.s4 : C.fill;
+
+class Bleed extends StatelessWidget {
+  const Bleed({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (_, c) => Transform.translate(offset: const Offset(-Sp.sm, 0), child: OverflowBox(fit: OverflowBoxFit.deferToChild, alignment: Alignment.centerLeft, minWidth: c.maxWidth + Sp.lg, maxWidth: c.maxWidth + Sp.lg, child: child)),
+      );
+}
+
 const _line = SizedBox(height: Sp.xs + 2);
 
-/// Los pasos: lo hecho siempre se ve; lo mirado se resume en una línea que se abre.
 class StepList extends StatefulWidget {
   const StepList(this.steps, {super.key, this.live = false, this.onUndo});
   final List<ChatStep> steps;
@@ -66,7 +78,8 @@ class _StepListState extends State<StepList> {
 
   Widget _row(ChatStep s) {
     final (icon, tint) = switch (s.kind) {
-      'act' => (Ic.check, C.green),
+      'act' when s.tool == 'remember' => (Ic.magic, C.text2),
+      'act' => (Ic.check, C.text2),
       'fail' => (Ic.x, C.late),
       'note' => (Ic.info, C.faint),
       _ => (_toolIcon(s.tool), C.faint),
@@ -133,6 +146,7 @@ class _StepListState extends State<StepList> {
 
 IconData _toolIcon(String tool) {
   bool has(List<String> w) => w.any(tool.contains);
+  if (has(['project'])) return Ic.fileText;
   if (has(['note'])) return Ic.notebook;
   if (has(['subject', 'study', 'exam', 'topic'])) return Ic.student;
   if (has(['calendar', 'free', 'event', 'week'])) return Ic.calendarDays;
@@ -141,9 +155,8 @@ IconData _toolIcon(String tool) {
   return Ic.search;
 }
 
-/// Un archivo pegado a la pregunta: miniatura si es una foto, tipo y tamaño si no.
 class FileChip extends StatelessWidget {
-  const FileChip(this.f, {super.key, this.onRemove, this.color = C.s6});
+  FileChip(this.f, {super.key, this.onRemove, Color? color}) : color = color ?? C.s6;
   final ChatFile f;
   final VoidCallback? onRemove;
   final Color color;
@@ -168,14 +181,14 @@ class FileChip extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (bytes != null)
-            Image.memory(bytes, width: 44, height: 44, cacheWidth: 132, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.square(dimension: 44, child: Icon(Ic.gallery, size: 16, color: C.muted)))
+            Image.memory(bytes, width: 44, height: 44, cacheWidth: 132, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => SizedBox.square(dimension: 44, child: Icon(Ic.gallery, size: 16, color: C.muted)))
           else
-            const SizedBox.square(dimension: 40, child: Icon(Ic.fileText, size: 17, color: C.muted)),
+            SizedBox.square(dimension: 40, child: Icon(Ic.fileText, size: 17, color: C.muted)),
           SizedBox(width: bytes == null ? 0 : Sp.sm + 2),
           Flexible(
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15), style: const TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w600, color: C.text)),
-              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15), style: const TextStyle(fontSize: Fs.xxs, height: 1.3, fontWeight: FontWeight.w500, color: C.faint)),
+              Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15), style: TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w600, color: C.text)),
+              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15), style: TextStyle(fontSize: Fs.xxs, height: 1.3, fontWeight: FontWeight.w500, color: C.faint)),
             ]),
           ),
           if (onRemove != null) Padding(padding: const EdgeInsets.only(left: 2, right: Sp.xs), child: SmallX(tip: tr('Remove', 'Quitar'), onTap: onRemove!)) else const SizedBox(width: Sp.md),
@@ -197,7 +210,6 @@ class SmallX extends StatelessWidget {
       );
 }
 
-/// Lo que tenía delante al preguntar.
 class ViewTag extends StatelessWidget {
   const ViewTag({super.key, required this.kind, required this.title, this.onRemove});
   final String kind, title;
@@ -207,9 +219,9 @@ class ViewTag extends StatelessWidget {
   Widget build(BuildContext context) => Tooltip(
         message: tr('Tiqo can see this', 'Tiqo puede ver esto'),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Ic.eye, size: 14, color: C.teal),
+          Icon(Ic.eye, size: 14, color: C.teal),
           const SizedBox(width: Sp.xs + 2),
-          Flexible(child: Text(title.isEmpty ? kind : title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.text2))),
+          Flexible(child: Text(title.isEmpty ? kind : title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.text2))),
           if (onRemove != null) SmallX(tip: tr('Don\'t show it', 'No enseñárselo'), onTap: onRemove!),
         ]),
       );
@@ -239,10 +251,9 @@ class _ChatQuestionState extends State<ChatQuestion> {
           if (m.files.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: Sp.xs + 2),
-              child: Wrap(alignment: WrapAlignment.end, spacing: Sp.xs + 2, runSpacing: Sp.xs + 2, children: [for (final f in m.files) FileChip(f, color: C.s4)]),
+              child: Wrap(alignment: WrapAlignment.end, spacing: Sp.xs + 2, runSpacing: Sp.xs + 2, children: [for (final f in m.files) FileChip(f, color: _paper(context))]),
             ),
           Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            // A la izquierda de la pregunta: así no deja un hueco debajo cuando no se usan.
             AnimatedOpacity(
               duration: Mo.fast,
               opacity: _over || touch ? 1 : 0,
@@ -259,7 +270,7 @@ class _ChatQuestionState extends State<ChatQuestion> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: Sp.lg - 2, vertical: Sp.sm + 2),
                     decoration: sqBox(color: C.s7, r: R.xl - 2),
-                    child: SelectableText(m.text, style: const TextStyle(color: C.text, fontWeight: FontWeight.w500, fontSize: Fs.md, height: 1.45)),
+                    child: SelectableText(m.text, style: TextStyle(color: C.text, fontWeight: FontWeight.w500, fontSize: Fs.md, height: 1.45)),
                   ),
                 ),
               ),
@@ -278,8 +289,11 @@ void copyText(BuildContext context, String t) {
 }
 
 class ChatAnswer extends StatefulWidget {
-  const ChatAnswer(this.m, {super.key, this.last = false, this.onRetry, this.onUndo, this.onNote, this.onCards, this.onTasks, required this.onConfig});
+  const ChatAnswer(this.m, {super.key, this.sources = const [], this.onSource, this.last = false, this.onRetry, this.onUndo, this.onNote, this.onCards, this.onTasks, required this.onConfig});
   final ChatMsg m;
+
+  final List<(String, IconData)> sources;
+  final ValueChanged<int>? onSource;
   final bool last;
   final VoidCallback? onRetry, onUndo, onNote, onCards, onTasks;
   final VoidCallback onConfig;
@@ -307,9 +321,32 @@ class _ChatAnswerState extends State<ChatAnswer> {
           if (steps.isNotEmpty) ...[StepList(steps, onUndo: w.onUndo), if (said.isNotEmpty) const SizedBox(height: Sp.sm)],
           if (said.isNotEmpty) ChatMarkdown(said),
           if (error.isNotEmpty) ...[if (said.isNotEmpty || steps.isNotEmpty) const SizedBox(height: Sp.md), _Problem(error, onConfig: w.onConfig, onRetry: w.onRetry)],
+          if (w.sources.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: Sp.md),
+              child: Wrap(spacing: Sp.xs + 2, runSpacing: Sp.xs + 2, children: [
+                for (final (i, (name, icon)) in w.sources.indexed)
+                  Tooltip(
+                    message: tr('See what it says', 'Ver lo que pone'),
+                    child: Hover(
+                      onTap: () => w.onSource?.call(i),
+                      r: R.sm,
+                      color: _paper(context),
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.sm + 2),
+                      builder: (h) => ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: touch ? 36 : 28, maxWidth: 240),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(icon, size: 14, color: h ? C.text : C.muted),
+                          const SizedBox(width: Sp.xs + 2),
+                          Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: h ? C.text : C.text2))),
+                        ]),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
           if (said.isNotEmpty)
             Transform.translate(
-              // El dibujo del primer botón, en línea con el texto.
               offset: Offset(touch ? -13 : -7, 0),
               child: AnimatedOpacity(
                 duration: Mo.fast,
@@ -351,7 +388,7 @@ class _Problem extends StatelessWidget {
       const SizedBox(width: Sp.sm),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SelectableText(text.isEmpty ? error : text[0].toUpperCase() + text.substring(1), style: const TextStyle(fontSize: Fs.md, height: 1.5, fontWeight: FontWeight.w500, color: C.text2)),
+          SelectableText(text.isEmpty ? error : text[0].toUpperCase() + text.substring(1), style: TextStyle(fontSize: Fs.md, height: 1.5, fontWeight: FontWeight.w500, color: C.text2)),
           const SizedBox(height: Sp.sm + 2),
           Wrap(spacing: Sp.xs + 2, runSpacing: Sp.xs + 2, children: [
             if (none || key) Btn(none ? tr('Connect an AI', 'Conectar una IA') : tr('Add key', 'Añadir clave'), dense: true, onTap: onConfig),

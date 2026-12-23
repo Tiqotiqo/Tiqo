@@ -19,27 +19,59 @@ import '../voice/voice_ui.dart' show recordVoice;
 import 'ai_parts.dart';
 import 'chat_files.dart';
 
-/// Lo que se está escribiendo. Fuera del cuadro para que cambiar de sitio no lo borre.
 class ChatDraft extends ChangeNotifier {
+  ChatDraft(this.key) {
+    text.text = _saved = Vault.instance.draft(key);
+    text.addListener(_keep);
+  }
+
+  final String key;
+  static final _all = <String, ChatDraft>{};
+  static ChatDraft of(String key) => _all.putIfAbsent(key, () => ChatDraft(key));
+
+  Timer? _later;
+  String _saved = '';
+  List<ChatFile> _held = const [];
+
+  void _keep() {
+    if (editing != null || text.text == _saved) return;
+    _saved = text.text;
+    _later?.cancel();
+    if (_saved.isEmpty) return Vault.instance.setDraft(key, '');
+    _later = Timer(const Duration(milliseconds: 400), () => Vault.instance.setDraft(key, _saved));
+  }
+
   final text = TextEditingController();
   final files = <ChatFile>[];
   int reading = 0;
 
-  /// La pregunta que se está corrigiendo.
   ChatMsg? editing;
 
-  /// La pantalla que no quiere enseñar.
+  bool replaces = false;
+
   String hidden = '';
 
   bool get empty => text.text.trim().isEmpty && files.isEmpty;
 
-  void edit(ChatMsg m) {
+  void edit(ChatMsg m, {bool replaces = false}) {
+    if (editing == null) _held = [...files];
     editing = m;
+    this.replaces = replaces;
     text.text = m.text;
     text.selection = TextSelection.collapsed(offset: m.text.length);
     files
       ..clear()
       ..addAll(m.files);
+    notifyListeners();
+  }
+
+  void cancel() {
+    text.text = _saved;
+    text.selection = TextSelection.collapsed(offset: _saved.length);
+    editing = null;
+    files
+      ..clear()
+      ..addAll(_held);
     notifyListeners();
   }
 
@@ -65,7 +97,6 @@ class ChatDraft extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Lee cada archivo y devuelve lo que no se ha podido.
   Future<List<String>> add(List<(String, Future<Uint8List?> Function())> list) async {
     final bad = <String>[];
     reading += list.length;
@@ -93,13 +124,14 @@ class ChatDraft extends ChangeNotifier {
 
   @override
   void dispose() {
+    _later?.cancel();
     text.dispose();
     super.dispose();
   }
 }
 
 class ChatComposer extends StatelessWidget {
-  const ChatComposer({super.key, required this.draft, required this.focus, required this.busy, required this.onSend, required this.onStop, required this.onMode, required this.model, required this.onModel, this.view, this.tall = false});
+  const ChatComposer({super.key, required this.draft, required this.focus, required this.busy, required this.onSend, required this.onStop, required this.onMode, required this.model, required this.onModel, this.view, this.hint, this.tall = false});
   final ChatDraft draft;
   final FocusNode focus;
   final bool busy, tall;
@@ -108,6 +140,7 @@ class ChatComposer extends StatelessWidget {
   final String model;
   final void Function(BuildContext) onModel;
   final TiqoView? view;
+  final String? hint;
 
   Future<void> _add(BuildContext context, List<(String, Future<Uint8List?> Function())> list) async {
     final bad = await draft.add(list);
@@ -121,7 +154,6 @@ class ChatComposer extends StatelessWidget {
     await _add(context, [for (final f in r.files) (f.name, () async => f.bytes)]);
   }
 
-  /// Rutas de archivos o una captura se adjuntan; un texto muy largo, también. Lo demás se escribe.
   Future<void> _paste(BuildContext context) async {
     final t = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
     if (!context.mounted) return;
@@ -183,16 +215,16 @@ class ChatComposer extends StatelessWidget {
         final can = !draft.empty && draft.reading == 0;
         return Container(
           padding: const EdgeInsets.all(Sp.sm),
-          decoration: sqBox(color: C.s4, r: R.xl),
+          decoration: sqBox(color: C.s4, r: R.xl, border: C.light ? C.line : null, shadow: C.light ? const [BoxShadow(color: Color(0x14111118), blurRadius: 16, offset: Offset(0, 4), spreadRadius: -4)] : null),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (draft.editing != null)
               Padding(
                 padding: const EdgeInsets.only(left: Sp.sm),
                 child: Row(children: [
-                  const Icon(Ic.pencil, size: 13, color: C.faint),
+                  Icon(Ic.pencil, size: 13, color: C.faint),
                   const SizedBox(width: Sp.xs + 2),
-                  Expanded(child: Text(tr('Editing your question', 'Corrigiendo tu pregunta'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
-                  SmallX(tip: tr('Cancel', 'Cancelar'), onTap: draft.clear),
+                  Expanded(child: Text(draft.replaces ? tr('Editing: what came after will be replaced', 'Corrigiendo: lo de después se sustituye') : tr('Editing your question', 'Corrigiendo tu pregunta'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
+                  SmallX(tip: tr('Cancel', 'Cancelar'), onTap: draft.cancel),
                 ]),
               ),
             if (seen)
@@ -210,9 +242,9 @@ class ChatComposer extends StatelessWidget {
                       height: 44,
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         const SizedBox(width: Sp.sm),
-                        const BlockLoader(color: C.faint),
+                        BlockLoader(color: C.faint),
                         const SizedBox(width: Sp.sm),
-                        Text(tr('Reading…', 'Leyendo…'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                        Text(tr('Reading…', 'Leyendo…'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
                       ]),
                     ),
                 ]),
@@ -222,7 +254,7 @@ class ChatComposer extends StatelessWidget {
                 const SingleActivator(LogicalKeyboardKey.enter): onSend,
                 const SingleActivator(LogicalKeyboardKey.keyV, control: true): () => _paste(context),
                 const SingleActivator(LogicalKeyboardKey.keyV, meta: true): () => _paste(context),
-                if (draft.editing != null) const SingleActivator(LogicalKeyboardKey.escape): draft.clear,
+                if (draft.editing != null) const SingleActivator(LogicalKeyboardKey.escape): draft.cancel,
               },
               child: TextField(
                 controller: draft.text,
@@ -232,12 +264,12 @@ class ChatComposer extends StatelessWidget {
                 keyboardType: TextInputType.multiline,
                 textCapitalization: TextCapitalization.sentences,
                 scrollPadding: const EdgeInsets.only(bottom: 120),
-                style: const TextStyle(color: C.text, fontSize: Fs.base, fontWeight: FontWeight.w500, height: 1.45),
+                style: TextStyle(color: C.text, fontSize: Fs.base, fontWeight: FontWeight.w500, height: 1.45),
                 cursorColor: C.text,
                 decoration: InputDecoration(
-                  hintText: tr('Ask or request anything…', 'Pregunta o pide algo…'),
+                  hintText: hint ?? tr('Ask or request anything…', 'Pregunta o pide algo…'),
                   hintMaxLines: 1,
-                  hintStyle: const TextStyle(color: C.faint),
+                  hintStyle: TextStyle(color: C.faint),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -282,7 +314,7 @@ class ChatComposer extends StatelessWidget {
                   builder: (h) => SizedBox.square(
                     dimension: side,
                     child: Center(
-                      child: busy ? const Icon(Icons.stop_rounded, size: 18, color: C.text) : Icon(Icons.arrow_upward_rounded, size: 18, color: can ? C.onPrimary : C.dim),
+                      child: busy ? Icon(Icons.stop_rounded, size: 18, color: C.text) : Icon(Icons.arrow_upward_rounded, size: 18, color: can ? C.onPrimary : C.dim),
                     ),
                   ),
                 ),

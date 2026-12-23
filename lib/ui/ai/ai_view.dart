@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:provider/provider.dart';
 
+import '../dots.dart' show pigment;
 import '../../app/back_layer.dart';
 import '../../app/icons.dart';
 import '../../app/lang.dart';
@@ -16,10 +17,12 @@ import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../../logic/assistant.dart';
 import '../../logic/chatgpt_auth.dart';
+import '../../logic/projects.dart';
 import '../../logic/study_modes.dart';
 import '../../logic/tiqo_context.dart';
-import '../../mobile/m_kit.dart' show M;
+import '../../mobile/m_kit.dart' show M, MRound;
 import '../common.dart';
+import '../glyph.dart';
 import '../kit.dart';
 import '../tiqo/tiqo_talk.dart' show TiqoTalk;
 import 'ai_config.dart';
@@ -29,6 +32,11 @@ import 'chat_composer.dart';
 import 'chat_list.dart';
 import 'chat_run.dart';
 import 'chat_start.dart';
+import 'project_edit.dart';
+import 'project_folder.dart';
+import 'project_know.dart';
+import 'project_page.dart';
+import 'projects_grid.dart';
 
 class AiView extends StatefulWidget {
   const AiView({super.key, this.onMenu, this.compact = false});
@@ -47,12 +55,25 @@ class AiView extends StatefulWidget {
   State<AiView> createState() => _AiViewState();
 }
 
-enum _Face { chat, list, config }
+enum _Face { chat, list, config, projects, project }
 
 const _col = 720.0;
 
 class _AiViewState extends State<AiView> {
-  static final _draft = ChatDraft();
+  String _inside = '';
+
+  Project? get _project => _face == _Face.project ? Vault.instance.projects[_inside] : null;
+
+  ChatDraft get _draft {
+    if (_project case final Project p) return ChatDraft.of(p.id);
+    final t = Vault.instance.thread;
+    return ChatDraft.of(t.msgs.isEmpty ? 'new' : t.id);
+  }
+
+  void _open(Project p) => setState(() {
+        _inside = p.id;
+        _face = _Face.project;
+      });
 
   final _scroll = ScrollController();
   final _focus = FocusNode();
@@ -65,7 +86,6 @@ class _AiViewState extends State<AiView> {
   final _startKey = GlobalKey();
   double _coverH = 0;
 
-  /// La portada llega justo hasta el saludo, nunca por detrás.
   void _fitCover(double top) => WidgetsBinding.instance.addPostFrameCallback((_) {
         final b = _startKey.currentContext?.findRenderObject() as RenderBox?, me = context.findRenderObject() as RenderBox?;
         if (!mounted || b == null || me == null || !b.hasSize) return;
@@ -82,7 +102,6 @@ class _AiViewState extends State<AiView> {
     _run.live.addListener(_follow);
     _scroll.addListener(_onScroll);
     _focus.addListener(_onFocus);
-    // Las pantallas no avisan al cambiar lo que enseñan: se mira de vez en cuando.
     if (widget.compact) {
       _seeFront();
       _look = Timer.periodic(const Duration(seconds: 1), (_) => _seeFront());
@@ -137,9 +156,7 @@ class _AiViewState extends State<AiView> {
     _ask(p);
   }
 
-  // Desplazamiento ------------------------------------------------------------
 
-  /// Mientras no subas a leer, va detrás de lo último.
   void _onScroll() {
     if (!_scroll.hasClients) return;
     final p = _scroll.position;
@@ -152,7 +169,6 @@ class _AiViewState extends State<AiView> {
     if (_stick) _down(jump: true);
   }
 
-  /// El alto de una lista larga es una estimación: se corrige hasta que cuadra.
   void _down({bool jump = false, int tries = 5}) => WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted || !_scroll.hasClients || !_stick) return;
         final p = _scroll.position;
@@ -166,7 +182,6 @@ class _AiViewState extends State<AiView> {
         if (tries > 0) _down(jump: true, tries: tries - 1);
       });
 
-  // Preguntar -----------------------------------------------------------------
 
   void _send() {
     final d = _draft;
@@ -181,7 +196,7 @@ class _AiViewState extends State<AiView> {
       mode = q.mode;
     }
     final m = ChatMsg('user', d.text.text.trim(), files: [...d.files], view: view, mode: mode);
-    d.clear();
+    q != null ? d.cancel() : d.clear();
     _go(m);
   }
 
@@ -199,6 +214,7 @@ class _AiViewState extends State<AiView> {
   void _go(ChatMsg m) {
     if (_run.busy) return;
     final v = Vault.instance;
+    if (_project case final Project p) v.newChat(project: p.id);
     v.chat.add(m);
     setState(() {
       _stick = true;
@@ -211,9 +227,11 @@ class _AiViewState extends State<AiView> {
   void _again() {
     final v = Vault.instance;
     if (_run.busy || v.chat.isEmpty) return;
-    if (v.chat.last.role == 'assistant') v.chat.removeLast();
+    final old = v.chat.last.role == 'assistant' ? v.chat.removeLast() : null;
     _stick = true;
-    _run.start(v.thread);
+    _run.start(v.thread, instead: old).then((_) {
+      if (mounted && _run.trouble.value.isNotEmpty) toast(context, _run.trouble.value.replaceFirst('Error: ', ''));
+    });
     _down();
   }
 
@@ -232,7 +250,6 @@ class _AiViewState extends State<AiView> {
 
   void _new() {
     Vault.instance.newChat();
-    _draft.clear();
     setState(() => _face = _Face.chat);
     if (!touchUI(context)) _focus.requestFocus();
   }
@@ -242,9 +259,23 @@ class _AiViewState extends State<AiView> {
     setState(() => _face = _Face.config);
   }
 
+  void _back() => setState(() => _face = switch (_face) {
+        _Face.project => _Face.projects,
+        _Face.projects when MediaQuery.sizeOf(context).width < 600 || widget.compact => _Face.list,
+        _ => _Face.chat,
+      });
+
+  Future<void> _create() async {
+    final p = await editProject(context);
+    if (p != null && mounted) _open(p);
+  }
+
+  Future<void> _menu(BuildContext context, Project p) async {
+    if (await projectMenu(context, p, rectOf(context)?.bottomLeft ?? Offset.zero) && mounted) setState(() => _face = _Face.projects);
+  }
+
   void _setFace(_Face f) => setState(() => _face = _face == f ? _Face.chat : f);
 
-  /// Si lo que se arrastra es para Tiqo, el chat no se da por aludido.
   void _dragging(bool over) {
     final on = over && !TiqoTalk.takes;
     if (on != _over) setState(() => _over = on);
@@ -252,11 +283,14 @@ class _AiViewState extends State<AiView> {
 
   Future<void> _dropped(DropDoneDetails d) async {
     if (TiqoTalk.takes) return _dragging(false);
+    final p = _project;
+    final list = [for (final f in d.files) (f.name.isEmpty ? f.path.split(RegExp(r'[\\/]')).last : f.name, () => f.readAsBytes())];
     setState(() {
       _over = false;
-      _face = _Face.chat;
+      if (p == null) _face = _Face.chat;
     });
-    final bad = await _draft.add([for (final f in d.files) (f.name.isEmpty ? f.path.split(RegExp(r'[\\/]')).last : f.name, () => f.readAsBytes())]);
+    if (p != null) return addKnowledge(context, p, list);
+    final bad = await _draft.add(list);
     if (bad.isNotEmpty && mounted) toast(context, bad.first);
   }
 
@@ -295,7 +329,6 @@ class _AiViewState extends State<AiView> {
     }
   }
 
-  // Pintar --------------------------------------------------------------------
 
   Widget _messages(Vault v, double side) {
     final t = v.thread, busy = _run.busyIn(t), ai = aiReady(AppState.instance);
@@ -316,15 +349,18 @@ class _AiViewState extends State<AiView> {
               if (i == t.msgs.length) return wrap(busy ? _Live(_run) : _Stopped(onRetry: _again));
               final m = t.msgs[i];
               void edit() {
-                _draft.edit(m);
+                _draft.edit(m, replaces: i < ask);
                 _focus.requestFocus();
               }
 
-              if (m.role == 'user') return wrap(ChatQuestion(m, onEdit: i == ask && !busy ? edit : null));
+              if (m.role == 'user') return wrap(ChatQuestion(m, onEdit: !busy ? edit : null));
               final last = i == t.msgs.length - 1 && !busy;
               final free = !_run.busy && ai && last;
+              final p = v.projectOf(t), cited = p == null ? const <KnowFile>[] : citedIn(v, p, m.text);
               return wrap(ChatAnswer(
                 m,
+                sources: [for (final f in cited) (knowName(v, f), f.isNote ? Ic.notebook : Ic.fileText)],
+                onSource: (i) => openKnowledge(context, cited[i]),
                 last: last,
                 onConfig: () => setState(() => _face = _Face.config),
                 onRetry: last && !_run.busy ? _again : null,
@@ -371,17 +407,20 @@ class _AiViewState extends State<AiView> {
     final ai = aiReady(s), empty = v.chat.isEmpty && !_run.busyIn(v.thread);
     final phone = MediaQuery.sizeOf(context).width < 600;
     final side = phone && !widget.compact ? M.side : (widget.compact ? Sp.lg : Sp.xl);
+    if (_face == _Face.project && _project == null) _face = _Face.projects;
     final cover = empty && _face == _Face.chat && !Wallpaper.instance.hasImage;
 
     return LayoutBuilder(builder: (context, box) {
       final wide = !widget.compact && box.maxWidth >= 900;
-      final inside = empty && !widget.compact && !phone;
+      final pr = _project;
+      final inside = pr != null || (empty && !widget.compact && !phone);
       final composer = ChatComposer(
         draft: _draft,
         focus: _focus,
         busy: _run.busy,
         tall: inside,
         view: _front,
+        hint: pr == null ? null : tr('Ask about ${pr.name}…', 'Pregunta sobre ${pr.name}…'),
         onSend: _send,
         onStop: _run.stop,
         onMode: _mode,
@@ -389,6 +428,11 @@ class _AiViewState extends State<AiView> {
         onModel: _models,
       );
       final chat = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (!empty && (!widget.compact || v.projectOf(v.thread) != null))
+          Padding(
+            padding: EdgeInsets.fromLTRB(side, 0, side, Sp.xs),
+            child: Center(child: SizedBox(width: _col, child: _Crumb(v.thread, short: widget.compact, onProject: _open))),
+          ),
         Expanded(
           child: empty
               ? LayoutBuilder(
@@ -406,7 +450,7 @@ class _AiViewState extends State<AiView> {
                             child: SizedBox(
                               key: _startKey,
                               width: _col,
-                              child: ChatStart(ai: ai, plan: ChatgptAuth.supported, compact: widget.compact, composer: inside ? composer : null, onAsk: _ask, onMode: _mode, onConnect: _connect),
+                              child: ChatStart(ai: ai, plan: ChatgptAuth.supported, compact: widget.compact, composer: inside && pr == null ? composer : null, onAsk: _ask, onMode: _mode, onConnect: _connect),
                             ),
                           ),
                         ),
@@ -427,30 +471,60 @@ class _AiViewState extends State<AiView> {
             child: Center(child: SizedBox(width: _col, child: composer)),
           ),
       ]);
-      final list = ChatList(side: widget.compact ? Sp.lg : pageSide(context), onOpen: () => setState(() => _face = _Face.chat), onNew: _new);
+      final list = ChatList(
+        side: widget.compact ? Sp.lg : pageSide(context),
+        onOpen: () => setState(() => _face = _Face.chat),
+        onNew: _new,
+        onProjects: () => setState(() => _face = _Face.projects),
+        onProject: _open,
+        at: pr,
+        inProjects: _face == _Face.projects,
+      );
+      final under = phone ? MediaQuery.paddingOf(context).bottom + (widget.compact ? 0.0 : 72.0) : 0.0;
       final Widget face = switch (_face) {
         _Face.config => Align(
             alignment: Alignment.topCenter,
             child: SizedBox(width: _col - 80, child: AiConfig(side: wide ? 0 : side)),
           ),
         _Face.list when !wide => list,
+        _Face.projects => ProjectsGrid(side: widget.compact ? Sp.lg : pageSide(context), bottom: under, onOpen: _open),
+        _Face.project => ProjectPage(
+            pr!,
+            key: ValueKey(pr.id),
+            side: widget.compact ? Sp.lg : pageSide(context),
+            bottom: under,
+            composer: composer,
+            onChat: (t) {
+              v.openChat(t.id);
+              setState(() => _face = _Face.chat);
+            },
+          ),
         _ => chat,
       };
       final body = BackLayerIf(
         on: _face != _Face.chat && !(wide && _face == _Face.list),
-        onBack: () => setState(() => _face = _Face.chat),
+        onBack: _back,
         child: face,
       );
-      final threads = v.threadList;
+      final inProjects = _face == _Face.projects || pr != null;
+      final small = widget.compact ? 30.0 : 32.0, ico = widget.compact ? 16.0 : 18.0;
       final actions = [
-        if (!wide && threads.isNotEmpty) IconBtn(_face == _Face.list ? Ic.x : Ic.clockCheck, tip: _face == _Face.list ? tr('Back to chat', 'Volver al chat') : tr('Your chats', 'Tus chats'), size: widget.compact ? 30 : 32, iconSize: widget.compact ? 16 : 18, onTap: () => _setFace(_Face.list)),
-        if (!wide && v.chat.isNotEmpty) IconBtn(Ic.squarePen, tip: tr('New chat', 'Chat nuevo'), size: widget.compact ? 30 : 32, iconSize: widget.compact ? 16 : 18, onTap: _new),
+        if (_face == _Face.projects)
+          if (widget.compact) IconBtn(Ic.plus, tip: tr('New project', 'Proyecto nuevo'), size: small, iconSize: ico, onTap: _create) else if (phone) IconBtn(Ic.plus, onTap: _create) else ...[Btn(tr('New project', 'Proyecto nuevo'), icon: Ic.plus, primary: true, onTap: _create), const SizedBox(width: Sp.sm)],
+        if (pr != null)
+          Builder(
+            builder: (bc) => phone && !widget.compact
+                ? MRound(Ic.ellipsis, tip: tr('More', 'Más'), onTap: () => _menu(bc, pr))
+                : IconBtn(Ic.ellipsis, tip: tr('More', 'Más'), size: small, iconSize: ico, onTap: () => _menu(bc, pr)),
+          ),
+        if (!wide && !inProjects) IconBtn(_face == _Face.list ? Ic.x : Ic.clockCheck, tip: _face == _Face.list ? tr('Back to chat', 'Volver al chat') : tr('Chats and projects', 'Chats y proyectos'), size: widget.compact ? 30 : 32, iconSize: widget.compact ? 16 : 18, onTap: () => _setFace(_Face.list)),
+        if (!wide && !inProjects && v.chat.isNotEmpty) IconBtn(Ic.squarePen, tip: tr('New chat', 'Chat nuevo'), size: widget.compact ? 30 : 32, iconSize: widget.compact ? 16 : 18, onTap: _new),
         if (widget.compact)
           IconBtn(Ic.maximize2, tip: tr('Open full screen', 'Abrir a pantalla grande'), size: 30, iconSize: 16, onTap: () {
             Nav.instance.setRight(null);
             Nav.instance.go(Dest.ai);
           }),
-        if (widget.compact || phone)
+        if (inProjects && (widget.compact || phone)) ...const <Widget>[] else if (widget.compact || phone)
           IconBtn(_face == _Face.config ? Ic.x : Ic.slidersHorizontal, tip: _face == _Face.config ? tr('Back to chat', 'Volver al chat') : tr('Set up', 'Configurar'), size: widget.compact ? 30 : 32, iconSize: widget.compact ? 16 : 18, onTap: () => _setFace(_Face.config))
         else
           Btn(_face == _Face.config ? tr('Back to chat', 'Volver al chat') : tr('Set up', 'Configurar'), icon: _face == _Face.config ? Ic.x : Ic.slidersHorizontal, onTap: () => _setFace(_Face.config)),
@@ -459,10 +533,20 @@ class _AiViewState extends State<AiView> {
       if (cover) _fitCover(coverTop);
       final coverBox = Positioned(
         top: coverTop,
-        left: 0,
+        left: wide ? 264 : 0,
         right: 0,
         height: min(_coverH, 260),
-        child: IgnorePointer(child: AnimatedOpacity(opacity: cover && _coverH > 96 ? 1 : 0, duration: Mo.slow, child: const AiCover(fadeTop: true))),
+        child: IgnorePointer(
+          child: AnimatedOpacity(
+            opacity: cover && _coverH > 96 ? 1 : 0,
+            duration: Mo.slow,
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (r) => LinearGradient(colors: [Colors.white.withValues(alpha: wide ? 0 : 1), Colors.white], stops: const [0, .14]).createShader(r),
+              child: const AiCover(fadeTop: true),
+            ),
+          ),
+        ),
       );
       final page = Stack(children: [
         coverBox,
@@ -471,20 +555,30 @@ class _AiViewState extends State<AiView> {
             Padding(
               padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.sm, Sp.sm),
               child: Row(children: [
-                Expanded(child: Text(v.chat.isEmpty ? 'Tiqo' : v.thread.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, height: 1.2))),
+                if (inProjects) ...[IconBtn(Ic.chevronLeft, tip: tr('Back', 'Volver'), size: 30, iconSize: 16, onTap: _back), const SizedBox(width: Sp.xs)],
+                Expanded(child: Text(pr?.name ?? (inProjects ? tr('Projects', 'Proyectos') : (v.chat.isEmpty ? 'Tiqo' : v.thread.title)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, height: 1.2))),
                 const SizedBox(width: Sp.sm),
                 ...actions,
               ]),
             )
           else
-            PageHead(title: 'Tiqo', onMenu: widget.onMenu, actions: actions),
+            PageHead(
+              title: pr?.name ?? (inProjects ? tr('Projects', 'Proyectos') : 'Tiqo'),
+              leading: !inProjects
+                  ? null
+                  : phone
+                      ? MRound(Ic.chevronLeft, tip: tr('Back', 'Volver'), onTap: _back)
+                      : (pr != null ? ProjectMark(pr, size: 36) : null),
+              onMenu: widget.onMenu,
+              actions: actions,
+            ),
           Expanded(
-            child: wide && threads.isNotEmpty
+            child: wide
                 ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SizedBox(width: 264, child: list), Expanded(child: body)])
                 : body,
           ),
         ]),
-        if (_over) Positioned.fill(child: IgnorePointer(child: _DropHint(compact: widget.compact))),
+        if (_over) Positioned.fill(child: IgnorePointer(child: _DropHint(compact: widget.compact, project: pr?.name))),
       ]);
       final desk = !kIsWeb && (defaultTargetPlatform == TargetPlatform.linux || defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.macOS);
       if (!desk) return page;
@@ -509,7 +603,59 @@ class BackLayerIf extends StatelessWidget {
   Widget build(BuildContext context) => on ? BackLayer(onBack: onBack, hideDock: false, child: child) : child;
 }
 
-/// Lo que va escribiendo y en qué anda.
+class _Crumb extends StatelessWidget {
+  const _Crumb(this.t, {required this.onProject, this.short = false});
+  final ChatThread t;
+  final bool short;
+  final ValueChanged<Project> onProject;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Vault.instance.projectOf(t), tall = touchUI(context) ? 40.0 : 30.0;
+    return Bleed(
+      child: Row(children: [
+        if (p != null) ...[
+          Flexible(
+            child: Hover(
+              onTap: () => onProject(p),
+              r: R.sm,
+              padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+              builder: (h) => SizedBox(
+                height: tall,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Glyph(p.icon, size: 15, color: C.ink(pigment(Color(p.color)))),
+                  const SizedBox(width: Sp.xs + 2),
+                  Flexible(child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text : C.text2))),
+                ]),
+              ),
+            ),
+          ),
+          if (!short) Icon(Ic.chevronRight, size: 12, color: C.dim),
+        ],
+        if (!short)
+          Flexible(
+            flex: 2,
+            child: Builder(
+              builder: (bc) => Hover(
+                onTap: () => chatMenu(bc, t, rectOf(bc)?.bottomLeft ?? Offset.zero),
+                r: R.sm,
+                padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+                builder: (h) => SizedBox(
+                  height: tall,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Flexible(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text : C.muted))),
+                    const SizedBox(width: Sp.xs),
+                    Icon(Ic.mExpandMoreRounded, size: 13, color: h ? C.text : C.faint),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
 class _Live extends StatelessWidget {
   const _Live(this.run);
   final ChatRun run;
@@ -529,8 +675,8 @@ class _Live extends StatelessWidget {
                 child: SizedBox(
                   height: 24,
                   child: Row(children: [
-                    const BlockLoader(color: C.muted),
-                    if (text.isEmpty) ...[const SizedBox(width: Sp.sm + 2), Text(tr('Thinking…', 'Pensando…'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500))],
+                    BlockLoader(color: C.muted),
+                    if (text.isEmpty) ...[const SizedBox(width: Sp.sm + 2), Text(tr('Thinking…', 'Pensando…'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500))],
                   ]),
                 ),
               ),
@@ -546,26 +692,27 @@ class _Stopped extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(children: [
-        Expanded(child: Text(tr('No answer yet', 'Sin respuesta todavía'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint))),
+        Expanded(child: Text(tr('No answer yet', 'Sin respuesta todavía'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint))),
         const SizedBox(width: Sp.sm),
         Btn(tr('Ask again', 'Volver a preguntar'), icon: Ic.refreshCw, dense: true, onTap: onRetry),
       ]);
 }
 
 class _DropHint extends StatelessWidget {
-  const _DropHint({required this.compact});
+  const _DropHint({required this.compact, this.project});
   final bool compact;
+  final String? project;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
         color: C.bg.withValues(alpha: .86),
         child: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Ic.paperclip, size: 28, color: C.text),
+            Icon(Ic.paperclip, size: 28, color: C.text),
             const SizedBox(height: Sp.md),
-            Text(tr('Drop it and ask', 'Suéltalo y pregunta'), style: TextStyle(fontSize: compact ? Fs.lg : Fs.xl, fontWeight: FontWeight.w600, color: C.text)),
+            Text(project == null ? tr('Drop it and ask', 'Suéltalo y pregunta') : tr('Drop it into $project', 'Suéltalo en $project'), textAlign: TextAlign.center, style: TextStyle(fontSize: compact ? Fs.lg : Fs.xl, fontWeight: FontWeight.w600, color: C.text)),
             const SizedBox(height: Sp.xs),
-            Text(tr('PDF, images, Word, slides, books or text', 'PDF, imágenes, Word, diapositivas, libros o texto'), textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.sm, color: C.muted)),
+            Text(tr('PDF, images, Word, slides, books or text', 'PDF, imágenes, Word, diapositivas, libros o texto'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.sm, color: C.muted)),
           ]),
         ),
       );

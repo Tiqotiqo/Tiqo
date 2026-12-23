@@ -65,7 +65,7 @@ class _SoftPainter extends CustomPainter {
         ..shader = RadialGradient(
           center: const Alignment(0, -.35),
           radius: 1.1,
-          colors: [Color.alphaBlend(accent.withValues(alpha: .10), const Color(0xFF2A2825)), const Color(0x00161616)],
+          colors: [Color.alphaBlend(accent.withValues(alpha: .10), C.light ? C.s3 : const Color(0xFF2A2825)), (C.light ? C.s3 : const Color(0xFF161616)).withValues(alpha: 0)],
         ).createShader(r),
     );
     final dot = Paint();
@@ -80,7 +80,7 @@ class _SoftPainter extends CustomPainter {
         if (v <= 0) continue;
         final n = (sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
         if (n.abs() > v * .9) continue;
-        dot.color = Colors.white.withValues(alpha: .035 + v * .07);
+        dot.color = C.veil(.035 + v * .07);
         canvas.drawCircle(Offset(x, y), .9 + v * .5, dot);
       }
     }

@@ -7,12 +7,12 @@ import '../../logic/assistant.dart';
 import '../../logic/net/net.dart';
 import '../tiqo/tiqo_mind.dart' show tiqoAnswer;
 
-/// La respuesta en marcha. Vive fuera de la pantalla: cerrar el panel o ampliarlo no la corta.
 class ChatRun extends ChangeNotifier {
   ChatRun._();
   static final instance = ChatRun._();
 
   final live = ValueNotifier<String>('');
+  final trouble = ValueNotifier<String>('');
   ChatThread? thread;
   AgentTrace? trace;
   NetCancel? _cancel;
@@ -34,11 +34,12 @@ class ChatRun extends ChangeNotifier {
 
   void stop() => _cancel?.cancel();
 
-  Future<void> start(ChatThread t) async {
+  Future<void> start(ChatThread t, {ChatMsg? instead}) async {
     if (busy || t.msgs.isEmpty || t.msgs.last.role != 'user') return;
     final v = Vault.instance;
     thread = t;
     live.value = '';
+    trouble.value = '';
     _undo = null;
     _undoOf = null;
     final tr0 = trace = AgentTrace()..addListener(notifyListeners);
@@ -48,7 +49,7 @@ class ChatRun extends ChangeNotifier {
     ChatMsg? out;
     try {
       if (aiReady(AppState.instance)) {
-        await askAssistant(t.msgs, trace: tr0, cancel: cancel, onDelta: (x) => live.value = x);
+        await askAssistant(t.msgs, project: v.projectOf(t), trace: tr0, cancel: cancel, onDelta: (x) => live.value = x);
         final steps = [
           ...tr0.steps,
           if (cancel.cancelled) ChatStep('note', 'stop', tr('You stopped the answer', 'Has parado la respuesta')),
@@ -67,6 +68,10 @@ class ChatRun extends ChangeNotifier {
       tr0.undo.close();
       out = ChatMsg('assistant', tr0.said, steps: [...tr0.steps], error: 'Error: $e');
     }
+    if (instead != null && instead.text.isNotEmpty && (out == null || out.text.isEmpty && !tr0.undo.any)) {
+      trouble.value = out?.error ?? '';
+      out = instead;
+    }
     if (out != null) {
       t.msgs.add(out);
       if (tr0.undo.any) {
@@ -81,7 +86,6 @@ class ChatRun extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Sin IA contesta lo que sabe mirar por su cuenta.
   ChatMsg _alone(ChatMsg q) {
     final a = q.files.isEmpty && q.mode.isEmpty ? tiqoAnswer(q.text) : null;
     if (a == null || a.connect) return ChatMsg('assistant', '', error: noAi);

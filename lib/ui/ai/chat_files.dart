@@ -20,8 +20,7 @@ const _maxBytes = 40 << 20;
 const _office = {'docx', 'pptx', 'odt', 'odp'};
 const chatExts = ['pdf', 'epub', 'docx', 'pptx', 'odt', 'odp', 'md', 'markdown', 'txt', 'csv', 'tsv', 'json', 'html', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'];
 
-/// Lo adjuntado, ya leído y guardado, o por qué no se ha podido.
-Future<(List<ChatFile>, String?)> readChatFile(String name, Uint8List bytes) async {
+Future<(List<ChatFile>, String?)> readChatFile(String name, Uint8List bytes, {int max = maxChatText}) async {
   final e = fileExt(name);
   String no(String en, String es) => tr(en, es);
   if (bytes.isEmpty) return (const <ChatFile>[], no('"$name" is empty.', '«$name» está vacío.'));
@@ -31,15 +30,15 @@ Future<(List<ChatFile>, String?)> readChatFile(String name, Uint8List bytes) asy
     try {
       final t = await compute(e == 'epub' ? _epubText : _officeText, bytes);
       if (t.trim().isEmpty) return (const <ChatFile>[], no('"$name" has no text.', '«$name» no tiene texto.'));
-      return ([_textFile(name, '', bytes.length, t)], null);
+      return ([_textFile(name, '', bytes.length, t, max)], null);
     } catch (_) {
       return (const <ChatFile>[], broken);
     }
   }
   if (e == 'pdf') {
-    final (t, pages, seen) = await _pdf(bytes);
+    final (t, pages, seen) = await _pdf(bytes, max);
     if (pages == 0) return (const <ChatFile>[], broken);
-    if (seen.isEmpty) return ([_textFile(name, 'application/pdf', bytes.length, t)], null);
+    if (seen.isEmpty) return ([_textFile(name, 'application/pdf', bytes.length, t, max)], null);
     return (
       [
         for (final (i, png) in seen.indexed)
@@ -60,17 +59,17 @@ Future<(List<ChatFile>, String?)> readChatFile(String name, Uint8List bytes) asy
   final text = f.text ?? '';
   if (text.contains('\u0000')) return (const <ChatFile>[], broken);
   if (text.trim().isEmpty) return (const <ChatFile>[], no('"$name" is empty.', '«$name» está vacío.'));
-  return ([_textFile(name, f.mime, bytes.length, utf8.decode(bytes, allowMalformed: true).replaceAll('\r\n', '\n'))], null);
+  return ([_textFile(name, f.mime, bytes.length, utf8.decode(bytes, allowMalformed: true).replaceAll('\r\n', '\n'), max)], null);
 }
 
-ChatFile _textFile(String name, String mime, int size, String t) {
-  final cut = t.length > maxChatText;
+ChatFile _textFile(String name, String mime, int size, String t, [int max = maxChatText]) {
+  final cut = t.length > max;
   return ChatFile(
     name: name,
     mime: mime,
     size: size,
-    text: cut ? t.substring(0, maxChatText) : t,
-    note: cut ? tr('First ${fmtCount(maxChatText)} of ${fmtCount(t.length)} characters', 'Los primeros ${fmtCount(maxChatText)} de ${fmtCount(t.length)} caracteres') : '',
+    text: cut ? t.substring(0, max) : t,
+    note: cut ? tr('First ${fmtCount(max)} of ${fmtCount(t.length)} characters', 'Los primeros ${fmtCount(max)} de ${fmtCount(t.length)} caracteres') : '',
   );
 }
 
@@ -84,8 +83,7 @@ Future<ChatFile?> _photo(TiqoFile f, {String note = ''}) async {
 
 Future<ChatFile?> keepPhoto(TiqoFile f) => _photo(f);
 
-/// El texto, cuántas páginas y, si es un escaneo sin letra, las primeras dibujadas.
-Future<(String, int, List<Uint8List>)> _pdf(Uint8List bytes) async {
+Future<(String, int, List<Uint8List>)> _pdf(Uint8List bytes, int max) async {
   PdfDocument? d;
   try {
     d = await PdfDocument.openData(bytes, sourceName: 'chat:${bytes.length}:${bytes.hashCode}');
@@ -93,7 +91,7 @@ Future<(String, int, List<Uint8List>)> _pdf(Uint8List bytes) async {
     for (final (i, p) in d.pages.indexed) {
       final t = (await p.loadText())?.fullText.trim() ?? '';
       if (t.isNotEmpty) b.write('[${tr('page', 'página')} ${i + 1}]\n$t\n\n');
-      if (b.length > maxChatText * 2) break;
+      if (b.length > max * 1.2) break;
     }
     final text = b.toString().replaceAll('\r\n', '\n').trim();
     if (text.length > 24 * d.pages.length.clamp(1, 10)) return (text, d.pages.length, const <Uint8List>[]);
@@ -123,7 +121,6 @@ String _epubText(Uint8List bytes) {
   ].join('\n\n');
 }
 
-/// Word, PowerPoint y OpenDocument son un zip con XML dentro.
 String _officeText(Uint8List bytes) {
   final zip = ZipDecoder().decodeBytes(bytes);
   final parts = zip.files.where((f) => f.isFile && RegExp(r'^(word/document\.xml|ppt/slides/slide\d+\.xml|content\.xml)$').hasMatch(f.name)).toList();

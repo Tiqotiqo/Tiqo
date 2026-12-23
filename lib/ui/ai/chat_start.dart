@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show OverflowBoxFit;
 
 import '../../app/icons.dart';
 import '../../app/lang.dart';
@@ -11,9 +10,9 @@ import '../kit.dart';
 import '../mascot.dart';
 import '../tiqo/tiqo_mind.dart' show inDays, lateTasks, nextExam, openOn, tiqoStarters;
 import '../../data/models.dart' show calDays, dateOnly;
+import 'ai_parts.dart' show Bleed;
 import 'chat_composer.dart' show modeIcon;
 
-/// Preguntas que salen de lo que tienes, no de una lista fija.
 List<String> tiqoIdeas(DateTime now) {
   final late = lateTasks(now).length;
   return [
@@ -22,7 +21,6 @@ List<String> tiqoIdeas(DateTime now) {
   ];
 }
 
-/// Antes de la primera pregunta: tu día en una línea y por dónde empezar.
 class ChatStart extends StatelessWidget {
   const ChatStart({super.key, required this.ai, required this.plan, required this.compact, required this.onAsk, required this.onMode, required this.onConnect, this.composer});
   final bool ai, plan, compact;
@@ -40,15 +38,15 @@ class ChatStart extends StatelessWidget {
       if (exam != null) tr('${exam.$1.name} exam ${inDays(calDays(now, exam.$2.date))}', 'examen de ${exam.$1.name} ${inDays(calDays(now, exam.$2.date))}'),
     ].join(' · ');
     final modes = [for (final m in StudyMode.main) if (bestAim(m, Vault.instance, now) case final StudyAim a) (m, a)];
-    const label = TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint);
+    final label = TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint);
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 560;
       final study = [for (final (i, (m, a)) in modes.indexed) Entrance(delay: Duration(milliseconds: 40 * i), offset: 6, child: _Mode(m, a, onTap: () => onMode(m, a)))];
       return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (s.setting('mascotChat', false) && s.setting('mascot', true)) const Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(bottom: Sp.sm), child: Mascot(mood: TiqoMood.wave, size: 64))),
+        if (s.setting('mascotChat', false) && s.setting('mascot', true)) Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(bottom: Sp.sm), child: Mascot(mood: TiqoMood.wave, size: 64))),
         Text(greeting(now), style: TextStyle(fontSize: compact ? Fs.x2 : Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1.15)),
         const SizedBox(height: Sp.xs + 2),
-        Text(day, style: const TextStyle(fontSize: Fs.base, height: 1.4, color: C.muted, fontWeight: FontWeight.w500)),
+        Text(day, style: TextStyle(fontSize: Fs.base, height: 1.4, color: C.muted, fontWeight: FontWeight.w500)),
         const SizedBox(height: Sp.xl),
         if (composer != null) ...[composer!, const SizedBox(height: Sp.xl)],
         if (ai) ...[
@@ -80,7 +78,6 @@ class ChatStart extends StatelessWidget {
   }
 }
 
-/// El fondo al pasar sobresale; el dibujo y el texto se quedan en línea con lo de arriba.
 class _Row extends StatelessWidget {
   const _Row({required this.icon, required this.title, this.sub = '', this.tint, required this.onTap, this.go = Icons.arrow_upward_rounded});
   final IconData icon, go;
@@ -89,7 +86,7 @@ class _Row extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => _Bleed(
+  Widget build(BuildContext context) => Bleed(
         child: Hover(
           onTap: onTap,
           r: R.md,
@@ -100,23 +97,13 @@ class _Row extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, maxLines: sub.isEmpty ? 2 : 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, height: 1.35, fontWeight: FontWeight.w500, color: h || sub.isNotEmpty ? C.text : C.text2)),
-                if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, height: 1.4, fontWeight: FontWeight.w500, color: C.faint)),
+                if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, height: 1.4, fontWeight: FontWeight.w500, color: C.faint)),
               ]),
             ),
             const SizedBox(width: Sp.sm),
             Icon(go, size: 15, color: h ? C.text2 : C.ghost),
           ]),
         ),
-      );
-}
-
-class _Bleed extends StatelessWidget {
-  const _Bleed({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (_, c) => Transform.translate(offset: const Offset(-Sp.sm, 0), child: OverflowBox(fit: OverflowBoxFit.deferToChild, alignment: Alignment.centerLeft, minWidth: c.maxWidth + Sp.lg, maxWidth: c.maxWidth + Sp.lg, child: child)),
       );
 }
 
@@ -129,7 +116,7 @@ class _Mode extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Row(
         icon: modeIcon(m.id),
-        tint: a.color == null ? null : Color(a.color!),
+        tint: a.color == null ? null : C.ink(Color(a.color!)),
         title: '${m.title} · ${a.name}',
         sub: a.detail.isEmpty ? tr('Note', 'Nota') : a.detail,
         onTap: onTap,

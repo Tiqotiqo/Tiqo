@@ -33,7 +33,6 @@ TiqoView taskView(Task t) {
   );
 }
 
-/// Las columnas y las primeras filas, tal y como se ven.
 TiqoView dbTiqoView(Database db, DbView v) {
   final lines = dbMarkdown(db, v).split('\n');
   final more = lines.length - 42;
@@ -44,7 +43,6 @@ TiqoView dbTiqoView(Database db, DbView v) {
   );
 }
 
-/// El tablero en palabras: qué dice cada tarjeta y qué une cada flecha.
 TiqoView boardView(Board b, {List<Map<String, dynamic>>? nodes, List<Map<String, dynamic>>? edges}) {
   final names = <String, String>{};
   final out = <String>[];

@@ -8,7 +8,6 @@ import '../kit.dart';
 import '../tiqo/tiqo_panel.dart';
 import '../tiqo/tiqo_talk.dart';
 
-/// Abre a Tiqo. Con [from] sale de donde está él, sin tapar lo que tienes delante; sin él, en el centro.
 Future<void> askTiqo(BuildContext context, {bool voice = false, String? prompt, List<TiqoFile> files = const [], TiqoView? view, Task? task, Rect? from}) async {
   final talk = TiqoTalk.instance;
   if (TiqoTalk.open.value) {
@@ -30,7 +29,6 @@ Future<void> askTiqo(BuildContext context, {bool voice = false, String? prompt, 
   }
 }
 
-/// El panel que sale de Tiqo: crece desde sus pies y deja ver la pantalla de detrás.
 class _FromTiqo extends RawDialogRoute<void> {
   _FromTiqo({required this.from, required Widget child, required CapturedThemes themes})
       : super(
