@@ -10,17 +10,18 @@ import '../../app/nav.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
+import '../../data/vault.dart';
 import '../../logic/stats.dart';
 import '../common.dart';
 import '../dots.dart';
 import '../glyph.dart';
 import '../kit.dart';
+import '../today/day_sentence.dart';
+import 'stats_flow.dart';
 import '../../app/lang.dart';
 
 final _weekdays = Lang.es ? ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'] : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const _tab = [FontFeature.tabularFigures()];
-
-String _hm(int m) => m < 60 ? '$m min' : '${m ~/ 60} h ${(m % 60).toString().padLeft(2, '0')} min';
 
 class StatsView extends StatefulWidget {
   const StatsView({super.key, this.onMenu});
@@ -33,14 +34,12 @@ class StatsView extends StatefulWidget {
 
 class _StatsViewState extends State<StatsView> {
   int _days = 7;
-  bool _allDone = false;
+  bool _allDone = false, _focus = false;
   late final _scroll = ScrollController(initialScrollOffset: StatsView.debugScroll);
   _Memo? _memo;
   bool _stale = true;
 
   String get _prev => switch (_days) { 7 => tr('last week', 'la semana pasada'), 30 => tr('the 30 days before', 'los 30 días anteriores'), 90 => tr('the 90 days before', 'los 90 días anteriores'), _ => tr('last year', 'el año pasado') };
-
-  String get _period => switch (_days) { 7 => tr('this week', 'esta semana'), 30 => tr('these 30 days', 'estos 30 días'), 90 => tr('these 90 days', 'estos 90 días'), _ => tr('this year', 'este año') };
 
   void _invalidate() => _stale = true;
 
@@ -69,14 +68,12 @@ class _StatsViewState extends State<StatsView> {
     final s = context.watch<AppState>();
     final memo = _data(s);
     final st = memo.st;
-    final labels = _days <= 7 ? [for (var i = 0; i < _days; i++) weekdayShort[addDays(st.from, i).weekday - 1]] : null;
     final prioNames = [tr('No priority', 'Sin prioridad'), tr('Low', 'Baja'), tr('Medium', 'Media'), tr('High', 'Alta')];
     final onTime = memo.onTimePct;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHead(
         title: tr('Overview', 'Resumen'),
-        sub: tr('What you\'ve done $_period and when you\'re most productive', 'Lo que has hecho $_period y cuándo rindes más'),
         phoneSub: '',
         onMenu: widget.onMenu,
         maxWidth: 1080,
@@ -97,17 +94,16 @@ class _StatsViewState extends State<StatsView> {
           top: 24,
           bottom: 48,
           child: LayoutBuilder(builder: (context, c) {
+            const gap = 44.0;
             final pad = c.maxWidth > 700 ? Sp.xl + 2 : Sp.lg;
             final wide = c.maxWidth - pad * 2 >= 820;
-            Widget two(Widget a, Widget b, {int fa = 1, int fb = 1}) => wide
-                ? IntrinsicHeight(
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Expanded(flex: fa, child: a),
-                      const SizedBox(width: Sp.md),
-                      Expanded(flex: fb, child: b),
-                    ]),
-                  )
-                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: Sp.md), b]);
+            Widget two(Widget a, Widget b) => wide
+                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: a),
+                      const SizedBox(width: gap),
+                      Expanded(child: b),
+                    ])
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: gap), b]);
 
             return ListView(
               controller: _scroll,
@@ -117,170 +113,74 @@ class _StatsViewState extends State<StatsView> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1080),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      if (st.overdue > 0) ...[_Overdue(n: st.overdue), const SizedBox(height: Sp.md)],
-
+                      _Story(memo: memo, prev: _prev),
+                      const SizedBox(height: Sp.x3),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: SizedBox(
+                          width: 240,
+                          child: SegTabs<bool>(dense: true, items: [(false, tr('Tasks', 'Tareas'), null), (true, tr('Focus', 'Concentración'), null)], value: _focus, onChanged: (v) => setState(() => _focus = v)),
+                        ),
+                      ),
+                      const SizedBox(height: Sp.lg),
+                      FlowChart(
+                        data: _focus ? memo.focus : memo.tasks,
+                        vs: _prev,
+                        empty: _focus
+                            ? Column(mainAxisSize: MainAxisSize.min, children: [
+                                Text(tr('No sessions in this period', 'Sin sesiones en este periodo'), style: TextStyle(color: C.faint, fontSize: Fs.md, fontWeight: FontWeight.w500)),
+                                const SizedBox(height: Sp.md),
+                                Btn(tr('Start a session', 'Empezar una sesión'), icon: IcF.play, dense: true, onTap: () => Nav.instance.go(Dest.focus)),
+                              ])
+                            : null,
+                      ),
+                      const SizedBox(height: gap),
+                      _Figures(wide: wide, items: [
+                        (tr('Focus', 'Concentración'), statTime(st.focusTotal), st.focusTotal == 0 ? tr('No sessions yet', 'Aún sin sesiones') : tr('${statTime((st.focusTotal / _days).round())} a day', '${statTime((st.focusTotal / _days).round())} al día')),
+                        (tr('On time', 'A tiempo'), onTime == null ? '–' : '$onTime %', tr('${st.onTime} of ${st.dated} with a date', '${st.onTime} de ${st.dated} con fecha')),
+                        (tr('Streak', 'Racha'), '${st.streak} ${st.streak == 1 ? tr('day', 'día') : tr('days', 'días')}', st.streak > 0 && st.streak >= st.bestStreak ? tr('Your best so far', 'La mejor hasta ahora') : tr('Best: ${st.bestStreak}', 'Mejor: ${st.bestStreak}')),
+                        (tr('Level ${st.level}', 'Nivel ${st.level}'), '${st.score}', tr('points so far', 'puntos ganados')),
+                      ]),
+                      const SizedBox(height: gap),
                       two(
-                        _Card(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(tr('Tasks completed', 'Tareas completadas'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
-                            const SizedBox(height: Sp.xs),
-                            CountUp(st.done.length, style: TextStyle(fontSize: 48, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -2, height: 1.05, fontFeatures: _tab)),
-                            const SizedBox(height: Sp.sm),
-                            _Delta(now: st.done.length, before: memo.prevDone, vs: _prev),
-                            const SizedBox(height: 2),
-                            Text(tr('${st.avgPerDay.toStringAsFixed(1)} per day · ${st.created} created', '${st.avgPerDay.toStringAsFixed(1)} al día · ${st.created} creadas'),
-                                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: _tab)),
-                            const SizedBox(height: Sp.xl),
-                            _Bars(values: st.perDay, labels: labels, highlight: _days - 1, height: 188, average: true),
-                          ]),
+                        _Part(
+                          title: tr('When you do it', 'Cuándo lo haces'),
+                          child: RhythmChart(done: st.done, rest: st.done.isEmpty ? tr('Complete tasks to see your rhythm.', 'Completa tareas para ver tu ritmo.') : tr('Mostly on ${_weekdays[st.bestWeekday]}s, around ${st.bestHour}:00.', 'Sobre todo los ${_weekdays[st.bestWeekday]}, hacia las ${st.bestHour}:00.')),
                         ),
-                        _Card(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                            _Label(tr('At a glance', 'De un vistazo')),
-                            const SizedBox(height: Sp.xs),
-                            const SizedBox(height: Sp.xs),
-                            _KeyRow(icon: Ic.clockCheck, label: tr('On time', 'A tiempo'), hint: tr('Done by their date', 'Hechas antes de su fecha'), value: onTime == null ? '–' : '$onTime %'),
-                            _KeyRow(icon: Ic.timer, label: tr('Focus', 'Concentración'), hint: tr('Time in sessions', 'Tiempo en sesiones'), value: _hm(st.focusTotal)),
-                            _KeyRow(icon: Ic.lightning, label: tr('Streak', 'Racha'), hint: tr('Best: ${st.bestStreak} days', 'Mejor: ${st.bestStreak} días'), value: '${st.streak} ${st.streak == 1 ? tr('day', 'día') : tr('days', 'días')}'),
-                            if (destOn(Dest.habits)) _KeyRow(icon: Ic.flame, label: tr('Habits', 'Hábitos'), hint: tr('Days you kept them', 'Días cumplidos'), value: '${(st.habitRate * 100).round()} %'),
-                            _KeyRow(icon: Ic.trophy, label: tr('Level ${st.level}', 'Nivel ${st.level}'), hint: tr('Points so far', 'Puntos ganados'), value: '${st.score} pts'),
-                          ]),
-                        ),
-                        fa: 3,
-                        fb: 2,
-                      ),
-                      const SizedBox(height: Sp.md),
-
-                      two(
-                        _Card(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            _Head(tr('Focus per day', 'Concentración por día'), trailing: _hm(st.focusTotal)),
-                            const SizedBox(height: Sp.lg),
-                            if (st.focusTotal == 0)
-                              SizedBox(
-                                height: 132,
-                                child: Center(
-                                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                                    Text(tr('No sessions in this period', 'Sin sesiones en este periodo'), style: TextStyle(color: C.faint, fontSize: Fs.sm)),
-                                    const SizedBox(height: Sp.md),
-                                    Btn(tr('Start a session', 'Empezar una sesión'), icon: IcF.play, dense: true, onTap: () => Nav.instance.go(Dest.focus)),
-                                  ]),
-                                ),
-                              )
-                            else
-                              _Bars(values: st.focusPerDay, labels: labels, highlight: _days - 1, unit: ' min', height: 132),
-                          ]),
-                        ),
-                        _Card(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            _Head(tr('When you\'re most productive', 'Cuándo rindes más'),
-                                sub: st.done.isEmpty ? tr('Complete tasks to see your rhythm.', 'Completa tareas para ver tu ritmo.') : tr('Your best day is ${_weekdays[st.bestWeekday]}; your best hour, ${st.bestHour}:00.', 'Tu mejor día es el ${_weekdays[st.bestWeekday]}; tu mejor hora, las ${st.bestHour}:00.')),
-                            const SizedBox(height: Sp.lg),
-                            _Bars(values: st.byWeekday, labels: weekdayShort, highlight: st.done.isEmpty ? -1 : st.bestWeekday, height: 132),
-                          ]),
+                        _Part(
+                          title: tr('Last 12 weeks', 'Últimas 12 semanas'),
+                          child: BalanceChart(
+                            done: memo.done12,
+                            made: memo.made,
+                            today: st.today,
+                            rest: memo.totalMade == 0 && memo.totalDone == 0
+                                ? tr('No activity yet.', 'Aún no hay movimiento.')
+                                : (memo.totalDone >= memo.totalMade ? tr('You complete more than you add: your list is shrinking.', 'Completas más de lo que apuntas: tu lista se vacía.') : tr('You add more than you complete: your list is growing.', 'Apuntas más de lo que completas: tu lista crece.')),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: Sp.md),
-
-                      if (st.done.isNotEmpty) ...[
-                        _Card(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            _Head(tr('By hour of the day', 'Por hora del día')),
-                            const SizedBox(height: Sp.lg),
-                            _Bars(values: st.byHour, labels: [for (var h = 0; h < 24; h++) h % 3 == 0 ? '$h' : ''], highlight: st.bestHour, height: 96),
-                          ]),
-                        ),
-                        const SizedBox(height: Sp.md),
-                      ],
-
-                      two(
-                        _Card(
-                          child: Builder(builder: (context) {
-                            final made = memo.made, done = memo.done12;
-                            final totalDone = memo.totalDone, totalMade = memo.totalMade;
-                            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              _Head(tr('Last 12 weeks', 'Últimas 12 semanas'),
-                                  sub: totalMade == 0 && totalDone == 0
-                                      ? tr('No activity yet.', 'Aún no hay movimiento.')
-                                      : (totalDone >= totalMade ? tr('You complete more than you add: your list is shrinking.', 'Completas más de lo que apuntas: tu lista se vacía.') : tr('You add more than you complete: your list is growing.', 'Apuntas más de lo que completas: tu lista crece.'))),
-                              const SizedBox(height: Sp.lg),
-                              _WeekPairs(done: done, made: made, today: st.today),
-                              const SizedBox(height: Sp.md),
-                              Row(children: [
-                                _Legend(color: C.text, label: tr('Done ${totalDone.round()}', 'Hechas ${totalDone.round()}')),
-                                const SizedBox(width: Sp.lg),
-                                _Legend(color: C.dim, label: tr('Created ${totalMade.round()}', 'Creadas ${totalMade.round()}')),
-                              ]),
-                            ]);
-                          }),
-                        ),
-                        _Card(
-                          child: Builder(builder: (context) {
-                            final hs = memo.habits;
-                            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                              _Head(tr('Habits', 'Hábitos'), trailing: hs.isEmpty ? null : '${(st.habitRate * 100).round()} %'),
-                              const SizedBox(height: Sp.md),
-                              if (hs.isEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: Sp.xl),
-                                  child: Column(children: [
-                                    Text(tr('No habits yet', 'Sin hábitos todavía'), style: TextStyle(color: C.faint, fontSize: Fs.sm)),
-                                    const SizedBox(height: Sp.md),
-                                    Btn(tr('Create habit', 'Crear hábito'), icon: Ic.plus, dense: true, onTap: () => Nav.instance.go(Dest.habits)),
-                                  ]),
-                                )
-                              else
-                                for (final (h, rate, streak) in hs) _HabitRow(h: h, rate: rate, streak: streak),
-                            ]);
-                          }),
-                        ),
-                        fa: 3,
-                        fb: 2,
+                      const SizedBox(height: gap),
+                      _Part(
+                        title: tr('Last year', 'Último año'),
+                        meta: tr('${memo.yearTotal} completed', '${memo.yearTotal} completadas'),
+                        child: _YearHeat(data: st.year, today: st.today, color: pigment(C.blue)),
                       ),
-                      const SizedBox(height: Sp.md),
-
-                      _Card(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          _Head(tr('Last year', 'Último año'), trailing: tr('${memo.yearTotal} completed', '${memo.yearTotal} completadas')),
-                          const SizedBox(height: Sp.lg),
-                          _YearHeat(data: st.year, today: st.today, color: C.text),
-                        ]),
-                      ),
-                      const SizedBox(height: Sp.md),
-
-                      if (st.estimateMin > 0) ...[
-                        _Card(
-                          child: Row(children: [
-                            Icon(Ic.hourglass, size: 18, color: C.faint),
-                            const SizedBox(width: Sp.md),
-                            Expanded(
-                              child: Text(
-                                tr('You estimated ${_hm(st.estimateMin)} and logged ${_hm(st.realMin)} of Focus. ', 'Estimaste ${_hm(st.estimateMin)} y registraste ${_hm(st.realMin)} de Focus. ') +
-                                (st.realMin > st.estimateMin * 1.2 ? tr('You usually take longer than you think.', 'Sueles tardar más de lo que calculas.') : (st.realMin < st.estimateMin * .8 ? tr('You\'re faster than you think.', 'Vas más rápido de lo que calculas.') : tr('Your estimates are on track.', 'Tus estimaciones van bien.'))),
-                                style: TextStyle(fontSize: Fs.sm, color: C.text2, height: 1.45),
-                              ),
-                            ),
-                          ]),
-                        ),
-                        const SizedBox(height: Sp.md),
-                      ],
-
+                      const SizedBox(height: gap),
                       Builder(builder: (context) {
-                        final rankings = <Widget>[
-                          if (st.done.isNotEmpty) ...[
-                            _Card(child: _Ranking(title: tr('By list', 'Por lista'), m: st.byList, total: st.done.length, color: (n) => s.lists.values.where((l) => l.name == n).firstOrNull?.colorValue ?? C.blue)),
-                            _Card(
-                              child: _Ranking(
-                                title: tr('By priority', 'Por prioridad'),
-                                m: {for (var i = 3; i >= 0; i--) if (st.byPriority[i] > 0) prioNames[i]: st.byPriority[i]},
-                                total: st.done.length,
-                                sorted: false,
-                                color: (n) => priorityColor(Priority.values[prioNames.indexOf(n)], C.dim),
-                              ),
+                        final prio = [for (var i = 3; i >= 0; i--) if (st.byPriority[i] > 0) (prioNames[i], st.byPriority[i], priorityColor(Priority.values[i], C.dim))];
+                        final tags = st.byTag.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+                        final hs = memo.habits;
+                        final left = <Widget>[
+                          if (prio.length > 1) ShareLine(title: tr('By priority', 'Por prioridad'), parts: prio),
+                          if (tags.length > 1) ShareLine(title: tr('By tag', 'Por etiqueta'), parts: [for (final e in tags) ('#${e.key}', e.value, tagColor(e.key))]),
+                          if (st.estimateMin > 0 && st.realMin > 0)
+                            Text(
+                              tr('You estimated ${statTime(st.estimateMin)} and logged ${statTime(st.realMin)} of Focus. ', 'Estimaste ${statTime(st.estimateMin)} y registraste ${statTime(st.realMin)} de Focus. ') +
+                                  (st.realMin > st.estimateMin * 1.2 ? tr('You usually take longer than you think.', 'Sueles tardar más de lo que calculas.') : (st.realMin < st.estimateMin * .8 ? tr('You\'re faster than you think.', 'Vas más rápido de lo que calculas.') : tr('Your estimates are on track.', 'Tus estimaciones van bien.'))),
+                              style: TextStyle(fontSize: Fs.md, color: C.muted, height: 1.45, fontWeight: FontWeight.w500),
                             ),
-                            if (st.byTag.isNotEmpty)
-                              _Card(child: _Ranking(title: tr('By tag', 'Por etiqueta'), m: {for (final e in st.byTag.entries) '#${e.key}': e.value}, total: st.done.length, color: (n) => tagColor(n.substring(1)))),
-                          ],
+                          if (hs.isNotEmpty && destOn(Dest.habits))
+                            _Part(title: tr('Habits', 'Hábitos'), meta: '${(st.habitRate * 100).round()} %', child: Column(children: [for (final (h, rate, streak) in hs) _HabitRow(h: h, rate: rate, streak: streak)])),
                         ];
                         final doneCard = _DoneCard(
                           done: st.done,
@@ -292,14 +192,9 @@ class _StatsViewState extends State<StatsView> {
                             toast(context, tr('Summary copied', 'Resumen copiado'));
                           },
                         );
-                        if (rankings.isEmpty) return doneCard;
-                        // En ancho: los anillos apilados a la izquierda y lo hecho a la derecha, en vez de una tira larga.
-                        if (!wide) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final r in rankings) ...[r, const SizedBox(height: Sp.md)], doneCard]);
-                        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (i, r) in rankings.indexed) ...[if (i > 0) const SizedBox(height: Sp.md), r]])),
-                          const SizedBox(width: Sp.md),
-                          Expanded(child: doneCard),
-                        ]);
+                        if (left.isEmpty) return doneCard;
+                        final col = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (i, r) in left.indexed) ...[if (i > 0) const SizedBox(height: Sp.x3), r]]);
+                        return two(col, doneCard);
                       }),
                     ]),
                   ),
@@ -336,8 +231,16 @@ class _Memo {
     totalMade = made.fold<double>(0, (a, b) => a + b);
     yearTotal = st.year.values.fold<int>(0, (a, b) => a + b);
     habits = [for (final h in s.activeHabits.take(7)) (h, h.rate(st.today, days: days), h.currentStreak(st.today))];
-    final before = addDays(st.from, -days);
-    prevDone = s.tasks.values.where((t) => t.isDone && t.completedAt != null && !t.isNote && t.deletedAt == null && !dateOnly(t.completedAt!).isBefore(before) && dateOnly(t.completedAt!).isBefore(st.from)).length;
+    for (final t in s.tasks.values) {
+      if (!t.isDone || t.completedAt == null || t.isNote || t.template || t.deletedAt != null) continue;
+      final l = s.listOf(t);
+      tasks.add(dateOnly(t.completedAt!), l?.name ?? tr('Inbox', 'Bandeja de entrada'), l?.colorValue ?? C.blue, 1);
+    }
+    for (final x in s.sessions.values) {
+      final sub = x.subjectId == null ? null : Vault.instance.subjects[x.subjectId];
+      final t = x.taskId == null ? null : s.tasks[x.taskId], l = t == null ? null : s.listOf(t);
+      focus.add(dateOnly(x.start), sub?.name ?? l?.name ?? tr('Free session', 'Sesión libre'), sub != null ? Color(sub.color) : (l?.colorValue ?? Dk.amber), x.minutes);
+    }
   }
 
   final Stats st;
@@ -346,101 +249,86 @@ class _Memo {
   late final double totalDone, totalMade;
   late final int yearTotal;
   late final List<(Habit, double, int)> habits;
-  late final int prevDone;
+  late final tasks = FlowData(st.days, st.today, minutes: false), focus = FlowData(st.days, st.today, minutes: true);
 }
 
-class _Legend extends StatelessWidget {
-  const _Legend({required this.color, required this.label});
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        const SizedBox(width: 6),
-        Text(label, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
-      ]);
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Panel(padding: const EdgeInsets.all(Sp.lg + 2), r: R.lg, color: C.light ? C.s4 : C.s3, child: child);
-}
-
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) =>
-      Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text));
-}
-
-class _Head extends StatelessWidget {
-  const _Head(this.title, {this.sub, this.trailing});
-  final String title;
-  final String? sub;
-  final String? trailing;
-
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text))),
-          if (trailing != null) Text(trailing!, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: _tab)),
-        ]),
-        if (sub != null) ...[
-          const SizedBox(height: 3),
-          Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.4)),
-        ],
-      ]);
-}
-
-class _KeyRow extends StatelessWidget {
-  const _KeyRow({required this.icon, required this.label, required this.value, this.hint});
-  final IconData icon;
-  final String label;
-  final String value;
-  final String? hint;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 58,
-        child: Row(children: [
-          SizedBox(width: 22, child: Icon(icon, size: 19, color: C.text2)),
-          const SizedBox(width: Sp.md),
-          Expanded(
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
-              if (hint != null) Text(hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: _tab)),
-            ]),
-          ),
-          const SizedBox(width: Sp.sm),
-          Text(value, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
-        ]),
-      );
-}
-
-/// Cuánto cambia frente al periodo anterior: flecha y cifra en verde o rojo, el resto en gris.
-class _Delta extends StatelessWidget {
-  const _Delta({required this.now, required this.before, required this.vs});
-  final int now, before;
-  final String vs;
+class _Story extends StatelessWidget {
+  const _Story({required this.memo, required this.prev});
+  final _Memo memo;
+  final String prev;
 
   @override
   Widget build(BuildContext context) {
-    final d = now - before;
-    if (d == 0) return Text(tr('Same as $vs', 'Igual que $vs'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w600));
-    final up = d > 0;
-    final c = up ? C.text : C.late;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(up ? IcF.arrowUp : IcF.arrowDown, size: 14, color: c),
-      const SizedBox(width: 3),
-      Text('${d.abs()}', style: TextStyle(fontSize: Fs.sm, color: c, fontWeight: FontWeight.w700, fontFeatures: _tab)),
-      Flexible(child: Text(tr(' ${up ? 'more' : 'fewer'} than $vs', ' ${up ? 'más' : 'menos'} que $vs'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w600))),
+    final st = memo.st, n = st.done.length, diff = n - memo.tasks.totalBefore;
+    var o = 0;
+    TextSpan grey(String t) => TextSpan(text: t, style: SentenceText.grey);
+    InlineSpan fact(IconData i, String t, {Color? tint, VoidCallback? tap}) => WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: i, text: t, tint: tint ?? C.text, order: o++, onTap: tap));
+    return SentenceText([
+      if (n == 0)
+        grey(tr('Nothing finished in this period yet. ', 'Aún no has acabado nada en este periodo. '))
+      else ...[
+        grey(tr('You finished ', 'Has acabado ')),
+        fact(Ic.circleCheck, n == 1 ? tr('1 task', '1 tarea') : tr('$n tasks', '$n tareas')),
+        if (memo.tasks.totalBefore == 0) grey('. ') else grey(diff == 0 ? tr(', the same as $prev. ', ', igual que $prev. ') : tr(', ${diff.abs()} ${diff > 0 ? 'more' : 'fewer'} than $prev. ', ', ${diff.abs()} ${diff > 0 ? 'más' : 'menos'} que $prev. ')),
+        if (n > 2) ...[
+          grey(tr('Your best day is ', 'Tu mejor día es el ')),
+          fact(Ic.calendar, _weekdays[st.bestWeekday]),
+          grey(tr(' and your best hour ', ' y tu mejor hora, las ')),
+          fact(Ic.clock, '${st.bestHour}:00'),
+          grey('. '),
+        ],
+      ],
+      if (st.overdue > 0) ...[
+        grey(tr('Still ', 'Te quedan ')),
+        fact(Ic.clockAlert, Lang.es ? '${st.overdue} ${st.overdue == 1 ? 'vencida' : 'vencidas'}' : '${st.overdue} overdue', tint: C.late, tap: () => Nav.instance.select(const Sel.smart(SmartList.today))),
+        grey('.'),
+      ],
     ]);
   }
+}
+
+class _Figures extends StatelessWidget {
+  const _Figures({required this.items, required this.wide});
+  final List<(String, String, String)> items;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final w = c.maxWidth / (wide ? items.length : 2);
+        return Wrap(runSpacing: Sp.xl, children: [
+          for (final (name, value, note) in items)
+            SizedBox(
+              width: w,
+              child: Padding(
+                padding: const EdgeInsets.only(right: Sp.md),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted)),
+                  const SizedBox(height: Sp.xs),
+                  FitText(value, minScale: .6, style: TextStyle(fontSize: Fs.x3, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -1.1, color: C.text, fontFeatures: _tab)),
+                  const SizedBox(height: 2),
+                  Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: _tab)),
+                ]),
+              ),
+            ),
+        ]);
+      });
+}
+
+class _Part extends StatelessWidget {
+  const _Part({required this.title, required this.child, this.meta});
+  final String title;
+  final String? meta;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text))),
+          if (meta != null) ...[const SizedBox(width: Sp.md), Text(meta!, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: _tab))],
+        ]),
+        const SizedBox(height: Sp.sm),
+        child,
+      ]);
 }
 
 /// Un hábito: su icono dentro de un anillo que se llena con lo cumplido.
@@ -511,153 +399,6 @@ class _Ring extends CustomPainter {
 
   @override
   bool shouldRepaint(_Ring old) => old.segments != segments || old.stroke != stroke;
-}
-
-class _Overdue extends StatelessWidget {
-  const _Overdue({required this.n});
-  final int n;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xs + 2, Sp.xs + 2, Sp.xs + 2),
-        decoration: BoxDecoration(color: C.light ? (MediaQuery.sizeOf(context).width < 600 ? C.s4 : C.fill) : C.s3, borderRadius: BorderRadius.circular(R.lg)),
-        child: Row(children: [
-          Icon(Ic.triangleAlert, size: 16, color: C.late),
-          const SizedBox(width: Sp.sm + 2),
-          Expanded(child: Text(n == 1 ? tr('You have 1 overdue task', 'Tienes 1 tarea vencida') : tr('You have $n overdue tasks', 'Tienes $n tareas vencidas'), style: TextStyle(fontSize: Fs.sm, color: C.text2))),
-          Btn(tr('View', 'Ver'), dense: true, ghost: true, onTap: () => Nav.instance.select(const Sel.smart(SmartList.today))),
-        ]),
-      );
-}
-
-class _Bars extends StatelessWidget {
-  _Bars({required this.values, this.labels, this.highlight = -1, this.unit = '', this.height = 140, this.average = false, Color? color}) : color = color ?? C.text;
-  final Color color;
-  final List<int> values;
-  final List<String>? labels;
-  final int highlight;
-  final String unit;
-  final double height;
-  final bool average;
-
-  @override
-  Widget build(BuildContext context) {
-    final step = values.length > 31 ? (values.length / 30).ceil() : 1;
-    final shown = <int>[];
-    for (var i = 0; i < values.length; i += step) {
-      shown.add(values.skip(i).take(step).fold(0, (a, b) => a + b));
-    }
-    final hi = step == 1 ? highlight : (highlight < 0 ? -1 : shown.length - 1);
-    final peak = shown.fold<int>(0, max);
-    if (peak == 0) {
-      return SizedBox(
-        height: height,
-        child: Center(child: Text(tr('Nothing in this period yet', 'Aún no hay nada en este periodo'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500))),
-      );
-    }
-    return DotChart(
-      series: [shown],
-      colors: [color],
-      labels: labels,
-      tips: [for (final v in shown) '$v$unit'],
-      highlight: hi,
-      height: height,
-      average: average ? shown.fold<int>(0, (a, b) => a + b) / shown.length : null,
-      peakLabel: '$peak$unit',
-    );
-  }
-}
-
-class _WeekPairs extends StatelessWidget {
-  const _WeekPairs({required this.done, required this.made, required this.today});
-  final List<double> done, made;
-  final DateTime today;
-
-  @override
-  Widget build(BuildContext context) {
-    final monday = addDays(today, -(today.weekday - 1));
-    final fmt = DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code);
-    String week(int i) => fmt.format(addDays(monday, -7 * (11 - i))).replaceAll('.', '');
-    return DotChart(
-      series: [done, made],
-      colors: [C.text, C.dim],
-      labels: [for (var i = 0; i < 12; i++) i == 11 ? tr('This', 'Esta') : (i % 3 == 2 ? week(i) : '')],
-      tips: [
-        for (var i = 0; i < 12; i++)
-          tr('Week of ${week(i)} · ${done[i].round()} done · ${made[i].round()} created', 'Semana del ${week(i)} · ${done[i].round()} hechas · ${made[i].round()} creadas'),
-      ],
-      highlight: 11,
-      height: 144,
-    );
-  }
-}
-
-class _Ranking extends StatelessWidget {
-  const _Ranking({required this.title, required this.m, required this.total, required this.color, this.sorted = true});
-  final String title;
-  final Map<String, int> m;
-  final int total;
-  final Color Function(String) color;
-  final bool sorted;
-
-  @override
-  Widget build(BuildContext context) {
-    final entries = m.entries.toList();
-    if (sorted) entries.sort((a, b) => b.value.compareTo(a.value));
-    final shown = entries.take(5).toList();
-    final sum = max(1, entries.fold<int>(0, (a, e) => a + e.value));
-    final lead = shown.isEmpty ? null : shown.first;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      // Cabecera como las tarjetas de gastos de Revolut: dato a la izquierda, anillo a la derecha.
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
-            const SizedBox(height: Sp.xs),
-            if (lead != null) ...[
-              FitText(lead.key, minScale: .7, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
-              const SizedBox(height: 2),
-              Text(tr('${lead.value} of $sum tasks', '${lead.value} de $sum tareas'), style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: _tab)),
-            ] else
-              Text(tr('Nothing yet.', 'Nada todavía.'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
-          ]),
-        ),
-        const SizedBox(width: Sp.md),
-        SizedBox(
-          width: 76,
-          height: 76,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: Mo.slow * 2,
-            curve: Mo.settle,
-            builder: (_, k, _) => CustomPaint(
-              painter: _Ring(segments: [for (final e in entries) (e.value / sum * k, color(e.key))]),
-              child: Center(
-                child: lead == null
-                    ? null
-                    : Text('${(lead.value / sum * 100 * k).round()} %', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
-              ),
-            ),
-          ),
-        ),
-      ]),
-      const SizedBox(height: Sp.md),
-      for (final e in shown)
-        SizedBox(
-          height: 32,
-          child: Row(children: [
-            Container(width: 10, height: 10, decoration: BoxDecoration(color: color(e.key), shape: BoxShape.circle)),
-            const SizedBox(width: Sp.sm + 2),
-            Expanded(child: Text(e.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500))),
-            Text('${e.value}', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 48),
-              child: Text('${(e.value / sum * 100).round()} %', maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: _tab)),
-            ),
-          ]),
-        ),
-    ]);
-  }
 }
 
 class _YearHeat extends StatelessWidget {
@@ -759,14 +500,13 @@ class _DoneCard extends StatelessWidget {
     for (final t in shown) {
       groups.putIfAbsent(dateOnly(t.completedAt!), () => []).add(t);
     }
-    return _Card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('Done', 'Lo hecho'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+              Text(tr('Done', 'Lo hecho'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text)),
               const SizedBox(height: Sp.xs),
-              Text(list.length == 1 ? tr('1 task', '1 tarea') : tr('${list.length} tasks', '${list.length} tareas'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4, fontFeatures: _tab)),
+              Text(list.length == 1 ? tr('1 task', '1 tarea') : tr('${list.length} tasks', '${list.length} tareas'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: _tab)),
             ]),
           ),
           // El icono (no su caja) acaba en el mismo borde que la columna de horas.
@@ -786,7 +526,7 @@ class _DoneCard extends StatelessWidget {
             SizedBox(
               height: 34,
               child: Row(children: [
-                Icon(IcF.circleCheck, size: 16, color: s.colorOf(t)),
+                Icon(IcF.circleCheck, size: 16, color: pigment(s.colorOf(t))),
                 const SizedBox(width: Sp.md),
                 Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2))),
                 const SizedBox(width: Sp.md),
@@ -801,7 +541,6 @@ class _DoneCard extends StatelessWidget {
             child: Btn(all ? tr('Show less', 'Ver menos') : tr('See all ${list.length}', 'Ver las ${list.length}'), dense: true, onTap: onToggle),
           ),
         ],
-      ]),
-    );
+      ]);
   }
 }
