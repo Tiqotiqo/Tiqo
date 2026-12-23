@@ -91,7 +91,7 @@ class WeekSchedule extends StatelessWidget {
           ]),
           const SizedBox(height: Sp.sm),
           SizedBox(
-            height: hours * hourH + top,
+            height: hours * hourH + top + 10,
             child: Stack(children: [
               for (var h = 0; h <= hours; h++)
                 Positioned(
@@ -115,7 +115,7 @@ class WeekSchedule extends StatelessWidget {
                   top: top + (now - first) / 60 * hourH - 1,
                   left: gutter + (today - 1) * colW,
                   width: colW,
-                  child: Container(height: 2, decoration: BoxDecoration(color: C.text, borderRadius: BorderRadius.circular(1))),
+                  child: Container(height: 2, decoration: BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(1))),
                 ),
               for (final (s, sl) in slots)
                 if (sl.day <= days)
@@ -160,7 +160,7 @@ class _Block extends StatelessWidget {
         scale: .99,
         color: Colors.transparent,
         hoverColor: Colors.transparent,
-        builder: (h) => slim ? _slim(c, h) : BlockFace(title: s.name, time: tight ? fmtMinutes(sl.start) : '${fmtMinutes(sl.start)} – ${fmtMinutes(sl.end)}', color: c, tinted: true, hot: h, tight: tight),
+        builder: (h) => slim ? _slim(c, h) : BlockFace(title: s.name, time: tight ? fmtMinutes(sl.start) : '${fmtMinutes(sl.start)} – ${fmtMinutes(sl.end)}', color: c, hot: h, tight: tight),
       ),
     );
   }

@@ -25,6 +25,7 @@ import '../notes/md_blocks.dart';
 import '../notes/md_extras.dart' show noteImage;
 import '../notes/notes_view.dart' show mdStyle;
 import '../today/day_sentence.dart' show SentenceFact, SentenceText;
+import 'paper.dart';
 
 class CardRound {
   const CardRound(this.cards, {this.title = '', this.subjectId});
@@ -283,6 +284,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
 
   @override
   Widget build(BuildContext context) {
+    _p = Paper.watch(context);
     final phone = MediaQuery.sizeOf(context).width < 600;
     return Focus(
       focusNode: _focus,
@@ -323,7 +325,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
           NumberFlow(left, prefix: tr('', 'quedan '), suffix: tr(' left', ''), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint)),
           const SizedBox(width: Sp.sm),
         ],
-        if (!finished) ...[round(Ic.chatAi, tr('Ask Tiqo (T)', 'Pregúntale a Tiqo (T)'), _ask), const SizedBox(width: Sp.sm)],
+        if (!finished) ...[const PaperButton(), const SizedBox(width: Sp.sm), round(Ic.chatAi, tr('Ask Tiqo (T)', 'Pregúntale a Tiqo (T)'), _ask), const SizedBox(width: Sp.sm)],
         AnimatedOpacity(duration: Mo.fast, opacity: _steps.isEmpty ? .3 : 1, child: round(Ic.rotateCcw, tr('Undo (Z)', 'Deshacer (Z)'), _steps.isEmpty ? null : undo)),
       ]),
     );
@@ -363,11 +365,10 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
               return Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
                 for (var k = min(2, left - 1); k >= 1; k--)
                   Positioned(
-                    top: 11.0 * (k - (k == 1 ? rise * .9 : rise)),
-                    child: Transform.scale(
-                      scale: 1 - .045 * (k - rise),
-                      alignment: Alignment.bottomCenter,
-                      child: Container(width: w, height: h, decoration: _paperOf(k == 1 ? .05 : .08, under: k)),
+                    top: 5.0 * (k - rise),
+                    child: Transform.rotate(
+                      angle: (k == 1 ? -.013 : .017) * (k == 1 ? 1 - rise : 1),
+                      child: Container(width: w, height: h, decoration: _under(k)),
                     ),
                   ),
                 _moving(w, h, phone),
@@ -426,16 +427,21 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
     );
   }
 
-  BoxDecoration _paperOf(double tint, {int under = 0}) => BoxDecoration(
-        color: Color.alphaBlend(_tone.withValues(alpha: tint), C.light ? (under > 1 ? C.s6 : C.s4) : (under == 0 ? C.s6 : (under == 1 ? C.s4 : C.s3))),
-        borderRadius: BorderRadius.circular(R.x2),
-        border: C.light ? Border.all(color: C.line) : null,
+  static const _corner = R.md;
+
+  Paper _p = Paper.now;
+
+  BoxDecoration _under(int k) => BoxDecoration(
+        color: _p.under(k),
+        borderRadius: BorderRadius.circular(_corner),
+        border: Border.all(color: _p.line),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: C.light ? .07 : .25), blurRadius: 10, offset: const Offset(0, 4))],
       );
 
   Widget _solid(double a, double w, double h, Widget face) {
     final up = sin(a.clamp(0.0, pi));
     final turn = a > pi / 2 ? a - pi : a;
-    final edge = C.light ? Color.alphaBlend(Colors.black.withValues(alpha: .12), Color.alphaBlend(_tone.withValues(alpha: .3), C.s6)) : Color.alphaBlend(_tone.withValues(alpha: .5), C.s7);
+    final edge = Color.lerp(_p.fill, Colors.black, .22)!;
     final squash = max(.06, cos(a).abs());
     final ax = _axis.dx, ay = _axis.dy;
     final flat = Matrix4.identity()
@@ -454,7 +460,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
             transform: flat,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(R.x2),
+                borderRadius: BorderRadius.circular(_corner),
                 boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: C.light ? .1 + .05 * up : .26 + .16 * up), blurRadius: 22 + 34 * up, spreadRadius: -8 - 6 * up, offset: Offset(0, 10 + 26 * up))],
               ),
             ),
@@ -466,7 +472,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
               child: Transform(
                 alignment: Alignment.center,
                 transform: _spin(turn, back: k * 1.1),
-                child: DecoratedBox(decoration: BoxDecoration(color: edge, borderRadius: BorderRadius.circular(R.x2))),
+                child: DecoratedBox(decoration: BoxDecoration(color: edge, borderRadius: BorderRadius.circular(_corner))),
               ),
             ),
         Positioned.fill(
@@ -479,7 +485,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
                 IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(R.x2),
+                      borderRadius: BorderRadius.circular(_corner),
                       gradient: LinearGradient(
                         begin: Alignment(ay * lean, -ax * lean),
                         end: Alignment(-ay * lean, ax * lean),
@@ -515,23 +521,24 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
     final size = c.card.question.length > 160 ? Fs.lg : (c.card.question.length > 70 ? Fs.xl : Fs.x2);
     final pull = _turned ? (_drag.dx / 120).clamp(-1.0, 1.0) : 0.0;
     final place = [if (c.subject != null) c.subject!.name, if (c.topic != null) c.topic!.name else if (c.subject == null) c.note.title].join(' · ');
-    return Container(
-      decoration: _paperOf(back ? .035 : 0),
-      clipBehavior: Clip.antiAlias,
-      padding: const EdgeInsets.all(Sp.xl),
+    return PaperSheet(
+      paper: _p,
+      r: _corner,
+      shadow: false,
+      padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.lg + 2, Sp.xl, Sp.xl),
       child: Column(children: [
         SizedBox(
           height: 24,
           child: Row(children: [
             if (c.subject != null) ...[Container(width: 8, height: 8, decoration: BoxDecoration(color: dotInk(pigment(Color(c.subject!.color))), shape: BoxShape.circle)), const SizedBox(width: Sp.sm)],
-            Expanded(child: Text(place, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))),
+            Expanded(child: Text(place, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: _p.soft))),
             const SizedBox(width: Sp.md),
             if (pull != 0)
-              Opacity(opacity: pull.abs(), child: Text(gradeNames[pull > 0 ? 2 : 0], style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text)))
+              Opacity(opacity: pull.abs(), child: Text(gradeNames[pull > 0 ? 2 : 0], style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: _p.ink)))
             else if (_memory == null)
-              Text(tr('New', 'Nueva'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))
+              Text(tr('New', 'Nueva'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: _p.soft))
             else
-              CardStrength(_memory, color: _tone),
+              CardStrength(_memory, color: _p.ink, off: _p.ink.withValues(alpha: .24)),
           ]),
         ),
         Expanded(
@@ -546,13 +553,13 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
                   constraints: BoxConstraints(minHeight: max(0, b.maxHeight - Sp.xl - 1), minWidth: b.maxWidth),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     if (c.card.gap)
-                      CardText.of(c.card, size: size, open: back, tone: _tone)
+                      CardText.of(c.card, size: size, open: back, tone: _tone, color: _p.ink)
                     else if (back) ...[
-                      CardText(c.card.question, size: Fs.md, color: C.muted),
-                      Padding(padding: const EdgeInsets.symmetric(vertical: Sp.lg), child: Row(mainAxisSize: MainAxisSize.min, children: [for (var i = 0; i < 3; i++) Container(width: 3, height: 3, margin: const EdgeInsets.symmetric(horizontal: 3), decoration: BoxDecoration(color: C.dim, shape: BoxShape.circle))])),
-                      CardText(c.card.answer, size: c.card.answer.length > 160 ? Fs.lg : (c.card.answer.length > 70 ? Fs.xl : Fs.x2)),
+                      CardText(c.card.question, size: Fs.md, color: _p.soft),
+                      Padding(padding: const EdgeInsets.symmetric(vertical: Sp.lg), child: Row(mainAxisSize: MainAxisSize.min, children: [for (var i = 0; i < 3; i++) Container(width: 3, height: 3, margin: const EdgeInsets.symmetric(horizontal: 3), decoration: BoxDecoration(color: _p.soft, shape: BoxShape.circle))])),
+                      CardText(c.card.answer, size: c.card.answer.length > 160 ? Fs.lg : (c.card.answer.length > 70 ? Fs.xl : Fs.x2), color: _p.ink),
                     ] else
-                      CardText(c.card.question, size: size),
+                      CardText(c.card.question, size: size, color: _p.ink),
                   ]),
                 ),
               ),
@@ -666,7 +673,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
 class CardText extends StatelessWidget {
   CardText(this.text, {super.key, this.size = Fs.xl, Color? color, this.align = TextAlign.center, this.card, this.open = false, this.tone}) : color = color ?? C.text;
 
-  CardText.of(Flashcard c, {Key? key, double size = Fs.xl, TextAlign align = TextAlign.center, bool open = false, Color? tone}) : this(c.question, key: key, size: size, align: align, card: c, open: open, tone: tone);
+  CardText.of(Flashcard c, {Key? key, double size = Fs.xl, TextAlign align = TextAlign.center, bool open = false, Color? tone, Color? color}) : this(c.question, key: key, size: size, align: align, card: c, open: open, tone: tone, color: color);
 
   final TextAlign align;
   final Flashcard? card;
@@ -707,16 +714,34 @@ class CardText extends StatelessWidget {
       key: ValueKey((open, hole, tone)),
       data: prepRich(text_),
       softLineBreak: true,
-      builders: {'pre': RichBlockBuilder(styleSheet: st), 'math': InlineMathBuilder(), ...InkBuilder.both(), if (hole != null) 'hole': _HoleBuilder((s) => _blank(hole, s.merge(base)))},
+      builders: {'pre': RichBlockBuilder(styleSheet: st), 'math': color == C.text ? InlineMathBuilder() : _InkMath(color), ...InkBuilder.both(), if (hole != null) 'hole': _HoleBuilder((s) => _blank(hole, s.merge(base)))},
       inlineSyntaxes: [InlineMathSyntax(), MarkSyntax(), if (hole != null) _HoleSyntax(open ? hole : gapBlank)],
       imageBuilder: (uri, title, alt) => noteImage(context, uri, title, alt),
-      styleSheet: st.copyWith(p: base, listBullet: base.copyWith(color: C.muted), textAlign: align == TextAlign.start || text.contains(RegExp(r'^\s*[-*\d]', multiLine: true)) ? WrapAlignment.start : WrapAlignment.center),
+      styleSheet: (color == C.text ? st : _inked(st)).copyWith(p: base, listBullet: base.copyWith(color: C.muted), textAlign: align == TextAlign.start || text.contains(RegExp(r'^\s*[-*\d]', multiLine: true)) ? WrapAlignment.start : WrapAlignment.center),
+    );
+  }
+
+  MarkdownStyleSheet _inked(MarkdownStyleSheet st) {
+    TextStyle? ink(TextStyle? x) => x?.copyWith(color: color);
+    return st.copyWith(
+      strong: ink(st.strong),
+      em: ink(st.em),
+      del: ink(st.del),
+      h1: ink(st.h1),
+      h2: ink(st.h2),
+      h3: ink(st.h3),
+      h4: ink(st.h4),
+      blockquote: ink(st.blockquote),
+      tableHead: ink(st.tableHead),
+      tableBody: ink(st.tableBody),
+      a: st.a?.copyWith(color: color, decoration: TextDecoration.underline),
+      code: st.code?.copyWith(color: color, backgroundColor: color.withValues(alpha: .1)),
     );
   }
 
   InlineSpan _blank(String hole, TextStyle base) {
     final t = tone ?? C.text2;
-    if (open) return TextSpan(text: hole, style: base.copyWith(fontWeight: FontWeight.w700, color: C.light ? C.ink(t) : Color.lerp(t, C.text, .3), decoration: TextDecoration.underline, decorationStyle: ui.TextDecorationStyle.dotted, decorationColor: dotInk(t)));
+    if (open) return TextSpan(text: hole, style: base.copyWith(fontWeight: FontWeight.w700, color: color, decoration: TextDecoration.underline, decorationStyle: ui.TextDecorationStyle.dotted, decorationColor: dotInk(t)));
     final n = (hole.length * .62).round().clamp(4, 14);
     return WidgetSpan(
       alignment: PlaceholderAlignment.middle,
@@ -725,6 +750,17 @@ class CardText extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [for (var i = 0; i < n; i++) Container(width: size * .24, height: size * .24, margin: EdgeInsets.symmetric(horizontal: size * .07), decoration: BoxDecoration(color: dotInk(t), shape: BoxShape.circle))]),
       ),
     );
+  }
+}
+
+class _InkMath extends InlineMathBuilder {
+  _InkMath(this.color);
+  final Color color;
+
+  @override
+  Widget? visitElementAfterWithContext(BuildContext context, md.Element element, TextStyle? preferredStyle, TextStyle? parentStyle) {
+    final style = (parentStyle ?? preferredStyle ?? const TextStyle()).copyWith(color: color);
+    return Text.rich(TextSpan(children: [WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: InlineMath(element.textContent, style: style, fallback: '\$${element.textContent}\$'))]));
   }
 }
 
@@ -758,9 +794,11 @@ class _HoleBuilder extends MarkdownElementBuilder {
 }
 
 class CardStrength extends StatelessWidget {
-  CardStrength(this.memory, {super.key, Color? color}) : color = color ?? C.text2;
+  CardStrength(this.memory, {super.key, Color? color, this.off}) : color = color ?? C.text2;
   final CardMemory? memory;
   final Color color;
+
+  final Color? off;
 
   static final names = [tr('New', 'Nueva'), tr('Just started', 'Recién empezada'), tr('Settling', 'Asentándose'), tr('Solid', 'Firme'), tr('Yours for good', 'Ya es tuya')];
 
@@ -770,7 +808,11 @@ class CardStrength extends StatelessWidget {
     return Tooltip(
       message: names[l],
       waitDuration: const Duration(milliseconds: 300),
-      child: SizedBox(width: 32, height: 16, child: Center(child: DotTrack.count(l, 4, color: color))),
+      child: SizedBox(width: 32, height: 16, child: Center(
+          child: off == null
+              ? DotTrack.count(l, 4, color: color)
+              : Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (var i = 0; i < 4; i++) Container(width: 5, height: 5, decoration: BoxDecoration(color: i < l ? color : off, shape: BoxShape.circle))]),
+        )),
     );
   }
 }

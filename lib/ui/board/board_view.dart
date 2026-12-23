@@ -35,11 +35,15 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:image/image.dart' as img;
 import 'package:pdfrx/pdfrx.dart' show PdfDocument;
+import '../../logic/canvas_import.dart';
 import '../../logic/note_gaps.dart';
 import '../../logic/tiqo_context.dart';
 import '../ai/ask_tiqo.dart';
 import '../ai/tiqo_views.dart';
 import '../color_picker.dart';
+import '../dots.dart' show pigment;
+import '../today/day_strip.dart' show nowColor;
+import '../notes/note_md.dart' show CheckMark;
 import '../../app/lang.dart';
 
 abstract final class BoardNav {
@@ -48,7 +52,9 @@ abstract final class BoardNav {
 
 const _presets = <String, Color>{'1': Dk.red, '2': Dk.sand, '3': Dk.amber, '4': Dk.green, '5': Dk.teal, '6': Dk.violet};
 
-Color? _color(Object? v) {
+Color? _color(Object? v) => switch (_rawColor(v)) { final c? => pigment(c), _ => null };
+
+Color? _rawColor(Object? v) {
   if (v is! String || v.isEmpty) return null;
   if (_presets.containsKey(v)) return _presets[v];
   final h = v.replaceAll('#', '');
@@ -56,7 +62,7 @@ Color? _color(Object? v) {
   return n == null ? null : Color(n);
 }
 
-Color? _edgeColor(Object? v) => switch (_color(v)) { final c? => C.tone(c), _ => null };
+Color? _edgeColor(Object? v) => _color(v);
 
 String _id() {
   final r = Random();
@@ -64,6 +70,12 @@ String _id() {
 }
 
 String _wiki(String t) => t.replaceAllMapped(RegExp(r'\[\[([^\]|]+)(\|([^\]]+))?\]\]'), (m) => '[${m[3] ?? m[1]}](tiqo:${Uri.encodeComponent(m[1]!)})');
+
+final _pair = RegExp(r'^(?!\s*[|`])(.+?)\s*::\s*(\S.*)$', multiLine: true);
+
+String _asked(String t) => t.replaceAllMapped(_pair, (m) => '**${m[1]!.trim()}**  \n${m[2]!.trim()}\n');
+
+Widget _check(bool on) => Padding(padding: const EdgeInsets.only(right: 9, top: 3), child: CheckMark(on));
 
 const _imgExt = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'};
 bool _isImage(String f) => _imgExt.contains(f.split('.').last.toLowerCase());
@@ -131,6 +143,12 @@ class _Gallery extends StatelessWidget {
           phoneSub: items.isEmpty ? tr('Free-form idea board', 'Tablero libre de ideas') : null,
           sub: items.isEmpty ? tr('Cards, notes and images connected on a free-form board', 'Tarjetas, notas e imágenes unidas en un tablero libre') : '${items.length} ${items.length == 1 ? tr('board', 'tablero') : tr('boards', 'tableros')}',
           onMenu: onMenu,
+          actions: [
+            IconBtn(Ic.upload, tip: tr('Import .canvas', 'Importar .canvas'), onTap: () async {
+              final b = await importCanvas(context);
+              if (b != null) onOpen(b.id);
+            }),
+          ],
         ),
         Expanded(
           child: items.isEmpty
@@ -184,6 +202,47 @@ class _Gallery extends StatelessWidget {
       ],
     );
   }
+}
+
+String? Function(String) canvasFiles(String? canvasPath) => (rel) {
+      if (canvasPath == null) return null;
+      try {
+        final home = File(canvasPath).absolute.parent;
+        final roots = [home];
+        for (var d = home; d.parent.path != d.path; d = d.parent) {
+          if (Directory('${d.path}/.obsidian').existsSync()) {
+            roots.add(d);
+            break;
+          }
+        }
+        for (final d in roots) {
+          final f = File('${d.path}/$rel');
+          if (!f.existsSync()) continue;
+          final real = f.resolveSymbolicLinksSync(), base = d.resolveSymbolicLinksSync();
+          if (real.startsWith('$base${Platform.pathSeparator}')) return real;
+        }
+      } catch (_) {}
+      return null;
+    };
+
+Future<Board?> importCanvas(BuildContext context) async {
+  FilePickerResult? r;
+  try {
+    r = await FilePicker.platform.pickFiles(withData: true);
+  } catch (_) {}
+  final f = r?.files.firstOrNull, bytes = f?.bytes;
+  if (f == null || bytes == null) return null;
+  final canvas = f.name.toLowerCase().endsWith('.canvas') || f.name.toLowerCase().endsWith('.json') ? parseCanvas(bytes, resolve: canvasFiles(f.path)) : null;
+  if (canvas == null) {
+    if (context.mounted) toast(context, tr('That file isn\'t a canvas', 'Ese archivo no es un lienzo'));
+    return null;
+  }
+  final v = Vault.instance;
+  final name = f.name.replaceAll(RegExp(r'\.(canvas|json)$', caseSensitive: false), '').trim();
+  final b = v.newBoard(title: name.isEmpty ? null : name)..canvas = canvas;
+  v.saveBoard(b);
+  if (context.mounted) toast(context, tr('Canvas imported', 'Tablero importado'));
+  return b;
 }
 
 class _BoardCard extends StatelessWidget {
@@ -368,8 +427,75 @@ class BoardEditor extends StatefulWidget {
   State<BoardEditor> createState() => _BoardEditorState();
 }
 
-class _BoardEditorState extends State<BoardEditor> {
+class _BoardEditorState extends State<BoardEditor> with SingleTickerProviderStateMixin {
+  late final AnimationController _cam;
+  Set<String> _moving = {};
+  VoidCallback? _camStep;
+
+  void _glide(double zoom, Offset pan) {
+    _halt();
+    if (reduceMotion || _exporting) {
+      setState(() {
+        _zoom = zoom;
+        _pan = pan;
+      });
+      return;
+    }
+    final z0 = _zoom, c0 = _center, half = Offset(_view.width / 2, _view.height / 2), c1 = (half - pan) / zoom;
+    _camStep = () => setState(() {
+          final t = Mo.settle.transform(_cam.value);
+          _zoom = z0 * pow(zoom / z0, t);
+          _pan = half - Offset.lerp(c0, c1, t)! * _zoom;
+        });
+    _cam
+      ..addListener(_camStep!)
+      ..forward(from: 0);
+  }
+
+  void _halt() {
+    _cam.stop();
+    if (_camStep != null) _cam.removeListener(_camStep!);
+    _camStep = null;
+  }
+
+  void _stepZoom(double by) {
+    final z = (_zoom * by).clamp(.15, 2.5), half = Offset(_view.width / 2, _view.height / 2);
+    _glide(z, half - _center * z);
+  }
+
+  Offset _raw = Offset.zero, _given = Offset.zero;
+  final _guides = <(Offset, Offset)>[];
+
+  Offset _snapTo(Set<String> moving, Offset raw) {
+    _guides.clear();
+    if (HardwareKeyboard.instance.isAltPressed) return raw;
+    final mine = _nodes.where((n) => moving.contains(n['id'])).map(_rectOf);
+    if (mine.isEmpty) return raw;
+    final box = mine.reduce((a, b) => a.expandToInclude(b)).shift(raw - _given);
+    final view = Rect.fromPoints(_toScene(Offset.zero), _toScene(Offset(_view.width, _view.height)));
+    final others = [for (final n in _nodes) if (!moving.contains(n['id']) && n['type'] != 'group' && _rectOf(n).overlaps(view)) _rectOf(n)];
+    final near = 6 / _zoom;
+    (double, double, Rect)? bx, by;
+    for (final o in others) {
+      for (final a in [box.left, box.center.dx, box.right]) {
+        for (final b in [o.left, o.center.dx, o.right]) {
+          if ((b - a).abs() < (bx?.$1.abs() ?? near)) bx = (b - a, b, o);
+        }
+      }
+      for (final a in [box.top, box.center.dy, box.bottom]) {
+        for (final b in [o.top, o.center.dy, o.bottom]) {
+          if ((b - a).abs() < (by?.$1.abs() ?? near)) by = (b - a, b, o);
+        }
+      }
+    }
+    final d = Offset(bx?.$1 ?? 0, by?.$1 ?? 0), at = box.shift(d);
+    if (bx case (_, final x, final o)) _guides.add((Offset(x, min(at.top, o.top)), Offset(x, max(at.bottom, o.bottom))));
+    if (by case (_, final y, final o)) _guides.add((Offset(min(at.left, o.left), y), Offset(max(at.right, o.right), y)));
+    return raw + d;
+  }
+
   Offset? _grabAt;
+  String? _held;
   late final List<Map<String, dynamic>> _nodes = widget.board.nodes;
   late final List<Map<String, dynamic>> _edges = widget.board.edges;
   late final _title = TextEditingController(text: widget.board.title);
@@ -392,6 +518,7 @@ class _BoardEditorState extends State<BoardEditor> {
   @override
   void initState() {
     super.initState();
+    _cam = AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
     TiqoContext.show(this, () => boardView(widget.board, nodes: _nodes, edges: _edges));
   }
 
@@ -430,6 +557,7 @@ class _BoardEditorState extends State<BoardEditor> {
   @override
   void dispose() {
     TiqoContext.hide(this);
+    _cam.dispose();
     if (_snap() != _undo.last || _title.text.trim() != widget.board.title || (_save?.isActive ?? false)) _flush();
     _save?.cancel();
     _title.dispose();
@@ -567,9 +695,11 @@ class _BoardEditorState extends State<BoardEditor> {
       });
       return;
     }
+    final pan = Offset(_view.width / 2, _view.height / 2 - 20) - b.center * z;
+    if (!open) return _glide(z, pan);
     setState(() {
       _zoom = z;
-      _pan = Offset(_view.width / 2, _view.height / 2 - 20) - b.center * z;
+      _pan = pan;
     });
   }
 
@@ -1085,8 +1215,10 @@ class _BoardEditorState extends State<BoardEditor> {
       ..translateByDouble(_pan.dx - _o * _zoom, _pan.dy - _o * _zoom, 0, 1)
       ..scaleByDouble(_zoom, _zoom, 1, 1);
     return Listener(
+      onPointerDown: (_) => _halt(),
       onPointerSignal: (e) {
         if (e is PointerScrollEvent) {
+          _halt();
           if (HardwareKeyboard.instance.isControlPressed) {
             _zoomAt(_zoom * (e.scrollDelta.dy > 0 ? .9 : 1.1), e.localPosition);
           } else {
@@ -1151,8 +1283,10 @@ class _BoardEditorState extends State<BoardEditor> {
                             Positioned.fill(
                               child: IgnorePointer(child: CustomPaint(painter: _Edges(_nodes, _edges, _selEdge, _linkFrom, _linkTo))),
                             ),
-                            for (final n in _nodes) _nodeWidget(n),
+                            for (final n in _nodes)
+                              if (_seen(n)) _nodeWidget(n),
                             for (final e in _edges) ?_edgeHandle(e),
+                            if (_guides.isNotEmpty) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Guides([..._guides], _zoom)))),
                           ],
                         ),
                       ),
@@ -1171,6 +1305,7 @@ class _BoardEditorState extends State<BoardEditor> {
     final a = _node(e['fromNode'] as String?), z = _node(e['toNode'] as String?);
     if (a == null || z == null) return null;
     final p = _Edges.mid(_rectOf(a), e['fromSide'] as String? ?? _sideNear(_rectOf(a), _rectOf(z).center), _rectOf(z), e['toSide'] as String? ?? _sideNear(_rectOf(z), _rectOf(a).center));
+    if (!_exporting && _view != Size.zero && !_viewScene.contains(p)) return null;
     final label = (e['label'] as String?) ?? '';
     final on = _selEdge == e['id'];
     return Positioned(
@@ -1188,17 +1323,7 @@ class _BoardEditorState extends State<BoardEditor> {
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: label.isEmpty
-                ? Container(
-                    width: 28,
-                    height: 28,
-                    color: Colors.transparent,
-                    alignment: Alignment.center,
-                    child: Container(
-                      width: on ? 9 : 6,
-                      height: on ? 9 : 6,
-                      decoration: BoxDecoration(color: on ? C.text : C.dim, shape: BoxShape.circle),
-                    ),
-                  )
+                ? _EdgeDot(on: on)
                 : Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
@@ -1276,22 +1401,28 @@ class _BoardEditorState extends State<BoardEditor> {
     }
 
     void grab() {
-      if (!_sel.contains(id)) {
-        setState(
-          () => _sel
+      _raw = _given = Offset.zero;
+      setState(() {
+        _held = id;
+        if (!_sel.contains(id)) {
+          _sel
             ..clear()
-            ..add(id),
-        );
-      }
+            ..add(id);
+        }
+      });
+      _moving = {
+        ..._sel,
+        if (group)
+          for (final x in _nodes)
+            if (x['type'] != 'group' && r.contains(_rectOf(x).center)) x['id'] as String,
+      };
     }
 
-    void move(Offset delta) {
-      final moving = {..._sel};
-      if (group) {
-        for (final x in _nodes) {
-          if (x['type'] != 'group' && r.contains(_rectOf(x).center)) moving.add(x['id'] as String);
-        }
-      }
+    void move(Offset by) {
+      final moving = _moving;
+      _raw += by;
+      final to = _snapTo(moving, _raw), delta = to - _given;
+      _given = to;
       for (final x in _nodes) {
         if (moving.contains(x['id'])) {
           x['x'] = (x['x'] as num) + delta.dx;
@@ -1302,7 +1433,8 @@ class _BoardEditorState extends State<BoardEditor> {
     }
 
     void drop() {
-      _grabAt = null;
+      _grabAt = _held = null;
+      _guides.clear();
       for (final x in _nodes) {
         x['x'] = (x['x'] as num).round();
         x['y'] = (x['y'] as num).round();
@@ -1365,15 +1497,11 @@ class _BoardEditorState extends State<BoardEditor> {
                 },
                 child: group
                     ? _GroupFrame(node: n, on: on)
-                    : _Card(
-                        node: n,
-                        on: on,
-                        editing: _editing == id,
-                        onText: (t) {
-                          n['text'] = t;
-                          _changed();
-                        },
-                        onDoneEditing: () => setState(() => _editing = null),
+                    : AnimatedScale(
+                        scale: _held != null && on ? 1.03 : 1,
+                        duration: _held == null ? const Duration(milliseconds: 380) : Mo.fast,
+                        curve: _held == null ? Mo.pop : Mo.ease,
+                        child: RepaintBoundary(child: _cardOf(n, on)),
                       ),
               ),
             ),
@@ -1384,6 +1512,35 @@ class _BoardEditorState extends State<BoardEditor> {
         ),
       ),
     );
+  }
+
+  final _faces = <String, (Object, Widget)>{};
+
+  Widget _cardOf(Map<String, dynamic> n, bool on) {
+    final id = n['id'] as String, file = n['file'] as String? ?? '';
+    final note = file.endsWith('.md') ? Vault.instance.byTitle(file.split('/').last.replaceAll(RegExp(r'\.md$'), '')) : null;
+    final look = (n, on, _editing == id, n['text'], n['color'], file, n['url'], note?.updated, C.light, Lang.code);
+    final had = _faces[id];
+    if (had != null && had.$1 == look) return had.$2;
+    final face = _Card(
+      node: n,
+      on: on,
+      editing: _editing == id,
+      onText: (t) {
+        n['text'] = t;
+        _changed();
+      },
+      onDoneEditing: () => setState(() => _editing = null),
+    );
+    _faces[id] = (look, face);
+    return face;
+  }
+
+  Rect get _viewScene => Rect.fromPoints(_toScene(Offset.zero), _toScene(Offset(_view.width, _view.height))).inflate(240 / _zoom);
+
+  bool _seen(Map<String, dynamic> n) {
+    if (_exporting || _view == Size.zero || _editing == n['id'] || _sel.contains(n['id'])) return true;
+    return _viewScene.overlaps(_rectOf(n));
   }
 
   Widget _linkHandle(String id, String side, Size s) {
@@ -1560,12 +1717,12 @@ class _BoardEditorState extends State<BoardEditor> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final e in _presets.entries) _Swatch(color: e.value, onTap: () => _setColor(e.key)),
+                for (final e in _presets.entries) _Swatch(color: pigment(e.value), onTap: () => _setColor(e.key)),
                 Tooltip(
                   message: tr('Other color', 'Otro color'),
                   child: Hover(
                     onTap: () async {
-                      final cur = sel.isNotEmpty ? _color(sel.first['color']) : null;
+                      final cur = sel.isNotEmpty ? _rawColor(sel.first['color']) : null;
                       final v = await pickColorSq(context, (cur ?? const Color(0xFFA8B4F5)).toARGB32());
                       if (v != null) _setColor(hexOf(v));
                     },
@@ -1699,7 +1856,7 @@ class _BoardEditorState extends State<BoardEditor> {
           IconBtn(Ic.redo2, size: 34, iconSize: 17, tip: tr('Redo (Ctrl Shift Z)', 'Rehacer (Ctrl Mayús Z)'), onTap: _redo.isNotEmpty ? _redoStep : null),
           gap(),
           if (!touchUI(context)) ...[
-            tool(Ic.minus, tr('Zoom out', 'Alejar'), () => _zoomAt(_zoom * .85, Offset(_view.width / 2, _view.height / 2))),
+            tool(Ic.minus, tr('Zoom out', 'Alejar'), () => _stepZoom(.8)),
             SizedBox(
               width: 48,
               child: Text(
@@ -1708,13 +1865,66 @@ class _BoardEditorState extends State<BoardEditor> {
                 style: TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]),
               ),
             ),
-            tool(Ic.plus, tr('Zoom in', 'Acercar'), () => _zoomAt(_zoom * 1.15, Offset(_view.width / 2, _view.height / 2))),
+            tool(Ic.plus, tr('Zoom in', 'Acercar'), () => _stepZoom(1.25)),
           ],
           tool(Ic.maximize2, tr('Fit all (Ctrl 0)', 'Ver todo (Ctrl 0)'), _fit),
         ],
       ),
     );
   }
+}
+
+class _EdgeDot extends StatefulWidget {
+  const _EdgeDot({required this.on});
+  final bool on;
+
+  @override
+  State<_EdgeDot> createState() => _EdgeDotState();
+}
+
+class _EdgeDotState extends State<_EdgeDot> {
+  bool _h = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final show = widget.on || _h || touchUI(context);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _h = true),
+      onExit: (_) => setState(() => _h = false),
+      child: Container(
+        width: 28,
+        height: 28,
+        color: Colors.transparent,
+        alignment: Alignment.center,
+        child: AnimatedContainer(
+          duration: Mo.fast,
+          width: widget.on ? 9 : (show ? 6 : 0),
+          height: widget.on ? 9 : (show ? 6 : 0),
+          decoration: BoxDecoration(color: widget.on ? C.text : C.dim, shape: BoxShape.circle),
+        ),
+      ),
+    );
+  }
+}
+
+class _Guides extends CustomPainter {
+  _Guides(this.lines, this.zoom);
+  final List<(Offset, Offset)> lines;
+  final double zoom;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(_o, _o);
+    final p = Paint()
+      ..color = nowColor
+      ..strokeWidth = 1 / zoom;
+    for (final (a, b) in lines) {
+      canvas.drawLine(a, b, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Guides o) => true;
 }
 
 class _Swatch extends StatelessWidget {
@@ -1804,13 +2014,9 @@ class _CardState extends State<_Card> {
       duration: Mo.fast,
       curve: Mo.ease,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: color == null ? (C.light ? [C.s4, C.s4] : [C.s6, C.s4]) : [Color.alphaBlend(tintBg(color, C.light ? .24 : .16), C.s5), Color.alphaBlend(tintBg(color, C.light ? .13 : .07), C.light ? C.s5 : C.s3)],
-        ),
+        color: color == null ? C.s4 : Color.alphaBlend(color.withValues(alpha: C.light ? .2 : .16), C.s4),
         borderRadius: BorderRadius.circular(R.lg),
-        border: Border.all(color: widget.on ? C.text.withValues(alpha: .75) : (color?.withValues(alpha: .38) ?? C.active), width: widget.on ? 1.5 : 1),
+        border: Border.all(color: widget.on ? C.text.withValues(alpha: .75) : (C.light ? Colors.transparent : C.lineSoft), width: widget.on ? 1.5 : 1),
         boxShadow: C.light
             ? kDepthHot
             : const [
@@ -1877,6 +2083,7 @@ class _CardState extends State<_Card> {
           ...InkBuilder.both(),
         },
         inlineSyntaxes: [InlineMathSyntax(), GapSyntax(), MarkSyntax()],
+        checkboxBuilder: _check,
         styleSheet: mdStyle(context),
       ),
     );
@@ -1927,13 +2134,14 @@ class _CardState extends State<_Card> {
                     physics: const NeverScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, Sp.md),
                     child: MarkdownBody(
-                      data: prepRich(_wiki(note.body.length > 1400 ? note.body.substring(0, 1400) : note.body)),
+                      data: prepRich(_wiki(_asked(note.body.length > 1400 ? note.body.substring(0, 1400) : note.body))),
                       builders: {
                         'pre': RichBlockBuilder(styleSheet: mdStyle(context)),
                         'math': InlineMathBuilder(),
           ...InkBuilder.both(),
                       },
                       inlineSyntaxes: [InlineMathSyntax(), GapSyntax(), MarkSyntax()],
+                      checkboxBuilder: _check,
                       styleSheet: mdStyle(context),
                     ),
                   ),

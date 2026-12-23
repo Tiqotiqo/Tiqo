@@ -42,7 +42,7 @@ class _HomeTab extends StatelessWidget {
       final gap = _gap(context);
       final side = [if (review.isNotEmpty) reviewSec, if (tasks.isNotEmpty) tasksSec];
       final blocks = <Widget>[
-        _talk(context, cards.length),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_talk(context, cards.length), PostItStrip(place: 's:${s.id}')]),
         SizedBox(height: wide ? Sp.xl : Sp.lg),
         _ExamHero(p: p, ex: ex, color: c, cards: cards.length, wide: wide),
         SizedBox(height: gap),
@@ -155,6 +155,7 @@ class _ExamHero extends StatelessWidget {
         if (cards > 0) Btn(cards == 1 ? tr('1 card', '1 tarjeta') : tr('$cards cards', '$cards tarjetas'), icon: Ic.cards, pill: true, fill: _onTint, onTap: () => StudyCards.start(s)),
         if (e != null && Mocks.ready(s)) Btn(tr('Mock exam', 'Examen de prueba'), icon: Ic.exam, pill: true, fill: _onTint, onTap: () => Mocks.open(s, exam: e)),
       ]),
+      if (e != null) PostItStrip(place: 'e:${e.id}'),
     ]);
     final right = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
@@ -176,7 +177,7 @@ class _ExamHero extends StatelessWidget {
         Text(tr('Tap a topic to move it forward', 'Toca un tema para avanzarlo'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
       ],
     ]);
-    return Panel(
+    final hero = Panel(
       r: R.xl,
       color: _tint(color, .08, _paper),
       padding: EdgeInsets.all(_inset(context)),
@@ -184,6 +185,7 @@ class _ExamHero extends StatelessWidget {
           ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: left), const SizedBox(width: Sp.x3), Expanded(child: right)])
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [left, const SizedBox(height: Sp.xl), right]),
     );
+    return e == null ? hero : PostItTarget(place: 'e:${e.id}', r: R.xl, child: hero);
   }
 }
 

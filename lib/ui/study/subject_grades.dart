@@ -215,7 +215,7 @@ class _GradesTabState extends State<_GradesTab> {
         ],
         if (chart != null || ladder != null) SizedBox(height: _gap(context)),
         _SectionHead(tr('Assessments', 'Pruebas'), trailing: Builder(builder: (b) => IconBtn(Ic.ellipsis, fill: _small(context) ? M.card : C.s4, tip: tr('How the course is split', 'Cómo se divide el curso'), onTap: () => _modeMenu(b)))),
-        _Box.list([for (final e in list) _ExamLine(key: ValueKey(e.id), e: e, p: p, color: c, narrow: narrow)]),
+        _Box.list([for (final e in list) PostItTarget(key: ValueKey(e.id), place: 'e:${e.id}', mark: true, child: _ExamLine(e: e, p: p, color: c, narrow: narrow))]),
       ]);
     });
   }
@@ -417,7 +417,7 @@ class _Ladder extends StatelessWidget {
 }
 
 class _ExamLine extends StatelessWidget {
-  const _ExamLine({super.key, required this.e, required this.p, required this.color, required this.narrow});
+  const _ExamLine({required this.e, required this.p, required this.color, required this.narrow});
   final Exam e;
   final _SubjectPageState p;
   final Color color;
@@ -428,6 +428,7 @@ class _ExamLine extends StatelessWidget {
       MenuOpt('edit', tr('Edit', 'Editar'), icon: Ic.pencil),
       if (_daysTo(e.date) > 0) MenuOpt('plan', tr('Study plan until the day', 'Plan de estudio hasta el día'), icon: Ic.calendarPlus),
       if (_daysTo(e.date) >= 0 && Mocks.ready(p.s)) MenuOpt('mock', tr('Mock exam with your cards', 'Examen de prueba con tus tarjetas'), icon: Ic.exam),
+      MenuOpt('postit', tr('Add a sticky note', 'Pegar un post-it'), icon: Ic.stickyNote),
       MenuOpt('test', tr('AI practice quiz', 'Test de práctica con IA'), icon: Ic.sparkle),
       MenuOpt('delete', tr('Delete', 'Borrar'), icon: Ic.trash2, danger: true, divider: true),
     ]);
@@ -435,6 +436,8 @@ class _ExamLine extends StatelessWidget {
     switch (r) {
       case 'edit':
         _editExam(p.context, p.s, e: e);
+      case 'postit':
+        newPostIt(p.context, on: 'e:${e.id}');
       case 'plan':
         p._plan(e);
       case 'mock':

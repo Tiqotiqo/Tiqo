@@ -575,11 +575,12 @@ Future<(String, String)> _askOnce(AiProvider p, String model, List<_Msg> msgs, {
   if (stream) {
     final b = StringBuffer();
     String? stop, streamErr;
-    var shown = '';
+    var shown = '', ended = false;
     final (code, err) = await postStream(url, headers, body, (line) {
       if (!line.startsWith('data:')) return;
       final data = line.substring(5).trim();
-      if (data.isEmpty || data == '[DONE]') return;
+      if (data == '[DONE]') ended = true;
+      if (data.isEmpty || ended) return;
       try {
         final j = jsonDecode(data);
         if (j is! Map) return;
@@ -617,6 +618,7 @@ Future<(String, String)> _askOnce(AiProvider p, String model, List<_Msg> msgs, {
     if (streamErr != null) return (text, safe(tr('Provider error: $streamErr', 'Error del proveedor: $streamErr')));
     if (stop == 'refusal' && text.trim().isEmpty) return ('', tr('Error: the model rejected this request.', 'Error: el modelo ha rechazado esta petición.'));
     stopped(stop);
+    if (!ended && stop == null && p.id != 'custom') return (text, tr('Connection error: the answer was cut off halfway.', 'Error de conexión: la respuesta se ha cortado a medias.'));
     return (text, '');
   }
   final (code, res) = await postJson(url, headers, body, cancel: cancel);

@@ -229,9 +229,12 @@ class _MockExamState extends State<_MockExam> {
     return KeyEventResult.handled;
   }
 
+  Paper _paper = Paper.now;
+
   @override
   Widget build(BuildContext context) {
     context.watch<Vault>();
+    _paper = Paper.watch(context);
     final s = _subject;
     if (s == null) return const SizedBox.expand();
     final r = run;
@@ -279,6 +282,7 @@ class _MockExamState extends State<_MockExam> {
               ),
       ),
       const SizedBox(width: Sp.lg),
+      if (r?.end == null) ...[const PaperButton(), const SizedBox(width: Sp.sm)],
       SizedBox(
         width: small ? 56 : 72,
         child: clock == null
@@ -410,6 +414,7 @@ class _MockExamState extends State<_MockExam> {
     final q = r.questions[r.at];
     final small = _small(context);
     final last = r.at == r.questions.length - 1;
+    final p = _paper;
     final buttons = Row(children: [
       AnimatedOpacity(
         duration: Mo.fast,
@@ -430,19 +435,25 @@ class _MockExamState extends State<_MockExam> {
           transitionBuilder: (c, a) => FadeTransition(opacity: a, child: AnimatedBuilder(animation: a, child: c, builder: (_, c) => Transform.translate(offset: Offset(a.status == AnimationStatus.reverse ? 0 : 36.0 * _dir * (1 - a.value), 0), child: c))),
           child: KeyedSubtree(
             key: ValueKey(r.at),
-            child: _page(side, width: 640, [
+            child: _page(side, width: 700, [
+              PaperSheet(
+                paper: p,
+                padding: EdgeInsets.fromLTRB(small ? Sp.lg : Sp.x2, small ? Sp.lg : Sp.xl, small ? Sp.lg : Sp.x2, Sp.md),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(
                 [tr('Question ${r.at + 1} of ${r.questions.length}', 'Pregunta ${r.at + 1} de ${r.questions.length}'), if (q.card.topic != null) q.card.topic!.name].join(' · '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.faint),
+                style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: p.soft),
               ),
               const SizedBox(height: Sp.sm),
-              CardText.of(q.card.card, size: q.card.card.question.length > 140 ? Fs.lg : (small || q.card.card.question.length > 60 ? Fs.x2 : Fs.x3), align: TextAlign.start),
+              CardText.of(q.card.card, size: q.card.card.question.length > 140 ? Fs.lg : (small || q.card.card.question.length > 60 ? Fs.x2 : Fs.x3), align: TextAlign.start, color: p.ink),
               SizedBox(height: small ? Sp.xl : Sp.x2),
               for (final (i, t) in q.options.indexed) ...[
-                _Option(letter: 'abcd'[i], text: t, on: q.picked == i, some: !q.blank, onTap: () => _pick(i)),
+                _Option(paper: p, letter: 'abcd'[i], text: t, on: q.picked == i, some: !q.blank, onTap: () => _pick(i)),
               ],
+                ]),
+              ),
             ]),
           ),
         ),
@@ -451,7 +462,7 @@ class _MockExamState extends State<_MockExam> {
         padding: EdgeInsets.fromLTRB(side, Sp.sm, side, MediaQuery.paddingOf(context).bottom + (small ? Sp.lg : Sp.xl)),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
+            constraints: const BoxConstraints(maxWidth: 700),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               buttons,
               if (!small) ...[
@@ -587,7 +598,8 @@ class _Verdict extends StatelessWidget {
 }
 
 class _Option extends StatelessWidget {
-  const _Option({required this.letter, required this.text, required this.on, required this.some, required this.onTap});
+  const _Option({required this.paper, required this.letter, required this.text, required this.on, required this.some, required this.onTap});
+  final Paper paper;
   final String letter;
   final String text;
   final bool on;
@@ -607,7 +619,7 @@ class _Option extends StatelessWidget {
           hoverColor: Colors.transparent,
           builder: (h) => Container(
             constraints: const BoxConstraints(minHeight: 60),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: C.line))),
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: paper.line))),
             child: Row(children: [
               SizedBox(
                 width: 52,
@@ -616,21 +628,17 @@ class _Option extends StatelessWidget {
                   tween: Tween(end: on ? 1 : 0),
                   duration: reduceMotion ? Duration.zero : (on ? const Duration(milliseconds: 420) : Mo.fast),
                   curve: Mo.move,
-                  builder: (_, v, child) => CustomPaint(painter: _Loop(v, C.text, letter.codeUnitAt(0)), child: child),
-                  child: Center(child: Text(letter, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: Fs.lg, height: 1.2, fontWeight: FontWeight.w700, color: on || h ? C.text : C.faint))),
+                  builder: (_, v, child) => CustomPaint(painter: _Loop(v, paper.ink, letter.codeUnitAt(0)), child: child),
+                  child: Center(child: Text(letter, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: Fs.lg, height: 1.2, fontWeight: FontWeight.w700, color: on || h ? paper.ink : paper.soft))),
                 ),
               ),
               const SizedBox(width: Sp.sm),
               Expanded(
-                child: AnimatedOpacity(
-                  duration: Mo.base,
-                  opacity: on || h || !some ? 1 : .5,
-                  child: AnimatedPadding(
-                    duration: reduceMotion ? Duration.zero : Mo.base,
-                    curve: Mo.enter,
-                    padding: EdgeInsets.fromLTRB(h && !on ? 4 : 0, Sp.sm, 0, Sp.sm),
-                    child: CardText(text, size: Fs.lg, align: TextAlign.start),
-                  ),
+                child: AnimatedPadding(
+                  duration: reduceMotion ? Duration.zero : Mo.base,
+                  curve: Mo.enter,
+                  padding: EdgeInsets.fromLTRB(h && !on ? 4 : 0, Sp.sm, 0, Sp.sm),
+                  child: CardText(text, size: Fs.lg, align: TextAlign.start, color: on || h || !some ? paper.ink : paper.soft),
                 ),
               ),
             ]),

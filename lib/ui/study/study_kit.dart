@@ -349,7 +349,7 @@ class _StudyNow extends StatelessWidget {
               child: IgnorePointer(
                 child: ShaderMask(
                   blendMode: BlendMode.dstIn,
-                  shaderCallback: (r) => const LinearGradient(colors: [Colors.transparent, Colors.black38], stops: [.1, 1]).createShader(r),
+                  shaderCallback: (r) => const LinearGradient(colors: [Colors.transparent, Colors.black54], stops: [.1, 1]).createShader(r),
                   child: RepaintBoundary(child: CustomPaint(painter: _CoverPainter(c, 2, p.key.hashCode, ground: false))),
                 ),
               ),

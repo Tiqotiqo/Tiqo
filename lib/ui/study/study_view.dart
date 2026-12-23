@@ -40,6 +40,9 @@ import '../focus/focus_view.dart' show FocusClock, FocusController, FocusPhase, 
 import '../empty.dart';
 import '../glyph.dart';
 import '../kit.dart';
+import '../postits/postits.dart';
+import '../stats/brush.dart';
+import 'paper.dart';
 import '../mascot.dart' show MascotCheer;
 import '../dots.dart';
 import 'cards_session.dart';
@@ -63,7 +66,7 @@ part 'mock_exam_view.dart';
 part 'gap_field.dart';
 
 final topicStates = [tr('Not seen', 'Sin ver'), tr('Seen', 'Visto'), tr('Reviewed', 'Repasado'), tr('Mastered', 'Dominado')];
-const subjectColors = [0xFFFF5A4E, 0xFFFF9F0A, 0xFFFFCF33, 0xFFA3E635, 0xFF30D158, 0xFF2ED3C6, 0xFF38BDF8, 0xFF3D8BFF, 0xFFA48BFF, 0xFFFF5E8E, 0xFFF472D0, 0xFFC08552, 0xFFA3A3A3];
+const subjectColors = [0xFFF2675A, 0xFFEFA03E, 0xFFF0C64C, 0xFFA8CB5C, 0xFF4DBD72, 0xFF45BFB4, 0xFF58B3E0, 0xFF4F90EC, 0xFFA693F2, 0xFFEC7096, 0xFFDE82C5, 0xFFC08552, 0xFFA3A3A3];
 
 const subjectIcons = <String, IconData>{
   'book': SolarIconsOutline.book,
@@ -255,7 +258,7 @@ class SubjectCover extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (img != null) Image(image: img, fit: BoxFit.cover, gaplessPlayback: true) else CustomPaint(painter: _CoverPainter(c, s.cover, s.id.hashCode)),
+            if (img != null) Image(image: img, fit: BoxFit.cover, gaplessPlayback: true) else RepaintBoundary(child: CustomPaint(painter: _CoverPainter(c, s.cover, s.id.hashCode))),
             if (shade)
               const DecoratedBox(
                 decoration: BoxDecoration(
@@ -278,28 +281,7 @@ class _CoverPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size s) {
-    final rect = Offset.zero & s;
-    if (ground) canvas.drawRect(rect, Paint()..color = Color.lerp(c, C.s1, .84)!);
-    if (style < 0) return;
-    const cell = 8.0;
-    final rnd = Random(seed);
-    final focus = Offset(s.width * (.55 + rnd.nextDouble() * .3), s.height * (.2 + rnd.nextDouble() * .5));
-    final reach = max(s.width * .55, 1.0);
-    final cols = (s.width / cell).ceil(), rows = (s.height / cell).ceil();
-    final p = Paint();
-    for (var j = 0; j < rows; j++) {
-      for (var i = 0; i < cols; i++) {
-        final at = Offset((i + .5) * cell, (j + .5) * cell);
-        final f = switch (style) {
-          1 => 1 - ((at - focus).distance / reach),
-          2 => .5 + .5 * sin((at.dx + at.dy * 1.4) / 26 + seed % 7) - .35 * (1 - at.dx / s.width),
-          _ => (at.dx / s.width) * .85 + (1 - at.dy / s.height) * .35 - .25,
-        }
-            .clamp(0.0, 1.0);
-        p.color = Color.lerp(Color.lerp(c, C.s1, .7), c, f)!;
-        canvas.drawCircle(at, cell * (.1 + .32 * f), p);
-      }
-    }
+    paintStrokes(canvas, s, c, style, seed, ground: ground);
   }
 
   @override
@@ -632,7 +614,7 @@ class _StudyViewState extends State<StudyView> {
                             final cols = n >= 3 && fit >= 3 && c.maxWidth / n >= 270 ? n : (n == 4 && fit == 3 ? 2 : fit);
                             final items = <Widget>[
                               for (var i = 0; i < subs.length; i++)
-                                _enter(2 + min(i, 8), _DropZone(s: subs[i], small: true, radius: phone ? M.radius : R.xl, enabled: _free, child: _SubjectCard(s: subs[i], onTap: () => _show(subs[i].id)))),
+                                _enter(2 + min(i, 8), _DropZone(s: subs[i], small: true, radius: phone ? M.radius : R.xl, enabled: _free, child: PostItTarget(place: 's:${subs[i].id}', r: phone ? M.radius : R.xl, mark: true, child: _SubjectCard(s: subs[i], onTap: () => _show(subs[i].id))))),
                               if (subs.length < 4 && !touchUI(context))
                                 NewTile(label: tr('New subject', 'Nueva asignatura'), sub: tr('Cover, schedule, topics and exams', 'Portada, horario, temas y exámenes'), row: cols == 1, onTap: () => editSubject(context, null)),
                             ];
@@ -656,7 +638,7 @@ class _StudyViewState extends State<StudyView> {
                           },
                         )
                       else
-                        _Box.list([for (final x in subs) _DropZone(s: x, small: true, radius: R.md, enabled: _free, child: _SubjectRow(s: x, onTap: () => _show(x.id)))]),
+                        _Box.list([for (final x in subs) _DropZone(s: x, small: true, radius: R.md, enabled: _free, child: PostItTarget(place: 's:${x.id}', mark: true, child: _SubjectRow(s: x, onTap: () => _show(x.id))))]),
                       SizedBox(height: _gap(context)),
                       _SectionHead(tr('Weekly schedule', 'Horario de la semana')),
                       if (subs.any((x) => x.slots.isNotEmpty))
@@ -680,7 +662,7 @@ class _StudyViewState extends State<StudyView> {
                               _SectionHead(tr('Upcoming exams', 'Próximos exámenes'), meta: exams.isEmpty ? null : '${exams.length}'),
                               _Box.list([
                                 if (exams.isEmpty) _Empty(tr('No exams in sight', 'Sin exámenes a la vista')),
-                                for (final (s, e) in exams.take(8)) _ExamRow(s: s, e: e, onTap: () => _show(s.id, tab: 'exams')),
+                                for (final (s, e) in exams.take(8)) PostItTarget(place: 'e:${e.id}', mark: true, child: _ExamRow(s: s, e: e, onTap: () => _show(s.id, tab: 'exams'))),
                               ]),
                             ],
                           );
@@ -1781,7 +1763,7 @@ class _SubjectPageState extends State<_SubjectPage> {
         enabled: StudyNav.free,
         topicAt: _topicAt,
         onTopic: (t) => setState(() => _dropTopic = t),
-        child: _page(context),
+        child: PostItTarget(place: 's:${s.id}', r: R.xl, child: _page(context)),
       );
     });
   }
@@ -1859,6 +1841,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                       final r = await menuAt(bctx, b.localToGlobal(Offset(0, b.size.height + 4)), [
                         MenuOpt('focus', tr('Study now', 'Estudiar ahora'), icon: Ic.timer),
                         MenuOpt('ask', tr('Ask Tiqo', 'Pregúntale a Tiqo'), icon: Ic.chatAi),
+                        MenuOpt('postit', tr('Add a sticky note', 'Pegar un post-it'), icon: Ic.stickyNote),
                         MenuOpt(15, tr('Log 15 min', 'Registrar 15 min'), icon: Ic.clock, divider: true),
                         MenuOpt(25, tr('Log 25 min', 'Registrar 25 min'), icon: Ic.clock),
                         MenuOpt(50, tr('Log 50 min', 'Registrar 50 min'), icon: Ic.clock),
@@ -1870,6 +1853,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                       if (r is int) _log(r);
                       if (r == 'focus') study();
                       if (r == 'ask') askTiqo(this.context, view: _view());
+                      if (r == 'postit') newPostIt(this.context, on: 's:${s.id}');
                       if (r == 'edit') editSubject(this.context, s);
                       if (r == 'delete' && await confirmSq(this.context, tr('Delete ${s.name}?', '¿Borrar ${s.name}?'), tr('Its topics, exams, materials and time log will be deleted.', 'Se borran sus temas, exámenes, materiales y registro de tiempo.'))) {
                         if (!mounted) return;

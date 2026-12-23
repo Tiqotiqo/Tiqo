@@ -288,7 +288,7 @@ class _Tasks extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Head(
         live: live,
-        lead: list == null ? null : (list.emoji.isEmpty ? Container(width: 10, height: 10, margin: const EdgeInsets.symmetric(horizontal: 3), decoration: BoxDecoration(color: list.colorValue, borderRadius: BorderRadius.circular(3))) : Glyph(list.emoji, size: 16, color: list.colorValue)),
+        lead: list == null ? null : (list.emoji.isEmpty ? Container(width: 10, height: 10, margin: const EdgeInsets.symmetric(horizontal: 3), decoration: BoxDecoration(color: pigment(list.colorValue), borderRadius: BorderRadius.circular(3))) : Glyph(list.emoji, size: 16, color: pigment(list.colorValue))),
         trailing: all.isEmpty
             ? null
             : all.length <= 10
@@ -448,7 +448,7 @@ class _Count extends StatelessWidget {
     final d = c.days, n = d.abs();
     final date = DateFormat(Lang.es ? 'EEE d MMM' : 'EEE, MMM d', Lang.code).format(c.date).replaceAll('.', '');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _Head(live: live, lead: Container(width: 8, height: 8, margin: const EdgeInsets.symmetric(horizontal: 4), decoration: BoxDecoration(shape: BoxShape.circle, color: Color(c.color)))),
+      _Head(live: live, lead: Container(width: 8, height: 8, margin: const EdgeInsets.symmetric(horizontal: 4), decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: pigment(Color(c.color))))),
       Expanded(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(Sp.lg, 0, Sp.lg, Sp.md),
@@ -530,7 +530,7 @@ class _Topics extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Head(
         live: live,
-        lead: Container(width: 8, height: 8, margin: const EdgeInsets.symmetric(horizontal: 4), decoration: BoxDecoration(shape: BoxShape.circle, color: Color(s.color))),
+        lead: Container(width: 8, height: 8, margin: const EdgeInsets.symmetric(horizontal: 4), decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: pigment(Color(s.color)))),
         trailing: Text('${(s.progress * 100).round()} %', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
       ),
       Padding(padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xs, Sp.lg, Sp.sm), child: SizedBox(height: 5, child: DotTrack(s.progress))),
@@ -556,7 +556,7 @@ class _Topics extends StatelessWidget {
                         const SizedBox(width: Sp.sm),
                         if (h) Padding(padding: const EdgeInsets.only(right: Sp.sm), child: Text(topicStates[t.status.clamp(0, 3)], maxLines: 1, style: TextStyle(fontSize: Fs.xs, color: C.faint))),
                         for (var i = 0; i < 3; i++)
-                          AnimatedContainer(duration: Mo.base, width: 6, height: 6, margin: const EdgeInsets.only(left: 3), decoration: BoxDecoration(shape: BoxShape.circle, color: i < t.status ? (t.status == 3 ? Color(s.color) : C.text2) : C.active)),
+                          AnimatedContainer(duration: Mo.base, width: 6, height: 6, margin: const EdgeInsets.only(left: 3), decoration: BoxDecoration(shape: BoxShape.circle, color: i < t.status ? (t.status == 3 ? pigment(Color(s.color)) : C.text2) : C.active)),
                       ]),
                     ),
                 ]),

@@ -110,9 +110,10 @@ class Stats {
     var scheduled = 0;
     var hit = 0;
     for (final h in s.habits.values.where((h) => !h.archived)) {
+      final first = h.firstDay;
       for (var i = 0; i < days; i++) {
         final x = addDays(from, i);
-        if (x.isBefore(h.firstDay) || !h.scheduledOn(x)) continue;
+        if (x.isBefore(first) || !h.scheduledOn(x)) continue;
         if (x == today && !h.doneOn(x) && !h.relapseOn(x)) continue;
         scheduled++;
         if (h.doneOn(x)) hit++;
