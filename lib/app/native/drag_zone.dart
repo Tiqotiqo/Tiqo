@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart' show kPrimaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -7,7 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../lang.dart';
 import '../ui_scale.dart';
-import 'win_native.dart' show hasNativeWindow, isDesktop, isWindowsDesktop;
+import 'win_native.dart' show hasNativeWindow, isDesktop, isLinuxDesktop, isWindowsDesktop;
 
 const _channel = MethodChannel('tiqo/window');
 
@@ -42,6 +43,17 @@ abstract final class NativeWindow {
     if (_light == light) return;
     _light = light;
     _call('look', {'light': light, 'color': '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}'}, true);
+  }
+
+  static bool? _still;
+
+  static void still(bool on) {
+    if (_still == on) return;
+    _still = on;
+    if (isLinuxDesktop) _call('still', on, true);
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      const MethodChannel('tiqo/look').invokeMethod<void>('still', on).catchError((_) {});
+    }
   }
 
   static void quit() => _call('quit');
