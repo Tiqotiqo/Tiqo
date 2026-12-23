@@ -1,6 +1,5 @@
 part of 'study_view.dart';
 
-/// Una sentada con una asignatura y, si se elige, un tema. El tiempo lo lleva Focus: se puede salir y sigue contando.
 class StudyPlan {
   StudyPlan(this.subjectId, {this.topicId, DateTime? since}) : since = since ?? DateTime.now();
   final String subjectId;
@@ -23,10 +22,8 @@ void openStudy(Subject s, {Topic? topic}) {
   StudyNav.session.value = StudyPlan(s.id, topicId: f.topicId, since: since);
 }
 
-/// Los minutos guardados de esta sentada.
 int studiedSince(StudyPlan p) => AppState.instance.sessions.values.where((x) => x.subjectId == p.subjectId && !x.start.isBefore(p.since.subtract(const Duration(seconds: 2)))).fold<int>(0, (a, x) => a + x.minutes);
 
-/// Cierra un tema: su estado y la fecha, que es la que decide cuándo vuelve.
 void closeTopic(Subject s, Topic t, int status) {
   t
     ..status = status
@@ -183,16 +180,16 @@ class _StudySessionState extends State<_StudySession> {
     final small = _small(context);
     void hide() => widget.onClose();
     return Row(children: [
-      small ? MRound(Ic.chevronDown, tip: tr('Leave it running', 'Salir sin parar'), onTap: hide) : IconBtn(Ic.chevronDown, size: 40, fill: C.s4, tip: tr('Leave it running (Esc)', 'Salir sin parar (Esc)'), onTap: hide),
+      small ? MRound(Ic.chevronDown, tip: tr('Leave it running', 'Salir sin parar'), onTap: hide) : IconBtn(Ic.chevronDown, size: 40, fill: C.fill, tip: tr('Leave it running (Esc)', 'Salir sin parar (Esc)'), onTap: hide),
       const Spacer(),
-      Btn(tr('Ask Tiqo', 'Pregúntale a Tiqo'), icon: Ic.chatAi, pill: true, onTap: () => askTiqo(context, view: _view())),
+      Btn(tr('Ask Tiqo', 'Pregúntale a Tiqo'), icon: Ic.chatAi, pill: true, fill: pageFill(context), onTap: () => askTiqo(context, view: _view())),
       const SizedBox(width: Sp.sm),
       Btn(tr('Finish', 'Terminar'), icon: Ic.check, primary: true, pill: true, onTap: _finish),
     ]);
   }
 
   Widget _stage(Subject s, double w) {
-    final c = Color(s.color);
+    final c = pigment(Color(s.color));
     final t = _topic;
     final big = !_small(context);
     final locked = f.strict && f.running && !f.stopwatch;
@@ -201,7 +198,7 @@ class _StudySessionState extends State<_StudySession> {
       const SizedBox(height: Sp.lg),
       Text(t?.name ?? s.name, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: big ? Fs.x3 : Fs.x2, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -1, color: C.text)),
       const SizedBox(height: Sp.xs),
-      Text(t == null ? phaseLabel(f) : '${s.name} · ${phaseLabel(f)}', textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: Color.lerp(c, C.text, .35))),
+      Text(t == null ? phaseLabel(f) : '${s.name} · ${phaseLabel(f)}', textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: _label(c))),
       SizedBox(height: big ? Sp.x3 : Sp.xl),
       Center(child: RepaintBoundary(child: FocusClock(maxWidth: max(120, w), dots: (w / 12).floor().clamp(12, 44), face: focusFace(AppState.instance), tint: f.phase == FocusPhase.work ? c : null))),
       SizedBox(height: big ? Sp.x2 : Sp.xl),
@@ -237,7 +234,7 @@ class _StudySessionState extends State<_StudySession> {
                   Row(children: [
                     IconBtn(Ic.chevronLeft, tip: tr('Back to the material', 'Volver al material'), fill: C.s6, onTap: () => setState(() => _reading = null)),
                     const SizedBox(width: Sp.md),
-                    Expanded(child: Text(n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, letterSpacing: -.2, color: C.text))),
+                    Expanded(child: Text(n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, letterSpacing: -.2, color: C.text))),
                     IconBtn(Ic.squarePen, tip: tr('Edit in Notes', 'Editar en Notas'), fill: C.s6, onTap: () {
                       Nav.instance.go(Dest.notes);
                       NoteNav.instance.openNote(n.id);
@@ -253,8 +250,8 @@ class _StudySessionState extends State<_StudySession> {
                           data: prepRich(_readable(n.body)),
                           softLineBreak: true,
                           styleSheet: mdStyle(context),
-                          builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder()},
-                          inlineSyntaxes: [InlineMathSyntax()],
+                          builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder(), ...InkBuilder.both()},
+                          inlineSyntaxes: [InlineMathSyntax(), GapSyntax(), MarkSyntax()],
                           imageBuilder: (uri, title, alt) => noteImage(context, uri, title, alt),
                           onTapLink: (_, href, _) {
                             if (href != null) openExternal(href);
@@ -270,7 +267,7 @@ class _StudySessionState extends State<_StudySession> {
   }
 
   List<Widget> _materials(Subject s) {
-    final c = Color(s.color);
+    final c = pigment(Color(s.color));
     final t = _topic;
     final now = DateTime.now();
     final all = [for (final x in StudyCards.of(s)) if (t == null || x.topicId == t.id) x];
@@ -280,12 +277,12 @@ class _StudySessionState extends State<_StudySession> {
       if (all.isNotEmpty) ...[
         _Box(
           child: Row(children: [
-            Icon(Ic.cards, size: 20, color: c),
+            Icon(Ic.cards, size: 20, color: C.ink(c)),
             const SizedBox(width: Sp.md),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(all.length == 1 ? tr('1 card', '1 tarjeta') : tr('${all.length} cards', '${all.length} tarjetas'), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
-                Text(due.isEmpty ? tr('None due today', 'Hoy no toca ninguna') : tr('${due.length} due today', '${due.length} para hoy'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                Text(all.length == 1 ? tr('1 card', '1 tarjeta') : tr('${all.length} cards', '${all.length} tarjetas'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+                Text(due.isEmpty ? tr('None due today', 'Hoy no toca ninguna') : tr('${due.length} due today', '${due.length} para hoy'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
               ]),
             ),
             const SizedBox(width: Sp.sm),
@@ -318,11 +315,11 @@ class _StudySessionState extends State<_StudySession> {
               saveSoon('topic:${t.id}', () => Vault.instance.saveSubject(s));
             },
             cursorColor: C.text,
-            style: const TextStyle(fontSize: Fs.md, height: 1.45, fontWeight: FontWeight.w500, color: C.text2),
+            style: TextStyle(fontSize: Fs.md, height: 1.45, fontWeight: FontWeight.w500, color: C.text2),
             decoration: InputDecoration(
               hintText: tr('Write down what doesn\'t add up. It stays with the topic.', 'Apunta lo que no te cuadre. Se queda en el tema.'),
               hintMaxLines: 3,
-              hintStyle: const TextStyle(color: C.faint, fontWeight: FontWeight.w500),
+              hintStyle: TextStyle(color: C.faint, fontWeight: FontWeight.w500),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
@@ -337,7 +334,7 @@ class _StudySessionState extends State<_StudySession> {
   }
 
   Widget _end(Subject s, double side) {
-    final c = Color(s.color);
+    final c = pigment(Color(s.color));
     final t = _topic;
     final today = dateOnly(DateTime.now());
     final week = [for (var i = 0; i < 7; i++) s.log[dayKey(addDays(today, -i))] ?? 0].fold<int>(0, (a, b) => a + b);
@@ -345,7 +342,7 @@ class _StudySessionState extends State<_StudySession> {
     final due = [for (final x in StudyCards.today(subjectId: s.id)) if (t == null || x.topicId == t.id) x];
     var o = 0;
     TextSpan grey(String x) => TextSpan(text: x, style: SentenceText.grey);
-    InlineSpan fact(IconData i, String x) => WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: i, text: x, tint: c, order: o++));
+    InlineSpan fact(IconData i, String x) => WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: i, text: x, tint: C.ink(c), order: o++));
     final dots = (_minutes / 5).ceil().clamp(0, 60);
     return Center(
       child: SingleChildScrollView(
@@ -360,12 +357,12 @@ class _StudySessionState extends State<_StudySession> {
                     tween: Tween(begin: 0, end: 1),
                     duration: reduceMotion ? Duration.zero : Duration(milliseconds: 260 + i * 30),
                     curve: Mo.pop,
-                    builder: (_, v, _) => Transform.scale(scale: v, child: Container(width: 14, height: 14, decoration: BoxDecoration(color: c, shape: BoxShape.circle))),
+                    builder: (_, v, _) => Transform.scale(scale: v, child: Container(width: 14, height: 14, decoration: BoxDecoration(color: dotInk(c), shape: BoxShape.circle))),
                   ),
               ]),
               const SizedBox(height: Sp.xl),
             ],
-            Text(_minutes == 0 ? tr('A short one', 'Un ratito') : tr('Well done', 'Bien hecho'), style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.15, color: C.text)),
+            Text(_minutes == 0 ? tr('A short one', 'Un ratito') : tr('Well done', 'Bien hecho'), style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.15, color: C.text)),
             const SizedBox(height: Sp.md),
             SentenceText(_minutes == 0
                 ? [grey(tr('Less than a minute doesn\'t count as time, but the topic can still move forward.', 'Menos de un minuto no suma tiempo, pero el tema sí puede avanzar.'))]
@@ -378,7 +375,7 @@ class _StudySessionState extends State<_StudySession> {
                   ]),
             if (t != null) ...[
               const SizedBox(height: Sp.xl),
-              Text(tr('How is it now?', '¿Cómo lo llevas ahora?'), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted)),
+              Text(tr('How is it now?', '¿Cómo lo llevas ahora?'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted)),
               const SizedBox(height: Sp.md),
               Row(children: [
                 for (var i = 1; i < 4; i++) ...[
@@ -391,7 +388,7 @@ class _StudySessionState extends State<_StudySession> {
                       },
                       r: R.lg,
                       scale: .97,
-                      color: _status == i ? _tint(c, .28) : C.s4,
+                      color: _status == i ? _tint(c, C.light ? .22 : .28) : (pageFill(context) ?? C.fill),
                       builder: (h) => SizedBox(
                         height: 76,
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -405,13 +402,13 @@ class _StudySessionState extends State<_StudySession> {
                 ],
               ]),
               const SizedBox(height: Sp.md),
-              Text(tr('It comes back to review ${_inDays(Topic.reviewDays[_status ?? 1])}.', 'Vuelve para repasar ${_inDays(Topic.reviewDays[_status ?? 1])}.'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
+              Text(tr('It comes back to review ${_inDays(Topic.reviewDays[_status ?? 1])}.', 'Vuelve para repasar ${_inDays(Topic.reviewDays[_status ?? 1])}.'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
             ],
             const SizedBox(height: Sp.xl),
             Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
               Btn(tr('Save and close', 'Guardar y salir'), primary: true, pill: true, onTap: _done),
               if (due.isNotEmpty)
-                Btn(due.length == 1 ? tr('Review 1 card', 'Repasar 1 tarjeta') : tr('Review ${due.length} cards', 'Repasar ${due.length} tarjetas'), icon: Ic.cards, pill: true, onTap: () {
+                Btn(due.length == 1 ? tr('Review 1 card', 'Repasar 1 tarjeta') : tr('Review ${due.length} cards', 'Repasar ${due.length} tarjetas'), icon: Ic.cards, pill: true, fill: pageFill(context), onTap: () {
                   _done();
                   StudyCards.open(CardRound(due, title: s.name, subjectId: s.id));
                 }),
@@ -423,7 +420,6 @@ class _StudySessionState extends State<_StudySession> {
   }
 }
 
-/// Un apunte para leerlo: sin la línea de etiquetas y con cada tarjeta como término y definición.
 String _readable(String body) {
   final code = RegExp(r'^\s*```');
   var inside = false;
@@ -477,21 +473,20 @@ class _ItemFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // La forma dice qué es (enlace, nota, PDF…) y el color, de qué asignatura.
     final icon = switch (i.kind) { 'link' => Ic.link, 'note' => Ic.notebook, _ => fileKind(i.title).$1 };
-    final c = Color(s.color);
+    final c = pigment(Color(s.color));
     final topic = !showTopic || i.topicId == null ? null : s.topics.where((t) => t.id == i.topicId).firstOrNull;
     final sub = [
       switch (i.kind) { 'link' => Uri.tryParse(i.ref)?.host ?? i.ref, 'note' => tr('Note', 'Nota'), _ => fmtSize(i.size) },
       if (topic != null) topic.name,
     ].join(' · ');
     return Row(children: [
-      Container(width: 32, height: 32, decoration: BoxDecoration(color: _tint(c, .16), borderRadius: BorderRadius.circular(R.sm)), child: Icon(icon, size: 16, color: Color.lerp(c, C.text, .25))),
+      Container(width: 32, height: 32, decoration: BoxDecoration(color: _tint(c, .16), borderRadius: BorderRadius.circular(R.sm)), child: Icon(icon, size: 16, color: _label(c, .25))),
       const SizedBox(width: Sp.md),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(i.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontWeight: FontWeight.w600, fontSize: Fs.md)),
-          Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontWeight: FontWeight.w500, fontSize: Fs.xs)),
+          Text(i.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.text, fontWeight: FontWeight.w600, fontSize: Fs.md)),
+          Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.faint, fontWeight: FontWeight.w500, fontSize: Fs.xs)),
         ]),
       ),
       ?trailing,
@@ -499,7 +494,6 @@ class _ItemFace extends StatelessWidget {
   }
 }
 
-/// La asignatura contada para Tiqo: temas y dominio, exámenes, notas y lo que hay guardado.
 String subjectContext(Subject s) {
   String day(DateTime d) => DateFormat(Lang.es ? 'd MMM y' : 'MMM d, y', Lang.code).format(d);
   final today = dateOnly(DateTime.now());

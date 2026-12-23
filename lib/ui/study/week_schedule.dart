@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../dots.dart' show pigment;
 import '../../data/vault.dart';
 import '../calendar/blocks.dart';
 import '../common.dart';
@@ -66,6 +67,7 @@ class WeekSchedule extends StatelessWidget {
     final small = MediaQuery.sizeOf(context).width < 600;
     return Panel(
       r: R.xl,
+      color: small ? null : (C.light ? C.s4 : C.s3),
       padding: EdgeInsets.all(small ? Sp.lg : Sp.xl),
       child: LayoutBuilder(builder: (context, c) {
         final colW = (c.maxWidth - gutter) / days;
@@ -101,7 +103,7 @@ class WeekSchedule extends StatelessWidget {
                       width: gutter,
                       child: Transform.translate(
                         offset: const Offset(0, -7),
-                        child: Text(fmtHour(first ~/ 60 + h), style: const TextStyle(fontSize: Fs.micro, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                        child: Text(fmtHour(first ~/ 60 + h), style: TextStyle(fontSize: Fs.micro, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
                       ),
                     ),
                     const Spacer(),
@@ -143,12 +145,12 @@ class _Block extends StatelessWidget {
   Widget _slim(Color c, bool h) => Container(
         alignment: Alignment.center,
         decoration: BoxDecoration(color: Color.alphaBlend(c.withValues(alpha: h ? .34 : .24), C.s3), borderRadius: BorderRadius.circular(R.sm)),
-        child: Icon(subjectIcon(s), size: 16, color: c),
+        child: Icon(subjectIcon(s), size: 16, color: C.ink(c)),
       );
 
   @override
   Widget build(BuildContext context) {
-    final c = Color(s.color);
+    final c = pigment(Color(s.color));
     return Tooltip(
       message: '${s.name} · ${fmtMinutes(sl.start)}–${fmtMinutes(sl.end)}',
       waitDuration: const Duration(milliseconds: 400),
@@ -158,7 +160,6 @@ class _Block extends StatelessWidget {
         scale: .99,
         color: Colors.transparent,
         hoverColor: Colors.transparent,
-        // Sin sitio para el nombre, el icono se reconoce mejor que tres letras partidas.
         builder: (h) => slim ? _slim(c, h) : BlockFace(title: s.name, time: tight ? fmtMinutes(sl.start) : '${fmtMinutes(sl.start)} – ${fmtMinutes(sl.end)}', color: c, tinted: true, hot: h, tight: tight),
       ),
     );

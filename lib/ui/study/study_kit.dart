@@ -1,18 +1,20 @@
 part of 'study_view.dart';
 
-/// El margen de toda la sección. Portada, pestañas, frases y tarjetas empiezan y acaban en él.
 double _sideOf(double width) => width < 600 ? M.side : Sp.xl + 2;
 
 bool _small(BuildContext context) => MediaQuery.sizeOf(context).width < 600;
 
-/// Dentro de una caja todo empieza a la misma distancia del borde, sea lista, gráfica o texto.
 double _inset(BuildContext context) => _small(context) ? Sp.lg : Sp.xl;
 double _listPad(BuildContext context) => _small(context) ? Sp.xs : Sp.sm;
 double _rowPad(BuildContext context) => _inset(context) - _listPad(context);
 double _rowR(BuildContext context) => (_small(context) ? M.radius : R.xl) - _listPad(context);
 double _gap(BuildContext context) => _small(context) ? Sp.xl : Sp.x2;
 
-Color _tint(Color c, double a, [Color on = C.s4]) => Color.alphaBlend(c.withValues(alpha: a), on);
+Color get _paper => C.light ? C.s4 : C.s3;
+
+Color _label(Color c, [double k = .35]) => C.light ? C.ink(c) : Color.lerp(c, C.text, k)!;
+
+Color _tint(Color c, double a, [Color? on]) => Color.alphaBlend(c.withValues(alpha: a), (on ?? C.s4));
 
 class _Box extends StatelessWidget {
   const _Box({required this.child, this.padding}) : rows = false;
@@ -25,10 +27,9 @@ class _Box extends StatelessWidget {
   final bool rows;
 
   @override
-  Widget build(BuildContext context) => Panel(r: R.xl, color: _small(context) ? null : C.s3, padding: padding ?? EdgeInsets.all(rows ? _listPad(context) : _inset(context)), child: child);
+  Widget build(BuildContext context) => Panel(r: R.xl, color: _small(context) ? null : _paper, padding: padding ?? EdgeInsets.all(rows ? _listPad(context) : _inset(context)), child: child);
 }
 
-/// Una fila de lista: la placa del ratón llega hasta casi el borde y el texto se queda en su línea.
 class _Line extends StatelessWidget {
   const _Line({required this.builder, this.onTap, this.v = Sp.sm});
   final Widget Function(bool hover) builder;
@@ -39,7 +40,6 @@ class _Line extends StatelessWidget {
   Widget build(BuildContext context) => Hover(onTap: onTap, r: _rowR(context), padding: EdgeInsets.symmetric(horizontal: _rowPad(context), vertical: v), builder: builder);
 }
 
-/// Para filas dentro de una caja con relleno: la placa sale por fuera y el contenido no se mueve de su borde.
 class _Bleed extends StatelessWidget {
   const _Bleed({required this.builder, required this.onTap, this.v = Sp.sm});
   final Widget Function(bool hover) builder;
@@ -71,7 +71,7 @@ class _Empty extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: EdgeInsets.symmetric(vertical: Sp.lg, horizontal: _rowPad(context)),
-        child: Text(t, style: const TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500, height: 1.4)),
+        child: Text(t, style: TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500, height: 1.4)),
       );
 }
 
@@ -91,14 +91,14 @@ class _Blank extends StatelessWidget {
             width: 52,
             height: 52,
             decoration: BoxDecoration(color: _tint(color, .18), borderRadius: BorderRadius.circular(R.lg)),
-            child: Icon(icon, size: 24, color: color),
+            child: Icon(icon, size: 24, color: C.ink(color)),
           ),
           const SizedBox(height: Sp.lg),
-          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, letterSpacing: -.2, color: C.text)),
+          Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, letterSpacing: -.2, color: C.text)),
           const SizedBox(height: Sp.xs),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
-            child: Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted, height: 1.45)),
+            child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted, height: 1.45)),
           ),
           if (action != null) ...[
             const SizedBox(height: Sp.lg),
@@ -108,8 +108,6 @@ class _Blank extends StatelessWidget {
       );
 }
 
-/// Las pestañas de la asignatura: el primer rótulo nace en el margen, la línea cruza de borde a borde y la marca,
-/// del color de la asignatura, viaja de una a otra.
 class _Tabs extends StatefulWidget {
   const _Tabs({required this.items, required this.value, required this.color, required this.side, required this.onChanged});
   final List<(String, String)> items;
@@ -173,7 +171,7 @@ class _TabsState extends State<_Tabs> {
     return SizedBox(
       height: h,
       child: Stack(children: [
-        Positioned(left: widget.side, right: widget.side, bottom: 0, child: const ColoredBox(key: ValueKey('tabs-line'), color: C.line, child: SizedBox(height: 1))),
+        Positioned(left: widget.side, right: widget.side, bottom: 0, child: ColoredBox(key: ValueKey('tabs-line'), color: C.line, child: SizedBox(height: 1))),
         Positioned.fill(
           child: EdgeFade(
             horizontal: true,
@@ -220,7 +218,7 @@ class _TabsState extends State<_Tabs> {
                   width: _w[at],
                   bottom: 0,
                   height: 3,
-                  child: DecoratedBox(decoration: BoxDecoration(color: widget.color, borderRadius: const BorderRadius.vertical(top: Radius.circular(3)))),
+                  child: DecoratedBox(decoration: BoxDecoration(color: dotInk(widget.color), borderRadius: const BorderRadius.vertical(top: Radius.circular(3)))),
                 ),
               ]),
             ),
@@ -231,7 +229,6 @@ class _TabsState extends State<_Tabs> {
   }
 }
 
-/// Filtros dentro de una pestaña. Siempre con fondo: así el primero también cae en el borde cuando no está elegido.
 class _Filters extends StatelessWidget {
   const _Filters(this.items, {this.color});
   final List<_Filter> items;
@@ -252,7 +249,7 @@ class _Filters extends StatelessWidget {
         onTap: f.onTap,
         r: R.pill,
         scale: .97,
-        color: f.on ? (color == null ? C.picked : _tint(color!, .3)) : (_small(context) ? M.card : C.s4),
+        color: f.on ? (color == null ? C.picked : _tint(color!, .3)) : (_small(context) ? M.card : C.fill),
         padding: const EdgeInsets.symmetric(horizontal: Sp.md + 2),
         builder: (h) => SizedBox(
           height: touchUI(context) ? 40 : 32,
@@ -275,7 +272,6 @@ class _Filter {
   final int? count;
 }
 
-/// «Estudiar ahora»: lo que más conviene, por qué y un solo botón. Debajo, dos alternativas por si no apetece.
 class _StudyNow extends StatelessWidget {
   const _StudyNow({required this.picks, required this.onOpen});
   final ValueChanged<Subject> onOpen;
@@ -296,7 +292,7 @@ class _StudyNow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = picks.first;
-    final c = p.subject == null ? C.text2 : Color(p.subject!.color);
+    final c = p.subject == null ? C.text2 : pigment(Color(p.subject!.color));
     final rest = <StudyPick>[];
     for (final x in picks.skip(1)) {
       if (rest.length == 2) break;
@@ -308,16 +304,17 @@ class _StudyNow extends StatelessWidget {
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 600;
       final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(from, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: Color.lerp(c, C.text, .35))),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(p.subject == null ? Ic.cards : subjectIcon(p.subject!), size: 16, color: C.ink(c)),
+          const SizedBox(width: Sp.sm - 2),
+          Flexible(child: Text(from, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: _label(c)))),
+        ]),
         const SizedBox(height: 2),
-        Text(title(p), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.x2, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -.6, color: C.text)),
+        Text(title(p), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.x2, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -.6, color: C.text)),
         const SizedBox(height: Sp.xs),
-        Text(p.why, style: const TextStyle(fontSize: Fs.md, height: 1.4, fontWeight: FontWeight.w500, color: C.text2)),
+        Text(p.why, style: TextStyle(fontSize: Fs.md, height: 1.4, fontWeight: FontWeight.w500, color: C.text2)),
       ]);
       final btn = Btn(tr('Study now', 'Estudiar ahora'), icon: IcF.play, primary: true, pill: true, onTap: () => go(p));
-      final icon = p.subject == null
-          ? Container(width: 52, height: 52, decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(52 * .3)), child: const Icon(Ic.cards, size: 26, color: C.text2))
-          : _IconBadge(p.subject!, size: 52);
       final others = rest.isEmpty
           ? null
           : Wrap(spacing: Sp.sm, runSpacing: Sp.sm, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -326,12 +323,12 @@ class _StudyNow extends StatelessWidget {
                   onTap: () => go(x),
                   r: R.pill,
                   scale: .97,
-                  color: const Color(0x33000000),
+                  color: C.light ? C.s4.withValues(alpha: .8) : const Color(0x33000000),
                   padding: const EdgeInsets.symmetric(horizontal: Sp.md),
                   builder: (h) => SizedBox(
                     height: touchUI(context) ? 40 : 32,
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(x.kind == StudyKind.cards ? Ic.cards : subjectIcon(x.subject!), size: 15, color: x.subject == null ? C.muted : Color(x.subject!.color)),
+                      Icon(x.kind == StudyKind.cards ? Ic.cards : subjectIcon(x.subject!), size: 15, color: x.subject == null ? C.muted : C.ink(pigment(Color(x.subject!.color)))),
                       const SizedBox(width: Sp.sm),
                       Flexible(child: Text(title(x), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, height: 1.25, fontWeight: FontWeight.w600, color: h ? C.text : C.text2))),
                     ]),
@@ -342,9 +339,8 @@ class _StudyNow extends StatelessWidget {
         key: const ValueKey('study-now'),
         borderRadius: BorderRadius.circular(_small(context) ? M.radius : R.xl),
         child: ColoredBox(
-          color: _tint(c, .13, C.s3),
+          color: _tint(c, C.light ? .12 : .13, _paper),
           child: Stack(children: [
-            // La misma trama de puntos de la portada, saliendo por la esquina.
             Positioned(
               right: 0,
               top: 0,
@@ -368,7 +364,7 @@ class _StudyNow extends StatelessWidget {
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: p.subject == null ? null : () => onOpen(p.subject!),
-                        child: Row(crossAxisAlignment: wide ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [icon, const SizedBox(width: Sp.lg), Expanded(child: text)]),
+                        child: Row(crossAxisAlignment: wide ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [Expanded(child: text)]),
                       ),
                     ),
                   ),

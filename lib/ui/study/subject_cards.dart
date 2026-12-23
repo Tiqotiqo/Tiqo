@@ -20,8 +20,11 @@ abstract final class StudyCards {
     return fresh.isEmpty ? null : CardRound(fresh.take(10).toList(), title: r.title, subjectId: r.subjectId);
   }
 
-  /// Las tarjetas viven en las notas: se escriben en la del tema (o en una nueva de la asignatura).
-  static Note add(Subject s, String question, String answer, {String? topicId}) {
+  static Note add(Subject s, String question, String answer, {String? topicId}) => _write(s, topicId, (b) => appendCard(b, question, answer));
+
+  static Note addGap(Subject s, String sentence, {String? topicId}) => _write(s, topicId, (b) => appendGap(b, sentence));
+
+  static Note _write(Subject s, String? topicId, String Function(String) put) {
     final v = Vault.instance;
     final notes = [for (final i in s.items) if (i.kind == 'note' && i.topicId == topicId) ?v.notes[i.ref]];
     var n = notes.where((n) => Deck.of(n).isNotEmpty).firstOrNull ?? (topicId == null ? null : notes.firstOrNull);
@@ -31,7 +34,7 @@ abstract final class StudyCards {
       s.items.add(StudyItem(id: v.newId(), kind: 'note', title: n.title, ref: n.id, topicId: topicId));
       v.saveSubject(s);
     }
-    v.updateNote(n, (n) => n.body = appendCard(n.body, question, answer));
+    v.updateNote(n, (n) => n.body = put(n.body));
     return n;
   }
 }
@@ -46,6 +49,9 @@ class _CardsTab extends StatefulWidget {
 class _CardsTabState extends State<_CardsTab> {
   final _q = TextEditingController();
   final _a = TextEditingController();
+  final _g = GapController();
+  final _gf = FocusNode();
+  bool _gaps = AppState.instance.setting<bool>('cardGaps', false);
   final _qf = FocusNode();
   final _af = FocusNode();
   String? _topic;
@@ -58,7 +64,8 @@ class _CardsTabState extends State<_CardsTab> {
     super.initState();
     _topic = p._cardTopic;
     p._cardTopic = null;
-    p._cardFocus = _qf;
+    p._cardFocus = _gaps ? _gf : _qf;
+    _g.addListener(_typed);
     _q.addListener(_typed);
     _a.addListener(_typed);
   }
@@ -67,16 +74,39 @@ class _CardsTabState extends State<_CardsTab> {
 
   @override
   void dispose() {
-    if (p._cardFocus == _qf) p._cardFocus = null;
-    for (final x in [_q, _a]) {
+    if (p._cardFocus == _qf || p._cardFocus == _gf) p._cardFocus = null;
+    for (final x in [_q, _a, _g]) {
       x.dispose();
     }
     _qf.dispose();
     _af.dispose();
+    _gf.dispose();
     super.dispose();
   }
 
+  void _kind(bool gaps) {
+    if (gaps == _gaps) return;
+    AppState.instance.setSettingQuiet('cardGaps', gaps);
+    setState(() => _gaps = gaps);
+    p._cardFocus = gaps ? _gf : _qf;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) (gaps ? _gf : _qf).requestFocus();
+    });
+  }
+
+  void _hide() {
+    if (_g.toggle()) haptic();
+    _gf.requestFocus();
+  }
+
   void _add() {
+    if (_gaps) {
+      if (_g.holes.isNotEmpty && parseCards('', _g.text).isNotEmpty) {
+        StudyCards.addGap(s, _g.text, topicId: _topic);
+        _g.clear();
+      }
+      return _gf.requestFocus();
+    }
     final q = _q.text.trim(), a = _a.text.trim();
     if (q.isEmpty) return _qf.requestFocus();
     if (a.isEmpty) return _af.requestFocus();
@@ -91,6 +121,7 @@ class _CardsTabState extends State<_CardsTab> {
     final now = DateTime.now();
     final cards = StudyCards.of(s);
     final today = StudyCards.today(subjectId: s.id);
+    final tough = Deck.tough(cards);
     final narrow = MediaQuery.sizeOf(context).width < 600;
     final groups = <(String, String), List<DeckCard>>{};
     for (final c in cards) {
@@ -109,9 +140,11 @@ class _CardsTabState extends State<_CardsTab> {
           _talk(cards, today, now),
           const SizedBox(height: Sp.lg),
           Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
-            if (today.isNotEmpty) Btn(today.length == 1 ? tr('Review 1 card', 'Repasar 1 tarjeta') : tr('Review ${today.length} cards', 'Repasar ${today.length} tarjetas'), icon: Ic.cards, primary: narrow, pill: true, onTap: () => StudyCards.start(s)),
-            if (today.length < cards.length) Btn(tr('Practise all ${cards.length}', 'Practicar las ${cards.length}'), pill: true, onTap: () => StudyCards.open(CardRound([...cards]..shuffle(), title: s.name, subjectId: s.id))),
-            Builder(builder: (b) => Btn(StudyCards.perDay >= 999 ? tr('No daily limit', 'Sin tope diario') : tr('${StudyCards.perDay} new a day', '${StudyCards.perDay} nuevas al día'), icon: Ic.slidersHorizontal, pill: true, onTap: () => _limit(b))),
+            if (today.isNotEmpty) Btn(today.length == 1 ? tr('Review 1 card', 'Repasar 1 tarjeta') : tr('Review ${today.length} cards', 'Repasar ${today.length} tarjetas'), icon: Ic.cards, primary: narrow, pill: true, fill: pageFill(context), onTap: () => StudyCards.start(s)),
+            if (mockReady(mockPool(cards))) Btn(tr('Mock exam', 'Examen de prueba'), icon: Ic.exam, pill: true, fill: pageFill(context), onTap: () => Mocks.open(s)),
+            if (tough.isNotEmpty) Btn(tough.length == 1 ? tr('The one you miss most', 'La que más fallas') : tr('The ${min(tough.length, 20)} you miss most', 'Las ${min(tough.length, 20)} que más fallas'), icon: Ic.target, pill: true, fill: pageFill(context), onTap: () => StudyCards.open(CardRound(tough.take(20).toList(), title: s.name, subjectId: s.id))),
+            if (today.length < cards.length) Btn(tr('Practise all ${cards.length}', 'Practicar las ${cards.length}'), pill: true, fill: pageFill(context), onTap: () => StudyCards.open(CardRound([...cards]..shuffle(), title: s.name, subjectId: s.id))),
+            Builder(builder: (b) => Btn(StudyCards.perDay >= 999 ? tr('No daily limit', 'Sin tope diario') : tr('${StudyCards.perDay} new a day', '${StudyCards.perDay} nuevas al día'), icon: Ic.slidersHorizontal, pill: true, fill: pageFill(context), onTap: () => _limit(b))),
           ]),
           const SizedBox(height: Sp.lg),
           _composer(narrow),
@@ -126,7 +159,7 @@ class _CardsTabState extends State<_CardsTab> {
             _Box.list([for (final c in groups[k]!) _CardRow(key: ValueKey(c.card.id), c: c, now: now, narrow: narrow, onEdit: () => _edit(c), onMenu: (b) => _menu(b, c))]),
           ],
           const SizedBox(height: Sp.lg),
-          Text(tr('Any line written as "question :: answer" in this subject\'s notes becomes a card. With ":::" it is asked both ways.', 'Cualquier línea «pregunta :: respuesta» en las notas de esta asignatura es una tarjeta. Con «:::» se pregunta en los dos sentidos.'), style: const TextStyle(fontSize: Fs.xs, height: 1.45, fontWeight: FontWeight.w500, color: C.faint)),
+          Text(tr('Any line written as "question :: answer" in this subject\'s notes becomes a card. With ":::" it is asked both ways, and {{braces}} hide a word in a sentence.', 'Cualquier línea «pregunta :: respuesta» en las notas de esta asignatura es una tarjeta. Con «:::» se pregunta en los dos sentidos, y {{entre llaves}} se tapa una palabra de la frase.'), style: TextStyle(fontSize: Fs.xs, height: 1.45, fontWeight: FontWeight.w500, color: C.faint)),
         ],
       ],
     );
@@ -170,15 +203,15 @@ class _CardsTabState extends State<_CardsTab> {
       if (d < 14) n[d]++;
     }
     final top = n.reduce(max);
-    final c = Color(s.color);
+    final c = pigment(Color(s.color));
     return _Box(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(tr('What is coming back', 'Lo que va a volver'), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text)),
+        Text(tr('What is coming back', 'Lo que va a volver'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text)),
         const SizedBox(height: Sp.lg),
         DotChart(
           series: [n],
           colors: [c],
-          rest: Color.lerp(c, C.s3, .35),
+          rest: Color.lerp(dotInk(c), _paper, .35),
           height: 110,
           highlight: 0,
           peakLabel: top == 0 ? null : '$top',
@@ -191,7 +224,7 @@ class _CardsTabState extends State<_CardsTab> {
 
   Widget _composer(bool narrow) {
     final t = s.topics.where((t) => t.id == _topic).firstOrNull;
-    Widget box(TextEditingController c, FocusNode f, String hint, bool last) => Focus(
+    Widget box(TextEditingController c, FocusNode f, String hint, bool last, {bool bold = false}) => Focus(
           onKeyEvent: (_, e) {
             if (e is KeyDownEvent && (e.logicalKey == LogicalKeyboardKey.enter || e.logicalKey == LogicalKeyboardKey.numpadEnter) && !HardwareKeyboard.instance.isShiftPressed) {
               last ? _add() : _af.requestFocus();
@@ -206,10 +239,10 @@ class _CardsTabState extends State<_CardsTab> {
             maxLines: 5,
             keyboardType: TextInputType.multiline,
             cursorColor: C.text,
-            style: TextStyle(fontSize: Fs.base, height: 1.4, fontWeight: last ? FontWeight.w500 : FontWeight.w600, color: C.text),
+            style: TextStyle(fontSize: Fs.base, height: 1.4, fontWeight: last && !bold ? FontWeight.w500 : FontWeight.w600, color: C.text),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: const TextStyle(color: C.faint, fontWeight: FontWeight.w500),
+              hintStyle: TextStyle(color: C.faint, fontWeight: FontWeight.w500),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
@@ -219,15 +252,28 @@ class _CardsTabState extends State<_CardsTab> {
             ),
           ),
         );
-    final ready = _q.text.trim().isNotEmpty && _a.text.trim().isNotEmpty;
+    _g.color = pigment(Color(s.color));
+    final made = _gaps ? parseCards('', _g.text).where((c) => c.gap).length : 0;
+    final ready = _gaps ? made > 0 : _q.text.trim().isNotEmpty && _a.text.trim().isNotEmpty;
     final q = box(_q, _qf, tr('Question', 'Pregunta'), false);
     final a = box(_a, _af, tr('Answer', 'Respuesta'), true);
+    final kinds = SegTabs<bool>(
+      items: [(false, tr('Question', 'Pregunta'), null), (true, tr('Fill the gap', 'Rellenar huecos'), null)],
+      value: _gaps,
+      onChanged: _kind,
+    );
     return _Box(
-      padding: EdgeInsets.fromLTRB(_inset(context), Sp.sm, _inset(context), Sp.lg),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (narrow) ...[
+        narrow ? kinds : Row(children: [kinds]),
+        const SizedBox(height: Sp.sm),
+        if (_gaps)
+          CallbackShortcuts(
+            bindings: {const SingleActivator(LogicalKeyboardKey.keyH, control: true): _hide, const SingleActivator(LogicalKeyboardKey.keyH, meta: true): _hide},
+            child: box(_g, _gf, tr('Write a sentence and hide what you want to be asked', 'Escribe una frase y tapa lo que quieras que te pregunte'), true, bold: true),
+          )
+        else if (narrow) ...[
           q,
-          const Divider(height: 1, color: C.line),
+          Divider(height: 1, color: C.line),
           a,
         ] else
           IntrinsicHeight(
@@ -253,7 +299,8 @@ class _CardsTabState extends State<_CardsTab> {
             ),
           ),
           const SizedBox(width: Sp.sm),
-          Btn(tr('Add card', 'Añadir tarjeta'), icon: Ic.plus, onTap: ready ? _add : null),
+          if (_gaps) ...[Tooltip(message: tr('Hide the word or the selection (Ctrl+H)', 'Tapar la palabra o lo seleccionado (Ctrl+H)'), waitDuration: const Duration(milliseconds: 400), child: Btn(tr('Hide', 'Tapar'), icon: Ic.eyeOff, onTap: _g.text.trim().isEmpty ? null : _hide)), const SizedBox(width: Sp.sm)],
+          Btn(made > 1 ? tr('Add $made cards', 'Añadir $made tarjetas') : (narrow && _gaps ? tr('Add', 'Añadir') : tr('Add card', 'Añadir tarjeta')), icon: Ic.plus, onTap: ready ? _add : null),
         ]),
       ]),
     );
@@ -262,13 +309,13 @@ class _CardsTabState extends State<_CardsTab> {
   Widget _howTo(bool narrow) {
     final note = Container(
       padding: const EdgeInsets.all(Sp.lg),
-      decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.lg)),
-      child: Text(tr('Speed :: Distance over time', 'Velocidad :: Espacio entre tiempo'), textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, height: 1.4, fontWeight: FontWeight.w500, color: C.text2)),
+      decoration: BoxDecoration(color: C.fill, borderRadius: BorderRadius.circular(R.lg)),
+      child: Text(tr('Speed :: Distance over time', 'Velocidad :: Espacio entre tiempo'), textAlign: TextAlign.center, style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, height: 1.4, fontWeight: FontWeight.w500, color: C.text2)),
     );
     final card = SizedBox(
       height: 92,
       child: Stack(alignment: Alignment.topCenter, children: [
-        Positioned(top: 10, left: 12, right: 12, bottom: 0, child: Container(decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.lg)))),
+        Positioned(top: 10, left: 12, right: 12, bottom: 0, child: Container(decoration: BoxDecoration(color: C.light ? _tint(pigment(Color(s.color)), .1) : C.s4, borderRadius: BorderRadius.circular(R.lg)))),
         Positioned(
           top: 0,
           left: 0,
@@ -276,8 +323,8 @@ class _CardsTabState extends State<_CardsTab> {
           bottom: 9,
           child: Container(
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: _tint(Color(s.color), .24, C.s6), borderRadius: BorderRadius.circular(R.lg)),
-            child: Text(tr('Speed', 'Velocidad'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.4, color: C.text)),
+            decoration: BoxDecoration(color: _tint(pigment(Color(s.color)), .24, C.light ? C.s4 : C.s6), borderRadius: BorderRadius.circular(R.lg)),
+            child: Text(tr('Speed', 'Velocidad'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.4, color: C.text)),
           ),
         ),
       ]),
@@ -293,14 +340,14 @@ class _CardsTabState extends State<_CardsTab> {
               : Row(children: [Expanded(child: note), dots, Expanded(child: card)]),
         ),
         const SizedBox(height: Sp.xl),
-        Text(tr('Your notes ask you', 'Tus apuntes te preguntan'), textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text)),
+        Text(tr('Your notes ask you', 'Tus apuntes te preguntan'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text)),
         const SizedBox(height: Sp.sm),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460),
           child: Text(
             tr('Write "question :: answer" in any note of this subject, or add one here. Tiqo brings each card back right before you forget it.', 'Escribe «pregunta :: respuesta» en cualquier nota de la asignatura, o añade una aquí. Tiqo te trae cada tarjeta justo antes de que la olvides.'),
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: Fs.md, height: 1.45, fontWeight: FontWeight.w500, color: C.muted),
+            style: TextStyle(fontSize: Fs.md, height: 1.45, fontWeight: FontWeight.w500, color: C.muted),
           ),
         ),
       ]),
@@ -353,9 +400,10 @@ class _CardsTabState extends State<_CardsTab> {
 
   Future<void> _edit(DeckCard c) async {
     final body = c.note.body;
-    final q = TextEditingController(text: c.card.reversed ? c.card.back : c.card.front);
+    final gap = c.card.gap;
+    final q = gap ? GapController(text: c.card.source, color: _CardRow._colorOf(c)) : TextEditingController(text: c.card.reversed ? c.card.back : c.card.front);
     final a = TextEditingController(text: c.card.reversed ? c.card.front : c.card.back);
-    Widget label(String t) => Padding(padding: const EdgeInsets.only(top: Sp.lg, bottom: Sp.sm), child: Text(t, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)));
+    Widget label(String t) => Padding(padding: const EdgeInsets.only(top: Sp.lg, bottom: Sp.sm), child: Text(t, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)));
     final ok = await showSqDialog<bool>(
       context,
       width: 480,
@@ -363,11 +411,16 @@ class _CardsTabState extends State<_CardsTab> {
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(Sp.xl),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(tr('Edit card', 'Editar tarjeta'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
-          label(tr('Question', 'Pregunta')),
+          Text(tr('Edit card', 'Editar tarjeta'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
+          label(gap ? tr('Sentence', 'Frase') : tr('Question', 'Pregunta')),
           Field(controller: q, maxLines: null),
-          label(tr('Answer', 'Respuesta')),
-          Field(controller: a, maxLines: null),
+          if (gap) ...[
+            const SizedBox(height: Sp.md),
+            Align(alignment: Alignment.centerLeft, child: Btn(tr('Hide or show the word', 'Tapar o destapar la palabra'), icon: Ic.eyeOff, onTap: () => (q as GapController).toggle())),
+          ] else ...[
+            label(tr('Answer', 'Respuesta')),
+            Field(controller: a, maxLines: null),
+          ],
           const SizedBox(height: Sp.xl),
           dialogActions(ctx, ok: tr('Save', 'Guardar'), onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
         ]),
@@ -388,13 +441,13 @@ class _CardRow extends StatelessWidget {
   final VoidCallback onEdit;
   final ValueChanged<BuildContext> onMenu;
 
-  static Color _colorOf(DeckCard c) => c.subject == null ? C.text2 : Color(c.subject!.color);
+  static Color _colorOf(DeckCard c) => c.subject == null ? C.text2 : pigment(Color(c.subject!.color));
   static String _plain(String s) => s.replaceAll(RegExp(r'[*_`$]'), '').replaceAll('\n', ' ');
 
   @override
   Widget build(BuildContext context) {
-    final q = Text(_plain(c.card.question), maxLines: narrow ? 2 : 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, height: 1.35, fontWeight: FontWeight.w600, color: C.text));
-    final a = Text(_plain(c.card.answer), maxLines: narrow ? 2 : 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, height: 1.35, fontWeight: FontWeight.w500, color: C.muted));
+    final q = Text(_plain(c.card.question), maxLines: narrow ? 2 : 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, height: 1.35, fontWeight: FontWeight.w600, color: C.text));
+    final a = Text(_plain(c.card.answer), maxLines: narrow ? 2 : 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, height: 1.35, fontWeight: FontWeight.w500, color: C.muted));
     final when = c.isNew ? tr('new', 'nueva') : (c.due(now) ? tr('today', 'hoy') : _inDays(calDays(now, c.memory!.due)));
     return Builder(
       builder: (row) => GestureDetector(
@@ -407,7 +460,7 @@ class _CardRow extends StatelessWidget {
             if (narrow) Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [q, a])) else ...[Expanded(flex: 4, child: q), const SizedBox(width: Sp.xl), Expanded(flex: 5, child: a)],
             const SizedBox(width: Sp.md),
             if (narrow)
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [CardStrength(c.memory, color: _colorOf(c)), Text(when, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint))])
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [CardStrength(c.memory, color: _colorOf(c)), Text(when, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint))])
             else ...[
               CardStrength(c.memory, color: _colorOf(c)),
               SizedBox(

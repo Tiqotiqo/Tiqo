@@ -26,7 +26,7 @@ Future<void> _editExam(BuildContext context, Subject s, {Exam? e}) async {
     context,
     width: 480,
     builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-      Widget label(String t) => Padding(padding: const EdgeInsets.only(top: Sp.lg, bottom: Sp.sm), child: Text(t, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)));
+      Widget label(String t) => Padding(padding: const EdgeInsets.only(top: Sp.lg, bottom: Sp.sm), child: Text(t, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)));
       final past = _daysTo(date) <= 0;
       final auto = termAt(date, mode).n;
       return ConstrainedBox(
@@ -34,7 +34,7 @@ Future<void> _editExam(BuildContext context, Subject s, {Exam? e}) async {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xl, Sp.xl, Sp.lg),
-            child: Text(e == null ? tr('New assessment', 'Nueva prueba') : tr('Edit assessment', 'Editar prueba'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
+            child: Text(e == null ? tr('New assessment', 'Nueva prueba') : tr('Edit assessment', 'Editar prueba'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
           ),
           Flexible(
             child: EdgeFade(
@@ -99,7 +99,6 @@ Future<void> _editExam(BuildContext context, Subject s, {Exam? e}) async {
   Vault.instance.saveSubject(s);
 }
 
-/// Evaluación: la media manda, su camino se ve en puntos y debajo cada objetivo dice qué nota pide.
 class _GradesTab extends StatefulWidget {
   const _GradesTab(this.p);
   final _SubjectPageState p;
@@ -115,7 +114,7 @@ class _GradesTabState extends State<_GradesTab> {
 
   @override
   Widget build(BuildContext context) {
-    final c = Color(s.color);
+    final c = pigment(Color(s.color));
     if (s.exams.isEmpty) {
       return ListView(padding: p._pad, children: [
         _Blank(
@@ -157,29 +156,29 @@ class _GradesTabState extends State<_GradesTab> {
       final path = runningAverage(list);
       final add = Btn(tr('New assessment', 'Nueva prueba'), icon: Ic.plus, primary: _small(context), pill: true, onTap: () => _editExam(context, s));
       final head = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(tr('Average', 'Media'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+        Text(tr('Average', 'Media'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
         const SizedBox(height: Sp.sm),
         if (avg == null)
-          Text(tr('No grades yet', 'Aún sin notas'), style: const TextStyle(fontSize: Fs.x3, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -1, color: C.faint))
+          Text(tr('No grades yet', 'Aún sin notas'), style: TextStyle(fontSize: Fs.x3, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -1, color: C.faint))
         else
           Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
             AnimatedSwitcher(
               duration: reduceMotion ? Duration.zero : Mo.base,
-              child: Text(Lang.es ? avg.toStringAsFixed(2).replaceAll('.', ',') : avg.toStringAsFixed(2), key: ValueKey(avg.toStringAsFixed(2)), style: const TextStyle(fontSize: 64, height: 1, fontWeight: FontWeight.w700, letterSpacing: -2.5, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+              child: Text(Lang.es ? avg.toStringAsFixed(2).replaceAll('.', ',') : avg.toStringAsFixed(2), key: ValueKey(avg.toStringAsFixed(2)), style: TextStyle(fontSize: 64, height: 1, fontWeight: FontWeight.w700, letterSpacing: -2.5, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
             ),
-            if (s.goal != null) ...[const SizedBox(width: Sp.md), Flexible(child: Text(tr('goal ${gradeText(s.goal!)}', 'objetivo ${gradeText(s.goal!)}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.faint)))],
+            if (s.goal != null) ...[const SizedBox(width: Sp.md), Flexible(child: Text(tr('goal ${gradeText(s.goal!)}', 'objetivo ${gradeText(s.goal!)}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.faint)))],
           ]),
         const SizedBox(height: Sp.md),
-        if (line != null) Text(line, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, height: 1.35, color: C.text2)),
+        if (line != null) Text(line, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, height: 1.35, color: C.text2)),
         const SizedBox(height: 2),
-        Text(facts, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
+        Text(facts, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
       ]);
       final chart = path.length < 2
           ? null
           : _Box(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  Expanded(child: Text(tr('How it has moved', 'Cómo se ha movido'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text))),
+                  Expanded(child: Text(tr('How it has moved', 'Cómo se ha movido'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text))),
                   _Key(C.text, tr('average', 'media')),
                   const SizedBox(width: Sp.md),
                   _Key(c, tr('grade', 'nota')),
@@ -238,13 +237,12 @@ class _Key extends StatelessWidget {
   final String label;
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(width: 7, height: 7, decoration: BoxDecoration(color: dotInk(color), shape: BoxShape.circle)),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
+        Text(label, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
       ]);
 }
 
-/// La media después de cada nota, sobre el mismo panel de puntos que el resto de gráficas.
 class GradePath extends StatelessWidget {
   const GradePath({super.key, required this.path, required this.color, this.goal, this.height = 150});
   final List<(Exam, double)> path;
@@ -257,7 +255,7 @@ class GradePath extends StatelessWidget {
     final all = [for (final (e, a) in path) ...[e.grade!, a], ?goal];
     final lo = (all.reduce(min) - .6).floorToDouble().clamp(0.0, 9.0);
     final hi = max(lo + 2, (all.reduce(max) + .4).ceilToDouble().clamp(1.0, 10.0));
-    const axis = TextStyle(fontSize: Fs.xxs, height: 1, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]);
+    final axis = TextStyle(fontSize: Fs.xxs, height: 1, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]);
     return SizedBox(
       height: height,
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -271,7 +269,7 @@ class GradePath extends StatelessWidget {
                       tween: Tween(begin: 0, end: 1),
                       duration: reduceMotion ? Duration.zero : Mo.panel * 3,
                       curve: Mo.settle,
-                      builder: (_, t, _) => CustomPaint(painter: _PathPainter([for (final (e, a) in path) (e.grade!, a)], goal, color, lo, hi, t)),
+                      builder: (_, t, _) => CustomPaint(painter: _PathPainter([for (final (e, a) in path) (e.grade!, a)], goal, dotInk(color), lo, hi, t)),
                     ),
                   ),
                 ),
@@ -345,7 +343,7 @@ class _PathPainter extends CustomPainter {
       final v = ((t - x / size.width) * 6 + .4).clamp(0.0, 1.0);
       if (v == 0) continue;
       final c = Offset((x / px).floor() * px + px / 2, y(row(path[i].$1)));
-      canvas.drawCircle(c, want * .72 * v, Paint()..color = C.s2);
+      canvas.drawCircle(c, want * .72 * v, Paint()..color = C.light ? _paper : C.s2);
       canvas.drawCircle(c, want * .5 * v, Paint()..color = color);
     }
   }
@@ -354,7 +352,6 @@ class _PathPainter extends CustomPainter {
   bool shouldRepaint(_PathPainter o) => o.t != t || o.goal != goal || o.color != color || !listEquals(o.path, path);
 }
 
-/// Qué nota pide cada final posible. Diez puntos por columna: cuantos más encendidos, más cuesta. Tocar una la hace objetivo.
 class _Ladder extends StatelessWidget {
   const _Ladder({required this.color, required this.exams, required this.next, required this.goal, required this.onGoal});
   final Color color;
@@ -369,11 +366,11 @@ class _Ladder extends StatelessWidget {
     final others = exams.where((e) => e.grade == null && e.id != next.id).isNotEmpty;
     final known = averageOf(exams) != null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(tr('What you need in ${next.title}', 'Lo que necesitas en ${next.title}'), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text)),
+      Text(tr('What you need in ${next.title}', 'Lo que necesitas en ${next.title}'), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text)),
       const SizedBox(height: 2),
       Text(
         !others ? tr('To finish the course with…', 'Para acabar el curso con un…') : (known ? tr('To finish with…, if the rest goes like your average', 'Para acabar con un…, si el resto va como tu media') : tr('To finish with…, if the rest goes the same', 'Para acabar con un…, si el resto va igual')),
-        style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint),
+        style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint),
       ),
       const SizedBox(height: Sp.md),
       Row(children: [for (final m in marks) Expanded(child: _step(m))]),
@@ -399,7 +396,7 @@ class _Ladder extends StatelessWidget {
           SizedBox(
             height: 20,
             child: safe
-                ? const Icon(Ic.check, size: 15, color: C.text2)
+                ? Icon(Ic.check, size: 15, color: C.text2)
                 : FittedBox(fit: BoxFit.scaleDown, child: Text(never ? '—' : gradeText(max(.1, need)), style: TextStyle(fontSize: Fs.md, height: 1.2, fontWeight: FontWeight.w700, color: never ? C.dim : C.text, fontFeatures: fig))),
           ),
           const SizedBox(height: Sp.sm),
@@ -409,7 +406,7 @@ class _Ladder extends StatelessWidget {
               width: 5,
               height: 5,
               margin: const EdgeInsets.symmetric(vertical: 1.5),
-              decoration: BoxDecoration(color: i < lit ? (on ? C.text : Color.lerp(color, C.s3, .3)) : (on ? const Color(0x24FFFFFF) : C.active), shape: BoxShape.circle),
+              decoration: BoxDecoration(color: i < lit ? (on ? C.text : Color.lerp(dotInk(color), _paper, .3)) : (on ? C.veil(.14) : C.active), shape: BoxShape.circle),
             ),
           const SizedBox(height: Sp.sm),
           Text(gradeText(mark), style: TextStyle(fontSize: Fs.sm, height: 1.2, fontWeight: FontWeight.w700, color: on ? C.text : C.faint, fontFeatures: fig)),
@@ -430,6 +427,7 @@ class _ExamLine extends StatelessWidget {
     final r = await menuAt(b, p._below(b), [
       MenuOpt('edit', tr('Edit', 'Editar'), icon: Ic.pencil),
       if (_daysTo(e.date) > 0) MenuOpt('plan', tr('Study plan until the day', 'Plan de estudio hasta el día'), icon: Ic.calendarPlus),
+      if (_daysTo(e.date) >= 0 && Mocks.ready(p.s)) MenuOpt('mock', tr('Mock exam with your cards', 'Examen de prueba con tus tarjetas'), icon: Ic.exam),
       MenuOpt('test', tr('AI practice quiz', 'Test de práctica con IA'), icon: Ic.sparkle),
       MenuOpt('delete', tr('Delete', 'Borrar'), icon: Ic.trash2, danger: true, divider: true),
     ]);
@@ -439,6 +437,8 @@ class _ExamLine extends StatelessWidget {
         _editExam(p.context, p.s, e: e);
       case 'plan':
         p._plan(e);
+      case 'mock':
+        Mocks.open(p.s, exam: e);
       case 'test':
         p._ai(tr('Make me a 10-question quiz (with answers at the end) for "${e.title}" (${Exam.label(e.kind)}).', 'Hazme un test de 10 preguntas (con soluciones al final) para «${e.title}» (${Exam.label(e.kind)}).'));
       case 'delete':
@@ -482,7 +482,7 @@ class _ExamLine extends StatelessWidget {
               ]),
             ),
             const SizedBox(width: Sp.md),
-            Text(tr('${(ready * 100).round()} % ready', '${(ready * 100).round()} % listo'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: fig)),
+            Text(tr('${(ready * 100).round()} % ready', '${(ready * 100).round()} % listo'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: fig)),
           ]);
     return Builder(
       builder: (row) => GestureDetector(
@@ -520,7 +520,6 @@ class _ExamLine extends StatelessWidget {
   }
 }
 
-/// Un número que se escribe en su sitio (peso, nota). Se guarda al salir o con Intro; el fondo solo aparece al acercarse.
 class _NumBox extends StatefulWidget {
   const _NumBox({super.key, required this.value, required this.hint, required this.onChanged, this.strong = false, this.hot = false, this.suffix = '', this.top = 1000});
   final double? value;
@@ -576,7 +575,7 @@ class _NumBoxState extends State<_NumBox> {
           style: TextStyle(fontFeatures: const [FontFeature.tabularFigures()], fontSize: widget.strong ? Fs.xl : Fs.sm, height: 1.2, color: widget.strong ? C.text : C.muted, fontWeight: widget.strong ? FontWeight.w700 : FontWeight.w600),
           decoration: InputDecoration(
             hintText: widget.hint,
-            hintStyle: const TextStyle(color: C.dim, fontSize: Fs.xs, fontWeight: FontWeight.w600),
+            hintStyle: TextStyle(color: C.dim, fontSize: Fs.xs, fontWeight: FontWeight.w600),
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
             focusedBorder: InputBorder.none,
@@ -588,7 +587,6 @@ class _NumBoxState extends State<_NumBox> {
       );
 }
 
-/// Las medias de todas las asignaturas sobre una misma regla del 0 al 10.
 class _CourseGrades extends StatefulWidget {
   const _CourseGrades({required this.subjects, required this.onOpen});
   final List<Subject> subjects;
@@ -631,13 +629,13 @@ class _CourseGradesState extends State<_CourseGrades> {
               v: Sp.sm + 2,
               builder: (_) => LayoutBuilder(builder: (context, b) {
                 final narrow = b.maxWidth < 480;
-                final name = Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text));
-                final rule = _Rule(value: a, goal: s.goal, color: Color(s.color));
+                final name = Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text));
+                final rule = _Rule(value: a, goal: s.goal, color: pigment(Color(s.color)));
                 return Row(children: [
-                  SizedBox(width: 20, child: Icon(subjectIcon(s), size: 18, color: Color(s.color))),
+                  SizedBox(width: 20, child: Icon(subjectIcon(s), size: 18, color: C.ink(pigment(Color(s.color))))),
                   const SizedBox(width: Sp.md),
                   if (narrow) Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [name, const SizedBox(height: Sp.sm), rule])) else ...[SizedBox(width: 170, child: name), const SizedBox(width: Sp.lg), Expanded(child: rule)],
-                  SizedBox(width: 52, child: Text(gradeText(a), textAlign: TextAlign.end, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()]))),
+                  SizedBox(width: 52, child: Text(gradeText(a), textAlign: TextAlign.end, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()]))),
                 ]);
               }),
             ),
@@ -659,7 +657,7 @@ class _Rule extends StatelessWidget {
           tween: Tween(begin: 0, end: value),
           duration: reduceMotion ? Duration.zero : Mo.panel * 2,
           curve: Mo.settle,
-          builder: (_, v, _) => CustomPaint(size: const Size(double.infinity, 12), painter: _RulePainter(v, goal, color)),
+          builder: (_, v, _) => CustomPaint(size: const Size(double.infinity, 12), painter: _RulePainter(v, goal, dotInk(color))),
         ),
       );
 }
@@ -678,7 +676,7 @@ class _RulePainter extends CustomPainter {
     final y = size.height / 2;
     for (var i = 0; i <= n; i++) {
       final at = i / n * 10;
-      p.color = at <= v ? Color.lerp(color, C.s3, .45)! : C.active;
+      p.color = at <= v ? Color.lerp(color, _paper, .45)! : C.active;
       canvas.drawCircle(Offset(4 + i * step, y), 2, p);
     }
     double x(double g) => 4 + (g / 10 * n).round().clamp(0, n) * step;

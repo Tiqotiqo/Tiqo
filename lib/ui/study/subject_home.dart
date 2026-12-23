@@ -1,6 +1,5 @@
 part of 'study_view.dart';
 
-/// Resumen de la asignatura: Tiqo lo cuenta en una frase, el próximo examen manda y lo vacío no ocupa sitio.
 class _HomeTab extends StatelessWidget {
   const _HomeTab(this.p);
   final _SubjectPageState p;
@@ -8,7 +7,7 @@ class _HomeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = p.s;
-    final c = Color(s.color);
+    final c = pigment(Color(s.color));
     final now = DateTime.now();
     final ex = s.nextExam;
     final review = s.dueForReview(now);
@@ -130,37 +129,38 @@ class _ExamHero extends StatelessWidget {
     final ready = e == null ? s.progress : _ready(s, e);
     final mastered = topics.where((t) => t.status == 3).length;
     final left = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(e == null ? tr('No exam in sight', 'Ningún examen a la vista') : _examName(e), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+      Text(e == null ? tr('No exam in sight', 'Ningún examen a la vista') : _examName(e), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
       const SizedBox(height: Sp.sm),
       if (e != null) ...[
         Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
           if (days == 0)
-            Text(tr("It's today", 'Es hoy'), style: const TextStyle(fontSize: 48, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: -1.8, color: C.text))
+            Text(tr("It's today", 'Es hoy'), style: TextStyle(fontSize: 48, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: -1.8, color: C.text))
           else ...[
-            CountUp(days!, style: const TextStyle(fontSize: 64, height: 1, fontWeight: FontWeight.w700, letterSpacing: -2.5, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+            CountUp(days!, style: TextStyle(fontSize: 64, height: 1, fontWeight: FontWeight.w700, letterSpacing: -2.5, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
             const SizedBox(width: Sp.sm),
-            Text(days == 1 ? tr('day left', 'día') : tr('days left', 'días'), style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.muted)),
+            Text(days == 1 ? tr('day left', 'día') : tr('days left', 'días'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.muted)),
           ],
         ]),
         const SizedBox(height: Sp.xs),
-        Text(toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : 'EEEE, MMMM d', Lang.code).format(e.date)), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
+        Text(toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : 'EEEE, MMMM d', Lang.code).format(e.date)), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
       ] else
-        Text(tr('Add the date and Tiqo spreads the study for you.', 'Pon la fecha y Tiqo te reparte el estudio.'), style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text2, height: 1.3)),
+        Text(tr('Add the date and Tiqo spreads the study for you.', 'Pon la fecha y Tiqo te reparte el estudio.'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text2, height: 1.3)),
       const SizedBox(height: Sp.xl),
       Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
         if (_small(context)) Btn(tr('Study now', 'Estudiar ahora'), icon: IcF.play, primary: true, pill: true, onTap: p.study),
         if (e != null)
-          Btn(tr('Study plan', 'Plan de estudio'), icon: Ic.calendarPlus, pill: true, onTap: () => p._plan(e))
+          Btn(tr('Study plan', 'Plan de estudio'), icon: Ic.calendarPlus, pill: true, fill: _onTint, onTap: () => p._plan(e))
         else
-          Btn(tr('Add exam', 'Añadir examen'), icon: Ic.calendarPlus, pill: true, onTap: () => _editExam(p.context, s)),
-        if (cards > 0) Btn(cards == 1 ? tr('1 card', '1 tarjeta') : tr('$cards cards', '$cards tarjetas'), icon: Ic.cards, pill: true, onTap: () => StudyCards.start(s)),
+          Btn(tr('Add exam', 'Añadir examen'), icon: Ic.calendarPlus, pill: true, fill: _onTint, onTap: () => _editExam(p.context, s)),
+        if (cards > 0) Btn(cards == 1 ? tr('1 card', '1 tarjeta') : tr('$cards cards', '$cards tarjetas'), icon: Ic.cards, pill: true, fill: _onTint, onTap: () => StudyCards.start(s)),
+        if (e != null && Mocks.ready(s)) Btn(tr('Mock exam', 'Examen de prueba'), icon: Ic.exam, pill: true, fill: _onTint, onTap: () => Mocks.open(s, exam: e)),
       ]),
     ]);
     final right = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        Text(tr('${(ready * 100).round()} % ready', '${(ready * 100).round()} % listo'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+        Text(tr('${(ready * 100).round()} % ready', '${(ready * 100).round()} % listo'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
         const SizedBox(width: Sp.md),
-        Expanded(child: Text(topics.isEmpty ? '' : tr('$mastered of ${topics.length} mastered', '$mastered de ${topics.length} dominados'), textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint))),
+        Expanded(child: Text(topics.isEmpty ? '' : tr('$mastered of ${topics.length} mastered', '$mastered de ${topics.length} dominados'), textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint))),
       ]),
       const SizedBox(height: Sp.md),
       if (topics.isEmpty || topics.length > 10)
@@ -173,12 +173,12 @@ class _ExamHero extends StatelessWidget {
         }),
       if (topics.isNotEmpty) ...[
         const SizedBox(height: Sp.sm),
-        Text(tr('Tap a topic to move it forward', 'Toca un tema para avanzarlo'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+        Text(tr('Tap a topic to move it forward', 'Toca un tema para avanzarlo'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
       ],
     ]);
     return Panel(
       r: R.xl,
-      color: _tint(color, .08, C.s3),
+      color: _tint(color, .08, _paper),
       padding: EdgeInsets.all(_inset(context)),
       child: wide
           ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: left), const SizedBox(width: Sp.x3), Expanded(child: right)])
@@ -186,6 +186,8 @@ class _ExamHero extends StatelessWidget {
     );
   }
 }
+
+Color? get _onTint => C.light ? C.s4 : null;
 
 String _examName(Exam e) => e.title.toLowerCase().contains(Exam.label(e.kind).toLowerCase()) ? e.title : '${Exam.label(e.kind)} · ${e.title}';
 
@@ -214,21 +216,63 @@ class _TopicStep extends StatelessWidget {
       );
 }
 
-class _TopicMark extends StatelessWidget {
+class _TopicMark extends StatefulWidget {
   const _TopicMark({required this.status, required this.color, this.size = 20});
   final int status;
   final Color color;
   final double size;
 
   @override
+  State<_TopicMark> createState() => _TopicMarkState();
+}
+
+class _TopicMarkState extends State<_TopicMark> with SingleTickerProviderStateMixin {
+  late final _burst = AnimationController(vsync: this, duration: const Duration(milliseconds: 620), value: 1);
+
+  @override
+  void didUpdateWidget(_TopicMark old) {
+    super.didUpdateWidget(old);
+    if (widget.status == 3 && old.status < 3 && !reduceMotion) _burst.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _burst.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final st = status.clamp(0, 3);
-    return AnimatedSwitcher(
-      duration: reduceMotion ? Duration.zero : Mo.base,
-      transitionBuilder: (c, a) => ScaleTransition(scale: CurvedAnimation(parent: a, curve: Mo.pop), child: c),
-      child: _TopicDot(key: ValueKey(st), status: st, color: color, size: size),
+    final st = widget.status.clamp(0, 3);
+    return CustomPaint(
+      painter: _BurstPainter(_burst, dotInk(widget.color)),
+      child: AnimatedSwitcher(
+        duration: reduceMotion ? Duration.zero : Mo.base,
+        transitionBuilder: (c, a) => ScaleTransition(scale: CurvedAnimation(parent: a, curve: Mo.pop), child: c),
+        child: _TopicDot(key: ValueKey(st), status: st, color: widget.color, size: widget.size),
+      ),
     );
   }
+}
+
+class _BurstPainter extends CustomPainter {
+  _BurstPainter(this.t, this.color) : super(repaint: t);
+  final Animation<double> t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final v = t.value;
+    if (v <= 0 || v >= 1) return;
+    final far = size.width * (.45 + .6 * Mo.settle.transform(v));
+    final paint = Paint()..color = color.withValues(alpha: 1 - v * v);
+    for (var i = 0; i < 10; i++) {
+      canvas.drawCircle(size.center(Offset.zero) + Offset.fromDirection(i * pi / 5, far), 1.7 * (1 - v) + .4, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BurstPainter old) => old.color != color;
 }
 
 class _SectionHead extends StatelessWidget {
@@ -237,7 +281,7 @@ class _SectionHead extends StatelessWidget {
   final String? meta;
   final Widget? trailing;
 
-  Widget get _meta => Text(meta!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint));
+  Widget get _meta => Text(meta!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint));
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -247,7 +291,7 @@ class _SectionHead extends StatelessWidget {
           child: Row(children: [
             Expanded(
               child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                Flexible(flex: 3, child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text))),
+                Flexible(flex: 3, child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text))),
                 if (meta != null) ...[const SizedBox(width: Sp.md), if (meta!.length <= 3) _meta else Flexible(flex: 2, child: _meta)],
               ]),
             ),
@@ -280,7 +324,6 @@ class _More extends StatelessWidget {
   Widget build(BuildContext context) => _small(context) ? MLink(label, onTap: onTap) : Btn(label, dense: true, onTap: onTap);
 }
 
-/// La semana de un vistazo: las clases a su hora, el examen y, en puntos, lo que se ha estudiado cada día.
 class _SubjectWeek extends StatelessWidget {
   const _SubjectWeek({required this.subject, required this.color, required this.onEdit, this.exam});
   final Subject subject;
@@ -323,7 +366,7 @@ class _SubjectWeek extends StatelessWidget {
       child: Hover(
         onTap: onEdit,
         r: r,
-        color: isToday ? _tint(color, .16, C.s3) : Colors.transparent,
+        color: isToday ? _tint(color, .16, _paper) : Colors.transparent,
         padding: EdgeInsets.symmetric(horizontal: phone ? Sp.xs : Sp.lg, vertical: phone ? Sp.sm : Sp.md),
         builder: (_) => Column(crossAxisAlignment: phone ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
           FittedBox(
@@ -352,7 +395,7 @@ class _SubjectWeek extends StatelessWidget {
             child: Align(
               alignment: phone ? Alignment.bottomCenter : Alignment.bottomLeft,
               child: Wrap(spacing: phone ? 3 : 4, runSpacing: phone ? 3 : 4, alignment: phone ? WrapAlignment.center : WrapAlignment.start, children: [
-                for (var i = 0; i < min(phone ? 8 : 14, max(1, dots)); i++) Container(width: phone ? 5 : 6, height: phone ? 5 : 6, decoration: BoxDecoration(color: i < dots ? color : C.active, shape: BoxShape.circle)),
+                for (var i = 0; i < min(phone ? 8 : 14, max(1, dots)); i++) Container(width: phone ? 5 : 6, height: phone ? 5 : 6, decoration: BoxDecoration(color: i < dots ? dotInk(color) : C.active, shape: BoxShape.circle)),
               ]),
             ),
           ),

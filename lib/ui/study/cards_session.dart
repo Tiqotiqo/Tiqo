@@ -1,8 +1,11 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter_math_fork/flutter_math.dart';
+import 'package:markdown/markdown.dart' as md;
 
 import '../../app/icons.dart';
 import '../../app/lang.dart';
@@ -16,7 +19,8 @@ import '../common.dart';
 import '../dots.dart';
 import '../focus/focus_view.dart' show FocusController;
 import '../kit.dart';
-import '../motion/motion.dart' show springTo;
+import '../motion/motion.dart' show NumberFlow, springTo;
+import '../../logic/note_gaps.dart';
 import '../notes/md_blocks.dart';
 import '../notes/md_extras.dart' show noteImage;
 import '../notes/notes_view.dart' show mdStyle;
@@ -48,7 +52,6 @@ class _Step {
   final bool stumbled;
 }
 
-/// Una vuelta de tarjetas. La tarjeta gira desde donde se toca; lo que se falla vuelve al montón de esta misma vuelta.
 class CardsSession extends StatefulWidget {
   const CardsSession({super.key, required this.round, required this.onClose, this.more});
   final CardRound round;
@@ -111,7 +114,6 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
     super.dispose();
   }
 
-  /// Lo que se ve: la respuesta solo cuando la tarjeta está girada.
   TiqoView? _view() {
     if (finished) return null;
     final c = _card;
@@ -120,7 +122,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
       title: c.subject?.name ?? c.note.title,
       text: [
         if (c.topic != null) tr('Topic: ${c.topic!.name}', 'Tema: ${c.topic!.name}'),
-        tr('Flashcard question: ${c.card.question}', 'Pregunta de la tarjeta: ${c.card.question}'),
+        tr('Flashcard question: ${cardQuestion(c.card)}', 'Pregunta de la tarjeta: ${cardQuestion(c.card)}'),
         _turned ? tr('Answer: ${c.card.answer}', 'Respuesta: ${c.card.answer}') : tr('The answer is still hidden: don\'t give it away.', 'La respuesta sigue tapada: no la digas.'),
       ].join('\n'),
     );
@@ -134,7 +136,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
 
   Color get _endTone => switch ({for (final c in _queue) c.subject?.color}) { final x when x.length == 1 && x.first != null => Color(x.first!), _ => C.text };
 
-  Color get _tone => finished || _card.subject == null ? C.text2 : Color(_card.subject!.color);
+  Color get _tone => finished || _card.subject == null ? C.text2 : pigment(Color(_card.subject!.color));
 
   void _logTime() {
     if (FocusController.instance.running) return;
@@ -202,6 +204,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
     _turned = false;
     _leaving = false;
     _drag = Offset.zero;
+    if (finished) return;
     _flip.value = 0;
     _go.value = 0;
     _since = DateTime.now();
@@ -300,7 +303,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
 
   Widget _top(bool phone) {
     final left = _all.length - _done.length;
-    Widget round(IconData i, String tip, VoidCallback? tap) => phone ? MRound(i, tip: tip, onTap: tap) : IconBtn(i, tip: tip, size: 40, fill: C.s4, onTap: tap);
+    Widget round(IconData i, String tip, VoidCallback? tap) => phone ? MRound(i, tip: tip, onTap: tap) : IconBtn(i, tip: tip, size: 40, fill: C.fill, onTap: tap);
     return Padding(
       padding: EdgeInsets.fromLTRB(phone ? M.side : Sp.xl + 2, phone ? Sp.sm : Sp.lg, phone ? M.side : Sp.xl + 2, Sp.sm),
       child: Row(children: [
@@ -317,7 +320,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
         ),
         const SizedBox(width: Sp.lg),
         if (!finished && !phone) ...[
-          Text(left == 1 ? tr('last one', 'la última') : tr('$left left', 'quedan $left'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+          NumberFlow(left, prefix: tr('', 'quedan '), suffix: tr(' left', ''), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint)),
           const SizedBox(width: Sp.sm),
         ],
         if (!finished) ...[round(Ic.chatAi, tr('Ask Tiqo (T)', 'Pregúntale a Tiqo (T)'), _ask), const SizedBox(width: Sp.sm)],
@@ -337,13 +340,14 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
           width: id == here ? 18 : 6,
           height: 6,
           margin: const EdgeInsets.symmetric(horizontal: 3),
-          decoration: BoxDecoration(color: id == here ? C.text : (_done.contains(id) ? (_stumbled.contains(id) ? Color.lerp(_tone, C.s3, .55) : _tone) : (_stumbled.contains(id) ? C.ghost : C.active)), borderRadius: BorderRadius.circular(R.pill)),
+          decoration: BoxDecoration(color: id == here ? C.text : (_done.contains(id) ? (_stumbled.contains(id) ? Color.lerp(dotInk(_tone), C.s2, .55) : dotInk(_tone)) : (_stumbled.contains(id) ? C.ghost : (C.light ? C.s7 : C.active))), borderRadius: BorderRadius.circular(R.pill)),
         ),
     ]);
   }
 
   Widget _round(bool phone) {
     return LayoutBuilder(builder: (context, box) {
+      if (finished) return const SizedBox.shrink();
       final w = min(box.maxWidth - (phone ? 32 : 96), 660.0);
       final h = min(box.maxHeight - (phone ? 124 : 150), phone ? 560.0 : 430.0).clamp(160.0, 560.0);
       final left = _queue.length - _i;
@@ -354,6 +358,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
           child: AnimatedBuilder(
             animation: Listenable.merge([_in, _go]),
             builder: (context, _) {
+              if (finished) return const SizedBox.shrink();
               final rise = _leaving ? Mo.settle.transform(_go.value) : 0.0;
               return Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
                 for (var k = min(2, left - 1); k >= 1; k--)
@@ -362,7 +367,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
                     child: Transform.scale(
                       scale: 1 - .045 * (k - rise),
                       alignment: Alignment.bottomCenter,
-                      child: Container(width: w, height: h, decoration: BoxDecoration(color: Color.alphaBlend(_tone.withValues(alpha: .06), k == 1 ? C.s4 : C.s3), borderRadius: BorderRadius.circular(R.x2))),
+                      child: Container(width: w, height: h, decoration: _paperOf(k == 1 ? .05 : .08, under: k)),
                     ),
                   ),
                 _moving(w, h, phone),
@@ -409,11 +414,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
                     builder: (_, _) {
                       final a = _flip.value * pi;
                       final back = a > pi / 2;
-                      return Transform(
-                        alignment: Alignment.center,
-                        transform: _spin(back ? a - pi : a),
-                        child: _face(back, phone),
-                      );
+                      return _solid(a, w, h, _face(back, phone));
                     },
                   ),
                 ),
@@ -425,9 +426,79 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
     );
   }
 
-  Matrix4 _spin(double a) {
+  BoxDecoration _paperOf(double tint, {int under = 0}) => BoxDecoration(
+        color: Color.alphaBlend(_tone.withValues(alpha: tint), C.light ? (under > 1 ? C.s6 : C.s4) : (under == 0 ? C.s6 : (under == 1 ? C.s4 : C.s3))),
+        borderRadius: BorderRadius.circular(R.x2),
+        border: C.light ? Border.all(color: C.line) : null,
+      );
+
+  Widget _solid(double a, double w, double h, Widget face) {
+    final up = sin(a.clamp(0.0, pi));
+    final turn = a > pi / 2 ? a - pi : a;
+    final edge = C.light ? Color.alphaBlend(Colors.black.withValues(alpha: .12), Color.alphaBlend(_tone.withValues(alpha: .3), C.s6)) : Color.alphaBlend(_tone.withValues(alpha: .5), C.s7);
+    final squash = max(.06, cos(a).abs());
+    final ax = _axis.dx, ay = _axis.dy;
+    final flat = Matrix4.identity()
+      ..setEntry(0, 0, squash + (1 - squash) * ax * ax)
+      ..setEntry(1, 1, squash + (1 - squash) * ay * ay)
+      ..setEntry(0, 1, (1 - squash) * ax * ay)
+      ..setEntry(1, 0, (1 - squash) * ax * ay);
+    final moving = up > .001;
+    final lean = turn < 0 ? -1.0 : 1.0;
+    return Transform.scale(
+      scale: 1 + .035 * up,
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned.fill(
+          child: Transform(
+            alignment: Alignment.center,
+            transform: flat,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(R.x2),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: C.light ? .1 + .05 * up : .26 + .16 * up), blurRadius: 22 + 34 * up, spreadRadius: -8 - 6 * up, offset: Offset(0, 10 + 26 * up))],
+              ),
+            ),
+          ),
+        ),
+        if (moving)
+          for (var k = 5; k >= 1; k--)
+            Positioned.fill(
+              child: Transform(
+                alignment: Alignment.center,
+                transform: _spin(turn, back: k * 1.1),
+                child: DecoratedBox(decoration: BoxDecoration(color: edge, borderRadius: BorderRadius.circular(R.x2))),
+              ),
+            ),
+        Positioned.fill(
+          child: Transform(
+            alignment: Alignment.center,
+            transform: _spin(turn),
+            child: Stack(fit: StackFit.expand, children: [
+              face,
+              if (moving)
+                IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(R.x2),
+                      gradient: LinearGradient(
+                        begin: Alignment(ay * lean, -ax * lean),
+                        end: Alignment(-ay * lean, ax * lean),
+                        stops: const [0, .6, .6, 1],
+                        colors: [Colors.black.withValues(alpha: (C.light ? .13 : .3) * up), Colors.black.withValues(alpha: 0), Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: (C.light ? .5 : .1) * up)],
+                      ),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Matrix4 _spin(double a, {double back = 0}) {
     final c = cos(a), s = sin(a), x = _axis.dx, y = _axis.dy;
-    return Matrix4.identity()
+    final m = Matrix4.identity()
       ..setEntry(3, 2, .0011)
       ..multiply(Matrix4(
         c + x * x * (1 - c), x * y * (1 - c), -y * s, 0,
@@ -435,6 +506,8 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
         y * s, -x * s, c, 0,
         0, 0, 0, 1,
       ));
+    if (back != 0) m.multiply(Matrix4.translationValues(0, 0, back));
+    return m;
   }
 
   Widget _face(bool back, bool phone) {
@@ -443,20 +516,20 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
     final pull = _turned ? (_drag.dx / 120).clamp(-1.0, 1.0) : 0.0;
     final place = [if (c.subject != null) c.subject!.name, if (c.topic != null) c.topic!.name else if (c.subject == null) c.note.title].join(' · ');
     return Container(
-      decoration: BoxDecoration(color: Color.alphaBlend(_tone.withValues(alpha: back ? .16 : .09), C.s6), borderRadius: BorderRadius.circular(R.x2)),
+      decoration: _paperOf(back ? .035 : 0),
       clipBehavior: Clip.antiAlias,
       padding: const EdgeInsets.all(Sp.xl),
       child: Column(children: [
         SizedBox(
           height: 24,
           child: Row(children: [
-            if (c.subject != null) ...[Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(c.subject!.color), shape: BoxShape.circle)), const SizedBox(width: Sp.sm)],
-            Expanded(child: Text(place, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))),
+            if (c.subject != null) ...[Container(width: 8, height: 8, decoration: BoxDecoration(color: dotInk(pigment(Color(c.subject!.color))), shape: BoxShape.circle)), const SizedBox(width: Sp.sm)],
+            Expanded(child: Text(place, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))),
             const SizedBox(width: Sp.md),
             if (pull != 0)
-              Opacity(opacity: pull.abs(), child: Text(gradeNames[pull > 0 ? 2 : 0], style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text)))
+              Opacity(opacity: pull.abs(), child: Text(gradeNames[pull > 0 ? 2 : 0], style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text)))
             else if (_memory == null)
-              Text(tr('New', 'Nueva'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))
+              Text(tr('New', 'Nueva'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))
             else
               CardStrength(_memory, color: _tone),
           ]),
@@ -472,9 +545,11 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: max(0, b.maxHeight - Sp.xl - 1), minWidth: b.maxWidth),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    if (back) ...[
+                    if (c.card.gap)
+                      CardText.of(c.card, size: size, open: back, tone: _tone)
+                    else if (back) ...[
                       CardText(c.card.question, size: Fs.md, color: C.muted),
-                      Padding(padding: const EdgeInsets.symmetric(vertical: Sp.lg), child: Row(mainAxisSize: MainAxisSize.min, children: [for (var i = 0; i < 3; i++) Container(width: 3, height: 3, margin: const EdgeInsets.symmetric(horizontal: 3), decoration: const BoxDecoration(color: C.dim, shape: BoxShape.circle))])),
+                      Padding(padding: const EdgeInsets.symmetric(vertical: Sp.lg), child: Row(mainAxisSize: MainAxisSize.min, children: [for (var i = 0; i < 3; i++) Container(width: 3, height: 3, margin: const EdgeInsets.symmetric(horizontal: 3), decoration: BoxDecoration(color: C.dim, shape: BoxShape.circle))])),
                       CardText(c.card.answer, size: c.card.answer.length > 160 ? Fs.lg : (c.card.answer.length > 70 ? Fs.xl : Fs.x2)),
                     ] else
                       CardText(c.card.question, size: size),
@@ -510,7 +585,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
   }
 
   Widget _hint() {
-    Widget t(String s) => Text(s, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim));
+    Widget t(String s) => Text(s, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim));
     const gap = SizedBox(width: 6);
     return Row(mainAxisSize: MainAxisSize.min, children: _turned
         ? [for (var i = 1; i <= 4; i++) ...[Kbd('$i'), gap], t(tr('to answer,', 'para responder,')), gap, Kbd(tr('Space', 'Espacio')), gap, t(tr('is Good', 'es Bien'))]
@@ -540,11 +615,11 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
                   tween: Tween(begin: 0, end: 1),
                   duration: reduceMotion ? Duration.zero : Duration(milliseconds: 260 + i * 22),
                   curve: Mo.pop,
-                  builder: (_, v, _) => Transform.scale(scale: v, child: Container(width: 14, height: 14, decoration: BoxDecoration(color: _stumbled.contains(id) ? Color.lerp(_endTone, C.s3, .65) : _endTone, shape: BoxShape.circle))),
+                  builder: (_, v, _) => Transform.scale(scale: v, child: Container(width: 14, height: 14, decoration: BoxDecoration(color: _stumbled.contains(id) ? Color.lerp(dotInk(_endTone), C.s2, .65) : dotInk(_endTone), shape: BoxShape.circle))),
                 ),
             ]),
             const SizedBox(height: Sp.xl),
-            Text(clean == _all.length ? tr('All of them, first time', 'Todas, a la primera') : tr('Done for now', 'Hecho por ahora'), style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.15, color: C.text)),
+            Text(clean == _all.length ? tr('All of them, first time', 'Todas, a la primera') : tr('Done for now', 'Hecho por ahora'), style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.15, color: C.text)),
             const SizedBox(height: Sp.md),
             SentenceText([
               grey(tr('You went through ', 'Has pasado ')),
@@ -562,7 +637,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
             Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
               Btn(tr('Finish', 'Terminar'), primary: true, pill: true, onTap: widget.onClose),
               if (more != null && more.cards.isNotEmpty)
-                Btn(tr('${more.cards.length} more', '${more.cards.length} más'), icon: Ic.cards, pill: true, onTap: () {
+                Btn(tr('${more.cards.length} more', '${more.cards.length} más'), icon: Ic.cards, pill: true, fill: pageFill(context), onTap: () {
                   setState(() {
                     _queue = [...more.cards];
                     _all
@@ -589,32 +664,101 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
 }
 
 class CardText extends StatelessWidget {
-  const CardText(this.text, {super.key, this.size = Fs.xl, this.color = C.text});
+  CardText(this.text, {super.key, this.size = Fs.xl, Color? color, this.align = TextAlign.center, this.card, this.open = false, this.tone}) : color = color ?? C.text;
+
+  CardText.of(Flashcard c, {Key? key, double size = Fs.xl, TextAlign align = TextAlign.center, bool open = false, Color? tone}) : this(c.question, key: key, size: size, align: align, card: c, open: open, tone: tone);
+
+  final TextAlign align;
+  final Flashcard? card;
+  final bool open;
+  final Color? tone;
   final String text;
   final double size;
   final Color color;
 
-  static final _rich = RegExp(r'[*_`$\[\]!|~#>\n-]');
+  static final _rich = RegExp(r'[*_`$\[\]!|~#>\n-]|==');
 
   @override
   Widget build(BuildContext context) {
     final base = TextStyle(fontSize: size, fontWeight: size >= Fs.xl ? FontWeight.w600 : FontWeight.w500, height: 1.35, letterSpacing: size >= Fs.xl ? -.4 : Fs.track, color: color);
-    if (!_rich.hasMatch(text)) return Text(text, textAlign: TextAlign.center, style: base);
+    final hole = card?.filled?.$2;
+    final marked = hole == null ? text : cardQuestion(card!, _hole);
+    if (!_rich.hasMatch('$marked${hole ?? ''}')) {
+      if (hole == null) return Text(text, textAlign: align, style: base);
+      final parts = marked.split(_hole);
+      return Text.rich(
+        TextSpan(children: [
+          for (final (i, x) in parts.indexed) ...[if (i > 0) _blank(hole, base), TextSpan(text: x)],
+        ]),
+        textAlign: align,
+        style: base,
+      );
+    }
+    final text_ = hole != null && open && _rich.hasMatch(hole) ? marked.replaceAll(_hole, '**$hole**') : marked;
+    if (RegExp(r'^\$([^$\n]+)\$$').firstMatch(text_.trim()) case final m?) {
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: align == TextAlign.start ? Alignment.centerLeft : Alignment.center,
+        child: Math.tex(m[1]!, mathStyle: MathStyle.text, textStyle: base, onErrorFallback: (_) => Text(text_, style: base)),
+      );
+    }
     final st = mdStyle(context);
     return MarkdownBody(
-      data: prepRich(text),
+      key: ValueKey((open, hole, tone)),
+      data: prepRich(text_),
       softLineBreak: true,
-      builders: {'pre': RichBlockBuilder(styleSheet: st), 'math': InlineMathBuilder()},
-      inlineSyntaxes: [InlineMathSyntax()],
+      builders: {'pre': RichBlockBuilder(styleSheet: st), 'math': InlineMathBuilder(), ...InkBuilder.both(), if (hole != null) 'hole': _HoleBuilder((s) => _blank(hole, s.merge(base)))},
+      inlineSyntaxes: [InlineMathSyntax(), MarkSyntax(), if (hole != null) _HoleSyntax(open ? hole : gapBlank)],
       imageBuilder: (uri, title, alt) => noteImage(context, uri, title, alt),
-      styleSheet: st.copyWith(p: base, listBullet: base.copyWith(color: C.muted), textAlign: text.contains(RegExp(r'^\s*[-*\d]', multiLine: true)) ? WrapAlignment.start : WrapAlignment.center),
+      styleSheet: st.copyWith(p: base, listBullet: base.copyWith(color: C.muted), textAlign: align == TextAlign.start || text.contains(RegExp(r'^\s*[-*\d]', multiLine: true)) ? WrapAlignment.start : WrapAlignment.center),
+    );
+  }
+
+  InlineSpan _blank(String hole, TextStyle base) {
+    final t = tone ?? C.text2;
+    if (open) return TextSpan(text: hole, style: base.copyWith(fontWeight: FontWeight.w700, color: C.light ? C.ink(t) : Color.lerp(t, C.text, .3), decoration: TextDecoration.underline, decorationStyle: ui.TextDecorationStyle.dotted, decorationColor: dotInk(t)));
+    final n = (hole.length * .62).round().clamp(4, 14);
+    return WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: Semantics(
+        label: tr('blank', 'hueco'),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [for (var i = 0; i < n; i++) Container(width: size * .24, height: size * .24, margin: EdgeInsets.symmetric(horizontal: size * .07), decoration: BoxDecoration(color: dotInk(t), shape: BoxShape.circle))]),
+      ),
     );
   }
 }
 
-/// Lo firme que está una tarjeta: de cero a cuatro puntos.
+String cardQuestion(Flashcard c, [String blank = gapBlank]) {
+  final src = c.source, hole = c.filled?.$2;
+  if (src == null || hole == null) return c.question;
+  final same = hole.toLowerCase();
+  bool free(int at) => [r'$', '`'].every((x) => x.allMatches(src.substring(0, at)).length.isEven);
+  return src.replaceAllMapped(gapMark, (m) => m[1]!.trim().toLowerCase() == same && free(m.start) ? blank : m[1]!.trim());
+}
+
+const _hole = '\uE000';
+
+class _HoleSyntax extends md.InlineSyntax {
+  _HoleSyntax(this.text) : super(_hole);
+  final String text;
+
+  @override
+  bool onMatch(md.InlineParser parser, Match match) {
+    parser.addNode(md.Element.text('hole', text));
+    return true;
+  }
+}
+
+class _HoleBuilder extends MarkdownElementBuilder {
+  _HoleBuilder(this.span);
+  final InlineSpan Function(TextStyle style) span;
+
+  @override
+  Widget? visitElementAfterWithContext(BuildContext context, md.Element element, TextStyle? preferredStyle, TextStyle? parentStyle) => Text.rich(TextSpan(children: [span(parentStyle ?? preferredStyle ?? const TextStyle())]));
+}
+
 class CardStrength extends StatelessWidget {
-  const CardStrength(this.memory, {super.key, this.color = C.text2});
+  CardStrength(this.memory, {super.key, Color? color}) : color = color ?? C.text2;
   final CardMemory? memory;
   final Color color;
 
@@ -631,6 +775,10 @@ class CardStrength extends StatelessWidget {
   }
 }
 
+Color? pageFill(BuildContext context) => C.light && MediaQuery.sizeOf(context).width < 600 ? M.card : null;
+
+Color get _onMain => C.light ? const Color(0x24FFFFFF) : const Color(0x14000000);
+
 class _GradeBtn extends StatelessWidget {
   const _GradeBtn({required this.name, required this.gap, required this.onTap, this.main = false});
   final String name;
@@ -643,8 +791,8 @@ class _GradeBtn extends StatelessWidget {
         onTap: onTap,
         r: R.lg,
         scale: .97,
-        color: main ? C.primary : C.s6,
-        hoverColor: main ? const Color(0x14000000) : C.hover,
+        color: main ? C.primary : (pageFill(context) ?? (C.light ? C.fill : C.s6)),
+        hoverColor: main ? _onMain : C.hover,
         builder: (_) => SizedBox.expand(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: Sp.xs),
@@ -653,7 +801,7 @@ class _GradeBtn extends StatelessWidget {
               child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
                 Text(name, maxLines: 1, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, height: 1.2, color: main ? C.onPrimary : C.text)),
                 const SizedBox(height: 2),
-                Text(gap, maxLines: 1, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, height: 1.2, color: main ? const Color(0xFF5A5A61) : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
+                Text(gap, maxLines: 1, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, height: 1.2, color: main ? C.onPrimary.withValues(alpha: .66) : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
               ]),
             ),
           ),
@@ -671,7 +819,7 @@ class _ShowBtn extends StatelessWidget {
         r: R.pill,
         scale: .97,
         color: C.primary,
-        hoverColor: const Color(0x14000000),
-        builder: (_) => Center(child: Text(tr('Show answer', 'Ver respuesta'), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.onPrimary))),
+        hoverColor: _onMain,
+        builder: (_) => Center(child: Text(tr('Show answer', 'Ver respuesta'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.onPrimary))),
       );
 }

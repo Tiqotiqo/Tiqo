@@ -2,8 +2,6 @@ part of 'study_view.dart';
 
 const _maxFile = 25 * 1024 * 1024;
 
-/// Guarda archivos como material de la asignatura (y del tema). El texto entra como nota: se lee, se busca y sus
-/// tarjetas cuentan. Devuelve cuántos han entrado y los que pesan demasiado.
 (int, List<String>) addStudyFiles(Subject s, List<(String, Uint8List)> files, {String? topicId}) {
   final v = Vault.instance;
   var n = 0;
@@ -36,7 +34,6 @@ void _tellAdded(BuildContext context, Subject s, (int, List<String>) r, {String?
   toast(context, r.$1 == 1 ? tr('1 file added to $where', '1 archivo añadido a $where') : tr('${r.$1} files added to $where', '${r.$1} archivos añadidos a $where'));
 }
 
-/// Zona donde soltar archivos. [topicAt] dice sobre qué tema se está, para dejarlos ahí.
 class _DropZone extends StatefulWidget {
   const _DropZone({super.key, required this.s, required this.child, this.enabled = true, this.topicId, this.topicAt, this.onTopic, this.radius = 0, this.small = false});
   final Subject s;
@@ -45,7 +42,6 @@ class _DropZone extends StatefulWidget {
   final String? topicId;
   final String? Function(Offset global)? topicAt;
 
-  /// Avisa del tema señalado mientras se arrastra; con él encima no hace falta el cartel.
   final ValueChanged<String?>? onTopic;
   final double radius;
   final bool small;
@@ -59,7 +55,6 @@ class _DropZoneState extends State<_DropZone> {
   String? _topic;
 
   void _move(Offset at) {
-    // Encima de Tiqo, o con su panel abierto, el archivo es para él.
     if (TiqoTalk.takes) return _leave();
     final t = widget.topicAt?.call(at);
     if (_over && t == _topic) return;
@@ -109,12 +104,12 @@ class _DropZoneState extends State<_DropZone> {
 
   @override
   Widget build(BuildContext context) {
-    final c = Color(widget.s.color);
+    final c = pigment(Color(widget.s.color));
     final name = widget.s.topics.where((t) => t.id == (_topic ?? widget.topicId)).firstOrNull?.name ?? widget.s.name;
     final sign = Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(Ic.upload, size: 18, color: c),
+      Icon(Ic.upload, size: 18, color: C.ink(c)),
       const SizedBox(width: Sp.sm),
-      Flexible(child: Text(tr('Drop it in $name', 'Suéltalo en $name'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text))),
+      Flexible(child: Text(tr('Drop it in $name', 'Suéltalo en $name'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text))),
     ]);
     return DropTarget(
       enable: widget.enabled,
