@@ -59,17 +59,17 @@ class BookBlock extends StatelessWidget {
             const SizedBox(width: Sp.md),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(b.title.isEmpty ? tr('Untitled', 'Sin título') : b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, height: 1.25)),
+                Text(b.title.isEmpty ? tr('Untitled', 'Sin título') : b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, height: 1.25)),
                 if (b.author.isNotEmpty)
-                  Text(b.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, height: 1.5)),
+                  Text(b.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, height: 1.5)),
                 const SizedBox(height: 6),
                 Row(children: [
-                  Text(line, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
+                  Text(line, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
                   if (b.status == BookStatus.reading && b.pages > 0) ...[
                     const SizedBox(width: Sp.sm),
                     Expanded(child: BookProgress(b.progress, height: 3)),
                     const SizedBox(width: Sp.sm),
-                    Text('${(b.progress * 100).round()} %', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
+                    Text('${(b.progress * 100).round()} %', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
                   ],
                 ]),
               ]),
@@ -93,11 +93,11 @@ class ShelfBlock extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: Sp.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Ic.book2, size: 14, color: C.faint),
+          Icon(Ic.book2, size: 14, color: C.faint),
           const SizedBox(width: 7),
-          Text(shelfTitle(filter), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.muted)),
+          Text(shelfTitle(filter), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.muted)),
           const SizedBox(width: 6),
-          Text('${books.length}', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+          Text('${books.length}', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
         ]),
         const SizedBox(height: Sp.sm),
         if (books.isEmpty)
@@ -118,7 +118,7 @@ class ShelfBlock extends StatelessWidget {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       SizedBox(width: 96, height: 126, child: BookCover(book: b, align: Alignment.bottomLeft)),
                       const SizedBox(height: 6),
-                      Text(b.title.isEmpty ? tr('Untitled', 'Sin título') : b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2, height: 1.25)),
+                      Text(b.title.isEmpty ? tr('Untitled', 'Sin título') : b.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2, height: 1.25)),
                     ]),
                   ),
                 );
@@ -140,9 +140,9 @@ class _Missing extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm + 2),
         decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Ic.book2, size: 14, color: C.faint),
+          Icon(Ic.book2, size: 14, color: C.faint),
           const SizedBox(width: Sp.sm),
-          Flexible(child: Text(text, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
+          Flexible(child: Text(text, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
         ]),
       );
 }

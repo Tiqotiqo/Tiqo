@@ -44,7 +44,6 @@ class BookShape {
 
   Matrix4 front(double scale, Offset origin) => leaf(scale, origin);
 
-  /// Una hoja sujeta por el lomo y girada [swing] hacia quien mira.
   Matrix4 leaf(double scale, Offset origin, {double swing = 0}) {
     final cs = cos(swing), sn = sin(swing);
     final w0 = 1 + _s * ratio / 2 / _camera, w1 = -(cs * _s + sn * _c) / _camera / scale;
@@ -58,17 +57,15 @@ class BookShape {
   }
 }
 
-typedef BookPose = ({Offset origin, double scale, BookShape shape, Color tone, Widget face, bool printed, double? mark});
+typedef BookPose = ({Offset origin, double scale, BookShape shape, Color tone, Widget face, bool printed, double? mark, Uint8List? image});
 
 class BookCover extends StatefulWidget {
   const BookCover({super.key, required this.book, this.preview, this.image, this.align = Alignment.bottomCenter, this.loading = false, this.bare = false});
 
   static final coming = <String>{};
 
-  /// El libro que está volando: mientras, su hueco se queda vacío.
   static final flying = ValueNotifier<String?>(null);
 
-  /// Cómo se ve ahora mismo [book] en la pantalla, o null si no está a la vista.
   static BookPose? poseOf(String id, Size screen) {
     BookPose? best;
     for (final s in _BookCoverState._alive) {
@@ -77,7 +74,7 @@ class BookCover extends StatefulWidget {
       if (box is! RenderBox || !box.attached || !box.hasSize) continue;
       final p = s._pose;
       if (p == null) continue;
-      final at = (origin: box.localToGlobal(p.origin), scale: p.scale, shape: p.shape, tone: p.tone, face: p.face, printed: p.printed, mark: p.mark);
+      final at = (origin: box.localToGlobal(p.origin), scale: p.scale, shape: p.shape, tone: p.tone, face: p.face, printed: p.printed, mark: p.mark, image: p.image);
       if (!(Offset.zero & screen).contains(at.origin)) continue;
       if (best == null || at.scale > best.scale) best = at;
     }
@@ -203,7 +200,7 @@ class _BookCoverState extends State<BookCover> {
                   : _ClothFace(key: const ValueKey('cloth'), book: book, cloth: cloth, w: w, h: s);
           if (_live) face = AnimatedSwitcher(duration: Mo.panel, switchInCurve: Mo.enter, layoutBuilder: (now, old) => Stack(fit: StackFit.expand, children: [...old, ?now]), child: face);
           final mark = book.status == BookStatus.reading && book.page > 0 ? book.progress : null;
-          _pose = (origin: origin, scale: s, shape: shape, tone: tone, face: face, printed: img != null, mark: mark);
+          _pose = (origin: origin, scale: s, shape: shape, tone: tone, face: face, printed: img != null, mark: mark, image: img);
           return SizedBox.fromSize(
             size: box,
             child: ValueListenableBuilder(
@@ -247,11 +244,11 @@ class BookBody extends CustomPainter {
   final double? mark;
   final double earth;
 
-  /// Cuánto asoma la cinta: al abrirse el libro se recoge.
   final double drop;
 
   static const _paper = Color(0xFFE7E0D1);
   static const _paperShade = Color(0xFF8F8775);
+  static const _shade = Color(0xFF33271C);
 
   Offset _p(double x, double y, double z) => shape.at(x, y, z) * s + o;
 
@@ -262,9 +259,10 @@ class BookBody extends CustomPainter {
     final r = shape.ratio, d = shape.depth;
     final blur = s * .022;
     final ground = Path()..addPolygon([_p(0, .985, 0), _p(r, .985, 0), _p(r + .05, .985, -d), _p(r + .05, 1.0, -d), _p(r, 1.02, 0), _p(0, 1.02, 0)], true);
-    canvas.drawPath(ground, Paint()..color = Colors.black.withValues(alpha: .7 * earth)..maskFilter = MaskFilter.blur(BlurStyle.normal, blur));
+    final soft = C.light;
+    canvas.drawPath(ground, Paint()..color = (soft ? _shade : Colors.black).withValues(alpha: (soft ? .5 : .7) * earth)..maskFilter = MaskFilter.blur(BlurStyle.normal, blur));
     final cast = Path()..addPolygon([_p(r, .06, -d), _p(r + .07, .12, -d), _p(r + .09, 1, -d), _p(r, 1, -d)], true);
-    canvas.drawPath(cast, Paint()..color = Colors.black.withValues(alpha: .34 * earth)..maskFilter = MaskFilter.blur(BlurStyle.normal, blur * 1.4));
+    canvas.drawPath(cast, Paint()..color = (soft ? _shade : Colors.black).withValues(alpha: (soft ? .2 : .34) * earth)..maskFilter = MaskFilter.blur(BlurStyle.normal, blur * 1.4));
 
     final dark = Color.lerp(tone, Colors.black, .5)!;
     final lit = Color.lerp(Color.lerp(tone, Colors.white, .14)!, Colors.black, .18)!;
@@ -307,7 +305,6 @@ class BookBody extends CustomPainter {
     return h.withSaturation((h.saturation * 1.25).clamp(.42, .78)).withLightness((h.lightness + .2).clamp(.44, .62)).toColor();
   }
 
-  /// La cinta sale por debajo y cae: cuanto más llevas leído, más cerca del borde.
   void _ribbon(Canvas canvas, double m) {
     final r = shape.ratio, z = -shape.depth * .42;
     final x = r * (.24 + .58 * m.clamp(0, 1)), w = max(.04, 2.8 / s), top = .97, end = .97 + .155 * drop, cut = w * .62, sway = w * .32;

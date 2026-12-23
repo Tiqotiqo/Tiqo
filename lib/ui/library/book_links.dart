@@ -48,7 +48,7 @@ Future<Book?> pickBook(BuildContext context) async {
       return Padding(
         padding: const EdgeInsets.all(Sp.lg),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(tr('Choose a book', 'Elige un libro'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+          Text(tr('Choose a book', 'Elige un libro'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
           const SizedBox(height: Sp.md),
           if (all.length > 5) ...[Field(controller: q, hint: tr('Title or author', 'Título o autor'), icon: Ic.search, autofocus: !touchUI(ctx), onChanged: (_) => set(() {})), const SizedBox(height: Sp.sm)],
           Flexible(
@@ -57,7 +57,7 @@ Future<Book?> pickBook(BuildContext context) async {
               child: list.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.all(Sp.lg),
-                      child: Text(all.isEmpty ? tr('Your library is still empty', 'Tu biblioteca aún está vacía') : tr('No book with that name', 'Ningún libro con ese nombre'), textAlign: TextAlign.center, style: const TextStyle(color: C.faint, fontSize: Fs.sm)),
+                      child: Text(all.isEmpty ? tr('Your library is still empty', 'Tu biblioteca aún está vacía') : tr('No book with that name', 'Ningún libro con ese nombre'), textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
                     )
                   : EdgeFade(
                       top: 24,
@@ -92,9 +92,9 @@ class BookRow extends StatelessWidget {
           const SizedBox(width: Sp.md),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(bookName(book), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text)),
+              Text(bookName(book), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text)),
               const SizedBox(height: 2),
-              Text([if (book.author.isNotEmpty) book.author, bookStatusLabel(book.status)].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+              Text([if (book.author.isNotEmpty) book.author, bookStatusLabel(book.status)].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
             ]),
           ),
         ]),
@@ -139,9 +139,9 @@ Future<void> planReading(BuildContext context, Book b) async {
       builder: (ctx, set) => Padding(
         padding: const EdgeInsets.all(Sp.xl),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(tr('Time to read', 'Un rato para leer'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+          Text(tr('Time to read', 'Un rato para leer'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
           const SizedBox(height: Sp.xs),
-          Text(tr('It goes on your calendar and reminds you. Ticking it off counts as a day read.', 'Sale en tu calendario y te avisa. Al marcarlo cuenta como día leído.'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted, height: 1.45)),
+          Text(tr('It goes on your calendar and reminds you. Ticking it off counts as a day read.', 'Sale en tu calendario y te avisa. Al marcarlo cuenta como día leído.'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted, height: 1.45)),
           dialogLabel(tr('Days', 'Días')),
           Row(spacing: Sp.xs, children: [
             for (var d = 1; d <= 7; d++)
@@ -247,7 +247,7 @@ class ReadingDots extends StatelessWidget {
 List<Book> readingNow() => Vault.instance.books.values.where((b) => b.status == BookStatus.reading).toList()..sort((a, b) => (b.lastRead ?? b.added).compareTo(a.lastRead ?? a.added));
 
 class ReadingCard extends StatelessWidget {
-  const ReadingCard({super.key, required this.book, this.color = C.s2});
+  ReadingCard({super.key, required this.book, Color? color}) : color = color ?? C.s2;
   final Book book;
   final Color color;
 
@@ -265,9 +265,9 @@ class ReadingCard extends StatelessWidget {
         const SizedBox(width: Sp.lg),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(bookName(b), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, height: 1.2)),
+            Text(bookName(b), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, height: 1.2)),
             const SizedBox(height: 3),
-            Text([if (b.pages > 0) tr('Page ${b.page} of ${b.pages}', 'Página ${b.page} de ${b.pages}'), readingLine(b)].where((s) => s.isNotEmpty).join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted, height: 1.35)),
+            Text([if (b.pages > 0) tr('Page ${b.page} of ${b.pages}', 'Página ${b.page} de ${b.pages}'), readingLine(b)].where((s) => s.isNotEmpty).join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted, height: 1.35)),
             const SizedBox(height: Sp.md),
             Wrap(spacing: Sp.md, runSpacing: Sp.sm, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Btn(tr('Update page', 'Actualizar página'), icon: Ic.bookmark, dense: true, onTap: () => logPage(context, b)),

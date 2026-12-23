@@ -14,6 +14,7 @@ import '../common.dart';
 import '../home/home_view.dart' show shrinkImage;
 import '../kit.dart';
 import '../reader/book_files.dart';
+import '../reader/read_marks.dart' show placeFits;
 import '../reader/reader_page.dart' show EpubDesk, epubFault;
 import '../tiqo/tiqo_talk.dart';
 
@@ -21,7 +22,6 @@ typedef BookFacts = ({String title, String author, int pages, int year, String? 
 
 bool isBookFile(String name) => RegExp(r'\.(epub|pdf)$', caseSensitive: false).hasMatch(name);
 
-/// «el_nombre-del-viento.epub» → «el nombre del viento».
 String nameFromFile(String file) {
   var s = file.split(RegExp(r'[\\/]')).last.replaceFirst(RegExp(r'\.(epub|pdf)$', caseSensitive: false), '');
   if (!s.contains(' ')) s = s.replaceAll(RegExp(r'[_+-]+'), ' ');
@@ -29,7 +29,6 @@ String nameFromFile(String file) {
   return s.isEmpty ? file : s;
 }
 
-/// Lo que cuenta el propio archivo. Lanza [EpubError] si no es un libro que se pueda leer.
 Future<BookFacts> factsOf(String path, String name) async {
   if (name.toLowerCase().endsWith('.pdf')) {
     pdfrxFlutterInitialize();
@@ -56,7 +55,6 @@ Future<BookFacts> factsOf(String path, String name) async {
 
 String _plain(String s) => s.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ').trim();
 
-/// El libro que ya estaba en la balda sin archivo y se llama igual.
 Book? sameBook(Iterable<Book> all, String title) {
   final t = _plain(title);
   return t.isEmpty ? null : all.where((b) => !b.hasFile && _plain(b.title) == t).firstOrNull;
@@ -121,7 +119,6 @@ Future<List<Book>> takeBooks(BuildContext context, List<(String, String)> files)
   return out;
 }
 
-/// Pone archivo a un libro que ya existe.
 Future<bool> giveFile(BuildContext context, Book b) async {
   final l = await _choose(many: false);
   if (l.isEmpty || !context.mounted) return false;
@@ -132,12 +129,8 @@ Future<bool> giveFile(BuildContext context, Book b) async {
   }
   try {
     final f = await factsOf(path, name);
-    final other = b.hasFile && b.isPdf != name.toLowerCase().endsWith('.pdf');
     if (!await BookFiles.attach(b, path, name)) throw StateError('copy');
-    if (other) {
-      b.place = '';
-      b.marks = [];
-    }
+    if (!placeFits(b.place, pdf: b.isPdf)) b.place = '';
     _fill(b, f);
     Vault.instance.saveBook(b);
     return true;
@@ -147,7 +140,6 @@ Future<bool> giveFile(BuildContext context, Book b) async {
   }
 }
 
-/// Suelta aquí un EPUB o un PDF y se convierte en libro.
 class BookDrop extends StatefulWidget {
   const BookDrop({super.key, required this.child});
   final Widget child;
@@ -160,7 +152,6 @@ class BookDropState extends State<BookDrop> {
   bool over = false;
   bool _busy = false;
 
-  /// Lo que cae sobre Tiqo, o con su panel abierto, es para él.
   void _hover() {
     final mine = !TiqoTalk.takes;
     if (over != mine) setState(() => over = mine);
@@ -205,11 +196,11 @@ class BookDropState extends State<BookDrop> {
                       : Entrance(
                           offset: 10,
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            if (_busy) const BlockLoader() else const Icon(Ic.book2, size: 34, color: C.text),
+                            if (_busy) const BlockLoader() else Icon(Ic.book2, size: 34, color: C.text),
                             const SizedBox(height: Sp.lg),
-                            Text(_busy ? tr('Looking inside…', 'Mirando dentro…') : tr('Drop it on the shelf', 'Suéltalo en la balda'), style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.5)),
+                            Text(_busy ? tr('Looking inside…', 'Mirando dentro…') : tr('Drop it on the shelf', 'Suéltalo en la balda'), style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.5)),
                             const SizedBox(height: 6),
-                            Text(tr('EPUB or PDF. Its cover and author come with it.', 'EPUB o PDF. La portada y el autor vienen dentro.'), textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted)),
+                            Text(tr('EPUB or PDF. Its cover and author come with it.', 'EPUB o PDF. La portada y el autor vienen dentro.'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted)),
                           ]),
                         ),
                 ),

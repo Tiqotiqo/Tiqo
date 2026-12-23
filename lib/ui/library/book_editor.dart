@@ -21,6 +21,7 @@ import '../notes/notes_view.dart' show NoteNav;
 import '../pickers.dart';
 import '../reader/book_files.dart';
 import '../reader/book_open.dart' show readBook;
+import '../../mobile/m_sheet.dart' show mSheets;
 import 'book_art.dart';
 import 'book_intake.dart' show giveFile, pickBooks;
 import 'book_links.dart' show planReading, readingPlan;
@@ -30,7 +31,7 @@ Future<void> editBook(BuildContext context, Book? book, {String? title, String? 
   final r = await showSqDialog<String>(
     context,
     width: 620,
-    scroll: true,
+    scroll: mSheets(context),
     builder: (_) => _BookEditor(book: book, title: title ?? '', author: author ?? ''),
   );
   if (book == null || !context.mounted) return;
@@ -41,7 +42,6 @@ Future<void> editBook(BuildContext context, Book? book, {String? title, String? 
   if (r == 'read') readBook(context, book);
 }
 
-/// La nota del libro en la bóveda; si no tenía, la crea.
 Note bookNote(Book b) {
   final v = Vault.instance;
   var n = b.noteId == null ? null : v.notes[b.noteId];
@@ -336,8 +336,9 @@ class _BookEditorState extends State<_BookEditor> {
   @override
   Widget build(BuildContext context) {
     final phone = MediaQuery.sizeOf(context).width < 600;
-    return Padding(
-      padding: EdgeInsets.all(phone ? Sp.lg + 4 : Sp.xl),
+    final pad = phone ? Sp.lg + 4 : Sp.xl;
+    final body = Padding(
+      padding: EdgeInsets.all(pad),
       child: AnimatedSize(
         duration: Mo.panel,
         curve: Mo.settle,
@@ -345,10 +346,16 @@ class _BookEditorState extends State<_BookEditor> {
         child: _finding ? _finder(phone) : _form(phone),
       ),
     );
+    final done = dialogActions(context, ok: _isNew ? tr('Add', 'Añadir') : tr('Save', 'Guardar'), onOk: () => _save('save'));
+    if (mSheets(context)) return _finding ? body : Column(mainAxisSize: MainAxisSize.min, children: [body, Padding(padding: EdgeInsets.fromLTRB(pad, 0, pad, pad), child: done)]);
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Flexible(child: EdgeFade(top: 0, bottom: _finding ? 0 : 28, child: SingleChildScrollView(child: body))),
+      if (!_finding) Padding(padding: EdgeInsets.fromLTRB(pad, 0, pad, pad), child: done),
+    ]);
   }
 
   Widget _head(String t, {Widget? trailing}) => Row(children: [
-        Expanded(child: Text(t, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3))),
+        Expanded(child: Text(t, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3))),
         ?trailing,
       ]);
 
@@ -377,24 +384,7 @@ class _BookEditorState extends State<_BookEditor> {
       ),
       if (_isNew && BookFiles.ready && _query.text.trim().isEmpty) ...[
         const SizedBox(height: Sp.sm),
-        Hover(
-          onTap: _fromFile,
-          r: R.md,
-          color: C.s7,
-          scale: .985,
-          padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.md),
-          builder: (h) => Row(children: [
-            Icon(Ic.upload, size: 20, color: h ? C.text : C.text2),
-            const SizedBox(width: Sp.md),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr('I have the file', 'Tengo el archivo'), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, height: 1.3)),
-                Text(tr('EPUB or PDF, to read it right here', 'EPUB o PDF, para leerlo aquí mismo'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted, height: 1.4)),
-              ]),
-            ),
-            const Icon(Ic.chevronRight, size: 16, color: C.faint),
-          ]),
-        ),
+        _FileRow(tr('I have the file', 'Tengo el archivo'), tr('EPUB or PDF, to read it right here', 'EPUB o PDF, para leerlo aquí mismo'), _fromFile),
       ],
       const SizedBox(height: Sp.md),
       if (_hits.isNotEmpty)
@@ -427,7 +417,7 @@ class _BookEditorState extends State<_BookEditor> {
                     (nothing
                         ? tr('I couldn\'t find it. Try the ISBN on the back cover, or write it yourself.', 'No lo encuentro. Prueba con el ISBN de la contraportada o escríbelo tú.')
                         : tr('Pick a result and the cover, author and pages fill themselves in.', 'Elige un resultado y la portada, el autor y las páginas se rellenan solos.')),
-            style: const TextStyle(fontSize: Fs.sm, height: 1.45, fontWeight: FontWeight.w500, color: C.muted),
+            style: TextStyle(fontSize: Fs.sm, height: 1.45, fontWeight: FontWeight.w500, color: C.muted),
           ),
         ),
       const SizedBox(height: Sp.md),
@@ -479,7 +469,7 @@ class _BookEditorState extends State<_BookEditor> {
       if (_coming != null && _cover == null)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Text(tr('Bringing its cover…', 'Trayendo su portada…'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted)),
+          child: Text(tr('Bringing its cover…', 'Trayendo su portada…'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted)),
         )
       else
         Row(mainAxisSize: MainAxisSize.min, children: [
@@ -491,11 +481,11 @@ class _BookEditorState extends State<_BookEditor> {
                   _coverChanged = true;
                 })),
         ]),
-      if (_noCover) Text(tr('Its cover didn\'t load', 'Su portada no ha cargado'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+      if (_noCover) Text(tr('Its cover didn\'t load', 'Su portada no ha cargado'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
     ]);
 
     Widget number(TextEditingController c, String hint) => SizedBox(width: 84, child: Field(controller: c, keyboard: TextInputType.number, hint: hint, onChanged: (_) => setState(() {})));
-    const label = TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted);
+    final label = TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted);
     final showPage = st == BookStatus.reading || st == BookStatus.dropped;
 
     final fields = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -529,14 +519,15 @@ class _BookEditorState extends State<_BookEditor> {
       const SizedBox(height: Sp.lg),
       if (phone) ...[Center(child: cover), const SizedBox(height: Sp.lg), fields] else Row(crossAxisAlignment: CrossAxisAlignment.start, children: [cover, const SizedBox(width: Sp.xl), Expanded(child: fields)]),
       if (b != null && BookFiles.ready) ...[
-        dialogLabel(tr('File', 'Archivo')),
-        if (!b.hasFile)
-          Btn(tr('Add the EPUB or PDF', 'Añadir el EPUB o el PDF'), icon: Ic.upload, onTap: _file)
-        else
+        if (!b.hasFile) ...[
+          const SizedBox(height: Sp.lg),
+          _FileRow(tr('Add its file and read it here', 'Añade su archivo y léelo aquí'), tr('Your EPUB or PDF. It stays on your device.', 'Tu EPUB o tu PDF. No sale de tu dispositivo.'), _file),
+        ] else ...[
+          dialogLabel(tr('File', 'Archivo')),
           Row(children: [
             Icon(b.isPdf ? Ic.pdf : Ic.book2, size: 17, color: C.text2),
             const SizedBox(width: Sp.sm),
-            Expanded(child: Text(b.fileName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2))),
+            Expanded(child: Text(b.fileName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2))),
             const SizedBox(width: Sp.sm),
             Btn(b.place.isEmpty ? tr('Read', 'Leer') : tr('Keep reading', 'Seguir leyendo'), dense: true, onTap: () => _save('read')),
             Builder(
@@ -551,6 +542,7 @@ class _BookEditorState extends State<_BookEditor> {
               }),
             ),
           ]),
+        ],
       ],
       dialogLabel(tr('Status', 'Estado')),
       SegTabs<BookStatus>(
@@ -604,8 +596,6 @@ class _BookEditorState extends State<_BookEditor> {
           Btn(tr('Delete', 'Borrar'), icon: Ic.trash2, dense: true, danger: true, onTap: () => Navigator.pop(context, 'delete')),
         ]),
       ],
-      const SizedBox(height: Sp.xl),
-      dialogActions(context, ok: _isNew ? tr('Add', 'Añadir') : tr('Save', 'Guardar'), onOk: () => _save('save')),
     ]);
   }
 
@@ -638,6 +628,34 @@ class _BookEditorState extends State<_BookEditor> {
   }
 
   static String _day(DateTime d) => DateFormat(Lang.es ? 'd MMM y' : 'MMM d, y', Lang.code).format(d);
+}
+
+class _FileRow extends StatelessWidget {
+  const _FileRow(this.title, this.sub, this.onTap);
+  final String title;
+  final String sub;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Hover(
+        onTap: onTap,
+        r: R.md,
+        color: C.s6,
+        scale: .985,
+        padding: const EdgeInsets.all(Sp.md),
+        builder: (h) => Row(children: [
+          Icon(Ic.upload, size: 20, color: h ? C.text : C.text2),
+          const SizedBox(width: Sp.md),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, height: 1.3)),
+              Text(sub, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted, height: 1.4)),
+            ]),
+          ),
+          const SizedBox(width: Sp.sm),
+          Icon(Ic.chevronRight, size: 16, color: C.faint),
+        ]),
+      );
 }
 
 class _TextBtn extends StatelessWidget {
@@ -700,8 +718,8 @@ class _HitRowState extends State<_HitRow> {
         const SizedBox(width: Sp.md),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
-            if (line.isNotEmpty) ...[const SizedBox(height: 2), Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))],
+            Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+            if (line.isNotEmpty) ...[const SizedBox(height: 2), Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))],
           ]),
         ),
       ]),
@@ -734,10 +752,10 @@ class _EditionsState extends State<_Editions> {
     return Padding(
       padding: const EdgeInsets.all(Sp.xl),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(tr('Choose its cover', 'Elige su portada'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+        Text(tr('Choose its cover', 'Elige su portada'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
         const SizedBox(height: Sp.lg),
         if (ids != null && ids.isEmpty)
-          Text(tr('I found no other covers for this book.', 'No encuentro más portadas de este libro.'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted))
+          Text(tr('I found no other covers for this book.', 'No encuentro más portadas de este libro.'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted))
         else
           Flexible(
             child: ConstrainedBox(

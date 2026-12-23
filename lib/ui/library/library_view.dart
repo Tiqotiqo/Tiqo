@@ -16,10 +16,12 @@ import '../common.dart';
 import '../kit.dart';
 import '../reader/book_files.dart';
 import '../reader/book_open.dart' show readBook;
+import '../reader/paper.dart' show PaperStock;
 import 'book_art.dart';
 import 'book_editor.dart';
 import 'book_intake.dart';
 import 'book_links.dart';
+import 'ghost_book.dart';
 import 'shelf_art.dart';
 
 export 'book_art.dart' show BookCover;
@@ -110,9 +112,9 @@ Future<void> rateFinished(BuildContext context, Book b) => showSqDialog<void>(
               SizedBox(width: 150, height: 190, child: BookCover(book: b)),
             ]),
           ),
-          Text(tr('Finished!', '¡Terminado!'), style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.5)),
+          Text(tr('Finished!', '¡Terminado!'), style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.5)),
           const SizedBox(height: 6),
-          Text(b.author.isEmpty ? bookName(b) : tr('${bookName(b)}, by ${b.author}', '${bookName(b)}, de ${b.author}'), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted, height: 1.4)),
+          Text(b.author.isEmpty ? bookName(b) : tr('${bookName(b)}, by ${b.author}', '${bookName(b)}, de ${b.author}'), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted, height: 1.4)),
           const SizedBox(height: Sp.lg),
           BookStars(b.rating, size: 28, onTap: (n) {
             b.rating = n;
@@ -178,6 +180,7 @@ class _LibraryViewState extends State<LibraryView> {
   void initState() {
     super.initState();
     bookFocus.addListener(_focus);
+    PaperStock.load();
     _focus();
   }
 
@@ -353,7 +356,7 @@ class _LibraryViewState extends State<LibraryView> {
                                   _Filter.all => '',
                                 },
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500),
+                          style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500),
                         ),
                       ),
                     ),
@@ -407,9 +410,9 @@ class _ShelfTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-        Flexible(child: Text(shelf.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.4))),
+        Flexible(child: Text(shelf.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.4))),
         const SizedBox(width: Sp.md),
-        Flexible(child: Text(shelf.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]))),
+        Flexible(child: Text(shelf.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]))),
       ]);
 }
 
@@ -498,20 +501,15 @@ class _EmptyShelf extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: LayoutBuilder(builder: (context, c) {
-              final ideas = [
-                (tr('The Little Prince', 'El principito'), 'Antoine de Saint-Exupéry', 96),
-                (tr('1984', 'Don Quijote'), tr('George Orwell', 'Miguel de Cervantes'), Lang.es ? 1000 : 328),
-                ('Frankenstein', 'Mary Shelley', 280),
-                if (c.maxWidth > 430) ('Sapiens', 'Yuval Noah Harari', 496),
-              ];
-              final w = c.maxWidth / ideas.length, h = w * 1.28;
+              final n = c.maxWidth > 430 ? 4 : 3;
+              final w = c.maxWidth / n, h = w * 1.28;
               return Column(children: [
                 SizedBox(
                   height: h + ShelfPlank.height(1) - ShelfPlank.stand,
                   child: Stack(clipBehavior: Clip.none, children: [
                     Positioned(left: -ShelfPlank.stand, right: -ShelfPlank.stand, top: h - ShelfPlank.stand, child: const ShelfPlank(seed: 3)),
                     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      for (final (i, (t, a, p)) in ideas.indexed)
+                      for (var i = 0; i < n; i++)
                         Entrance(
                           delay: Duration(milliseconds: 60 * i),
                           child: SizedBox(
@@ -519,7 +517,10 @@ class _EmptyShelf extends StatelessWidget {
                             height: h,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
-                              child: Pressable(onTap: () => editBook(context, null, title: t, author: a), child: BookCover(book: Book(id: 'idea$i', title: t, author: a, pages: p))),
+                              child: Pressable(
+                                onTap: () => BookFiles.ready ? pickBooks(context) : editBook(context, null),
+                                child: Semantics(button: true, label: tr('Add a book', 'Añadir un libro'), excludeSemantics: true, child: CustomPaint(size: Size.infinite, painter: GhostBook(i, plus: i == 0, light: C.light))),
+                              ),
                             ),
                           ),
                         ),
@@ -530,12 +531,12 @@ class _EmptyShelf extends StatelessWidget {
                 const SizedBox(height: Sp.sm),
                 Text(
                   !BookFiles.ready
-                      ? tr('Tap one of these to start, or look for the one on your bedside table.', 'Toca uno de estos para empezar o busca el que tienes en la mesilla.')
+                      ? tr('Look for the one on your bedside table and note down how far you are.', 'Busca el que tienes en la mesilla y apunta por dónde vas.')
                       : touchUI(context)
                           ? tr('Add an EPUB or a PDF to read it here, or note down the one you have on paper.', 'Sube un EPUB o un PDF y léelo aquí, o apunta el que tienes en papel.')
                           : tr('Drop an EPUB or a PDF here to read it, or note down the one you have on paper.', 'Suelta aquí un EPUB o un PDF y léelo, o apunta el que tienes en papel.'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted, height: 1.45),
+                  style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted, height: 1.45),
                 ),
                 const SizedBox(height: Sp.lg),
                 if (BookFiles.ready)
@@ -545,6 +546,10 @@ class _EmptyShelf extends StatelessWidget {
                   ])
                 else
                   Btn(tr('Add a book', 'Añadir un libro'), icon: Ic.plus, primary: true, onTap: () => editBook(context, null)),
+                if (BookFiles.ready) ...[
+                  const SizedBox(height: Sp.lg),
+                  Text(tr('Your files never leave your device.', 'Tus archivos no salen de tu dispositivo.'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                ],
               ]);
             }),
           ),
@@ -563,7 +568,7 @@ class BookProgress extends StatelessWidget {
         child: SizedBox(
           height: height,
           child: Stack(children: [
-            const Positioned.fill(child: ColoredBox(color: C.s6)),
+            Positioned.fill(child: ColoredBox(color: C.s6)),
             TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: value),
               duration: Mo.panel,
@@ -681,7 +686,7 @@ class _ReadingNowState extends State<_ReadingNow> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: EdgeInsets.fromLTRB(c.maxWidth < 620 ? 0 : Sp.sm, 0, Sp.sm, Sp.xs),
-            child: Text(tr('Also reading', 'También leyendo'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+            child: Text(tr('Also reading', 'También leyendo'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
           ),
           if (_open && c.maxWidth >= 620 && c.maxWidth < 980)
             LayoutBuilder(builder: (_, w) => Wrap(children: [for (final o in rest) SizedBox(width: w.maxWidth / 2, child: _ReadingRow(key: ValueKey(o.id), book: o, onTap: () => widget.onHero(o.id)))]))
@@ -733,7 +738,7 @@ class _Hero extends StatelessWidget {
         children: [
           TextSpan(
             text: b.pages > 0 ? tr('  of ${b.pages}', '  de ${b.pages}') : tr('  pages', '  páginas'),
-            style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w500, color: C.faint, letterSpacing: 0),
+            style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w500, color: C.faint, letterSpacing: 0),
           ),
         ],
       ),
@@ -742,18 +747,18 @@ class _Hero extends StatelessWidget {
     );
     final foot = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       if (b.pages > 0) ...[BookProgress(b.progress, height: 5), const SizedBox(height: Sp.sm + 2)],
-      Text(pace, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted)),
+      Text(pace, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted)),
       const SizedBox(height: Sp.md),
       Wrap(spacing: Sp.sm, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
         ReadingDots(b),
-        Text(readingLine(b), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+        Text(readingLine(b), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
       ]),
       if (plan != null) ...[
         const SizedBox(height: Sp.sm),
         Row(children: [
-          const Icon(Ic.calendar, size: 14, color: C.faint),
+          Icon(Ic.calendar, size: 14, color: C.faint),
           const SizedBox(width: 6),
-          Flexible(child: Text(planLine(plan), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
+          Flexible(child: Text(planLine(plan), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
         ]),
       ],
       const SizedBox(height: Sp.lg),
@@ -817,9 +822,9 @@ class _ReadingRow extends StatelessWidget {
         const SizedBox(width: Sp.md),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(bookName(b), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, height: 1.25)),
+            Text(bookName(b), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, height: 1.25)),
             const SizedBox(height: 3),
-            Text(b.pages > 0 ? tr('Page ${b.page} of ${b.pages}', 'Página ${b.page} de ${b.pages}') : b.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+            Text(b.pages > 0 ? tr('Page ${b.page} of ${b.pages}', 'Página ${b.page} de ${b.pages}') : b.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
             if (b.pages > 0) ...[const SizedBox(height: Sp.sm), BookProgress(b.progress, height: 3)],
           ]),
         ),
@@ -879,19 +884,19 @@ class _BookTileState extends State<_BookTile> {
         Padding(
           padding: const EdgeInsets.only(top: ShelfPlank.top + ShelfPlank.face - ShelfPlank.stand + Sp.lg, right: Sp.lg),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(bookName(b), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text, height: 1.25)),
+            Text(bookName(b), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text, height: 1.25)),
             if (b.author.isNotEmpty) ...[
               const SizedBox(height: 2),
-              Text(b.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+              Text(b.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
             ],
             if (b.status == BookStatus.finished && b.rating > 0) ...[const SizedBox(height: 6), BookStars(b.rating)],
             if (b.status == BookStatus.dropped && b.page > 0) ...[
               const SizedBox(height: 4),
-              Text([tr('Left on page ${b.page}', 'Dejado en la ${b.page}'), ...b.tags.take(1)].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+              Text([tr('Left on page ${b.page}', 'Dejado en la ${b.page}'), ...b.tags.take(1)].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
             ],
             if (b.lent.isNotEmpty) ...[
               const SizedBox(height: 4),
-              Text(tr('Lent to ${b.lent}', 'Prestado a ${b.lent}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted)),
+              Text(tr('Lent to ${b.lent}', 'Prestado a ${b.lent}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted)),
             ],
           ]),
         ),
