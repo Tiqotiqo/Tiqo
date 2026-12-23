@@ -32,6 +32,9 @@ import 'caret_taps.dart';
 import 'slash_menu.dart';
 import 'note_embeds.dart';
 import 'note_flow.dart';
+import 'note_outline.dart';
+import '../../logic/note_gaps.dart';
+import 'marker_layer.dart';
 import 'note_md.dart';
 import 'note_face.dart';
 import '../../logic/note_blocks.dart';
@@ -81,6 +84,8 @@ class NoteNav extends ChangeNotifier {
 
   final insert = ValueNotifier<String?>(null);
 
+  final jump = ValueNotifier<Heading?>(null);
+
   void openNote(String? id) {
     _direct = id != null && (Nav.instance.dest != Dest.notes || !_listSeen || (_direct && open != null));
     open = id;
@@ -108,15 +113,19 @@ class NoteNav extends ChangeNotifier {
   }
 }
 
-const coverGradients = [
-  [C.blue, Color(0xFF2D2F3D)],
-  [C.slate, Color(0xFF2F3033)],
-  [C.rose, Color(0xFF382F31)],
-  [C.red, Color(0xFF3B2D28)],
-  [C.sand, Color(0xFF392F28)],
-  [C.amber, Color(0xFF3A3426)],
-  [C.green, Color(0xFF33352E)],
-  [C.teal, Color(0xFF2D3532)],
+List<List<Color>> get coverGradients => [
+  for (final (a, dark, light) in _covers) [a, C.light ? light : dark],
+];
+
+const _covers = [
+  (Dk.blue, Color(0xFF2D2F3D), Color(0xFFE3ECFB)),
+  (Dk.slate, Color(0xFF2F3033), Color(0xFFECEEF2)),
+  (Dk.rose, Color(0xFF382F31), Color(0xFFFBE6EC)),
+  (Dk.red, Color(0xFF3B2D28), Color(0xFFFBE8E4)),
+  (Dk.sand, Color(0xFF392F28), Color(0xFFFBEDDC)),
+  (Dk.amber, Color(0xFF3A3426), Color(0xFFFBF3D9)),
+  (Dk.green, Color(0xFF33352E), Color(0xFFE3F5E6)),
+  (Dk.teal, Color(0xFF2D3532), Color(0xFFDFF4F1)),
 ];
 
 const customCoverBase = 1000;
@@ -124,7 +133,7 @@ const customCoverBase = 1000;
 List<Color> coverColors(int index) {
   if (index >= customCoverBase) {
     final h = (index - customCoverBase) % 360.0;
-    return [HSVColor.fromAHSV(1, h, .78, 1).toColor(), HSVColor.fromAHSV(1, h, .25, .22).toColor()];
+    return [HSVColor.fromAHSV(1, h, .78, 1).toColor(), C.light ? HSVColor.fromAHSV(1, h, .1, .98).toColor() : HSVColor.fromAHSV(1, h, .25, .22).toColor()];
   }
   return coverGradients[index % coverGradients.length];
 }
@@ -147,7 +156,7 @@ Widget noteCover(Note n, {double height = 90, double r = 16, bool placeholder = 
     );
   }
   if (n.cover < 0) {
-    return placeholder ? SizedBox(height: height, child: DecoratedBox(decoration: sqBox(color: C.s4, r: r))) : const SizedBox.shrink();
+    return placeholder ? SizedBox(height: height, child: DecoratedBox(decoration: sqBox(color: C.fill, r: r))) : const SizedBox.shrink();
   }
   return NoteCover(index: n.cover, height: height, r: r);
 }
@@ -299,6 +308,7 @@ class _CoverPainter extends CustomPainter {
   _CoverPainter(this.g, this.seed);
   final List<Color> g;
   final int seed;
+  final light = C.light;
 
   @override
   void paint(Canvas canvas, Size s) {
@@ -307,7 +317,7 @@ class _CoverPainter extends CustomPainter {
     final rnd = Random(seed * 7 + 3);
     final cx = s.width * (.2 + rnd.nextDouble() * .6), cy = s.height * (.3 + rnd.nextDouble() * .5);
     const cell = 7.0;
-    final p = Paint()..color = Colors.black.withValues(alpha: .38);
+    final p = Paint()..color = light ? Colors.white.withValues(alpha: .5) : Colors.black.withValues(alpha: .38);
     for (var y = cell / 2; y < s.height; y += cell) {
       for (var x = cell / 2; x < s.width; x += cell) {
         final d = sqrt(pow(x - cx, 2) + pow((y - cy) * 1.6, 2)) / max(s.width, 1);
@@ -318,7 +328,7 @@ class _CoverPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CoverPainter o) => o.seed != seed || o.g.first != g.first;
+  bool shouldRepaint(_CoverPainter o) => o.seed != seed || o.g.first != g.first || o.light != light;
 }
 
 class NotesView extends StatefulWidget {
@@ -534,9 +544,9 @@ class _MNotesState extends State<_MNotes> {
             const SizedBox(width: Sp.md),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [const SizedBox(height: M.titleNudge), 
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
                 const SizedBox(height: 2),
-                MCount(list.length == 1 ? tr('1 note', '1 nota') : tr('${list.length} notes', '${list.length} notas'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
+                MCount(list.length == 1 ? tr('1 note', '1 nota') : tr('${list.length} notes', '${list.length} notas'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
               ]),
             ),
             MRound(_search ? Ic.x : Ic.search, tip: tr('Search', 'Buscar'), onTap: () => setState(() {
@@ -671,17 +681,17 @@ class _MNoteRow extends StatelessWidget {
             Row(children: [
               Expanded(
                 child: Text(note.title.isEmpty ? tr('Untitled', 'Sin título') : note.title,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
               ),
               const SizedBox(width: Sp.sm),
-              Text(when, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+              Text(when, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
             ]),
             const SizedBox(height: 3),
             Row(children: [
               if (note.folder.isNotEmpty && NoteNav.instance.folder == null) ...[
                 Container(width: 7, height: 7, decoration: BoxDecoration(color: folderColor(note.folder), shape: BoxShape.circle)),
                 const SizedBox(width: 6),
-                Text(note.folder.split('/').last, maxLines: 1, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted, height: 1.3)),
+                Text(note.folder.split('/').last, maxLines: 1, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted, height: 1.3)),
                 const SizedBox(width: Sp.sm),
               ],
               Expanded(child: Text(snip.isEmpty ? tr('Blank page', 'En blanco') : snip, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: snip.isEmpty ? C.dim : C.faint, height: 1.3))),
@@ -711,9 +721,9 @@ class _MPinned extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(6, note.cover < 0 && coverImage(note) == null ? 4 : 10, 6, 4),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(note.title.isEmpty ? tr('Untitled', 'Sin título') : note.title,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
               const SizedBox(height: 2),
-              Text(snip.isEmpty ? tr('Blank page', 'En blanco') : snip, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.3)),
+              Text(snip.isEmpty ? tr('Blank page', 'En blanco') : snip, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.3)),
             ]),
           ),
         ]),
@@ -739,7 +749,7 @@ class NoteCard extends StatelessWidget {
     final onlyLinks = lines.isNotEmpty && lines.every((l) => l.kind == FaceKind.link);
     final covered = coverImage(note) != null || note.cover >= 0;
     final tags = note.tags.toSet().take(2).toList();
-    const small = TextStyle(fontSize: Fs.xs, height: 1.3, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]);
+    final small = TextStyle(fontSize: Fs.xs, height: 1.3, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]);
     final face = NoteFace(id: note.id, body: note.body, max: covered ? 3 : 7);
     return GestureDetector(
       onSecondaryTapUp: (d) => _menu(context, d.globalPosition),
@@ -762,9 +772,9 @@ class NoteCard extends StatelessWidget {
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
                 child: Text(note.title.isEmpty ? tr('Untitled', 'Sin título') : note.title,
-                    maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, height: 1.3, fontWeight: FontWeight.w600, letterSpacing: -.2, color: C.text)),
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, height: 1.3, fontWeight: FontWeight.w600, letterSpacing: -.2, color: C.text)),
               ),
-              if (note.pinned) const Padding(padding: EdgeInsets.only(left: Sp.sm, top: 3), child: Icon(IcF.pin, size: 13, color: C.amber)),
+              if (note.pinned) Padding(padding: EdgeInsets.only(left: Sp.sm, top: 3), child: Icon(IcF.pin, size: 13, color: C.amber)),
             ]),
             const SizedBox(height: Sp.sm - 2),
             if (flow) face else Expanded(child: IgnorePointer(child: EdgeFade(top: 0, bottom: 28, child: ListView(padding: EdgeInsets.zero, physics: const NeverScrollableScrollPhysics(), children: [face])))),
@@ -777,7 +787,7 @@ class NoteCard extends StatelessWidget {
               Expanded(
                 child: Row(children: [
                   if (note.folder.isNotEmpty) ...[
-                    Icon(IcF.folder, size: 13, color: color),
+                    Icon(IcF.folder, size: 13, color: C.tone(color)),
                     const SizedBox(width: 5),
                     Flexible(child: Text(note.folder.split('/').last, maxLines: 1, overflow: TextOverflow.ellipsis, style: small.copyWith(color: C.muted))),
                     const SizedBox(width: Sp.sm + 2),
@@ -788,7 +798,7 @@ class NoteCard extends StatelessWidget {
               if (todos > 0)
                 StepDots(done, todos)
               else if (links > 0 && !onlyLinks) ...[
-                const Icon(Ic.link, size: 12, color: C.faint),
+                Icon(Ic.link, size: 12, color: C.faint),
                 const SizedBox(width: 4),
                 Text('$links', style: small),
               ],
@@ -864,7 +874,7 @@ class _TopBar extends StatelessWidget {
           MRound(Ic.chevronLeft, tip: tr('Back', 'Atrás'), onTap: nn.close),
           const SizedBox(width: Sp.md),
           Expanded(
-            child: Text(tr('Graph', 'Grafo'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
+            child: Text(tr('Graph', 'Grafo'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
           ),
           MRound(Ic.plus, tip: tr('New note', 'Nueva nota'), onTap: () => nn.openNote(v.newNote(folder: nn.folder ?? '').id)),
         ]),
@@ -900,13 +910,13 @@ class _TopBar extends StatelessWidget {
                       note!.folder,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: kFaint, fontWeight: FontWeight.w500),
+                      style: TextStyle(color: kFaint, fontWeight: FontWeight.w500),
                     ),
                   ),
                 ],
                 if (note != null && nn.mode != 'graph') ...[
                   if (note!.folder.isNotEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(horizontal: 6),
                       child: Icon(Ic.chevronRight, size: 12, color: kFaint),
                     ),
@@ -916,12 +926,12 @@ class _TopBar extends StatelessWidget {
                       note!.title.isEmpty ? tr('Untitled', 'Sin título') : note!.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: kText, fontWeight: FontWeight.w500),
+                      style: TextStyle(color: kText, fontWeight: FontWeight.w500),
                     ),
                   ),
                 ],
                 if (nn.mode == 'graph') ...[
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(horizontal: 6),
                     child: Icon(Ic.chevronRight, size: 12, color: kFaint),
                   ),
@@ -989,9 +999,12 @@ class _TopBar extends StatelessWidget {
   Future<void> _more(BuildContext context, Note n) async {
     final box = context.findRenderObject() as RenderBox?;
     if (box == null) return;
+    flushSaves('n:${n.id}');
+    final heads = NoteNav.instance.mode == 'graph' ? const <Heading>[] : noteHeadings(n.body);
     final r = await menuAt<String>(context, box.localToGlobal(Offset(0, box.size.height + 4)), [
       MenuOpt('ask', tr('Ask Tiqo', 'Pregúntale a Tiqo'), icon: Ic.chatAi),
       MenuOpt('insert', tr('Insert block', 'Insertar bloque'), icon: SolarIconsOutline.addSquare, divider: true),
+      if (heads.length > 1) MenuOpt('outline', tr('Go to a heading', 'Ir a un título'), icon: Ic.list),
       MenuOpt('pin', n.pinned ? tr('Unpin', 'Desfijar') : tr('Pin', 'Fijar'), icon: Ic.pin),
       MenuOpt('remind', n.remindAt == null ? tr('Remind me', 'Recordármelo') : tr('Change reminder', 'Cambiar aviso'), icon: Ic.bell),
       MenuOpt('task', tr('Create task', 'Crear tarea'), icon: Ic.squareCheck),
@@ -1005,6 +1018,9 @@ class _TopBar extends StatelessWidget {
     switch (r) {
       case 'ask':
         await askTiqo(context);
+      case 'outline':
+        final h = await pickOneSq<Heading>(context, tr('Go to', 'Ir a'), [for (final h in heads) PickOpt(h, '${'    ' * (h.level - 1).clamp(0, 3)}${h.text}')]);
+        if (h != null) NoteNav.instance.jump.value = h;
       case 'share':
         await shareNote(context, n);
       case 'insert':
@@ -1074,6 +1090,26 @@ class _NoteBodyState extends State<_NoteBody> {
   late final _title = TextEditingController(text: widget.note.title);
   late final _body = MdController(text: widget.note.body);
   final _focus = FocusNode();
+  final _flow = GlobalKey<NoteFlowState>();
+  final _at = ValueNotifier<int>(0);
+
+  void _onJump() {
+    final h = NoteNav.instance.jump.value;
+    if (h == null) return;
+    NoteNav.instance.jump.value = null;
+    _goTo(h);
+  }
+
+  void _goTo(Heading h) {
+    if (_mode != 'edit') _flow.currentState?.goTo(h.start);
+    if (_mode == 'read') return;
+    final end = _body.text.indexOf('\n', h.start);
+    _body.selection = TextSelection.collapsed(offset: end < 0 ? _body.text.length : end);
+    _focus.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.context?.findAncestorStateOfType<EditableTextState>()?.bringIntoView(TextPosition(offset: h.start));
+    });
+  }
   final _titleFocus = FocusNode();
   String? _slash;
   int _slashAt = -1;
@@ -1098,6 +1134,7 @@ class _NoteBodyState extends State<_NoteBody> {
     _body.addListener(_onBody);
     TiqoContext.show(this, () => noteView(widget.note, body: _body.text));
     NoteNav.instance.insert.addListener(_onInsert);
+    NoteNav.instance.jump.addListener(_onJump);
     _focus.onKeyEvent = _slashKey;
     _focus.addListener(() {
       if (!_focus.hasFocus && _slash != null) _closeSlash();
@@ -1243,7 +1280,6 @@ class _NoteBodyState extends State<_NoteBody> {
       return;
     }
     if (it.stage != null && it.snippet.isEmpty) {
-      // Lo escrito para encontrar el bloque ya no hace falta: tras la barra se busca en la lista.
       _stage = it.stage;
       _slashSel = 0;
       final sel = _body.selection.baseOffset;
@@ -1288,7 +1324,6 @@ class _NoteBodyState extends State<_NoteBody> {
     if (q == null || re == null || !re.attached || !_body.selection.isValid) return const SizedBox.shrink();
     final items = _slashItems();
     final caret = re.getLocalRectForCaret(TextPosition(offset: _body.selection.baseOffset));
-    // En táctil el tirador del cursor cuelga bajo la línea y taparía el menú.
     final below = re.localToGlobal(caret.bottomLeft) + Offset(0, touchUI(ctx) ? 24 : 0), above = re.localToGlobal(caret.topLeft);
     final screen = MediaQuery.sizeOf(ctx);
     final bottom = screen.height - MediaQuery.viewInsetsOf(ctx).bottom - 8;
@@ -1344,6 +1379,7 @@ class _NoteBodyState extends State<_NoteBody> {
 
   void _onBody() {
     final sel = _body.selection, t = _body.text;
+    if (_mode == 'edit' && sel.isValid) _at.value = sel.baseOffset;
     final off = sel.isValid && sel.isCollapsed && sel.baseOffset <= t.length ? sel.baseOffset : -1;
 
     if (_slash != null && _stage != null && _stage != 'link') {
@@ -1401,6 +1437,8 @@ class _NoteBodyState extends State<_NoteBody> {
     }
     _body.removeListener(_onBody);
     NoteNav.instance.insert.removeListener(_onInsert);
+    NoteNav.instance.jump.removeListener(_onJump);
+    _at.dispose();
     final n = widget.note;
     if (_title.text.trim().isEmpty && _body.text.trim().isEmpty && n.title.trim().isEmpty && n.body.trim().isEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1488,7 +1526,6 @@ class _NoteBodyState extends State<_NoteBody> {
   void _save() {
     final title = _title.text.trim(), body = _body.text;
     saveSoon('n:${widget.note.id}', () {
-      // Si se ha borrado mientras tanto, guardar la resucitaría.
       if (!Vault.instance.notes.containsKey(widget.note.id)) return;
       Vault.instance.updateNote(widget.note, (n) {
         n.title = title;
@@ -1520,7 +1557,6 @@ class _NoteBodyState extends State<_NoteBody> {
     });
   }
 
-  /// Alt + flechas: el bloque del cursor sube o baja y el cursor va con él.
   void _moveHere(int by) {
     final t = _body.text, at = _body.selection.baseOffset;
     if (at < 0) return;
@@ -1601,6 +1637,7 @@ class _NoteBodyState extends State<_NoteBody> {
               SingleActivator(LogicalKeyboardKey.keyI, control: true): _WrapIntent('*'),
               SingleActivator(LogicalKeyboardKey.keyE, control: true): _WrapIntent('`'),
               SingleActivator(LogicalKeyboardKey.keyX, control: true, shift: true): _WrapIntent('~~'),
+              SingleActivator(LogicalKeyboardKey.keyH, control: true, shift: true): _WrapIntent('=='),
               SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): _MoveIntent(-1),
               SingleActivator(LogicalKeyboardKey.arrowDown, alt: true): _MoveIntent(1),
             },
@@ -1639,14 +1676,15 @@ class _NoteBodyState extends State<_NoteBody> {
                 maxLines: null,
                 expands: true,
                 textAlignVertical: TextAlignVertical.top,
-                style: const TextStyle(fontSize: Fs.base, height: 1.6, color: kText, fontWeight: FontWeight.w500),
+                style: TextStyle(fontSize: Fs.base, height: 1.6, color: kText, fontWeight: FontWeight.w500),
+                strutStyle: StrutStyle.disabled,
                 cursorColor: C.text,
                 cursorWidth: 1.6,
                 cursorHeight: 19,
                 cursorRadius: const Radius.circular(1),
                 decoration: InputDecoration(
                   hintText: touchUI(context) ? tr('Write here, or / for blocks…', 'Escribe aquí, o / para bloques…') : tr('Write in Markdown. / for blocks, [[ to link, # to tag…', 'Escribe en Markdown. / para bloques, [[ para enlazar, # para etiquetar…'),
-                  hintStyle: const TextStyle(color: C.dim),
+                  hintStyle: TextStyle(color: C.dim),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -1671,8 +1709,8 @@ class _NoteBodyState extends State<_NoteBody> {
                       decoration: BoxDecoration(
                         color: M.card2,
                         borderRadius: BorderRadius.circular(25),
-                        border: Border.all(color: Colors.white.withValues(alpha: .06)),
-                        boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 6))],
+                        border: Border.all(color: C.line),
+                        boxShadow: Sh.float,
                       ),
                       child: Row(children: [
                         Expanded(
@@ -1694,6 +1732,7 @@ class _NoteBodyState extends State<_NoteBody> {
                                   _FmtBtn(SolarIconsOutline.textBold, tr('Bold', 'Negrita'), () => _wrapSel('**')),
                                   _FmtBtn(SolarIconsOutline.textItalic, tr('Italic', 'Cursiva'), () => _wrapSel('*')),
                                   _FmtBtn(SolarIconsOutline.textCross, tr('Strikethrough', 'Tachado'), () => _wrapSel('~~')),
+                                  _FmtBtn(SolarIconsOutline.penNewRound, tr('Highlight', 'Subrayar'), () => _wrapSel('==')),
                                   _FmtBtn(Icons.format_quote_rounded, tr('Quote', 'Cita'), () => _linePrefix('> ')),
                                   _FmtBtn(Icons.code_rounded, tr('Code', 'Código'), () => _wrapSel('`')),
                                   _FmtBtn(Icons.functions_rounded, tr('Formula (LaTeX)', 'Fórmula (LaTeX)'), () => _wrapSel('\$')),
@@ -1708,7 +1747,7 @@ class _NoteBodyState extends State<_NoteBody> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 1, height: 26, child: ColoredBox(color: C.active)),
+                        SizedBox(width: 1, height: 26, child: ColoredBox(color: C.active)),
                         Padding(
                           padding: const EdgeInsets.only(left: 2, right: 4),
                           child: _FmtBtn(Icons.keyboard_hide_rounded, tr('Hide keyboard', 'Ocultar teclado'), () => _focus.unfocus()),
@@ -1721,6 +1760,8 @@ class _NoteBodyState extends State<_NoteBody> {
     );
 
     Widget preview({double left = 28, double right = 28, bool title = true, bool links = true}) => NoteFlow(
+          key: _flow,
+          at: _at,
           text: _body.text,
           left: left,
           right: right,
@@ -1765,7 +1806,6 @@ class _NoteBodyState extends State<_NoteBody> {
       final links = mode != 'split' && w >= 860;
       final half = (w - side - gap - 14) / 2;
       final room = w - side * 2 - (links ? 240 + gap : 0);
-      // Escribir y leer ocupan la misma columna: al cambiar de modo el texto no salta de sitio.
       final col = min(760.0, room), x = side + (room - col) / 2;
       final editRect = mode == 'edit' ? Rect.fromLTWH(x, 4, col, h - 4) : Rect.fromLTWH(side, 4, half, h - 4);
       final readRect = mode == 'split' ? Rect.fromLTWH(side + half + gap, 4, half, h - 18) : Rect.fromLTWH(x - side, 0, col + side * 2, h);
@@ -1786,7 +1826,10 @@ class _NoteBodyState extends State<_NoteBody> {
             top: 12,
             width: 240,
             bottom: 0,
-            child: EdgeFade(child: SingleChildScrollView(padding: const EdgeInsets.only(bottom: Sp.xl), child: _Links(note: n))),
+            child: EdgeFade(child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: Sp.xl),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [NoteOutline(body: _body, at: _at, onGo: _goTo), _Links(note: n)]),
+            )),
           ),
       ]);
     });
@@ -1841,9 +1884,8 @@ class _WrapIntent extends Intent {
   final String mark;
 }
 
-const _titleStyle = TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1.2);
+TextStyle get _titleStyle => TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1.2);
 
-/// Una de las dos caras de la nota. Al cambiar de vista se desliza a su sitio nuevo; la que sobra se guarda con su cursor.
 class _Pane extends StatefulWidget {
   const _Pane({required this.tick, required this.show, required this.from, required this.rect, required this.child});
   final String tick;
@@ -1931,7 +1973,7 @@ class _WriteHere extends StatelessWidget {
 
 MarkdownStyleSheet mdStyle(BuildContext context) {
   final a = Tq.of(context).accent;
-  const base = TextStyle(fontSize: Fs.base, height: 1.65, color: kText, fontWeight: FontWeight.w500);
+  final base = TextStyle(fontSize: Fs.base, height: 1.65, color: kText, fontWeight: FontWeight.w500);
   return MarkdownStyleSheet(
     p: base,
     h1: base.copyWith(fontSize: Fs.x2, fontWeight: FontWeight.w700, height: 1.3, letterSpacing: -.5),
@@ -1939,20 +1981,20 @@ MarkdownStyleSheet mdStyle(BuildContext context) {
     h3: base.copyWith(fontSize: 18, fontWeight: FontWeight.w600),
     h4: base.copyWith(fontSize: Fs.lg, fontWeight: FontWeight.w600),
     strong: const TextStyle(fontWeight: FontWeight.w700),
-    del: const TextStyle(decoration: TextDecoration.lineThrough, color: kMuted),
+    del: TextStyle(decoration: TextDecoration.lineThrough, color: kMuted),
     em: const TextStyle(fontStyle: FontStyle.italic),
     a: TextStyle(color: a, fontWeight: FontWeight.w500, decoration: TextDecoration.underline, decorationColor: a.withValues(alpha: .4)),
-    code: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, color: Color.lerp(a, Colors.white, .5), backgroundColor: Colors.white.withValues(alpha: .07)),
+    code: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, color: Color.lerp(a, C.text, .5), backgroundColor: C.veil(.07)),
     codeblockDecoration: const BoxDecoration(),
     codeblockPadding: EdgeInsets.zero,
-    blockquoteDecoration: const BoxDecoration(border: Border(left: BorderSide(color: C.picked, width: 3))),
+    blockquoteDecoration: BoxDecoration(border: Border(left: BorderSide(color: C.picked, width: 3))),
     blockquotePadding: const EdgeInsets.fromLTRB(16, 2, 10, 2),
     blockquote: base.copyWith(color: kMuted),
     listBullet: base.copyWith(color: kMuted),
-    horizontalRuleDecoration: const BoxDecoration(
+    horizontalRuleDecoration: BoxDecoration(
       border: Border(top: BorderSide(color: C.active, width: 1.5)),
     ),
-    tableBorder: const TableBorder(horizontalInside: BorderSide(color: C.line)),
+    tableBorder: TableBorder(horizontalInside: BorderSide(color: C.line)),
     tableHeadAlign: TextAlign.left,
     tableCellsPadding: const EdgeInsets.fromLTRB(0, 9, 16, 9),
     tableHead: base.copyWith(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint),
@@ -1972,16 +2014,16 @@ class _Links extends StatelessWidget {
     final tags = note.tags.toSet().toList();
     if (back.isEmpty && out.isEmpty && tags.isEmpty) {
       if (touchUI(context)) return const SizedBox.shrink();
-      return Text(tr('On its own for now. Write [[ to connect it with another note.', 'De momento va por libre. Escribe [[ para unirla con otra nota.'), style: const TextStyle(color: C.dim, fontSize: Fs.sm, height: 1.45));
+      return Text(tr('On its own for now. Write [[ to connect it with another note.', 'De momento va por libre. Escribe [[ para unirla con otra nota.'), style: TextStyle(color: C.dim, fontSize: Fs.sm, height: 1.45));
     }
     Widget head(String t, int n) => Padding(
       padding: const EdgeInsets.only(bottom: Sp.sm),
       child: Text.rich(
         TextSpan(children: [
           TextSpan(text: t),
-          TextSpan(text: '  $n', style: const TextStyle(color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
+          TextSpan(text: '  $n', style: TextStyle(color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
         ]),
-        style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint),
+        style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint),
       ),
     );
     final parts = [
@@ -2001,7 +2043,7 @@ class _Links extends StatelessWidget {
                   if (_mention(b) case final m when m.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
-                      child: Text(m, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.4)),
+                      child: Text(m, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.4)),
                     ),
                 ]),
               ),
@@ -2028,7 +2070,6 @@ class _Links extends StatelessWidget {
     ]);
   }
 
-  /// La frase donde la otra nota nombra a esta.
   String _mention(Note b) {
     final t = note.title.toLowerCase();
     for (final l in b.body.split('\n')) {
@@ -2040,7 +2081,6 @@ class _Links extends StatelessWidget {
   }
 }
 
-/// Lo que se sabe de la nota, en una línea bajo el título: carpeta, casillas hechas, fecha y palabras.
 class _NoteMeta extends StatelessWidget {
   const _NoteMeta({required this.note, required this.body, required this.onFolder});
   final Note note;
@@ -2063,7 +2103,7 @@ class _NoteMeta extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               SizedBox(width: dotsWidth(min(all, 12), 6), child: DotTrack.count(done, all, dot: 6)),
               const SizedBox(width: 4),
-              Text(tr('$done of $all', '$done de $all'), style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+              Text(tr('$done of $all', '$done de $all'), style: TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
             ]),
           ),
       ]),
@@ -2088,7 +2128,7 @@ class _Meta extends StatelessWidget {
         const SizedBox(width: 5),
         Text(
           text,
-          style: const TextStyle(fontSize: Fs.xs, color: kMuted, fontWeight: FontWeight.w500),
+          style: TextStyle(fontSize: Fs.xs, color: kMuted, fontWeight: FontWeight.w500),
         ),
       ],
     ),
@@ -2098,7 +2138,8 @@ class _Meta extends StatelessWidget {
 class MdController extends TextEditingController {
   MdController({super.text});
 
-  static final _inline = RegExp(r'(\[\[[^\]]+\]\])|(\*\*[^*\n]+\*\*)|(`[^`\n]+`)|((?<![\w#])#[\p{L}\d_/-]+)|(\*[^*\n]+\*)', unicode: true);
+  static final _inline = RegExp('$_marks|(${MarkSyntax.source})|(\\\$(?![\\s\$])[^\$\\n]+\\\$)', unicode: true);
+  static const _marks = r'(\[\[[^\]]+\]\])|(\*\*[^*\n]+\*\*)|(`[^`\n]+`)|((?<![\w#])#[\p{L}\d_/-]+)|(\*[^*\n]+\*)|(\{\{[^{}\n]+\}\})';
 
   @override
   TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) {
@@ -2106,9 +2147,17 @@ class MdController extends TextEditingController {
     final base = style ?? const TextStyle();
     final spans = <InlineSpan>[];
     final lines = text.split('\n');
+    var fence = false;
     for (var li = 0; li < lines.length; li++) {
       final line = lines[li];
       var ls = base;
+      final edge = line.trimLeft().startsWith('```');
+      if (edge) fence = !fence;
+      if (fence && !edge) {
+        spans.add(TextSpan(text: line, style: base.copyWith(fontFamily: 'GeistMono', fontSize: Fs.md)));
+        if (li < lines.length - 1) spans.add(TextSpan(text: '\n', style: base));
+        continue;
+      }
       final h = RegExp(r'^(#{1,6}) ').firstMatch(line);
       if (h != null) {
         final lvl = h.group(1)!.length;
@@ -2172,15 +2221,36 @@ class MdController extends TextEditingController {
     for (final m in _inline.allMatches(s)) {
       if (m.start > i) out.add(TextSpan(text: s.substring(i, m.start), style: st));
       final t = m.group(0)!;
+      if (m.group(6) != null) {
+        out
+          ..add(TextSpan(text: '{{', style: st.copyWith(color: C.dim)))
+          ..add(TextSpan(text: t.substring(2, t.length - 2), style: st.copyWith(backgroundColor: C.veil(.07))))
+          ..add(TextSpan(text: '}}', style: st.copyWith(color: C.dim)));
+        i = m.end;
+        continue;
+      }
+      if (m.group(9) != null) {
+        out.add(TextSpan(text: t, style: st));
+        i = m.end;
+        continue;
+      }
+      if (m.group(7) != null) {
+        final ink = st.copyWith(backgroundColor: flatMarker);
+        out.add(TextSpan(text: '==', style: ink.copyWith(color: C.faint)));
+        _inlineSpans(m.group(8)!, ink, a, out);
+        out.add(TextSpan(text: '==', style: ink.copyWith(color: C.faint)));
+        i = m.end;
+        continue;
+      }
       final TextStyle x;
       if (m.group(1) != null) {
         x = st.copyWith(color: a, fontWeight: FontWeight.w600, backgroundColor: a.withValues(alpha: .1));
       } else if (m.group(2) != null) {
         x = st.copyWith(fontWeight: FontWeight.w600);
       } else if (m.group(3) != null) {
-        x = st.copyWith(fontFamily: 'GeistMono', fontSize: Fs.md, color: Color.lerp(a, Colors.white, .5), backgroundColor: Colors.white.withValues(alpha: .07));
+        x = st.copyWith(fontFamily: 'GeistMono', fontSize: Fs.md, color: Color.lerp(a, C.text, .5), backgroundColor: C.veil(.07));
       } else if (m.group(4) != null) {
-        x = st.copyWith(color: tagColor(t.substring(1)), fontWeight: FontWeight.w600);
+        x = st.copyWith(color: C.ink(tagColor(t.substring(1))), fontWeight: FontWeight.w600);
       } else {
         x = st.copyWith(fontStyle: FontStyle.italic);
       }
@@ -2328,7 +2398,7 @@ class _VaultPanelState extends State<VaultPanel> {
             guide: const _Guide(),
             depth: 0,
             icon: Ic.hash,
-            iconColor: tagColor(t),
+            iconColor: C.ink(tagColor(t)),
             label: t,
             count: tags[t],
             on: nn.tag == t,
@@ -2386,7 +2456,7 @@ class _VaultPanelState extends State<VaultPanel> {
                     tr('${v.notes.length} notes · ${v.notes.values.fold<int>(0, (a, n) => a + n.links.length)} links', '${v.notes.length} notas · ${v.notes.values.fold<int>(0, (a, n) => a + n.links.length)} enlaces'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]),
+                    style: TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]),
                   ),
                 ),
               ],
@@ -2619,7 +2689,7 @@ class _TreeRow extends StatelessWidget {
                           turns: chevron! ? 0 : -.25,
                           duration: Mo.base,
                           curve: Mo.ease,
-                          child: const Icon(Ic.mExpandMoreRounded, size: 14, color: C.faint),
+                          child: Icon(Ic.mExpandMoreRounded, size: 14, color: C.faint),
                         ),
                       ),
                   ]),
@@ -2630,7 +2700,7 @@ class _TreeRow extends StatelessWidget {
                     child: Text(
                       '$count',
                       textAlign: TextAlign.end,
-                      style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
+                      style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
                     ),
                   ),
               ],
@@ -2687,7 +2757,7 @@ Future<void> noteToTask(BuildContext context, Note n) async {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(tr('Create task', 'Crear tarea'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
         const SizedBox(height: 4),
-        Text(tr('It stays linked to "$title". You can add a date: "tomorrow 6pm", "friday"…', 'Queda enlazada a «$title». Puedes poner fecha: «mañana 18:00», «el viernes»…'), style: const TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.4)),
+        Text(tr('It stays linked to "$title". You can add a date: "tomorrow 6pm", "friday"…', 'Queda enlazada a «$title». Puedes poner fecha: «mañana 18:00», «el viernes»…'), style: TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.4)),
         const SizedBox(height: Sp.md),
         Field(controller: c, icon: Ic.squareCheck, autofocus: true, onSubmit: (t) => Navigator.pop(ctx, t)),
         const SizedBox(height: Sp.lg),

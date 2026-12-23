@@ -13,7 +13,6 @@ import '../canvas/canvas_view.dart' show CanvasNav;
 import '../common.dart' show b64Bytes;
 import '../kit.dart';
 
-/// Lo que se incrustó y ya no existe: se dice qué era, sin ruido.
 class MissingBlock extends StatelessWidget {
   const MissingBlock(this.icon, this.text, {super.key, this.onTap});
   final IconData icon;
@@ -28,19 +27,18 @@ class MissingBlock extends StatelessWidget {
           child: Hover(
             onTap: onTap,
             r: R.md,
-            color: C.s4,
+            color: C.fill,
             padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm + 2),
             builder: (_) => Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(icon, size: 15, color: C.dim),
               const SizedBox(width: Sp.sm),
-              Flexible(child: Text(text, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint))),
+              Flexible(child: Text(text, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint))),
             ]),
           ),
         ),
       );
 }
 
-/// Marco de una pieza viva dentro de la nota: título que la abre y, debajo, su propia cara.
 class EmbedFrame extends StatelessWidget {
   const EmbedFrame({super.key, required this.icon, required this.title, this.sub, required this.onOpen, required this.child});
   final IconData icon;
@@ -54,7 +52,7 @@ class EmbedFrame extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: Sp.xs),
         child: Container(
           padding: const EdgeInsets.all(Sp.sm),
-          decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.lg)),
+          decoration: BoxDecoration(color: C.fill, borderRadius: BorderRadius.circular(R.lg)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Hover(
               onTap: onOpen,
@@ -67,11 +65,11 @@ class EmbedFrame extends StatelessWidget {
                   child: Text.rich(
                     TextSpan(children: [
                       TextSpan(text: title.isEmpty ? tr('Untitled', 'Sin título') : title),
-                      if (sub != null) TextSpan(text: '   $sub', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                      if (sub != null) TextSpan(text: '   $sub', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
                     ]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text),
+                    style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text),
                   ),
                 ),
                 const SizedBox(width: Sp.sm),
@@ -98,7 +96,6 @@ double _boardRatio(Board b) {
   return r == null || r.height <= 0 ? 3 : (r.width / r.height).clamp(1.2, 4.0);
 }
 
-/// ` ```board ` o ` ```sketch ` con un id dentro. El id manda sobre la etiqueta: los nombres de las dos secciones se confunden.
 class DrawingBlock extends StatelessWidget {
   const DrawingBlock({super.key, required this.id, required this.sketch});
   final String id;
@@ -178,13 +175,11 @@ class _SketchFace extends StatelessWidget {
         Center(child: _Hint(s.scene == null && s.elements.isEmpty ? tr('Empty. Tap to draw', 'Vacío. Toca para dibujar') : tr('Open it once to see it here', 'Ábrelo una vez para verlo aquí'))),
       ]);
     }
-    return ColorFiltered(
-      colorFilter: ex.exDarkFilter,
-      child: ColoredBox(
-        color: Colors.white,
-        child: Padding(padding: const EdgeInsets.all(Sp.md), child: Image.memory(b64Bytes(t), fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium)),
-      ),
+    final sheet = ColoredBox(
+      color: Colors.white,
+      child: Padding(padding: const EdgeInsets.all(Sp.md), child: Image.memory(b64Bytes(t), fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium)),
     );
+    return C.light ? sheet : ColorFiltered(colorFilter: ex.exDarkFilter, child: sheet);
   }
 }
 
@@ -195,8 +190,8 @@ class _Hint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: 6),
-        decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.pill)),
-        child: Text(text, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted)),
+        decoration: BoxDecoration(color: C.fill, borderRadius: BorderRadius.circular(R.pill)),
+        child: Text(text, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted)),
       );
 }
 
@@ -205,7 +200,6 @@ List<Sketch> recentSketches() => Vault.instance.sketches.values.toList()..sort((
 
 String drawingFence(String id, {required bool sketch}) => '```${sketch ? 'sketch' : 'board'}\n$id\n```\n';
 
-/// Elegir (o crear) el tablero o el lienzo que se incrusta desde el menú de la nota.
 Future<String?> insertDrawing(BuildContext context, {required bool sketch}) async {
   final v = Vault.instance;
   final pick = await pickOneSq<String>(context, sketch ? tr('Embed a sketch', 'Incrustar un lienzo') : tr('Embed a canvas', 'Incrustar un tablero'), [
@@ -225,5 +219,4 @@ final _doneCheck = RegExp(r'^\s*(?:[-*+]|\d+[.)]) \[[xX]\] ', multiLine: true);
 int checksIn(String body) => _anyCheck.allMatches(body).length;
 int checksDone(String body) => _doneCheck.allMatches(body).length;
 
-/// Ancho justo de una fila de [n] puntos contados.
 double dotsWidth(int n, double dot) => max(1, n) * dot * 1.8;

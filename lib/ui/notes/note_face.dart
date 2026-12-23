@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../data/vault.dart';
+import '../../logic/flashcards.dart' show plainGaps;
 import '../../logic/note_blocks.dart';
+import '../../logic/note_gaps.dart' show MarkSyntax;
 import '../kit.dart';
 import 'note_md.dart' show CheckMark;
 
@@ -18,13 +20,15 @@ class FaceLine {
 
 final _tag = RegExp(r'(?<![\w#/&])#[\p{L}\d_/-]+', unicode: true);
 
-/// El texto de una línea sin sus marcas de Markdown.
-String plainLine(String l) => l
+final _mark = RegExp(MarkSyntax.source);
+
+String plainLine(String l) => plainGaps(l)
     .replaceAll(RegExp(r'\]\]\s+\[\['), ']], [[')
     .replaceAll(RegExp(r'!\[[^\]]*\]\([^)]*\)'), '')
     .replaceAllMapped(RegExp(r'!?\[\[([^\]|]+)(?:\|([^\]]*))?\]\]'), (m) => m[2] ?? m[1]!)
     .replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)]*\)'), (m) => m[1]!)
     .replaceAll(_tag, '')
+    .replaceAllMapped(_mark, (m) => m[1]!)
     .replaceAllMapped(RegExp(r'(\*\*|__|~~|`|\*|\$)(.+?)\1'), (m) => m[2]!)
     .replaceAllMapped(RegExp(r':([a-zA-Z][a-zA-Z0-9]{1,40}):'), (_) => '')
     .replaceAll(RegExp(r'\s+'), ' ')
@@ -34,7 +38,6 @@ final _onlyLinks = RegExp(r'^(?:!?\[\[[^\]]+\]\]|[\s,·.;:]|(?<![\w#/&])#[\p{L}\
 
 const _folderHues = [0xFF3D8BFF, 0xFFA48BFF, 0xFFFF5E8E, 0xFFFF9F0A, 0xFF30D158, 0xFF2ED3C6, 0xFFFFCF33, 0xFFFF5A4E];
 
-/// Cada carpeta tiene su color, el mismo en el panel, las tarjetas y el grafo.
 Color folderColor(String folder) {
   if (folder.isEmpty) return C.slate;
   final roots = {for (final f in Vault.instance.folders) f.split('/').first}.toList();
@@ -42,7 +45,6 @@ Color folderColor(String folder) {
   return Color(_folderHues[(i < 0 ? 0 : i) % _folderHues.length]);
 }
 
-/// Lo primero que dice una nota, en una línea.
 String noteGist(Note n) {
   final l = faceLines(n.id, n.body);
   final links = [for (final x in l) if (x.kind == FaceKind.link) x.text];
@@ -52,7 +54,6 @@ String noteGist(Note n) {
 
 final _cache = <String, (int, List<FaceLine>)>{};
 
-/// Las primeras líneas de una nota, cada una como lo que es: título, casilla, código, tablero…
 List<FaceLine> faceLines(String id, String body) {
   final hit = _cache[id];
   if (hit != null && hit.$1 == body.hashCode) return hit.$2;
@@ -121,7 +122,6 @@ List<FaceLine> faceLines(String id, String body) {
   return out;
 }
 
-/// La nota en pequeño: se reconoce por su forma, no solo por su título.
 class NoteFace extends StatelessWidget {
   const NoteFace({super.key, required this.id, required this.body, this.max = 7});
   final String id;
@@ -170,7 +170,7 @@ class NoteFace extends StatelessWidget {
       final t = Text(l.text, maxLines: take, overflow: TextOverflow.ellipsis, softWrap: text, style: st);
       final Widget? lead = switch (l.kind) {
         FaceKind.todo || FaceKind.done => CheckMark(l.kind == FaceKind.done, size: 12),
-        FaceKind.bullet => const SizedBox(width: 12, child: Center(child: SizedBox(width: 4, height: 4, child: DecoratedBox(decoration: BoxDecoration(color: C.dim, shape: BoxShape.circle))))),
+        FaceKind.bullet => SizedBox(width: 12, child: Center(child: SizedBox(width: 4, height: 4, child: DecoratedBox(decoration: BoxDecoration(color: C.dim, shape: BoxShape.circle))))),
         FaceKind.piece => Icon(l.icon, size: 13, color: C.faint),
         _ => null,
       };
@@ -184,7 +184,6 @@ class NoteFace extends StatelessWidget {
   }
 }
 
-/// Una nota que solo enlaza a otras se enseña como lo que es: una rama con sus hojas.
 class _LinkRow extends StatelessWidget {
   const _LinkRow(this.text, {this.color, this.known = false, required this.last});
   final String text;
@@ -235,7 +234,6 @@ class _Branch extends CustomPainter {
   bool shouldRepaint(_Branch o) => o.color != color || o.known != known || o.last != last || o.more != more;
 }
 
-/// Una página en blanco se ve como una hoja con renglones, no como un hueco.
 class _Blank extends StatelessWidget {
   const _Blank();
 

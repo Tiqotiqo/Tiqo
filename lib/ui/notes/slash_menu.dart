@@ -165,7 +165,7 @@ class _SlashPanelState extends State<SlashPanel> {
               alignment: Alignment.bottomLeft,
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 2),
               child: Text(items.isEmpty ? (widget.empty ?? tr('No blocks match', 'Ningún bloque coincide')) : (widget.title ?? tr('Insert block', 'Insertar bloque')),
-                  style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                  style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
             ),
             Flexible(
               child: EdgeFade(top: 14, bottom: 22, child: ListView.builder(
@@ -204,9 +204,9 @@ class _SlashPanelState extends State<SlashPanel> {
                           if (it.sub != null)
                             ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 88),
-                              child: Padding(padding: const EdgeInsets.only(left: Sp.sm), child: Text(it.sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim))),
+                              child: Padding(padding: const EdgeInsets.only(left: Sp.sm), child: Text(it.sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim))),
                             ),
-                          if (on && !touch) const Text('  ↵', style: TextStyle(fontSize: Fs.xs, color: C.faint)),
+                          if (on && !touch) Text('  ↵', style: TextStyle(fontSize: Fs.xs, color: C.faint)),
                         ]),
                       ),
                     ),
@@ -251,7 +251,7 @@ class TablePicker extends StatelessWidget {
                 height: 30,
                 alignment: Alignment.bottomLeft,
                 padding: const EdgeInsets.only(bottom: 6, left: 2),
-                child: Text(tr('Table size', 'Tamaño de la tabla'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                child: Text(tr('Table size', 'Tamaño de la tabla'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
               ),
               MouseRegion(
                 cursor: SystemMouseCursors.click,
@@ -289,11 +289,11 @@ class TablePicker extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 padding: const EdgeInsets.only(left: 2),
                 child: Row(children: [
-                  Text(tr('$cols × $rows', '$cols × $rows'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                  Text(tr('$cols × $rows', '$cols × $rows'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
                   const SizedBox(width: 6),
-                  Text(tr('columns × rows', 'columnas × filas'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                  Text(tr('columns × rows', 'columnas × filas'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
                   const Spacer(),
-                  const Text('↵', style: TextStyle(fontSize: Fs.xs, color: C.faint)),
+                  Text('↵', style: TextStyle(fontSize: Fs.xs, color: C.faint)),
                 ]),
               ),
             ]),

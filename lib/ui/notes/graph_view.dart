@@ -20,17 +20,17 @@ import 'notes_view.dart';
 import '../../app/lang.dart';
 
 abstract final class _G {
-  static const bg = C.s2;
-  static const line = Color(0xFF333333);
-  static const node = C.muted;
-  static const ghost = C.dim;
-  static const tag = C.green;
-  static const text = C.text2;
-  static const panel = C.s5;
-  static const field = C.s4;
-  static const panelLine = C.line;
-  static const muted = C.muted;
-  static const faint = C.faint;
+  static Color get bg => C.s2;
+  static Color get line => C.light ? const Color(0xFFD0D0D7) : const Color(0xFF333333);
+  static Color get node => C.muted;
+  static Color get ghost => C.dim;
+  static Color get tag => C.green;
+  static Color get text => C.text2;
+  static Color get panel => C.s5;
+  static Color get field => C.s4;
+  static Color get panelLine => C.line;
+  static Color get muted => C.muted;
+  static Color get faint => C.faint;
 }
 
 const _groupColors = [0xFF3D8BFF, 0xFF98A2B3, 0xFFFF5E8E, 0xFFFF5A4E, 0xFFFF9F0A, 0xFFFFCF33, 0xFF30D158, 0xFF2ED3C6];
@@ -541,7 +541,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                 left: 14,
                 bottom: 12,
                 child: IgnorePointer(
-                  child: Text(tr('Local graph · depth ${_s.depth} · ${sim.nodes.length} notes', 'Grafo local · profundidad ${_s.depth} · ${sim.nodes.length} notas'), style: const TextStyle(fontSize: Fs.xs, color: _G.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                  child: Text(tr('Local graph · depth ${_s.depth} · ${sim.nodes.length} notes', 'Grafo local · profundidad ${_s.depth} · ${sim.nodes.length} notas'), style: TextStyle(fontSize: Fs.xs, color: _G.faint, fontFeatures: [FontFeature.tabularFigures()])),
                 ),
               ),
             if (hoverNode != null && hoverNode.kind == GraphKind.note && !(_panel && _size.width < 600))
@@ -572,22 +572,22 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
         children: [
           Text(
             n.label,
-            style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text),
+            style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          if (note.folder.isNotEmpty) Text(note.folder, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: _G.faint)),
+          if (note.folder.isNotEmpty) Text(note.folder, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: _G.faint)),
           if (body.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
               body,
-              style: const TextStyle(fontSize: Fs.xs, height: 1.4, color: _G.muted),
+              style: TextStyle(fontSize: Fs.xs, height: 1.4, color: _G.muted),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
           ],
           const SizedBox(height: 6),
-          Text(tr('${n.degree} connections · ${note.words} words', '${n.degree} conexiones · ${note.words} palabras'), style: const TextStyle(fontSize: Fs.xs, color: _G.faint, fontFeatures: [FontFeature.tabularFigures()])),
+          Text(tr('${n.degree} connections · ${note.words} words', '${n.degree} conexiones · ${note.words} palabras'), style: TextStyle(fontSize: Fs.xs, color: _G.faint, fontFeatures: [FontFeature.tabularFigures()])),
         ],
       ),
     );
@@ -599,7 +599,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: _G.text))),
+          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: _G.text))),
           Builder(
             builder: (ctx) => MouseRegion(
               cursor: SystemMouseCursors.click,
@@ -627,7 +627,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
       position: RelativeRect.fromLTRB(at.dx - 196, at.dy, size.width - at.dx, size.height - at.dy),
       color: _G.panel,
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md - 2), side: const BorderSide(color: _G.panelLine)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md - 2), side: BorderSide(color: _G.panelLine)),
       items: [
         PopupMenuItem<int>(
           enabled: false,
@@ -690,12 +690,12 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                     turns: open ? 0 : -.25,
                     duration: Mo.fast,
                     curve: Mo.ease,
-                    child: const Icon(Ic.mExpandMoreRounded, size: 14, color: _G.faint),
+                    child: Icon(Ic.mExpandMoreRounded, size: 14, color: _G.faint),
                   ),
                   const SizedBox(width: 6),
                   Text(
                     title,
-                    style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text),
+                    style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text),
                   ),
                 ],
               ),
@@ -728,7 +728,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
         child: Row(
           children: [
             Expanded(
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: _G.text)),
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: _G.text)),
             ),
             const SizedBox(width: Sp.sm),
             AnimatedContainer(
@@ -760,7 +760,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: _G.text)),
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: _G.text)),
         SliderTheme(
           data: SliderThemeData(
             trackHeight: 3,
@@ -783,22 +783,22 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
 
   InputDecoration _field(String hint) => InputDecoration(
     hintText: hint,
-    hintStyle: const TextStyle(color: _G.faint, fontSize: Fs.sm),
+    hintStyle: TextStyle(color: _G.faint, fontSize: Fs.sm),
     isDense: true,
     filled: true,
     fillColor: _G.field,
     contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(R.xs),
-      borderSide: const BorderSide(color: _G.panelLine),
+      borderSide: BorderSide(color: _G.panelLine),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(R.xs),
-      borderSide: const BorderSide(color: _G.panelLine),
+      borderSide: BorderSide(color: _G.panelLine),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(R.xs),
-      borderSide: const BorderSide(color: C.lineStrong),
+      borderSide: BorderSide(color: C.lineStrong),
     ),
   );
 
@@ -810,7 +810,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
         color: _G.panel,
         borderRadius: BorderRadius.circular(R.md),
         border: Border.all(color: _G.panelLine),
-        boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 32, offset: Offset(0, 14), spreadRadius: -8)],
+        boxShadow: Sh.modal,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -846,7 +846,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                     TextFormField(
                       key: ValueKey('q$_resetGen'),
                       initialValue: _s.search,
-                      style: const TextStyle(fontSize: Fs.sm, color: _G.text),
+                      style: TextStyle(fontSize: Fs.sm, color: _G.text),
                       cursorColor: C.text,
                       decoration: _field(tr('Search: text, tag:#x, path:folder', 'Buscar: texto, tag:#x, path:carpeta')),
                       onChanged: (t) => _set(() => _s.search = t, forces: true),
@@ -877,7 +877,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                               tooltip: 'Color',
                               color: _G.panel,
                               elevation: 0,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md - 2), side: const BorderSide(color: _G.panelLine)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md - 2), side: BorderSide(color: _G.panelLine)),
                               onSelected: (c) => _set(() => _s.groups[i].color = c),
                               itemBuilder: (_) => [
                                 for (final c in _groupColors)
@@ -895,7 +895,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                             Expanded(
                               child: TextFormField(
                                 initialValue: _s.groups[i].query,
-                                style: const TextStyle(fontSize: Fs.sm, color: _G.text),
+                                style: TextStyle(fontSize: Fs.sm, color: _G.text),
                                 cursorColor: C.text,
                                 decoration: _field(tr('tag:#x, path:folder…', 'tag:#x, path:carpeta…')),
                                 onChanged: (t) => _set(() => _s.groups[i].query = t),

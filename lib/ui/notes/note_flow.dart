@@ -11,9 +11,8 @@ import '../../logic/note_blocks.dart';
 import '../common.dart';
 import '../kit.dart';
 
-/// La nota leída como una lista de bloques que se recolocan arrastrando: asa al pasar el ratón, pulsación larga en táctil.
 class NoteFlow extends StatefulWidget {
-  const NoteFlow({super.key, required this.text, required this.block, required this.onChange, this.onEdit, this.header, this.footer, this.left = 28, this.right = 28, this.bottom = 40});
+  const NoteFlow({super.key, required this.text, required this.block, required this.onChange, this.onEdit, this.header, this.footer, this.left = 28, this.right = 28, this.bottom = 40, this.at});
   final String text;
   final Widget Function(NoteBlock b, int Function() index) block;
   final void Function(String text, String label) onChange;
@@ -24,8 +23,10 @@ class NoteFlow extends StatefulWidget {
   final double right;
   final double bottom;
 
+  final ValueNotifier<int>? at;
+
   @override
-  State<NoteFlow> createState() => _NoteFlowState();
+  State<NoteFlow> createState() => NoteFlowState();
 }
 
 class _Row {
@@ -37,16 +38,14 @@ class _Row {
   final key = GlobalKey<_FlowRowState>();
 }
 
-class _NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
+class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
   final _scroll = ScrollController();
   final _stack = GlobalKey();
   late List<_Row> _rows = [for (final b in splitBlocks(widget.text)) _Row(b)];
   late String _text = widget.text;
 
-  /// 0 = apoyado en la hoja, 1 = levantado.
   late final _lift = AnimationController.unbounded(vsync: this);
 
-  /// 1 = donde estaba, 0 = en su sitio nuevo.
   late final _settle = AnimationController.unbounded(vsync: this, value: 0);
   late final Ticker _auto = createTicker(_autoScroll);
   Map<_Row, double> _shift = const {};
@@ -64,10 +63,50 @@ class _NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    // Perezosos no: si nadie los toca, se crearían al cerrar la nota y eso falla.
     _auto;
     _lift;
     _settle;
+    if (widget.at != null) _scroll.addListener(_reading);
+  }
+
+  static const _line = 56.0;
+
+  void _reading() {
+    _Row? seen;
+    for (final r in _rows) {
+      final rect = _rectOf(r);
+      if (rect == null) continue;
+      if (seen != null && rect.top > _line) break;
+      seen = r;
+    }
+    if (seen == null) return;
+    final p = _scroll.position;
+    widget.at!.value = p.pixels >= p.maxScrollExtent - 1 && p.maxScrollExtent > 0 ? _rows.last.block.start : seen.block.start;
+  }
+
+  Future<void> goTo(int start) async {
+    final i = _rows.lastIndexWhere((r) => r.block.start <= start);
+    if (i < 0 || !_scroll.hasClients) return;
+    final r = _rows[i];
+    for (var n = 0; n < 60 && r.key.currentContext == null; n++) {
+      final first = _rows.indexWhere((x) => x.key.currentContext != null);
+      final p = _scroll.position;
+      final to = (p.pixels + (first > i ? -1 : 1) * p.viewportDimension).clamp(p.minScrollExtent, p.maxScrollExtent);
+      if (to == p.pixels) return;
+      _scroll.jumpTo(to);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || !_rows.contains(r)) return;
+    }
+    final rect = _rectOf(r);
+    if (rect == null) return;
+    final p = _scroll.position;
+    final to = (p.pixels + rect.top - 20).clamp(p.minScrollExtent, p.maxScrollExtent);
+    if (reduceMotion) {
+      _scroll.jumpTo(to);
+    } else {
+      await _scroll.animateTo(to, duration: Mo.panel, curve: Mo.settle);
+    }
+    if (mounted) widget.at?.value = start;
   }
 
   @override
@@ -288,7 +327,6 @@ class _NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
     _end();
   }
 
-  // Arrastrar repinta en cada píxel: lo ya montado se reutiliza hasta que cambie el bloque o quien lo contiene.
   Widget _childOf(_Row r) {
     if (r.child == null || !identical(r.builtBy, widget) || r.builtFor != r.block.source) {
       r
@@ -432,7 +470,6 @@ class _FlowRow extends StatefulWidget {
 class _FlowRowState extends State<_FlowRow> with AutomaticKeepAliveClientMixin {
   bool _h = false;
 
-  // Al desplazarse mientras se arrastra, la fila de origen tiene que seguir viva o el gesto se corta.
   @override
   bool get wantKeepAlive => widget.dragging;
 
@@ -497,7 +534,6 @@ class _FlowRowState extends State<_FlowRow> with AutomaticKeepAliveClientMixin {
   }
 }
 
-/// El asa: seis puntos. Arrastrar recoloca; un clic abre las opciones del bloque.
 class BlockGrip extends StatefulWidget {
   const BlockGrip({super.key, required this.onStart, required this.onMove, required this.onEnd, required this.onCancel, required this.onMenu});
   final void Function(Offset global) onStart, onMove, onMenu;

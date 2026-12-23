@@ -1,6 +1,8 @@
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../voice/voice_ui.dart' show AudioBlock;
@@ -9,8 +11,12 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:re_highlight/languages/all.dart';
 import 'package:re_highlight/re_highlight.dart';
 import 'package:re_highlight/styles/github-dark.dart';
+import 'package:re_highlight/styles/github.dart';
 import 'package:solar_icons/solar_icons.dart';
 
+import '../../app/theme.dart' show Tq, appFont;
+import '../../logic/note_gaps.dart';
+import 'marker_layer.dart';
 import '../../app/icons.dart';
 import '../common.dart' show toast;
 import '../kit.dart';
@@ -18,7 +24,6 @@ import 'md_extras.dart';
 import 'note_embeds.dart' show DrawingBlock;
 import 'note_md.dart' show openNoteLink;
 import '../../app/lang.dart';
-import '../../app/theme.dart' show appFont;
 import '../database/db_block.dart' show DbBlock;
 import '../library/book_blocks.dart' show BookBlock, ShelfBlock;
 
@@ -98,13 +103,78 @@ class InlineMathSyntax extends md.InlineSyntax {
   }
 }
 
+class InlineMath extends StatelessWidget {
+  const InlineMath(this.tex, {super.key, required this.style, required this.fallback});
+  final String tex;
+  final TextStyle style;
+  final String fallback;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withNoTextScaling(
+        child: _DryBaseline(child: Math.tex(tex, mathStyle: MathStyle.text, textStyle: style, onErrorFallback: (_) => Text(fallback, style: style))),
+      );
+}
+
+class _DryBaseline extends SingleChildRenderObjectWidget {
+  const _DryBaseline({super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderDryBaseline();
+}
+
+class _RenderDryBaseline extends RenderProxyBox {
+  @override
+  double? computeDryBaseline(BoxConstraints constraints, TextBaseline baseline) => getDryLayout(constraints).height * .78;
+}
+
 class InlineMathBuilder extends MarkdownElementBuilder {
   @override
   Widget? visitElementAfterWithContext(BuildContext context, md.Element element, TextStyle? preferredStyle, TextStyle? parentStyle) {
     final style = (parentStyle ?? preferredStyle ?? const TextStyle()).copyWith(color: C.text);
-    final math = Math.tex(element.textContent, mathStyle: MathStyle.text, textStyle: style, onErrorFallback: (_) => Text('\$${element.textContent}\$', style: style));
-    // Dentro de la frase, como una palabra más: suelta saltaría de línea.
+    final math = InlineMath(element.textContent, style: style, fallback: '\$${element.textContent}\$');
     return Text.rich(TextSpan(children: [WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: math)]));
+  }
+}
+
+class InkBuilder extends MarkdownElementBuilder {
+  InkBuilder({this.layer = false});
+
+  final bool layer;
+
+  static Map<String, MarkdownElementBuilder> both({bool layer = false}) {
+    final b = InkBuilder(layer: layer);
+    return {'mark': b, 'gap': b};
+  }
+
+  @override
+  Widget? visitElementAfterWithContext(BuildContext context, md.Element element, TextStyle? preferredStyle, TextStyle? parentStyle) {
+    final base = parentStyle ?? preferredStyle ?? const TextStyle();
+    final out = <InlineSpan>[];
+    _walk(context, element, base, out);
+    return Text.rich(TextSpan(children: out));
+  }
+
+  void _walk(BuildContext context, md.Element e, TextStyle st, List<InlineSpan> out, [GestureRecognizer? tap]) {
+    final a = Tq.of(context).accent;
+    final s = switch (e.tag) {
+      'mark' => st.copyWith(backgroundColor: layer ? markerTag : flatMarker),
+      'gap' => st.copyWith(backgroundColor: C.veil(.07), decoration: TextDecoration.underline, decorationColor: C.dim, decorationThickness: 1.5),
+      'strong' => st.copyWith(fontWeight: FontWeight.w700),
+      'em' => st.copyWith(fontStyle: FontStyle.italic),
+      'del' => st.copyWith(decoration: TextDecoration.lineThrough),
+      'code' => st.copyWith(fontFamily: 'GeistMono', fontSize: Fs.sm),
+      'a' => st.copyWith(color: a, decoration: TextDecoration.underline, decorationColor: a.withValues(alpha: .4)),
+      _ => st,
+    };
+    if (e.tag == 'math') {
+      out.add(WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, style: s, child: InlineMath(e.textContent, style: s, fallback: e.textContent)));
+      return;
+    }
+    final href = e.attributes['href'];
+    if (e.tag == 'a' && href != null) tap = TapGestureRecognizer()..onTap = () => openNoteLink(context, href);
+    for (final n in e.children ?? const <md.Node>[]) {
+      n is md.Element ? _walk(context, n, s, out, tap) : out.add(TextSpan(text: n.textContent, style: s, recognizer: tap));
+    }
   }
 }
 
@@ -154,14 +224,14 @@ final _langNames = {
 
 String langName(String l) => _langNames[l] ?? (l.isEmpty ? tr('Code', 'Código') : l[0].toUpperCase() + l.substring(1));
 
-const _mono = TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, height: 1.55, color: Color(0xFFE6EDF3));
+TextStyle get _mono => TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, height: 1.55, color: C.light ? const Color(0xFF24292F) : const Color(0xFFE6EDF3));
 
 TextSpan highlightCode(String code, String lang) {
   final known = lang.isNotEmpty && _hl.getLanguage(lang) != null;
   if (!known) return TextSpan(text: code, style: _mono);
   try {
     final r = _hl.highlight(code: code, language: lang);
-    final theme = {...githubDarkTheme}..remove('root');
+    final theme = {...(C.light ? githubTheme : githubDarkTheme)}..remove('root');
     final rend = TextSpanRenderer(_mono, theme);
     r.render(rend);
     return rend.span ?? TextSpan(text: code, style: _mono);
@@ -169,6 +239,26 @@ TextSpan highlightCode(String code, String lang) {
     return TextSpan(text: code, style: _mono);
   }
 }
+
+List<List<TextSpan>> highlightLines(String code, String lang) {
+  final out = <List<TextSpan>>[[]];
+  void walk(InlineSpan s, TextStyle? over) {
+    if (s is! TextSpan) return;
+    final st = over?.merge(s.style) ?? s.style;
+    for (final (i, part) in (s.text ?? '').split('\n').indexed) {
+      if (i > 0) out.add([]);
+      if (part.isNotEmpty) out.last.add(TextSpan(text: part, style: st));
+    }
+    for (final c in s.children ?? const <InlineSpan>[]) {
+      walk(c, st);
+    }
+  }
+
+  walk(highlightCode(code, lang), null);
+  return out;
+}
+
+Color get codePaper => C.light ? C.veil(.05) : C.bg;
 
 class CodeBlock extends StatelessWidget {
   const CodeBlock({super.key, required this.code, required this.lang});
@@ -179,7 +269,7 @@ class CodeBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: Sp.sm),
-      decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(R.md)),
+      decoration: BoxDecoration(color: codePaper, borderRadius: BorderRadius.circular(R.md)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
           height: 34,
@@ -187,7 +277,7 @@ class CodeBlock extends StatelessWidget {
           child: Row(children: [
             Icon(Ic.code, size: 13, color: C.faint),
             const SizedBox(width: 6),
-            Expanded(child: Text(langName(lang), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted))),
+            Expanded(child: Text(langName(lang), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted))),
             Hover(
               onTap: () {
                 Clipboard.setData(ClipboardData(text: code));
@@ -226,7 +316,7 @@ class MathBlock extends StatelessWidget {
             child: Math.tex(
               tex,
               mathStyle: MathStyle.display,
-              textStyle: const TextStyle(fontSize: 18, color: C.text),
+              textStyle: TextStyle(fontSize: 18, color: C.text),
               onErrorFallback: (e) => Text('$tex\n(${e.message})', style: _mono.copyWith(color: C.red, fontSize: Fs.xs)),
             ),
           ),
@@ -265,16 +355,16 @@ class Callout extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: Sp.sm),
       padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.md, Sp.md + 2, Sp.md),
-      decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.md)),
+      decoration: BoxDecoration(color: C.light ? Color.alphaBlend(color.withValues(alpha: .07), C.s2) : C.s4, borderRadius: BorderRadius.circular(R.md)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Icon(icon, size: 16, color: color),
           const SizedBox(width: 8),
-          Expanded(child: Text(title.isEmpty ? name : title, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text))),
+          Expanded(child: Text(title.isEmpty ? name : title, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text))),
         ]),
         if (body.isNotEmpty) ...[
           const SizedBox(height: 6),
-          MarkdownBody(data: body, styleSheet: styleSheet, builders: {'pre': RichBlockBuilder(styleSheet: styleSheet, depth: depth, trail: trail), 'math': InlineMathBuilder(), 'icon': IconBuilder()}, inlineSyntaxes: [InlineMathSyntax(), IconSyntax()], onTapLink: (_, href, _) => openNoteLink(context, href)),
+          MarkerLayer(child: MarkdownBody(data: body, styleSheet: styleSheet, builders: {'pre': RichBlockBuilder(styleSheet: styleSheet, depth: depth, trail: trail), 'math': InlineMathBuilder(), ...InkBuilder.both(layer: true), 'icon': IconBuilder()}, inlineSyntaxes: [InlineMathSyntax(), GapSyntax(), MarkSyntax(), IconSyntax()], onTapLink: (_, href, _) => openNoteLink(context, href))),
         ],
       ]),
     );
@@ -413,7 +503,7 @@ class FlowDiagram extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: Sp.sm),
       padding: const EdgeInsets.all(Sp.lg),
-      decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(R.md)),
+      decoration: BoxDecoration(color: codePaper, borderRadius: BorderRadius.circular(R.md)),
       child: LayoutBuilder(builder: (context, c) {
         final scale = max(.8, min(1.0, c.maxWidth / max(1.0, w)));
         final box = SizedBox(
@@ -430,7 +520,7 @@ class FlowDiagram extends StatelessWidget {
     );
   }
 
-  static const _font = TextStyle(fontSize: Fs.sm, height: 1.3, fontWeight: FontWeight.w500, color: C.text);
+  static TextStyle get _font => TextStyle(fontSize: Fs.sm, height: 1.3, fontWeight: FontWeight.w500, color: C.text);
 
   static void _layout(Map<String, _Node> nodes, List<_Edge> edges, bool lr) {
     final out = <String, List<String>>{};
@@ -521,9 +611,9 @@ class _FlowPainter extends CustomPainter {
   final List<_Edge> edges;
   final bool lr;
 
-  static const _fill = Color(0xFF242424);
-  static const _stroke = Color(0x33FFFFFF);
-  static const _line = Color(0x8CFFFFFF);
+  static Color get _fill => C.light ? C.s4 : const Color(0xFF242424);
+  static Color get _stroke => C.lineStrong;
+  static Color get _line => C.light ? C.dim : const Color(0x8CFFFFFF);
 
   Offset _port(_Node n, bool out) {
     final r = n.pos & n.size;

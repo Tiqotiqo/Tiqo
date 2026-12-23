@@ -147,7 +147,7 @@ Widget noteImage(BuildContext context, Uri uri, String? title, String? alt) {
         ),
       ),
       if (caption.isNotEmpty && caption.toLowerCase() != 'imagen')
-        Padding(padding: const EdgeInsets.only(top: 6), child: Text(caption, style: const TextStyle(fontSize: Fs.xs, color: C.faint))),
+        Padding(padding: const EdgeInsets.only(top: 6), child: Text(caption, style: TextStyle(fontSize: Fs.xs, color: C.faint))),
     ]),
   );
 }
@@ -172,7 +172,7 @@ class IconSyntax extends md.InlineSyntax {
 class IconBuilder extends MarkdownElementBuilder {
   @override
   Widget? visitElementAfterWithContext(BuildContext context, md.Element element, TextStyle? preferredStyle, TextStyle? parentStyle) {
-    final st = parentStyle ?? preferredStyle ?? const TextStyle(fontSize: Fs.base, color: C.text);
+    final st = parentStyle ?? preferredStyle ?? TextStyle(fontSize: Fs.base, color: C.text);
     final size = (st.fontSize ?? 15.5) * 1.05;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 1),
@@ -186,7 +186,6 @@ class EmbedBlock extends StatelessWidget {
   final String source;
   final int depth;
 
-  /// Notas abiertas por encima: una que ya está no se vuelve a incrustar.
   final Set<String> trail;
 
   @override
@@ -211,7 +210,7 @@ class EmbedBlock extends StatelessWidget {
       return Hover(
         onTap: () => openNoteFile(context, target),
         r: R.md,
-        color: C.s4,
+        color: C.fill,
         padding: const EdgeInsets.all(Sp.md),
         builder: (h) => Row(children: [
           Icon(name.toLowerCase().endsWith('.pdf') ? Ic.pdf : Ic.file, size: 20, color: f == null ? C.dim : C.text2),
@@ -219,7 +218,7 @@ class EmbedBlock extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: f == null ? C.faint : C.text)),
-              Text(f == null ? tr('Not among your files', 'No está entre tus archivos') : (page == null ? tr('Tap to open', 'Toca para abrir') : tr('Open at page $page', 'Abrir en la página $page')), style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+              Text(f == null ? tr('Not among your files', 'No está entre tus archivos') : (page == null ? tr('Tap to open', 'Toca para abrir') : tr('Open at page $page', 'Abrir en la página $page')), style: TextStyle(fontSize: Fs.xs, color: C.faint)),
             ]),
           ),
           Icon(Ic.chevronRight, size: 15, color: h ? C.text2 : C.dim),
@@ -246,7 +245,7 @@ class EmbedBlock extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm),
         child: blocks.isEmpty
-            ? Text(tr('Empty note', 'Nota vacía'), style: const TextStyle(fontSize: Fs.sm, color: C.dim))
+            ? Text(tr('Empty note', 'Nota vacía'), style: TextStyle(fontSize: Fs.sm, color: C.dim))
             : NoteMd(n.body.substring(blocks.first.start, blocks.last.end), folder: n.folder, depth: depth + 1, trail: {...trail, n.id}),
       ),
     );

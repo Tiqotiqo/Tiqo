@@ -5,6 +5,8 @@ import 'package:markdown/markdown.dart' as md;
 import '../../app/icons.dart';
 import '../../app/native/win_native.dart' show openExternal;
 import '../../data/vault.dart';
+import '../../logic/note_gaps.dart';
+import 'marker_layer.dart';
 import '../../logic/note_blocks.dart';
 import '../kit.dart';
 import 'md_blocks.dart';
@@ -21,7 +23,6 @@ String linkify(String body) => body.replaceAllMapped(_codeOrLink, (m) {
       return '[$label]($kind:${Uri.encodeComponent(target)})';
     });
 
-/// `#etiqueta` dentro del texto: se toca y filtra la Bóveda.
 class TagSyntax extends md.InlineSyntax {
   TagSyntax() : super(r'(?<![\w#/&])#([A-Za-z0-9_\u00C0-\u024F][A-Za-z0-9_\u00C0-\u024F/-]*)');
 
@@ -67,17 +68,14 @@ class CheckMark extends StatelessWidget {
       );
 }
 
-/// El Markdown de una nota tal como se lee en toda la Bóveda: la nota abierta, sus bloques y las notas incrustadas.
 class NoteMd extends StatelessWidget {
   const NoteMd(this.data, {super.key, this.folder = '', this.depth = 0, this.trail = const {}, this.raw = false, this.onCheck});
   final String data;
   final String folder;
   final int depth;
 
-  /// Notas que ya están abiertas por encima, para no incrustar una dentro de sí misma.
   final Set<String> trail;
 
-  /// Código o fórmula: sin enlaces ni etiquetas dentro.
   final bool raw;
   final void Function(int index)? onCheck;
 
@@ -85,12 +83,12 @@ class NoteMd extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = mdStyle(context);
     var n = 0;
-    return MarkdownBody(
+    return MarkerLayer(child: MarkdownBody(
       data: prepRich(raw ? data : linkify(prepEmbeds(data))),
       softLineBreak: true,
       styleSheet: style,
-      builders: {'pre': RichBlockBuilder(styleSheet: style, depth: depth, trail: trail), 'math': InlineMathBuilder(), 'icon': IconBuilder()},
-      inlineSyntaxes: [InlineMathSyntax(), IconSyntax(), TagSyntax()],
+      builders: {'pre': RichBlockBuilder(styleSheet: style, depth: depth, trail: trail), 'math': InlineMathBuilder(), ...InkBuilder.both(layer: true), 'icon': IconBuilder()},
+      inlineSyntaxes: [InlineMathSyntax(), GapSyntax(), MarkSyntax(), IconSyntax(), TagSyntax()],
       imageBuilder: (uri, title, alt) => noteImage(context, uri, title, alt),
       onTapLink: (text, href, title) => openNoteLink(context, href, folder: folder),
       checkboxBuilder: (on) {
@@ -102,11 +100,10 @@ class NoteMd extends StatelessWidget {
           child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onCheck!(i), child: box),
         );
       },
-    );
+    ));
   }
 }
 
-/// Las propiedades de la cabecera, leídas como ficha en vez de como texto suelto.
 class NoteProps extends StatelessWidget {
   const NoteProps(this.source, {super.key});
   final String source;
@@ -122,7 +119,7 @@ class NoteProps extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 5),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(width: 116, child: Text(k, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint, height: 1.5))),
+              SizedBox(width: 116, child: Text(k, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint, height: 1.5))),
               Expanded(
                 child: vs.length > 1 || (vs.isNotEmpty && k.toLowerCase() == 'tags')
                     ? Wrap(spacing: 6, runSpacing: 6, children: [
