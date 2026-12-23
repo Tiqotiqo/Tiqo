@@ -1,6 +1,5 @@
 part of 'calendar_view.dart';
 
-/// Nuevo en un hueco: en escritorio la ficha nace pegada al hueco dibujado; en el móvil, en una hoja.
 Future<void> showNewAt(BuildContext context, DateTime when, {int minutes = 30, bool allDay = false, Rect? near}) {
   final body = _NewAt(when: when, minutes: minutes, allDay: allDay, host: context);
   if (near == null || MediaQuery.sizeOf(context).width < 600) return showSqDialog(context, width: 360, builder: (_) => body);
@@ -30,7 +29,6 @@ Future<void> showNewAt(BuildContext context, DateTime when, {int minutes = 30, b
     transitionBuilder: (_, a, _, child) => FadeTransition(
       opacity: CurvedAnimation(parent: a, curve: const Interval(0, .6), reverseCurve: Mo.exit),
       child: ScaleTransition(
-        // La ficha mide 332 de ancho y sale del borde que toca al hueco.
         alignment: Alignment((left + (origin.x + 1) / 2 * w) / size.width * 2 - 1, (top + (origin.y + 1) / 2 * h) / size.height * 2 - 1),
         scale: Tween(begin: .82, end: 1.0).animate(CurvedAnimation(parent: a, curve: Mo.enter, reverseCurve: Mo.exit)),
         child: child,
@@ -102,10 +100,10 @@ class _NewAtState extends State<_NewAt> {
         Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
           Expanded(
             child: FitText(widget.allDay ? day : _span(from, widget.minutes),
-                minScale: .7, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                minScale: .7, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
           ),
           const SizedBox(width: Sp.sm),
-          Text(widget.allDay ? tr('All day', 'Todo el día') : studyTime(widget.minutes), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
+          Text(widget.allDay ? tr('All day', 'Todo el día') : studyTime(widget.minutes), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
         ]),
         const SizedBox(height: Sp.md),
         Field(controller: _c, hint: _event ? tr('Event title', 'Título del evento') : tr('What needs doing?', '¿Qué hay que hacer?'), autofocus: true, onSubmit: (_) => _ok()),

@@ -483,7 +483,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
               child: Align(
                 alignment: Alignment.bottomLeft,
                 child: Text(tr('${all.where((t) => t.begin != null || t.isOpen).length} tasks', '${all.where((t) => t.begin != null || t.isOpen).length} tareas'),
-                    style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+                    style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
               ),
             ),
           ),
@@ -499,7 +499,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
           ),
         ]),
       ),
-      const Divider(height: 1, thickness: 1, color: C.lineSoft),
+      Divider(height: 1, thickness: 1, color: C.lineSoft),
       Expanded(
         child: LayoutBuilder(builder: (context, box) {
         final fullH = math.max(canvasH + _rowH * 3, box.maxHeight);
@@ -652,12 +652,11 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
     final made = count == 0
         ? const SizedBox()
         : Text(tr('$pct% done', '$pct % hecho'),
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]));
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]));
     final simple = IconBtn(Ic.list, tip: tr('Simple view (the classic one)', 'Vista simple (la de siempre)'), size: 32, iconSize: 16, onTap: () => AppState.instance.setSetting('timelineStyle', 'simple'));
     return Padding(
       padding: const EdgeInsets.fromLTRB(kSide, Sp.xs, kSide, Sp.sm),
       child: LayoutBuilder(builder: (context, c) {
-        // Con la ficha de una tarea al lado no caben en una fila: los días bajan a la segunda.
         if (c.maxWidth < 660) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: groups)), const SizedBox(width: Sp.md), Expanded(child: made), simple]),
@@ -694,10 +693,10 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
             color: hot ? C.hover : null,
             padding: EdgeInsets.only(left: pageSide(context), right: Sp.md),
             child: Row(children: [
-              AnimatedRotation(turns: open ? .25 : 0, duration: Mo.base, curve: Mo.ease, child: const Icon(Ic.chevronRight, size: 14, color: C.faint)),
+              AnimatedRotation(turns: open ? .25 : 0, duration: Mo.base, curve: Mo.ease, child: Icon(Ic.chevronRight, size: 14, color: C.faint)),
               const SizedBox(width: 6),
-              Expanded(child: Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w600))),
-              Text('${r.count}', style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()])),
+              Expanded(child: Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w600))),
+              Text('${r.count}', style: TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()])),
             ]),
           ),
         ),
@@ -761,7 +760,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
               decoration: BoxDecoration(color: C.primary, borderRadius: BorderRadius.circular(R.xs), boxShadow: kDepth),
               alignment: Alignment.center,
               child: Text(n == 1 ? _d(e) : tr('${_d(s)} → ${_d(e)} · $n days', '${_d(s)} → ${_d(e)} · $n días'),
-                  style: const TextStyle(fontSize: Fs.xxs, color: C.onPrimary, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
+                  style: TextStyle(fontSize: Fs.xxs, color: C.onPrimary, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
             ),
           ),
           Positioned(left: 0, top: 26, width: w, height: _barH, child: CustomPaint(painter: _DashedBox(C.text2))),
@@ -804,12 +803,12 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
       height: 5,
       child: IgnorePointer(
         child: DecoratedBox(
-          decoration: BoxDecoration(color: const Color(0x1AFFFFFF), borderRadius: BorderRadius.circular(3)),
+          decoration: BoxDecoration(color: C.veil(.1), borderRadius: BorderRadius.circular(3)),
           child: Align(
             alignment: Alignment.centerLeft,
             child: FractionallySizedBox(
               widthFactor: p.clamp(0, 1),
-              child: DecoratedBox(decoration: BoxDecoration(color: const Color(0x7AFFFFFF), borderRadius: BorderRadius.circular(3))),
+              child: DecoratedBox(decoration: BoxDecoration(color: C.veil(.48), borderRadius: BorderRadius.circular(3))),
             ),
           ),
         ),
@@ -869,7 +868,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
             width: 10,
             height: 10,
             decoration: BoxDecoration(
-              color: t.isDone ? color.withValues(alpha: .45) : Color.lerp(color, Colors.white, .22),
+              color: t.isDone ? color.withValues(alpha: .45) : (C.light ? C.ink(color) : Color.lerp(color, Colors.white, .22)),
               borderRadius: BorderRadius.circular(2),
               border: conflict ? Border.all(color: _clash, width: 1.4) : null,
             ),
@@ -877,8 +876,8 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
         ),
       );
     } else {
-      final base = t.isDone ? C.s4 : (hot ? C.s7 : C.s6);
-      final fill = t.isDone ? C.s5 : C.picked;
+      final base = t.isDone ? (C.light ? C.s3 : C.s4) : (hot ? C.s7 : C.s6);
+      final fill = t.isDone ? (C.light ? C.s6 : C.s5) : C.picked;
       body = AnimatedContainer(
         duration: Mo.fast,
         decoration: BoxDecoration(
@@ -909,7 +908,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: Fs.xs + .5, fontWeight: FontWeight.w500, color: t.isDone ? C.muted : C.text, height: 1.2)),
                     ),
-                    if (measured) Text('${(p * 100).round()} %', style: const TextStyle(fontSize: Fs.xxs, color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
+                    if (measured) Text('${(p * 100).round()} %', style: TextStyle(fontSize: Fs.xxs, color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
                   ]),
                 ),
               ),
@@ -933,7 +932,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                 child: Text.rich(
                   TextSpan(children: [
                     TextSpan(text: label, style: TextStyle(color: t.isDone ? C.muted : C.text2, fontWeight: FontWeight.w600)),
-                    TextSpan(text: '  ${_d(e)}', style: const TextStyle(color: C.faint)),
+                    TextSpan(text: '  ${_d(e)}', style: TextStyle(color: C.faint)),
                   ]),
                   style: const TextStyle(fontSize: Fs.xs),
                 ),
@@ -971,7 +970,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                   alignment: Alignment.center,
                   child: Text(
                     t.milestone || days == 1 ? _d(e) : tr('${_d(s)} → ${_d(e)} · $days days', '${_d(s)} → ${_d(e)} · $days días'),
-                    style: const TextStyle(fontSize: Fs.xxs, color: C.onPrimary, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
+                    style: TextStyle(fontSize: Fs.xxs, color: C.onPrimary, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
                   ),
                 ),
               ),
@@ -1062,9 +1061,9 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
     return Container(
       height: 40,
       padding: EdgeInsets.fromLTRB(MediaQuery.sizeOf(context).width < 600 ? M.side : leftW + Sp.lg, 0, Sp.sm, 0),
-      decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.lineSoft))),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: C.lineSoft))),
       child: Row(children: [
-        if (bad) ...[const Icon(Ic.triangleAlert, size: 14, color: _clash), const SizedBox(width: Sp.sm)],
+        if (bad) ...[Icon(Ic.triangleAlert, size: 14, color: _clash), const SizedBox(width: Sp.sm)],
         Expanded(
           child: AnimatedSwitcher(
             duration: Mo.fast,
@@ -1159,7 +1158,7 @@ Color _soft(Color c) {
   return Color.from(alpha: 1, red: c.r + (g - c.r) * .35, green: c.g + (g - c.g) * .35, blue: c.b + (g - c.b) * .35);
 }
 
-const _clash = Color(0xFFE8708F);
+Color get _clash => C.light ? C.rose : const Color(0xFFE8708F);
 
 int _days(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 
@@ -1176,7 +1175,7 @@ class _HeadPainter extends CustomPainter {
   final String zoom;
   final ScrollController scroll;
 
-  void _text(Canvas canvas, String s, Offset at, {Color color = C.faint, FontWeight w = FontWeight.w500, double size = Fs.xs, bool center = false}) {
+  void _text(Canvas canvas, String s, Offset at, {Color? color, FontWeight w = FontWeight.w500, double size = Fs.xs, bool center = false}) { color ??= C.faint;
     final tp = TextPainter(
       text: TextSpan(text: s, style: TextStyle(fontFamily: appFont, color: color, fontSize: size, fontWeight: w, fontFeatures: const [FontFeature.tabularFigures()])),
       textDirection: TextDirection.ltr,
@@ -1256,7 +1255,7 @@ class _GridPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final weekend = Paint()..color = const Color(0x06FFFFFF);
+    final weekend = Paint()..color = C.veil(.024);
     final dot = Paint()..color = C.dim.withValues(alpha: .45);
     for (var i = 0; i < days; i++) {
       final d = _plus(first, i);
@@ -1297,7 +1296,7 @@ class _LinkPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final sorted = [...links]..sort((a, b) => (a.bad ? 2 : (a.hot ? 1 : 0)).compareTo(b.bad ? 2 : (b.hot ? 1 : 0)));
     for (final l in sorted) {
-      final color = l.bad ? _clash : (l.hot ? C.text2.withValues(alpha: .8) : const Color(0x3DFFFFFF));
+      final color = l.bad ? _clash : (l.hot ? C.text2.withValues(alpha: .8) : C.veil(.24));
       final p = Paint()
         ..color = color
         ..strokeWidth = l.bad || l.hot ? 1.3 : 1

@@ -1,6 +1,5 @@
 part of 'calendar_view.dart';
 
-/// La agenda ancha: el día a la izquierda, lo suyo a la derecha, y los días libres plegados en una línea de puntos.
 class _Agenda extends StatelessWidget {
   const _Agenda({required this.start, required this.tasksOn, required this.spans, required this.onDay});
   final DateTime start;
@@ -36,7 +35,7 @@ class _Agenda extends StatelessWidget {
       if (month != null && m != month) {
         rows.add(Padding(
           padding: const EdgeInsets.fromLTRB(100, Sp.xl, 0, Sp.sm),
-          child: Text(m, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text)),
+          child: Text(m, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text)),
         ));
       }
       month = m;
@@ -53,10 +52,10 @@ class _Agenda extends StatelessWidget {
               builder: (_) => SizedBox(
                 width: 68,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${d.day}', style: TextStyle(fontSize: Fs.x3, height: 1, fontWeight: FontWeight.w700, letterSpacing: -1, color: d == today ? todayColor : C.text2, fontFeatures: const [FontFeature.tabularFigures()])),
+                  Text('${d.day}', style: TextStyle(fontSize: Fs.x3, height: 1, fontWeight: FontWeight.w700, letterSpacing: -1, color: d == today ? C.text : C.muted, fontFeatures: const [FontFeature.tabularFigures()])),
                   const SizedBox(height: 4),
                   Text(d == today ? tr('Today', 'Hoy') : (d == addDays(today, 1) ? tr('Tomorrow', 'Mañana') : toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(d))),
-                      maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: d == today ? todayColor : C.faint)),
+                      maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: d == today ? nowColor : C.faint)),
                 ]),
               ),
             ),
@@ -68,7 +67,7 @@ class _Agenda extends StatelessWidget {
                 child: evs.isEmpty && ts.isEmpty
                     ? Padding(
                         padding: const EdgeInsets.all(Sp.md),
-                        child: Text(tr('Nothing today. The rest is below.', 'Nada para hoy. Lo demás, debajo.'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
+                        child: Text(tr('Nothing today. The rest is below.', 'Nada para hoy. Lo demás, debajo.'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
                       )
                     : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         for (final e in evs) _EventRow(event: e),
@@ -101,7 +100,7 @@ class _FreeDays extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(left: 100, bottom: Sp.lg),
       child: Row(children: [
-        Text(days.length == 1 ? tr('${name(days.first)} is free', '${name(days.first)}, libre') : tr('${days.length} free days', '${days.length} días libres'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.dim)),
+        Text(days.length == 1 ? tr('${name(days.first)} is free', '${name(days.first)}, libre') : tr('${days.length} free days', '${days.length} días libres'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.dim)),
         const SizedBox(width: Sp.md),
         for (final d in days.take(20))
           Tooltip(

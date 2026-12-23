@@ -94,7 +94,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
       padding: const EdgeInsets.all(Sp.xl),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          Expanded(child: Text(tr('Calendars', 'Calendarios'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3))),
+          Expanded(child: Text(tr('Calendars', 'Calendarios'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3))),
         ]),
         const SizedBox(height: Sp.md),
         if (s.sources.isEmpty)
@@ -117,7 +117,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
             decoration: sqBox(color: C.s3, r: R.md, border: C.lineSoft),
             child: Column(children: [
               for (final (i, c) in s.sources.values.indexed) ...[
-                if (i > 0) const Divider(height: 1, thickness: 1, color: C.lineSoft),
+                if (i > 0) Divider(height: 1, thickness: 1, color: C.lineSoft),
                 SizedBox(
                   height: 48,
                   child: Row(children: [
@@ -139,14 +139,14 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
                     const SizedBox(width: Sp.sm),
                     Expanded(
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text)),
+                        Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text)),
                         const SizedBox(height: 1),
                         Text(
                           '${tr('${s.events.values.where((e) => e.calendar == c.id).length} events', '${s.events.values.where((e) => e.calendar == c.id).length} eventos')}'
                           '${c.synced == null ? '' : ' · ${fmt.format(c.synced!)}'}${c.url.isEmpty ? tr(' · file', ' · archivo') : ''}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: Fs.xs, color: C.faint),
+                          style: TextStyle(fontSize: Fs.xs, color: C.faint),
                         ),
                       ]),
                     ),
@@ -185,7 +185,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
                     const SizedBox(width: Sp.sm),
                     Expanded(child: Field(controller: _url, hint: tr('https://… or webcal://… (.ics)', 'https://… o webcal://… (.ics)'), dense: true, onSubmit: (_) => _subscribe())),
                   ]),
-                  if (_error != null) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: Text(_error!, style: const TextStyle(color: C.red, fontSize: Fs.xs))),
+                  if (_error != null) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: Text(_error!, style: TextStyle(color: C.red, fontSize: Fs.xs))),
                   const SizedBox(height: Sp.sm),
                   Align(
                     alignment: Alignment.centerRight,
@@ -241,10 +241,10 @@ Future<void> showEvent(BuildContext context, CalEvent e) async {
       }),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(toBeginningOfSentenceCase(e.allDay ? DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(e.start) : '${f.format(e.start)} - ${fmtTime(e.end)}'),
-            style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500)),
+            style: TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500)),
         if (src != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(src.name, style: TextStyle(fontSize: Fs.xs, color: Color(src.color), fontWeight: FontWeight.w500))),
-        if (e.location.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: Text(e.location, style: const TextStyle(fontSize: Fs.sm, color: C.muted))),
-        if (e.notes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: SelectableText(e.notes, style: const TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.45))),
+        if (e.location.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: Text(e.location, style: TextStyle(fontSize: Fs.sm, color: C.muted))),
+        if (e.notes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: SelectableText(e.notes, style: TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.45))),
       ]),
     ),
   );
@@ -356,7 +356,7 @@ class _EventEditorState extends State<_EventEditor> {
         r: R.sm,
         color: C.s7,
         padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: 9),
-        builder: (h) => Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
+        builder: (h) => Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, color: C.text, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
       );
 
   @override
@@ -372,7 +372,7 @@ class _EventEditorState extends State<_EventEditor> {
       padding: const EdgeInsets.all(Sp.xl),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text(editing ? tr('Edit event', 'Editar evento') : tr('New event', 'Nuevo evento'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4))),
+          Expanded(child: Text(editing ? tr('Edit event', 'Editar evento') : tr('New event', 'Nuevo evento'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4))),
           if (editing) IconBtn(Ic.trash2, tip: tr('Delete event', 'Borrar evento'), onTap: _delete),
         ]),
         const SizedBox(height: Sp.lg),
@@ -381,13 +381,13 @@ class _EventEditorState extends State<_EventEditor> {
           duration: Mo.base,
           curve: Mo.enter,
           alignment: Alignment.topLeft,
-          child: _empty ? Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('Give it a title to save it.', 'Ponle un título para guardarlo.'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.late))) : const SizedBox(width: double.infinity),
+          child: _empty ? Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('Give it a title to save it.', 'Ponle un título para guardarlo.'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.late))) : const SizedBox(width: double.infinity),
         ),
         const SizedBox(height: Sp.lg),
         row(Ic.calendar, Row(children: [
           Expanded(child: Align(alignment: Alignment.centerLeft, child: _pick(dayLabel, _pickDay))),
           const SizedBox(width: Sp.sm),
-          Text(tr('All day', 'Todo el día'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted)),
+          Text(tr('All day', 'Todo el día'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted)),
           const SizedBox(width: Sp.sm),
           Toggle(_allDay, (v) => setState(() => _allDay = v)),
         ])),
@@ -403,7 +403,7 @@ class _EventEditorState extends State<_EventEditor> {
                     Ic.clock,
                     Wrap(spacing: Sp.sm, runSpacing: Sp.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
                       _pick(fmtTime(_at(_from)), () => _pickTime(true)),
-                      Text(tr('to', 'a'), style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+                      Text(tr('to', 'a'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
                       _pick(fmtTime(_at(_to)), () => _pickTime(false)),
                       Text(len > 0 ? studyTime(len) : tr('ends before it starts', 'acaba antes de empezar'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: len > 0 ? C.faint : C.late, fontFeatures: const [FontFeature.tabularFigures()])),
                     ]),

@@ -6,6 +6,7 @@ import '../../mobile/m_kit.dart';
 import '../../mobile/m_quick.dart' show showMQuickAdd;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -23,7 +24,7 @@ import '../tasks/quick_add.dart';
 import '../tasks/task_detail.dart';
 import '../tasks/task_tile.dart';
 import '../../app/icons.dart';
-import '../today/day_strip.dart' show todayColor, todayInk;
+import '../today/day_strip.dart' show DayNumber, nowColor;
 import 'calendars_dialog.dart';
 import '../../app/lang.dart';
 import '../motion/motion.dart' show StrikeText;
@@ -33,8 +34,8 @@ part 'zoom_switch.dart';
 part 'new_at.dart';
 part 'agenda.dart';
 part 'year.dart';
+part 'day_pull.dart';
 
-/// El margen de los lados en escritorio: título, rejillas y agenda empiezan en la misma línea.
 const _edge = Sp.xl + 2;
 
 enum CalMode { month, week, threeDays, day, agenda, year }
@@ -59,7 +60,6 @@ class _CalendarViewState extends State<CalendarView> {
     AppState.instance.setSetting('calMode', m.index);
   }
 
-  /// Cambia de vista sin soltar el día que se estaba mirando.
   void _to(CalMode m, {DateTime? day}) => setState(() {
         var d = day ?? _selected;
         final away = _mode == CalMode.month ? d.year != _focus.year || d.month != _focus.month : _mode == CalMode.year && d.year != _focus.year;
@@ -201,9 +201,10 @@ class _CalendarViewState extends State<CalendarView> {
       Padding(
         padding: wide ? const EdgeInsets.fromLTRB(_edge, Sp.xl, Sp.lg + 2, Sp.md) : const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.md),
         child: LayoutBuilder(builder: (context, c) {
-          final one = c.maxWidth >= 1000 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+          final low = MediaQuery.sizeOf(context).height < 480;
+          final one = c.maxWidth >= (low ? 700 : 1000) * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
           final phone = c.maxWidth < 520;
-          final shown = phone && (_mode != CalMode.day && _mode != CalMode.year)
+          final shown = (phone || (low && one)) && (_mode != CalMode.day && _mode != CalMode.year)
               ? toBeginningOfSentenceCase(DateFormat(_focus.year == DateTime.now().year ? 'MMMM' : 'MMM y', Lang.code).format(_focus))
               : title;
           if (phone) {
@@ -241,7 +242,7 @@ class _CalendarViewState extends State<CalendarView> {
                           child: SizedBox(height: Fs.x3 * 1.1, child: FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
-                            child: Text(big, maxLines: 1, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
+                            child: Text(big, maxLines: 1, style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
                           )),
                         ),
                         const SizedBox(width: 4),
@@ -249,11 +250,11 @@ class _CalendarViewState extends State<CalendarView> {
                           turns: _mode == CalMode.year ? .5 : 0,
                           duration: MMo.base,
                           curve: MMo.ease,
-                          child: const Icon(Ic.mExpandMoreRounded, size: 22, color: C.muted),
+                          child: Icon(Ic.mExpandMoreRounded, size: 22, color: C.muted),
                         ),
                       ]),
                       const SizedBox(height: 2),
-                      Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
+                      Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
                     ]),
                   ),
                 ),
@@ -304,13 +305,13 @@ class _CalendarViewState extends State<CalendarView> {
                 child: Text(shown,
                     maxLines: 1,
                     softWrap: false,
-                    style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1.15)),
+                    style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1.15)),
               ),
             ),
             nav,
             if (one) ...[const SizedBox(width: Sp.md), views],
             const SizedBox(width: Sp.sm),
-            phone ? phoneTools : tools,
+            phone || (low && one) ? phoneTools : tools,
           ]);
           if (one) return head;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -385,16 +386,7 @@ class _CalendarViewState extends State<CalendarView> {
 
   Widget _swipe(bool wide, Widget child) {
     if (wide || _mode == CalMode.agenda) return child;
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onHorizontalDragEnd: (e) {
-        final v = e.primaryVelocity ?? 0;
-        if (v.abs() < 250) return;
-        HapticFeedback.selectionClick();
-        _shift(v < 0 ? 1 : -1);
-      },
-      child: child,
-    );
+    return _DayPull(onShift: _shift, child: child);
   }
 
   Widget _mAgenda(BuildContext context, AppState s) {
@@ -428,10 +420,10 @@ class _CalendarViewState extends State<CalendarView> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${d.day}',
                       textScaler: TextScaler.noScaling,
-                      style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.8, height: 1.05, color: isToday ? todayColor : C.text2, fontFeatures: const [FontFeature.tabularFigures()])),
+                      style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.8, height: 1.05, color: isToday ? C.text : C.muted, fontFeatures: const [FontFeature.tabularFigures()])),
                   Text(isToday ? tr('Today', 'Hoy') : toBeginningOfSentenceCase(DateFormat('EEE', Lang.code).format(d).replaceAll('.', '')),
                       textScaler: TextScaler.noScaling,
-                      style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w600, color: isToday ? todayColor : C.faint)),
+                      style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w600, color: isToday ? nowColor : C.faint)),
                 ]),
               ),
             ),
@@ -496,7 +488,7 @@ class _CalendarViewState extends State<CalendarView> {
     final start = addDays(first, -((first.weekday - ws) % 7));
     final today = dateOnly(DateTime.now());
     final grid = Container(
-      decoration: wide ? sqBox(color: C.s3, r: R.lg) : BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(M.radius)),
+      decoration: wide ? sqBox(color: C.light ? C.s2 : C.s3, r: R.lg, border: C.light ? C.line : null) : BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(M.radius)),
       clipBehavior: Clip.antiAlias,
       padding: EdgeInsets.only(bottom: wide ? 0 : Sp.sm),
       child: Column(children: [
@@ -507,12 +499,12 @@ class _CalendarViewState extends State<CalendarView> {
           for (var i = 0; i < 7; i++)
             Expanded(
               child: Center(
-                child: Text(wide ? toBeginningOfSentenceCase(DateFormat('EEE', Lang.code).format(addDays(start, i)).replaceAll('.', '')) : weekdayShort[(ws - 1 + i) % 7], maxLines: 1, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
+                child: Text(wide ? toBeginningOfSentenceCase(DateFormat('EEE', Lang.code).format(addDays(start, i)).replaceAll('.', '')) : weekdayShort[(ws - 1 + i) % 7], maxLines: 1, style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
               ),
             ),
         ]),
       ),
-      if (wide) const Divider(height: 1, thickness: 1, color: C.lineSoft),
+      if (wide) Divider(height: 1, thickness: 1, color: C.lineSoft),
       Expanded(
         child: Column(children: [
           for (var w = 0; w < 6; w++)
@@ -524,7 +516,7 @@ class _CalendarViewState extends State<CalendarView> {
                     padding: const EdgeInsets.only(top: 8),
                     decoration: BoxDecoration(border: Border(bottom: BorderSide(color: w < 5 ? C.lineSoft : Colors.transparent))),
                     child: Text('${isoWeek(DateTime(start.year, start.month, start.day + w * 7 + (8 - ws) % 7))}',
-                        textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xxs, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
+                        textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.xxs, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
                   ),
                 for (var i = 0; i < 7; i++)
                   Builder(builder: (_) {
@@ -556,7 +548,7 @@ class _CalendarViewState extends State<CalendarView> {
                                 },
                           child: _Hovered(builder: (over) => Container(
                             decoration: !wide ? null : BoxDecoration(
-                              color: !inMonth ? const Color(0x38000000) : (d.weekday >= 6 ? const Color(0x12000000) : Colors.transparent),
+                              color: !inMonth ? Color(C.light ? 0x09000000 : 0x38000000) : (d.weekday >= 6 ? Color(C.light ? 0x05000000 : 0x12000000) : Colors.transparent),
                               border: Border(
                                 right: BorderSide(color: i < 6 ? C.lineSoft : Colors.transparent),
                                 bottom: BorderSide(color: w < 5 ? C.lineSoft : Colors.transparent),
@@ -582,15 +574,10 @@ class _CalendarViewState extends State<CalendarView> {
                                 margin: EdgeInsets.only(top: top, left: wide ? 2 : 0),
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: isToday ? todayColor : (!wide && isSel ? C.primary : (wide && numHover ? C.s7 : Colors.transparent)),
-                                  borderRadius: BorderRadius.circular(dot / 2),
+                                  color: !wide && isSel ? C.s6 : (wide && numHover ? C.s7 : Colors.transparent),
+                                  borderRadius: BorderRadius.circular(R.sm),
                                 ),
-                                child: Text('${d.day}',
-                                    style: TextStyle(
-                                        fontSize: wide ? Fs.xs : 15,
-                                        fontWeight: isToday || isSel ? FontWeight.w700 : FontWeight.w500,
-                                        fontFeatures: const [FontFeature.tabularFigures()],
-                                        color: isToday ? todayInk : !wide && isSel ? C.onPrimary : (isSel ? C.text : (inMonth ? C.text2 : C.dim)))),
+                                child: DayNumber(d.day, today: isToday, size: wide ? Fs.sm : Fs.base, color: isSel ? C.text : (inMonth ? C.text2 : C.dim)),
                               );
                               return Column(crossAxisAlignment: wide ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
                               if (wide)
@@ -668,9 +655,9 @@ class _CalendarViewState extends State<CalendarView> {
           child: Row(children: [
             Expanded(
               child: Text(toBeginningOfSentenceCase(fmtDay(_selected, DateTime.now())),
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
             ),
-            Text('${selTasks.length + selEvents.length}', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+            Text('${selTasks.length + selEvents.length}', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
           ]),
         ),
         Expanded(
@@ -743,7 +730,6 @@ class _CalendarViewState extends State<CalendarView> {
   }
 }
 
-/// El color de su lista; sin lista, gris.
 Color _tint(AppState s, Task t) => s.listOf(t)?.colorValue ?? C.muted;
 
 List<(int, int)> layoutLanes(List<(DateTime, DateTime)> spans) {
@@ -778,14 +764,11 @@ List<(int, int)> layoutLanes(List<(DateTime, DateTime)> spans) {
   return out;
 }
 
-/// Lo de una semana del mes, colocado de una vez: lo que dura varios días es una sola barra que los cruza,
-/// y lo que no cabe se cuenta en su día.
 class _WeekBars extends StatelessWidget {
   const _WeekBars({required this.days, this.month, required this.tasksOn, required this.onMore, this.untimed = false, this.top = 31});
   final List<DateTime> days;
   final int? month;
 
-  /// Solo lo que no tiene hora: la fila de arriba de la semana.
   final bool untimed;
   final double top;
   final List<Task> Function(DateTime) tasksOn;
@@ -793,8 +776,6 @@ class _WeekBars extends StatelessWidget {
 
   static const pitch = 23.0;
 
-  /// Coloca cada cosa en su fila y devuelve también lo ocupado en cada día. Las barras largas solo se
-  /// quedan con las [long] primeras filas: el resto cede el sitio a lo que toca ese día.
   static (List<_WeekBar>, List<Set<int>>) place(List<DateTime> days, List<Task> Function(DateTime) tasksOn, {bool untimed = false, int long = 2}) {
     final s = AppState.instance;
     final n = days.length;
@@ -817,7 +798,6 @@ class _WeekBars extends StatelessWidget {
         final due = dateOnly(t.due!);
         final from = t.start == null ? due : dateOnly(t.start!);
         if (!t.isOpen || !from.isBefore(due)) {
-          // Hecha, ya no ocupa todos sus días: se queda en el que vencía.
           if (due.isBefore(first) || due.isAfter(last)) continue;
           final at = calDays(first, due);
           bars.add(_WeekBar(at, at, task: t));
@@ -862,7 +842,6 @@ class _WeekBars extends StatelessWidget {
       final (bars, taken) = place(days, tasksOn, untimed: untimed, long: max(1, (cap - 1) ~/ 2));
       final room = [for (final t in taken) t.isNotEmpty && t.reduce(max) >= cap ? cap - 1 : cap];
       final hidden = [for (var c = 0; c < n; c++) bars.where((b) => b.from <= c && b.to >= c && b.lane >= room[c]).length];
-      // Una barra que no cabe en algún día se parte y sigue al otro lado.
       final pieces = [
         for (final b in bars)
           for (var c = b.from; c <= b.to; c++)
@@ -878,8 +857,8 @@ class _WeekBars extends StatelessWidget {
       return Stack(children: [
         for (final b in pieces)
           Positioned(
-            left: b.from * cell + (b.before ? 0 : 5),
-            width: (b.to - b.from + 1) * cell - (b.before ? 0 : 5) - (b.after ? 0 : 5),
+            left: b.from * cell + (untimed ? 2 : (b.before ? 0 : 5)),
+            width: (b.to - b.from + 1) * cell - (untimed ? 6 : (b.before ? 0 : 5) + (b.after ? 0 : 5)),
             top: top + b.lane * pitch,
             height: 20,
             child: b.build(context, dim: month != null && days.sublist(b.from, b.to + 1).every((d) => d.month != month)),
@@ -887,8 +866,8 @@ class _WeekBars extends StatelessWidget {
         for (var c = 0; c < n; c++)
           if (hidden[c] > 0 && cap > 0)
             Positioned(
-              left: c * cell + 5,
-              width: cell - 10,
+              left: c * cell + (untimed ? 2 : 5),
+              width: cell - (untimed ? 6 : 10),
               top: top + (cap - 1) * pitch,
               height: 20,
               child: Hover(
@@ -915,7 +894,6 @@ class _WeekBar {
   final Task? task;
   final CalEvent? event;
 
-  /// Viene de la semana anterior o sigue en la siguiente: ese extremo va recto.
   final bool before;
   final bool after;
   int lane = 0;
@@ -947,8 +925,6 @@ class _WeekBar {
   }
 }
 
-/// Una línea del calendario. Las tareas van en gris con el punto de su lista; el tinte es de los eventos,
-/// que son los compromisos.
 class _Pill extends StatelessWidget {
   const _Pill({required this.color, required this.text, this.done = false, this.width, this.tinted = false, this.hot = false, this.radius});
   final Color color;
@@ -967,14 +943,12 @@ class _Pill extends StatelessWidget {
         margin: radius == null ? const EdgeInsets.only(bottom: 3) : EdgeInsets.zero,
         padding: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
-          color: done ? (hot ? C.hover : Colors.transparent) : (tinted ? Color.alphaBlend(color.withValues(alpha: hot ? .32 : .22), C.s3) : listTint(color, hot)),
+          color: done ? (hot ? C.hover : Colors.transparent) : Paint2.of(color, hot: hot, wash: tinted).fill,
           borderRadius: radius ?? BorderRadius.circular(R.xs),
         ),
         child: Row(children: [
-          Container(width: 6, height: 6, decoration: BoxDecoration(color: done ? C.ghost : color, shape: BoxShape.circle)),
-          const SizedBox(width: 6),
           Expanded(
-            child: DefaultTextStyle.merge(style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, height: 1.1, color: done ? C.faint : C.text2), child: StrikeText(text, struck: done, maxLines: 1, color: C.faint)),
+            child: DefaultTextStyle.merge(style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w600, height: 1.1, color: done ? C.faint : Paint2.of(color, wash: tinted).ink), child: StrikeText(text, struck: done, maxLines: 1, color: C.faint)),
           ),
         ]),
       );
@@ -991,10 +965,10 @@ class _EventRow extends StatelessWidget {
         builder: (_) => Row(children: [
           Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(event.color), shape: BoxShape.circle)),
           const SizedBox(width: Sp.md),
-          Expanded(child: Text(event.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text))),
+          Expanded(child: Text(event.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text))),
           const SizedBox(width: Sp.sm),
           Text(event.allDay ? tr('All day', 'Todo el día') : '${fmtTime(event.start)} – ${fmtTime(event.end)}',
-              style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+              style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
         ]),
       );
 }
@@ -1016,9 +990,9 @@ class _MEventRow extends StatelessWidget {
               const SizedBox(width: Sp.md),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(event.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
+                  Text(event.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
                   Text(event.allDay ? tr('All day', 'Todo el día') : '${fmtTime(event.start)} – ${fmtTime(event.end)}',
-                      maxLines: 1, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                      maxLines: 1, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
                 ]),
               ),
             ]),
@@ -1041,8 +1015,8 @@ class _MFree extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: 12),
           decoration: BoxDecoration(color: C.hover, borderRadius: BorderRadius.circular(18)),
           child: Row(children: [
-            Expanded(child: Text(label ?? tr('Free', 'Libre'), style: const TextStyle(fontSize: Fs.md, color: C.dim, fontWeight: FontWeight.w500))),
-            const Icon(Ic.plus, size: 17, color: C.dim),
+            Expanded(child: Text(label ?? tr('Free', 'Libre'), style: TextStyle(fontSize: Fs.md, color: C.dim, fontWeight: FontWeight.w500))),
+            Icon(Ic.plus, size: 17, color: C.dim),
           ]),
         ),
       );
@@ -1074,7 +1048,7 @@ class _Unscheduled extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(tr('Planned ${planned ~/ 60} h ${planned % 60} min, with ${free ~/ 60} h ${free % 60} min still free', 'Planificado ${planned ~/ 60} h ${planned % 60} min y quedan ${free ~/ 60} h ${free % 60} min libres'),
-                style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.late)),
+                style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.late)),
           ),
         const SizedBox(height: 8),
         Expanded(
@@ -1150,7 +1124,6 @@ class _CalChip extends StatelessWidget {
       );
 }
 
-/// Un día por horas para poner al lado de una lista: se sueltan tareas encima y cogen hora.
 class DayHours extends StatelessWidget {
   const DayHours({super.key, required this.day});
   final DateTime day;
@@ -1263,9 +1236,9 @@ class _DayCard extends StatelessWidget {
                       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(name, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
+                            Text(name, style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
                             const SizedBox(height: 2),
-                            Text(date, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
+                            Text(date, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
                           ]),
                         ),
                         Container(
@@ -1273,14 +1246,14 @@ class _DayCard extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(R.pill)),
                           child: Text(parts.isEmpty ? tr('Free', 'Libre') : '${ts.length + evs.length}',
-                              style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
+                              style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
                         ),
                       ]),
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(22, 0, 22, 10),
                       child: Text(parts.isEmpty ? tr('Nothing planned. A good day to get ahead.', 'Nada apuntado. Un buen día para adelantar.') : parts.join(' · '),
-                          style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+                          style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
                     ),
                     if (rows.isNotEmpty)
                       Flexible(

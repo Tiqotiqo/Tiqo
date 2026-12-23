@@ -13,7 +13,6 @@ bool _ownEvent(CalEvent e) => !e.id.startsWith('exam:') && AppState.instance.sou
 CalEvent _eventAt(CalEvent e, DateTime start, DateTime end) =>
     CalEvent(id: e.id, title: e.title, start: start, end: end, allDay: e.allDay, calendar: e.calendar, location: e.location, notes: e.notes, color: e.color);
 
-/// Lo que se está creando, moviendo o estirando ahora mismo.
 class _Live {
   const _Live(this.day, this.from, this.len, {this.title, this.color, this.id});
   final DateTime day;
@@ -26,7 +25,6 @@ class _Live {
 class _TimeGrid extends StatefulWidget {
   const _TimeGrid({super.key, required this.days, required this.tasksOn, this.bare = false, this.onDay});
 
-  /// Sin la fila de arriba: solo las horas.
   final bool bare;
   final List<DateTime> days;
   final List<Task> Function(DateTime) tasksOn;
@@ -39,7 +37,6 @@ class _TimeGrid extends StatefulWidget {
 class _TimeGridState extends State<_TimeGrid> {
   static const hourH = 64.0;
 
-  /// La hora que se estaba mirando sigue al pasar de semana a día.
   static double? _kept;
 
   late final _scroll = ScrollController(initialScrollOffset: widget.bare ? hourH * _firstHour : (_kept ?? hourH * _firstHour));
@@ -80,7 +77,6 @@ class _TimeGridState extends State<_TimeGrid> {
     setState(() => _live = l);
   }
 
-  /// Al acercarse al borde mientras se arrastra, la rejilla corre sola.
   void _near(Offset? global) {
     final box = _view.currentContext?.findRenderObject() as RenderBox?;
     var v = 0.0;
@@ -166,7 +162,6 @@ class _TimeGridState extends State<_TimeGrid> {
     final slim = phone && widget.days.length > 3;
     final rows = slim || widget.bare ? 0 : _WeekBars.place(widget.days, widget.tasksOn, untimed: true).$2.fold<int>(0, (a, t) => max(a, t.isEmpty ? 0 : t.reduce(max) + 1));
     const few = 4;
-    // Las horas empiezan en el mismo margen que el título.
     final double? hoursAt = widget.bare ? null : (phone ? M.side : _edge);
     final gutter = widget.bare || slim ? 48.0 : (phone ? 54.0 : _edge + 38);
     final nowMin = now.hour * 60 + now.minute;
@@ -250,7 +245,7 @@ class _TimeGridState extends State<_TimeGrid> {
                             child: AnimatedOpacity(
                               duration: Mo.fast,
                               opacity: showNow && (h * 60 - nowMin).abs() < 14 ? 0 : 1,
-                              child: Text(fmtHour(h), style: const TextStyle(fontSize: Fs.xxs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                              child: Text(fmtHour(h), style: TextStyle(fontSize: Fs.xxs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
                             ),
                           ),
                         if (showNow)
@@ -258,7 +253,7 @@ class _TimeGridState extends State<_TimeGrid> {
                             top: nowMin / 60 * hourH - 7,
                             left: hoursAt,
                             right: hoursAt == null ? 6 : null,
-                            child: Text(fmtTime(now), style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w700, color: todayColor, fontFeatures: const [FontFeature.tabularFigures()])),
+                            child: Text(fmtTime(now), style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w700, color: nowColor, fontFeatures: const [FontFeature.tabularFigures()])),
                           ),
                       ]),
                     ),
@@ -364,6 +359,7 @@ class _TimeGridState extends State<_TimeGrid> {
               ),
             },
             child: Stack(children: [
+              if (nowMin != null && widget.days.length > 1) Positioned.fill(right: 2, child: ColoredBox(color: C.veil(.028))),
               const Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: HourDots(hourH)))),
               for (final (i, (_, _, item)) in spans.indexed)
                 AnimatedPositioned.fromRect(
@@ -383,11 +379,11 @@ class _TimeGridState extends State<_TimeGrid> {
                 Positioned(
                   top: nowMin / 60 * hourH - 4,
                   left: 0,
-                  right: 0,
+                  right: 4,
                   child: IgnorePointer(
                     child: Row(children: [
-                      Container(width: 8, height: 8, decoration: BoxDecoration(color: todayColor, shape: BoxShape.circle)),
-                      Expanded(child: SizedBox(height: 1.5, child: ColoredBox(color: todayColor))),
+                      Container(width: 8, height: 8, decoration: BoxDecoration(color: nowColor, shape: BoxShape.circle)),
+                      Expanded(child: SizedBox(height: 1.5, child: ColoredBox(color: nowColor))),
                     ]),
                   ),
                 ),
@@ -423,7 +419,6 @@ class _DrawHold extends LongPressGestureRecognizer {
   bool isPointerAllowed(PointerDownEvent event) => (free?.call(event.localPosition) ?? true) && super.isPointerAllowed(event);
 }
 
-/// Dónde va a caer lo que se arrastra o se dibuja, con la hora al momento.
 class _Ghost extends StatelessWidget {
   const _Ghost(this.l);
   final _Live l;
@@ -432,7 +427,7 @@ class _Ghost extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
         final tall = c.maxHeight >= 44;
         final time = _span(l.from, l.len);
-        final st = const TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()]);
+        final st = TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()]);
         return Container(
           clipBehavior: Clip.hardEdge,
           padding: EdgeInsets.symmetric(horizontal: c.maxWidth < 60 ? 4 : 8, vertical: tall ? 7 : 0),
@@ -451,7 +446,6 @@ class _Ghost extends StatelessWidget {
       });
 }
 
-/// La cabecera de un día: tocarla lo abre entero. En estrecho, debajo, un punto por cosa sin hora.
 class _DayHead extends StatelessWidget {
   const _DayHead({required this.day, required this.today, required this.slim, required this.dots, this.onTap});
   final DateTime day;
@@ -466,18 +460,9 @@ class _DayHead extends StatelessWidget {
       maxLines: 1,
       softWrap: false,
       overflow: TextOverflow.fade,
-      style: TextStyle(color: today ? todayColor : C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w600),
+      style: TextStyle(color: today ? C.text2 : C.dim, fontSize: Fs.xs, fontWeight: FontWeight.w600),
     );
-    Widget number(bool h) => AnimatedContainer(
-          duration: Mo.fast,
-          width: slim ? 30 : 26,
-          height: slim ? 30 : 26,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: today ? todayColor : (h ? C.s7 : Colors.transparent)),
-          child: Text('${day.day}',
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(fontSize: slim ? Fs.base : Fs.md, height: 1, fontWeight: today ? FontWeight.w700 : FontWeight.w600, color: today ? todayInk : C.text2, fontFeatures: const [FontFeature.tabularFigures()])),
-        );
+    Widget number(bool h) => DayNumber(day.day, today: today, size: slim ? Fs.xl : Fs.x2, color: h ? C.text : C.muted);
     return Hover(
       onTap: onTap,
       r: R.sm,
@@ -499,8 +484,11 @@ class _DayHead extends StatelessWidget {
               ]),
             )
           : SizedBox(
-              height: 40,
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Flexible(child: name), const SizedBox(width: 6), number(h)]),
+              height: 58,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [name, const SizedBox(height: 1), number(h)]),
+              ),
             ),
     );
   }
@@ -535,7 +523,7 @@ class _BlockState extends State<_Block> {
     final start = t?.due ?? e!.start;
     final from = start.hour * 60 + start.minute;
     final face = t != null
-        ? BlockFace(title: t.title, time: _dy == null ? fmtTime(start) : _span(from, _len), color: AppState.instance.colorOf(t), done: !t.isOpen, ring: true, hot: _h || _dy != null)
+        ? BlockFace(title: t.title, time: _dy == null ? fmtTime(start) : _span(from, _len), color: AppState.instance.colorOf(t), done: !t.isOpen, hot: _h || _dy != null)
         : BlockFace(title: e!.title, time: _dy == null ? '${fmtTime(e.start)} – ${fmtTime(e.end)}' : _span(from, _len), color: Color(e.color), tinted: true, hot: _h || _dy != null);
     void open() => t != null ? openTask(context, t) : showEvent(context, e!);
     final tappable = Semantics(
@@ -617,7 +605,6 @@ class _BlockState extends State<_Block> {
     void upd(DragUpdateDetails d) => widget.onPull(d.globalPosition);
     void end(DraggableDetails _) => widget.onPull(null);
     final gone = Opacity(opacity: .35, child: face);
-    // Las tareas viajan como texto: así también se sueltan en la tira de días o en una lista.
     return data is String
         ? Draggable<String>(data: data, feedback: lifted, onDragUpdate: upd, onDragEnd: end, childWhenDragging: gone, child: still)
         : Draggable<Object>(data: data, feedback: lifted, onDragUpdate: upd, onDragEnd: end, childWhenDragging: gone, child: still);

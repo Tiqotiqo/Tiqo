@@ -12,7 +12,6 @@ import '../tasks/task_detail.dart';
 import '../../app/lang.dart';
 import '../motion/motion.dart' show StrikeText;
 
-/// Las tareas en el orden en que se leen en el cronograma, para el teclado.
 List<Task> timelineOrder(List<Task> tasks) => tasks.where((t) => t.isOpen && t.due != null).toList()..sort((a, b) => (a.start ?? a.due!).compareTo(b.start ?? b.due!));
 
 class TimelineSimple extends StatefulWidget {
@@ -178,7 +177,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
                               final day = _plus(first, (d.localPosition.dx / _dw).floor());
                               AppState.instance.update(rows[i], (t) => t.due = day, label: tr('Schedule', 'Programar'));
                             },
-                            child: Center(child: Text(tr('Tap a day to schedule it', 'Toca un día para programarla'), style: const TextStyle(color: C.faint, fontSize: Fs.xs))),
+                            child: Center(child: Text(tr('Tap a day to schedule it', 'Toca un día para programarla'), style: TextStyle(color: C.faint, fontSize: Fs.xs))),
                           ),
                         )
                       else
@@ -260,7 +259,7 @@ class _BarState extends State<_Bar> {
           waitDuration: const Duration(milliseconds: 600),
           child: Container(
             decoration: BoxDecoration(
-              color: t.isOpen ? C.s6 : C.s4,
+              color: t.isOpen ? C.s6 : (C.light ? C.s3 : C.s4),
               borderRadius: BorderRadius.circular(R.sm),
             ),
             child: Stack(children: [

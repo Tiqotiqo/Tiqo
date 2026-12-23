@@ -1,18 +1,13 @@
 part of 'calendar_view.dart';
 
-/// De una escala a otra sin perder el día: la casilla crece hasta ser la vista nueva, o la vista se recoge
-/// hasta su casilla. Entre periodos iguales, el contenido corre hacia donde vas.
 class _ZoomSwitch extends StatefulWidget {
   const _ZoomSwitch({required this.id, required this.level, required this.order, required this.cell, required this.child});
 
-  /// Qué se está viendo (modo y periodo).
   final String id;
 
-  /// Lo lejos que se mira: 0 año, 1 mes, 2 semana…; las iguales se deslizan.
   final int level;
   final int order;
 
-  /// Dónde cae el día elegido dentro de la vista, en el tamaño dado.
   final Rect? Function(Size) cell;
   final Widget child;
 
@@ -64,7 +59,6 @@ class _ZoomSwitchState extends State<_ZoomSwitch> with SingleTickerProviderState
 
   Widget _still(Widget child) => _wrap(child, (_) => (1, Offset.zero, 1, null));
 
-  /// (opacidad, desplazamiento, escala, recorte), siempre con la misma forma de árbol para no perder el estado.
   Widget _wrap(Widget child, (double, Offset, double, Rect?) Function(double) f, {Alignment at = Alignment.center}) => AnimatedBuilder(
         animation: _c,
         child: RepaintBoundary(child: child),

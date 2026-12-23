@@ -1,6 +1,5 @@
 part of 'calendar_view.dart';
 
-/// El año de un vistazo: cada día con su círculo, más claro cuanto más lleva. Tocar un día lo abre; el nombre, su mes.
 class _Year extends StatelessWidget {
   const _Year({required this.year, required this.counts, required this.weekStart, required this.onMonth, required this.onDay});
   final int year, weekStart;
@@ -9,7 +8,6 @@ class _Year extends StatelessWidget {
 
   static int cols(double w) => w > 1000 ? 4 : (w > 660 ? 3 : 2);
 
-  /// Hueco de un mes dentro de la vista, para que la vista crezca desde él.
   static Rect cell(Size s, int month, bool wide) {
     final n = cols(s.width);
     final (side, gap) = wide ? (_edge - Sp.lg, Sp.md) : (M.side, 10.0);
@@ -65,7 +63,7 @@ class _Year extends StatelessWidget {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const SizedBox(width: Sp.xs),
             Expanded(child: Text(toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(first)), maxLines: 1, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: here || h ? C.text : C.text2))),
-            if (total > 0) Text('$total', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
+            if (total > 0) Text('$total', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
             const SizedBox(width: Sp.xs),
           ]),
         ),
@@ -73,7 +71,7 @@ class _Year extends StatelessWidget {
           height: 16,
           child: Row(children: [
             for (var i = 0; i < 7; i++)
-              Expanded(child: Text(weekdayShort[(weekStart - 1 + i) % 7], textAlign: TextAlign.center, textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: 9, color: C.dim, fontWeight: FontWeight.w600))),
+              Expanded(child: Text(weekdayShort[(weekStart - 1 + i) % 7], textAlign: TextAlign.center, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: 9, color: C.dim, fontWeight: FontWeight.w600))),
           ]),
         ),
         for (var w = 0; w < 6; w++)
@@ -127,11 +125,11 @@ class _YearDayState extends State<_YearDay> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: widget.today ? todayColor : (_h ? C.picked : (n > 0 ? Colors.white.withValues(alpha: .07 + .2 * min(1, n / widget.top)) : null)),
+                color: widget.today ? nowColor : (_h ? C.picked : (n > 0 ? C.veil(.07 + .2 * min(1, n / widget.top)) : null)),
               ),
               child: Text('${widget.day.day}',
                   textScaler: TextScaler.noScaling,
-                  style: TextStyle(fontSize: Fs.micro, fontWeight: widget.today || n > 0 ? FontWeight.w700 : FontWeight.w500, color: widget.today ? todayInk : (_h || n > 0 ? C.text : C.faint), fontFeatures: const [FontFeature.tabularFigures()])),
+                  style: TextStyle(fontSize: Fs.micro, fontWeight: widget.today || n > 0 ? FontWeight.w700 : FontWeight.w500, color: widget.today ? Colors.white : (_h || n > 0 ? C.text : C.faint), fontFeatures: const [FontFeature.tabularFigures()])),
             ),
           ),
         ),

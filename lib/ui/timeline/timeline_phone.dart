@@ -24,7 +24,7 @@ const _barH = 30.0;
 const _label = TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, letterSpacing: -.1);
 
 double _textW(String s) => (TextPainter(text: TextSpan(text: s, style: _label), maxLines: 1, textDirection: TextDirection.ltr)..layout()).width;
-const _vivid = [C.blue, C.sand, C.green, C.violet, C.rose, C.teal, C.amber];
+List<Color> get _vivid => [C.blue, C.sand, C.green, C.violet, C.rose, C.teal, C.amber];
 
 Color _live(Color c, String seed) {
   final mx = math.max(c.r, math.max(c.g, c.b)), mn = math.min(c.r, math.min(c.g, c.b));
@@ -406,12 +406,12 @@ class _TimelinePhoneState extends State<TimelinePhone> {
             const SizedBox(width: 10),
             Expanded(
               child: Row(children: [
-                Flexible(child: Text(l.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: C.text))),
+                Flexible(child: Text(l.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: C.text))),
                 const SizedBox(width: 8),
-                Text(l.key == '_undated' ? '${l.count}' : '${l.done}/${l.count}', style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                Text(l.key == '_undated' ? '${l.count}' : '${l.done}/${l.count}', style: TextStyle(fontSize: Fs.sm, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
               ]),
             ),
-            AnimatedRotation(turns: open ? .25 : 0, duration: const Duration(milliseconds: 200), child: const Icon(Ic.chevronRight, size: 16, color: C.faint)),
+            AnimatedRotation(turns: open ? .25 : 0, duration: const Duration(milliseconds: 200), child: Icon(Ic.chevronRight, size: 16, color: C.faint)),
           ]),
         ),
       ),
@@ -432,7 +432,7 @@ class _TimelinePhoneState extends State<TimelinePhone> {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: C.lineStrong)),
           child: Row(children: [
-            Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.text2))),
+            Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, color: C.text2))),
             Text(tr('Set date', 'Poner fecha'), style: TextStyle(fontSize: Fs.xs, color: C.faint)),
           ]),
         ),
@@ -516,16 +516,16 @@ class _TimelinePhoneState extends State<TimelinePhone> {
                   : Container(
                       clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(
-                        color: done ? const Color(0xFF1C1C1E) : C.s6,
+                        color: done ? (C.light ? C.s3 : const Color(0xFF1C1C1E)) : C.s6,
                         borderRadius: BorderRadius.circular(8),
-                        boxShadow: dragging ? [BoxShadow(color: Colors.black.withValues(alpha: .45), blurRadius: 18, offset: const Offset(0, 6))] : null,
+                        boxShadow: dragging ? Sh.lifted : null,
                       ),
                       child: Stack(children: [
                         if (!done && p > 0)
                           Positioned.fill(
                             child: Align(
                               alignment: Alignment.centerLeft,
-                              child: FractionallySizedBox(widthFactor: p, heightFactor: 1, child: const ColoredBox(color: Color(0xFF3F3F44))),
+                              child: FractionallySizedBox(widthFactor: p, heightFactor: 1, child: ColoredBox(color: C.light ? C.picked : const Color(0xFF3F3F44))),
                             ),
                           ),
                         if (w >= 24)
@@ -569,7 +569,7 @@ class _TimelinePhoneState extends State<TimelinePhone> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(color: C.primary, borderRadius: BorderRadius.circular(999)),
-              child: Text(when, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w700, color: C.onPrimary, fontFeatures: [FontFeature.tabularFigures()])),
+              child: Text(when, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w700, color: C.onPrimary, fontFeatures: [FontFeature.tabularFigures()])),
             ),
           ),
       ]),
@@ -656,7 +656,7 @@ class _Grid extends CustomPainter {
 
   @override
   void paint(Canvas c, Size size) {
-    final weekend = Paint()..color = const Color(0x06FFFFFF);
+    final weekend = Paint()..color = C.veil(.024);
     final dot = Paint()..color = C.dim.withValues(alpha: .45);
     for (var i = 0; i < days; i++) {
       final d = _plus(first, i);
