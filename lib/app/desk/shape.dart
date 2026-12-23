@@ -2,25 +2,26 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
 class IslandShape {
-  const IslandShape(this.body, this.radius);
+  const IslandShape(this.body, this.radius, {this.bubble = 0});
 
   static const window = Size(680, 460);
   static const shoulder = 12.0;
+  static const bubbleSize = Size(48, 36);
+  static const bubbleGap = shoulder * 2 + 4;
 
   final Rect body;
   final double radius;
 
-  static IslandShape centered(Size size, double radius, {double? width}) =>
+  final double bubble;
+
+  static IslandShape centered(Size size, double radius, {double? width, double bubble = 0}) =>
       IslandShape(
-        Rect.fromLTWH(
-          ((width ?? window.width) - size.width) / 2,
-          0,
-          size.width,
-          size.height,
-        ),
+        Rect.fromLTWH(((width ?? window.width) - size.width) / 2, 0, size.width, size.height),
         radius,
+        bubble: bubble,
       );
 
   double get _shoulder => math.min(shoulder, body.height / 2);
@@ -28,54 +29,32 @@ class IslandShape {
   double get _corner =>
       math.max(0, math.min(radius, math.min(body.width / 2, body.height - _shoulder)));
 
-  Path path() {
-    final s = _shoulder;
-    final r = _corner;
-    final b = body;
-    return Path()
-      ..moveTo(b.left - s, 0)
-      ..arcToPoint(Offset(b.left, s), radius: Radius.circular(s))
-      ..lineTo(b.left, b.bottom - r)
-      ..arcToPoint(
-        Offset(b.left + r, b.bottom),
-        radius: Radius.circular(r),
-        clockwise: false,
-      )
-      ..lineTo(b.right - r, b.bottom)
-      ..arcToPoint(
-        Offset(b.right, b.bottom - r),
-        radius: Radius.circular(r),
-        clockwise: false,
-      )
-      ..lineTo(b.right, s)
-      ..arcToPoint(Offset(b.right + s, 0), radius: Radius.circular(s))
-      ..close();
+  Rect get bubbleRect {
+    final out = body.right + bubbleGap, hid = body.right - bubbleSize.width - 6;
+    return Rect.fromLTWH(hid + (out - hid) * bubble, 0, bubbleSize.width, math.min(bubbleSize.height, body.height));
   }
 
-  Path edge() {
-    final r = _corner;
-    final b = body;
-    return Path()
-      ..moveTo(b.left, _shoulder)
-      ..lineTo(b.left, b.bottom - r)
-      ..arcToPoint(
-        Offset(b.left + r, b.bottom),
-        radius: Radius.circular(r),
-        clockwise: false,
-      )
-      ..lineTo(b.right - r, b.bottom)
-      ..arcToPoint(
-        Offset(b.right, b.bottom - r),
-        radius: Radius.circular(r),
-        clockwise: false,
-      )
-      ..lineTo(b.right, _shoulder);
+  bool get hasBubble => bubble > .02;
+
+  static void _drop(Path to, Rect b, double s, double r) => to
+    ..moveTo(b.left - s, 0)
+    ..arcToPoint(Offset(b.left, s), radius: Radius.circular(s))
+    ..lineTo(b.left, b.bottom - r)
+    ..arcToPoint(Offset(b.left + r, b.bottom), radius: Radius.circular(r), clockwise: false)
+    ..lineTo(b.right - r, b.bottom)
+    ..arcToPoint(Offset(b.right, b.bottom - r), radius: Radius.circular(r), clockwise: false)
+    ..lineTo(b.right, s)
+    ..arcToPoint(Offset(b.right + s, 0), radius: Radius.circular(s))
+    ..close();
+
+  Path path() {
+    final p = Path();
+    _drop(p, body, _shoulder, _corner);
+    if (hasBubble) _drop(p, bubbleRect, _shoulder, bubbleRect.height / 2);
+    return p;
   }
 
   Int32List region(double ratio) {
-    final s = _shoulder;
-    final r = _corner + 1;
-    final b = body.inflate(1);
     final points = <double>[];
     void arc(Offset center, double radius, double from, double to) {
       const steps = 10;
@@ -87,147 +66,130 @@ class IslandShape {
       }
     }
 
-    arc(Offset(b.left - s, s), s, -math.pi / 2, 0);
-    arc(Offset(b.left + r, b.bottom - r), r, math.pi, math.pi / 2);
-    arc(Offset(b.right - r, b.bottom - r), r, math.pi / 2, 0);
-    arc(Offset(b.right + s, s), s, math.pi, math.pi * 1.5);
-    points
-      ..add(b.right + s)
-      ..add(-2)
-      ..add(b.left - s)
-      ..add(-2);
+    void drop(Rect rect, double corner) {
+      final s = _shoulder, r = corner + 1, b = rect.inflate(1);
+      points
+        ..add(b.left - s)
+        ..add(-2);
+      arc(Offset(b.left - s, s), s, -math.pi / 2, 0);
+      arc(Offset(b.left + r, b.bottom - r), r, math.pi, math.pi / 2);
+      arc(Offset(b.right - r, b.bottom - r), r, math.pi / 2, 0);
+      arc(Offset(b.right + s, s), s, math.pi, math.pi * 1.5);
+      points
+        ..add(b.right + s)
+        ..add(-2);
+    }
+
+    drop(body, _corner);
+    if (hasBubble) drop(bubbleRect, bubbleRect.height / 2);
     return Int32List.fromList([for (final v in points) (v * ratio).round()]);
   }
 
-  static IslandShape lerp(IslandShape a, IslandShape b, double t) => IslandShape(
-        Rect.lerp(a.body, b.body, t)!,
-        a.radius + (b.radius - a.radius) * t,
+  static IslandShape cover(IslandShape a, IslandShape b) {
+    final w = math.max(a.body.width, b.body.width), h = math.max(a.body.height, b.body.height);
+    final x = a.body.center.dx;
+    return IslandShape(
+      Rect.fromLTRB(x - w / 2 - 8, 0, x + w / 2 + 8, h + 10),
+      math.min(a.radius, b.radius),
+      bubble: math.max(a.bubble, b.bubble) > .02 ? 1 : 0,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is IslandShape && other.body == body && other.radius == radius && other.bubble == bubble;
+
+  @override
+  int get hashCode => Object.hash(body, radius, bubble);
+}
+
+class IslandMotion {
+  IslandMotion(TickerProvider vsync, IslandShape at)
+      : _w = AnimationController.unbounded(vsync: vsync, value: at.body.width),
+        _h = AnimationController.unbounded(vsync: vsync, value: at.body.height),
+        _r = AnimationController.unbounded(vsync: vsync, value: at.radius),
+        _b = AnimationController.unbounded(vsync: vsync, value: at.bubble),
+        target = at;
+
+  final AnimationController _w, _h, _r, _b;
+  IslandShape target;
+
+  late final Listenable tick = Listenable.merge([_w, _h, _r, _b]);
+
+  bool get moving => _w.isAnimating || _h.isAnimating || _r.isAnimating || _b.isAnimating;
+
+  IslandShape shape(double width) => IslandShape.centered(
+        Size(math.max(24, _w.value), math.max(8, _h.value)),
+        math.max(0, _r.value),
+        width: width,
+        bubble: _b.value.clamp(0.0, 1.15),
       );
+
+  void to(IslandShape next, SpringDescription spring, {bool jump = false, VoidCallback? onRest}) {
+    target = next;
+    var left = 0;
+    void go(AnimationController c, double end, double slack) {
+      if (jump) {
+        c.value = end;
+        return;
+      }
+      left++;
+      c
+          .animateWith(SpringSimulation(spring, c.value, end, c.velocity, snapToEnd: true, tolerance: Tolerance(distance: slack, velocity: slack * 10)))
+          .whenComplete(() {
+        if (--left == 0) onRest?.call();
+      });
+    }
+
+    go(_w, next.body.width, .1);
+    go(_h, next.body.height, .1);
+    go(_r, next.radius, .1);
+    go(_b, next.bubble, .004);
+    if (jump) onRest?.call();
+  }
+
+  void dispose() {
+    _w.dispose();
+    _h.dispose();
+    _r.dispose();
+    _b.dispose();
+  }
 }
 
 class IslandPainter extends CustomPainter {
-  const IslandPainter({
-    required this.shape,
-    required this.progress,
-    required this.accent,
-    required this.glow,
-  });
+  IslandPainter(this.motion, {this.ring}) : super(repaint: motion.tick);
 
-  final IslandShape shape;
-  final double? progress;
-  final Color accent;
-  final double glow;
+  final IslandMotion motion;
+
+  final Color? ring;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final path = shape.path();
+    final path = motion.shape(size.width).path();
     canvas.drawPath(path, Paint()..color = Colors.black);
-    canvas.drawPath(
-      shape.edge(),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = Colors.white.withValues(alpha: 0.07),
-    );
-    if (glow > 0) {
-      canvas.save();
-      canvas.clipPath(path);
-      final b = shape.body;
-      canvas.drawRect(
-        Rect.fromLTRB(b.left, b.bottom - 26, b.right, b.bottom),
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.bottomCenter,
-            end: Alignment.topCenter,
-            colors: [
-              accent.withValues(alpha: 0.28 * glow),
-              accent.withValues(alpha: 0),
-            ],
-          ).createShader(Rect.fromLTRB(b.left, b.bottom - 26, b.right, b.bottom)),
-      );
-      canvas.restore();
-    }
-    final value = progress;
-    if (value == null) return;
-    final b = shape.body;
-    final inner = IslandShape(
-      Rect.fromLTRB(b.left + 1.6, 0, b.right - 1.6, b.bottom - 1.6),
-      math.max(0, shape.radius - 1.6),
-    ).edge();
-    final metrics = inner.computeMetrics().toList();
-    if (metrics.isEmpty) return;
-    final metric = metrics.first;
-    canvas.drawPath(
-      inner,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..color = Colors.white.withValues(alpha: 0.08),
-    );
-    final done = value.clamp(0.0, 1.0);
-    if (done <= 0) return;
-    final length = metric.length * done;
-    final ramp = math.min(length, 64.0);
     canvas.save();
     canvas.clipPath(path);
-    if (length > ramp * 0.5) {
-      canvas.drawPath(
-        metric.extractPath(ramp * 0.5, length),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 5
-          ..color = accent.withValues(alpha: 0.35)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
-      );
-    }
-    final left = <Offset>[];
-    final right = <Offset>[];
-    const steps = 48;
-    for (var i = 0; i <= steps; i++) {
-      final t = i / steps;
-      final at = metric.getTangentForOffset(ramp * t);
-      if (at == null) continue;
-      final eased = t * t * (3 - 2 * t);
-      final half = 1.2 * eased;
-      final normal = Offset(-at.vector.dy, at.vector.dx);
-      left.add(at.position + normal * half);
-      right.add(at.position - normal * half);
-    }
-    if (left.length > 1) {
-      canvas.drawPath(
-        Path()..addPolygon([...left, ...right.reversed], true),
-        Paint()..color = accent,
-      );
-    }
-    if (length > ramp) {
-      canvas.drawPath(
-        metric.extractPath(ramp - 0.5, length),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.4
-          ..strokeCap = StrokeCap.round
-          ..color = accent,
-      );
-    }
-    final tip = metric.getTangentForOffset(length)?.position;
-    if (tip != null) {
-      canvas.drawCircle(
-        tip,
-        4,
-        Paint()
-          ..color = accent.withValues(alpha: 0.7)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-      );
-      canvas.drawCircle(tip, 1.6, Paint()..color = Colors.white);
-    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = ring == null ? 1.6 : 3
+        ..color = ring ?? Colors.white.withValues(alpha: .07),
+    );
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(IslandPainter old) =>
-      old.shape.body != shape.body ||
-      old.shape.radius != shape.radius ||
-      old.progress != progress ||
-      old.accent != accent ||
-      old.glow != glow;
+  bool shouldRepaint(IslandPainter old) => old.ring != ring || old.motion != motion;
+}
+
+class IslandClip extends CustomClipper<Path> {
+  IslandClip(this.motion) : super(reclip: motion.tick);
+  final IslandMotion motion;
+
+  @override
+  Path getClip(Size size) => motion.shape(size.width).path();
+
+  @override
+  bool shouldReclip(IslandClip old) => old.motion != motion;
 }

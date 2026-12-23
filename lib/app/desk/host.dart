@@ -6,7 +6,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 import 'app.dart';
+import '../lang.dart';
+import '../nav.dart';
 import '../../data/app_state.dart';
+import '../../ui/common.dart' show toast;
+
+class IslandDrop {
+  const IslandDrop({this.files = const [], this.text = '', this.at});
+  final List<String> files;
+  final String text;
+  final Offset? at;
+}
 
 class DeskIslandHost {
   const DeskIslandHost._();
@@ -20,7 +30,18 @@ class DeskIslandHost {
   static bool _listening = false;
   static Future<void> _queue = Future.value();
 
-  static bool get supported => !kIsWeb && (Platform.isWindows || Platform.isLinux);
+  static final drag = ValueNotifier<Offset?>(null);
+  static final drop = ValueNotifier<IslandDrop?>(null);
+
+  static final capture = ValueNotifier<int>(0);
+
+  static final notch = ValueNotifier<double>(0);
+
+  static bool get supported => !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+  static bool get showing => view.value != null && !hidden.value;
+
+  static bool get followsShape => !kIsWeb && Platform.isWindows;
 
   static void want(bool on) {
     if (!supported || on == _wanted) return;
@@ -32,8 +53,22 @@ class DeskIslandHost {
     if (_listening) return;
     _listening = true;
     _channel.setMethodCallHandler((call) async {
-      if (call.method == 'hidden') hidden.value = call.arguments == true;
-      if (call.method == 'typing' && call.arguments != true) blurred.value++;
+      final a = call.arguments;
+      switch (call.method) {
+        case 'hidden':
+          hidden.value = a == true;
+        case 'typing':
+          if (a != true) blurred.value++;
+        case 'drag':
+          drag.value = a is List && a.length > 1 ? Offset((a[0] as num).toDouble(), (a[1] as num).toDouble()) : null;
+        case 'drop':
+          if (a is Map) drop.value = IslandDrop(files: [for (final f in a['files'] as List? ?? const []) '$f'], text: '${a['text'] ?? ''}', at: a['x'] is num && a['y'] is num ? Offset((a['x'] as num).toDouble(), (a['y'] as num).toDouble()) : drag.value);
+          drag.value = null;
+        case 'capture':
+          capture.value++;
+        case 'notch':
+          notch.value = (a as num?)?.toDouble() ?? 0;
+      }
       return null;
     });
   }
@@ -50,7 +85,17 @@ class DeskIslandHost {
     } catch (e) {
       debugPrint('Desk island could not open: $e');
       _wanted = false;
+      _explain();
     }
+  }
+
+  static final _born = DateTime.now();
+
+  static void _explain() {
+    if (DateTime.now().difference(_born) < const Duration(seconds: 6)) return;
+    final context = Nav.instance.navigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
+    toast(context, tr('This desktop doesn\'t allow bars pinned on top of the rest.', 'Este escritorio no deja poner barras fijas encima del resto.'));
   }
 
   static Future<void> _close() async {
@@ -58,6 +103,7 @@ class DeskIslandHost {
     _viewId = null;
     view.value = null;
     hidden.value = false;
+    drag.value = null;
     await WidgetsBinding.instance.endOfFrame;
     try {
       await _channel.invokeMethod('close');

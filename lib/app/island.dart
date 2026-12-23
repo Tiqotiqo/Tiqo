@@ -1,313 +1,335 @@
 import 'dart:async';
-import 'dart:math';
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
 
-import '../data/app_state.dart';
-import '../data/models.dart';
-import '../ui/common.dart';
+import '../logic/reminders.dart';
+import '../ui/common.dart' show fmtTime, haptic;
 import '../ui/focus/focus_view.dart';
+import 'desk/live.dart' show alertIcon;
+import 'desk/parts.dart';
 import 'icons.dart';
+import 'lang.dart';
 import 'nav.dart';
 import 'theme.dart';
-import 'lang.dart';
 
-class IslandBus extends ChangeNotifier {
-  IslandBus._();
-  static final instance = IslandBus._();
-  bool attached = false;
-  String? text;
-  IconData? icon;
-  Color? color;
-  bool undo = false;
-  Timer? _t;
+class AppIsland extends StatefulWidget {
+  const AppIsland({super.key, required this.onOpen});
+  final void Function(Alert a) onOpen;
 
-  void flash(String t, {IconData? icon, Color? color, bool undo = false}) {
-    text = t;
-    this.icon = icon;
-    this.color = color;
-    this.undo = undo;
-    _t?.cancel();
-    _t = Timer(Duration(milliseconds: undo ? 4200 : 2600), () {
-      text = null;
-      notifyListeners();
-    });
-    notifyListeners();
-  }
-
-  void clear() {
-    _t?.cancel();
-    text = null;
-    notifyListeners();
-  }
-}
-
-class Island extends StatefulWidget {
-  const Island({super.key});
+  static final resting = ValueNotifier<bool>(false);
+  static const restRoom = 34.0 + Sp.sm;
 
   @override
-  State<Island> createState() => _IslandState();
+  State<AppIsland> createState() => _AppIslandState();
 }
 
-class _IslandState extends State<Island> with SingleTickerProviderStateMixin {
-  bool _open = false;
-  late final Timer _clock;
-  late final AnimationController _pulse;
+class _Item {
+  const _Item({required this.id, required this.icon, required this.title, required this.sub, required this.acts, this.tint, this.alert});
+  final String id;
+  final IconData icon;
+  final String title;
+  final String sub;
+  final Color? tint;
+  final List<(String, IconData?, VoidCallback)> acts;
+  final Alert? alert;
+}
+
+class _AppIslandState extends State<AppIsland> with TickerProviderStateMixin {
+  static const _pill = Size(76, 34);
+  static final _spring = SpringDescription.withDampingRatio(mass: 1, stiffness: 280, ratio: .8);
+  static final _calm = SpringDescription.withDampingRatio(mass: 1, stiffness: 320, ratio: 1);
+
+  late final AnimationController _in, _open;
+  Timer? _rest;
+  Set<String> _seen = {};
+  _Item? _item;
+  bool _wide = false;
+  int _done = FocusController.instance.doneCount;
+  bool _focusDone = false;
+  double _drag = 0;
+
+  Reminders get _r => Reminders.instance;
+  FocusController get _f => FocusController.instance;
 
   @override
   void initState() {
     super.initState();
-    _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
-    IslandBus.instance.attached = true;
-    IslandBus.instance.addListener(_on);
-    _clock = Timer.periodic(const Duration(seconds: 20), (_) => mounted ? setState(() {}) : null);
+    _in = AnimationController.unbounded(vsync: this);
+    _open = AnimationController.unbounded(vsync: this);
+    _r.addListener(_changed);
+    _f.addListener(_focus);
+    if (_r.pending.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _changed() : null);
   }
-
-  void _on() => mounted ? setState(() {}) : null;
 
   @override
   void dispose() {
-    IslandBus.instance.attached = false;
-    IslandBus.instance.removeListener(_on);
-    _clock.cancel();
-    _pulse.dispose();
+    _r.removeListener(_changed);
+    _f.removeListener(_focus);
+    _rest?.cancel();
+    WidgetsBinding.instance.addPostFrameCallback((_) => AppIsland.resting.value = false);
+    _in.dispose();
+    _open.dispose();
     super.dispose();
   }
 
-  Task? _next(AppState s) {
-    final now = DateTime.now();
-    final list = s.tasks.values.where((t) => t.isOpen && t.due != null && dateOnly(t.due!) == dateOnly(now)).toList()
-      ..sort((a, b) {
-        if (a.hasTime != b.hasTime) return a.hasTime ? -1 : 1;
-        return a.due!.compareTo(b.due!);
-      });
-    final timed = list.where((t) => t.hasTime && t.due!.isAfter(now.subtract(const Duration(minutes: 30))));
-    return timed.isNotEmpty ? timed.first : (list.isEmpty ? null : list.first);
+  void _go(AnimationController c, double to) {
+    if (Isl.still) {
+      c.value = to;
+    } else {
+      c.animateWith(SpringSimulation(to > c.value ? _spring : _calm, c.value, to, c.velocity, snapToEnd: true));
+    }
   }
 
-  String _mmss(int secs) => '${(secs ~/ 60).toString().padLeft(2, '0')}:${(secs % 60).toString().padLeft(2, '0')}';
+  void _focus() {
+    if (_f.doneCount > _done && Nav.instance.dest != Dest.focus && !_f.autoNext) {
+      _focusDone = true;
+      _changed(fresh: true);
+    } else if (_focusDone && _f.running) {
+      _focusDone = false;
+      _changed();
+    }
+    _done = _f.doneCount;
+  }
+
+  _Item? _pick() {
+    final a = _r.pending.firstOrNull;
+    if (a != null) {
+      final can = a.taskId != null || a.habitId != null || a.noteId != null || a.bookId != null;
+      return _Item(
+        id: a.key,
+        icon: alertIcon(a),
+        title: a.title,
+        sub: [if (a.body.trim().isNotEmpty) a.body.trim(), fmtTime(a.at)].join(' · '),
+        alert: a,
+        acts: [
+          if (can) (a.bookId != null ? tr('I read', 'He leído') : tr('Done', 'Hecho'), Ic.check, () => _r.done(a)),
+          if (can) ('10 min', Ic.clock, () => _r.snooze(a, const Duration(minutes: 10))),
+          (tr('Open', 'Abrir'), null, () => widget.onOpen(a)),
+        ],
+      );
+    }
+    if (!_focusDone) return null;
+    final rest = _f.phase != FocusPhase.work;
+    return _Item(
+      id: 'focus:$_done',
+      icon: IcF.timer,
+      tint: Dk.green,
+      title: rest ? tr('Session complete', 'Sesión completada') : tr('Break\'s over', 'Se acabó el descanso'),
+      sub: rest ? tr('Time for a break', 'Toca descansar') : tr('Ready for another one?', '¿Vamos con otra?'),
+      acts: [
+        (rest ? tr('Take a break', 'Descansar') : tr('Start', 'Empezar'), IcF.play, _f.start),
+        (tr('Not now', 'Ahora no'), null, _drop),
+      ],
+    );
+  }
+
+  void _changed({bool fresh = false}) {
+    if (!mounted) return;
+    final keys = {for (final a in _r.pending) a.key};
+    final isNew = fresh || keys.difference(_seen).isNotEmpty;
+    _seen = keys;
+    final next = _pick();
+    if (next == null) {
+      _rest?.cancel();
+      if (_item == null) return;
+      _wide = false;
+      AppIsland.resting.value = false;
+      _go(_open, 0);
+      _go(_in, 0);
+      return setState(() {});
+    }
+    setState(() => _item = next);
+    _go(_in, 1);
+    if (isNew || _wide) _expand();
+  }
+
+  void _expand() {
+    AppIsland.resting.value = false;
+    setState(() => _wide = true);
+    _go(_open, 1);
+    _rest?.cancel();
+    _rest = Timer(const Duration(seconds: 9), _shrink);
+  }
+
+  void _shrink() {
+    if (!mounted) return;
+    _rest?.cancel();
+    if (_r.pending.isEmpty) return _drop();
+    AppIsland.resting.value = true;
+    setState(() => _wide = false);
+    _go(_open, 0);
+  }
+
+  void _drop() {
+    _focusDone = false;
+    _changed();
+  }
+
+  void _act(VoidCallback f) {
+    haptic();
+    f();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final f = context.watch<FocusController>();
-    final s = context.watch<AppState>();
-    final tq = Tq.of(context);
-    final bus = IslandBus.instance;
-    final now = DateTime.now();
-    final next = _next(s);
-    final focusOn = f.running || f.elapsed > 0;
-    final secs = f.stopwatch ? f.elapsed : f.remaining;
-    final flash = bus.text != null;
-    if (f.running && !_pulse.isAnimating) {
-      _pulse.repeat(reverse: true);
-    } else if (!f.running && _pulse.isAnimating) {
-      _pulse.stop();
-    }
-
-    late final double w, h;
-    late final Widget body;
-    late final String key;
-    if (flash && !_open) {
-      key = 'flash';
-      w = min(460, 90 + bus.text!.length * 7.6 + (bus.undo ? 90 : 0));
-      h = 40;
-      body = Row(children: [
-        const SizedBox(width: 14),
-        Icon(bus.icon ?? IcF.circleCheck, size: 17, color: bus.color ?? tq.accent),
-        const SizedBox(width: 10),
-        Expanded(child: Text(bus.text!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: Fs.sm))),
-        if (bus.undo)
-          GestureDetector(
-            onTap: () {
-              AppState.instance.undo();
-              bus.clear();
-            },
-            child: Container(
-              margin: const EdgeInsets.only(right: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)),
-              child: Text(tr('Undo', 'Deshacer'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: Fs.xs)),
-            ),
-          )
-        else
-          const SizedBox(width: 14),
-      ]);
-    } else if (_open) {
-      key = 'open';
-      w = 380;
-      h = focusOn ? 150 : 118;
-      body = Padding(
-        padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Text(fmtTime(now), style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], color: Colors.white, fontSize: 22, fontWeight: FontWeight.w600)),
-            const SizedBox(width: 10),
-            Expanded(child: Text(fmtShortDay(now, now), style: TextStyle(color: Colors.white.withValues(alpha: .5), fontWeight: FontWeight.w500))),
-            _IBtn(Ic.plus, () => Nav.instance.quickAddFocus.requestFocus(), tr('New task', 'Nueva tarea')),
-          ]),
-          const SizedBox(height: 10),
-          if (focusOn)
-            Row(children: [
-              _Dot(color: f.running ? C.green : Colors.white38, pulse: f.running ? _pulse : null),
-              const SizedBox(width: 10),
-              Text(_mmss(secs), style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], color: Colors.white, fontSize: Fs.base, fontWeight: FontWeight.w600)),
-              const SizedBox(width: 10),
-              Expanded(
+    final item = _item;
+    if (item == null) return const SizedBox.shrink();
+    final width = (MediaQuery.sizeOf(context).width - Sp.lg * 2).clamp(240.0, 420.0);
+    final gone = _pick() == null;
+    return AnimatedBuilder(
+      animation: Listenable.merge([_in, _open]),
+      builder: (_, child) {
+        final i = _in.value, o = _open.value;
+        if (gone && i <= .01) return const SizedBox.shrink();
+        final drag = _drag < 0 ? _drag * .5 : _drag * .12;
+        return Opacity(
+          opacity: i.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, (1 - i) * -28 + drag),
+            child: Transform.scale(
+              alignment: Alignment.topCenter,
+              scale: .8 + .2 * i,
+              child: DecoratedBox(
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(_radius(o)), boxShadow: Sh.modal),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(3),
-                  child: LinearProgressIndicator(value: f.progress.clamp(0, 1), minHeight: 5, backgroundColor: Colors.white12, color: C.green),
+                  borderRadius: BorderRadius.circular(_radius(o)),
+                  child: ColoredBox(
+                    color: Colors.black,
+                    child: _Grow(from: _pill, v: o, child: child!),
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              _IBtn(f.running ? IcF.pause : IcF.play, () => f.running ? f.pause() : f.start(), f.running ? tr('Pause', 'Pausa') : tr('Resume', 'Seguir')),
-              _IBtn(Ic.skipForward, f.skip, tr('Skip', 'Saltar')),
-            ]),
-          if (focusOn) const SizedBox(height: 10),
-          Row(children: [
-            Icon(next == null ? IcF.circleCheck : Ic.circleDashed, size: 16, color: next == null ? C.green : Colors.white54),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(next == null ? tr('Nothing pending today', 'Nada pendiente hoy') : next.title,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: Fs.md)),
             ),
-            if (next != null && next.hasTime)
-              Text(fmtTime(next.due!), style: TextStyle(fontFeatures: const [FontFeature.tabularFigures()], color: Colors.white.withValues(alpha: .5), fontSize: Fs.xs)),
-            if (next != null)
-              _IBtn(Ic.check, () {
-                haptic(true);
-                AppState.instance.complete(next);
-              }, tr('Complete', 'Completar')),
-            if (!focusOn)
-              _IBtn(IcF.play, () {
-                if (next != null) f.setTask(next.id);
-                f.start();
-              }, tr('Start Focus', 'Empezar Focus')),
+          ),
+        );
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _wide ? (item.alert == null ? null : () => _act(() => widget.onOpen(item.alert!))) : () => _act(_expand),
+        onVerticalDragUpdate: (d) => setState(() => _drag += d.delta.dy),
+        onVerticalDragCancel: () => setState(() => _drag = 0),
+        onVerticalDragEnd: (d) {
+          final up = _drag < -24 || (d.primaryVelocity ?? 0) < -200, down = _drag > 16;
+          setState(() => _drag = 0);
+          if (up && _wide) {
+            _shrink();
+          } else if (up && item.alert != null) {
+            _r.dismiss(item.alert!);
+          } else if (down && !_wide) {
+            _expand();
+          }
+        },
+        child: SizedBox(
+          width: width,
+          child: Stack(alignment: Alignment.topCenter, children: [
+            _faded(_wide, _card(item)),
+            _faded(!_wide, _small(item)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  static double _radius(double v) => lerpDouble(_pill.height / 2, 30, v.clamp(0.0, 1.0))!;
+
+  Widget _faded(bool on, Widget child) => IgnorePointer(
+        ignoring: !on,
+        child: ExcludeSemantics(
+          excluding: !on,
+          child: AnimatedOpacity(opacity: on ? 1 : 0, duration: Isl.still ? Duration.zero : (on ? Mo.panel : Mo.fast), curve: Mo.enter, child: child),
+        ),
+      );
+
+  Widget _small(_Item x) {
+    final n = _r.pending.length;
+    return Semantics(
+      button: true,
+      label: x.title,
+      child: SizedBox.fromSize(
+        size: _pill,
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(x.icon, size: 16, color: x.tint ?? Dk.amber),
+          if (n > 0) ...[const SizedBox(width: Sp.sm), Text('$n', textScaler: TextScaler.noScaling, style: islText(Fs.sm))],
+        ]),
+      ),
+    );
+  }
+
+  Widget _card(_Item x) {
+    final n = _r.pending.length;
+    return Padding(
+      padding: const EdgeInsets.all(Sp.md),
+      child: IslSwap(
+        child: Column(key: ValueKey(x.id), mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: const BoxDecoration(color: Dk.s4, shape: BoxShape.circle),
+              child: Icon(x.icon, size: 18, color: x.tint ?? Dk.amber),
+            ),
+            const SizedBox(width: Sp.md),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(x.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: islText(Fs.md, h: 1.25)),
+                const SizedBox(height: 2),
+                Text(x.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: islText(Fs.sm, color: Isl.muted, w: FontWeight.w500)),
+              ]),
+            ),
+            if (n > 1) ...[
+              const SizedBox(width: Sp.sm),
+              Text(tr('1 of $n', '1 de $n'), style: islText(Fs.xs, color: Isl.faint)),
+            ],
+            const SizedBox(width: Sp.sm),
+          ]),
+          const SizedBox(height: Sp.md),
+          Row(children: [
+            for (final (i, (label, icon, run)) in x.acts.indexed) ...[
+              if (i > 0) const SizedBox(width: Sp.sm),
+              Expanded(child: IslBtn(label, icon: icon, filled: i == 0, height: 44, onTap: () => _act(run))),
+            ],
           ]),
         ]),
-      );
-    } else if (focusOn) {
-      key = 'focus';
-      w = 190;
-      h = 34;
-      body = Row(children: [
-        const SizedBox(width: 12),
-        _Dot(color: f.running ? C.green : Colors.white38, pulse: f.running ? _pulse : null),
-        const SizedBox(width: 9),
-        Text(_mmss(secs), style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], color: Colors.white, fontSize: Fs.sm, fontWeight: FontWeight.w600)),
-        const Spacer(),
-        SizedBox(
-          width: 60,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(value: f.progress.clamp(0, 1), minHeight: 4, backgroundColor: Colors.white12, color: C.green),
-          ),
-        ),
-        const SizedBox(width: 12),
-      ]);
-    } else {
-      key = 'idle';
-      final due = next != null && next.hasTime ? next.due!.difference(now).inMinutes : null;
-      final soon = due != null && due >= -5 && due <= 60;
-      w = soon ? 250 : 118;
-      h = 30;
-      body = Row(children: [
-        const SizedBox(width: 12),
-        Container(width: 6, height: 6, decoration: BoxDecoration(color: soon ? tq.accent : Colors.white38, shape: BoxShape.circle)),
-        const SizedBox(width: 8),
-        if (soon)
-          Expanded(
-            child: Text(due <= 0 ? tr('Now · ${next!.title}', 'Ahora · ${next.title}') : tr('In $due min · ${next!.title}', 'En $due min · ${next.title}'),
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: Fs.xs)),
-          )
-        else ...[
-          Text(fmtTime(now), style: TextStyle(fontFeatures: const [FontFeature.tabularFigures()], color: Colors.white.withValues(alpha: .85), fontSize: Fs.xs)),
-          const Spacer(),
-          Text('${s.countFor(const Sel.smart(SmartList.today))}', style: TextStyle(fontFeatures: const [FontFeature.tabularFigures()], color: Colors.white.withValues(alpha: .45), fontSize: Fs.xs)),
-        ],
-        const SizedBox(width: 12),
-      ]);
-    }
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => _open = true),
-      onExit: (_) => setState(() => _open = false),
-      child: GestureDetector(
-        onTap: () => setState(() => _open = !_open),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 560),
-          curve: springBouncy,
-          width: w,
-          height: h,
-          decoration: BoxDecoration(
-            color: Colors.black,
-            borderRadius: BorderRadius.circular(_open ? 26 : h / 2),
-            border: Border.all(color: Colors.white.withValues(alpha: .08)),
-            boxShadow: [
-              BoxShadow(color: Colors.black.withValues(alpha: .5), blurRadius: _open ? 40 : 16, offset: const Offset(0, 6)),
-            ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 260),
-            switchInCurve: Mo.enter,
-            transitionBuilder: (c, a) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: .92, end: 1.0).animate(a), child: c)),
-            layoutBuilder: (cur, prev) => Stack(alignment: Alignment.center, children: [...prev, if (cur != null) cur]),
-            child: OverflowBox(
-              key: ValueKey(key),
-              minWidth: w,
-              maxWidth: w,
-              minHeight: h,
-              maxHeight: h,
-              child: SizedBox(width: w, height: h, child: body),
-            ),
-          ),
-        ),
       ),
     );
   }
 }
 
-class _Dot extends StatelessWidget {
-  const _Dot({required this.color, this.pulse});
-  final Color color;
-  final Animation<double>? pulse;
+class _Grow extends SingleChildRenderObjectWidget {
+  const _Grow({required this.from, required this.v, required super.child});
+  final Size from;
+  final double v;
+
   @override
-  Widget build(BuildContext context) {
-    if (pulse == null) return Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle));
-    return AnimatedBuilder(
-      animation: pulse!,
-      builder: (_, __) => Container(
-        width: 8,
-        height: 8,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          boxShadow: [BoxShadow(color: color.withValues(alpha: .3 + pulse!.value * .5), blurRadius: 4 + pulse!.value * 8)],
-        ),
-      ),
-    );
-  }
+  RenderObject createRenderObject(BuildContext context) => _RenderGrow(from, v);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderGrow r) => r
+    ..from = from
+    ..v = v;
 }
 
-class _IBtn extends StatelessWidget {
-  const _IBtn(this.icon, this.onTap, this.tip);
-  final IconData icon;
-  final VoidCallback onTap;
-  final String tip;
+class _RenderGrow extends RenderShiftedBox {
+  _RenderGrow(this.from, this._v) : super(null);
+  Size from;
+  double _v;
+  set v(double x) {
+    if (x == _v) return;
+    _v = x;
+    markNeedsLayout();
+  }
+
   @override
-  Widget build(BuildContext context) => Tooltip(
-        message: tip,
-        child: Pressable(
-          onTap: onTap,
-          scale: .85,
-          child: Container(
-            width: 32,
-            height: 32,
-            margin: const EdgeInsets.only(left: 4),
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: .1), shape: BoxShape.circle),
-            child: Icon(icon, size: 15, color: Colors.white),
-          ),
-        ),
-      );
+  void performLayout() {
+    child!.layout(constraints.loosen(), parentUsesSize: true);
+    final full = child!.size;
+    size = constraints.constrain(Size(
+      (from.width + (full.width - from.width) * _v).clamp(from.width * .8, constraints.maxWidth),
+      (from.height + (full.height - from.height) * _v).clamp(from.height * .8, double.infinity),
+    ));
+    (child!.parentData! as BoxParentData).offset = Offset((size.width - full.width) / 2, 0);
+  }
 }
