@@ -19,7 +19,6 @@ const _maxKept = 25 << 20;
 String _name(Object? v) => v is Map ? '${v['name'] ?? ''}' : '';
 String? _path(Object? v) => v is Map ? v['path'] as String? : null;
 
-/// Los bytes guardados dentro de la app, cuando el archivo no tiene sitio propio en el disco.
 Uint8List? keptBytes(Object? v) {
   final k = v is Map ? v['blob'] as String? : null;
   final b = k == null ? null : Vault.instance.blob(k);
@@ -75,7 +74,6 @@ Future<void> openDbFile(BuildContext context, Object? v) async {
   toast(context, tr('$name isn\'t where it was', '$name ya no está donde estaba'));
 }
 
-/// El menú de una celda de archivo. Llama a [set] con el valor nuevo, o con nulo para quitarlo.
 Future<void> fileMenu(BuildContext context, {required Object? value, required String title, required Offset at, required ValueChanged<Object?> set}) async {
   final path = _path(value), name = _name(value);
   final has = name.isNotEmpty;

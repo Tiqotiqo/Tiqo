@@ -195,7 +195,7 @@ class _InboxAddState extends State<_InboxAdd> {
                 focusNode: _f,
                 onSubmitted: (_) => _submit(),
                 textAlignVertical: TextAlignVertical.center,
-                style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text, height: 1.2, leadingDistribution: TextLeadingDistribution.even),
+                style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text, height: 1.2, leadingDistribution: TextLeadingDistribution.even),
                 strutStyle: const StrutStyle(fontSize: Fs.sm, height: 1.2, leadingDistribution: TextLeadingDistribution.even, forceStrutHeight: true),
                 cursorColor: C.text,
                 cursorWidth: 1.5,
@@ -223,8 +223,8 @@ class _InboxAddState extends State<_InboxAdd> {
                     onTap: _submit,
                     r: R.xs,
                     color: C.primary,
-                    hoverColor: const Color(0x14000000),
-                    builder: (_) => const SizedBox(width: 26, height: 26, child: Icon(Ic.arrowUp, size: 14, color: C.onPrimary)),
+                    hoverColor: C.light ? const Color(0x1FFFFFFF) : const Color(0x14000000),
+                    builder: (_) => SizedBox(width: 26, height: 26, child: Icon(Ic.arrowUp, size: 14, color: C.onPrimary)),
                   ),
                 ),
               ),
@@ -246,10 +246,10 @@ class _H extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(_inset - Sp.sm - 2, Sp.lg + 4, Sp.md, Sp.xs + 2),
       child: Row(children: [
-        Text(title, style: const TextStyle(color: C.muted, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
+        Text(title, style: TextStyle(color: C.muted, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
         if (count > 0) ...[
           const SizedBox(width: 6),
-          Text('$count', style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+          Text('$count', style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
         ],
       ]),
     );

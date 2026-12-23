@@ -119,9 +119,9 @@ class _LockScreen extends StatelessWidget {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(Sp.xl),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              if (AppState.instance.setting('mascot', true)) const Mascot(mood: TiqoMood.sleep, size: 76) else const Icon(Ic.lock, size: 28, color: C.faint),
+              if (AppState.instance.setting('mascot', true)) Mascot(mood: TiqoMood.sleep, size: 76) else Icon(Ic.lock, size: 28, color: C.faint),
               const SizedBox(height: Sp.md),
-              Text(toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : 'EEEE, MMMM d', Lang.code).format(now)), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
+              Text(toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : 'EEEE, MMMM d', Lang.code).format(now)), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
               const SizedBox(height: Sp.x2),
               PinPad(
                 title: tr('Enter your PIN', 'Introduce tu PIN'),
@@ -137,13 +137,11 @@ class _LockScreen extends StatelessWidget {
   }
 }
 
-/// Teclado de PIN: cada cifra enciende un punto y, si falla, los puntos dicen que no.
 class PinPad extends StatefulWidget {
   const PinPad({super.key, required this.title, required this.wrong, required this.onPin, this.live = false});
   final String title;
   final String wrong;
 
-  /// Prueba solo desde la cuarta cifra, sin esperar a confirmar.
   final bool live;
   final bool Function(String) onPin;
 
@@ -230,7 +228,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
               r: R.pill,
               scale: .92,
               color: k == 'ok' ? C.primary : null,
-              hoverColor: k == 'ok' ? const Color(0x14000000) : C.hover,
+              hoverColor: k == 'ok' ? (C.light ? const Color(0x1FFFFFFF) : const Color(0x14000000)) : C.hover,
               builder: (h) => Center(child: Icon(k == 'ok' ? Ic.check : SolarIconsOutline.backspace, size: 22, color: k == 'ok' ? C.onPrimary : (h ? C.text : C.muted))),
             ),
           ),
@@ -242,7 +240,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
       r: R.pill,
       scale: .92,
       color: C.s4,
-      builder: (h) => Center(child: Text(k, textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500, color: C.text, fontFeatures: [FontFeature.tabularFigures()]))),
+      builder: (h) => Center(child: Text(k, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w500, color: C.text, fontFeatures: [FontFeature.tabularFigures()]))),
     );
   }
 
@@ -300,7 +298,6 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
       );
 }
 
-/// Pide un PIN nuevo dos veces, en la misma caja.
 Future<String?> askNewPin(BuildContext context) => showSqDialog<String>(context, width: 340, builder: (_) => const _NewPin());
 
 class _NewPin extends StatefulWidget {
@@ -333,7 +330,7 @@ class _NewPinState extends State<_NewPin> {
             onPin: _take,
           ),
           const SizedBox(height: Sp.lg),
-          Text(tr('4 to 8 digits. If you forget it, there is no way to recover it.', 'De 4 a 8 cifras. Si lo olvidas, no hay forma de recuperarlo.'), textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.45)),
+          Text(tr('4 to 8 digits. If you forget it, there is no way to recover it.', 'De 4 a 8 cifras. Si lo olvidas, no hay forma de recuperarlo.'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.45)),
           if (_first != null) ...[const SizedBox(height: Sp.sm), Btn(tr('Start over', 'Empezar de nuevo'), ghost: true, dense: true, onTap: () => setState(() => _first = null))],
         ]),
       );

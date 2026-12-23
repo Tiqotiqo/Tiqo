@@ -227,7 +227,7 @@ class _WordState extends State<_Word> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final text = Text(widget.word, style: widget.style);
-    return AnimatedBuilder(
+    return MediaQuery.withNoTextScaling(child: AnimatedBuilder(
       animation: _c,
       child: text,
       builder: (_, child) {
@@ -242,7 +242,7 @@ class _WordState extends State<_Word> with SingleTickerProviderStateMixin {
           ),
         );
       },
-    );
+    ));
   }
 }
 

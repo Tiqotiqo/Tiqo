@@ -17,7 +17,6 @@ import '../data/models.dart';
 import '../data/vault.dart';
 import '../app/icons.dart';
 import 'empty.dart';
-import '../app/island.dart';
 import '../app/nav.dart';
 import 'kit.dart';
 import 'color_picker.dart';
@@ -110,7 +109,6 @@ void flushSaves([String? prefix]) {
   }
 }
 
-/// Lo mismo desde un `dispose`: se guarda ya y se avisa después.
 void closeSaves(String prefix) => AppState.instance.whileClosing(() => Vault.instance.whileClosing(() => flushSaves(prefix)));
 
 final _b64Cache = <String, Uint8List>{};
@@ -133,10 +131,6 @@ void haptic([bool strong = false]) {
 
 void toast(BuildContext context, String text, {bool undo = false, VoidCallback? onUndo}) {
   undo = undo || onUndo != null;
-  if (IslandBus.instance.attached && onUndo == null) {
-    IslandBus.instance.flash(text, undo: undo, icon: undo ? IcF.rotateCcw : null);
-    return;
-  }
   OverlayState? overlay;
   try {
     if (context.mounted) overlay = Overlay.maybeOf(context, rootOverlay: true);
@@ -294,7 +288,7 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
                   child: Center(
                     child: Text(
                       '${((1 - _life.value) * _life.duration!.inSeconds).ceil()}',
-                      style: const TextStyle(fontSize: 9, height: 1, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()]),
+                      style: TextStyle(fontSize: 9, height: 1, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()]),
                     ),
                   ),
                 ),
@@ -339,7 +333,7 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
           children: [
             const SizedBox(width: Sp.sm),
             Flexible(
-              child: Text(_text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+              child: Text(_text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
             ),
             if (_undo) ...[const SizedBox(width: Sp.md), _undoBtn(), const SizedBox(width: 6)] else const SizedBox(width: Sp.lg - Sp.md),
           ],
@@ -377,10 +371,10 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
                           constraints: BoxConstraints(maxWidth: narrow ? size.width - 32 : 420),
                           clipBehavior: Clip.antiAlias,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF262626),
+                            color: C.light ? C.s5 : const Color(0xFF262626),
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(color: Color.lerp(tone.withValues(alpha: .35), C.line, o)!),
-                            boxShadow: [BoxShadow(color: const Color(0x66000000), blurRadius: 12 + 16 * o, offset: Offset(0, 4 + 8 * o), spreadRadius: -6)],
+                            boxShadow: [BoxShadow(color: C.light ? const Color(0x2E111118) : const Color(0x66000000), blurRadius: 12 + 16 * o, offset: Offset(0, 4 + 8 * o), spreadRadius: -6)],
                           ),
                           child: Stack(
                             children: [
@@ -819,8 +813,8 @@ class SectionHeader extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Row(children: [
-              Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted))),
-              if (count != null) ...[const SizedBox(width: 6), Text('$count', style: const TextStyle(fontSize: Fs.sm, color: C.dim))],
+              Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted))),
+              if (count != null) ...[const SizedBox(width: 6), Text('$count', style: TextStyle(fontSize: Fs.sm, color: C.dim))],
             ]),
           ),
           ?trailing,
@@ -837,7 +831,7 @@ class SectionHeader extends StatelessWidget {
               turns: collapsed! ? -.25 : 0,
               duration: Mo.base,
               curve: Mo.ease,
-              child: const Icon(Ic.mExpandMoreRounded, size: 16, color: C.faint),
+              child: Icon(Ic.mExpandMoreRounded, size: 16, color: C.faint),
             ),
           const SizedBox(width: 2),
           if (icon != null) ...[Icon(icon, size: 14, color: color ?? C.faint), const SizedBox(width: 7)],
@@ -855,7 +849,7 @@ class SectionHeader extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     '$count',
-                    style: const TextStyle(color: C.dim, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()]),
+                    style: TextStyle(color: C.dim, fontSize: Fs.xs, fontFeatures: [FontFeature.tabularFigures()]),
                   ),
                 ],
               ],
@@ -896,7 +890,7 @@ class _PillState extends State<Pill> {
     final c = w.color ?? C.muted;
     final plain = w.color == null && w.selected;
     final neutral = c.computeLuminance() > .7;
-    final bg = plain ? C.picked : w.selected ? (neutral ? C.s7 : c.withValues(alpha: .14)) : (_h ? C.s6 : C.s4);
+    final bg = plain ? C.picked : w.selected ? (neutral ? C.s7 : c.withValues(alpha: .14)) : (_h ? C.fillHot : C.fill);
     return MouseRegion(
       cursor: w.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
       onEnter: (_) => setState(() => _h = true),
@@ -915,7 +909,7 @@ class _PillState extends State<Pill> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (w.glyph != null) ...[Glyph(w.glyph!, size: 14, color: plain ? C.text : w.selected ? (neutral ? C.text : c) : C.faint), const SizedBox(width: 6)] else if (w.icon != null) ...[Icon(w.icon, size: 14, color: plain ? C.text : w.selected ? (neutral ? C.text : c) : C.faint), const SizedBox(width: 6)],
+              if (w.glyph != null) ...[Glyph(w.glyph!, size: 14, color: plain ? C.text : w.selected ? (neutral ? C.text : C.ink(c)) : C.faint), const SizedBox(width: 6)] else if (w.icon != null) ...[Icon(w.icon, size: 14, color: plain ? C.text : w.selected ? (neutral ? C.text : C.ink(c)) : C.faint), const SizedBox(width: 6)],
               Flexible(
                 child: Text(
                   w.label,
@@ -924,7 +918,7 @@ class _PillState extends State<Pill> {
                   style: TextStyle(
                     fontSize: Fs.sm,
                     fontWeight: plain ? FontWeight.w600 : FontWeight.w500,
-                    color: plain ? C.text : w.selected ? (neutral ? C.text : tagInk(c, true)) : C.text2,
+                    color: plain ? C.text : w.selected ? (neutral ? C.text : tagInk(c, !C.light)) : C.text2,
                     height: 1.25,
                     leadingDistribution: TextLeadingDistribution.even,
                   ),
@@ -1031,7 +1025,6 @@ class _EdgeFadeState extends State<EdgeFade> {
     if ((a - _a).abs() > .01 || (z - _z).abs() > .01 || (a == 0) != (_a == 0) || (z == 0) != (_z == 0)) {
       _a = a;
       _z = z;
-      // El desplazamiento puede avisar en mitad de la maquetación: entonces se repinta al acabar el cuadro.
       if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
         SchedulerBinding.instance.addPostFrameCallback((_) {
           if (mounted) setState(() {});

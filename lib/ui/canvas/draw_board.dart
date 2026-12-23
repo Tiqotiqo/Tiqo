@@ -51,12 +51,12 @@ class _DrawBoardState extends State<DrawBoard> {
   late final _title = TextEditingController(text: widget.sketch.title);
   Timer? _debounce;
   bool _dirty = false;
-  ThemeMode _mode = ThemeMode.values.firstWhere((m) => m.name == AppState.instance.setting<String>('sketchTheme', 'dark'), orElse: () => ThemeMode.dark);
+  ThemeMode _mode = ThemeMode.values.firstWhere((m) => m.name == AppState.instance.setting<String>('sketchTheme', 'system'), orElse: () => ThemeMode.system);
 
   bool _darkFor(ThemeMode m) => switch (m) {
         ThemeMode.dark => true,
         ThemeMode.light => false,
-        ThemeMode.system => WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark,
+        ThemeMode.system => !C.light,
       };
 
   void _setMode(ThemeMode m) {
@@ -248,7 +248,7 @@ class _DrawBoardState extends State<DrawBoard> {
               wash: false,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(widget.sketch.title.trim().isEmpty ? tr('Untitled', 'Sin título') : widget.sketch.title.trim(),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.5, height: 1.15, color: C.text)),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.5, height: 1.15, color: C.text)),
                 const SizedBox(height: 2),
                 Text(tr('Sketch', 'Lienzo'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
               ]),
@@ -262,6 +262,7 @@ class _DrawBoardState extends State<DrawBoard> {
   @override
   Widget build(BuildContext context) {
     final phone = MediaQuery.sizeOf(context).width < 600;
+    md.ExTheme.dark = _darkFor(_mode);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (phone) _phoneHead() else Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
@@ -278,7 +279,7 @@ class _DrawBoardState extends State<DrawBoard> {
                 widget.sketch.title = t;
                 Vault.instance.saveSketch(widget.sketch, notify: false);
               },
-              style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.lg),
+              style: TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.lg),
               decoration: InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false, isDense: true, hintText: tr('Title', 'Título'), hintStyle: TextStyle(color: C.dim)),
             ),
           ),

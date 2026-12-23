@@ -27,24 +27,22 @@ import '../app/lang.dart';
 export '../app/tokens.dart';
 export 'menu.dart' show MenuOpt, menuAt;
 
-const kBackdrop = C.bg;
+Color get kBackdrop => C.bg;
 
-const kPanel = C.s1;
-const kContent = C.s2;
-const kPanelItem = C.active;
-const kHover = C.hover;
-const kLine = C.line;
-const kText = C.text;
-const kText2 = C.text2;
-const kMuted = C.muted;
-const kFaint = C.faint;
-const kGreen = C.green;
+Color get kPanel => C.s1;
+Color get kContent => C.s2;
+Color get kPanelItem => C.active;
+Color get kHover => C.hover;
+Color get kLine => C.line;
+Color get kText => C.text;
+Color get kText2 => C.text2;
+Color get kMuted => C.muted;
+Color get kFaint => C.faint;
+Color get kGreen => C.green;
 
-/// Fondo teñido de una etiqueta o un estado y su letra: el color se reconoce sin gritar.
-Color tintBg(Color c, [double a = .13]) => c.withValues(alpha: a);
+Color tintBg(Color c, [double a = .13]) => C.vivid(c).withValues(alpha: a);
 Color tintInk(Color c) => Color.lerp(c, C.text, .55)!;
 
-/// Margen de la página: cabecera, pestañas, frase, lista y tarjetas empiezan y acaban aquí.
 const kSide = Sp.xl + 2;
 
 double pageSide(BuildContext context) => MediaQuery.sizeOf(context).width < 600 ? M.side : kSide;
@@ -67,13 +65,16 @@ ShapeDecoration sqBox({Color? color, double r = 16, Color? border, double bw = 1
       ),
     );
 
-const kDepth = [
-  BoxShadow(color: Color(0x29000000), blurRadius: 2, offset: Offset(0, 1)),
-  BoxShadow(color: Color(0x33000000), blurRadius: 18, offset: Offset(0, 8), spreadRadius: -8),
-];
+List<BoxShadow> get kDepth => C.light
+    ? const [BoxShadow(color: Color(0x0D111118), blurRadius: 2, offset: Offset(0, 1)), BoxShadow(color: Color(0x14111118), blurRadius: 18, offset: Offset(0, 8), spreadRadius: -10)]
+    : const [BoxShadow(color: Color(0x29000000), blurRadius: 2, offset: Offset(0, 1)), BoxShadow(color: Color(0x33000000), blurRadius: 18, offset: Offset(0, 8), spreadRadius: -8)];
+
+List<BoxShadow> get kDepthHot => C.light
+    ? const [BoxShadow(color: Color(0x14111118), blurRadius: 2, offset: Offset(0, 1)), BoxShadow(color: Color(0x2E111118), blurRadius: 24, offset: Offset(0, 10), spreadRadius: -8)]
+    : const [BoxShadow(color: Color(0x29000000), blurRadius: 2, offset: Offset(0, 1)), BoxShadow(color: Color(0x40000000), blurRadius: 26, offset: Offset(0, 12), spreadRadius: -8)];
 
 class CardFrame extends StatelessWidget {
-  const CardFrame({super.key, required this.child, this.r = 18, this.color = kPanel, this.rim = true});
+  CardFrame({super.key, required this.child, this.r = 18, Color? color, this.rim = true}) : color = color ?? kPanel;
   final Widget child;
   final double r;
   final Color color;
@@ -82,14 +83,15 @@ class CardFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-        foregroundPainter: rim ? _RimPainter(r) : null,
+        foregroundPainter: rim ? _RimPainter(r, C.light) : null,
         child: SqClip(r: r, child: ColoredBox(color: color, child: child)),
       );
 }
 
 class _RimPainter extends CustomPainter {
-  _RimPainter(this.r);
+  _RimPainter(this.r, this.light);
   final double r;
+  final bool light;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -98,17 +100,17 @@ class _RimPainter extends CustomPainter {
     final p = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1
-      ..shader = const LinearGradient(
+      ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [Color(0x1CFFFFFF), Color(0x0AFFFFFF), Color(0x05FFFFFF)],
-        stops: [0, .18, 1],
+        colors: light ? const [Color(0x0D16161D), Color(0x1216161D), Color(0x1F16161D)] : const [Color(0x1CFFFFFF), Color(0x0AFFFFFF), Color(0x05FFFFFF)],
+        stops: const [0, .18, 1],
       ).createShader(rect);
     canvas.drawPath(path, p);
   }
 
   @override
-  bool shouldRepaint(_RimPainter o) => o.r != r;
+  bool shouldRepaint(_RimPainter o) => o.r != r || o.light != light;
 }
 
 class SqClip extends StatelessWidget {
@@ -180,7 +182,7 @@ class _RingFocusPainter extends CustomPainter {
 }
 
 class Hover extends StatefulWidget {
-  const Hover({
+  Hover({
     super.key,
     required this.builder,
     this.onTap,
@@ -190,20 +192,19 @@ class Hover extends StatefulWidget {
     this.r = R.sm,
     this.padding = EdgeInsets.zero,
     this.color,
-    this.hoverColor = kHover,
+    Color? hoverColor,
     this.on = false,
-    this.onColor = kPanelItem,
+    Color? onColor,
     this.scale = 1,
     this.cursor = SystemMouseCursors.click,
     this.depth = false,
-  });
+  }) : onColor = onColor ?? kPanelItem, hoverColor = hoverColor ?? kHover;
 
   final Widget Function(bool hover) builder;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final VoidCallback? onSecondaryTap;
 
-  /// Clic derecho con el sitio, para abrir un menú ahí.
   final ValueChanged<Offset>? onSecondary;
   final double r;
   final EdgeInsetsGeometry padding;
@@ -275,7 +276,7 @@ class _HoverState extends State<Hover> {
                 shadow: !widget.depth
                     ? null
                     : (h && !_down
-                        ? const [BoxShadow(color: Color(0x29000000), blurRadius: 2, offset: Offset(0, 1)), BoxShadow(color: Color(0x40000000), blurRadius: 26, offset: Offset(0, 12), spreadRadius: -8)]
+                        ? kDepthHot
                         : kDepth),
               ),
               child: widget.builder(h),
@@ -397,11 +398,11 @@ class PageHead extends StatelessWidget {
                     SizedBox(height: Fs.x3 * 1.1, child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
-                      child: Text(title, maxLines: 1, softWrap: false, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
+                      child: Text(title, maxLines: 1, softWrap: false, style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
                     )),
                     if (s != null && s.isNotEmpty) ...[
                       const SizedBox(height: 2),
-                      Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
+                      Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
                     ],
                   ]),
                 ),
@@ -440,11 +441,11 @@ class PageHead extends StatelessWidget {
             Text(title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, color: C.text, height: 1.15)),
+                style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, color: C.text, height: 1.15)),
             if (sub != null)
               Padding(
                 padding: const EdgeInsets.only(top: 3),
-                child: Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
+                child: Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
               ),
           ]),
         ),
@@ -489,7 +490,7 @@ class SegTabs<T> extends StatelessWidget {
     return Container(
       height: phone ? 44 : h + 6,
       padding: EdgeInsets.all(phone ? 4 : 3),
-      decoration: phone ? BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(22)) : BoxDecoration(color: const Color(0x40000000), borderRadius: BorderRadius.circular(R.pill)),
+      decoration: phone ? BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(22)) : BoxDecoration(color: C.track, borderRadius: BorderRadius.circular(R.pill)),
       child: LayoutBuilder(builder: (context, c) {
         final intrinsic = !c.maxWidth.isFinite;
         List<double> natural(bool icons, double pad) => [
@@ -520,7 +521,7 @@ class SegTabs<T> extends StatelessWidget {
             child: StretchPill(
               left: left,
               width: widths[idx],
-              child: DecoratedBox(decoration: phone ? BoxDecoration(color: Colors.white.withValues(alpha: .11), borderRadius: BorderRadius.circular(18)) : BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(R.pill))),
+              child: DecoratedBox(decoration: phone ? BoxDecoration(color: C.light ? C.s6 : Colors.white.withValues(alpha: .11), borderRadius: BorderRadius.circular(18)) : BoxDecoration(color: C.thumb, boxShadow: Sh.thumb, borderRadius: BorderRadius.circular(R.pill))),
             ),
           ),
           Row(children: [
@@ -636,7 +637,6 @@ class _SegTabState extends State<_SegTab> {
       );
 }
 
-/// Una pestaña suelta en fila (tipos de archivo, vistas de una base, carpetas): la misma en toda la app.
 class TabChip extends StatelessWidget {
   const TabChip(this.label, {super.key, required this.on, required this.onTap, this.icon, this.count, this.tint, this.onMenu});
   final String label;
@@ -811,13 +811,13 @@ class _PillState<T> extends State<_Pill<T>> with SingleTickerProviderStateMixin 
     final closed = (h * 1.2).roundToDouble();
     final icon = (h * .5).roundToDouble();
     final gap = (h * .26).roundToDouble();
-    const color = C.picked;
-    const ink = C.text;
+    final color = C.picked;
+    final ink = C.text;
     final st = TextStyle(fontSize: h >= 36 ? Fs.md : Fs.sm, fontWeight: FontWeight.w600, letterSpacing: -.2, height: 1, color: ink);
     final labelLeft = closed / 2 + icon / 2 + gap;
     final open = labelLeft + _labelW(st) + gap + 2;
-    final idle = _down ? const Color(0xFF343437) : (_hover ? const Color(0xFF303033) : const Color(0xFF242426));
-    final idleInk = _hover ? const Color(0xFFB8B8BC) : const Color(0xFF9B9B9F);
+    final idle = C.light ? (_down || _hover ? C.s7 : C.s6) : (_down ? const Color(0xFF343437) : (_hover ? const Color(0xFF303033) : const Color(0xFF242426)));
+    final idleInk = C.light ? (_hover ? C.text2 : C.muted) : (_hover ? const Color(0xFFB8B8BC) : const Color(0xFF9B9B9F));
     return Semantics(
       selected: widget.on,
       button: true,
@@ -942,23 +942,23 @@ class StatTile extends StatelessWidget {
         Row(children: [
           if (icon != null) ...[Icon(icon, size: 14, color: color ?? C.faint), const SizedBox(width: 6)],
           Expanded(
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w500)),
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w500)),
           ),
         ]),
         const SizedBox(height: Sp.sm),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Rolling(value, suffix: suffix, style: const TextStyle(fontSize: Fs.x2 + 4, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.8)),
+          child: Rolling(value, suffix: suffix, style: TextStyle(fontSize: Fs.x2 + 4, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.8)),
         ),
-        if (detail != null) Text(detail!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
+        if (detail != null) Text(detail!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
       ]),
     );
   }
 }
 
 class HoldButton extends StatefulWidget {
-  const HoldButton({super.key, required this.label, required this.onConfirm, this.icon, this.color = C.red, this.ms = 900});
+  HoldButton({super.key, required this.label, required this.onConfirm, this.icon, Color? color, this.ms = 900}) : color = color ?? C.red;
   final String label;
   final IconData? icon;
   final Color color;
@@ -1038,10 +1038,10 @@ class Chip2 extends StatelessWidget {
     return Hover(
       onTap: onTap,
       r: R.sm,
-      color: on ? (color == null ? (raised ? const Color(0xFF3A3A3A) : C.s7) : c.withValues(alpha: raised ? .24 : .14)) : (raised ? C.s6 : C.s4),
+      color: on ? (color == null ? (raised ? C.picked : C.s7) : c.withValues(alpha: raised && !C.light ? .24 : .14)) : (raised ? C.s6 : (C.light && MediaQuery.sizeOf(context).width < 600 ? C.fillHot : C.fill)),
       padding: EdgeInsets.symmetric(horizontal: tall ? 14 : 10, vertical: tall ? 13 : 5),
       builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[Icon(icon, size: 13, color: c), const SizedBox(width: 6)],
+        if (icon != null) ...[Icon(icon, size: 13, color: C.ink(c)), const SizedBox(width: 6)],
         Flexible(
           child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: on || h ? C.text : C.text2, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
         ),
@@ -1051,7 +1051,9 @@ class Chip2 extends StatelessWidget {
 }
 
 class Btn extends StatefulWidget {
-  const Btn(this.label, {super.key, this.icon, this.onTap, this.primary = false, this.dense = false, this.ghost = false, this.pill = false, this.danger = false});
+  const Btn(this.label, {super.key, this.icon, this.onTap, this.primary = false, this.dense = false, this.ghost = false, this.pill = false, this.danger = false, this.fill});
+
+  final Color? fill;
   final String label;
   final IconData? icon;
   final VoidCallback? onTap;
@@ -1090,10 +1092,12 @@ class _BtnState extends State<Btn> {
                 ? C.red
                 : (hot || !w.ghost ? C.text : C.muted);
     final bg = w.primary
-        ? (off ? C.s7 : (hot ? const Color(0xFFEDEDED) : C.primary))
+        ? (off ? C.s7 : (hot ? (C.light ? const Color(0xFF34343A) : const Color(0xFFEDEDED)) : C.primary))
+        : w.fill != null
+        ? (hot ? Color.alphaBlend(C.hover, w.fill!) : w.fill!)
         : w.pill
-            ? (hot ? const Color(0xFF2E2E2E) : C.s7)
-            : (w.ghost ? (hot ? C.hover : Colors.transparent) : (phone ? M.card2 : (hot ? C.s7 : C.s4)));
+            ? (hot ? (C.light ? C.fillHot : const Color(0xFF2E2E2E)) : (C.light ? (phone ? C.fillHot : C.fill) : C.s7))
+            : (w.ghost ? (hot ? C.hover : Colors.transparent) : (phone ? M.card2 : (hot ? C.fillHot : C.fill)));
     const r = R.pill;
     final h = w.pill || touchUI(context) ? 40.0 : (w.dense ? 28.0 : 32.0);
     return FocusableActionDetector(
@@ -1154,7 +1158,6 @@ Rect? rectOf(BuildContext context) {
   return box == null ? null : box.localToGlobal(Offset.zero) & box.size;
 }
 
-/// Un diálogo que solo pregunta: Intro acepta sin tener que ir al botón.
 class EnterAccepts extends StatelessWidget {
   const EnterAccepts({super.key, required this.onAccept, required this.child});
   final VoidCallback onAccept;
@@ -1190,7 +1193,7 @@ class SqAlert extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.all(Sp.xl),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(title, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+          Text(title, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
           const SizedBox(height: Sp.lg),
           child,
           if (extra.isNotEmpty) ...[
@@ -1204,7 +1207,7 @@ class SqAlert extends StatelessWidget {
 
 Widget dialogLabel(String t) => Padding(
       padding: const EdgeInsets.only(top: Sp.lg, bottom: Sp.sm),
-      child: Text(t, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
+      child: Text(t, style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
     );
 
 class PickOpt<T> {
@@ -1225,7 +1228,7 @@ Future<T?> pickOneSq<T>(BuildContext context, String title, List<PickOpt<T>> opt
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
-          child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.3)),
+          child: Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.3)),
         ),
         ClipRRect(
           borderRadius: BorderRadius.circular(20),
@@ -1233,7 +1236,7 @@ Future<T?> pickOneSq<T>(BuildContext context, String title, List<PickOpt<T>> opt
             color: M.card2,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               for (var i = 0; i < opts.length; i++) ...[
-                if (i > 0) const Padding(padding: EdgeInsets.only(left: 52), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))),
+                if (i > 0) Padding(padding: EdgeInsets.only(left: 52), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))),
                 _PickRow(opts[i], () => Navigator.pop(ctx, opts[i].value), big: true),
               ],
             ]),
@@ -1273,7 +1276,7 @@ class _PickRow<T> extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(o.label, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: big ? Fs.base : Fs.sm, fontWeight: big ? FontWeight.w600 : FontWeight.w500, color: h || o.selected ? C.text : C.text2)),
-              if (o.sub != null) Text(o.sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+              if (o.sub != null) Text(o.sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint)),
             ]),
           ),
           if (o.selected) Icon(Ic.check, size: big ? 18 : 15, color: C.text),
@@ -1329,7 +1332,7 @@ class _PickListState<T> extends State<_PickList<T>> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 0, 10, Sp.md),
-              child: Text(widget.title, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+              child: Text(widget.title, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
             ),
             for (final (i, o) in widget.opts.indexed)
               DecoratedBox(
@@ -1350,9 +1353,9 @@ Future<bool> confirmSq(BuildContext context, String title, String body, {String?
     builder: (ctx) => EnterAccepts(onAccept: () => Navigator.pop(ctx, true), child: Padding(
       padding: const EdgeInsets.all(Sp.xl),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(title, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+        Text(title, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
         const SizedBox(height: Sp.sm),
-        Text(body, style: const TextStyle(color: C.muted, fontSize: Fs.md, height: 1.45)),
+        Text(body, style: TextStyle(color: C.muted, fontSize: Fs.md, height: 1.45)),
         const SizedBox(height: Sp.xl),
         dialogActions(ctx, ok: (ok ?? tr('Delete', 'Borrar')), onOk: () => Navigator.pop(ctx, true), onCancel: () => Navigator.pop(ctx, false)),
       ]),
@@ -1370,7 +1373,7 @@ Future<String?> askText(BuildContext context, String title, {String initial = ''
     builder: (ctx) => Padding(
       padding: const EdgeInsets.all(Sp.xl),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(title, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+        Text(title, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
         const SizedBox(height: Sp.lg),
         Field(controller: c, hint: hint, autofocus: true, onSubmit: (_) => Navigator.pop(ctx, true)),
         const SizedBox(height: Sp.xl),
@@ -1384,7 +1387,8 @@ Future<String?> askText(BuildContext context, String title, {String initial = ''
 }
 
 class Field extends StatefulWidget {
-  const Field({super.key, this.controller, this.hint, this.onSubmit, this.onChanged, this.icon, this.autofocus = false, this.maxLines = 1, this.focus, this.obscure = false, this.mono = false, this.dense = false, this.keyboard});
+  const Field({super.key, this.controller, this.hint, this.onSubmit, this.onChanged, this.icon, this.autofocus = false, this.maxLines = 1, this.focus, this.obscure = false, this.mono = false, this.dense = false, this.keyboard, this.fill});
+  final Color? fill;
   final TextEditingController? controller;
 
   final bool dense;
@@ -1442,9 +1446,9 @@ class _FieldState extends State<Field> {
     return AnimatedContainer(
       duration: Mo.fast,
       decoration: phone
-          ? BoxDecoration(color: _on ? Color.alphaBlend(C.hover, M.card2) : M.card2, borderRadius: BorderRadius.circular(w.maxLines == 1 ? 22 : 16))
+          ? BoxDecoration(color: _on ? Color.alphaBlend(C.hover, w.fill ?? M.card2) : (w.fill ?? M.card2), borderRadius: BorderRadius.circular(w.maxLines == 1 ? 22 : 16))
           : BoxDecoration(
-              color: C.s4,
+              color: w.fill ?? (w.dense ? C.fill : C.s4),
               borderRadius: BorderRadius.circular(w.dense ? R.pill : R.md),
               border: Border.all(color: _on ? C.lineStrong : (w.dense ? Colors.transparent : C.line)),
             ),
@@ -1470,7 +1474,7 @@ class _FieldState extends State<Field> {
             cursorWidth: 1.5,
             decoration: InputDecoration(
               hintText: w.hint,
-              hintStyle: const TextStyle(color: C.faint, fontWeight: FontWeight.w500),
+              hintStyle: TextStyle(color: C.faint, fontWeight: FontWeight.w500),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
@@ -1506,7 +1510,7 @@ class Ticks extends StatelessWidget {
               height: height,
               margin: const EdgeInsets.symmetric(horizontal: 1.2),
               decoration: BoxDecoration(
-                color: i < (v * n).round() ? c : Colors.white.withValues(alpha: .08),
+                color: i < (v * n).round() ? c : C.active,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -1553,7 +1557,7 @@ class _RingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = w
       ..strokeCap = StrokeCap.round;
-    canvas.drawArc(r, -pi / 2, pi * 2, false, p..color = Colors.white.withValues(alpha: .08));
+    canvas.drawArc(r, -pi / 2, pi * 2, false, p..color = C.active);
     if (v > 0) canvas.drawArc(r, -pi / 2, pi * 2 * v, false, p..color = c);
   }
 
@@ -1637,7 +1641,6 @@ Future<T?> _sqDialog<T>(BuildContext context, {required Widget Function(BuildCon
       ),
     );
 
-/// Una ventana que crece desde el punto que se acaba de tocar (o desde el centro, si se abrió con el teclado).
 Future<T?> showGrown<T>(BuildContext context, {required WidgetBuilder page, Alignment? from}) {
   final size = MediaQuery.sizeOf(context);
   final p = TapOrigin.recent;
@@ -1671,7 +1674,7 @@ class _GrownRoute<T> extends RawDialogRoute<T> {
       builder: (_, child) {
         final out = a.status == AnimationStatus.reverse;
         final v = out ? a.value : Mo.settle.transform(a.value);
-        final dim = ColoredBox(color: Colors.black.withValues(alpha: (veil.isEmpty || veil == 'solid' ? .46 : .5) * v));
+        final dim = ColoredBox(color: Colors.black.withValues(alpha: (C.light ? .17 : (veil.isEmpty || veil == 'solid' ? .46 : .5)) * v));
         return Stack(children: [
           Positioned.fill(
             child: IgnorePointer(
@@ -1697,7 +1700,6 @@ abstract final class TapOrigin {
   static DateTime _at = DateTime(0);
   static bool _on = false;
 
-  /// El último toque, si fue lo que abrió esto.
   static Offset? get recent => last != null && DateTime.now().difference(_at).inMilliseconds < 700 ? last : null;
 
   static void init() {
@@ -1873,8 +1875,9 @@ class _ToggleState extends State<Toggle> with TickerProviderStateMixin {
                       width: k + stretch,
                       height: k,
                       decoration: BoxDecoration(
-                        color: Color.lerp(C.muted, C.onPrimary, pc),
+                        color: Color.lerp(C.light ? Colors.white : C.muted, C.onPrimary, pc),
                         borderRadius: BorderRadius.circular(999),
+                        boxShadow: Sh.thumb,
                       ),
                     ),
                   ),
@@ -1902,9 +1905,9 @@ class Kbd extends StatelessWidget {
           color: C.s4,
           borderRadius: BorderRadius.circular(R.xs - 1),
           border: Border.all(color: C.line),
-          boxShadow: const [BoxShadow(color: C.lineStrong, offset: Offset(0, 1.5))],
+          boxShadow: [BoxShadow(color: C.lineStrong, offset: Offset(0, 1.5))],
         ),
-        child: Text(label, style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, color: C.muted, height: 1.2, leadingDistribution: TextLeadingDistribution.even)),
+        child: Text(label, style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, color: C.muted, height: 1.2, leadingDistribution: TextLeadingDistribution.even)),
       );
 }
 
@@ -2000,14 +2003,14 @@ class _NewTileState extends State<NewTile> {
                         width: 40,
                         height: 40,
                         alignment: Alignment.center,
-                        decoration: const BoxDecoration(color: M.card2, shape: BoxShape.circle),
-                        child: const Icon(Ic.plus, size: 18, color: C.text2),
+                        decoration: BoxDecoration(color: M.card2, shape: BoxShape.circle),
+                        child: Icon(Ic.plus, size: 18, color: C.text2),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                          Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
-                          if (widget.sub != null) Text(widget.sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+                          Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
+                          if (widget.sub != null) Text(widget.sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint)),
                         ]),
                       ),
                     ]),
@@ -2051,7 +2054,7 @@ class _NewTileState extends State<NewTile> {
                   const SizedBox(height: 2),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: Sp.lg),
-                    child: Text(widget.sub!, textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.4)),
+                    child: Text(widget.sub!, textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.4)),
                   ),
                 ],
               ]),
@@ -2186,7 +2189,6 @@ class _StretchPillState extends State<StretchPill> with TickerProviderStateMixin
       );
 }
 
-/// El ratón está sobre un botón de menú: su contenido no recibe el puntero, así que se entera por aquí.
 class _MenuHot extends InheritedWidget {
   const _MenuHot({required this.hot, required super.child});
   final bool hot;

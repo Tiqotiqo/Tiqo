@@ -34,16 +34,24 @@ import '../../app/lang.dart';
 import '../database/db_view.dart' show openDbPage;
 import '../library/library_view.dart' show bookLine, editBook;
 import '../../app/split_view.dart' show toggleSplit;
+import '../../app/look.dart';
 
 class _Cmd {
-  _Cmd(this.group, this.icon, this.label, this.run, {this.hint, this.color});
+  _Cmd(this.group, this.icon, this.label, this.run, {this.hint, this.color, this.also = ''});
   final String group;
   final IconData icon;
   final String label;
   final String? hint;
   final Color? color;
+  final String also;
   final void Function(BuildContext) run;
 }
+
+String _lookName(LookMode m) => switch (m) {
+      LookMode.light => tr('Light mode', 'Modo claro'),
+      LookMode.dark => tr('Dark mode', 'Modo oscuro'),
+      LookMode.system => tr('Follow the system', 'Seguir al sistema'),
+    };
 
 bool _paletteOpen = false;
 
@@ -62,7 +70,7 @@ Future<void> _openPalette(BuildContext context) {
     context: context,
     barrierDismissible: true,
     barrierLabel: tr('Close', 'Cerrar'),
-    barrierColor: Colors.black.withValues(alpha: .4),
+    barrierColor: Colors.black.withValues(alpha: C.light ? .16 : .4),
     transitionDuration: Mo.slow,
     transitionBuilder: (ctx, a, _, child) {
       final v = CurvedAnimation(parent: a, curve: Mo.settle, reverseCurve: Mo.exit);
@@ -120,7 +128,7 @@ class _PaletteState extends State<_Palette> {
       }));
       out.add(_Cmd(tr('Create', 'Crear'), Ic.chatAi, tr('Ask Tiqo: $q', 'Pregúntale a Tiqo: $q'), (c) => askTiqo(c, prompt: q)));
     }
-    bool hit(_Cmd c) => ql.isEmpty || plain(c.label).contains(ql);
+    bool hit(_Cmd c) => ql.isEmpty || plain('${c.label} ${c.also}').contains(ql);
     out.addAll([
       for (final e in destIcons.entries)
         if (destOn(e.key) && !(e.key == Dest.home && !nav.wide)) _Cmd(tr('Go to', 'Ir a'), e.value.$1, e.value.$2, (_) => nav.go(e.key)),
@@ -142,6 +150,8 @@ class _PaletteState extends State<_Palette> {
         final n = s.autoSchedule(DateTime.now());
         toast(c, n == 0 ? tr('Nothing to fit today', 'Nada que colocar hoy') : tr('$n tasks placed', '$n tareas colocadas'), undo: n > 0);
       }),
+      for (final m in LookMode.values)
+        if (m != Look.mode) _Cmd(tr('Actions', 'Acciones'), switch (m) { LookMode.light => Ic.sun, LookMode.dark => Ic.moon, _ => Ic.monitor }, _lookName(m), (_) => Look.set(m), hint: nav.wide && m == (C.light ? LookMode.dark : LookMode.light) ? tr('Ctrl Shift L', 'Ctrl Mayús L') : null, also: 'modo tema theme look color'),
       if (nav.wide)
         _Cmd(tr('Actions', 'Acciones'), Ic.columns3, nav.split == null ? tr('Split view: open a section on the side', 'Vista dividida: abrir una sección al lado') : tr('Close the side view', 'Cerrar la vista de al lado'),
             (c) => toggleSplit(c), hint: tr('Ctrl Shift \\', 'Ctrl Mayús \\')),
@@ -259,7 +269,7 @@ class _PaletteState extends State<_Palette> {
     return Text.rich(
       TextSpan(style: base.copyWith(color: on ? C.text2 : C.faint), children: [
         TextSpan(text: text.substring(0, i)),
-        TextSpan(text: text.substring(i, i + q.length), style: const TextStyle(color: C.text, fontWeight: FontWeight.w700)),
+        TextSpan(text: text.substring(i, i + q.length), style: TextStyle(color: C.text, fontWeight: FontWeight.w700)),
         TextSpan(text: text.substring(i + q.length)),
       ]),
       maxLines: 1,
@@ -285,7 +295,7 @@ class _PaletteState extends State<_Palette> {
           height: _headH,
           alignment: Alignment.bottomLeft,
           padding: const EdgeInsets.fromLTRB(Sp.md, 0, Sp.md, 6),
-          child: Text(group, maxLines: 1, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
+          child: Text(group, maxLines: 1, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
         ));
       }
       tops.add(y);
@@ -302,16 +312,16 @@ class _PaletteState extends State<_Palette> {
             padding: const EdgeInsets.symmetric(horizontal: Sp.md),
             decoration: sqBox(color: on ? C.active : Colors.transparent, r: R.sm),
             child: Row(children: [
-              Icon(c.icon, size: 16, color: c.color ?? (on ? C.text : C.faint)),
+              Icon(c.icon, size: 16, color: c.color == null ? (on ? C.text : C.faint) : C.tone(c.color!)),
               const SizedBox(width: Sp.md),
               Expanded(
                 child: Row(children: [
               Flexible(child: _label(c.label, q, on)),
               if (c.hint != null) ...[
-                const Text('  ·  ', style: TextStyle(color: C.dim, fontSize: Fs.xs)),
+                Text('  ·  ', style: TextStyle(color: C.dim, fontSize: Fs.xs)),
                 Flexible(
                   flex: 0,
-                  child: Text(c.hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
+                  child: Text(c.hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
                 ),
               ],
                 ]),
@@ -353,14 +363,14 @@ class _PaletteState extends State<_Palette> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(Sp.xl - 4, Sp.xs, Sp.xl - 4, Sp.xs),
                     child: Row(children: [
-                      const Icon(Ic.search, color: C.muted, size: 16),
+                      Icon(Ic.search, color: C.muted, size: 16),
                       const SizedBox(width: Sp.md),
                       Expanded(
                         child: TextField(
                           controller: _q,
                           autofocus: true,
                           cursorColor: C.text,
-                          style: const TextStyle(fontSize: Fs.lg, color: C.text, fontWeight: FontWeight.w500),
+                          style: TextStyle(fontSize: Fs.lg, color: C.text, fontWeight: FontWeight.w500),
                           onChanged: (_) => setState(() => _index = 0),
                           onSubmitted: (_) {
                             if (cmds.isNotEmpty) _run(context, cmds[_index]);
@@ -371,7 +381,7 @@ class _PaletteState extends State<_Palette> {
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
                             hintText: Nav.instance.wide ? tr('Search, create a task or jump anywhere…', 'Busca, crea una tarea o salta a cualquier sitio…') : tr('Search or create…', 'Buscar o crear…'),
-                            hintStyle: const TextStyle(color: C.faint, fontWeight: FontWeight.w500),
+                            hintStyle: TextStyle(color: C.faint, fontWeight: FontWeight.w500),
                             contentPadding: const EdgeInsets.symmetric(vertical: Sp.lg),
                           ),
                         ),
@@ -379,7 +389,7 @@ class _PaletteState extends State<_Palette> {
                     ]),
                   ),
                 ),
-                if (Nav.instance.wide) const Divider(height: 1, thickness: 1, color: C.lineSoft),
+                if (Nav.instance.wide) Divider(height: 1, thickness: 1, color: C.lineSoft),
                 Flexible(
                   child: cmds.isEmpty
                       ? Padding(
@@ -388,7 +398,7 @@ class _PaletteState extends State<_Palette> {
                         )
                       : EdgeFade(child: ListView(controller: _scroll, shrinkWrap: true, padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), children: rows)),
                 ),
-                if (Nav.instance.wide) const Divider(height: 1, thickness: 1, color: C.lineSoft),
+                if (Nav.instance.wide) Divider(height: 1, thickness: 1, color: C.lineSoft),
                 if (Nav.instance.wide) Padding(
                   padding: EdgeInsets.fromLTRB(Sp.xl - 4, Sp.md, Sp.xl - 4, Sp.md),
                   child: Row(children: [
@@ -406,7 +416,7 @@ class _PaletteState extends State<_Palette> {
                     Text(tr('  to move', '  para moverte'), style: TextStyle(color: C.faint, fontSize: Fs.xs)),
                   ]),
                 ),
-                if (!Nav.instance.wide) const Divider(height: 1, thickness: 1, color: C.lineSoft),
+                if (!Nav.instance.wide) Divider(height: 1, thickness: 1, color: C.lineSoft),
                 if (!Nav.instance.wide)
                 CallbackShortcuts(
                   bindings: {
@@ -416,14 +426,14 @@ class _PaletteState extends State<_Palette> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(Sp.xl - 4, Sp.xs, Sp.xl - 4, Sp.xs),
                     child: Row(children: [
-                      const Icon(Ic.search, color: C.muted, size: 16),
+                      Icon(Ic.search, color: C.muted, size: 16),
                       const SizedBox(width: Sp.md),
                       Expanded(
                         child: TextField(
                           controller: _q,
                           autofocus: true,
                           cursorColor: C.text,
-                          style: const TextStyle(fontSize: Fs.lg, color: C.text, fontWeight: FontWeight.w500),
+                          style: TextStyle(fontSize: Fs.lg, color: C.text, fontWeight: FontWeight.w500),
                           onChanged: (_) => setState(() => _index = 0),
                           onSubmitted: (_) {
                             if (cmds.isNotEmpty) _run(context, cmds[_index]);
@@ -434,7 +444,7 @@ class _PaletteState extends State<_Palette> {
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
                             hintText: Nav.instance.wide ? tr('Search, create a task or jump anywhere…', 'Busca, crea una tarea o salta a cualquier sitio…') : tr('Search or create…', 'Buscar o crear…'),
-                            hintStyle: const TextStyle(color: C.faint, fontWeight: FontWeight.w500),
+                            hintStyle: TextStyle(color: C.faint, fontWeight: FontWeight.w500),
                             contentPadding: const EdgeInsets.symmetric(vertical: Sp.lg),
                           ),
                         ),

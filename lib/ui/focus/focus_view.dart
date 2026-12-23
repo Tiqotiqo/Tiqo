@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../dots.dart' show pigment;
 import '../../mobile/m_kit.dart' show MenuDots, MRound, M, MGroup, MLabel, MPress;
 import '../../mobile/m_sheet.dart' show showMActions, MAction;
 import 'dart:math';
@@ -40,7 +41,6 @@ class FocusController extends ChangeNotifier {
   String? taskId;
   String? habitId;
 
-  /// Lo que se está estudiando, si se arrancó desde una asignatura o con una tarea suya.
   String? subjectId;
   String? topicId;
 
@@ -201,7 +201,6 @@ class FocusController extends ChangeNotifier {
     reset();
   }
 
-  /// Una tarea con la etiqueta de una asignatura cuenta también para ella; sin tarea, la asignatura se queda.
   void setTask(String? id) {
     if (id != null && id != taskId) {
       final tags = _s.tasks[id]?.tags ?? const <String>[];
@@ -270,7 +269,6 @@ class FocusController extends ChangeNotifier {
   }
 }
 
-/// En qué se fue una sesión: la tarea, el tema o la asignatura.
 String? sessionTitle(FocusSession x) {
   final s = AppState.instance;
   if (x.taskId != null) return s.tasks[x.taskId]?.title ?? tr('Task deleted', 'Tarea borrada');
@@ -320,8 +318,9 @@ class RollingText extends StatelessWidget {
 }
 
 class DotProgress extends StatefulWidget {
-  const DotProgress({super.key, required this.value, required this.color, required this.count, required this.running, this.spread = false});
+  const DotProgress({super.key, required this.value, required this.color, required this.count, required this.running, this.ghost, this.spread = false});
   final bool spread;
+  final Color? ghost;
   final double value;
   final Color color;
   final int count;
@@ -371,7 +370,7 @@ class _DotProgressState extends State<DotProgress> with SingleTickerProviderStat
                   ? widget.color
                   : i == filled && widget.running
                       ? widget.color.withValues(alpha: .25 + .6 * _blink.value)
-                      : C.ghost.withValues(alpha: .6),
+                      : widget.ghost ?? C.ghost.withValues(alpha: .6),
               borderRadius: BorderRadius.circular(1.5),
             ),
           ),
@@ -382,8 +381,8 @@ class _DotProgressState extends State<DotProgress> with SingleTickerProviderStat
 
 Color phaseColor(FocusController f, Tq tq) => switch (f.phase) {
       FocusPhase.work => tq.accent,
-      FocusPhase.shortBreak => C.green,
-      FocusPhase.longBreak => C.teal,
+      FocusPhase.shortBreak => pigment(C.teal),
+      FocusPhase.longBreak => pigment(C.blue),
     };
 
 String phaseLabel(FocusController f) => f.stopwatch
@@ -404,7 +403,9 @@ class FocusView extends StatelessWidget {
     context.select<FocusController, Object>((x) => (x.running, x.phase, x.stopwatch, x.cycle, x.taskId, x.subjectId, x.topicId, x.habitId, x.lastSession, x.elapsed > 0));
     final s = context.watch<AppState>();
     final tq = Tq.of(context);
-    final color = phaseColor(f, tq);
+    final ink = FocusInk.of(s);
+    final scene = ink.scene;
+    final color = ink.live(phaseColor(f, tq));
     final today = dateOnly(DateTime.now());
     final todaySessions = s.sessions.values.where((x) => dateOnly(x.start) == today).toList();
     final todayMin = todaySessions.fold<int>(0, (a, b) => a + b.minutes);
@@ -426,15 +427,15 @@ class FocusView extends StatelessWidget {
           child: Align(
             alignment: Alignment.centerLeft,
             child: Opacity(
-            opacity: f.running ? .5 : 1,
-            child: PillTabs<bool>(
-              items: [PillTab(false, 'Pomodoro', Ic.timer), PillTab(true, tr('Stopwatch', 'Cronómetro'), Ic.clock)],
-              value: f.stopwatch,
-              onChanged: (v) {
-                if (!f.running) f.setMode(v);
-              },
+              opacity: f.running ? (scene ? .8 : .5) : 1,
+              child: PillTabs<bool>(
+                items: [PillTab(false, 'Pomodoro', Ic.timer), PillTab(true, tr('Stopwatch', 'Cronómetro'), Ic.clock)],
+                value: f.stopwatch,
+                onChanged: (v) {
+                  if (!f.running) f.setMode(v);
+                },
+              ),
             ),
-          ),
           ),
         ),
         const SizedBox(width: Sp.sm),
@@ -442,8 +443,6 @@ class FocusView extends StatelessWidget {
           MRound(
             Ic.slidersHorizontal,
             tip: tr('Options', 'Opciones'),
-            fill: focusBg(s).isEmpty ? null : const Color(0x73000000),
-            color: focusBg(s).isEmpty ? null : Colors.white,
             onTap: () async {
               final v = await showMActions<String>(context, [
                 MAction('look', tr('Style and background', 'Estilo y fondo'), icon: Ic.palette),
@@ -460,21 +459,22 @@ class FocusView extends StatelessWidget {
         AnimatedContainer(
           duration: Mo.base,
           padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(color: focusBg(s).isEmpty ? Colors.transparent : const Color(0x73000000), borderRadius: BorderRadius.circular(999)),
+          decoration: BoxDecoration(color: scene ? const Color(0x73000000) : Colors.transparent, borderRadius: BorderRadius.circular(999)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconBtn(Ic.palette, tip: tr('Style and background', 'Estilo y fondo'), color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => editFocusLook(context)),
+            IconBtn(Ic.palette, tip: tr('Style and background', 'Estilo y fondo'), color: scene ? Colors.white : null, onTap: () => editFocusLook(context)),
             const SizedBox(width: Sp.xs),
-            IconBtn(Ic.slidersHorizontal, tip: tr('Settings and log', 'Ajustes y registro'), color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => _settingsSheet(context)),
+            IconBtn(Ic.slidersHorizontal, tip: tr('Settings and log', 'Ajustes y registro'), color: scene ? Colors.white : null, onTap: () => _settingsSheet(context)),
             const SizedBox(width: Sp.xs),
-            IconBtn(Ic.maximize2, tip: tr('Zen mode', 'Modo Zen'), color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => openZen(context)),
+            IconBtn(Ic.maximize2, tip: tr('Zen mode', 'Modo Zen'), color: scene ? Colors.white : null, onTap: () => openZen(context)),
             if (c.maxWidth >= 760) ...[
               const SizedBox(width: Sp.xs),
-              IconBtn(Ic.listChecks, tip: focusTasksOpen(s) ? tr('Hide tasks', 'Ocultar tareas') : tr('Show your tasks', 'Ver tus tareas'), on: focusTasksOpen(s), color: focusBg(s).isEmpty ? null : Colors.white, onTap: () => s.setSetting('focusTasksPanel', !focusTasksOpen(s))),
+              IconBtn(Ic.listChecks, tip: focusTasksOpen(s) ? tr('Hide tasks', 'Ocultar tareas') : tr('Show your tasks', 'Ver tus tareas'), on: focusTasksOpen(s), color: scene ? Colors.white : null, onTap: () => s.setSetting('focusTasksPanel', !focusTasksOpen(s))),
             ],
           ]),
         ),
       ]);
       final panel = focusTasksOpen(s) && c.maxWidth >= 760;
+      final flat = touchUI(context) && c.maxHeight < 500;
       final stage = Stack(children: [
         Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onDoubleTap: () => openZen(context), child: const FocusBackdrop())),
         Positioned(
@@ -486,7 +486,7 @@ class FocusView extends StatelessWidget {
         Center(
           child: SingleChildScrollView(
             hitTestBehavior: HitTestBehavior.deferToChild,
-            padding: EdgeInsets.fromLTRB(Sp.xl, 72, panel ? 360 : Sp.xl, Sp.x3),
+            padding: EdgeInsets.fromLTRB(Sp.xl, flat ? 26 : 72, panel ? 360 : Sp.xl, flat ? 104 : Sp.x3),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(mainAxisSize: MainAxisSize.min, children: [
                 for (var i = 0; i < cycles; i++)
@@ -497,7 +497,7 @@ class FocusView extends StatelessWidget {
                     height: 8,
                     margin: const EdgeInsets.symmetric(horizontal: 3),
                     decoration: BoxDecoration(
-                      color: i < f.cycle % cycles ? color : (i == f.cycle % cycles ? color.withValues(alpha: .7) : C.ghost),
+                      color: i < f.cycle % cycles ? color : (i == f.cycle % cycles ? color.withValues(alpha: .7) : (scene ? ink.ghost : C.ghost)),
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -507,18 +507,18 @@ class FocusView extends StatelessWidget {
                 duration: springMs,
                 child: Text(phaseLabel(f),
                     key: ValueKey(phaseLabel(f)),
-                    style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, letterSpacing: .2, color: tq.muted)),
+                    style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, letterSpacing: .2, color: scene ? ink.muted : tq.muted)),
               ),
-              const SizedBox(height: Sp.xl),
+              SizedBox(height: flat ? Sp.sm : Sp.xl),
               GestureDetector(
                 onDoubleTap: () {
                   if (f.running && f.strict && f.phase == FocusPhase.work && !f.stopwatch) return;
                   haptic(true);
                   f.running ? f.pause() : f.start();
                 },
-                child: RepaintBoundary(child: FocusClock(maxWidth: min(c.maxWidth - 48 - (panel ? 340 : 0), 620), dots: panel ? (dots * .6).round().clamp(12, 56) : dots, face: focusFace(s), tint: sub != null && f.phase == FocusPhase.work ? Color(sub.color) : null)),
+                child: RepaintBoundary(child: FocusClock(maxWidth: min(c.maxWidth - 48 - (panel ? 340 : 0), 620), maxHeight: flat ? (focusFace(s) == 'ring' ? 120 : 96) : max(200, c.maxHeight - (focusFace(s) == 'ring' ? 500 : 530)), dots: dots, face: focusFace(s), ink: ink, tint: sub != null && f.phase == FocusPhase.work ? pigment(Color(sub.color)) : null)),
               ),
-              const SizedBox(height: Sp.x2),
+              SizedBox(height: flat ? Sp.sm : Sp.x2),
               Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
                 RoundGlass(icon: Ic.rotateCcw, tip: tr('Finish', 'Terminar'), visible: started && !(f.strict && f.running), onTap: f.stop),
                 const SizedBox(width: Sp.xl),
@@ -535,11 +535,11 @@ class FocusView extends StatelessWidget {
                   height: 40,
                   padding: const EdgeInsets.symmetric(horizontal: Sp.lg),
                   decoration: BoxDecoration(
-                    color: sub != null ? Color.alphaBlend(Color(sub.color).withValues(alpha: .2), C.s4) : (task != null ? C.s7 : C.s4),
+                    color: sub != null ? Color.alphaBlend(pigment(Color(sub.color)).withValues(alpha: .2), C.s4) : (task != null ? C.s7 : (C.light && MediaQuery.sizeOf(context).width < 600 ? M.card : C.fill)),
                     borderRadius: BorderRadius.circular(R.pill),
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(sub != null ? subjectIcon(sub) : (task != null ? Ic.target : Ic.plus), size: 16, color: sub != null ? Color(sub.color) : (task != null ? C.text : C.faint)),
+                    Icon(sub != null ? subjectIcon(sub) : (task != null ? Ic.target : Ic.plus), size: 16, color: sub != null ? C.ink(pigment(Color(sub.color))) : (task != null ? C.text : C.faint)),
                     const SizedBox(width: Sp.sm),
                     ConstrainedBox(
                       constraints: BoxConstraints(maxWidth: min(320, max(80, c.maxWidth - 120))),
@@ -557,12 +557,12 @@ class FocusView extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Ic.flame, size: 14, color: habit != null ? habit.colorValue : C.faint),
+                    Icon(Ic.flame, size: 14, color: habit != null ? (scene ? habit.colorValue : C.ink(habit.colorValue)) : ink.faint),
                     const SizedBox(width: 6),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 260),
                       child: Text(habit?.name ?? tr('Count toward a habit', 'Contar para un hábito'),
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: habit != null ? C.text2 : C.faint)),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: habit != null ? ink.muted : ink.faint)),
                     ),
                   ]),
                 ),
@@ -578,16 +578,16 @@ class FocusView extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
                 builder: (_) => Text.rich(
                   TextSpan(children: [
-                    TextSpan(text: tr('Today ', 'Hoy llevas '), style: const TextStyle(color: C.faint)),
+                    TextSpan(text: tr('Today ', 'Hoy llevas '), style: TextStyle(color: ink.faint)),
                     TextSpan(text: studyTime(todayMin)),
-                    TextSpan(text: tr(' of ${studyTime(goal)}', ' de ${studyTime(goal)}'), style: const TextStyle(color: C.faint)),
+                    TextSpan(text: tr(' of ${studyTime(goal)}', ' de ${studyTime(goal)}'), style: TextStyle(color: ink.faint)),
                     if (todaySessions.isNotEmpty) ...[
-                      const TextSpan(text: '  ·  ', style: TextStyle(color: C.dim)),
+                      TextSpan(text: '  ·  ', style: TextStyle(color: ink.faint)),
                       TextSpan(text: tr('${todaySessions.length} ${todaySessions.length == 1 ? 'session' : 'sessions'}', '${todaySessions.length} ${todaySessions.length == 1 ? 'sesión' : 'sesiones'}')),
                     ],
                   ]),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text, fontFeatures: [FontFeature.tabularFigures()]),
+                  style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: ink.text, fontFeatures: [FontFeature.tabularFigures()]),
                 ),
               ),
             ]),
@@ -612,7 +612,7 @@ class FocusView extends StatelessWidget {
                     width: 330,
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
-                      color: focusBg(s).isEmpty ? C.s3 : C.s3.withValues(alpha: .86),
+                      color: scene ? C.s3.withValues(alpha: C.light ? .95 : .86) : (C.light ? C.s4 : C.s3),
                       borderRadius: BorderRadius.circular(R.lg),
                       border: Border.all(color: C.line),
                       boxShadow: kDepth,
@@ -650,9 +650,9 @@ class FocusView extends StatelessWidget {
               child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(t, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
+                    Text(t, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
                     const SizedBox(height: 2),
-                    Text(sub, style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+                    Text(sub, style: TextStyle(fontSize: Fs.sm, color: C.faint)),
                   ]),
                 ),
                 if (trailing != null) trailing,
@@ -660,7 +660,7 @@ class FocusView extends StatelessWidget {
             );
         final chart = Container(
           padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.sm),
-          decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
+          decoration: BoxDecoration(color: C.light ? C.s3 : C.s4, borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
           child: SizedBox(
             height: 104,
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -669,7 +669,7 @@ class FocusView extends StatelessWidget {
                   child: Tooltip(
                     message: '${perDay[i]} min',
                     child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                      Text(perDay[i] == 0 ? '' : '${perDay[i]}', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                      Text(perDay[i] == 0 ? '' : '${perDay[i]}', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
                       const SizedBox(height: 3),
                       TweenAnimationBuilder<double>(
                         tween: Tween(end: perDay[i] / peak),
@@ -703,13 +703,13 @@ class FocusView extends StatelessWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(sessionTitle(x) ?? tr('Free session', 'Sesión libre'),
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
                       const SizedBox(height: 2),
                       Text('${DateFormat('EEE d, $hourFmt', Lang.code).format(x.start)}${x.note.isEmpty ? '' : ' · ${x.note}'}',
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
                     ]),
                   ),
-                  Text('${x.minutes} min', style: const TextStyle(fontSize: Fs.sm, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
+                  Text('${x.minutes} min', style: TextStyle(fontSize: Fs.sm, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
                   Opacity(
                     opacity: h || _touch(ctx) ? 1 : 0,
                     child: IconBtn(Ic.x, size: _touch(ctx) ? 40 : 28, iconSize: 14, tip: tr('Delete session', 'Borrar sesión'), onTap: () {
@@ -786,7 +786,7 @@ class FocusView extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(Sp.md, 0, Sp.md, Sp.md),
-            child: Text(title, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+            child: Text(title, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
           ),
           ConstrainedBox(
             constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .55),
@@ -802,7 +802,7 @@ class FocusView extends StatelessWidget {
                         width: 16,
                         child: Center(
                           child: color == null
-                              ? const Icon(Ic.ban, size: 15, color: C.faint)
+                              ? Icon(Ic.ban, size: 15, color: C.faint)
                               : Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
                         ),
                       ),
@@ -837,7 +837,7 @@ class FocusView extends StatelessWidget {
         builder: (ctx, set) => Padding(
           padding: const EdgeInsets.all(Sp.xl),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(x == null ? tr('Add session', 'Añadir sesión') : tr('Edit session', 'Editar sesión'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+            Text(x == null ? tr('Add session', 'Añadir sesión') : tr('Edit session', 'Editar sesión'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
             const SizedBox(height: Sp.lg),
             Align(
               alignment: Alignment.centerLeft,
@@ -897,55 +897,64 @@ class _SessionIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sub = x.taskId != null || x.subjectId == null ? null : Vault.instance.subjects[x.subjectId];
-    if (sub != null) return Icon(subjectIcon(sub), size: size, color: Color(sub.color));
+    if (sub != null) return Icon(subjectIcon(sub), size: size, color: pigment(Color(sub.color)));
     return Icon(x.taskId != null ? Ic.squareCheck : (x.habitId != null ? Ic.flame : Ic.timer), size: size, color: C.faint);
   }
 }
 
 class FocusClock extends StatelessWidget {
-  const FocusClock({super.key, required this.maxWidth, required this.dots, required this.face, this.zen = false, this.fg, this.tint});
+  const FocusClock({super.key, required this.maxWidth, required this.dots, required this.face, this.maxHeight = double.infinity, this.zen = false, this.ink = const FocusInk(false), this.tint});
   final double maxWidth;
+
+  final double maxHeight;
+
   final int dots;
   final String face;
   final bool zen;
-  final Color? fg;
+  final FocusInk ink;
 
-  /// Color del avance cuando el reloj es de una asignatura.
   final Color? tint;
 
   @override
   Widget build(BuildContext context) {
     final f = context.watch<FocusController>();
-    final tq = Tq.of(context);
-    final color = tint ?? phaseColor(f, tq);
-    final on = fg ?? tq.text;
+    final t = tint;
+    final color = t == null ? ink.live(phaseColor(f, Tq.of(context))) : (ink.scene ? t : C.tone(t));
+    final on = ink.text;
     final text = _clock(f.stopwatch ? f.elapsed : f.remaining);
+    final w = max(0.0, maxWidth);
+    final pitch = min(zen ? 34.0 : 22.0, maxHeight / 7);
+    final plain = zen ? 200.0 : 128.0;
+    final bar = switch (face) {
+      'ring' => 0.0,
+      'cards' => CardsFace.inkWidth(text, w, maxHeight),
+      'plain' => PlainFace.inkWidth(context, text, w, maxHeight, plain),
+      _ => DotMatrixText.inkWidth(text, w, maxPitch: pitch),
+    };
     return Column(mainAxisSize: MainAxisSize.min, children: [
       ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: max(0.0, maxWidth)),
+        constraints: BoxConstraints(maxWidth: w),
         child: AnimatedSwitcher(
           duration: Mo.slow,
           child: KeyedSubtree(
             key: ValueKey(face),
             child: switch (face) {
-              'ring' => RingFace(text: text, progress: f.progress, color: color, running: f.running, limit: zen ? 520 : 340),
-              'cards' => CardsFace(text: text, color: color, limit: maxWidth),
-              'plain' => PlainFace(text: text),
-              _ => DotMatrixText(text: text, on: on, off: on.withValues(alpha: zen ? .08 : .06), maxPitch: zen ? 34 : 22),
+              'ring' => RingFace(text: text, progress: f.progress, color: color, on: on, track: on.withValues(alpha: ink.scene ? .2 : .09), limit: min(zen ? 520 : 340, maxHeight)),
+              'cards' => CardsFace(text: text, dark: ink.scene || !C.light, limit: w, maxHeight: maxHeight),
+              'plain' => PlainFace(text: text, on: on, size: plain, maxHeight: maxHeight),
+              _ => DotMatrixText(text: text, on: on, off: on.withValues(alpha: ink.scene ? .14 : (zen ? .08 : .06)), maxPitch: pitch),
             },
           ),
         ),
       ),
-      SizedBox(height: zen ? 20 : Sp.xl),
-      if (face != 'ring') _bar(f, color, text),
+      if (face != 'ring') ...[
+        SizedBox(height: zen ? 20 : Sp.xl),
+        SizedBox(
+          width: bar,
+          child: DotProgress(value: f.progress, color: color, ghost: ink.scene ? ink.ghost : null, count: min(dots, max(8, bar ~/ 12)), running: f.running, spread: true),
+        ),
+      ],
     ]);
-  }
-
-  /// Bajo los dígitos de puntos, el avance mide lo mismo que ellos.
-  Widget _bar(FocusController f, Color color, String text) {
-    if (face == 'cards' || face == 'plain') return DotProgress(value: f.progress, color: color, count: dots, running: f.running);
-    final w = DotMatrixText.inkWidth(text, max(0, maxWidth), maxPitch: zen ? 34 : 22);
-    return SizedBox(width: w, child: DotProgress(value: f.progress, color: color, count: max(8, w ~/ 12), running: f.running, spread: true));
   }
 }
 
@@ -1050,33 +1059,44 @@ class _ZenState extends State<_Zen> {
   @override
   void initState() {
     super.initState();
-    MascotStage.zen.value = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) MascotStage.zen.value = true;
+    });
   }
 
   @override
   void dispose() {
-    MascotStage.zen.value = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) => MascotStage.zen.value = false);
     super.dispose();
   }
 
-  Widget _tasks(FocusController f) {
+  static const _cardW = 300.0, _bottom = 48.0;
+
+  static const _controls = _bottom + 76 + 48;
+
+  Widget? _tasks(FocusController f, double maxHeight) {
     final s = context.watch<AppState>();
     final linked = f.taskId == null ? null : s.tasks[f.taskId];
-    final today = s.tasksFor(const Sel.smart(SmartList.today)).where((t) => t.isOpen && t.id != linked?.id).take(linked == null ? 6 : 5).toList();
-    final list = [?linked, ...today];
-    if (list.isEmpty) return const SizedBox.shrink();
+    final rows = ((maxHeight - 46) / 40).floor().clamp(0, 6);
+    final today = s.tasksFor(const Sel.smart(SmartList.today)).where((t) => t.isOpen && t.id != linked?.id).take(max(0, linked == null ? rows : rows - 1)).toList();
+    final list = [if (rows > 0) ?linked, ...today];
+    if (list.isEmpty) return null;
     return Container(
-      width: 300,
+      key: const ValueKey('zen-tasks'),
+      width: _cardW,
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      clipBehavior: Clip.antiAlias,
       padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.sm),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: .35),
+        color: C.light ? C.s2.withValues(alpha: .94) : Colors.black.withValues(alpha: .35),
         borderRadius: BorderRadius.circular(R.lg),
-        border: Border.all(color: Colors.white.withValues(alpha: .08)),
+        border: Border.all(color: C.light ? C.line : Colors.white.withValues(alpha: .08)),
+        boxShadow: C.light ? Sh.float : null,
       ),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 4),
-          child: Text(linked != null ? tr('Now', 'Ahora') : tr('For today', 'Para hoy'), style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+          child: Text(linked != null ? tr('Now', 'Ahora') : tr('For today', 'Para hoy'), style: TextStyle(fontSize: Fs.xs, color: C.faint)),
         ),
         for (final t in list)
           Padding(
@@ -1105,8 +1125,9 @@ class _ZenState extends State<_Zen> {
     final f = context.watch<FocusController>();
     final tq = Tq.of(context);
     final glass = tq.glass;
-    final fg = glass || tq.dark ? C.text : tq.text;
-    final color = phaseColor(f, tq);
+    final s = context.watch<AppState>();
+    final ink = FocusInk.of(s);
+    final color = ink.live(phaseColor(f, tq));
     return Scaffold(
       backgroundColor: glass ? Colors.transparent : (tq.dark ? C.bg : tq.bg),
       body: CallbackShortcuts(
@@ -1120,44 +1141,60 @@ class _ZenState extends State<_Zen> {
             behavior: HitTestBehavior.opaque,
             onTap: () => setState(() => _ui = !_ui),
             child: LayoutBuilder(builder: (context, c) {
+              const lane = Sp.xl + _cardW + Sp.xl;
+              final card = c.maxWidth >= 760 ? _tasks(f, max(0, c.maxHeight - _bottom - Sp.xl)) : null;
+              final central = c.maxWidth - lane * 2 >= 560;
+              final clockW = min(card == null ? c.maxWidth * .8 : c.maxWidth - (central ? lane * 2 : lane + Sp.x3), min(c.maxWidth * .8, 900.0));
+              final top = (_controls - (800 - c.maxHeight)).clamp(Sp.x2, _controls);
+              final shift = EdgeInsets.only(left: card != null && !central && _ui ? lane : 0);
+              final glide = s.reduceMotion || card == null ? Duration.zero : Mo.panel;
               return Stack(children: [
                 const Positioned.fill(child: FocusBackdrop()),
                 if (glass)
                   Positioned.fill(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        gradient: RadialGradient(colors: [Colors.black.withValues(alpha: .05), Colors.black.withValues(alpha: .5)], radius: 1.1),
+                        gradient: RadialGradient(colors: C.light && !ink.scene ? [C.s2.withValues(alpha: .35), C.s2.withValues(alpha: .7)] : [Colors.black.withValues(alpha: .05), Colors.black.withValues(alpha: .5)], radius: 1.1),
                       ),
                     ),
                   ),
-                Center(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(phaseLabel(f), style: TextStyle(fontSize: Fs.sm, letterSpacing: .2, fontWeight: FontWeight.w500, color: fg.withValues(alpha: .7))),
-                    const SizedBox(height: 24),
-                    RepaintBoundary(
-                      child: FocusClock(
-                        maxWidth: min(c.maxWidth * .8, 900),
-                        dots: ((c.maxWidth * .8) / 12).floor().clamp(12, 60),
-                        face: focusFace(context.watch<AppState>()),
-                        zen: true,
-                        fg: fg,
+                AnimatedPadding(
+                  duration: glide,
+                  curve: Mo.settle,
+                  padding: shift.copyWith(top: top, bottom: _controls),
+                  child: Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(phaseLabel(f), style: TextStyle(fontSize: Fs.sm, letterSpacing: .2, fontWeight: FontWeight.w500, color: ink.muted)),
+                      const SizedBox(height: Sp.xl),
+                      RepaintBoundary(
+                        child: FocusClock(
+                          maxWidth: clockW,
+                          maxHeight: max(40, c.maxHeight - top - _controls - 84),
+                          dots: 60,
+                          face: focusFace(s),
+                          zen: true,
+                          ink: ink,
+                        ),
                       ),
-                    ),
-                  ]),
-                ),
-                Positioned(
-                  left: Sp.xl,
-                  bottom: 48,
-                  child: AnimatedOpacity(
-                    opacity: _ui && c.maxWidth >= 760 ? 1 : 0,
-                    duration: springMs,
-                    child: IgnorePointer(ignoring: !_ui || c.maxWidth < 760, child: _tasks(f)),
+                    ]),
                   ),
                 ),
-                Positioned(
-                  left: 0,
+                if (card != null)
+                  Positioned(
+                    left: Sp.xl,
+                    bottom: _bottom,
+                    child: AnimatedOpacity(
+                      opacity: _ui ? 1 : 0,
+                      duration: springMs,
+                      child: IgnorePointer(ignoring: !_ui, child: card),
+                    ),
+                  ),
+                AnimatedPositioned(
+                  duration: glide,
+                  curve: Mo.settle,
+                  left: shift.left,
                   right: 0,
-                  bottom: 48,
+                  bottom: _bottom,
                   child: AnimatedOpacity(
                     opacity: _ui ? 1 : 0,
                     duration: springMs,
@@ -1199,11 +1236,11 @@ class _Settings extends StatelessWidget {
     Widget stepper(String label, String key, int value, int minV, int maxV, int step, [String unit = 'min']) => SizedBox(
           height: 40,
           child: Row(children: [
-            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.text))),
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, color: C.text))),
             IconBtn(Ic.minus, size: _touch(context) ? 40 : 28, iconSize: 14, tip: tr('Less', 'Menos'), onTap: value > minV && !f.running ? () => s.setSetting(key, value - step) : null),
             SizedBox(
               width: 62,
-              child: Text(unit.isEmpty ? '$value' : '$value $unit', textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+              child: Text(unit.isEmpty ? '$value' : '$value $unit', textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
             ),
             IconBtn(Ic.plus, size: _touch(context) ? 40 : 28, iconSize: 14, tip: tr('More', 'Más'), onTap: value < maxV && !f.running ? () => s.setSetting(key, value + step) : null),
           ]),
@@ -1211,7 +1248,7 @@ class _Settings extends StatelessWidget {
     Widget toggle(String label, bool v, ValueChanged<bool> on) => SizedBox(
           height: 40,
           child: Row(children: [
-            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.text))),
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, color: C.text))),
             Toggle(v, on),
           ]),
         );
@@ -1273,7 +1310,7 @@ class _FocusSettingsPage extends StatelessWidget {
           child: Row(children: [
             SizedBox(width: 26, child: Icon(icon, size: 21, color: color)),
             const SizedBox(width: 14),
-            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text))),
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text))),
             Container(
               height: 38,
               padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -1282,7 +1319,7 @@ class _FocusSettingsPage extends StatelessWidget {
                 btn(Ic.minus, value > minV && !f.running, value - by),
                 SizedBox(
                   width: 64,
-                  child: Text(unit.isEmpty ? '$value' : '$value $unit', maxLines: 1, softWrap: false, textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                  child: Text(unit.isEmpty ? '$value' : '$value $unit', maxLines: 1, softWrap: false, textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
                 ),
                 btn(Ic.plus, value < maxV && !f.running, value + by),
               ]),
@@ -1304,9 +1341,9 @@ class _FocusSettingsPage extends StatelessWidget {
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(label, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
+                    Text(label, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
                     const SizedBox(height: 2),
-                    Text(sub, style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.3)),
+                    Text(sub, style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.3)),
                   ]),
                 ),
                 const SizedBox(width: Sp.sm),
@@ -1342,7 +1379,7 @@ class _FocusSettingsPage extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Text('${weekTotal ~/ 60}h ${(weekTotal % 60).toString().padLeft(2, '0')}m',
-                        style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -.8, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                        style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -.8, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
                     const SizedBox(width: 8),
                     Padding(padding: EdgeInsets.only(bottom: 5), child: Text(tr('in 7 days', 'en 7 días'), style: TextStyle(fontSize: Fs.sm, color: C.faint))),
                   ]),
@@ -1437,13 +1474,13 @@ class _FocusSettingsPage extends StatelessWidget {
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text(sessionTitle(x) ?? tr('Free session', 'Sesión libre'),
-                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
                               const SizedBox(height: 2),
                               Text('${DateFormat('EEE d, $hourFmt', Lang.code).format(x.start)}${x.note.isEmpty ? '' : ' · ${x.note}'}',
-                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint)),
                             ]),
                           ),
-                          Text('${x.minutes} min', style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
+                          Text('${x.minutes} min', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
                         ]),
                       ),
                     ),

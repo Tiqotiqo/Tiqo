@@ -12,15 +12,19 @@ import '../../logic/voice.dart';
 
 const _channel = MethodChannel('tiqo/voice');
 
+@visibleForTesting
+bool voiceByChannel(String os) => const {'android', 'ios', 'macos'}.contains(os);
+
+bool get _byChannel => !kIsWeb && voiceByChannel(Platform.operatingSystem);
+
 bool get _inTests => !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
-/// Deja solo lo que se puede decir en voz alta: sin marcas, sin código y sin direcciones.
 String speakable(String md, {int max = 1200}) {
   var t = md
       .replaceAll(RegExp(r'```.*?(```|$)', dotAll: true), ' ')
       .replaceAll(RegExp(r'\$\$?[^$]*\$\$?'), ' ')
       .replaceAllMapped(RegExp(r'!?\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!)
-      .replaceAll(RegExp(r'\[\[|\]\]'), '')
+      .replaceAll(RegExp(r'\[\[|\]\]|\{\{|\}\}'), '')
       .replaceAll(RegExp(r'https?://\S+'), ' ')
       .replaceAll(RegExp(r'^\s*[|].*$', multiLine: true), ' ')
       .replaceAll(RegExp(r'^\s*(#{1,6}|>|[-*+]|\d+[.)])\s+', multiLine: true), '')
@@ -32,7 +36,6 @@ String speakable(String md, {int max = 1200}) {
   return cut > max ~/ 2 ? t.substring(0, cut + 1) : t.substring(0, max);
 }
 
-/// La voz de Tiqo. Usa la del sistema y nunca manda el texto a ningún sitio.
 abstract final class TiqoVoice {
   static final speaking = ValueNotifier<bool>(false);
   static bool? _can;
@@ -50,7 +53,7 @@ abstract final class TiqoVoice {
   static Future<bool> check() async {
     if (_can != null || fake != null || _inTests) return can;
     try {
-      if (Platform.isAndroid) {
+      if (_byChannel) {
         _hook();
         _can = (await _channel.invokeMapMethod<String, Object?>('can').timeout(const Duration(seconds: 5)))?['speak'] == true;
       } else if (Platform.isWindows) {
@@ -75,7 +78,6 @@ abstract final class TiqoVoice {
     return null;
   }
 
-  /// Orden fija: el texto entra por la entrada estándar y nunca forma parte de ella.
   @visibleForTesting
   static List<String> windowsArgs(String lang) => [
         '-NoProfile',
@@ -91,7 +93,6 @@ abstract final class TiqoVoice {
       ? (tool, ['--wait', '--language', lang == 'es' ? 'es' : 'en', '--', text], false)
       : (tool, ['-v', lang == 'es' ? 'es' : 'en', '--stdin'], true);
 
-  /// Termina cuando ha acabado de hablar o le han hecho callar.
   static Future<void> say(String md) async {
     final text = speakable(md);
     if (text.isEmpty || !can) return;
@@ -101,7 +102,7 @@ abstract final class TiqoVoice {
     try {
       if (fake != null) {
         await fake!(text);
-      } else if (Platform.isAndroid) {
+      } else if (_byChannel) {
         final w = _wait = Completer<void>();
         await _channel.invokeMethod('speak', {'text': text, 'lang': Lang.code});
         await w.future.timeout(Duration(seconds: 10 + text.length ~/ 6), onTimeout: () {});
@@ -162,13 +163,10 @@ abstract final class TiqoVoice {
 }
 
 enum EarWay {
-  /// El propio móvil entiende la voz sin salir de él.
   device,
 
-  /// El dictado del móvil, que puede mandar el audio a su fabricante. Solo si lo has elegido.
   service,
 
-  /// Se graba y, si hay transcripción configurada, se pasa a texto.
   record,
 }
 
@@ -179,11 +177,9 @@ class Heard {
   final String? error;
 }
 
-/// El oído de Tiqo: escucha hasta que te callas (con [untilQuiet]) o hasta que lo paras.
 class TiqoEar extends ChangeNotifier {
   TiqoEar({this.untilQuiet = false});
 
-  /// Cierra solo al dejar de hablar.
   final bool untilQuiet;
 
   static TiqoEar? _live;
@@ -212,11 +208,10 @@ class TiqoEar extends ChangeNotifier {
   static String _service = 'none';
   static bool _checked = false;
 
-  /// El dictado del móvil existe, pero nadie ha dicho que sí a usarlo.
   static bool get couldAsk => _service == 'service' && !sttReady(AppState.instance) && AppState.instance.setting<String>('tiqoDictation', '') == '';
 
   static Future<void> check() async {
-    if (_checked || _inTests || kIsWeb || !Platform.isAndroid) return;
+    if (_checked || _inTests || !_byChannel) return;
     _checked = true;
     TiqoVoice._hook();
     try {
@@ -230,10 +225,9 @@ class TiqoEar extends ChangeNotifier {
     return EarWay.record;
   }
 
-  /// Adónde va lo que dices, en una frase.
   static String whereItGoes(EarWay w) => switch (w) {
-        EarWay.device => tr('Your voice is understood on this phone.', 'Tu voz se entiende en este móvil, no sale de él.'),
-        EarWay.service => tr('Your phone\'s dictation listens. It may use the internet.', 'Escucha el dictado de tu móvil, que puede usar internet.'),
+        EarWay.device => !kIsWeb && Platform.isMacOS ? tr('Your voice is understood on this Mac.', 'Tu voz se entiende en este Mac, no sale de él.') : tr('Your voice is understood on this phone.', 'Tu voz se entiende en este móvil, no sale de él.'),
+        EarWay.service => !kIsWeb && Platform.isMacOS ? tr('Your Mac\'s dictation listens. It may use the internet.', 'Escucha el dictado de tu Mac, que puede usar internet.') : tr('Your phone\'s dictation listens. It may use the internet.', 'Escucha el dictado de tu móvil, que puede usar internet.'),
         EarWay.record when sttReady(AppState.instance) => sttProvider(AppState.instance).local
             ? tr('Your own server turns the audio into text.', 'Tu propio servidor pasa el audio a texto.')
             : tr('When you finish, the audio goes to ${sttProvider(AppState.instance).name.split(' ').first} to become text.', 'Al terminar, el audio va a ${sttProvider(AppState.instance).name.split(' ').first} para pasarlo a texto.'),
@@ -306,7 +300,6 @@ class TiqoEar extends ChangeNotifier {
       } catch (_) {
         _end(Heard(text: partial));
       }
-      // Algunos móviles no contestan al parar: se da por bueno lo oído hasta ahora.
       _limit?.cancel();
       _limit = Timer(const Duration(seconds: 4), () => _end(Heard(text: partial)));
       return;

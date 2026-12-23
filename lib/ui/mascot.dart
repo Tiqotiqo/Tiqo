@@ -30,7 +30,6 @@ abstract final class MascotMotion {
   static bool get on => !reduceMotion && (inTests || kIsWeb || !Platform.environment.containsKey('FLUTTER_TEST'));
 }
 
-/// Dónde está el dedo o el ratón, para que Tiqo mire hacia allí.
 abstract final class TiqoGaze {
   static Offset? at;
   static DateTime last = DateTime.now();
@@ -55,16 +54,14 @@ abstract final class TiqoGaze {
 }
 
 class Mascot extends StatefulWidget {
-  const Mascot({super.key, this.mood = TiqoMood.idle, this.size = 120, this.tint = C.violet, this.flip = false, this.glance, this.level});
+  Mascot({super.key, this.mood = TiqoMood.idle, this.size = 120, Color? tint, this.flip = false, this.glance, this.level}) : tint = tint ?? C.violet;
   final TiqoMood mood;
   final bool flip;
   final double size;
   final Color tint;
 
-  /// Hacia dónde mira (-1 a 1 en cada eje). Sin él, sigue el dedo o el ratón.
   final Offset? glance;
 
-  /// Volumen de 0 a 1: lo que oye al escuchar o lo que mueve la boca al hablar.
   final ValueListenable<double>? level;
 
   @override
@@ -329,7 +326,6 @@ class _MascotPainter extends CustomPainter {
     return p;
   }
 
-  /// Cuánto abre la boca (0 a 1) y de qué ancho. Casi siempre no se le ve.
   (double, double) _mouth(TiqoMood mood, double t) => switch (mood) {
         TiqoMood.talk => (math.max(beat.loud, .12 + .75 * (.5 + .5 * math.sin(t * 15.7)) * (.5 + .5 * math.sin(t * 6.1 + 1)).clamp(.15, 1.0)), 62.0),
         TiqoMood.hungry => (.86 + .1 * math.sin(t * math.pi * 2 / .8), 92.0),
@@ -440,7 +436,6 @@ class _MascotPainter extends CustomPainter {
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14));
     canvas.restore();
 
-    // El gesto cambia detrás de un parpadeo: se cierran los ojos de antes y se abren los nuevos.
     final b = beat.blend;
     final to = _mouth(mood, t), was = k >= 1 ? to : _mouth(beat.from, beat.was);
     final gape = was.$1 + (to.$1 - was.$1) * k;
@@ -493,7 +488,7 @@ class _MascotPainter extends CustomPainter {
           ..close(),
         Paint()..color = const Color(0xFFF1D9B8));
     canvas.drawCircle(const Offset(0, -8), 8, Paint()..color = _ink);
-    canvas.drawRect(const Rect.fromLTWH(-24, -210, 48, 158), Paint()..color = C.amber);
+    canvas.drawRect(const Rect.fromLTWH(-24, -210, 48, 158), Paint()..color = Dk.amber);
     canvas.drawRect(const Rect.fromLTWH(-8, -210, 16, 158), Paint()..color = const Color(0xFFFFE08A));
     canvas.drawRect(const Rect.fromLTWH(-24, -228, 48, 20), Paint()..color = C.text2);
     canvas.drawRRect(RRect.fromRectAndCorners(const Rect.fromLTWH(-24, -268, 48, 42), topLeft: const Radius.circular(20), topRight: const Radius.circular(20)), Paint()..color = const Color(0xFFFF8FA8));
@@ -741,7 +736,6 @@ class _MascotPainter extends CustomPainter {
           canvas.drawCircle(Offset(960.0 + i * 46, 170.0 - i * 50), 14.0 + i * 6, Paint()..color = soft.withValues(alpha: .25 + .75 * a));
         }
       case TiqoMood.listen:
-        // El brazo largo hace de oreja: las ondas le llegan más fuertes cuanto más alto hablas.
         for (var i = 0; i < 3; i++) {
           final on = ((beat.loud * 3.4 - i).clamp(0.0, 1.0) * .8 + .2 * (.5 + .5 * math.sin(t * 5 - i * 1.1))).clamp(0.0, 1.0);
           canvas.drawArc(
@@ -784,14 +778,14 @@ class _MascotPainter extends CustomPainter {
           i == 0 ? star.moveTo(o.dx, o.dy) : star.lineTo(o.dx, o.dy);
         }
         star.close();
-        canvas.drawPath(star, Paint()..color = C.amber);
+        canvas.drawPath(star, Paint()..color = Dk.amber);
         canvas.drawPath(
             star,
             Paint()
               ..style = PaintingStyle.stroke
               ..strokeJoin = StrokeJoin.round
               ..strokeWidth = 16
-              ..color = C.amber);
+              ..color = Dk.amber);
         canvas.restore();
       case TiqoMood.scared:
         final q = (t / 1.1) % 1;
@@ -890,7 +884,7 @@ class MascotBubble extends StatelessWidget {
             boxShadow: Sh.float,
           ),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(text, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text, height: 1.35)),
+            Text(text, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text, height: 1.35)),
             if (action != null) ...[
               const SizedBox(height: Sp.sm + 2),
               Row(mainAxisSize: MainAxisSize.min, children: [
@@ -916,7 +910,6 @@ TiqoMood tiqoRest(Dest d) {
   };
 }
 
-/// Tiqo quieto en un sitio, pero atento: celebra, se concentra contigo y duerme de noche.
 class LiveMascot extends StatefulWidget {
   const LiveMascot({super.key, required this.size});
   final double size;
@@ -959,7 +952,6 @@ class LiveMascotState extends State<LiveMascot> {
     final focus = context.select<FocusController, bool>((f) => f.running);
     final h = DateTime.now().hour;
     final face = Mascot(mood: _react ?? (focus ? TiqoMood.focus : (MascotMotion.asleep(h) && TiqoGaze.still.inSeconds > 60 ? TiqoMood.sleep : TiqoMood.idle)), size: widget.size);
-    // Con el panel abierto está dentro: aquí deja el hueco.
     return ValueListenableBuilder<bool>(
       valueListenable: TiqoTalk.open,
       child: face,

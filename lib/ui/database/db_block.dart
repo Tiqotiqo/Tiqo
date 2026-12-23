@@ -31,9 +31,9 @@ class _DbBlockState extends State<DbBlock> {
         padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm + 2),
         decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Ic.database, size: 14, color: C.faint),
+          Icon(Ic.database, size: 14, color: C.faint),
           const SizedBox(width: Sp.sm),
-          Flexible(child: Text(tr('This database was deleted', 'Esta base de datos se borró'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
+          Flexible(child: Text(tr('This database was deleted', 'Esta base de datos se borró'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
         ]),
       );
     }
@@ -57,12 +57,12 @@ class _DbBlockState extends State<DbBlock> {
                     child: MouseRegion(
                       cursor: SystemMouseCursors.click,
                       child: Text(db.name.isEmpty ? tr('Untitled', 'Sin título') : db.name,
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
                     ),
                   ),
                 ),
                 const SizedBox(width: Sp.sm),
-                Text(rowCount(db.rows.length), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                Text(rowCount(db.rows.length), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
               ]),
             ),
             IconBtn(Ic.maximize2, size: 30, iconSize: 15, tip: tr('Open', 'Abrir'), onTap: () => openDbPage(db.id)),

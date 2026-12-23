@@ -35,7 +35,6 @@ String kindOf(String name) {
   return 'other';
 }
 
-/// Si un archivo del disco sigue en su sitio. Se recuerda lo último que se supo para no parpadear.
 abstract final class FileThere {
   static final known = <String, bool>{};
 
@@ -45,7 +44,6 @@ abstract final class FileThere {
   }
 }
 
-/// Avisa a [builder] de si [path] falta.
 class MissingCheck extends StatefulWidget {
   const MissingCheck({super.key, required this.path, required this.builder});
   final String? path;

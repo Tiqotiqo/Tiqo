@@ -37,7 +37,6 @@ IconData liveIcon(LiveRef r) => switch (r.kind) {
       LiveKind.topics => Ic.student,
     };
 
-/// Ir a donde vive lo que enseña la tarjeta.
 void openLive(BuildContext context, LiveRef r) {
   final nav = Nav.instance;
   void study(String? id) {
@@ -67,7 +66,6 @@ class LiveCard extends StatelessWidget {
   const LiveCard({super.key, required this.live, this.active = false, this.onChanged});
   final LiveRef live;
 
-  /// Elegida en el tablero: solo entonces su contenido se desliza, para no robarle el gesto al tablero.
   final bool active;
   final ValueChanged<LiveRef>? onChanged;
 
@@ -116,7 +114,7 @@ class _Head extends StatelessWidget {
             lead ?? Icon(liveIcon(live), size: 16, color: C.muted),
             const SizedBox(width: Sp.sm),
             Expanded(
-              child: Text(title ?? live.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.1)),
+              child: Text(title ?? live.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.1)),
             ),
             if (trailing != null) ...[const SizedBox(width: Sp.sm), trailing!],
             IconBtn(Ic.maximize2, size: 28, iconSize: 14, tip: tr('Open', 'Abrir'), onTap: () => openLive(context, live)),
@@ -133,7 +131,7 @@ class _Gone extends StatelessWidget {
   Widget build(BuildContext context) => Center(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(Sp.lg, 0, Sp.lg, Sp.lg),
-          child: Text(text, textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.4)),
+          child: Text(text, textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.4)),
         ),
       );
 }
@@ -249,13 +247,13 @@ class _AddLineState extends State<_AddLine> {
       height: 34,
       decoration: BoxDecoration(color: C.hover, borderRadius: BorderRadius.circular(R.sm)),
       child: Row(children: [
-        const SizedBox(width: 34, child: Icon(Ic.plus, size: 15, color: C.text)),
+        SizedBox(width: 34, child: Icon(Ic.plus, size: 15, color: C.text)),
         Expanded(
           child: TextField(
             controller: _c,
             focusNode: _f,
             onSubmitted: (_) => _send(),
-            style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text),
+            style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text),
             cursorColor: C.text,
             decoration: InputDecoration(
               isCollapsed: true,
@@ -265,7 +263,7 @@ class _AddLineState extends State<_AddLine> {
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
               hintText: tr('tomorrow 5pm !high', 'mañana 17:00 !alta'),
-              hintStyle: const TextStyle(fontSize: Fs.sm, color: C.dim),
+              hintStyle: TextStyle(fontSize: Fs.sm, color: C.dim),
             ),
           ),
         ),
@@ -295,7 +293,7 @@ class _Tasks extends StatelessWidget {
             ? null
             : all.length <= 10
                 ? Semantics(label: tr('$done of ${all.length} done', '$done de ${all.length} hechas'), child: SizedBox(width: all.length * 9 - 4, height: 5, child: DotTrack.count(done, all.length)))
-                : Text('${all.length - done}', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                : Text('${all.length - done}', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
       ),
       Expanded(
         child: gone
@@ -337,7 +335,7 @@ class _WeekState extends State<_Week> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Head(
         live: widget.live,
-        trailing: Text(open == 1 ? tr('1 task', '1 tarea') : tr('$open tasks', '$open tareas'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+        trailing: Text(open == 1 ? tr('1 task', '1 tarea') : tr('$open tasks', '$open tareas'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.xs, Sp.sm, Sp.xs),
@@ -412,9 +410,9 @@ class _Db extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    ConstrainedBox(constraints: const BoxConstraints(maxWidth: 120), child: Text(view.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
+                    ConstrainedBox(constraints: const BoxConstraints(maxWidth: 120), child: Text(view.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
                     const SizedBox(width: 3),
-                    const Icon(Ic.chevronDown, size: 12, color: C.faint),
+                    Icon(Ic.chevronDown, size: 12, color: C.faint),
                   ]),
                 ),
               ),
@@ -462,7 +460,7 @@ class _Count extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 3),
                   child: Text('${[if (d != 0) d > 0 ? (n == 1 ? tr('day', 'día') : tr('days', 'días')) : tr('days ago', 'días desde'), if (c.sub.isNotEmpty) c.sub].join(' · ')}\n$date',
-                      maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, height: 1.35, fontWeight: FontWeight.w500, color: C.faint)),
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, height: 1.35, fontWeight: FontWeight.w500, color: C.faint)),
                 ),
               ),
             ]),
@@ -474,9 +472,8 @@ class _Count extends StatelessWidget {
   }
 }
 
-const _big = TextStyle(fontSize: 40, height: 1, fontWeight: FontWeight.w700, letterSpacing: -1.4, color: C.text, fontFeatures: [FontFeature.tabularFigures()]);
+TextStyle get _big => TextStyle(fontSize: 40, height: 1, fontWeight: FontWeight.w700, letterSpacing: -1.4, color: C.text, fontFeatures: [FontFeature.tabularFigures()]);
 
-/// Cifra arriba y puntos abajo ocupando lo que quede de alto.
 class _Fit extends StatelessWidget {
   const _Fit({required this.top, required this.bottom});
   final Widget top;
@@ -508,13 +505,13 @@ class _Stat extends StatelessWidget {
           child: _Fit(
             top: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text(s.value, maxLines: 1, style: _big),
-              if (s.unit.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 3, bottom: 3), child: Text(s.unit, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2))),
+              if (s.unit.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 3, bottom: 3), child: Text(s.unit, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2))),
               const SizedBox(width: Sp.sm),
-              Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(s.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)))),
+              Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(s.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)))),
             ]),
             bottom: (h) => s.goal != null
                 ? DotTrack(s.goal!, dot: 7)
-                : DotChart(series: [s.week], highlight: 6, height: h, colors: const [C.text], labels: h < 56 ? null : [for (final d in days) DateFormat('EEEEE', Lang.code).format(d).toUpperCase()]),
+                : DotChart(series: [s.week], highlight: 6, height: h, colors: [C.text], labels: h < 56 ? null : [for (final d in days) DateFormat('EEEEE', Lang.code).format(d).toUpperCase()]),
           ),
         ),
       ),
@@ -534,7 +531,7 @@ class _Topics extends StatelessWidget {
       _Head(
         live: live,
         lead: Container(width: 8, height: 8, margin: const EdgeInsets.symmetric(horizontal: 4), decoration: BoxDecoration(shape: BoxShape.circle, color: Color(s.color))),
-        trailing: Text('${(s.progress * 100).round()} %', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+        trailing: Text('${(s.progress * 100).round()} %', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
       ),
       Padding(padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xs, Sp.lg, Sp.sm), child: SizedBox(height: 5, child: DotTrack(s.progress))),
       Expanded(
@@ -557,7 +554,7 @@ class _Topics extends StatelessWidget {
                       builder: (h) => Row(children: [
                         Expanded(child: Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, height: 1.35, fontWeight: FontWeight.w500, color: t.status == 3 ? C.faint : C.text))),
                         const SizedBox(width: Sp.sm),
-                        if (h) Padding(padding: const EdgeInsets.only(right: Sp.sm), child: Text(topicStates[t.status.clamp(0, 3)], maxLines: 1, style: const TextStyle(fontSize: Fs.xs, color: C.faint))),
+                        if (h) Padding(padding: const EdgeInsets.only(right: Sp.sm), child: Text(topicStates[t.status.clamp(0, 3)], maxLines: 1, style: TextStyle(fontSize: Fs.xs, color: C.faint))),
                         for (var i = 0; i < 3; i++)
                           AnimatedContainer(duration: Mo.base, width: 6, height: 6, margin: const EdgeInsets.only(left: 3), decoration: BoxDecoration(shape: BoxShape.circle, color: i < t.status ? (t.status == 3 ? Color(s.color) : C.text2) : C.active)),
                       ]),
@@ -569,7 +566,6 @@ class _Topics extends StatelessWidget {
   }
 }
 
-/// Silueta de una tarjeta viva con sus datos de verdad, para las vistas previas.
 void paintLive(Canvas canvas, Rect r, LiveRef live) {
   if (r.width < 16 || r.height < 12) return;
   canvas.save();

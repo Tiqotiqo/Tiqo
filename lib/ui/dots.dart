@@ -7,16 +7,38 @@ import '../app/theme.dart';
 import '../app/lang.dart';
 import 'kit.dart' show reduceMotion;
 
-const _off = C.active;
-const dotRest = Color(0xFF77777E);
+Color get _off => C.light ? const Color(0x1A111118) : C.active;
+Color get dotRest => C.light ? const Color(0xFF9696A0) : const Color(0xFF77777E);
+
+final _dotInks = <int, Color>{};
+
+Color dotInk(Color c) => !C.light
+    ? c
+    : _dotInks.putIfAbsent(c.toARGB32(), () {
+        final h = HSLColor.fromColor(c);
+        var l = h.lightness;
+        var out = c;
+        while (l > .2 && out.computeLuminance() > .42) {
+          l -= .02;
+          out = h.withLightness(l).toColor();
+        }
+        return out;
+      });
+
+final _pigments = <(int, bool), Color>{};
+
+Color pigment(Color c) => _pigments.putIfAbsent((c.toARGB32(), C.light), () {
+      final h = HSLColor.fromColor(c);
+      final grey = h.saturation < .15, green = h.hue > 85 && h.hue < 172;
+      return HSLColor.fromAHSL(1, h.hue, grey ? .06 : (green ? .28 : (C.light ? .56 : .5)), C.light ? .5 : .68).toColor();
+    });
 
 double _step(double x) => x.clamp(0.0, 1.0);
 
-/// Avance en una fila de puntos. Con [total] cada punto es una cosa contada; sin él, una parte igual.
 class DotTrack extends StatelessWidget {
-  const DotTrack(this.value, {super.key, this.color = C.text, this.dot = 5, this.total});
+  DotTrack(this.value, {super.key, Color? color, this.dot = 5, this.total}) : color = color ?? C.text;
   // ignore: prefer_const_constructors_in_immutables
-  DotTrack.count(int done, int this.total, {super.key, this.color = C.text, this.dot = 5}) : value = total == 0 ? 0 : done / total;
+  DotTrack.count(int done, int this.total, {super.key, Color? color, this.dot = 5}) : color = color ?? C.text, value = total == 0 ? 0 : done / total;
 
   final double value;
   final Color color;
@@ -30,7 +52,7 @@ class DotTrack extends StatelessWidget {
           tween: Tween(begin: 0, end: _step(value)),
           duration: reduceMotion ? Duration.zero : Mo.panel * 2,
           curve: Mo.settle,
-          builder: (_, v, _) => CustomPaint(size: Size(double.infinity, dot), painter: _TrackPainter(v, color, dot, total)),
+          builder: (_, v, _) => CustomPaint(size: Size(double.infinity, dot), painter: _TrackPainter(v, dotInk(color), dot, total)),
         ),
       );
 }
@@ -60,7 +82,6 @@ class _TrackPainter extends CustomPainter {
   bool shouldRepaint(_TrackPainter o) => o.v != v || o.color != color || o.total != total || o.dot != dot;
 }
 
-/// Lo que falta, contado: un punto por día y, si no caben, por semana, mes o año.
 class DotCount extends StatelessWidget {
   const DotCount(this.days, {super.key, required this.color, this.rows = 4, this.pitch = 10});
   final int days;
@@ -84,7 +105,7 @@ class DotCount extends StatelessWidget {
           tween: Tween(begin: 0, end: days == 0 ? room.toDouble() : n.toDouble()),
           duration: reduceMotion ? Duration.zero : Mo.panel * 2,
           curve: Mo.settle,
-          builder: (_, v, _) => CustomPaint(size: Size(c.maxWidth, rows * pitch), painter: _CountPainter(v, cols, rows, color)),
+          builder: (_, v, _) => CustomPaint(size: Size(c.maxWidth, rows * pitch), painter: _CountPainter(v, cols, rows, dotInk(color))),
         );
         return unit == null ? body : Tooltip(message: unit, child: body);
       });
@@ -112,12 +133,11 @@ class _CountPainter extends CustomPainter {
   bool shouldRepaint(_CountPainter o) => o.lit != lit || o.cols != cols || o.color != color;
 }
 
-/// Gráfica de columnas sobre un panel de puntos, el mismo panel del reloj de Focus.
 class DotChart extends StatelessWidget {
-  const DotChart({
+  DotChart({
     super.key,
     required this.series,
-    this.colors = const [C.text],
+    List<Color>? colors,
     this.labels,
     this.tips,
     this.highlight = -1,
@@ -125,7 +145,7 @@ class DotChart extends StatelessWidget {
     this.average,
     this.peakLabel,
     this.rest,
-  });
+  }) : colors = colors ?? [C.text];
 
   final List<List<num>> series;
   final List<Color> colors;
@@ -136,13 +156,14 @@ class DotChart extends StatelessWidget {
   final double? average;
   final String? peakLabel;
 
-  /// Color de lo que no se resalta (gris si no se dice).
   final Color? rest;
 
   @override
   Widget build(BuildContext context) {
     final n = series.first.length;
     final solid = MediaQuery.sizeOf(context).width < 600;
+    final colors = [for (final c in this.colors) dotInk(c)];
+    final rest = this.rest ?? (solid && !C.light ? const Color(0xFF5A5A61) : dotRest);
     final top = max(1.0, series.expand((s) => s).fold<double>(0, (a, b) => max(a, b.toDouble())));
     final labelH = labels == null ? 0.0 : 24.0;
     final every = labels == null || n <= 12 || labels!.any((l) => l.isEmpty) ? 1 : (n / 7).ceil();
@@ -202,13 +223,12 @@ class DotChart extends StatelessWidget {
         SizedBox(
           width: 34 + max(0, peakLabel!.length - 4) * 6.0,
           child: Text(peakLabel!,
-              textAlign: TextAlign.right, maxLines: 1, softWrap: false, style: const TextStyle(fontSize: Fs.xxs, height: 1, color: C.faint, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
+              textAlign: TextAlign.right, maxLines: 1, softWrap: false, style: TextStyle(fontSize: Fs.xxs, height: 1, color: C.faint, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
         ),
     ]));
   }
 }
 
-/// En el móvil la misma gráfica va en barras lisas: a ese tamaño los puntos hacen ruido.
 class _BarPainter extends CustomPainter {
   _BarPainter(this.series, this.colors, this.top, this.hi, this.average, this.t, this.rest);
   final Color? rest;
@@ -233,7 +253,7 @@ class _BarPainter extends CustomPainter {
       for (var k = 0; k < s; k++) {
         final v = series[k][i].toDouble();
         final h = v <= 0 ? 3.0 : max(5.0, v / top * (size.height - 4) * grow);
-        p.color = v <= 0 ? _off : (s > 1 || hi < 0 || i == hi ? colors[k] : rest ?? const Color(0xFF5A5A61));
+        p.color = v <= 0 ? _off : (s > 1 || hi < 0 || i == hi ? colors[k] : rest!);
         final r = Radius.circular(min(w / 2, v <= 0 ? 1.5 : 7));
         canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x0 + k * (w + gap), size.height - h, w, h), r), p);
       }
@@ -254,7 +274,6 @@ class _BarPainter extends CustomPainter {
   bool shouldRepaint(_BarPainter o) => o.t != t || o.series != series || o.hi != hi || o.average != average;
 }
 
-/// Miniatura de una serie: columnas de puntos de cinco de alto, la última en blanco.
 class DotSpark extends StatelessWidget {
   const DotSpark(this.values, {super.key, this.rows = 5, this.pitch = 6});
   final List<num> values;

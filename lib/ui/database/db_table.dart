@@ -281,7 +281,7 @@ class DbTableState extends State<DbTable> {
                 ? Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Text(widget.rows.length == db.rows.length ? rowCount(db.rows.length) : tr('${widget.rows.length} of ${db.rows.length}', '${widget.rows.length} de ${db.rows.length}'),
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
                   )
                 : _Calc(db: db, view: view, prop: p, rows: widget.rows, quiet: touch),
           ),
@@ -376,7 +376,7 @@ class _Nothing extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: EdgeInsets.fromLTRB(left, Sp.lg, Sp.lg, Sp.md),
         child: Text(filtered ? tr('No row fits what you asked for.', 'Ninguna fila cumple lo que pides.') : tr('Nothing here yet. Write the first one.', 'Aún no hay nada. Escribe la primera.'),
-            style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
+            style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
       );
 }
 
@@ -403,7 +403,7 @@ class _RowTick extends StatelessWidget {
               width: 15,
               height: 15,
               decoration: BoxDecoration(shape: BoxShape.circle, color: on ? C.text2 : Colors.transparent, border: Border.all(color: on ? C.text2 : C.dim, width: 1.5)),
-              child: on ? const Icon(Ic.check, size: 9, color: C.onPrimary) : null,
+              child: on ? Icon(Ic.check, size: 9, color: C.onPrimary) : null,
             ),
           ),
         ),
@@ -454,7 +454,7 @@ class _Head extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(propIcon(p.type), size: 13, color: C.muted),
               const SizedBox(width: 6),
-              Flexible(child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text))),
+              Flexible(child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text))),
             ]),
           ),
         ),
@@ -483,7 +483,7 @@ class _Head extends StatelessWidget {
                 top: 4,
                 bottom: 4,
                 width: 2,
-                child: const DecoratedBox(decoration: BoxDecoration(color: C.text2, borderRadius: BorderRadius.all(Radius.circular(1)))),
+                child: DecoratedBox(decoration: BoxDecoration(color: C.text2, borderRadius: BorderRadius.all(Radius.circular(1)))),
               ),
             if (!touch) Positioned(right: 0, top: 0, bottom: 0, width: 8, child: _Grip(onDrag: onResize, onEnd: () => saveDb(db), onReset: () {
               view.widths.remove(p.id);
@@ -571,14 +571,14 @@ class _Calc extends StatelessWidget {
             ? AnimatedOpacity(
                 duration: Mo.fast,
                 opacity: h && !quiet ? 1 : 0,
-                child: Align(alignment: right ? Alignment.centerRight : Alignment.centerLeft, child: Text(tr('Calculate', 'Calcular'), maxLines: 1, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim))),
+                child: Align(alignment: right ? Alignment.centerRight : Alignment.centerLeft, child: Text(tr('Calculate', 'Calcular'), maxLines: 1, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim))),
               )
             : Row(mainAxisAlignment: right ? MainAxisAlignment.end : MainAxisAlignment.start, children: [
                 if (prop.type == PropType.progress && k == 'avg' && v is num) ...[SizedBox(width: 45, child: DotTrack(v / 100)), const SizedBox(width: Sp.sm)] else ...[
-                  Flexible(child: Text(calcLabel(k), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
+                  Flexible(child: Text(calcLabel(k), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
                   const SizedBox(width: 6),
                 ],
-                Text(text, maxLines: 1, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                Text(text, maxLines: 1, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
               ]),
       ),
     );
@@ -624,7 +624,7 @@ class _PickBar extends StatelessWidget {
       decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(R.pill), border: Border.all(color: C.line), boxShadow: Sh.float),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(phone ? '$n' : (n == 1 ? tr('1 selected', '1 elegida') : tr('$n selected', '$n elegidas')),
-            style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+            style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
         const SizedBox(width: Sp.md),
         Builder(builder: (bc) => Btn(tr('Change', 'Cambiar'), icon: Ic.pencil, ghost: true, dense: true, onTap: () => _set(context, belowOf(bc)))),
         IconBtn(Ic.copy, size: 28, iconSize: 15, tip: tr('Duplicate', 'Duplicar'), onTap: () {
@@ -711,7 +711,7 @@ class _TableRowState extends State<_TableRow> {
         width: w.width(p),
         child: Stack(fit: StackFit.expand, children: [
           if (on)
-            const Positioned.fill(
+            Positioned.fill(
               child: IgnorePointer(
                 child: Padding(
                   padding: EdgeInsets.all(2),
@@ -762,7 +762,7 @@ class _TableRowState extends State<_TableRow> {
                 decoration: BoxDecoration(color: w.picked ? C.active : (_hover && !touch ? C.hover : C.hover.withValues(alpha: 0)), borderRadius: BorderRadius.circular(w.picked ? R.xs : R.sm)),
               ),
             ),
-            Positioned(left: w.gutter + 10, right: 0, bottom: 0, height: 1, child: AnimatedOpacity(duration: Mo.fast, opacity: _hover || w.picked ? 0 : 1, child: const ColoredBox(color: C.lineSoft))),
+            Positioned(left: w.gutter + 10, right: 0, bottom: 0, height: 1, child: AnimatedOpacity(duration: Mo.fast, opacity: _hover || w.picked ? 0 : 1, child: ColoredBox(color: C.lineSoft))),
             Row(children: [
               if (w.gutter > 0) SizedBox(width: w.gutter, height: double.infinity, child: _RowTick(on: w.picked, show: _hover || w.picking, onTap: w.onPick)),
               if (w.gutter == 0 && w.picking) Padding(padding: const EdgeInsets.only(left: 6), child: SizedBox(width: 22, height: double.infinity, child: _RowTick(on: w.picked, show: true, onTap: w.onPick))),

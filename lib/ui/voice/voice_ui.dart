@@ -212,7 +212,7 @@ class _AudioBlockState extends State<AudioBlock> with TickerProviderStateMixin {
                       color: _missing ? C.s6 : accent,
                     ),
                     child: Center(
-                      child: _missing ? const Icon(Ic.x, size: 16, color: C.faint) : AnimatedIcon(icon: AnimatedIcons.play_pause, progress: _icon, size: 20, color: onAccent(accent)),
+                      child: _missing ? Icon(Ic.x, size: 16, color: C.faint) : AnimatedIcon(icon: AnimatedIcons.play_pause, progress: _icon, size: 20, color: onAccent(accent)),
                     ),
                   ),
                 ),
@@ -445,13 +445,13 @@ class _RecorderState extends State<_Recorder> with SingleTickerProviderStateMixi
               Expanded(
                 child: Text(
                   widget.title,
-                  style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
+                  style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
                 ),
               ),
               if (_rec.recording)
                 ClockFlow(
                   _rec.elapsed,
-                  style: const TextStyle(fontSize: Fs.md, color: C.red),
+                  style: TextStyle(fontSize: Fs.md, color: C.red),
                 ),
             ],
           ),
@@ -461,7 +461,7 @@ class _RecorderState extends State<_Recorder> with SingleTickerProviderStateMixi
               padding: const EdgeInsets.symmetric(vertical: Sp.md),
               child: Text(
                 _error!,
-                style: const TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.4),
+                style: TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.4),
               ),
             )
           else
@@ -480,7 +480,7 @@ class _RecorderState extends State<_Recorder> with SingleTickerProviderStateMixi
                         child: BlurIn(
                           '«$_heard»',
                           maxLines: 3,
-                          style: const TextStyle(fontSize: Fs.sm, color: C.text, height: 1.4),
+                          style: TextStyle(fontSize: Fs.sm, color: C.text, height: 1.4),
                         ),
                       )
                     : _busy
@@ -649,7 +649,7 @@ class _SttSettingsState extends State<SttSettings> {
     final s = context.watch<AppState>();
     final p = sttProvider(s);
     _sync(s, p);
-    const note = TextStyle(color: C.faint, fontSize: Fs.xs, height: 1.45);
+    final note = TextStyle(color: C.faint, fontSize: Fs.xs, height: 1.45);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

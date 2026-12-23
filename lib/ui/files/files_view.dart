@@ -22,6 +22,7 @@ import '../notes/md_blocks.dart';
 import '../kit.dart';
 import '../notes/notes_view.dart' show mdStyle;
 import 'package:solar_icons/solar_icons.dart';
+import '../../logic/note_gaps.dart';
 import '../../logic/csv.dart';
 import '../../logic/csv_db.dart';
 import '../database/db_view.dart' show openDbPage;
@@ -32,6 +33,7 @@ import 'pdf_marks.dart';
 import '../../app/lang.dart';
 import '../../logic/tiqo_context.dart';
 import '../tiqo/tiqo_files.dart' show readForTiqo, tiqoEats;
+import '../tiqo/tiqo_ground.dart' show TiqoOff;
 import '../ai/ask_tiqo.dart';
 import '../ai/tiqo_views.dart';
 
@@ -263,7 +265,7 @@ class _FilesViewState extends State<FilesView> {
   }
 }
 
-const _h = TextStyle(fontSize: Fs.xs, color: kFaint, fontWeight: FontWeight.w500);
+TextStyle get _h => TextStyle(fontSize: Fs.xs, color: kFaint, fontWeight: FontWeight.w500);
 
 bool _narrow(BuildContext c) => MediaQuery.sizeOf(c).width < 600;
 
@@ -279,7 +281,7 @@ class _FileRow extends StatelessWidget {
   final Map<String, dynamic> e;
   final VoidCallback onTap;
   final void Function(Offset) onMenu;
-  static const _meta = TextStyle(fontSize: Fs.xs, color: kMuted, fontFeatures: [FontFeature.tabularFigures()]);
+  static TextStyle get _meta => TextStyle(fontSize: Fs.xs, color: kMuted, fontFeatures: [FontFeature.tabularFigures()]);
   @override
   Widget build(BuildContext context) {
     final (icon, c) = fileKind(e['name']);
@@ -299,7 +301,7 @@ class _FileRow extends StatelessWidget {
               child: Row(children: [
                 Container(width: 28, height: 28, alignment: Alignment.center, decoration: BoxDecoration(color: tintBg(c), borderRadius: BorderRadius.circular(R.xs + 1)), child: Icon(icon, size: 16, color: c)),
                 const SizedBox(width: Sp.md),
-                Expanded(child: Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.sm))),
+                Expanded(child: Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.sm))),
               ]),
             ),
             if (!narrow) ...[
@@ -356,7 +358,7 @@ class _FileCardState extends State<_FileCard> {
           curve: Mo.ease,
           padding: const EdgeInsets.all(Sp.xs + 2),
           decoration: BoxDecoration(
-            color: _h ? C.s4 : C.s3,
+            color: _h ? (C.light ? C.s6 : C.s4) : C.s3,
             borderRadius: BorderRadius.circular(R.lg),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -394,10 +396,10 @@ class _FileCardState extends State<_FileCard> {
             Padding(
               padding: const EdgeInsets.fromLTRB(Sp.xs + 2, Sp.sm + 2, Sp.xs + 2, Sp.xs),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: kText, fontSize: Fs.md)),
+                Text(e['name'], maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, color: kText, fontSize: Fs.md)),
                 const SizedBox(height: 2),
                 Text('${fmtSize((e['size'] as num?)?.toInt() ?? 0)} · ${_when(e['at'])}',
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()])),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()])),
               ]),
             ),
           ]),
@@ -556,7 +558,6 @@ class _FileViewerState extends State<FileViewer> {
   int _readPage = 0;
   String? _pageText;
 
-  /// El texto de la página que hay delante, para poder preguntarle a Tiqo por ella.
   Future<void> _readText() async {
     final d = _doc, p = _page;
     if (d == null || _readPage == p || p < 1 || p > d.pages.length) return;
@@ -665,17 +666,17 @@ class _FileViewerState extends State<FileViewer> {
               child: Row(children: [
                 MediaQuery.sizeOf(context).width < 600 ? MRound(Ic.chevronLeft, size: 36, tip: tr('Back to Files', 'Volver a Archivos'), onTap: widget.onBack) : IconBtn(Ic.chevronLeft, size: 32, iconSize: 17, tip: tr('Back to Files (Esc)', 'Volver a Archivos (Esc)'), onTap: widget.onBack),
                 const SizedBox(width: Sp.sm),
-                Container(width: 32, height: 32, alignment: Alignment.center, decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.sm)), child: Icon(icon, size: 16, color: color)),
+                Container(width: 32, height: 32, alignment: Alignment.center, decoration: BoxDecoration(color: C.fill, borderRadius: BorderRadius.circular(R.sm)), child: Icon(icon, size: 16, color: color)),
                 const SizedBox(width: Sp.md),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
                     Tooltip(
                       message: widget.name,
                       waitDuration: const Duration(milliseconds: 600),
-                      child: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: kText, fontSize: Fs.md, height: 1.25)),
+                      child: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, color: kText, fontSize: Fs.md, height: 1.25)),
                     ),
                     Text([e.toUpperCase(), fmtSize(widget.bytes.length), if (pages > 0) '$pages ${pages == 1 ? tr('page', 'página') : tr('pages', 'páginas')}'].join(' · '),
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: kFaint, height: 1.3, fontFeatures: [FontFeature.tabularFigures()])),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: kFaint, height: 1.3, fontFeatures: [FontFeature.tabularFigures()])),
                   ]),
                 ),
                 const SizedBox(width: Sp.md),
@@ -748,7 +749,7 @@ class _FileViewerState extends State<FileViewer> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(R.md),
                 child: ColoredBox(
-                  color: C.bg,
+                  color: C.light && !_isPdf && !imgExts.contains(fileExt(widget.name)) ? C.s3 : C.bg,
                   child: Stack(children: [
                     Positioned.fill(child: _body(e)),
                     if (zoomable)
@@ -769,7 +770,7 @@ class _FileViewerState extends State<FileViewer> {
                               SizedBox(
                                 width: 50,
                                 child: Text('${(_zoom * 100).round()} %',
-                                    textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xs, color: kText2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+                                    textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.xs, color: kText2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
                               ),
                               IconBtn(Ic.plus, size: 30, iconSize: 15, tip: tr('Zoom in', 'Acercar'), onTap: () => _zoomBy(true)),
                               const _BarGap(),
@@ -786,6 +787,19 @@ class _FileViewerState extends State<FileViewer> {
         ]),
       ),
     );
+  }
+
+  List<List<TextSpan>>? _lines;
+  bool? _linesLight;
+  Uint8List? _linesOf;
+
+  List<List<TextSpan>> _codeLines(String text, String e) {
+    if (_lines == null || _linesLight != C.light || !identical(_linesOf, widget.bytes)) {
+      _linesOf = widget.bytes;
+      _linesLight = C.light;
+      _lines = highlightLines(text.replaceAll('\r\n', '\n'), text.length > 200000 || const {'txt', 'log', 'csv', 'tsv'}.contains(e) ? '' : e);
+    }
+    return _lines!;
   }
 
   Widget _body(String e) {
@@ -805,23 +819,24 @@ class _FileViewerState extends State<FileViewer> {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 780),
-          child: Markdown(data: prepRich(text), builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder()}, inlineSyntaxes: [InlineMathSyntax()], styleSheet: mdStyle(context), padding: const EdgeInsets.fromLTRB(32, 28, 32, 60)),
+          child: Markdown(data: prepRich(text), builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder(), ...InkBuilder.both()}, inlineSyntaxes: [InlineMathSyntax(), GapSyntax(), MarkSyntax()], styleSheet: mdStyle(context), padding: const EdgeInsets.fromLTRB(32, 28, 32, 60)),
         ),
       );
     }
     if (_sheet.length > 1 && !_plain) return CsvSheet(rows: _sheet);
     if (textExts.contains(e) || !text.contains('\u0000')) {
-      final lines = text.split('\n');
+      final lines = _codeLines(text, e);
+      Widget line(int i) => SelectableText.rich(TextSpan(children: lines[i]), style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, color: kText2, height: 1.65));
       final list = ListView.builder(
         padding: const EdgeInsets.symmetric(vertical: 16),
         itemCount: lines.length,
         itemBuilder: (_, i) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 56, child: Text('${i + 1}', textAlign: TextAlign.end, style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: C.dim, height: 1.65))),
+          SizedBox(width: 56, child: Text('${i + 1}', textAlign: TextAlign.end, style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xs, color: C.dim, height: 1.65))),
           const SizedBox(width: 18),
           if (_wrap)
-            Expanded(child: SelectableText(lines[i], style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, color: kText2, height: 1.65)))
+            Expanded(child: line(i))
           else
-            SelectableText(lines[i], style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, color: kText2, height: 1.65)),
+            line(i),
         ]),
       );
       return Scrollbar(
@@ -829,7 +844,7 @@ class _FileViewerState extends State<FileViewer> {
             ? list
             : SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: SizedBox(width: max(1200, lines.fold<int>(0, (a, l) => max(a, l.length)) * 8.2 + 120), child: list),
+                child: SizedBox(width: max(1200, lines.fold<int>(0, (a, l) => max(a, l.fold(0, (n, s) => n + s.text!.length))) * 8.2 + 120), child: list),
               ),
       );
     }
@@ -844,7 +859,7 @@ class _FileViewerState extends State<FileViewer> {
       params: PdfViewerParams(
         backgroundColor: C.bg,
         margin: Sp.xl,
-        pageDropShadow: const BoxShadow(color: Color(0x59000000), blurRadius: 24, offset: Offset(0, 8), spreadRadius: -4),
+        pageDropShadow: BoxShadow(color: C.light ? const Color(0x2E111118) : const Color(0x59000000), blurRadius: 24, offset: Offset(0, 8), spreadRadius: -4),
         loadingBannerBuilder: (_, _, _) => const Center(child: BlockLoader()),
         panEnabled: _tool == null,
         pagePaintCallbacks: [
@@ -875,7 +890,7 @@ class _FileViewerState extends State<FileViewer> {
             thumbBuilder: (context, thumbSize, pageNumber, controller) => Container(
               alignment: Alignment.center,
               decoration: BoxDecoration(color: C.s5, borderRadius: BorderRadius.circular(R.xs), border: Border.all(color: C.line)),
-              child: Text('${pageNumber ?? ''}', style: const TextStyle(fontSize: Fs.xxs, color: kText2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+              child: Text('${pageNumber ?? ''}', style: TextStyle(fontSize: Fs.xxs, color: kText2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
             ),
           ),
         ],
@@ -903,7 +918,7 @@ class _FileViewerState extends State<FileViewer> {
         ),
       Expanded(
         child: LayoutBuilder(builder: (context, box) => Stack(children: [
-          viewer,
+          TiqoOff(child: viewer),
           if (_tool != null)
             Positioned.fill(
               child: MouseRegion(
@@ -938,7 +953,7 @@ class _FileViewerState extends State<FileViewer> {
                         'text' => tr('Click to write', 'Pulsa para escribir'),
                         _ => _sel == null ? tr('Click a mark to select it', 'Pulsa una marca para elegirla') : (_sel!.isNote ? (touchUI(context) ? tr('Drag · double-tap to edit', 'Arrastra · toca dos veces para editar') : tr('Drag · double-click to edit', 'Arrastra · doble clic edita')) : tr('Drag to move it', 'Arrastra para moverla')),
                       },
-                      style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500)),
+                      style: TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500)),
                   const SizedBox(width: 10),
                   if (_tool != 'select' || _sel != null)
                   for (final c in markColors)
@@ -994,7 +1009,7 @@ class _FileViewerState extends State<FileViewer> {
                       autofocus: true,
                       onChanged: (t) => t.trim().isEmpty ? _search?.resetTextSearch() : _search?.startTextSearch(t.trim(), goToFirstMatch: true),
                       onSubmitted: (_) => _search?.goToNextMatch(),
-                      style: const TextStyle(fontSize: Fs.sm, color: kText),
+                      style: TextStyle(fontSize: Fs.sm, color: kText),
                       cursorColor: C.text,
                       decoration: InputDecoration(
                         hintText: tr('Search the PDF', 'Buscar en el PDF'),
@@ -1016,7 +1031,7 @@ class _FileViewerState extends State<FileViewer> {
                         : _search!.isSearching && _search!.matches.isEmpty
                             ? '…'
                             : (_search!.matches.isEmpty ? (_query.text.isEmpty ? '' : '0') : '${(_search!.currentIndex ?? 0) + 1}/${_search!.matches.length}'),
-                    style: const TextStyle(fontSize: Fs.xs, color: kMuted, fontFeatures: [FontFeature.tabularFigures()]),
+                    style: TextStyle(fontSize: Fs.xs, color: kMuted, fontFeatures: [FontFeature.tabularFigures()]),
                   ),
                   const SizedBox(width: Sp.xs),
                   IconBtn(Ic.chevronLeft, size: 26, iconSize: 13, tip: tr('Previous', 'Anterior'), onTap: _search?.hasMatches == true ? () => _search!.goToPrevMatch() : null),
@@ -1067,7 +1082,7 @@ class _FloatBar extends StatelessWidget {
           color: C.s5.withValues(alpha: .96),
           borderRadius: BorderRadius.circular(R.md),
           border: Border.all(color: C.line),
-          boxShadow: const [BoxShadow(color: Color(0x73000000), blurRadius: 28, offset: Offset(0, 12), spreadRadius: -8)],
+          boxShadow: Sh.lifted,
         ),
         child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: children),
       );
@@ -1169,11 +1184,11 @@ class _PageBoxState extends State<_PageBox> {
               _f.unfocus();
             },
             cursorColor: C.text,
-            style: const TextStyle(fontSize: Fs.xs, color: kText, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]),
+            style: TextStyle(fontSize: Fs.xs, color: kText, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]),
             decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false, isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 6)),
           ),
         ),
-        Text('/ ${widget.count}', style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()])),
+        Text('/ ${widget.count}', style: TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()])),
         const SizedBox(width: Sp.xs + 2),
       ]);
 }

@@ -84,7 +84,7 @@ class _DbCalendarState extends State<DbCalendar> {
           padding: const EdgeInsets.all(Sp.xl),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(tr('A calendar needs a Date property to know the day of each row.', 'Un calendario necesita una propiedad de fecha para saber el día de cada fila.'),
-                textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+                textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.sm, color: C.faint)),
             const SizedBox(height: Sp.md),
             Btn(tr('Add Date', 'Añadir Fecha'), icon: Ic.plus, onTap: () {
               view.dateProp = db.addProp(PropType.date, name: tr('Date', 'Fecha')).id;
@@ -141,7 +141,7 @@ class _DbCalendarState extends State<DbCalendar> {
       child: Row(children: [
         Expanded(
           child: Text(toBeginningOfSentenceCase(DateFormat('MMMM y', Lang.code).format(_month)),
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
         ),
         if (!here) Btn(tr('Today', 'Hoy'), ghost: true, dense: true, onTap: _today),
         IconBtn(Ic.chevronLeft, size: wide ? 30 : 40, iconSize: 16, tip: tr('Previous month', 'Mes anterior'), onTap: () => _go(-1)),
@@ -170,7 +170,8 @@ class _DbCalendarState extends State<DbCalendar> {
     final month = _month;
     DateTime at(int i) => DateTime(month.year, month.month, 1 - lead + i);
     return Container(
-      decoration: sqBox(color: C.s3, r: R.lg),
+      decoration: sqBox(color: C.light ? C.s2 : C.s3, r: R.lg),
+      foregroundDecoration: C.light ? BoxDecoration(borderRadius: BorderRadius.circular(R.lg), border: Border.all(color: C.line)) : null,
       clipBehavior: Clip.antiAlias,
       child: Column(children: [
         SizedBox(
@@ -180,7 +181,7 @@ class _DbCalendarState extends State<DbCalendar> {
               Expanded(
                 child: Center(
                   child: Text(wide ? toBeginningOfSentenceCase(DateFormat('EEE', Lang.code).format(at(i)).replaceAll('.', '')) : weekdayShort[(ws - 1 + i) % 7],
-                      maxLines: 1, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
+                      maxLines: 1, style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w600)),
                 ),
               ),
           ]),
@@ -231,11 +232,11 @@ class _DbCalendarState extends State<DbCalendar> {
           width: width,
           height: 22,
           padding: const EdgeInsets.symmetric(horizontal: 7),
-          decoration: BoxDecoration(color: hot ? C.picked : C.s7, borderRadius: BorderRadius.circular(R.xs)),
+          decoration: BoxDecoration(color: hot ? C.picked : (C.light ? C.fillHot : C.s7), borderRadius: BorderRadius.circular(R.xs)),
           child: Row(mainAxisSize: width == null ? MainAxisSize.max : MainAxisSize.min, children: [
             Container(width: 6, height: 6, decoration: BoxDecoration(color: _color(r), shape: BoxShape.circle)),
             const SizedBox(width: 6),
-            Expanded(child: Text(_name(r), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, height: 1.1, color: C.text2))),
+            Expanded(child: Text(_name(r), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, height: 1.1, color: C.text2))),
           ]),
         );
     final chip = GestureDetector(
@@ -257,7 +258,7 @@ class _DbCalendarState extends State<DbCalendar> {
           decoration: BoxDecoration(color: cand.isEmpty ? C.s3 : C.active, borderRadius: BorderRadius.circular(R.md)),
           child: Row(children: [
             const SizedBox(width: Sp.md),
-            Text(tr('No date', 'Sin fecha'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
+            Text(tr('No date', 'Sin fecha'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
             const SizedBox(width: Sp.md),
             Expanded(
               child: EdgeFade(
@@ -281,14 +282,14 @@ class _DbCalendarState extends State<DbCalendar> {
         Padding(
           padding: const EdgeInsets.only(bottom: Sp.xs),
           child: Row(children: [
-            Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))),
+            Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))),
             if (onAdd != null) IconBtn(Ic.plus, size: 36, iconSize: 16, tip: tr('Add here', 'Añadir aquí'), onTap: onAdd),
           ]),
         ),
         if (rows.isEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: Sp.sm),
-            child: Text(tr('Nothing on this day.', 'Nada este día.'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.dim)),
+            child: Text(tr('Nothing on this day.', 'Nada este día.'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.dim)),
           ),
         for (final r in rows)
           GestureDetector(
@@ -300,7 +301,7 @@ class _DbCalendarState extends State<DbCalendar> {
               builder: (_) => Row(children: [
                 Container(width: 8, height: 8, decoration: BoxDecoration(color: _color(r), shape: BoxShape.circle)),
                 const SizedBox(width: Sp.md),
-                Expanded(child: Text(_name(r), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text))),
+                Expanded(child: Text(_name(r), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text))),
               ]),
             ),
           ),
@@ -391,7 +392,7 @@ class _CellState extends State<_Cell> {
         behavior: HitTestBehavior.opaque,
         onDoubleTap: w.onAdd,
         child: Container(
-          decoration: BoxDecoration(border: Border(top: const BorderSide(color: C.lineSoft), right: BorderSide(color: w.last ? Colors.transparent : C.lineSoft))),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: C.lineSoft), right: BorderSide(color: w.last ? Colors.transparent : C.lineSoft))),
           child: AnimatedContainer(
             duration: Mo.fast,
             margin: const EdgeInsets.all(2),
@@ -407,7 +408,7 @@ class _CellState extends State<_Cell> {
                   child: Row(children: [
                     number,
                     const Spacer(),
-                    if (more > 0 && fit == 0) Text('+$more', style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w600, color: C.faint)),
+                    if (more > 0 && fit == 0) Text('+$more', style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w600, color: C.faint)),
                     AnimatedOpacity(duration: Mo.fast, opacity: _hot ? 1 : 0, child: IconBtn(Ic.plus, size: 24, iconSize: 14, tip: tr('Add here', 'Añadir aquí'), onTap: w.onAdd)),
                   ]),
                 ),

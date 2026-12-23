@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:solar_icons/solar_icons.dart';
 import '../app/tokens.dart';
 
-const _ink = C.text;
-const _inkSoft = C.text2;
-const _ink2 = C.muted;
-const _ink3 = C.faint;
-const _hover = C.hover;
-const _active = C.active;
-const _lineStrong = C.line;
+Color get _ink => C.text;
+Color get _inkSoft => C.text2;
+Color get _ink2 => C.muted;
+Color get _ink3 => C.faint;
+Color get _hover => C.hover;
+Color get _active => C.active;
+Color get _lineStrong => C.line;
 const _ease = Cubic(.23, 1, .32, 1);
 
 class TreeItem {
@@ -151,7 +151,7 @@ class _TreeRowState extends State<TreeRow> {
                       ),
                     ),
                   ),
-                  if (it.hint != null) Text(it.hint!, style: const TextStyle(fontSize: Fs.xxs, color: _ink3, fontFeatures: [FontFeature.tabularFigures()])),
+                  if (it.hint != null) Text(it.hint!, style: TextStyle(fontSize: Fs.xxs, color: _ink3, fontFeatures: [FontFeature.tabularFigures()])),
                   if (it.count != null && it.count! > 0) CountBadge(it.count!, on: on),
                 ]),
               ),
@@ -192,7 +192,7 @@ class CountBadge extends StatelessWidget {
         height: 18,
         padding: const EdgeInsets.symmetric(horizontal: 5),
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: on ? C.s7 : C.s4, borderRadius: BorderRadius.circular(R.xs)),
+        decoration: BoxDecoration(color: on ? C.s7 : C.fill, borderRadius: BorderRadius.circular(R.xs)),
         child: Text('$n', style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, color: on ? _ink : _ink3, height: 1, fontFeatures: const [FontFeature.tabularFigures()])),
       );
 }
@@ -207,7 +207,7 @@ class _Guides extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (depth == 0) return;
     final p = Paint()
-      ..color = const Color(0x24FFFFFF)
+      ..color = C.guide
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
     final mid = size.height / 2;

@@ -13,16 +13,38 @@ import '../../data/models.dart';
 import '../common.dart';
 import '../kit.dart';
 
-/// El color de «hoy» en toda la app: coral, o el acento si has elegido uno.
-Color get todayColor {
+Color get todayColor => _accentOr(C.blue);
+
+Color get nowColor => _accentOr(C.red);
+
+Color _accentOr(Color base) {
   final a = AppState.instance.accent;
-  return a.toARGB32() == defaultAccent ? C.red : strengthen(a, accentStrength);
+  return a.toARGB32() == defaultAccent ? base : strengthen(a, accentStrength);
 }
 
-/// Lo que se escribe encima de ese color.
-Color get todayInk => todayColor.computeLuminance() > .2 ? C.onPrimary : C.text;
+Color get todayInk => todayColor.computeLuminance() > .3 ? Dk.onPrimary : Colors.white;
 
-/// Lo que lleva un día: un color por cosa pendiente, o cerrado si ya está todo hecho.
+class DayNumber extends StatelessWidget {
+  const DayNumber(this.day, {super.key, required this.today, this.size = Fs.md, this.color});
+  final int day;
+  final bool today;
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final dot = (size * .26).clamp(4.0, 7.0);
+    return Stack(clipBehavior: Clip.none, children: [
+      Text('$day',
+          maxLines: 1,
+          softWrap: false,
+          textScaler: TextScaler.noScaling,
+          style: TextStyle(fontSize: size, height: 1.1, fontWeight: today ? FontWeight.w700 : FontWeight.w600, letterSpacing: size >= Fs.xl ? -.6 : -.2, color: today ? C.text : (color ?? C.text2), fontFeatures: const [FontFeature.tabularFigures()])),
+      if (today) Positioned(right: -dot - 2, bottom: size * .2, child: Container(width: dot, height: dot, decoration: BoxDecoration(color: nowColor, shape: BoxShape.circle))),
+    ]);
+  }
+}
+
 class DayLoad {
   final List<Color> open = [];
   int done = 0;
@@ -40,7 +62,6 @@ class DayLoad {
         l.done++;
       }
     }
-    // Primero un punto de cada color: tres tareas de la misma lista no tapan las demás.
     for (final l in out.values) {
       final seen = <Color>{};
       final first = [for (final c in l.open) if (seen.add(c)) c];
@@ -57,7 +78,6 @@ class DayLoad {
   }
 }
 
-/// Hasta tres puntos con el color de su lista; cuando el día queda cerrado se unen en un trazo verde.
 class DayMarks extends StatelessWidget {
   const DayMarks(this.load, {super.key, this.dim = false, this.size = 4});
   final DayLoad? load;
@@ -85,24 +105,19 @@ class DayMarks extends StatelessWidget {
   }
 }
 
-/// La tira de días: semanas que se deslizan y un disco que viaja con muelle hasta el día elegido.
-/// Hoy es siempre coral, elegido o no; cualquier otro día elegido va en claro.
 class DayStrip extends StatefulWidget {
-  const DayStrip({super.key, required this.day, required this.today, required this.load, required this.onPick, this.weeks = 1, this.disc = 28, this.onDrop, this.roomy = false});
+  const DayStrip({super.key, required this.day, required this.today, required this.load, required this.onPick, this.weeks = 1, this.disc = 40, this.onDrop, this.roomy = false});
   final DateTime day, today;
   final Map<DateTime, DayLoad> load;
   final ValueChanged<DateTime> onPick;
   final int weeks;
   final double disc;
 
-  /// Soltar una tarea encima de un día (escritorio).
   final void Function(String id, DateTime day)? onDrop;
 
-  /// Con sitio: el día de la semana en tres letras y todo un punto más grande.
   final bool roomy;
 
-  /// Alto de la tira con ese disco.
-  static double height(double disc) => 13 + 3 + disc + 4 + 4;
+  static const height = 68.0;
 
   @override
   State<DayStrip> createState() => _DayStripState();
@@ -182,7 +197,7 @@ class _DayStripState extends State<DayStrip> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final d = widget.disc;
     return SizedBox(
-      height: DayStrip.height(d),
+      height: DayStrip.height,
       child: LayoutBuilder(builder: (context, c) {
         final pitch = c.maxWidth / _n;
         return Listener(
@@ -194,7 +209,7 @@ class _DayStripState extends State<DayStrip> with TickerProviderStateMixin {
                   animation: Listenable.merge([_page, _from, _to]),
                   builder: (_, _) {
                     final at = _page.hasClients && _page.position.haveDimensions ? _page.page! : _mid + (_idx(widget.day) / _n).floor().toDouble();
-                    return CustomPaint(painter: _Disc(_from.value - (at - _mid) * _n, _to.value - (at - _mid) * _n, pitch, d, _idx(widget.today) - (at - _mid) * _n));
+                    return CustomPaint(painter: _Disc(_from.value - (at - _mid) * _n, _to.value - (at - _mid) * _n, pitch, d));
                   },
                 ),
               ),
@@ -206,7 +221,6 @@ class _DayStripState extends State<DayStrip> with TickerProviderStateMixin {
                 animation: Listenable.merge([_from, _to]),
                 builder: (_, _) {
                   final l = math.min(_from.value, _to.value), r = math.max(_from.value, _to.value);
-                  // Cuánto tapa el disco cada número, también estirado.
                   double lit(int i) => math.min(i - l + 1, r - i + 1).clamp(0.0, 1.0);
                   return Row(children: [
                     for (var i = 0; i < _n; i++) Expanded(child: _cell((p - _mid) * _n + i, lit((p - _mid) * _n + i))),
@@ -225,22 +239,20 @@ class _DayStripState extends State<DayStrip> with TickerProviderStateMixin {
     final isToday = d == widget.today, on = d == widget.day;
     final past = d.isBefore(widget.today);
     final name = widget.roomy ? toBeginningOfSentenceCase(DateFormat('E', Lang.code).format(d).replaceAll('.', '')) : DateFormat('EEEEE', Lang.code).format(d).toUpperCase();
-    final rest = isToday ? todayColor : (past ? C.faint : C.text2);
-    final ink = Color.lerp(rest, isToday ? todayInk : C.onPrimary, lit > .99 ? 1 : lit)!;
+    final ink = Color.lerp(past ? C.dim : C.muted, C.text, lit)!;
     final cell = Column(children: [
+      const SizedBox(height: 10),
       SizedBox(
         height: 13,
-        child: Text(name, maxLines: 1, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: widget.roomy ? Fs.xxs : Fs.micro, height: 1.2, fontWeight: FontWeight.w600, color: isToday ? todayColor : (on ? C.text : C.dim))),
+        child: Text(name, maxLines: 1, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: widget.roomy ? Fs.xxs : Fs.micro, height: 1.2, fontWeight: FontWeight.w600, color: on || isToday ? C.text2 : C.dim)),
       ),
       const SizedBox(height: 3),
       Container(
         width: widget.disc,
-        height: widget.disc,
+        height: 26,
         alignment: Alignment.center,
-        decoration: BoxDecoration(shape: BoxShape.circle, border: _over == d ? Border.all(color: C.text, width: 1.5) : null),
-        child: Text('${d.day}',
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(fontSize: widget.roomy ? Fs.lg : Fs.base, height: 1, fontWeight: isToday || on ? FontWeight.w700 : FontWeight.w600, letterSpacing: -.2, color: ink, fontFeatures: const [FontFeature.tabularFigures()])),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(R.sm), color: _over == d ? C.picked : null),
+        child: DayNumber(d.day, today: isToday, size: widget.roomy ? Fs.xl : Fs.lg, color: ink),
       ),
       const SizedBox(height: 4),
       DayMarks(widget.load[d], dim: past && !on),
@@ -270,22 +282,19 @@ class _DayStripState extends State<DayStrip> with TickerProviderStateMixin {
 }
 
 class _Disc extends CustomPainter {
-  _Disc(this.a, this.b, this.pitch, this.d, this.today);
-  final double a, b, pitch, d, today;
+  _Disc(this.a, this.b, this.pitch, this.d);
+  final double a, b, pitch, d;
 
   @override
   void paint(Canvas canvas, Size size) {
     final l = math.min(a, b), r = math.max(a, b);
     final stretch = (r - l) * pitch;
-    final near = (1 - ((a + b) / 2 - today).abs()).clamp(0.0, 1.0);
-    final color = Color.lerp(C.primary, todayColor, near)!;
-    // Al estirarse adelgaza un poco, como una gota.
-    final h = d * (1 - (stretch / size.width).clamp(0.0, .16));
-    final cx = ((l + r) / 2 + .5) * pitch, cy = 16 + d / 2;
-    final rr = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy), width: d + stretch, height: h), Radius.circular(h / 2));
-    canvas.drawRRect(rr, Paint()..color = color);
+    final h = size.height * (1 - (stretch / size.width).clamp(0.0, .16));
+    final cx = ((l + r) / 2 + .5) * pitch;
+    final rr = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, size.height / 2), width: d + stretch, height: h), const Radius.circular(R.md + 2));
+    canvas.drawRRect(rr, Paint()..color = C.veil(C.light ? .06 : .075));
   }
 
   @override
-  bool shouldRepaint(_Disc o) => o.a != a || o.b != b || o.pitch != pitch || o.today != today || o.d != d;
+  bool shouldRepaint(_Disc o) => o.a != a || o.b != b || o.pitch != pitch || o.d != d;
 }

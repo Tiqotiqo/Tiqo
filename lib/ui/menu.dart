@@ -24,10 +24,8 @@ class MenuOpt<T> {
 
   final bool divider;
 
-  /// Atajo que hace lo mismo, a la derecha («Ctrl D»).
   final String? keys;
 
-  /// Opciones que salen al lado. Con hijos, [value] no se devuelve nunca.
   final List<MenuOpt<T>> children;
 }
 
@@ -339,7 +337,7 @@ class _MenuLayerState<T> extends State<_MenuLayer<T>> {
         ),
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         for (final (i, o) in l.opts.indexed) ...[
-          if (o.divider) const SizedBox(height: _dividerH, child: Center(child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: C.line)))),
+          if (o.divider) SizedBox(height: _dividerH, child: Center(child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: C.line)))),
           _MenuRow<T>(o: o, height: _row, on: l.index == i, onHover: () => _point(level, i), onTap: () => _pick(level, i)),
         ],
       ]),
@@ -366,7 +364,6 @@ class _MenuLayerState<T> extends State<_MenuLayer<T>> {
   }
 }
 
-/// Crece desde la esquina que tocaste con muelle y se va sin él.
 class _Grow extends StatelessWidget {
   const _Grow({required this.a, required this.origin, required this.child});
   final Animation<double> a;
@@ -419,8 +416,8 @@ class _MenuRow<T> extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: o.danger ? C.red : (on || o.selected ? C.text : C.text2), height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
                   ),
-                  if (o.keys != null) ...[const SizedBox(width: Sp.lg), Text(o.keys!, maxLines: 1, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))],
-                  if (o.selected) ...[const SizedBox(width: 10), const Icon(Ic.check, size: 14, color: C.text)],
+                  if (o.keys != null) ...[const SizedBox(width: Sp.lg), Text(o.keys!, maxLines: 1, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))],
+                  if (o.selected) ...[const SizedBox(width: 10), Icon(Ic.check, size: 14, color: C.text)],
                   if (o.children.isNotEmpty) ...[const SizedBox(width: 10), Icon(Ic.chevronRight, size: 14, color: on ? C.text : C.faint)],
                 ]),
               ),

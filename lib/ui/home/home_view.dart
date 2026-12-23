@@ -28,10 +28,10 @@ import '../notes/notes_view.dart' show NoteNav, NoteCard;
 import '../board/board_view.dart' show BoardNav, BoardPreview;
 import '../calendar/calendar_view.dart' show showDayCard;
 import '../calendar/calendars_dialog.dart' show showEvent;
-import '../dots.dart' show DotCount;
+import '../dots.dart' show DotCount, pigment;
 import '../library/book_links.dart' show ReadingCard, readingNow;
 import '../mascot.dart';
-import '../today/day_strip.dart' show todayColor, todayInk;
+import '../today/day_strip.dart' show DayNumber, nowColor;
 import '../motion/motion.dart' show StrikeText;
 import '../ai/ask_tiqo.dart';
 import '../ascii/ascii_field.dart' show AsciiMotion;
@@ -41,9 +41,9 @@ import '../../app/lang.dart';
 part 'home_dash.dart';
 part 'home_now.dart';
 
-const _muted = C.muted;
-const _faint = C.faint;
-const _box = C.s3;
+Color get _muted => C.muted;
+Color get _faint => C.faint;
+Color get _box => C.s3;
 
 Future<Uint8List> shrinkImage(Uint8List bytes, int maxW) async {
   try {
@@ -120,7 +120,7 @@ class _SearchPillState extends State<_SearchPill> {
           ),
           child: LayoutBuilder(
             builder: (context, c) => c.maxWidth < 130
-                ? const Center(child: Icon(Ic.search, size: 14, color: _muted))
+                ? Center(child: Icon(Ic.search, size: 14, color: _muted))
                 : Row(
                     children: [
                       Icon(Ic.search, size: 14, color: _muted),
@@ -187,7 +187,7 @@ class _Options extends StatelessWidget {
           color: _box,
           borderRadius: BorderRadius.circular(R.pill),
         ),
-        child: const Icon(Ic.slidersHorizontal, size: 14, color: _muted),
+        child: Icon(Ic.slidersHorizontal, size: 14, color: _muted),
       ),
     );
   }

@@ -30,7 +30,7 @@ class _Quad {
   final IconData icon;
 }
 
-final _quads = [
+List<_Quad> get _quads => [
   _Quad(1, tr('Do it now', 'Hazlo ya'), tr('Urgent and important', 'Urgente e importante'), C.late, true, true, Ic.clockAlert),
   _Quad(2, tr('Schedule it', 'Planifícalo'), tr('Important, not urgent', 'Importante, no urgente'), C.blue, true, false, Ic.calendar),
   _Quad(3, tr('Delegate it', 'Delégalo'), tr('Urgent, not important', 'Urgente, no importante'), C.amber, false, true, Ic.send),
@@ -178,7 +178,7 @@ class _QuadCardState extends State<_QuadCard> {
         return AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           decoration: BoxDecoration(
-            color: phone ? (hot ? M.card2 : M.card) : (hot ? C.s4 : C.s2),
+            color: phone ? (hot ? M.card2 : M.card) : (hot ? (C.light ? C.s6 : C.s4) : C.s2),
             borderRadius: BorderRadius.circular(phone ? M.radius : R.md),
             border: phone ? null : Border.all(color: hot ? C.lineStrong : C.line),
           ),
@@ -190,11 +190,11 @@ class _QuadCardState extends State<_QuadCard> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(q.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, letterSpacing: -.3, color: kText)),
-                    Text(q.hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: kFaint)),
+                    Text(q.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, letterSpacing: -.3, color: kText)),
+                    Text(q.hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: kFaint)),
                   ]),
                 ),
-                Text('${widget.items.length}', style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()])),
+                Text('${widget.items.length}', style: TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()])),
                 const SizedBox(width: 4),
                 IconBtn(Ic.plus, size: 28, iconSize: 15, tip: tr('Add here', 'Añadir aquí'), onTap: () {
                   setState(() => _adding = true);
@@ -216,7 +216,7 @@ class _QuadCardState extends State<_QuadCard> {
               widget.items.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
-                      child: Text(hot ? tr('Drop here', 'Suelta aquí') : tr('Empty. Tap + to add', 'Vacío. Pulsa + para añadir'), style: const TextStyle(color: kFaint, fontSize: Fs.xs)),
+                      child: Text(hot ? tr('Drop here', 'Suelta aquí') : tr('Empty. Tap + to add', 'Vacío. Pulsa + para añadir'), style: TextStyle(color: kFaint, fontSize: Fs.xs)),
                     )
                   : Padding(
                       padding: EdgeInsets.fromLTRB(phone ? 0 : 6, 0, phone ? 0 : 6, 8),
@@ -226,7 +226,7 @@ class _QuadCardState extends State<_QuadCard> {
             Expanded(
               child: widget.items.isEmpty
                   ? Center(
-                      child: Text(hot ? tr('Drop here', 'Suelta aquí') : tr('Empty. Drag a task here from another quadrant or press +', 'Vacío. Arrastra aquí una tarea de otro cuadrante o pulsa +'), textAlign: TextAlign.center, style: const TextStyle(color: kFaint, fontSize: Fs.xs)),
+                      child: Text(hot ? tr('Drop here', 'Suelta aquí') : tr('Empty. Drag a task here from another quadrant or press +', 'Vacío. Arrastra aquí una tarea de otro cuadrante o pulsa +'), textAlign: TextAlign.center, style: TextStyle(color: kFaint, fontSize: Fs.xs)),
                     )
                   : EdgeFade(
                       top: 0,
@@ -254,7 +254,7 @@ Future<void> _configure(BuildContext context) => showSqDialog(
         final lists = [for (final v in s.setting<List>('mxLists', const [])) v as String];
         Widget label(String t) => Padding(
               padding: const EdgeInsets.only(top: 16, bottom: 8),
-              child: Text(t, style: const TextStyle(fontSize: Fs.xs, color: kMuted, fontWeight: FontWeight.w500)),
+              child: Text(t, style: TextStyle(fontSize: Fs.xs, color: kMuted, fontWeight: FontWeight.w500)),
             );
         return Padding(
           padding: const EdgeInsets.all(22),
@@ -375,7 +375,7 @@ class _ZoneState extends State<_Zone> {
                   const SizedBox(width: Sp.sm),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 3),
-                    child: Text('${widget.items.length}', style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                    child: Text('${widget.items.length}', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
                   ),
                 ]),
               ),
@@ -384,7 +384,7 @@ class _ZoneState extends State<_Zone> {
                 _focus.requestFocus();
               }),
             ]),
-            Text(q.hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
+            Text(q.hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
             const SizedBox(height: Sp.md),
             if (_adding)
               Padding(
@@ -404,7 +404,7 @@ class _ZoneState extends State<_Zone> {
                       alignment: Alignment.topLeft,
                       child: Padding(padding: const EdgeInsets.symmetric(horizontal: Sp.sm), child: Text(
                         hot ? tr('Drop here', 'Suelta aquí') : (lead ? tr('Nothing urgent and important. Well done.', 'Nada urgente e importante. Bien hecho.') : tr('Empty', 'Vacío')),
-                        style: const TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+                        style: TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500),
                       )),
                     )
                   : EdgeFade(
@@ -507,7 +507,7 @@ class _MxRowState extends State<_MxRow> {
                 width: 280,
                 padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
                 decoration: BoxDecoration(color: C.s5, borderRadius: BorderRadius.circular(R.md), boxShadow: Sh.lifted),
-                child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+                child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
               ),
             ),
             childWhenDragging: Opacity(opacity: .3, child: row),

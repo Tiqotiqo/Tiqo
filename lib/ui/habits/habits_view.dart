@@ -112,9 +112,9 @@ class HabitsView extends StatelessWidget {
     Widget group(String t, {String? trailing}) => Padding(
           padding: const EdgeInsets.fromLTRB(Sp.sm + 2, Sp.xl, Sp.sm + 2, Sp.sm),
           child: Row(children: [
-            Text(t, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+            Text(t, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
             const Spacer(),
-            if (trailing != null) Text(trailing, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
+            if (trailing != null) Text(trailing, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
           ]),
         );
 
@@ -190,7 +190,7 @@ class HabitsView extends StatelessWidget {
                               child: Row(children: [
                                 Glyph(h.emoji, color: h.colorValue, size: 16),
                                 const SizedBox(width: Sp.md),
-                                Expanded(child: Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: Fs.md, fontWeight: FontWeight.w500))),
+                                Expanded(child: Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.muted, fontSize: Fs.md, fontWeight: FontWeight.w500))),
                                 Btn(tr('Restore', 'Recuperar'), dense: true, onTap: () => s.saveHabit(h..archived = false)),
                               ]),
                             ),
@@ -237,7 +237,7 @@ class _HabitSide extends StatelessWidget {
           padding: const EdgeInsets.all(Sp.lg),
           decoration: sqBox(color: C.s3, r: R.lg, border: C.line, shadow: kDepth),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(title, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text)),
+            Text(title, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text)),
             const SizedBox(height: Sp.md),
             child,
           ]),
@@ -256,14 +256,14 @@ class _HabitSide extends StatelessWidget {
               curve: Mo.settle,
               builder: (_, v, _) => Stack(alignment: Alignment.center, children: [
                 SizedBox.expand(child: CircularProgressIndicator(value: v, strokeWidth: 7, strokeCap: StrokeCap.round, color: C.sand, backgroundColor: C.active)),
-                Text('${(v * 100).round()} %', style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                Text('${(v * 100).round()} %', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
               ]),
             )),
           ),
           const SizedBox(width: Sp.lg),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              FlowText(tr('$done of ${todays.length}', '$done de ${todays.length}'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+              FlowText(tr('$done of ${todays.length}', '$done de ${todays.length}'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
               const SizedBox(height: 2),
               Text(todays.isEmpty ? tr('All resting today', 'Hoy todos descansan') : (done == todays.length ? tr('Full day!', '¡Día completo!') : tr('${todays.length - done} to go', 'Te quedan ${todays.length - done}')),
                   style: TextStyle(fontSize: Fs.sm, color: done == todays.length && todays.isNotEmpty ? C.green : C.faint)),
@@ -282,10 +282,10 @@ class _HabitSide extends StatelessWidget {
                     child: Row(children: [
                       Glyph(h.emoji, size: 15, color: h.colorValue),
                       const SizedBox(width: Sp.sm),
-                      Expanded(child: Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500))),
-                      const Icon(IcF.flame, size: 13, color: C.sand),
+                      Expanded(child: Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500))),
+                      Icon(IcF.flame, size: 13, color: C.sand),
                       const SizedBox(width: 3),
-                      Text('$n', style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                      Text('$n', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
                     ]),
                   ),
               ]),
@@ -421,7 +421,7 @@ class _HabitRowState extends State<_HabitRow> {
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
-                    child: FlowText(tail.isEmpty ? sub : '$sub · $tail', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
+                    child: FlowText(tail.isEmpty ? sub : '$sub · $tail', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
                   )
                 else
                   Text(tail.isEmpty ? sub : '$sub · $tail', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: h.quit && !done && scheduled ? C.red : C.faint, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
@@ -468,7 +468,7 @@ class _Consistency extends StatelessWidget {
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text))),
           const SizedBox(width: Sp.sm),
           Text(perfect == 1 ? tr('1 full day', '1 día completo') : tr('$perfect full days', '$perfect días completos'),
-              style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+              style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
         ]),
         const SizedBox(height: Sp.md + 2),
         LayoutBuilder(builder: (context, c) {
@@ -480,7 +480,7 @@ class _Consistency extends StatelessWidget {
                   height: cell + 4,
                   width: 20,
                   child: r.isEven
-                      ? Align(alignment: Alignment.centerLeft, child: Text(weekdayShort[(ws - 1 + r) % 7], style: const TextStyle(fontSize: Fs.xxs, color: C.dim, fontWeight: FontWeight.w500, height: 1)))
+                      ? Align(alignment: Alignment.centerLeft, child: Text(weekdayShort[(ws - 1 + r) % 7], style: TextStyle(fontSize: Fs.xxs, color: C.dim, fontWeight: FontWeight.w500, height: 1)))
                       : null,
                 ),
             ]),
@@ -769,7 +769,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     Widget title(String t, {Widget? trailing}) => Padding(
           padding: const EdgeInsets.only(bottom: Sp.md),
           child: Row(children: [
-            Expanded(child: Text(t, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text))),
+            Expanded(child: Text(t, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text))),
             ?trailing,
           ]),
         );
@@ -785,7 +785,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
         ),
         Row(children: [
           for (var i = 0; i < 7; i++)
-            Expanded(child: Text(weekdayShort[(s.weekStart - 1 + i) % 7], textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, color: C.dim))),
+            Expanded(child: Text(weekdayShort[(s.weekStart - 1 + i) % 7], textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, color: C.dim))),
         ]),
         const SizedBox(height: Sp.sm),
         for (var w = 0; w * 7 < lead + daysIn; w++)
@@ -842,7 +842,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
             MediaQuery.sizeOf(context).width < 600
                 ? (h.goalOn(today) > 1 || h.quit ? tr('Tap a day to add an amount, note or mood', 'Toca un día para poner cantidad, nota o ánimo') : tr('Tap to check or uncheck · long-press for note, mood or amount', 'Toca para marcar o desmarcar · mantén para nota, ánimo o cantidad'))
                 : (h.goalOn(today) > 1 || h.quit ? tr('Click a day to add an amount, note or mood', 'Clic en un día para poner cantidad, nota o ánimo') : tr('Click to check or uncheck · right-click for note, mood or amount', 'Clic marca o desmarca · clic derecho para nota, ánimo o cantidad')),
-            style: const TextStyle(fontSize: Fs.xxs, color: C.dim)),
+            style: TextStyle(fontSize: Fs.xxs, color: C.dim)),
         if (h.targetDays > 0) ...[
           const SizedBox(height: Sp.md),
           Row(children: [
@@ -853,7 +853,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
               ),
             ),
             const SizedBox(width: Sp.md),
-            Text(tr('$doneDays of ${h.targetDays} days', '$doneDays de ${h.targetDays} días'), style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+            Text(tr('$doneDays of ${h.targetDays} days', '$doneDays de ${h.targetDays} días'), style: TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
           ]),
         ],
       ]),
@@ -909,16 +909,16 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
         ? null
         : card(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              title(tr('Notes', 'Notas'), trailing: Text('${h.notes.length}', style: const TextStyle(fontSize: Fs.xs, color: C.faint))),
+              title(tr('Notes', 'Notas'), trailing: Text('${h.notes.length}', style: TextStyle(fontSize: Fs.xs, color: C.faint))),
               for (final k in (h.notes.keys.toList()..sort((a, b) => b.compareTo(a))).take(30))
                 Padding(
                   padding: const EdgeInsets.only(bottom: Sp.md),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(DateTime.parse(k))), style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
+                        Text(toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(DateTime.parse(k))), style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
                         const SizedBox(height: 3),
-                        Text(h.notes[k]!, style: const TextStyle(fontSize: Fs.md, color: C.text2, height: 1.45)),
+                        Text(h.notes[k]!, style: TextStyle(fontSize: Fs.md, color: C.text2, height: 1.45)),
                       ]),
                     ),
                     if (h.mood[k] != null) ...[
@@ -936,7 +936,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Icon(Ic.target, size: 16, color: color),
               const SizedBox(width: Sp.md),
-              Expanded(child: Text(h.why, style: const TextStyle(color: C.text2, fontSize: Fs.md, height: 1.45, fontWeight: FontWeight.w500))),
+              Expanded(child: Text(h.why, style: TextStyle(color: C.text2, fontSize: Fs.md, height: 1.45, fontWeight: FontWeight.w500))),
             ]),
           );
 
@@ -997,11 +997,11 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     final topWeek = max(1, weeks.fold<int>(0, max));
     final charts = card(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        title(tr('By day of the week', 'Por día de la semana'), trailing: bestWd < 0 ? null : Text(tr('best: ${weekdayLong[bestWd]}', 'mejor: ${weekdayLong[bestWd].toLowerCase()}'), style: const TextStyle(fontSize: Fs.xs, color: C.faint))),
+        title(tr('By day of the week', 'Por día de la semana'), trailing: bestWd < 0 ? null : Text(tr('best: ${weekdayLong[bestWd]}', 'mejor: ${weekdayLong[bestWd].toLowerCase()}'), style: TextStyle(fontSize: Fs.xs, color: C.faint))),
         bars([for (var i = 0; i < 7; i++) schedWd[i] == 0 ? 0 : byWd[i] / schedWd[i]], [for (final w in weekdayShort) w.substring(0, 1)],
             tip: (i) => schedWd[i] == 0 ? tr('No data', 'Sin datos') : tr('${(byWd[i] / schedWd[i] * 100).round()}% (${byWd[i]} of ${schedWd[i]})', '${(byWd[i] / schedWd[i] * 100).round()} % (${byWd[i]} de ${schedWd[i]})'), hi: bestWd),
         const SizedBox(height: Sp.xl),
-        title(tr('Last 12 weeks', 'Últimas 12 semanas'), trailing: Text(tr('${weeks.fold<int>(0, (a, b) => a + b)} days', '${weeks.fold<int>(0, (a, b) => a + b)} días'), style: const TextStyle(fontSize: Fs.xs, color: C.faint))),
+        title(tr('Last 12 weeks', 'Últimas 12 semanas'), trailing: Text(tr('${weeks.fold<int>(0, (a, b) => a + b)} days', '${weeks.fold<int>(0, (a, b) => a + b)} días'), style: TextStyle(fontSize: Fs.xs, color: C.faint))),
         bars([for (final w in weeks) w / topWeek], [for (var i = 0; i < 12; i++) i == 11 ? tr('This', 'Esta') : (i % 3 == 2 ? '−${11 - i}' : '')],
             tip: (i) => '${weeks[i]} ${weeks[i] == 1 ? tr('day', 'día') : tr('days', 'días')}', hi: 11),
       ]),
@@ -1020,18 +1020,18 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
             SizedBox(
               height: 34,
               child: Row(children: [
-                const Icon(Ic.pause, size: 13, color: C.faint),
+                Icon(Ic.pause, size: 13, color: C.faint),
                 const SizedBox(width: Sp.sm),
                 Expanded(
                   child: Text('${DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(DateTime.parse(p[0]))} – ${DateFormat(Lang.es ? 'd MMM y' : 'MMM d, y', Lang.code).format(DateTime.parse(p[1]))}',
-                      style: const TextStyle(fontSize: Fs.sm, color: C.text2)),
+                      style: TextStyle(fontSize: Fs.sm, color: C.text2)),
                 ),
                 IconBtn(Ic.x, size: 26, iconSize: 13, tip: tr('Remove pause', 'Quitar pausa'), onTap: () => s.habitUnpause(h, p)),
               ]),
             ),
         if (h.skips.isNotEmpty) ...[
           const SizedBox(height: Sp.xs),
-          Text('${h.skips.length} ${h.skips.length == 1 ? tr('day skipped', 'día saltado') : tr('days skipped', 'días saltados')}', style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+          Text('${h.skips.length} ${h.skips.length == 1 ? tr('day skipped', 'día saltado') : tr('days skipped', 'días saltados')}', style: TextStyle(fontSize: Fs.xs, color: C.faint)),
         ],
       ]),
     );
@@ -1138,9 +1138,9 @@ Future<void> _editDay(BuildContext context, Habit h, DateTime d) async {
       builder: (ctx, set) => Padding(
         padding: const EdgeInsets.all(Sp.xl),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(d)), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+          Text(toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(d)), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
           const SizedBox(height: Sp.xs),
-          Text(h.name, style: const TextStyle(color: C.muted, fontSize: Fs.sm)),
+          Text(h.name, style: TextStyle(color: C.muted, fontSize: Fs.sm)),
           const SizedBox(height: Sp.xl),
           _Num(
             label: h.quit ? tr('slips${h.unit.isEmpty ? '' : ' (${h.unit})'}', 'recaídas${h.unit.isEmpty ? '' : ' (${h.unit})'}') : tr('of $g${h.unit.isEmpty ? '' : ' ${h.unit}'}', 'de $g${h.unit.isEmpty ? '' : ' ${h.unit}'}'),
@@ -1229,12 +1229,12 @@ class _Stat extends StatelessWidget {
           Row(children: [
             Icon(icon, size: 14, color: color ?? C.faint),
             const SizedBox(width: 6),
-            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500))),
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500))),
           ]),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: Fs.x2, color: C.text, height: 1.1, letterSpacing: -.5, fontFeatures: [FontFeature.tabularFigures()])),
+            child: Text(value, style: TextStyle(fontWeight: FontWeight.w600, fontSize: Fs.x2, color: C.text, height: 1.1, letterSpacing: -.5, fontFeatures: [FontFeature.tabularFigures()])),
           ),
         ]),
       );
@@ -1323,9 +1323,9 @@ Future<void> showHabitStats(BuildContext context) => showSqDialog<void>(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Icon(icon, size: 16, color: color ?? C.faint),
                   const SizedBox(height: Sp.sm),
-                  Text(value, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                  Text(value, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
                   const SizedBox(height: 2),
-                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint)),
                 ]),
               ),
             );
@@ -1371,7 +1371,7 @@ Future<void> showHabitStats(BuildContext context) => showSqDialog<void>(
                         SizedBox(
                           width: 28,
                           height: cell + 3,
-                          child: Text(r % 2 == 0 ? weekdayShort[r] : '', style: const TextStyle(fontSize: 9, color: C.faint)),
+                          child: Text(r % 2 == 0 ? weekdayShort[r] : '', style: TextStyle(fontSize: 9, color: C.faint)),
                         ),
                     ]),
                     for (var col = 0; col < cols; col++) ...[
@@ -1430,14 +1430,14 @@ Future<void> showHabitStats(BuildContext context) => showSqDialog<void>(
                     const SizedBox(width: Sp.md),
                     SizedBox(
                       width: 44,
-                      child: Text('${(h.rate(today) * 100).round()} %', textAlign: TextAlign.right, style: const TextStyle(fontSize: Fs.sm, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
+                      child: Text('${(h.rate(today) * 100).round()} %', textAlign: TextAlign.right, style: TextStyle(fontSize: Fs.sm, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
                     ),
                     const SizedBox(width: Sp.md),
                     Icon(IcF.flame, size: 13, color: _Memo.streak(h, today) > 0 ? C.amber : C.faint),
                     const SizedBox(width: 3),
                     SizedBox(
                       width: 26,
-                      child: Align(alignment: Alignment.centerLeft, child: NumberFlow(_Memo.streak(h, today), style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
+                      child: Align(alignment: Alignment.centerLeft, child: NumberFlow(_Memo.streak(h, today), style: TextStyle(fontSize: Fs.sm, color: C.text2))),
                     ),
                   ]),
                 ),

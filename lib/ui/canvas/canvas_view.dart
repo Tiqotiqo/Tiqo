@@ -324,16 +324,14 @@ class _Thumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (s.thumb != null) {
-      return ColorFiltered(
-        colorFilter: md.exDarkFilter,
-        child: ColoredBox(
-          color: Colors.white,
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Image.memory(b64Bytes(s.thumb!), cacheWidth: 256, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium),
-          ),
+      final sheet = ColoredBox(
+        color: Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Image.memory(b64Bytes(s.thumb!), cacheWidth: 256, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium),
         ),
       );
+      return C.light ? sheet : ColorFiltered(colorFilter: md.exDarkFilter, child: sheet);
     }
     if (s.elements.isNotEmpty) {
       return ColoredBox(
@@ -341,7 +339,7 @@ class _Thumb extends StatelessWidget {
         child: CustomPaint(painter: _SketchPainter(s.elements, null, Matrix4.identity(), fit: true), size: Size.infinite),
       );
     }
-    return const ColoredBox(
+    return ColoredBox(
       color: C.s1,
       child: CustomPaint(
         painter: _Dots(),
@@ -455,13 +453,13 @@ class _SketchCardState extends State<_SketchCard> {
                   children: [
                     Row(
                       children: [
-                        if (s.pinned) ...[const Icon(IcF.pin, size: 13, color: C.muted), const SizedBox(width: 6)],
+                        if (s.pinned) ...[Icon(IcF.pin, size: 13, color: C.muted), const SizedBox(width: 6)],
                         Expanded(
                           child: Text(
                             s.title.isEmpty ? tr('Untitled', 'Sin título') : s.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md),
+                            style: TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md),
                           ),
                         ),
                       ],
@@ -470,17 +468,17 @@ class _SketchCardState extends State<_SketchCard> {
                     Row(
                       children: [
                         if (widget.showFolder && s.folder.isNotEmpty) ...[
-                          const Icon(Ic.folder, size: 12, color: C.faint),
+                          Icon(Ic.folder, size: 12, color: C.faint),
                           const SizedBox(width: 4),
                           Flexible(
                             child: Text(
                               s.folder,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: Fs.xs, color: C.faint),
+                              style: TextStyle(fontSize: Fs.xs, color: C.faint),
                             ),
                           ),
-                          const Text(
+                          Text(
                             '  ·  ',
                             style: TextStyle(fontSize: Fs.xs, color: C.dim),
                           ),
@@ -488,7 +486,7 @@ class _SketchCardState extends State<_SketchCard> {
                         Text(
                           _when(s.updated),
                           maxLines: 1,
-                          style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
+                          style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
                         ),
                       ],
                     ),
@@ -535,7 +533,7 @@ class _NewCardState extends State<_NewCard> {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: _h ? C.s7 : C.s4,
+                color: _h ? C.s7 : C.fill,
                 shape: BoxShape.circle,
                 border: Border.all(color: C.lineSoft),
               ),
@@ -581,13 +579,13 @@ class _SketchRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: Sp.md + 2),
-            if (s.pinned) ...[const Icon(IcF.pin, size: 13, color: C.muted), const SizedBox(width: 6)],
+            if (s.pinned) ...[Icon(IcF.pin, size: 13, color: C.muted), const SizedBox(width: 6)],
             Expanded(
               child: Text(
                 s.title.isEmpty ? tr('Untitled', 'Sin título') : s.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.md),
+                style: TextStyle(fontWeight: FontWeight.w500, color: kText, fontSize: Fs.md),
               ),
             ),
             if (!narrow)
@@ -597,7 +595,7 @@ class _SketchRow extends StatelessWidget {
                   s.folder.isEmpty ? '' : s.folder,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: Fs.sm, color: kMuted),
+                  style: TextStyle(fontSize: Fs.sm, color: kMuted),
                 ),
               ),
             SizedBox(
@@ -607,7 +605,7 @@ class _SketchRow extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.end,
-                style: const TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]),
+                style: TextStyle(fontSize: Fs.xs, color: kFaint, fontFeatures: [FontFeature.tabularFigures()]),
               ),
             ),
             const SizedBox(width: 6),
@@ -659,7 +657,8 @@ class _SketchPainter extends CustomPainter {
   final int? selected;
   final Matrix4 m;
   final bool fit;
-  final Color accent = Colors.white;
+  final Color accent = C.text;
+  final light = C.light;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -697,7 +696,8 @@ class _SketchPainter extends CustomPainter {
   }
 
   void _draw(Canvas c, Map<String, dynamic> e) {
-    final color = Color(e['c'] as int);
+    final raw = Color(e['c'] as int);
+    final color = light && HSLColor.fromColor(raw).lightness > .8 ? C.text : raw;
     final w = (e['w'] as num?)?.toDouble() ?? 2;
     final p = Paint()
       ..color = color
@@ -779,5 +779,5 @@ class _SketchPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SketchPainter o) => !identical(o.els, els) || o.els.length != els.length || o.selected != selected || o.fit != fit || o.m != m;
+  bool shouldRepaint(_SketchPainter o) => !identical(o.els, els) || o.els.length != els.length || o.selected != selected || o.fit != fit || o.m != m || o.light != light;
 }

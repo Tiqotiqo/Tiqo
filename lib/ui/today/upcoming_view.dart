@@ -12,7 +12,7 @@ import '../common.dart';
 import '../kit.dart' show SegTabs, Hover, reduceMotion;
 import '../tasks/quick_add.dart';
 import '../tasks/task_tile.dart';
-import 'day_strip.dart' show todayColor;
+import 'day_strip.dart' show nowColor;
 import 'today_view.dart';
 import '../../app/icons.dart';
 import '../../app/lang.dart';
@@ -122,7 +122,6 @@ class _UpcomingViewState extends State<UpcomingView> {
                     final items = on(d);
                     final total = items.length;
                     final doneN = items.where((t) => !t.isOpen).length;
-                    // Un día vacío se pliega a una tira; se abre al tocarlo o al arrastrar algo encima.
                     final folded = items.isEmpty && d != today && !_opened.contains(d);
                     return DragTarget<String>(
                       onAcceptWithDetails: (det) => _drop(s, det.data, d),
@@ -135,7 +134,7 @@ class _UpcomingViewState extends State<UpcomingView> {
                           margin: const EdgeInsets.only(right: 8),
                           clipBehavior: Clip.hardEdge,
                           decoration: BoxDecoration(
-                            color: cand.isNotEmpty ? C.s3 : (d == today ? C.s1 : (slim ? Colors.transparent : const Color(0x33000000))),
+                            color: cand.isNotEmpty ? C.s3 : (d == today ? C.s1 : (slim ? Colors.transparent : Color(C.light ? 0x08000000 : 0x33000000))),
                             borderRadius: BorderRadius.circular(R.xl),
                           ),
                           child: slim
@@ -156,12 +155,12 @@ class _UpcomingViewState extends State<UpcomingView> {
                                                 child: Text(_dayName(d, today),
                                                     maxLines: 1,
                                                     overflow: TextOverflow.ellipsis,
-                                                    style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
+                                                    style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
                                               ),
-                                              if (d == today) Container(width: 6, height: 6, margin: const EdgeInsets.only(left: 5), decoration: BoxDecoration(color: todayColor, shape: BoxShape.circle)),
+                                              if (d == today) Container(width: 6, height: 6, margin: const EdgeInsets.only(left: 5), decoration: BoxDecoration(color: nowColor, shape: BoxShape.circle)),
                                               const SizedBox(width: Sp.sm),
                                               Text(DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d),
-                                                  style: const TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+                                                  style: TextStyle(color: C.faint, fontSize: Fs.sm, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
                                             ]),
                                           ),
                                           if (total > 0) ...[const SizedBox(width: Sp.sm), StepDots(doneN, total)],
@@ -202,13 +201,13 @@ class _UpcomingViewState extends State<UpcomingView> {
                                   style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
                               const SizedBox(height: 2),
                               Text(DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d),
-                                  maxLines: 1, style: const TextStyle(color: C.muted, fontSize: Fs.sm, fontFeatures: [FontFeature.tabularFigures()])),
+                                  maxLines: 1, style: TextStyle(color: C.muted, fontSize: Fs.sm, fontFeatures: [FontFeature.tabularFigures()])),
                             ]);
                             if (!nav.wide) {
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: Sp.sm),
                                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                  MLabel(_dayName(d, today), count: items.isEmpty ? null : items.length, trailing: Text(DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d), style: const TextStyle(fontSize: Fs.sm, color: C.faint))),
+                                  MLabel(_dayName(d, today), count: items.isEmpty ? null : items.length, trailing: Text(DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d), style: TextStyle(fontSize: Fs.sm, color: C.faint))),
                                   AnimatedContainer(
                                     duration: MMo.base,
                                     decoration: BoxDecoration(color: cand.isNotEmpty ? M.card2 : M.card, borderRadius: BorderRadius.circular(M.radius)),
@@ -250,7 +249,6 @@ class _UpcomingViewState extends State<UpcomingView> {
   }
 }
 
-/// Un día sin nada, plegado: la fecha de pie y un aro discontinuo de puntos esperando algo.
 class _FoldedDay extends StatelessWidget {
   const _FoldedDay({required this.day, required this.onTap});
   final DateTime day;

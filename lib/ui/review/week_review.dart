@@ -51,9 +51,9 @@ class _WeekReviewState extends State<_WeekReview> {
             padding: const EdgeInsets.symmetric(vertical: Sp.md),
             decoration: sqBox(color: C.s4, r: R.md, border: C.lineSoft),
             child: Column(children: [
-              FitText(v, align: Alignment.center, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+              FitText(v, align: Alignment.center, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
               const SizedBox(height: 2),
-              FitText(label, align: Alignment.center, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
+              FitText(label, align: Alignment.center, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
             ]),
           ),
         );
@@ -77,7 +77,7 @@ class _WeekReviewState extends State<_WeekReview> {
       case 1:
         body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(behind.isEmpty ? tr('Nothing behind. Well done.', 'Nada atrasado. Bien hecho.') : '${behind.length} ${behind.length == 1 ? tr('overdue task', 'tarea atrasada') : tr('overdue tasks', 'tareas atrasadas')}',
-              style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
+              style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
           const SizedBox(height: Sp.sm),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 300),
@@ -88,8 +88,8 @@ class _WeekReviewState extends State<_WeekReview> {
                   child: Row(children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                        Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2)),
-                        Text(fmtDue(t, now), style: const TextStyle(fontSize: Fs.xs, color: C.red)),
+                        Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2)),
+                        Text(fmtDue(t, now), style: TextStyle(fontSize: Fs.xs, color: C.red)),
                       ]),
                     ),
                     Btn(tr('Monday', 'Lunes'), dense: true, ghost: true, onTap: () => moveTo(t, nextStart)),
@@ -112,7 +112,7 @@ class _WeekReviewState extends State<_WeekReview> {
               for (final d in next)
                 Expanded(
                   child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                    Text('${perDay[d]}', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                    Text('${perDay[d]}', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
                     const SizedBox(height: 3),
                     Container(
                       height: 6 + 66 * (perDay[d]! / maxN),
@@ -120,14 +120,14 @@ class _WeekReviewState extends State<_WeekReview> {
                       decoration: BoxDecoration(color: perDay[d]! > 6 ? C.red.withValues(alpha: .7) : C.s7, borderRadius: BorderRadius.circular(5)),
                     ),
                     const SizedBox(height: 4),
-                    Text(weekdayShort[d.weekday - 1], style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w600)),
+                    Text(weekdayShort[d.weekday - 1], style: TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w600)),
                   ]),
                 ),
             ]),
           ),
           const SizedBox(height: Sp.sm),
           Text(perDay.values.any((n) => n > 6) ? tr('Some days are packed (in red): move something to another day.', 'Hay días cargados (en rojo): mueve algo a otro día.') : tr('The week is balanced.', 'La semana está equilibrada.'),
-              style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+              style: TextStyle(fontSize: Fs.xs, color: C.faint)),
         ]);
     }
     return SqAlert(

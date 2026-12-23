@@ -57,7 +57,7 @@ class _DayReviewState extends State<_DayReview> {
       final total = overdue.length + _seen;
       body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Text(tr('${_seen + 1} of $total', '${_seen + 1} de $total'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+          Text(tr('${_seen + 1} of $total', '${_seen + 1} de $total'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
           const SizedBox(width: Sp.md),
           Expanded(
             child: DotTrack.count(_seen, total),
@@ -67,9 +67,9 @@ class _DayReviewState extends State<_DayReview> {
         AnimatedSwitcher(
           duration: Mo.base,
           child: Column(key: ValueKey(t.id), crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
+            Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
             const SizedBox(height: 2),
-            Text(fmtDue(t, now), style: const TextStyle(color: C.late, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+            Text(fmtDue(t, now), style: TextStyle(color: C.late, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
           ]),
         ),
         const SizedBox(height: Sp.lg),
@@ -101,7 +101,7 @@ class _DayReviewState extends State<_DayReview> {
     } else if (_step <= 1) {
       body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('Hoy: ${todays.length} ${todays.length == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}${doneToday > 0 ? tr(' · $doneToday done', ' · $doneToday hechas') : ''}',
-            style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
+            style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
         const SizedBox(height: 4),
         Text(
           planned == 0 ? tr('No estimated durations.', 'Sin duraciones estimadas.') : tr('They need ${hm(planned)} and you have ${hm(free)} free.', 'Piden ${hm(planned)} y te quedan ${hm(free)} libres.'),
@@ -120,8 +120,8 @@ class _DayReviewState extends State<_DayReview> {
                   const SizedBox(width: Sp.sm + 2),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2)),
-                      if (t.hasTime) Text(fmtDue(t, now), style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                      Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2)),
+                      if (t.hasTime) Text(fmtDue(t, now), style: TextStyle(fontSize: Fs.xs, color: C.faint)),
                     ]),
                   ),
                   Btn(tr('Tomorrow', 'Mañana'), dense: true, ghost: true, onTap: () => _move(t, addDays(today, 1))),

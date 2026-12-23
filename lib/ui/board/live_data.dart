@@ -4,8 +4,6 @@ import '../../data/models.dart';
 import '../../data/vault.dart';
 
 
-/// Tarjeta viva de un tablero. Se guarda como tarjeta de texto con un bloque de código, igual que los libros:
-/// el archivo .canvas sigue siendo JSON Canvas y cualquier otro programa lo abre.
 class LiveRef {
   const LiveRef(this.kind, [this.ref = '', this.view]);
   final LiveKind kind;
@@ -136,7 +134,6 @@ class LiveCount {
   int get days => calDays(dateOnly(DateTime.now()), dateOnly(date));
 }
 
-/// `countdown:<id>`, `exam:<asignatura>` (el próximo de esa asignatura) o `exam:` (el próximo de todos).
 LiveCount? countOf(LiveRef r) {
   final v = Vault.instance;
   if (r.ref.startsWith('countdown:')) {
@@ -157,11 +154,9 @@ class LiveStat {
   final String value;
   final String unit;
 
-  /// Últimos siete días, hoy al final; vacío si no va por días.
   final List<int> week;
   final String sub;
 
-  /// De 0 a 1, para lo que se mide contra una meta.
   final double? goal;
   final String? subject;
 }
@@ -199,7 +194,6 @@ LiveStat statOf(LiveRef r) {
   }
 }
 
-/// Tableros ya montados.
 abstract final class LiveBoards {
   static Map<String, dynamic> myWeek() {
     var k = 0;

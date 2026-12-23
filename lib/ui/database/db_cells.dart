@@ -82,7 +82,7 @@ class DbCheck extends StatelessWidget {
       duration: Mo.fast,
       width: 17,
       height: 17,
-      decoration: sqBox(color: on ? a : Colors.transparent, r: 5, border: on ? null : Colors.white38, bw: 1.6),
+      decoration: sqBox(color: on ? a : Colors.transparent, r: 5, border: on ? null : (C.light ? C.dim : Colors.white38), bw: 1.6),
       child: on ? Icon(Ic.check, size: 11, color: onAccent(a)) : null,
     );
   }
@@ -97,7 +97,7 @@ class DbCellView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = value;
-    const st = TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2);
+    final st = TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2);
     switch (prop.type) {
       case PropType.select:
         final o = prop.option(v);
@@ -117,7 +117,7 @@ class DbCellView extends StatelessWidget {
             child: DotTrack(n.toDouble()),
           ),
           const SizedBox(width: 8),
-          Text('${(n * 100).round()} %', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+          Text('${(n * 100).round()} %', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
         ]);
       case PropType.rating:
         final n = v is num ? v.round() : 0;
@@ -148,7 +148,6 @@ class DbCell extends StatefulWidget {
   final String? placeholder;
   final bool autofocus;
 
-  /// Dónde se apunta la celda para que la tabla la maneje con el teclado, por «fila/propiedad».
   final Map<String, DbCellState>? slots;
   final VoidCallback? onSelect;
   final void Function(int dx, int dy)? onMove;
@@ -170,7 +169,6 @@ class DbCellState extends State<DbCell> {
   bool get editing => _editing;
   String get _slot => '${r.id}/${p.id}';
 
-  /// Abre la celda desde el teclado. Con [typed], lo escrito sustituye a lo que había.
   void open({String? typed}) {
     if (p.type == PropType.rating) {
       final n = int.tryParse(typed ?? '');
@@ -367,7 +365,7 @@ class DbCellState extends State<DbCell> {
       child = Text(t.isEmpty ? (widget.placeholder ?? tr('Untitled', 'Sin título')) : t,
           maxLines: widget.wrap ? null : 1, overflow: widget.wrap ? null : TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: t.isEmpty ? C.dim : C.text));
     } else if ((v == null || v == '' || (v is List && v.isEmpty)) && widget.placeholder != null && p.type != PropType.check) {
-      child = Text(widget.placeholder!, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.dim));
+      child = Text(widget.placeholder!, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.dim));
     } else {
       child = DbCellView(prop: p, value: v, wrap: widget.wrap);
     }
@@ -405,7 +403,6 @@ class DbCellState extends State<DbCell> {
   }
 }
 
-/// El avance se arrastra sobre sus propios puntos, de cinco en cinco.
 class DotSlider extends StatefulWidget {
   const DotSlider({super.key, required this.value, required this.onChanged});
   final num? value;
@@ -467,7 +464,7 @@ class _DotSliderState extends State<DotSlider> {
           SizedBox(
             width: 40,
             child: Text(widget.value == null && _live == null ? '—' : '$_now %',
-                textAlign: TextAlign.right, maxLines: 1, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
+                textAlign: TextAlign.right, maxLines: 1, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
           ),
         ]),
       );
@@ -498,7 +495,7 @@ Future<void> editTags(BuildContext context, Database db, DbProp p, DbRow r) asyn
       return Padding(
         padding: const EdgeInsets.all(Sp.xl),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(p.name, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+          Text(p.name, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
           const SizedBox(height: Sp.lg),
           if (p.options.isNotEmpty) ...[
             Wrap(spacing: 6, runSpacing: 6, children: [

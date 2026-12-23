@@ -60,7 +60,7 @@ class CustomColorDot extends StatelessWidget {
                         child: Container(
                           width: size * .42,
                           height: size * .42,
-                          decoration: const BoxDecoration(color: Color(0xFF1B1B1B), shape: BoxShape.circle),
+                          decoration: BoxDecoration(color: C.s5, shape: BoxShape.circle),
                           child: Icon(Ic.plus, size: size * .3, color: C.text),
                         ),
                       ),
@@ -131,7 +131,7 @@ class _ColorPickerState extends State<_ColorPicker> {
     return Padding(
       padding: const EdgeInsets.all(Sp.xl),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(tr('Choose a color', 'Elige un color'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+        Text(tr('Choose a color', 'Elige un color'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
         const SizedBox(height: Sp.lg),
         LayoutBuilder(builder: (context, c) {
           final w = c.maxWidth;
@@ -220,7 +220,7 @@ class _ColorPickerState extends State<_ColorPicker> {
                 decoration: BoxDecoration(
                   color: Color(q),
                   shape: BoxShape.circle,
-                  border: Border.all(color: _argb == q ? Colors.white : Colors.black.withValues(alpha: .25), width: _argb == q ? 2 : 1),
+                  border: Border.all(color: _argb == q ? C.text : (C.light ? C.line : Colors.black.withValues(alpha: .25)), width: _argb == q ? 2 : 1),
                 ),
               ),
             ),
@@ -243,8 +243,8 @@ class _ColorPickerState extends State<_ColorPicker> {
                 controller: _hex,
                 onChanged: _typed,
                 onSubmitted: (_) => Navigator.pop(context, _argb),
-                style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.md, color: C.text, letterSpacing: .5),
-                decoration: const InputDecoration(
+                style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.md, color: C.text, letterSpacing: .5),
+                decoration: InputDecoration(
                   isCollapsed: true,
                   filled: false,
                   border: InputBorder.none,

@@ -86,7 +86,7 @@ class CountdownsView extends StatelessWidget {
           padding: const EdgeInsets.all(Sp.xl),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(c == null ? tr('New countdown', 'Nueva cuenta atrás') : tr('Edit countdown', 'Editar cuenta atrás'),
-                style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
+                style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
             const SizedBox(height: Sp.lg),
             if (MediaQuery.sizeOf(ctx).width < 600)
               Container(
@@ -98,7 +98,7 @@ class CountdownsView extends StatelessWidget {
                   controller: titleC,
                   textCapitalization: TextCapitalization.sentences,
                   onSubmitted: (_) => FocusScope.of(ctx).unfocus(),
-                  style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
+                  style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
                   cursorColor: C.text,
                   decoration: InputDecoration(
                     isCollapsed: true,
@@ -127,7 +127,7 @@ class CountdownsView extends StatelessWidget {
                       final d = await pickDateSq(context: ctx, firstDate: DateTime(1900), lastDate: DateTime(2200), initialDate: date);
                       if (d != null) set(() => date = DateTime(d.year, d.month, d.day, date.hour, date.minute));
                     }),
-                    const Padding(padding: EdgeInsets.only(left: 56), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))),
+                    Padding(padding: EdgeInsets.only(left: 56), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))),
                     MRow(
                       icon: Ic.clock,
                       color: C.text2,
@@ -140,7 +140,7 @@ class CountdownsView extends StatelessWidget {
                         if (t != null) set(() => date = DateTime(date.year, date.month, date.day, t.hour, t.minute));
                       },
                     ),
-                    const Padding(padding: EdgeInsets.only(left: 56), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))),
+                    Padding(padding: EdgeInsets.only(left: 56), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))),
                     MRow(icon: Ic.repeat, color: C.text2, title: tr('Every year', 'Cada año'), trailing: Toggle(yearly, (v) => set(() => yearly = v)), onTap: () => set(() => yearly = !yearly)),
                   ]),
                 ),
@@ -163,7 +163,7 @@ class CountdownsView extends StatelessWidget {
               Toggle(yearly, (v) => set(() => yearly = v)),
             ]),
             const SizedBox(height: Sp.lg),
-            GlyphPicker(value: glyph, color: Color(color), onChanged: (k) => set(() => glyph = k), keys: _glyphs),
+            GlyphPicker(value: glyph, color: C.ink(Color(color)), onChanged: (k) => set(() => glyph = k), keys: _glyphs),
             const SizedBox(height: Sp.md),
             ColorDots(value: color, onChanged: (v) => set(() => color = v)),
             const SizedBox(height: Sp.xl),
@@ -210,21 +210,20 @@ class _Card extends StatelessWidget {
     return Hover(
       onTap: onTap,
       r: MediaQuery.sizeOf(context).width < 600 ? M.radius : R.xl,
-      // Lo que ya pasó se apaga; lo que viene lleva su color.
-      color: Color.alphaBlend(color.withValues(alpha: days < 0 ? .03 : .1), C.s3),
+      color: Color.alphaBlend(color.withValues(alpha: days < 0 ? .03 : .1), C.light ? C.s4 : C.s3),
       hoverColor: C.hover,
       scale: .98,
       depth: true,
       padding: const EdgeInsets.all(Sp.lg),
       builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Glyph(c.emoji, color: color, size: 20),
+          Glyph(c.emoji, color: C.ink(color), size: 20),
           const SizedBox(width: Sp.sm),
           Expanded(
             child: Text(c.title.isEmpty ? tr('Untitled', 'Sin título') : c.title,
-                maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md, height: 1.3)),
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md, height: 1.3)),
           ),
-          if (c.yearly) Tooltip(message: tr('Every year', 'Cada año'), child: const Icon(Ic.repeat, size: 14, color: C.faint)),
+          if (c.yearly) Tooltip(message: tr('Every year', 'Cada año'), child: Icon(Ic.repeat, size: 14, color: C.faint)),
         ]),
         const Spacer(),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -240,8 +239,8 @@ class _Card extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: Sp.xs),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              if (days != 0) Text(unit, maxLines: 1, style: const TextStyle(fontSize: Fs.sm, height: 1.25, color: C.text2, fontWeight: FontWeight.w600)),
-              Text(c.hasTime ? _left(c, now) : when, maxLines: 1, style: const TextStyle(fontSize: Fs.xs, height: 1.25, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+              if (days != 0) Text(unit, maxLines: 1, style: TextStyle(fontSize: Fs.sm, height: 1.25, color: C.text2, fontWeight: FontWeight.w600)),
+              Text(c.hasTime ? _left(c, now) : when, maxLines: 1, style: TextStyle(fontSize: Fs.xs, height: 1.25, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
             ]),
           ),
         ]),

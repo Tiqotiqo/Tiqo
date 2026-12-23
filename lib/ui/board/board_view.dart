@@ -35,6 +35,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:image/image.dart' as img;
 import 'package:pdfrx/pdfrx.dart' show PdfDocument;
+import '../../logic/note_gaps.dart';
 import '../../logic/tiqo_context.dart';
 import '../ai/ask_tiqo.dart';
 import '../ai/tiqo_views.dart';
@@ -45,7 +46,7 @@ abstract final class BoardNav {
   static String? open;
 }
 
-const _presets = {'1': C.red, '2': C.sand, '3': C.amber, '4': C.green, '5': C.teal, '6': C.violet};
+const _presets = <String, Color>{'1': Dk.red, '2': Dk.sand, '3': Dk.amber, '4': Dk.green, '5': Dk.teal, '6': Dk.violet};
 
 Color? _color(Object? v) {
   if (v is! String || v.isEmpty) return null;
@@ -54,6 +55,8 @@ Color? _color(Object? v) {
   final n = int.tryParse(h.length == 6 ? 'FF$h' : h, radix: 16);
   return n == null ? null : Color(n);
 }
+
+Color? _edgeColor(Object? v) => switch (_color(v)) { final c? => C.tone(c), _ => null };
 
 String _id() {
   final r = Random();
@@ -169,7 +172,7 @@ class _Gallery extends StatelessWidget {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           Padding(
                             padding: const EdgeInsets.only(bottom: Sp.md),
-                            child: Text(tr('Ready to use', 'Listos para usar'), style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
+                            child: Text(tr('Ready to use', 'Listos para usar'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
                           ),
                           BoardShelf(onStart: start),
                         ]),
@@ -240,7 +243,7 @@ class _BoardCard extends StatelessWidget {
                 Row(
                   children: [
                     if (board.pinned)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(right: 6),
                         child: Icon(IcF.pin, size: 12, color: C.text2),
                       ),
@@ -249,7 +252,7 @@ class _BoardCard extends StatelessWidget {
                         board.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md),
+                        style: TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md),
                       ),
                     ),
                   ],
@@ -257,7 +260,7 @@ class _BoardCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   '$n ${n == 1 ? tr('card', 'tarjeta') : tr('cards', 'tarjetas')} · ${DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(board.updated)}',
-                  style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
+                  style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
                 ),
               ],
             ),
@@ -275,7 +278,7 @@ class BoardPreview extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = C.bg);
+    canvas.drawRect(Offset.zero & size, Paint()..color = C.light ? C.s6 : C.bg);
     final dots = <Offset>[];
     for (var x = 7.0; x < size.width; x += 12) {
       for (var y = 7.0; y < size.height; y += 12) {
@@ -286,7 +289,7 @@ class BoardPreview extends CustomPainter {
       PointMode.points,
       dots,
       Paint()
-        ..color = C.s7
+        ..color = C.light ? C.picked : C.s7
         ..strokeWidth = 1.8
         ..strokeCap = StrokeCap.round,
     );
@@ -315,7 +318,7 @@ class BoardPreview extends CustomPainter {
     for (final n in nodes.where((n) => n['type'] == 'group')) {
       final r = RRect.fromRectAndRadius(map(_rectOf(n)), const Radius.circular(5));
       final c = _color(n['color']) ?? C.muted;
-      canvas.drawRRect(r, Paint()..color = c.withValues(alpha: .06));
+      canvas.drawRRect(r, Paint()..color = C.vivid(c).withValues(alpha: C.light ? .12 : .06));
       canvas.drawRRect(
           r,
           Paint()
@@ -328,14 +331,14 @@ class BoardPreview extends CustomPainter {
       final r = RRect.fromRectAndRadius(rect, Radius.circular(min(5.0, rect.shortestSide / 4)));
       final c = _color(n['color']);
       if (LiveRef.of(n) case final live?) {
-        canvas.drawRRect(r, ink..color = C.s6);
+        canvas.drawRRect(r, ink..color = C.light ? C.s4 : C.s6);
         paintLive(canvas, rect, live);
         continue;
       }
       // Tarjeta: color propio si lo tiene (como notas adhesivas), si no gris claro; y unas líneas que sugieren texto.
-      canvas.drawRRect(r, ink..color = c == null ? C.s7 : Color.lerp(c, C.bg, .25)!);
+      canvas.drawRRect(r, ink..color = c == null ? (C.light ? C.s4 : C.s7) : Color.lerp(C.vivid(c), C.light ? C.s4 : C.bg, C.light ? .55 : .25)!);
       final lines = rect.height > 22 ? 3 : (rect.height > 12 ? 1 : 0);
-      final tone = c == null ? C.ghost : Color.lerp(c, C.bg, .6)!;
+      final tone = c == null ? C.ghost : (C.light ? c.withValues(alpha: .55) : Color.lerp(c, C.bg, .6)!);
       for (var k = 0; k < lines; k++) {
         final y = rect.top + 6 + k * 5.0;
         if (y + 2 > rect.bottom - 3) break;
@@ -427,7 +430,6 @@ class _BoardEditorState extends State<BoardEditor> {
   @override
   void dispose() {
     TiqoContext.hide(this);
-    // Solo mirar un tablero no lo cambia de fecha ni de sitio.
     if (_snap() != _undo.last || _title.text.trim() != widget.board.title || (_save?.isActive ?? false)) _flush();
     _save?.cancel();
     _title.dispose();
@@ -666,13 +668,13 @@ class _BoardEditorState extends State<BoardEditor> {
                                         n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500),
+                                        style: TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500),
                                       ),
                                     ),
                                     if (n.folder.isNotEmpty)
                                       Text(
                                         n.folder,
-                                        style: const TextStyle(color: C.faint, fontSize: Fs.xs),
+                                        style: TextStyle(color: C.faint, fontSize: Fs.xs),
                                       ),
                                   ],
                                 ),
@@ -924,7 +926,7 @@ class _BoardEditorState extends State<BoardEditor> {
                           controller: _title,
                           onChanged: (_) => _changed(),
                           maxLines: 1,
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.5, height: 1.15, color: C.text),
+                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.5, height: 1.15, color: C.text),
                           cursorColor: C.text,
                           decoration: const InputDecoration(
                             border: InputBorder.none,
@@ -936,7 +938,7 @@ class _BoardEditorState extends State<BoardEditor> {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Text('${_nodes.length} ${_nodes.length == 1 ? tr('card', 'tarjeta') : tr('cards', 'tarjetas')}', style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+                        Text('${_nodes.length} ${_nodes.length == 1 ? tr('card', 'tarjeta') : tr('cards', 'tarjetas')}', style: TextStyle(fontSize: Fs.sm, color: C.faint)),
                       ],
                     ),
                   ),
@@ -975,7 +977,7 @@ class _BoardEditorState extends State<BoardEditor> {
                       child: TextField(
                         controller: _title,
                         onChanged: (_) => _changed(),
-                        style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
+                        style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text),
                         cursorColor: C.text,
                         decoration: const InputDecoration(
                           border: InputBorder.none,
@@ -989,7 +991,7 @@ class _BoardEditorState extends State<BoardEditor> {
                     ),
                     Text(
                       '${_nodes.length} ${_nodes.length == 1 ? tr('card', 'tarjeta') : tr('cards', 'tarjetas')}',
-                      style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
+                      style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
                     ),
                     const SizedBox(width: Sp.sm),
                     Builder(builder: (b) => IconBtn(Ic.chatAi, size: 28, iconSize: 16, tip: tr('Ask Tiqo', 'Pregúntale a Tiqo'), onTap: () => askTiqo(b))),
@@ -1206,7 +1208,7 @@ class _BoardEditorState extends State<BoardEditor> {
                     ),
                     child: Text(
                       label,
-                      style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500),
+                      style: TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500),
                     ),
                   ),
           ),
@@ -1438,7 +1440,7 @@ class _BoardEditorState extends State<BoardEditor> {
             n['height'] = (n['height'] as num).round();
             _changed();
           },
-          child: const SizedBox(
+          child: SizedBox(
             width: 26,
             height: 26,
             child: Padding(
@@ -1553,7 +1555,7 @@ class _BoardEditorState extends State<BoardEditor> {
               color: C.s5,
               r: R.md,
               border: C.line,
-              shadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 8), spreadRadius: -6)],
+              shadow: Sh.float,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1703,7 +1705,7 @@ class _BoardEditorState extends State<BoardEditor> {
               child: Text(
                 '${(_zoom * 100).round()} %',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]),
+                style: TextStyle(fontSize: Fs.xs, color: C.text2, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]),
               ),
             ),
             tool(Ic.plus, tr('Zoom in', 'Acercar'), () => _zoomAt(_zoom * 1.15, Offset(_view.width / 2, _view.height / 2))),
@@ -1736,7 +1738,7 @@ class _Swatch extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: color == null ? C.text2 : Colors.transparent, width: 1.4),
           ),
-          child: color == null ? const Icon(Icons.close_rounded, size: 9, color: C.text2) : null,
+          child: color == null ? Icon(Icons.close_rounded, size: 9, color: C.text2) : null,
         ),
       ),
     ),
@@ -1805,14 +1807,16 @@ class _CardState extends State<_Card> {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: color == null ? const [C.s6, C.s4] : [Color.alphaBlend(color.withValues(alpha: .16), C.s5), Color.alphaBlend(color.withValues(alpha: .07), C.s3)],
+          colors: color == null ? (C.light ? [C.s4, C.s4] : [C.s6, C.s4]) : [Color.alphaBlend(tintBg(color, C.light ? .24 : .16), C.s5), Color.alphaBlend(tintBg(color, C.light ? .13 : .07), C.light ? C.s5 : C.s3)],
         ),
         borderRadius: BorderRadius.circular(R.lg),
         border: Border.all(color: widget.on ? C.text.withValues(alpha: .75) : (color?.withValues(alpha: .38) ?? C.active), width: widget.on ? 1.5 : 1),
-        boxShadow: const [
-          BoxShadow(color: Color(0x59000000), blurRadius: 28, offset: Offset(0, 14), spreadRadius: -10),
-          BoxShadow(color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1)),
-        ],
+        boxShadow: C.light
+            ? kDepthHot
+            : const [
+                BoxShadow(color: Color(0x59000000), blurRadius: 28, offset: Offset(0, 14), spreadRadius: -10),
+                BoxShadow(color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1)),
+              ],
       ),
       clipBehavior: Clip.antiAlias,
       child: switch (type) {
@@ -1836,7 +1840,7 @@ class _CardState extends State<_Card> {
           expands: true,
           onChanged: widget.onText,
           textAlignVertical: TextAlignVertical.top,
-          style: const TextStyle(fontSize: Fs.md, height: 1.5, color: C.text, fontWeight: FontWeight.w500),
+          style: TextStyle(fontSize: Fs.md, height: 1.5, color: C.text, fontWeight: FontWeight.w500),
           cursorColor: C.text,
           cursorWidth: 1.6,
           decoration: InputDecoration(
@@ -1870,8 +1874,9 @@ class _CardState extends State<_Card> {
         builders: {
           'pre': RichBlockBuilder(styleSheet: mdStyle(context)),
           'math': InlineMathBuilder(),
+          ...InkBuilder.both(),
         },
-        inlineSyntaxes: [InlineMathSyntax()],
+        inlineSyntaxes: [InlineMathSyntax(), GapSyntax(), MarkSyntax()],
         styleSheet: mdStyle(context),
       ),
     );
@@ -1887,20 +1892,20 @@ class _CardState extends State<_Card> {
           padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.md, Sp.sm),
           child: Row(
             children: [
-              const Icon(Ic.notebook, size: 15, color: C.text2),
+              Icon(Ic.notebook, size: 15, color: C.text2),
               const SizedBox(width: Sp.sm),
               Expanded(
                 child: Text(
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md),
                 ),
               ),
               if (note?.folder.isNotEmpty ?? false)
                 Text(
                   note!.folder,
-                  style: const TextStyle(fontSize: Fs.xs, color: C.faint),
+                  style: TextStyle(fontSize: Fs.xs, color: C.faint),
                 ),
             ],
           ),
@@ -1926,8 +1931,9 @@ class _CardState extends State<_Card> {
                       builders: {
                         'pre': RichBlockBuilder(styleSheet: mdStyle(context)),
                         'math': InlineMathBuilder(),
+          ...InkBuilder.both(),
                       },
-                      inlineSyntaxes: [InlineMathSyntax()],
+                      inlineSyntaxes: [InlineMathSyntax(), GapSyntax(), MarkSyntax()],
                       styleSheet: mdStyle(context),
                     ),
                   ),
@@ -1943,7 +1949,7 @@ class _CardState extends State<_Card> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: f.existsSync() ? Image.file(f, fit: BoxFit.cover, filterQuality: FilterQuality.medium) : const Center(child: Icon(Ic.imagePlus, size: 22, color: C.faint)),
+          child: f.existsSync() ? Image.file(f, fit: BoxFit.cover, filterQuality: FilterQuality.medium) : Center(child: Icon(Ic.imagePlus, size: 22, color: C.faint)),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(Sp.md, Sp.sm, Sp.md, Sp.sm),
@@ -1951,7 +1957,7 @@ class _CardState extends State<_Card> {
             path.split(RegExp(r'[\\/]')).last,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500),
+            style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500),
           ),
         ),
       ],
@@ -1982,7 +1988,7 @@ class _CardState extends State<_Card> {
                   path.split(RegExp(r'[\/]')).last,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -1991,7 +1997,7 @@ class _CardState extends State<_Card> {
                       : tr('${path.split('.').last.toUpperCase()} · ${size < 1024 * 1024 ? '${(size / 1024).ceil()} KB' : '${(size / 1048576).toStringAsFixed(1)} MB'} · ${touchUI(context) ? 'double-tap' : 'double-click'} to open', tr('${path.split('.').last.toUpperCase()} · ${size < 1024 * 1024 ? '${(size / 1024).ceil()} KB' : '${(size / 1048576).toStringAsFixed(1)} MB'} · ${touchUI(context) ? 'double-tap' : 'double-click'} to open', '${path.split('.').last.toUpperCase()} · ${size < 1024 * 1024 ? '${(size / 1024).ceil()} KB' : '${(size / 1048576).toStringAsFixed(1)} MB'} · ${touchUI(context) ? 'toca dos veces' : 'doble clic'} para abrir')),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: Fs.xs, color: C.faint),
+                  style: TextStyle(fontSize: Fs.xs, color: C.faint),
                 ),
               ],
             ),
@@ -2011,7 +2017,7 @@ class _CardState extends State<_Card> {
             width: 36,
             height: 36,
             decoration: sqBox(color: C.s5, r: R.sm, border: C.line),
-            child: const Icon(Ic.link, size: 16, color: C.text2),
+            child: Icon(Ic.link, size: 16, color: C.text2),
           ),
           const SizedBox(width: Sp.md),
           Expanded(
@@ -2023,14 +2029,14 @@ class _CardState extends State<_Card> {
                   u?.host.replaceFirst('www.', '') ?? url,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   url,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: Fs.xs, color: C.faint),
+                  style: TextStyle(fontSize: Fs.xs, color: C.faint),
                 ),
               ],
             ),
@@ -2057,7 +2063,7 @@ class _GroupFrame extends StatelessWidget {
           child: AnimatedContainer(
             duration: Mo.fast,
             decoration: BoxDecoration(
-              color: (color ?? Colors.white).withValues(alpha: color == null ? .02 : .045),
+              color: color == null ? C.veil(.02) : tintBg(color, C.light ? .12 : .045),
               borderRadius: BorderRadius.circular(R.lg + 6),
               border: Border.all(color: on ? C.text.withValues(alpha: .6) : (color?.withValues(alpha: .22) ?? C.line), width: on ? 1.5 : 1),
             ),
@@ -2070,13 +2076,13 @@ class _GroupFrame extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: color?.withValues(alpha: .16) ?? C.s5,
+                color: color == null ? C.s5 : Color.alphaBlend(tintBg(color, .16), C.light ? C.s4 : Colors.transparent),
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(color: C.line),
               ),
               child: Text(
                 label,
-                style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: color ?? C.text2),
+                style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: color == null ? C.text2 : C.ink(color)),
               ),
             ),
           ),
@@ -2093,8 +2099,8 @@ class _Dots extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    canvas.drawRect(rect, Paint()..color = C.bg);
-    canvas.drawRect(
+    canvas.drawRect(rect, Paint()..color = C.light ? C.s3 : C.bg);
+    if (!C.light) canvas.drawRect(
       rect,
       Paint()..shader = RadialGradient(center: const Alignment(0, -.35), radius: 1.1, colors: [Colors.white.withValues(alpha: .035), Colors.white.withValues(alpha: 0)]).createShader(rect),
     );
@@ -2113,7 +2119,7 @@ class _Dots extends CustomPainter {
       PointMode.points,
       pts,
       Paint()
-        ..color = C.s6
+        ..color = C.light ? C.ghost : C.s6
         ..strokeWidth = 1.6
         ..strokeCap = StrokeCap.round,
     );
@@ -2173,7 +2179,7 @@ class _Edges extends CustomPainter {
       final sb = e['toSide'] as String? ?? _BoardEditorState._sideNear(rb, ra.center);
       final (p0, p1, p2, p3) = _curve(ra, sa, rb, sb);
       final on = e['id'] == selected;
-      final c = _color(e['color']) ?? (on ? C.text : const Color(0xFF6A6A6A));
+      final c = _edgeColor(e['color']) ?? (on ? C.text : (C.light ? C.dim : const Color(0xFF6A6A6A)));
       final paint = Paint()
         ..color = c
         ..style = PaintingStyle.stroke

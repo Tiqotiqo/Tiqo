@@ -59,7 +59,7 @@ class PageHeader extends StatelessWidget {
               if (subtitle != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
-                  child: Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+                  child: Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
                 ),
             ]),
           ),
@@ -85,15 +85,15 @@ class SoftButton extends StatelessWidget {
       if (label == null && icon != null) return MRound(icon!, tip: tooltip, onTap: onTap, fill: on ? M.card2 : null);
       return MPress(
         onTap: onTap,
-        radius: 20,
+        radius: M.tap / 2,
         scale: .95,
         child: Container(
-          height: 40,
+          height: M.tap,
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(color: on ? M.card2 : M.card, borderRadius: BorderRadius.circular(20)),
+          decoration: BoxDecoration(color: on ? M.card2 : M.card, borderRadius: BorderRadius.circular(M.tap / 2)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             if (icon != null) ...[Icon(icon, size: 17, color: C.text2), const SizedBox(width: 6)],
-            Text(label!, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
+            Text(label!, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
           ]),
         ),
       );
@@ -229,8 +229,7 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
       ),
       const SizedBox(height: Sp.sm),
       LayoutBuilder(builder: (context, c) {
-        // El primer disco empieza en el margen del contenido y el último acaba en él.
-        const disc = 34.0;
+        const disc = 48.0;
         final w = c.maxWidth - side * 2;
         final weeks = w >= 620 ? 2 : 1;
         final out = ((w - disc) / (7 * weeks - 1) - disc) / 2;
@@ -401,7 +400,6 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
   }
 }
 
-/// El día por horas, al lado de la lista. Arrastrar una tarea hasta aquí le pone hora.
 class _Hours extends StatelessWidget {
   const _Hours({required this.day});
   final DateTime day;
@@ -421,10 +419,10 @@ class _Hours extends StatelessWidget {
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr('By the hour', 'Por horas'), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+                Text(tr('By the hour', 'Por horas'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
                 const SizedBox(height: 1),
                 Text(h > 0 ? tr('$h h free. Drag a task here to give it a time', '$h h libres. Arrastra una tarea y le pones hora') : tr('Drag a task here to give it a time', 'Arrastra una tarea y le pones hora'),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
               ]),
             ),
             IconBtn(Ic.magic, tip: tr('Fit tasks into free slots', 'Colocar tareas en huecos libres'), iconSize: 16, onTap: () {
@@ -519,14 +517,14 @@ class HabitRow extends StatelessWidget {
             Text(meta.join(' · '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
           ]),
         ),
         if (streak > 0) ...[
           const SizedBox(width: Sp.sm),
-          const Icon(Ic.flame, size: 14, color: C.text2),
+          Icon(Ic.flame, size: 14, color: C.text2),
           const SizedBox(width: 3),
-          Text('$streak', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
+          Text('$streak', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
         ],
       ]),
     );

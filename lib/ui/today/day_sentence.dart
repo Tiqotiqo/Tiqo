@@ -42,7 +42,6 @@ class TodaySentence extends StatelessWidget {
   }
 }
 
-/// El día contado en una frase (diseño.md 1.37): relleno en gris, datos en blanco con su icono.
 class DaySentence extends StatelessWidget {
   const DaySentence({
     super.key,
@@ -76,8 +75,8 @@ class DaySentence extends StatelessWidget {
   /// Minutos de foco de ese día; se dicen solo si hay alguno.
   final int focus;
 
-  static const _grey = TextStyle(color: C.faint, fontWeight: FontWeight.w600);
-  static const _white = TextStyle(color: C.text, fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.3, height: 1.2);
+  static TextStyle get _grey => TextStyle(color: C.faint, fontWeight: FontWeight.w600);
+  static TextStyle get _white => TextStyle(color: C.text, fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.2);
 
   String _hm(DateTime d) => fmtTime(d);
 
@@ -97,13 +96,13 @@ class DaySentence extends StatelessWidget {
     final spans = <InlineSpan>[];
     void grey(String t) => spans.add(TextSpan(text: t, style: _grey));
     var order = 0;
-    void chip(IconData icon, String t, {Color tint = C.text2, VoidCallback? onTap}) => spans.add(WidgetSpan(
+    void chip(IconData icon, String t, {Color? tint, VoidCallback? onTap}) => spans.add(WidgetSpan(
           alignment: PlaceholderAlignment.middle,
-          child: SentenceFact(icon: icon, text: t, tint: tint, onTap: onTap, order: order++),
+          child: SentenceFact(icon: icon, text: t, tint: tint ?? C.text, onTap: onTap, order: order++),
         ));
     String and(int i, int len) => i == 0 ? '' : (i == len - 1 ? tr(' and ', ' y ') : ', ');
 
-    if (isToday && greet) grey('$_hello ');
+    if (isToday && greet) spans.add(TextSpan(text: '$_hello ', style: TextStyle(color: C.text, fontWeight: FontWeight.w700)));
     final facts = <void Function()>[
       if (n > 0) () => chip(Ic.circleCheck, Lang.es ? '$n ${n == 1 ? 'tarea' : 'tareas'}' : '$n ${n == 1 ? 'task' : 'tasks'}'),
       if (hLeft > 0) () => chip(Ic.flame, Lang.es ? '$hLeft ${hLeft == 1 ? 'hábito' : 'hábitos'}' : '$hLeft ${hLeft == 1 ? 'habit' : 'habits'}', onTap: onHabits),
@@ -163,9 +162,8 @@ class SentenceText extends StatelessWidget {
   const SentenceText(this.spans, {super.key});
   final List<InlineSpan> spans;
 
-  static const grey = DaySentence._grey;
+  static TextStyle get grey => DaySentence._grey;
 
-  /// El signo que sigue a un dato va dentro de él: suelto, podía caer solo en la línea de abajo.
   List<InlineSpan> get _glued {
     final out = <InlineSpan>[];
     for (final x in spans) {
@@ -185,11 +183,10 @@ class SentenceText extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text.rich(
         TextSpan(children: _glued),
-        style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, height: 1.45, letterSpacing: -.3),
+        style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, height: 1.4, letterSpacing: -.6),
       );
 }
 
-/// Un dato dentro de una frase: icono en su cuadradito y el texto en blanco.
 ///
 /// Al aparecer, los datos entran uno tras otro según [order]: el icono salta con un
 /// muelle y la cifra del principio cuenta desde cero.
@@ -200,7 +197,6 @@ class SentenceFact extends StatefulWidget {
   final String text;
   final Color tint;
 
-  /// Elegido: el dato filtra lo de debajo.
   final bool on;
   final VoidCallback? onTap;
   final int order;
@@ -245,7 +241,9 @@ class _SentenceFactState extends State<SentenceFact> with SingleTickerProviderSt
   static final _lead = RegExp(r'^(\d+)(.*)$', dotAll: true);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MediaQuery.withNoTextScaling(child: _fact());
+
+  Widget _fact() {
     final m = _lead.firstMatch(widget.text);
     final body = AnimatedBuilder(
       animation: _c,
@@ -256,15 +254,12 @@ class _SentenceFactState extends State<SentenceFact> with SingleTickerProviderSt
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Transform.scale(
               scale: .4 + .6 * _pop.value,
-              child: Container(
-                width: 22,
-                height: 22,
-                margin: const EdgeInsets.only(right: 5),
-                decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(R.xs)),
-                child: Icon(widget.icon, size: 14, color: widget.tint),
+              child: Padding(
+                padding: const EdgeInsets.only(right: 5),
+                child: Icon(widget.icon, size: 22, color: widget.tint == C.text2 ? C.text : widget.tint),
               ),
             ),
-            Flexible(child: Text(text, style: DaySentence._white.copyWith(fontFeatures: const [FontFeature.tabularFigures()]))),
+            Flexible(child: Text(text, style: DaySentence._white.copyWith(color: widget.tint == C.late ? C.late : null, fontFeatures: const [FontFeature.tabularFigures()]))),
           ]),
         );
       },
@@ -278,7 +273,6 @@ class _SentenceFactState extends State<SentenceFact> with SingleTickerProviderSt
       scale: .97,
       color: Colors.transparent,
       hoverColor: Colors.transparent,
-      // La placa sale por fuera del dato: así la coma de después queda pegada a la palabra.
       builder: (h) => Stack(clipBehavior: Clip.none, children: [
         Positioned(
           left: -3,

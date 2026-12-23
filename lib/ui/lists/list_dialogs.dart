@@ -53,7 +53,7 @@ Future<void> _listDialog(BuildContext context, TaskList? l) async {
               ]),
             ],
             dialogLabel('Color'),
-            ColorDots(value: color, onChanged: (c) => set(() => color = c)),
+            ColorDots(value: color, size: 24, onChanged: (c) => set(() => color = c)),
             dialogLabel(tr('Icon', 'Icono')),
             GlyphPicker(value: emoji, color: Color(color), onChanged: (k) => set(() => emoji = k), keys: listGlyphs),
           ]),

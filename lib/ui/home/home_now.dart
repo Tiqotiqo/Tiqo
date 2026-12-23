@@ -207,7 +207,7 @@ class _Moment extends StatelessWidget {
       child: SizedBox(
         height: h,
         child: Stack(fit: StackFit.expand, children: [
-          const ColoredBox(color: C.s1),
+          ColoredBox(color: C.s1),
           // Con foto propia, la foto ocupa la derecha y se funde hacia el texto; sin ella, el cielo de puntos.
           if (_photo() case final img?) ...[
             Positioned(
@@ -228,7 +228,7 @@ class _Moment extends StatelessWidget {
           Padding(
             padding: EdgeInsets.fromLTRB(wide ? 32 : Sp.xl, Sp.xl, Sp.xl, wide ? 28 : Sp.xl),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
-              Text(date, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
+              Text(date, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
               const SizedBox(height: Sp.xs),
               FitText(name, minScale: .6, style: TextStyle(fontSize: wide ? 48 : Fs.x3 + 4, fontWeight: FontWeight.w700, letterSpacing: wide ? -1.8 : -1.2, height: 1.05, color: C.text)),
               const SizedBox(height: Sp.sm),
@@ -239,7 +239,7 @@ class _Moment extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 520),
-                    child: Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w500, color: C.muted, height: 1.35)),
+                    child: Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w500, color: C.muted, height: 1.35)),
                   ),
                 ),
               ),
@@ -327,7 +327,6 @@ class _SkyPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final hour = now.hour + now.minute / 60;
     final day = hour >= 6.5 && hour < 20.5;
-    // El astro va a su hora: la misma escala que el horizonte de debajo.
     final k = day ? ((hour - 6.5) / 14).clamp(0.0, 1.0) : (((hour + 24 - 20.5) % 24) / 10).clamp(0.0, 1.0);
     final sun = Offset(size.width * skyX(hour), size.height * ((day ? .74 : .5) - (day ? .5 : .2) * sin(k * pi)));
     final reach = size.height * (day ? .95 : .7);
@@ -367,10 +366,8 @@ class _SkyPainter extends CustomPainter {
   bool shouldRepaint(_SkyPainter old) => old.now.hour != now.hour;
 }
 
-/// Dónde cae una hora en el ancho de la cabecera, de las 6 de la mañana a medianoche.
 double skyX(double hour) => .46 + .5 * ((hour - 6) / 18).clamp(0.0, 1.0);
 
-/// El día de hoy puesto sobre el horizonte: lo que tiene hora, en su sitio. Tocar un punto lo abre.
 class _Horizon extends StatelessWidget {
   const _Horizon();
 
@@ -394,19 +391,19 @@ class _Horizon extends StatelessWidget {
           width: c.maxWidth * (skyX(24) - skyX(6)),
           top: y,
           height: 1,
-          child: const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Colors.transparent, C.lineStrong, C.lineStrong, Colors.transparent], stops: [0, .12, .88, 1]))),
+          child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Colors.transparent, C.lineStrong, C.lineStrong, Colors.transparent], stops: [0, .12, .88, 1]))),
         ),
         for (final h in const [9, 12, 15, 18, 21])
           Positioned(
             left: c.maxWidth * skyX(h.toDouble()) - 20,
             width: 40,
             top: y + 14,
-            child: Text(fmtHour(h), textAlign: TextAlign.center, maxLines: 1, style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, color: C.dim, fontFeatures: [ui.FontFeature.tabularFigures()])),
+            child: Text(fmtHour(h), textAlign: TextAlign.center, maxLines: 1, style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, color: C.dim, fontFeatures: [ui.FontFeature.tabularFigures()])),
           ),
         Positioned(
           left: c.maxWidth * skyX(hour(now)) - 1,
           top: y - 9,
-          child: Container(width: 2, height: 18, decoration: BoxDecoration(color: C.text, borderRadius: BorderRadius.circular(R.pill))),
+          child: Container(width: 2, height: 18, decoration: BoxDecoration(color: nowColor, borderRadius: BorderRadius.circular(R.pill))),
         ),
         for (final m in marks)
           Positioned(
@@ -428,14 +425,9 @@ class _Horizon extends StatelessWidget {
                     child: AnimatedContainer(
                       duration: Mo.fast,
                       curve: Mo.pop,
-                      width: h ? 16 : 12,
-                      height: h ? 16 : 12,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: m.done ? C.muted : (m.event ? m.color : C.s1),
-                        border: m.done || m.event ? null : Border.all(color: m.color, width: 2),
-                      ),
-                      child: m.done && !m.event ? const Icon(Ic.check, size: 8, color: C.s1) : null,
+                      width: h ? 7 : 5,
+                      height: h ? 22 : 16,
+                      decoration: BoxDecoration(color: m.done ? C.ghost : pigment(m.color), borderRadius: BorderRadius.circular(R.pill)),
                     ),
                   ),
                 ),
@@ -451,7 +443,6 @@ class _Horizon extends StatelessWidget {
 class _Shortcuts extends StatelessWidget {
   const _Shortcuts({this.height});
 
-  /// Al lado de la caja de apuntar, su mismo alto.
   final double? height;
 
   @override
@@ -484,14 +475,13 @@ class _Section extends StatelessWidget {
           // Título y texto gris ocupan lo que sobra (el gris se corta antes); el botón va pegado a la derecha.
           Expanded(
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Flexible(flex: 3, child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text))),
+              Flexible(flex: 3, child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text))),
               if (meta != null) ...[
                 const SizedBox(width: Sp.md),
-                Flexible(flex: 2, child: Padding(padding: const EdgeInsets.only(bottom: 2), child: Text(meta!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint)))),
+                Flexible(flex: 2, child: Padding(padding: const EdgeInsets.only(bottom: 2), child: Text(meta!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint)))),
               ],
             ]),
           ),
-          // Su letra acaba en el borde de lo de debajo; el fondo al pasar el ratón sale por fuera.
           if (action != null) Transform.translate(offset: const Offset(Sp.md, 0), child: Btn(action!.$1, dense: true, ghost: true, onTap: action!.$2)),
         ]),
       );
@@ -539,12 +529,12 @@ class _NextState extends State<_Next> {
         color: C.s2,
         padding: const EdgeInsets.all(Sp.xl),
         child: Row(children: [
-          if (mascotOn) ...[const Mascot(mood: TiqoMood.happy, size: 64), const SizedBox(width: Sp.lg)],
+          if (mascotOn) ...[Mascot(mood: TiqoMood.happy, size: 64), const SizedBox(width: Sp.lg)],
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('Nothing left for today', 'No queda nada para hoy'), style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, color: C.text)),
+              Text(tr('Nothing left for today', 'No queda nada para hoy'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, color: C.text)),
               const SizedBox(height: 2),
-              Text(tr('Write above whatever comes next, or rest: you earned it.', 'Apunta arriba lo siguiente, o descansa: te lo has ganado.'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted)),
+              Text(tr('Write above whatever comes next, or rest: you earned it.', 'Apunta arriba lo siguiente, o descansa: te lo has ganado.'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted)),
             ]),
           ),
         ]),
@@ -592,7 +582,7 @@ class _NextState extends State<_Next> {
               curve: Mo.enter,
               opacity: done ? .45 : 1,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.2, color: C.text)),
+                Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.2, color: C.text)),
                 const SizedBox(height: Sp.sm),
                 _TaskMeta(task: t, today: today, big: true),
               ]),
@@ -623,7 +613,7 @@ class _NextState extends State<_Next> {
               onTap: () => Nav.instance.go(Dest.today),
               r: R.sm,
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: Sp.sm),
-              builder: (_) => Text(tr('and ${list.length - 5} more in Today', 'y ${list.length - 5} más en Hoy'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
+              builder: (_) => Text(tr('and ${list.length - 5} more in Today', 'y ${list.length - 5} más en Hoy'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
             ),
         ],
       ]),
@@ -842,11 +832,11 @@ class _RecentBoard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.md, Sp.xs, Sp.xs),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(board.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: kText)),
+              Text(board.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: kText)),
               const SizedBox(height: 4),
               Text(
                 board.nodes.length == 1 ? tr('Board · 1 card', 'Tablero · 1 tarjeta') : tr('Board · ${board.nodes.length} cards', 'Tablero · ${board.nodes.length} tarjetas'),
-                style: const TextStyle(fontSize: Fs.xs, color: kFaint),
+                style: TextStyle(fontSize: Fs.xs, color: kFaint),
               ),
             ]),
           ),
@@ -854,7 +844,6 @@ class _RecentBoard extends StatelessWidget {
       );
 }
 
-/// Lo que falta para cada fecha que importa: la cifra y un punto por día.
 class _DaysToGo extends StatelessWidget {
   const _DaysToGo({required this.today, required this.dates});
   final DateTime today;
@@ -877,11 +866,11 @@ class _DaysToGo extends StatelessWidget {
                 return Row(children: [
                   SizedBox(
                     width: 46,
-                    child: FitText('$n', minScale: .6, style: const TextStyle(fontSize: Fs.x2, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: -1, color: C.text, fontFeatures: [ui.FontFeature.tabularFigures()])),
+                    child: FitText('$n', minScale: .6, style: TextStyle(fontSize: Fs.x2, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: -1, color: C.text, fontFeatures: [ui.FontFeature.tabularFigures()])),
                   ),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2)),
+                      Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2)),
                       const SizedBox(height: 7),
                       DotCount(max(1, n), color: x.color, rows: 1, pitch: 8),
                     ]),
@@ -932,7 +921,7 @@ class _Fortnight extends StatelessWidget {
               Row(mainAxisSize: MainAxisSize.min, children: [
                 Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: x.color, width: 2))),
                 const SizedBox(width: Sp.sm),
-                Text(x.title, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2)),
+                Text(x.title, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2)),
                 const SizedBox(width: 6),
                 Text(() {
                   final n = calDays(today, x.date);
@@ -976,8 +965,8 @@ class _DayDots extends StatelessWidget {
           width: 30,
           height: 30,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: isToday ? todayColor : (h ? C.s5 : null), shape: BoxShape.circle),
-          child: Text('${day.day}', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: isToday ? todayInk : (weekend ? C.muted : C.text2), fontFeatures: const [ui.FontFeature.tabularFigures()])),
+          decoration: BoxDecoration(color: h ? C.s5 : null, borderRadius: BorderRadius.circular(R.sm)),
+          child: DayNumber(day.day, today: isToday, size: Fs.lg, color: weekend ? C.muted : C.text2),
         ),
         const SizedBox(height: Sp.sm),
         SizedBox(
@@ -986,7 +975,7 @@ class _DayDots extends StatelessWidget {
           width: 52,
           child: Wrap(alignment: WrapAlignment.center, spacing: 4, runSpacing: 4, children: [
             ...dots.take(more > 0 ? _max - 1 : _max),
-            if (more > 0) Text('+${more + 1}', style: const TextStyle(fontSize: Fs.micro, fontWeight: FontWeight.w700, color: C.faint, height: 1)),
+            if (more > 0) Text('+${more + 1}', style: TextStyle(fontSize: Fs.micro, fontWeight: FontWeight.w700, color: C.faint, height: 1)),
           ]),
         ),
       ]),

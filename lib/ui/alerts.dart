@@ -4,7 +4,9 @@ import '../app/native/drag_zone.dart' show NativeWindow;
 import '../logic/system_notifications.dart';
 import 'package:flutter/services.dart';
 
+import '../app/desk/host.dart' show DeskIslandHost;
 import '../app/icons.dart';
+import '../app/island.dart';
 import '../app/nav.dart';
 import '../app/native/win_native.dart';
 import '../data/app_state.dart';
@@ -84,7 +86,7 @@ class _AlertLayerState extends State<AlertLayer> {
       SystemSound.play(SystemSoundType.alert);
       flashWindow();
     }
-    if (n > _seen && AppState.instance.setting('systemNotify', true)) {
+    if (n > _seen && AppState.instance.setting('systemNotify', true) && !DeskIslandHost.showing) {
       for (final a in pending.skip(_seen)) {
         _notified.add(a.key);
         NativeWindow.notify(a.title, a.body, key: a.key, actions: a.taskId != null || a.habitId != null || a.noteId != null || a.bookId != null);
@@ -107,6 +109,30 @@ class _AlertLayerState extends State<AlertLayer> {
     final items = Reminders.instance.pending;
     final mq = MediaQuery.of(context);
     final cardW = (mq.size.width - Sp.lg * 2).clamp(240.0, 344.0);
+    if (mq.size.width < 600) {
+      return Stack(children: [
+        ValueListenableBuilder<bool>(
+          valueListenable: AppIsland.resting,
+          child: widget.child,
+          builder: (_, on, child) => TweenAnimationBuilder<double>(
+            tween: Tween(end: on ? AppIsland.restRoom : 0),
+            duration: AppState.instance.reduceMotion ? Duration.zero : Mo.panel,
+            curve: Mo.enter,
+            child: child,
+            builder: (context, room, child) => MediaQuery(
+              data: mq.copyWith(padding: mq.padding + EdgeInsets.only(top: room), viewPadding: mq.viewPadding + EdgeInsets.only(top: room)),
+              child: child!,
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: mq.viewPadding.top + Sp.xs,
+          child: const Material(type: MaterialType.transparency, child: Center(child: AppIsland(onOpen: openAlert))),
+        ),
+      ]);
+    }
     return Stack(children: [
       widget.child,
       Positioned(
@@ -167,7 +193,7 @@ class _AlertCard extends StatelessWidget {
           color: C.s5,
           borderRadius: BorderRadius.circular(R.lg),
           border: Border.all(color: C.line),
-          boxShadow: const [BoxShadow(color: Color(0x73000000), blurRadius: 36, offset: Offset(0, 16), spreadRadius: -8)],
+          boxShadow: Sh.modal,
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -175,7 +201,7 @@ class _AlertCard extends StatelessWidget {
               width: 32,
               height: 32,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(color: C.s7, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: C.s7, shape: BoxShape.circle),
               child: Icon(alert.habitId != null ? Ic.flame : Ic.bell, size: 16, color: C.amber),
             ),
             const SizedBox(width: Sp.md),
@@ -183,12 +209,12 @@ class _AlertCard extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.only(top: 1),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(alert.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, height: 1.3)),
+                  Text(alert.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, height: 1.3)),
                   const SizedBox(height: 2),
                   Text(detail,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                      style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
                 ]),
               ),
             ),
@@ -200,7 +226,7 @@ class _AlertCard extends StatelessWidget {
             padding: const EdgeInsets.only(left: 44, right: Sp.xs + 2),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (alert.taskId != null || alert.noteId != null || alert.bookId != null) ...[
-                Builder(builder: (bc) => Btn(tr('Snooze', 'Posponer'), icon: Ic.clock, dense: true, onTap: () => _snooze(bc))),
+                Builder(builder: (bc) => Btn(tr('Snooze', 'Posponer'), icon: Ic.clock, dense: true, fill: C.light ? null : C.s7, onTap: () => _snooze(bc))),
                 const SizedBox(width: Sp.xs),
               ],
               Expanded(

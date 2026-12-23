@@ -237,7 +237,7 @@ Future<void> showFileInfo(BuildContext context, {required String name, required 
       padding: const EdgeInsets.all(Sp.xl),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          const Icon(Ic.info, size: 18, color: C.muted),
+          Icon(Ic.info, size: 18, color: C.muted),
           const SizedBox(width: Sp.sm),
           Expanded(child: Text(tr('File info', 'Información del archivo'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text))),
           IconBtn(Ic.x, tip: tr('Close', 'Cerrar'), size: 28, iconSize: 14, onTap: () => Navigator.pop(ctx)),
@@ -250,10 +250,10 @@ Future<void> showFileInfo(BuildContext context, {required String name, required 
             for (var i = 0; i < rows.length; i++)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: BoxDecoration(border: i == 0 ? null : const Border(top: BorderSide(color: C.lineSoft))),
+                decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: C.lineSoft))),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SizedBox(width: 150, child: Text(rows[i].$1, style: const TextStyle(fontSize: Fs.sm, color: C.faint))),
-                  Expanded(child: SelectableText(rows[i].$2!, style: const TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w500))),
+                  SizedBox(width: 150, child: Text(rows[i].$1, style: TextStyle(fontSize: Fs.sm, color: C.faint))),
+                  Expanded(child: SelectableText(rows[i].$2!, style: TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w500))),
                 ]),
               ),
           ]),

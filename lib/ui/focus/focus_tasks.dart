@@ -28,8 +28,8 @@ class FocusTasksPanel extends StatelessWidget {
     Widget label(String t, int n) => Padding(
           padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.lg, Sp.sm, Sp.xs),
           child: Row(children: [
-            Expanded(child: Text(t, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))),
-            Text('$n', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+            Expanded(child: Text(t, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))),
+            Text('$n', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
           ]),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -40,7 +40,7 @@ class FocusTasksPanel extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tr('Your tasks', 'Tus tareas'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
               const SizedBox(height: 2),
-              Text(touchUI(context) ? tr('Tap a task\'s clock to focus on it.', 'Pulsa el reloj de una para concentrarte en ella.') : tr('Hover over a task and click its clock to focus on it.', 'Pasa el ratón por una y pulsa el reloj para concentrarte en ella.'), style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+              Text(touchUI(context) ? tr('Tap a task\'s clock to focus on it.', 'Pulsa el reloj de una para empezarla.') : tr('Hover over one and click its clock.', 'Pasa el ratón por una y pulsa su reloj.'), style: TextStyle(fontSize: Fs.xs, color: C.faint)),
             ]),
           ),
           IconBtn(Ic.panelRightClose, tip: tr('Hide tasks', 'Ocultar tareas'), size: 28, iconSize: 16, onTap: () => s.setSetting('focusTasksPanel', false)),
@@ -56,7 +56,7 @@ class FocusTasksPanel extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.lg, Sp.sm, Sp.xs),
               child: Row(children: [
-                const Icon(Ic.target, size: 14, color: C.amber),
+                Icon(Ic.target, size: 14, color: C.amber),
                 const SizedBox(width: 6),
                 Expanded(child: Text(tr('In focus now', 'En foco ahora'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2))),
                 Hover(

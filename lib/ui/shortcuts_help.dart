@@ -28,19 +28,18 @@ class _ShortcutsState extends State<_Shortcuts> {
   Widget _row((String, String) r) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(children: [
-          Expanded(child: Text(r.$2, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2, height: 1.3))),
+          Expanded(child: Text(r.$2, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2, height: 1.3))),
           const SizedBox(width: Sp.md),
           for (final (i, p) in r.$1.split(' ').where((x) => x.isNotEmpty).indexed) ...[if (i > 0) const SizedBox(width: 4), Kbd(p)],
         ]),
       );
 
   Widget _group(KeyGroup g) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(g.title, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
+        Text(g.title, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
         const SizedBox(height: Sp.xs),
         for (final r in g.rows) if (_hit(g, r)) _row(r),
       ]);
 
-  /// Reparte los grupos en columnas parejas, por número de filas.
   List<List<KeyGroup>> _columns(List<KeyGroup> gs, int n) {
     final cols = List.generate(n, (_) => <KeyGroup>[]);
     final tall = List.filled(n, 0);
@@ -61,8 +60,8 @@ class _ShortcutsState extends State<_Shortcuts> {
       decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(R.lg)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          Expanded(child: Text(g.title, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text))),
-          Text(tr('You are here', 'Estás aquí'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+          Expanded(child: Text(g.title, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text))),
+          Text(tr('You are here', 'Estás aquí'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
         ]),
         const SizedBox(height: Sp.sm),
         if (!two) for (final r in rows) _row(r) else
@@ -86,7 +85,7 @@ class _ShortcutsState extends State<_Shortcuts> {
         Padding(
           padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.lg + 2, Sp.lg, Sp.md),
           child: Row(children: [
-            Expanded(child: Text(tr('Keyboard shortcuts', 'Atajos de teclado'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3))),
+            Expanded(child: Text(tr('Keyboard shortcuts', 'Atajos de teclado'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3))),
             const SizedBox(width: Sp.md),
             SizedBox(width: MediaQuery.sizeOf(context).width < 480 ? 150 : 220, child: Field(dense: true, autofocus: !touchUI(context), icon: Ic.search, hint: tr('Search a key or action', 'Busca una tecla o acción'), onChanged: (v) => setState(() => _q = plain(v.trim())))),
             const SizedBox(width: Sp.sm),
@@ -104,7 +103,7 @@ class _ShortcutsState extends State<_Shortcuts> {
                 if (all.isEmpty) {
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: Sp.x3),
-                    child: Text(tr('No shortcut does that yet.', 'Ningún atajo hace eso todavía.'), textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.md, color: C.faint)),
+                    child: Text(tr('No shortcut does that yet.', 'Ningún atajo hace eso todavía.'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.md, color: C.faint)),
                   );
                 }
                 return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

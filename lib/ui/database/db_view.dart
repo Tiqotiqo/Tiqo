@@ -222,7 +222,6 @@ class _DatabasesViewState extends State<DatabasesView> {
   }
 }
 
-/// Cada base tiene su color, siempre el mismo.
 Color dbColor(Database db) => Color(listColors[db.id.codeUnits.fold(7, (a, c) => (a * 31 + c) & 0xffff) % 8]);
 
 class _DbCard extends StatelessWidget {
@@ -240,7 +239,7 @@ class _DbCard extends StatelessWidget {
     Widget line(List<Widget> cells, {bool last = false}) => Container(
           height: 32,
           padding: const EdgeInsets.symmetric(horizontal: Sp.md),
-          decoration: last ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
+          decoration: last ? null : BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
           child: Row(children: [
             for (final (i, c) in cells.indexed) ...[if (i > 0) const SizedBox(width: Sp.md), Expanded(flex: i == 0 ? 3 : 2, child: Align(alignment: Alignment.centerLeft, child: c))],
           ]),
@@ -251,11 +250,10 @@ class _DbCard extends StatelessWidget {
       child: Hover(
         r: R.lg,
         color: C.s3,
-        hoverColor: C.s4,
+        hoverColor: C.light ? C.s6 : C.s4,
         padding: const EdgeInsets.all(Sp.sm),
         onTap: onTap,
         builder: (_) => LayoutBuilder(builder: (context, box) {
-          // En dos columnas de móvil no cabe la etiqueta: queda su punto de color.
           final tight = box.maxWidth < 210;
           int? dot(DbRow r) => props.length < 2 || props[1].type != PropType.select ? null : props[1].options.where((o) => o.id == r.cells[props[1].id]).firstOrNull?.color;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -269,14 +267,14 @@ class _DbCard extends StatelessWidget {
                   bottom: 24,
                   child: ListView(padding: EdgeInsets.zero, physics: const NeverScrollableScrollPhysics(), children: [
                     line([
-                      for (final p in tight ? props.take(1) : props) Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim)),
+                      for (final p in tight ? props.take(1) : props) Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim)),
                     ]),
                     for (final (i, r) in rows.indexed)
                       line(last: i == rows.length - 1, [
                         for (final (k, p) in (tight ? props.take(1) : props).indexed)
                           k == 0
                               ? _Dotted(tight ? dot(r) : null, Text(db.rowTitle(r).isEmpty ? tr('Untitled', 'Sin título') : db.rowTitle(r),
-                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2)))
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2)))
                               : DbCellView(prop: p, value: r.cells[p.id]),
                       ]),
                   ]),
@@ -287,16 +285,16 @@ class _DbCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.md, Sp.sm, Sp.xs),
             child: Row(children: [
-              db.icon.isEmpty ? Icon(IcF.database, size: 16, color: tint) : Glyph(db.icon, size: 16, color: tint),
+              db.icon.isEmpty ? Icon(IcF.database, size: 16, color: C.tone(tint)) : Glyph(db.icon, size: 16, color: C.tone(tint)),
               const SizedBox(width: Sp.sm),
               Expanded(
                 child: Text(db.name.isEmpty ? tr('Untitled', 'Sin título') : db.name,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
               ),
               const SizedBox(width: Sp.sm),
               Tooltip(
                 message: tr('Edited ${DateFormat.MMMd(Lang.code).format(db.updated)}', 'Editada el ${DateFormat.MMMd(Lang.code).format(db.updated)}'),
-                child: Text(rowCount(db.rows.length), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                child: Text(rowCount(db.rows.length), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
               ),
             ]),
           ),

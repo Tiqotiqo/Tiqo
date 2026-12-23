@@ -9,7 +9,6 @@ import '../../app/native/win_native.dart';
 import '../kit.dart';
 import 'file_kind.dart';
 
-/// La cara de un archivo: la imagen entera, la primera página o sus primeras líneas.
 class FileFace extends StatefulWidget {
   const FileFace({super.key, required this.name, this.path, this.bytes, this.hot = false});
   final String name;
@@ -139,7 +138,6 @@ class _FileFaceState extends State<FileFace> {
   }
 }
 
-/// La hoja asoma por abajo y sube un poco al pasar el ratón.
 class _Sheet extends StatelessWidget {
   const _Sheet({super.key, required this.child, required this.color, required this.hot});
   final Widget child;
@@ -156,8 +154,8 @@ class _Sheet extends StatelessWidget {
             width: min(c.maxWidth * .78, 260),
             height: max(0, c.maxHeight - (hot ? 8 : 14)),
             clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(color: color, borderRadius: const BorderRadius.vertical(top: Radius.circular(R.xs))),
-            foregroundDecoration: color == Colors.white ? BoxDecoration(color: Colors.black.withValues(alpha: hot ? .04 : .14)) : null,
+            decoration: BoxDecoration(color: color, borderRadius: const BorderRadius.vertical(top: Radius.circular(R.xs)), boxShadow: C.light ? kDepth : null),
+            foregroundDecoration: color == Colors.white && !C.light ? BoxDecoration(color: Colors.black.withValues(alpha: hot ? .04 : .14)) : null,
             child: child,
           ),
         ),

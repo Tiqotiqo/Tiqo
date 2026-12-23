@@ -7,7 +7,6 @@ import '../../logic/csv_db.dart';
 import '../common.dart';
 import '../kit.dart' show Hover;
 
-/// Un CSV como tabla: cabecera fija, números a la derecha y orden al tocar una columna.
 class CsvSheet extends StatefulWidget {
   const CsvSheet({super.key, required this.rows});
   final List<List<String>> rows;
@@ -80,7 +79,7 @@ class _CsvSheetState extends State<CsvSheet> {
             child: Column(children: [
               Container(
                 height: 40 * k,
-                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
+                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
                 child: Row(children: [
                   const SizedBox(width: _numW),
                   for (var c = 0; c < _cols; c++)
@@ -118,13 +117,13 @@ class _CsvSheetState extends State<CsvSheet> {
                     itemBuilder: (_, i) {
                       final r = widget.rows[_order[i]];
                       return DecoratedBox(
-                        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.lineSoft))),
+                        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: C.lineSoft))),
                         child: Row(children: [
                           SizedBox(
                             width: _numW,
                             child: Padding(
                               padding: const EdgeInsets.only(right: 14),
-                              child: Text('${_order[i]}', maxLines: 1, textAlign: TextAlign.end, style: const TextStyle(fontSize: Fs.xs, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
+                              child: Text('${_order[i]}', maxLines: 1, textAlign: TextAlign.end, style: TextStyle(fontSize: Fs.xs, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
                             ),
                           ),
                           for (var c = 0; c < _cols; c++)

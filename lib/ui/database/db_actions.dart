@@ -16,7 +16,6 @@ import 'db_cells.dart';
 
 String rowCount(int n) => n == 1 ? tr('1 row', '1 fila') : tr('$n rows', '$n filas');
 
-/// Hace [change] y deja deshacerlo desde el aviso.
 void withUndo(BuildContext context, Database db, String text, VoidCallback change) {
   final snap = jsonEncode(db.toJson());
   change();
@@ -178,7 +177,7 @@ Future<void> editOptions(BuildContext context, Database db, DbProp p) async {
       return Padding(
         padding: const EdgeInsets.all(Sp.xl),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(p.name, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+          Text(p.name, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
           const SizedBox(height: Sp.lg),
           for (final o in [...p.options])
             Padding(
@@ -214,7 +213,7 @@ Future<void> editOptions(BuildContext context, Database db, DbProp p) async {
                 SizedBox(
                   width: 34,
                   child: Text('${db.rows.where((r) => r.cells[p.id] == o.id || (r.cells[p.id] is List && (r.cells[p.id]! as List).contains(o.id))).length}',
-                      textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
                 ),
                 IconBtn(Ic.x, size: 30, iconSize: 15, tip: tr('Delete', 'Borrar'), onTap: () {
                   p.options.remove(o);
@@ -253,9 +252,9 @@ Future<void> editProps(BuildContext context, Database db, DbView view) => showSq
         return Padding(
           padding: const EdgeInsets.all(Sp.xl),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(tr('Properties', 'Propiedades'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+            Text(tr('Properties', 'Propiedades'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
             const SizedBox(height: 4),
-            Text(tr('What this view shows. Drag to reorder.', 'Lo que muestra esta vista. Arrastra para reordenar.'), style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+            Text(tr('What this view shows. Drag to reorder.', 'Lo que muestra esta vista. Arrastra para reordenar.'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
             const SizedBox(height: Sp.lg),
             ReorderableListView(
               shrinkWrap: true,
@@ -276,7 +275,7 @@ Future<void> editProps(BuildContext context, Database db, DbView view) => showSq
                       final row = SizedBox(
                         height: touchUI(bc) ? 46 : 38,
                         child: Row(children: [
-                          SizedBox(width: 15, child: i == 0 ? null : const Icon(Ic.mDragIndicator, size: 15, color: C.dim)),
+                          SizedBox(width: 15, child: i == 0 ? null : Icon(Ic.mDragIndicator, size: 15, color: C.dim)),
                           const SizedBox(width: 10),
                           Icon(propIcon(p.type), size: 15, color: C.faint),
                           const SizedBox(width: 8),
@@ -345,9 +344,9 @@ Future<void> editFilters(BuildContext context, Database db, DbView view) async {
               },
               builder: (_) => Row(mainAxisSize: MainAxisSize.min, children: [
                 if (icon != null) ...[Icon(icon, size: 13, color: C.faint), const SizedBox(width: 6)],
-                Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2))),
+                Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2))),
                 const SizedBox(width: 4),
-                const Icon(Ic.mExpandMoreRounded, size: 14, color: C.faint),
+                Icon(Ic.mExpandMoreRounded, size: 14, color: C.faint),
               ]),
             ),
           );
@@ -386,7 +385,6 @@ Future<void> editFilters(BuildContext context, Database db, DbView view) async {
       }
 
       final phone = MediaQuery.sizeOf(ctx).width < 600;
-      // En el móvil el valor baja a su propia línea: en una sola no se leía ninguno de los tres.
       Widget line(List<Widget> head, Widget? value, Widget remove) => phone
           ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [Expanded(child: Row(children: head)), remove]),
@@ -397,11 +395,11 @@ Future<void> editFilters(BuildContext context, Database db, DbView view) async {
       return Padding(
         padding: const EdgeInsets.all(Sp.xl),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(tr('Filters', 'Filtros'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+          Text(tr('Filters', 'Filtros'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
           const SizedBox(height: 4),
-          Text(tr('Rows must match all of them.', 'Las filas tienen que cumplirlos todos.'), style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+          Text(tr('Rows must match all of them.', 'Las filas tienen que cumplirlos todos.'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
           const SizedBox(height: Sp.lg),
-          if (view.filters.isEmpty) Padding(padding: const EdgeInsets.only(bottom: Sp.md), child: Text(tr('No filters: every row shows.', 'Sin filtros: se ven todas las filas.'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.dim))),
+          if (view.filters.isEmpty) Padding(padding: const EdgeInsets.only(bottom: Sp.md), child: Text(tr('No filters: every row shows.', 'Sin filtros: se ven todas las filas.'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.dim))),
           for (final f in [...view.filters])
             if (db.prop(f.prop) case final p?)
               Padding(
@@ -542,9 +540,9 @@ class _RowSheetState extends State<_RowSheet> {
                 Row(children: [
                   DbIcon(db: db, size: 22),
                   const SizedBox(width: Sp.sm),
-                  Expanded(child: Text(db.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint))),
+                  Expanded(child: Text(db.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint))),
                   if (n > 1 && at >= 0) ...[
-                    Text('${at + 1} / $n', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
+                    Text('${at + 1} / $n', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
                     const SizedBox(width: 4),
                     IconBtn(Ic.chevronUp, size: 28, iconSize: 15, tip: tr('Previous (Alt+↑)', 'Anterior (Alt+↑)'), onTap: at > 0 ? () => _step(-1) : null),
                     IconBtn(Ic.chevronDown, size: 28, iconSize: 15, tip: tr('Next (Alt+↓)', 'Siguiente (Alt+↓)'), onTap: at < n - 1 ? () => _step(1) : null),
@@ -566,9 +564,9 @@ class _RowSheetState extends State<_RowSheet> {
                         t.trim().isEmpty ? r.cells.remove(db.titleProp.id) : r.cells[db.titleProp.id] = t;
                         saveDb(db, r);
                       },
-                      style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.5, height: 1.2),
+                      style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.5, height: 1.2),
                       cursorColor: C.text,
-                      decoration: InputDecoration(isDense: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.zero, hintText: tr('Untitled', 'Sin título'), hintStyle: const TextStyle(color: C.dim)),
+                      decoration: InputDecoration(isDense: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.zero, hintText: tr('Untitled', 'Sin título'), hintStyle: TextStyle(color: C.dim)),
                     ),
                     const SizedBox(height: Sp.lg),
                     for (final p in db.props.skip(1)) _PropLine(db: db, view: view, prop: p, row: r, phone: phone),
@@ -617,7 +615,7 @@ class _PropLine extends StatelessWidget {
               builder: (_) => Row(children: [
                 Icon(propIcon(p.type), size: 14, color: C.dim),
                 const SizedBox(width: 8),
-                Expanded(child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint))),
+                Expanded(child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint))),
               ]),
             ),
           ),

@@ -32,7 +32,7 @@ class _BoardCard extends StatelessWidget {
         for (final p in props) ...[
           const SizedBox(height: 7),
           p.type == PropType.check
-              ? Row(children: [const DbCheck(on: true), const SizedBox(width: 6), Flexible(child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)))])
+              ? Row(children: [const DbCheck(on: true), const SizedBox(width: 6), Flexible(child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint)))])
               : DbCellView(prop: p, value: row.cells[p.id], wrap: true),
         ],
       ]),
@@ -40,7 +40,7 @@ class _BoardCard extends StatelessWidget {
     return AnimatedContainer(
       duration: Mo.fast,
       clipBehavior: Clip.antiAlias,
-      decoration: sqBox(color: lifted || hot ? C.s6 : C.s4, r: R.md),
+      decoration: sqBox(color: (lifted || hot) && !C.light ? C.s6 : C.s4, r: R.md, shadow: lifted ? Sh.lifted : Sh.card(hot)),
       child: cover == null
           ? body
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -92,7 +92,7 @@ class _DbBoardState extends State<DbBoard> {
         child: Padding(
           padding: const EdgeInsets.all(Sp.xl),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(tr('A board needs a Select property for its columns.', 'Un tablero necesita una propiedad de opción para sus columnas.'), textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+            Text(tr('A board needs a Select property for its columns.', 'Un tablero necesita una propiedad de opción para sus columnas.'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.sm, color: C.faint)),
             const SizedBox(height: Sp.md),
             Btn(tr('Add Status', 'Añadir Estado'), icon: Ic.plus, onTap: () {
               view.groupProp = addStatusProp(db).id;
@@ -148,9 +148,9 @@ class _DbBoardState extends State<DbBoard> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Row(children: [
-                    Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text))),
+                    Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text))),
                     const SizedBox(width: 6),
-                    Text('${rows.length}', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                    Text('${rows.length}', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
                   ]),
                 ),
                 IconBtn(Ic.plus, size: 26, iconSize: 14, tip: tr('New', 'Nueva'), onTap: () => addRow(context, db, view, group: key)),
@@ -161,7 +161,7 @@ class _DbBoardState extends State<DbBoard> {
               if (rows.length > 6)
                 Padding(
                   padding: const EdgeInsets.only(left: 6, bottom: Sp.sm),
-                  child: Text(tr('${rows.length - 6} more', '${rows.length - 6} más'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                  child: Text(tr('${rows.length - 6} more', '${rows.length - 6} más'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
                 ),
             ] else
               Expanded(child: ListView(padding: EdgeInsets.only(bottom: touch ? 120 : Sp.sm), children: cards)),
@@ -251,7 +251,7 @@ class _GalleryCardState extends State<_GalleryCard> {
               ? null
               : v is Map
                   ? FileFace(name: '${v['name'] ?? ''}', path: v['path'] as String?, bytes: keptBytes(v), hot: _hot)
-                  : const Center(child: Icon(Ic.file, size: 22, color: C.ghost)),
+                  : Center(child: Icon(Ic.file, size: 22, color: C.ghost)),
         ),
       ),
     );

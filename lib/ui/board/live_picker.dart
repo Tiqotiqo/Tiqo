@@ -11,7 +11,6 @@ import 'board_view.dart' show BoardPreview;
 import 'live_card.dart';
 import 'live_data.dart';
 
-/// Todo lo que puede vivir en un tablero, por grupos.
 List<(String, List<LiveRef>)> liveOptions() {
   final s = AppState.instance, v = Vault.instance;
   final subjects = v.subjects.values.toList();
@@ -73,9 +72,9 @@ class _PickerState extends State<_Picker> {
       Padding(
         padding: EdgeInsets.fromLTRB(phone ? 20 : Sp.xl, phone ? Sp.sm : Sp.xl, phone ? 20 : Sp.xl, Sp.md),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(tr('Add something live', 'Añadir algo vivo'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+          Text(tr('Add something live', 'Añadir algo vivo'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
           const SizedBox(height: 2),
-          Text(tr('It stays up to date and you can use it from the board.', 'Se mantiene al día y se usa desde el propio tablero.'), style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+          Text(tr('It stays up to date and you can use it from the board.', 'Se mantiene al día y se usa desde el propio tablero.'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
           const SizedBox(height: Sp.md),
           Field(
             controller: _q,
@@ -92,7 +91,7 @@ class _PickerState extends State<_Picker> {
       ConstrainedBox(
         constraints: BoxConstraints(maxHeight: size.height * (phone ? .5 : .54)),
         child: groups.isEmpty
-            ? Padding(padding: const EdgeInsets.all(Sp.x2), child: Text(tr('Nothing with that name', 'Nada con ese nombre'), textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.sm, color: C.faint)))
+            ? Padding(padding: const EdgeInsets.all(Sp.x2), child: Text(tr('Nothing with that name', 'Nada con ese nombre'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.sm, color: C.faint)))
             : EdgeFade(
                 child: LayoutBuilder(builder: (context, c) {
                   final side = phone ? 16.0 : Sp.xl - Sp.xs;
@@ -100,7 +99,7 @@ class _PickerState extends State<_Picker> {
                   final w = ((c.maxWidth - side * 2 - Sp.sm * (cols - 1)) / cols).floorToDouble();
                   return ListView(shrinkWrap: true, padding: EdgeInsets.fromLTRB(side, 0, side, Sp.xl), children: [
                     for (final (g, l) in groups) ...[
-                      Padding(padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.md, Sp.xs, Sp.sm), child: Text(g, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint))),
+                      Padding(padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.md, Sp.xs, Sp.sm), child: Text(g, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint))),
                       Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [for (final r in l) SizedBox(width: w, child: _Option(r, onTap: () => Navigator.pop(context, r)))]),
                     ],
                   ]);
@@ -155,7 +154,6 @@ class BoardStart {
   final String title;
   final String sub;
 
-  /// Nulo si la persona se echa atrás al elegir.
   final Future<(String, Map<String, dynamic>)?> Function(BuildContext context) make;
 
   Map<String, dynamic> get sample => _samples[title]!();
@@ -185,7 +183,6 @@ class BoardStart {
   }
 }
 
-/// Balda de tableros ya montados. Las vistas previas llevan los datos de verdad de quien mira.
 class BoardShelf extends StatelessWidget {
   const BoardShelf({super.key, required this.onStart});
   final void Function(String title, Map<String, dynamic> canvas) onStart;
@@ -232,9 +229,9 @@ class BoardShelf extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(Sp.xs + 2, Sp.md, Sp.xs, Sp.xs),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+                      Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
                       const SizedBox(height: 2),
-                      Text(narrow ? '${t.sub}\n' : t.sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, height: 1.35, color: C.faint)),
+                      Text(narrow ? '${t.sub}\n' : t.sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, height: 1.35, color: C.faint)),
                     ]),
                   ),
                 ]),

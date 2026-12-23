@@ -54,7 +54,7 @@ class _DateBodyState extends State<_DateBody> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(Sp.lg + 2, Sp.lg, Sp.lg + 2, Sp.lg + 2),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(widget.title, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+        Text(widget.title, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
         if (shortcuts.isNotEmpty) ...[
           const SizedBox(height: Sp.md),
           Row(children: [
@@ -79,7 +79,6 @@ class _DateBodyState extends State<_DateBody> {
   }
 }
 
-/// Un mes para elegir día. Bajo cada número, un punto por tarea de ese día (hasta tres): se ve qué días van cargados.
 class DayGrid extends StatefulWidget {
   const DayGrid({super.key, required this.value, required this.onPick, required this.first, required this.last});
   final DateTime? value;
@@ -132,7 +131,7 @@ class _DayGridState extends State<DayGrid> {
       Row(children: [
         const SizedBox(width: Sp.sm),
         Expanded(
-          child: Text(title[0].toUpperCase() + title.substring(1), maxLines: 1, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
+          child: Text(title[0].toUpperCase() + title.substring(1), maxLines: 1, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
         ),
         IconBtn(Ic.chevronLeft, tip: tr('Previous month', 'Mes anterior'), onTap: () => _go(-1)),
         IconBtn(Ic.chevronRight, tip: tr('Next month', 'Mes siguiente'), onTap: () => _go(1)),
@@ -140,7 +139,7 @@ class _DayGridState extends State<DayGrid> {
       const SizedBox(height: Sp.sm),
       Row(children: [
         for (final w in weekdayShort)
-          Expanded(child: Center(child: Text(w, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w600)))),
+          Expanded(child: Center(child: Text(w, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w600)))),
       ]),
       const SizedBox(height: Sp.xs),
       GestureDetector(
@@ -298,7 +297,7 @@ class _TimeBodyState extends State<_TimeBody> {
           childDelegate: ListWheelChildBuilderDelegate(
             builder: (_, i) => Center(
               child: Text(value(i % count),
-                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
             ),
           ),
         ),
@@ -311,7 +310,7 @@ class _TimeBodyState extends State<_TimeBody> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(Sp.lg + 2, Sp.lg, Sp.lg + 2, Sp.lg + 2),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(widget.title, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+        Text(widget.title, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
         const SizedBox(height: Sp.md),
         Row(children: [
           for (var i = 0; i < quick.length; i++) ...[
@@ -330,7 +329,7 @@ class _TimeBodyState extends State<_TimeBody> {
           Container(height: 44, decoration: BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(14))),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             _wheel(_hc, 24, (i) => use24 ? _two(i) : fmtHour(i), (v) => _h = v, width: use24 ? 76 : 100),
-            const Text(':', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, color: C.faint)),
+            Text(':', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, color: C.faint)),
             _wheel(_mc, 60, _two, (v) => _m = v),
           ]),
         ]),

@@ -49,6 +49,24 @@ ImageProvider? focusBgImage(AppState s) {
   return AssetImage('assets/focus/$k.jpg');
 }
 
+class FocusInk {
+  const FocusInk(this.scene);
+  FocusInk.of(AppState s) : scene = focusBgImage(s) != null;
+  final bool scene;
+
+  Color get text => scene ? Dk.text : C.text;
+  Color get muted => scene ? Dk.text2 : C.muted;
+  Color get faint => scene ? Dk.muted : C.faint;
+  Color get ghost => scene ? Dk.text.withValues(alpha: .3) : C.ghost.withValues(alpha: .6);
+
+  Color live(Color c) {
+    if (!scene || !C.light) return c;
+    final v = C.vivid(c), h = HSLColor.fromColor(v);
+    if (h.saturation < .08) return Dk.primary;
+    return v == c ? h.withLightness(max(h.lightness, .62)).toColor() : v;
+  }
+}
+
 class FocusBackdrop extends StatelessWidget {
   const FocusBackdrop({super.key});
 
@@ -79,11 +97,12 @@ class FocusBackdrop extends StatelessWidget {
 }
 
 class RingFace extends StatelessWidget {
-  const RingFace({super.key, required this.text, required this.progress, required this.color, required this.running, this.limit = 340});
+  const RingFace({super.key, required this.text, required this.progress, required this.color, required this.on, required this.track, this.limit = 340});
   final String text;
   final double progress;
   final Color color;
-  final bool running;
+  final Color on;
+  final Color track;
   final double limit;
 
   @override
@@ -97,14 +116,14 @@ class RingFace extends StatelessWidget {
               tween: Tween(end: progress.clamp(0, 1)),
               duration: const Duration(milliseconds: 600),
               curve: Mo.settle,
-              builder: (_, v, _) => CustomPaint(size: Size.square(d), painter: _Ring(v, color, running, d * .05)),
+              builder: (_, v, _) => CustomPaint(size: Size.square(d), painter: _Ring(v, color, track, d * .05)),
             ),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: d * .16),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(text,
-                    style: TextStyle(fontSize: d * .2, fontWeight: FontWeight.w500, color: C.text, letterSpacing: -2, fontFeatures: const [FontFeature.tabularFigures()])),
+                    style: TextStyle(fontSize: d * .2, fontWeight: FontWeight.w500, color: on, letterSpacing: -2, fontFeatures: const [FontFeature.tabularFigures()])),
               ),
             ),
           ]),
@@ -113,10 +132,10 @@ class RingFace extends StatelessWidget {
 }
 
 class _Ring extends CustomPainter {
-  _Ring(this.v, this.color, this.glow, this.stroke);
+  _Ring(this.v, this.color, this.track, this.stroke);
   final double v;
   final Color color;
-  final bool glow;
+  final Color track;
   final double stroke;
 
   @override
@@ -129,21 +148,8 @@ class _Ring extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = stroke
-          ..color = const Color(0x17FFFFFF));
+          ..color = track);
     final rect = Rect.fromCircle(center: c, radius: r);
-    if (glow && v > 0) {
-      canvas.drawArc(
-          rect,
-          -pi / 2,
-          2 * pi * v,
-          false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = stroke * 1.8
-            ..strokeCap = StrokeCap.round
-            ..color = color.withValues(alpha: .16)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12));
-    }
     if (v <= 0) return;
     canvas.drawArc(
         rect,
@@ -158,27 +164,34 @@ class _Ring extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Ring o) => o.v != v || o.color != color || o.glow != glow || o.stroke != stroke;
+  bool shouldRepaint(_Ring o) => o.v != v || o.color != color || o.track != track || o.stroke != stroke;
 }
 
 class CardsFace extends StatelessWidget {
-  const CardsFace({super.key, required this.text, required this.color, this.limit = 620});
+  const CardsFace({super.key, required this.text, required this.dark, this.limit = 620, this.maxHeight = double.infinity});
   final String text;
-  final Color color;
+  final bool dark;
   final double limit;
+  final double maxHeight;
+
+  static double _plate(int groups, double width, double maxHeight) => max(0, min(width * (groups > 2 ? .3 : .46), maxHeight / 1.06));
+
+  static double inkWidth(String text, double width, double maxHeight) {
+    final n = text.split(':').length, w = _plate(n, width, maxHeight);
+    return w * n + w * .12 * (n - 1);
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
         final groups = text.split(':');
         final size = min(c.maxWidth.isFinite ? c.maxWidth : limit, limit);
-        final share = groups.length > 2 ? .3 : .46;
-        final w = size * share;
+        final w = _plate(groups.length, size, maxHeight);
         final h = w * 1.06;
         final gap = w * .12;
         return Row(mainAxisSize: MainAxisSize.min, children: [
           for (var i = 0; i < groups.length; i++) ...[
             if (i > 0) SizedBox(width: gap),
-            _FlipGroup(key: ValueKey('$i:${groups.length}:${w.round()}'), value: groups[i], width: w, height: h),
+            _FlipGroup(key: ValueKey('$i:${groups.length}:${w.round()}:$dark'), value: groups[i], width: w, height: h, dark: dark),
           ],
         ]);
       });
@@ -188,10 +201,11 @@ const _flipDepth = .22;
 const _flipBleed = .08;
 
 class _FlipGroup extends StatefulWidget {
-  const _FlipGroup({super.key, required this.value, required this.width, required this.height});
+  const _FlipGroup({super.key, required this.value, required this.width, required this.height, required this.dark});
   final String value;
   final double width;
   final double height;
+  final bool dark;
 
   @override
   State<_FlipGroup> createState() => _FlipGroupState();
@@ -231,7 +245,7 @@ class _FlipGroupState extends State<_FlipGroup> {
           flipDuration: Duration(milliseconds: AppState.instance.reduceMotion ? 1 : 450),
           flipCurve: Mo.move,
           perspectiveEffect: _flipDepth / widget.height,
-          itemBuilder: (_, v) => Padding(padding: bleed, child: _FlipFace(value: v ?? widget.value, width: widget.width, height: widget.height)),
+          itemBuilder: (_, v) => Padding(padding: bleed, child: _FlipFace(value: v ?? widget.value, width: widget.width, height: widget.height, dark: widget.dark)),
         ),
       ),
     );
@@ -239,10 +253,11 @@ class _FlipGroupState extends State<_FlipGroup> {
 }
 
 class _FlipFace extends StatelessWidget {
-  const _FlipFace({required this.value, required this.width, required this.height});
+  const _FlipFace({required this.value, required this.width, required this.height, required this.dark});
   final String value;
   final double width;
   final double height;
+  final bool dark;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -251,38 +266,57 @@ class _FlipFace extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(width * .13),
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF262626), Color(0xFF1E1E1E), Color(0xFF212121), Color(0xFF161616)],
-            stops: [0, .499, .501, 1],
+            colors: dark ? const [Color(0xFF262626), Color(0xFF1E1E1E), Color(0xFF212121), Color(0xFF161616)] : const [Lt.s1, Lt.s6, Lt.s3, Lt.s7],
+            stops: const [0, .499, .501, 1],
           ),
         ),
+        foregroundDecoration: dark ? null : BoxDecoration(borderRadius: BorderRadius.circular(width * .13), border: Border.all(color: Lt.line)),
         child: Stack(alignment: Alignment.center, children: [
           Text(value,
-              style: TextStyle(fontSize: height * .56, fontWeight: FontWeight.w700, height: 1, letterSpacing: -2, color: const Color(0xFFE8E6E1), fontFeatures: const [FontFeature.tabularFigures()])),
-          Container(width: double.infinity, height: (height * .016).clamp(1.4, 3.0), color: Colors.black.withValues(alpha: .62)),
+              style: TextStyle(fontSize: height * .56, fontWeight: FontWeight.w700, height: 1, letterSpacing: -2, color: dark ? const Color(0xFFE8E6E1) : Lt.text, fontFeatures: const [FontFeature.tabularFigures()])),
+          Container(width: double.infinity, height: (height * .016).clamp(1.4, 3.0), color: dark ? Colors.black.withValues(alpha: .62) : Lt.picked),
         ]),
       );
 }
 
 class PlainFace extends StatelessWidget {
-  const PlainFace({super.key, required this.text});
+  const PlainFace({super.key, required this.text, required this.on, this.size = 128, this.maxHeight = double.infinity});
   final String text;
+  final Color on;
+  final double size;
+  final double maxHeight;
+
+  static TextStyle _style(double size, Color? on) =>
+      TextStyle(fontSize: size, fontWeight: FontWeight.w200, color: on, letterSpacing: -size / 32, height: 1, fontFeatures: const [FontFeature.tabularFigures()]);
+
+  static double inkWidth(BuildContext context, String text, double maxWidth, double maxHeight, double size) {
+    final p = TextPainter(
+      text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(_style(size, null))),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final w = p.width, k = min(1.0, min(maxWidth / w, maxHeight / p.height));
+    p.dispose();
+    return max(0, w * k);
+  }
 
   @override
-  Widget build(BuildContext context) => FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(text, style: const TextStyle(fontSize: 128, fontWeight: FontWeight.w200, color: C.text, letterSpacing: -4, height: 1, fontFeatures: [FontFeature.tabularFigures()])),
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, style: _style(size, on))),
       );
 }
 
 final focusFaces = [('dots', tr('Dots', 'Puntos')), ('ring', tr('Ring', 'Anillo')), ('cards', tr('Cards', 'Tarjetas')), ('plain', 'Simple')];
 
 Widget focusFacePreview(String face, Color color) => switch (face) {
-      'ring' => RingFace(text: '24:59', progress: .35, color: color, running: false, limit: 200),
-      'cards' => CardsFace(text: '24:59', color: color, limit: 300),
-      'plain' => const PlainFace(text: '24:59'),
+      'ring' => RingFace(text: '24:59', progress: .35, color: color, on: C.text, track: C.text.withValues(alpha: .09), limit: 200),
+      'cards' => CardsFace(text: '24:59', dark: !C.light, limit: 300),
+      'plain' => PlainFace(text: '24:59', on: C.text),
       _ => DotMatrixText(text: '24:59', on: C.text, off: C.text.withValues(alpha: .06)),
     };
 
@@ -346,7 +380,7 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
           if (hasCustom)
             tile(on: bg == 'custom', label: tr('Yours', 'Tuya'), img: MemoryImage(base64Decode(v.blob('focusBg')!)), onTap: () => bg == 'custom' ? upload() : s.setSetting('focusBgScene', 'custom'))
           else
-            tile(on: false, label: tr('Upload image', 'Subir imagen'), icon: Ic.imagePlus, onTap: upload),
+            tile(on: false, label: tr('Upload', 'Subir'), icon: Ic.imagePlus, onTap: upload),
         ];
         final cols = tiles.length % 3 == 0 || tiles.length > 8 ? 3 : (tiles.length % 4 == 0 ? 4 : 3);
         final rows = <Widget>[];

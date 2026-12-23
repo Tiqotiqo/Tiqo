@@ -15,7 +15,6 @@ import '../common.dart';
 import '../dots.dart';
 import '../glyph.dart';
 import '../kit.dart';
-import '../today/day_strip.dart' show todayColor;
 import '../../app/lang.dart';
 
 final _weekdays = Lang.es ? ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'] : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -123,16 +122,16 @@ class _StatsViewState extends State<StatsView> {
                       two(
                         _Card(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(tr('Tasks completed', 'Tareas completadas'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+                            Text(tr('Tasks completed', 'Tareas completadas'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
                             const SizedBox(height: Sp.xs),
-                            CountUp(st.done.length, style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -2, height: 1.05, fontFeatures: _tab)),
+                            CountUp(st.done.length, style: TextStyle(fontSize: 48, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -2, height: 1.05, fontFeatures: _tab)),
                             const SizedBox(height: Sp.sm),
                             _Delta(now: st.done.length, before: memo.prevDone, vs: _prev),
                             const SizedBox(height: 2),
                             Text(tr('${st.avgPerDay.toStringAsFixed(1)} per day · ${st.created} created', '${st.avgPerDay.toStringAsFixed(1)} al día · ${st.created} creadas'),
-                                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: _tab)),
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: _tab)),
                             const SizedBox(height: Sp.xl),
-                            _Bars(values: st.perDay, labels: labels, highlight: _days - 1, color: todayColor, height: 188, average: true),
+                            _Bars(values: st.perDay, labels: labels, highlight: _days - 1, height: 188, average: true),
                           ]),
                         ),
                         _Card(
@@ -169,7 +168,7 @@ class _StatsViewState extends State<StatsView> {
                                 ),
                               )
                             else
-                              _Bars(values: st.focusPerDay, labels: labels, highlight: _days - 1, color: todayColor, unit: ' min', height: 132),
+                              _Bars(values: st.focusPerDay, labels: labels, highlight: _days - 1, unit: ' min', height: 132),
                           ]),
                         ),
                         _Card(
@@ -252,13 +251,13 @@ class _StatsViewState extends State<StatsView> {
                       if (st.estimateMin > 0) ...[
                         _Card(
                           child: Row(children: [
-                            const Icon(Ic.hourglass, size: 18, color: C.faint),
+                            Icon(Ic.hourglass, size: 18, color: C.faint),
                             const SizedBox(width: Sp.md),
                             Expanded(
                               child: Text(
                                 tr('You estimated ${_hm(st.estimateMin)} and logged ${_hm(st.realMin)} of Focus. ', 'Estimaste ${_hm(st.estimateMin)} y registraste ${_hm(st.realMin)} de Focus. ') +
                                 (st.realMin > st.estimateMin * 1.2 ? tr('You usually take longer than you think.', 'Sueles tardar más de lo que calculas.') : (st.realMin < st.estimateMin * .8 ? tr('You\'re faster than you think.', 'Vas más rápido de lo que calculas.') : tr('Your estimates are on track.', 'Tus estimaciones van bien.'))),
-                                style: const TextStyle(fontSize: Fs.sm, color: C.text2, height: 1.45),
+                                style: TextStyle(fontSize: Fs.sm, color: C.text2, height: 1.45),
                               ),
                             ),
                           ]),
@@ -359,7 +358,7 @@ class _Legend extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+        Text(label, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
       ]);
 }
 
@@ -368,7 +367,7 @@ class _Card extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Panel(padding: const EdgeInsets.all(Sp.lg + 2), r: R.lg, color: C.s3, child: child);
+  Widget build(BuildContext context) => Panel(padding: const EdgeInsets.all(Sp.lg + 2), r: R.lg, color: C.light ? C.s4 : C.s3, child: child);
 }
 
 class _Label extends StatelessWidget {
@@ -376,7 +375,7 @@ class _Label extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) =>
-      Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text));
+      Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text));
 }
 
 class _Head extends StatelessWidget {
@@ -388,29 +387,14 @@ class _Head extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text))),
-          if (trailing != null) Text(trailing!, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: _tab)),
+          Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text))),
+          if (trailing != null) Text(trailing!, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: _tab)),
         ]),
         if (sub != null) ...[
           const SizedBox(height: 3),
-          Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.4)),
+          Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.4)),
         ],
       ]);
-}
-
-/// Icono dentro de un círculo, como las filas de Revolut: el círculo da sitio al icono y alinea la columna.
-class _Round extends StatelessWidget {
-  const _Round({required this.icon});
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 38,
-        height: 38,
-        alignment: Alignment.center,
-        decoration: const BoxDecoration(color: C.s7, shape: BoxShape.circle),
-        child: Icon(icon, size: 17, color: C.text2),
-      );
 }
 
 class _KeyRow extends StatelessWidget {
@@ -424,16 +408,16 @@ class _KeyRow extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
         height: 58,
         child: Row(children: [
-          _Round(icon: icon),
+          SizedBox(width: 22, child: Icon(icon, size: 19, color: C.text2)),
           const SizedBox(width: Sp.md),
           Expanded(
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
-              if (hint != null) Text(hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: _tab)),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+              if (hint != null) Text(hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: _tab)),
             ]),
           ),
           const SizedBox(width: Sp.sm),
-          Text(value, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
+          Text(value, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
         ]),
       );
 }
@@ -447,14 +431,14 @@ class _Delta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = now - before;
-    if (d == 0) return Text(tr('Same as $vs', 'Igual que $vs'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w600));
+    if (d == 0) return Text(tr('Same as $vs', 'Igual que $vs'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w600));
     final up = d > 0;
-    final c = up ? C.green : C.red;
+    final c = up ? C.text : C.late;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(up ? IcF.arrowUp : IcF.arrowDown, size: 14, color: c),
       const SizedBox(width: 3),
       Text('${d.abs()}', style: TextStyle(fontSize: Fs.sm, color: c, fontWeight: FontWeight.w700, fontFeatures: _tab)),
-      Flexible(child: Text(tr(' ${up ? 'more' : 'fewer'} than $vs', ' ${up ? 'más' : 'menos'} que $vs'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w600))),
+      Flexible(child: Text(tr(' ${up ? 'more' : 'fewer'} than $vs', ' ${up ? 'más' : 'menos'} que $vs'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w600))),
     ]);
   }
 }
@@ -478,18 +462,18 @@ class _HabitRow extends StatelessWidget {
               duration: Mo.slow * 2,
               curve: Mo.settle,
               builder: (_, v, child) => CustomPaint(painter: _Ring(segments: [(v, h.colorValue)], stroke: 3.5, gap: 0), child: child),
-              child: Center(child: Glyph(h.emoji, size: 15, color: h.colorValue)),
+              child: Center(child: Glyph(h.emoji, size: 15, color: C.ink(h.colorValue))),
             ),
           ),
           const SizedBox(width: Sp.md),
           Expanded(
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+              Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
               Text(streak > 1 ? tr('$streak days in a row', '$streak días seguidos') : tr('No streak yet', 'Sin racha aún'),
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
             ]),
           ),
-          Text('${(rate * 100).round()} %', style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
+          Text('${(rate * 100).round()} %', style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
         ]),
       );
 }
@@ -536,18 +520,18 @@ class _Overdue extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xs + 2, Sp.xs + 2, Sp.xs + 2),
-        decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.lg)),
+        decoration: BoxDecoration(color: C.light ? (MediaQuery.sizeOf(context).width < 600 ? C.s4 : C.fill) : C.s3, borderRadius: BorderRadius.circular(R.lg)),
         child: Row(children: [
-          const Icon(Ic.triangleAlert, size: 16, color: C.late),
+          Icon(Ic.triangleAlert, size: 16, color: C.late),
           const SizedBox(width: Sp.sm + 2),
-          Expanded(child: Text(n == 1 ? tr('You have 1 overdue task', 'Tienes 1 tarea vencida') : tr('You have $n overdue tasks', 'Tienes $n tareas vencidas'), style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
+          Expanded(child: Text(n == 1 ? tr('You have 1 overdue task', 'Tienes 1 tarea vencida') : tr('You have $n overdue tasks', 'Tienes $n tareas vencidas'), style: TextStyle(fontSize: Fs.sm, color: C.text2))),
           Btn(tr('View', 'Ver'), dense: true, ghost: true, onTap: () => Nav.instance.select(const Sel.smart(SmartList.today))),
         ]),
       );
 }
 
 class _Bars extends StatelessWidget {
-  const _Bars({required this.values, this.labels, this.highlight = -1, this.unit = '', this.height = 140, this.average = false, this.color = C.text});
+  _Bars({required this.values, this.labels, this.highlight = -1, this.unit = '', this.height = 140, this.average = false, Color? color}) : color = color ?? C.text;
   final Color color;
   final List<int> values;
   final List<String>? labels;
@@ -568,7 +552,7 @@ class _Bars extends StatelessWidget {
     if (peak == 0) {
       return SizedBox(
         height: height,
-        child: Center(child: Text(tr('Nothing in this period yet', 'Aún no hay nada en este periodo'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500))),
+        child: Center(child: Text(tr('Nothing in this period yet', 'Aún no hay nada en este periodo'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500))),
       );
     }
     return DotChart(
@@ -596,7 +580,7 @@ class _WeekPairs extends StatelessWidget {
     String week(int i) => fmt.format(addDays(monday, -7 * (11 - i))).replaceAll('.', '');
     return DotChart(
       series: [done, made],
-      colors: const [C.text, C.dim],
+      colors: [C.text, C.dim],
       labels: [for (var i = 0; i < 12; i++) i == 11 ? tr('This', 'Esta') : (i % 3 == 2 ? week(i) : '')],
       tips: [
         for (var i = 0; i < 12; i++)
@@ -628,14 +612,14 @@ class _Ranking extends StatelessWidget {
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
             const SizedBox(height: Sp.xs),
             if (lead != null) ...[
-              FitText(lead.key, minScale: .7, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
+              FitText(lead.key, minScale: .7, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
               const SizedBox(height: 2),
-              Text(tr('${lead.value} of $sum tasks', '${lead.value} de $sum tareas'), style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: _tab)),
+              Text(tr('${lead.value} of $sum tasks', '${lead.value} de $sum tareas'), style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: _tab)),
             ] else
-              Text(tr('Nothing yet.', 'Nada todavía.'), style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+              Text(tr('Nothing yet.', 'Nada todavía.'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
           ]),
         ),
         const SizedBox(width: Sp.md),
@@ -651,7 +635,7 @@ class _Ranking extends StatelessWidget {
               child: Center(
                 child: lead == null
                     ? null
-                    : Text('${(lead.value / sum * 100 * k).round()} %', style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
+                    : Text('${(lead.value / sum * 100 * k).round()} %', style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
               ),
             ),
           ),
@@ -664,11 +648,11 @@ class _Ranking extends StatelessWidget {
           child: Row(children: [
             Container(width: 10, height: 10, decoration: BoxDecoration(color: color(e.key), shape: BoxShape.circle)),
             const SizedBox(width: Sp.sm + 2),
-            Expanded(child: Text(e.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500))),
-            Text('${e.value}', style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
+            Expanded(child: Text(e.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500))),
+            Text('${e.value}', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
             ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 48),
-              child: Text('${(e.value / sum * 100).round()} %', maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: _tab)),
+              child: Text('${(e.value / sum * 100).round()} %', maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: _tab)),
             ),
           ]),
         ),
@@ -695,7 +679,7 @@ class _YearHeat extends StatelessWidget {
           child: Container(
             width: max(1.5, cell * (f == 0 ? .3 : .45 + .5 * f) - (ring ? 3 : 0)),
             height: max(1.5, cell * (f == 0 ? .3 : .45 + .5 * f) - (ring ? 3 : 0)),
-            decoration: BoxDecoration(color: f == 0 ? C.s7 : Color.lerp(dotRest, color, f), shape: BoxShape.circle),
+            decoration: BoxDecoration(color: f == 0 ? C.s7 : Color.lerp(dotRest, dotInk(color), f), shape: BoxShape.circle),
           ),
         );
     return LayoutBuilder(builder: (context, c) {
@@ -715,7 +699,7 @@ class _YearHeat extends StatelessWidget {
                     Positioned(
                       left: w * col,
                       child: Text(DateFormat('MMM', Lang.code).format(addDays(start, w * 7)).replaceAll('.', ''),
-                          style: const TextStyle(fontSize: Fs.xxs, color: C.faint)),
+                          style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
                     ),
               ]),
             ),
@@ -780,9 +764,9 @@ class _DoneCard extends StatelessWidget {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('Done', 'Lo hecho'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+              Text(tr('Done', 'Lo hecho'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
               const SizedBox(height: Sp.xs),
-              Text(list.length == 1 ? tr('1 task', '1 tarea') : tr('${list.length} tasks', '${list.length} tareas'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4, fontFeatures: _tab)),
+              Text(list.length == 1 ? tr('1 task', '1 tarea') : tr('${list.length} tasks', '${list.length} tareas'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4, fontFeatures: _tab)),
             ]),
           ),
           // El icono (no su caja) acaba en el mismo borde que la columna de horas.
@@ -791,12 +775,12 @@ class _DoneCard extends StatelessWidget {
         if (list.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: Sp.md),
-            child: Text(tr('You haven\'t completed anything in this period yet.', 'Aún no has completado nada en este periodo.'), style: const TextStyle(color: C.faint, fontSize: Fs.sm)),
+            child: Text(tr('You haven\'t completed anything in this period yet.', 'Aún no has completado nada en este periodo.'), style: TextStyle(color: C.faint, fontSize: Fs.sm)),
           ),
         for (final e in groups.entries) ...[
           Padding(
             padding: const EdgeInsets.only(top: Sp.md, bottom: 2),
-            child: Text(_day(e.key), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
+            child: Text(_day(e.key), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
           ),
           for (final t in e.value)
             SizedBox(
@@ -804,9 +788,9 @@ class _DoneCard extends StatelessWidget {
               child: Row(children: [
                 Icon(IcF.circleCheck, size: 16, color: s.colorOf(t)),
                 const SizedBox(width: Sp.md),
-                Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2))),
+                Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2))),
                 const SizedBox(width: Sp.md),
-                Text(fmtTime(t.completedAt!), style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: _tab)),
+                Text(fmtTime(t.completedAt!), style: TextStyle(color: C.faint, fontSize: Fs.xs, fontFeatures: _tab)),
               ]),
             ),
         ],

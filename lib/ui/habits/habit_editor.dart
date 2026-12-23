@@ -62,10 +62,10 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
       Widget label(String t, [String? sub]) => Padding(
             padding: const EdgeInsets.only(top: Sp.xl, bottom: Sp.sm),
             child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-              Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w600))),
+              Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w600))),
               if (sub != null) ...[
                 const SizedBox(width: Sp.sm),
-                Expanded(child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: Fs.xs))),
+                Expanded(child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.faint, fontSize: Fs.xs))),
               ],
             ]),
           );
@@ -88,7 +88,7 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xl, Sp.xl, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(h == null ? tr('New habit', 'Nuevo hábito') : tr('Edit habit', 'Editar hábito'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+                Text(h == null ? tr('New habit', 'Nuevo hábito') : tr('Edit habit', 'Editar hábito'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
                 const SizedBox(height: Sp.lg),
                 Row(children: [
                   Hover(
@@ -181,7 +181,7 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(days.isEmpty || days.length == 7 ? tr('Every day', 'Todos los días') : tr('${days.length} days a week. On the others you rest without breaking the streak.', '${days.length} días a la semana. Los demás descansas sin romper la racha.'),
-                        style: const TextStyle(color: C.faint, fontSize: Fs.xs)),
+                        style: TextStyle(color: C.faint, fontSize: Fs.xs)),
                   ),
                 if (freq == 'times') _Num(label: tr('times a week', 'veces a la semana'), value: times, min: 1, max: 7, onChanged: (v) => set(() => times = v)),
                 if (freq == 'every') _Num(label: every == 1 ? tr('day', 'día') : tr('days between one time and the next', 'días entre una vez y la siguiente'), value: every, min: 2, max: 60, onChanged: (v) => set(() => every = v)),
@@ -214,9 +214,9 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
                       height: 32,
                       decoration: sqBox(color: C.s4, r: 999, border: C.lineSoft),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Ic.bell, size: 13, color: C.faint),
+                        Icon(Ic.bell, size: 13, color: C.faint),
                         const SizedBox(width: 6),
-                        Text(hm(m), style: const TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+                        Text(hm(m), style: TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
                         IconBtn(Ic.x, size: 24, iconSize: 12, tip: tr('Remove', 'Quitar'), onTap: () => set(() => reminders.remove(m))),
                       ]),
                     ),
@@ -258,7 +258,7 @@ Future<void> editHabit(BuildContext context, Habit? h, {int? preset}) async {
           ),
           Container(
             padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.md, Sp.xl, Sp.xl),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.lineSoft))),
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: C.lineSoft))),
             child: MediaQuery.sizeOf(ctx).width < 600
                 ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     if (h != null) ...[
@@ -343,14 +343,14 @@ class _Num extends StatelessWidget {
             IconBtn(Ic.minus, size: 34, iconSize: 14, tip: tr('Less', 'Menos'), onTap: value - step >= min ? () => onChanged(value - step) : (value > min ? () => onChanged(min) : null)),
             SizedBox(
               width: MediaQuery.sizeOf(context).width < 600 ? 44 : 56,
-              child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(color: C.text, fontSize: Fs.md, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
+              child: Text('$value', textAlign: TextAlign.center, style: TextStyle(color: C.text, fontSize: Fs.md, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
             ),
             IconBtn(Ic.plus, size: 34, iconSize: 14, tip: tr('More', 'Más'), onTap: value + step <= max ? () => onChanged(value + step) : null),
           ]),
         ),
         if (label.isNotEmpty) ...[
           const SizedBox(width: Sp.md),
-          Expanded(child: Text(label, style: const TextStyle(color: C.muted, fontSize: Fs.sm))),
+          Expanded(child: Text(label, style: TextStyle(color: C.muted, fontSize: Fs.sm))),
         ],
       ]);
 }
