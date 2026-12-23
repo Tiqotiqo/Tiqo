@@ -26,7 +26,9 @@ import 'db_actions.dart';
 import 'db_calendar.dart';
 import 'db_cells.dart';
 import 'db_faces.dart';
+import 'db_list.dart';
 import 'db_table.dart';
+import 'db_timeline.dart';
 
 export 'db_actions.dart';
 
@@ -41,6 +43,8 @@ void openDbPage(String id) {
 
 String viewKindLabel(ViewKind k) => switch (k) {
       ViewKind.table => tr('Table', 'Tabla'),
+      ViewKind.list => tr('List', 'Lista'),
+      ViewKind.timeline => tr('Timeline', 'Cronograma'),
       ViewKind.board => tr('Board', 'Tablero'),
       ViewKind.gallery => tr('Gallery', 'Galería'),
       ViewKind.calendar => tr('Calendar', 'Calendario'),
@@ -48,6 +52,8 @@ String viewKindLabel(ViewKind k) => switch (k) {
 
 IconData viewKindIcon(ViewKind k) => switch (k) {
       ViewKind.table => Ic.columns3,
+      ViewKind.list => Ic.list,
+      ViewKind.timeline => Ic.alignLeft,
       ViewKind.board => Ic.daysCols,
       ViewKind.gallery => Ic.gallery,
       ViewKind.calendar => Ic.calendar,
@@ -192,8 +198,8 @@ class _DatabasesViewState extends State<DatabasesView> {
             ? EmptyHero(
                 icon: Ic.database,
                 title: tr('Your own databases', 'Tus propias bases de datos'),
-                body: tr('Courses, recipes, trips, words to learn… Pick the columns, then see it as a table, a board or a gallery. You can also put one inside a note with /database.',
-                    'Cursos, recetas, viajes, palabras por aprender… Elige las columnas y míralo como tabla, tablero o galería. También puedes meterla en una nota con /base.'),
+                body: tr('Courses, recipes, trips, words to learn… Pick the columns, then see it as a table, a list, a board, a calendar or a timeline. You can also put one inside a note with /database.',
+                    'Cursos, recetas, viajes, palabras por aprender… Elige las columnas y míralo como tabla, lista, tablero, calendario o cronograma. También puedes meterla en una nota con /base.'),
                 action: tr('New database', 'Nueva base de datos'),
                 onAction: _new,
                 examples: [for (final t in dbTemplates) EmptyExample(templateName(t), () => _new(template: t))],
@@ -435,6 +441,8 @@ class DbToolbar extends StatelessWidget {
     return b.localToGlobal(Offset(0, b.size.height + 4));
   }
 
+  static bool _dated(ViewKind k) => k == ViewKind.calendar || k == ViewKind.timeline;
+
   DbProp? get _firstDate => db.props.where((p) => p.type == PropType.date).firstOrNull;
 
   Future<void> _viewMenu(BuildContext context, DbView v, Offset at) async {
@@ -454,7 +462,8 @@ class DbToolbar extends StatelessWidget {
       if (v.name == viewKindLabel(v.kind)) v.name = viewKindLabel(k);
       v.kind = k;
       if (k == ViewKind.board) v.groupProp ??= db.props.where(groupable).firstOrNull?.id;
-      if (k == ViewKind.calendar) v.dateProp ??= _firstDate?.id;
+      if (_dated(k)) v.dateProp ??= _firstDate?.id;
+      if (k == ViewKind.timeline) v.endProp ??= guessEnd(db, v.dateProp)?.id;
     } else if (r == 'copy') {
       final c = DbView.fromJson({...v.toJson(), 'id': dbId(), 'name': tr('${v.name} (copy)', '${v.name} (copia)')});
       db.views.insert(db.views.indexOf(v) + 1, c);
@@ -469,7 +478,7 @@ class DbToolbar extends StatelessWidget {
   Future<void> _addView(BuildContext context, Offset at) async {
     final k = await menuAt<ViewKind>(context, at, [for (final k in ViewKind.values) MenuOpt(k, viewKindLabel(k), icon: viewKindIcon(k))], title: tr('New view', 'Nueva vista'));
     if (k == null) return;
-    final v = DbView(id: dbId(), name: viewKindLabel(k), kind: k, groupProp: k == ViewKind.board ? db.props.where(groupable).firstOrNull?.id : null, dateProp: k == ViewKind.calendar ? _firstDate?.id : null);
+    final v = DbView(id: dbId(), name: viewKindLabel(k), kind: k, groupProp: k == ViewKind.board ? db.props.where(groupable).firstOrNull?.id : null, dateProp: _dated(k) ? _firstDate?.id : null, endProp: k == ViewKind.timeline ? guessEnd(db, _firstDate?.id)?.id : null);
     db.views.add(v);
     saveDb(db);
     onView(v.id);
@@ -496,8 +505,19 @@ class DbToolbar extends StatelessWidget {
     final r = await menuAt<String>(context, at, [
       for (final p in db.props.where((p) => p.type == PropType.date)) MenuOpt(p.id, p.name, icon: propIcon(p.type), selected: (view.dateProp ?? _firstDate?.id) == p.id),
       MenuOpt('+', tr('New Date property', 'Nueva propiedad de fecha'), icon: Ic.plus, divider: _firstDate != null),
-    ], title: tr('Days by', 'Días según'));
+      if (view.kind == ViewKind.timeline && _firstDate != null) ...[
+        for (final p in db.props.where((p) => p.type == PropType.date && p.id != (view.dateProp ?? _firstDate?.id)))
+          MenuOpt('e:${p.id}', tr('Ends by ${p.name}', 'Termina según ${p.name}'), icon: propIcon(p.type), selected: view.endProp == p.id, divider: true),
+        if (view.endProp != null) MenuOpt('e:', tr('No end date', 'Sin fecha de fin'), icon: Ic.x),
+      ],
+    ], title: view.kind == ViewKind.timeline ? tr('Starts by', 'Empieza según') : tr('Days by', 'Días según'));
     if (r == null || !context.mounted) return;
+    if (r.startsWith('e:')) {
+      view.endProp = r.length == 2 ? null : r.substring(2);
+      saveDb(db);
+      return;
+    }
+    if (view.endProp == r) view.endProp = null;
     view.dateProp = r == '+' ? db.addProp(PropType.date, name: tr('Date', 'Fecha')).id : r;
     saveDb(db);
   }
@@ -545,7 +565,7 @@ class DbToolbar extends StatelessWidget {
         const SizedBox(width: 4),
         Builder(builder: (bc) => Btn(db.prop(view.groupProp)?.name ?? tr('Group', 'Agrupar'), icon: Ic.daysCols, ghost: true, dense: true, onTap: () => _group(context, _below(bc)))),
       ],
-      if (view.kind == ViewKind.calendar) ...[
+      if (_dated(view.kind)) ...[
         const SizedBox(width: 4),
         Builder(builder: (bc) => Btn((db.prop(view.dateProp) ?? _firstDate)?.name ?? tr('Date', 'Fecha'), icon: Ic.calendar, ghost: true, dense: true, onTap: () => _date(context, _below(bc)))),
       ],
@@ -576,9 +596,11 @@ class DbBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final all = viewRows(db, view, query: query);
-    final rows = limit == null || view.kind == ViewKind.board || view.kind == ViewKind.calendar ? all : all.take(limit!).toList();
+    final rows = limit == null || view.kind == ViewKind.board || view.kind == ViewKind.calendar || view.kind == ViewKind.timeline ? all : all.take(limit!).toList();
     return switch (view.kind) {
       ViewKind.table => DbTable(db: db, view: view, rows: rows, embedded: embedded, filtered: query.trim().isNotEmpty),
+      ViewKind.list => DbList(db: db, view: view, rows: rows, embedded: embedded, filtered: query.trim().isNotEmpty),
+      ViewKind.timeline => DbTimeline(db: db, view: view, rows: rows, embedded: embedded),
       ViewKind.board => DbBoard(db: db, view: view, rows: rows, embedded: embedded),
       ViewKind.gallery => DbGallery(db: db, view: view, rows: rows, embedded: embedded),
       ViewKind.calendar => DbCalendar(db: db, view: view, rows: rows, embedded: embedded),

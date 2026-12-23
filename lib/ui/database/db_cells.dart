@@ -8,6 +8,7 @@ import '../../app/lang.dart';
 import '../../app/native/win_native.dart' show openExternal;
 import '../../app/theme.dart';
 import '../../data/vault.dart';
+import '../calendar/blocks.dart' show Paint2;
 import '../common.dart' show StarMark, haptic;
 import '../dots.dart';
 import '../kit.dart';
@@ -48,6 +49,17 @@ String dateLabel(String iso) {
   return DateFormat(Lang.es ? (now ? 'd MMM' : 'd MMM y') : (now ? 'MMM d' : 'MMM d, y'), Lang.code).format(d);
 }
 
+Color rowColor(Database db, DbRow r) {
+  for (final p in db.props) {
+    if (p.type != PropType.select) continue;
+    final o = p.option(r.cells[p.id]);
+    if (o != null) return Color(o.color);
+  }
+  return C.slate;
+}
+
+String rowName(Database db, DbRow r) => db.rowTitle(r).isEmpty ? tr('Untitled', 'Sin título') : db.rowTitle(r);
+
 String dayKey(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
 
 Offset belowOf(BuildContext c) {
@@ -60,15 +72,14 @@ class OptChip extends StatelessWidget {
   final DbOption o;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(7, 2, 8, 2),
-        decoration: BoxDecoration(color: tintBg(Color(o.color)), borderRadius: BorderRadius.circular(R.pill)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 7, height: 7, decoration: BoxDecoration(color: Color(o.color), shape: BoxShape.circle)),
-          const SizedBox(width: 6),
-          Flexible(child: Text(o.name.isEmpty ? '—' : o.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: tintInk(Color(o.color))))),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final p = Paint2.of(Color(o.color));
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 3),
+      decoration: sqBox(color: p.fill, r: R.xs),
+      child: Text(o.name.isEmpty ? '—' : o.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: p.ink)),
+    );
+  }
 }
 
 class DbCheck extends StatelessWidget {

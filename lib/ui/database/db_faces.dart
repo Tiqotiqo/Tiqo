@@ -4,6 +4,7 @@ import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../data/vault.dart';
 import '../common.dart';
+import '../dots.dart' show pigment;
 import '../files/file_face.dart';
 import '../kit.dart';
 import 'db_actions.dart';
@@ -64,7 +65,7 @@ class DbBoard extends StatefulWidget {
 
 class _DbBoardState extends State<DbBoard> {
   final _h = ScrollController();
-  String? _over;
+  String? _over, _landed;
 
   @override
   void dispose() {
@@ -111,7 +112,8 @@ class _DbBoardState extends State<DbBoard> {
             key: ValueKey(r.id),
             padding: const EdgeInsets.only(bottom: Sp.sm),
             child: LayoutBuilder(builder: (context, c) {
-              final card = Pressable(onTap: () => openRow(context, db, r, among: widget.rows), child: _BoardCard(db: db, view: view, row: r));
+              Widget card = Pressable(onTap: () => openRow(context, db, r, among: widget.rows), child: _BoardCard(db: db, view: view, row: r));
+              if (_landed == r.id) card = _Settle(key: ValueKey('${r.id}$key'), child: card);
               final feedback = Material(type: MaterialType.transparency, child: SizedBox(width: c.maxWidth, child: Transform.rotate(angle: .02, child: _BoardCard(db: db, view: view, row: r, lifted: true))));
               final ghost = Opacity(opacity: .3, child: _BoardCard(db: db, view: view, row: r));
               return GestureDetector(
@@ -130,7 +132,10 @@ class _DbBoardState extends State<DbBoard> {
         },
         onLeave: (_) => setState(() => _over = null),
         onAcceptWithDetails: (d) {
-          setState(() => _over = null);
+          setState(() {
+            _over = null;
+            _landed = d.data.id;
+          });
           _move(d.data, p, key);
         },
         builder: (context, cand, _) => AnimatedContainer(
@@ -144,7 +149,7 @@ class _DbBoardState extends State<DbBoard> {
               padding: const EdgeInsets.fromLTRB(Sp.xs, 0, 0, Sp.sm),
               child: Row(children: [
                 const SizedBox(width: Sp.xs),
-                Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(color), shape: BoxShape.circle)),
+                Container(width: 8, height: 8, decoration: sqBox(color: pigment(Color(color)), r: 3)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Row(children: [
@@ -181,6 +186,20 @@ class _DbBoardState extends State<DbBoard> {
       ),
     );
   }
+}
+
+class _Settle extends StatelessWidget {
+  const _Settle({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 0 : 1, end: 0),
+        duration: const Duration(milliseconds: 420),
+        curve: Mo.pop,
+        child: child,
+        builder: (_, t, child) => Transform.rotate(angle: .02 * t, child: Transform.scale(scale: 1 + .035 * t, child: child)),
+      );
 }
 
 class DbGallery extends StatelessWidget {

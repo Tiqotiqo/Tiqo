@@ -204,7 +204,7 @@ class DbTableState extends State<DbTable> {
     final gutter = widget.embedded || touch ? 0.0 : 26.0;
     final side = widget.embedded ? 0.0 : (phone ? 6.0 : (touch ? Sp.lg : 0.0));
     final total = gutter + props.fold<double>(0, (a, p) => a + _w(p)) + 44;
-    _picked.removeWhere((id) => db.row(id) == null);
+    if (_picked.isNotEmpty) _picked.retainAll({for (final r in db.rows) r.id});
     final all = widget.rows.isNotEmpty && widget.rows.every((r) => _picked.contains(r.id));
 
     final header = SizedBox(
@@ -248,9 +248,7 @@ class DbTableState extends State<DbTable> {
       ),
     );
 
-    final rows = [
-      for (final r in widget.rows)
-        _TableRow(
+    Widget line(DbRow r) => _TableRow(
           key: ValueKey(r.id),
           db: db,
           row: r,
@@ -268,8 +266,7 @@ class DbTableState extends State<DbTable> {
           onSelect: (p) => _go(r.id, p),
           onMove: touch ? null : _moveFrom,
           phone: phone,
-        ),
-    ];
+        );
     final foot = SizedBox(
       height: 34 * scale,
       child: Row(children: [
@@ -299,7 +296,7 @@ class DbTableState extends State<DbTable> {
             scrollDirection: Axis.horizontal,
             child: SizedBox(
               width: total,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [header, ...rows, newRow, if (view.calcs.isNotEmpty) foot]),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [header, for (final r in widget.rows) line(r), newRow, if (view.calcs.isNotEmpty) foot]),
             ),
           ),
         ),
@@ -327,14 +324,18 @@ class DbTableState extends State<DbTable> {
                       child: EdgeFade(
                         top: phone ? 0 : 24,
                         bottom: 48,
-                        child: ListView(
+                        child: ListView.builder(
                           padding: EdgeInsets.fromLTRB(0, 0, touch ? 0 : Sp.sm, touch ? 120 : 72),
-                          children: [
-                            if (widget.rows.isEmpty) _Nothing(filtered: widget.filtered || view.filters.isNotEmpty, left: gutter + 10),
-                            ...rows,
-                            newRow,
-                            if (widget.rows.isNotEmpty) foot,
-                          ],
+                          itemCount: max(1, widget.rows.length) + (widget.rows.isEmpty ? 1 : 2),
+                          findChildIndexCallback: (k) {
+                            final i = k is ValueKey<String> ? widget.rows.indexWhere((r) => r.id == k.value) : -1;
+                            return i < 0 ? null : i;
+                          },
+                          itemBuilder: (_, i) {
+                            if (i < widget.rows.length) return line(widget.rows[i]);
+                            if (widget.rows.isEmpty) return i == 0 ? _Nothing(filtered: widget.filtered || view.filters.isNotEmpty, left: gutter + 10) : newRow;
+                            return i == widget.rows.length ? newRow : foot;
+                          },
                         ),
                       ),
                     ),

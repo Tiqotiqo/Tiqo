@@ -39,7 +39,7 @@ class _DbBlockState extends State<DbBlock> {
     }
     final view = db.view(_view);
     final total = viewRows(db, view).length;
-    final cut = view.kind != ViewKind.board && total > blockRows;
+    final cut = const {ViewKind.table, ViewKind.list, ViewKind.gallery}.contains(view.kind) && total > blockRows;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: Sp.sm),
       child: Container(

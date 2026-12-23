@@ -8,8 +8,11 @@ import '../../app/lang.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart' show dateOnly;
 import '../../data/vault.dart';
+import '../calendar/blocks.dart' show Paint2;
 import '../common.dart';
+import '../dots.dart' show pigment;
 import '../kit.dart';
+import '../today/day_strip.dart' show DayNumber;
 import 'db_actions.dart';
 import 'db_cells.dart';
 
@@ -67,13 +70,7 @@ class _DbCalendarState extends State<DbCalendar> {
     addRow(context, db, view, day: day, open: true);
   }
 
-  Color _color(DbRow r) {
-    for (final p in db.props.where((p) => p.type == PropType.select)) {
-      final o = p.option(r.cells[p.id]);
-      if (o != null) return Color(o.color);
-    }
-    return C.muted;
-  }
+  Color _color(DbRow r) => rowColor(db, r);
 
   @override
   Widget build(BuildContext context) {
@@ -225,20 +222,21 @@ class _DbCalendarState extends State<DbCalendar> {
     if (r != null && mounted) await openRow(context, db, r, among: rows);
   }
 
-  String _name(DbRow r) => db.rowTitle(r).isEmpty ? tr('Untitled', 'Sin título') : db.rowTitle(r);
+  String _name(DbRow r) => rowName(db, r);
 
   Widget _chip(DbProp p, DbRow r, {double? width}) {
-    Widget face(bool hot) => Container(
-          width: width,
-          height: 22,
-          padding: const EdgeInsets.symmetric(horizontal: 7),
-          decoration: BoxDecoration(color: hot ? C.picked : (C.light ? C.fillHot : C.s7), borderRadius: BorderRadius.circular(R.xs)),
-          child: Row(mainAxisSize: width == null ? MainAxisSize.max : MainAxisSize.min, children: [
-            Container(width: 6, height: 6, decoration: BoxDecoration(color: _color(r), shape: BoxShape.circle)),
-            const SizedBox(width: 6),
-            Expanded(child: Text(_name(r), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, height: 1.1, color: C.text2))),
-          ]),
-        );
+    Widget face(bool hot) {
+      final tone = Paint2.of(_color(r), hot: hot);
+      return Container(
+        width: width,
+        height: 22,
+        padding: const EdgeInsets.symmetric(horizontal: 7),
+        alignment: Alignment.centerLeft,
+        decoration: BoxDecoration(color: tone.fill, borderRadius: BorderRadius.circular(R.xs)),
+        child: Text(_name(r), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, height: 1.1, color: tone.ink)),
+      );
+    }
+
     final chip = GestureDetector(
       onSecondaryTapUp: (d) => rowMenu(context, db, r, d.globalPosition, among: widget.rows),
       child: Hover(onTap: () => openRow(context, db, r, among: widget.rows), r: R.xs, hoverColor: Colors.transparent, builder: face),
@@ -299,7 +297,7 @@ class _DbCalendarState extends State<DbCalendar> {
               onTap: () => openRow(context, db, r, among: rows),
               padding: const EdgeInsets.symmetric(vertical: 13),
               builder: (_) => Row(children: [
-                Container(width: 8, height: 8, decoration: BoxDecoration(color: _color(r), shape: BoxShape.circle)),
+                Container(width: 8, height: 8, decoration: BoxDecoration(color: pigment(_color(r)), shape: BoxShape.circle)),
                 const SizedBox(width: Sp.md),
                 Expanded(child: Text(_name(r), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text))),
               ]),
@@ -345,20 +343,10 @@ class _CellState extends State<_Cell> {
     final w = widget;
     final today = w.day == dateOnly(DateTime.now());
     final size = w.wide ? 24.0 : 30.0;
-    final number = AnimatedContainer(
-      duration: Mo.fast,
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: today ? C.primary : (w.picked ? C.s7 : Colors.transparent), shape: BoxShape.circle),
-      child: Text('${w.day.day}',
-          textScaler: TextScaler.noScaling,
-          style: TextStyle(
-            fontSize: w.wide ? Fs.xs : Fs.md,
-            fontWeight: today || w.picked ? FontWeight.w700 : FontWeight.w500,
-            color: today ? C.onPrimary : (w.picked ? C.text : (w.inMonth ? C.muted : C.dim)),
-            fontFeatures: const [FontFeature.tabularFigures()],
-          )),
+    final number = SizedBox(
+      width: w.wide ? 30 : size,
+      height: w.wide ? size : 26,
+      child: Center(child: DayNumber(w.day.day, today: today, size: w.wide ? Fs.sm : Fs.md, color: w.picked ? C.text : (w.inMonth ? C.muted : C.dim))),
     );
     if (!w.wide) {
       return GestureDetector(
@@ -370,7 +358,7 @@ class _CellState extends State<_Cell> {
         child: AnimatedContainer(
           duration: Mo.fast,
           margin: const EdgeInsets.all(1),
-          decoration: BoxDecoration(color: w.over ? C.active : Colors.transparent, borderRadius: BorderRadius.circular(R.sm)),
+          decoration: BoxDecoration(color: w.over ? C.active : (w.picked ? C.veil(C.light ? .06 : .075) : Colors.transparent), borderRadius: BorderRadius.circular(R.sm)),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             number,
             const SizedBox(height: 3),
@@ -378,7 +366,7 @@ class _CellState extends State<_Cell> {
               height: 5,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 for (final (i, r) in w.rows.take(3).indexed)
-                  Container(width: 5, height: 5, margin: EdgeInsets.only(left: i == 0 ? 0 : 3), decoration: BoxDecoration(color: w.color(r), shape: BoxShape.circle)),
+                  Container(width: 5, height: 5, margin: EdgeInsets.only(left: i == 0 ? 0 : 3), decoration: BoxDecoration(color: pigment(w.color(r)), shape: BoxShape.circle)),
               ]),
             ),
           ]),
