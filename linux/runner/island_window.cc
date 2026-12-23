@@ -36,10 +36,11 @@ const char* IslandWindow::Unsupported() {
   return nullptr;
 }
 
-IslandWindow::IslandWindow(FlEngine* engine, std::function<void(const char*, bool)> notify)
-    : engine_(engine), notify_(std::move(notify)) {}
+IslandWindow::IslandWindow(FlEngine* engine, Send send) : engine_(engine), send_(std::move(send)) {}
 
 IslandWindow::~IslandWindow() {
+  if (reopen_ != 0) g_source_remove(reopen_);
+  KeepDrag();
   if (window_ != nullptr) {
     GdkScreen* screen = gtk_widget_get_screen(GTK_WIDGET(window_));
     if (screen_handler_ != 0) g_signal_handler_disconnect(screen, screen_handler_);
@@ -93,6 +94,14 @@ bool IslandWindow::Create() {
   gtk_container_add(GTK_CONTAINER(window_), GTK_WIDGET(view_));
   view_id_ = fl_view_get_id(view_);
 
+  gtk_drag_dest_set(GTK_WIDGET(view_), GTK_DEST_DEFAULT_ALL, nullptr, 0, GDK_ACTION_COPY);
+  gtk_drag_dest_add_uri_targets(GTK_WIDGET(view_));
+  gtk_drag_dest_add_text_targets(GTK_WIDGET(view_));
+  g_signal_connect(view_, "drag-motion", G_CALLBACK(OnDragMotion), this);
+  g_signal_connect(view_, "drag-leave", G_CALLBACK(OnDragLeave), this);
+  g_signal_connect(view_, "drag-data-received", G_CALLBACK(OnDragData), this);
+
+  g_signal_connect(window_, "delete-event", G_CALLBACK(OnDelete), this);
   g_signal_connect(window_, "focus-out-event", G_CALLBACK(OnFocusOut), this);
   screen_handler_ = g_signal_connect(screen, "monitors-changed", G_CALLBACK(OnScreenChanged), this);
 
@@ -107,9 +116,79 @@ gboolean IslandWindow::OnFocusOut(GtkWidget*, GdkEvent*, gpointer data) {
   auto* self = static_cast<IslandWindow*>(data);
   if (self->typing_) {
     self->TakeKeyboard(false);
-    if (self->notify_) self->notify_("typing", false);
+    if (self->send_) self->send_("typing", fl_value_new_bool(FALSE));
   }
   return FALSE;
+}
+
+gboolean IslandWindow::OnDelete(GtkWidget*, GdkEvent*, gpointer data) {
+  auto* self = static_cast<IslandWindow*>(data);
+  if (self->reopen_ == 0) self->reopen_ = g_timeout_add(400, Reopen, self);
+  return TRUE;
+}
+
+gboolean IslandWindow::Reopen(gpointer data) {
+  auto* self = static_cast<IslandWindow*>(data);
+  self->reopen_ = 0;
+  gtk_widget_hide(GTK_WIDGET(self->window_));
+  gtk_widget_show(GTK_WIDGET(self->window_));
+  self->ApplyShape();
+  self->Place();
+  return G_SOURCE_REMOVE;
+}
+
+void IslandWindow::KeepDrag() {
+  if (drag_gone_ != 0) g_source_remove(drag_gone_);
+  drag_gone_ = 0;
+}
+
+void IslandWindow::OnDragMotion(GtkWidget*, GdkDragContext*, gint x, gint y, guint, gpointer data) {
+  auto* self = static_cast<IslandWindow*>(data);
+  self->KeepDrag();
+  if (!self->send_) return;
+  const int32_t at[] = {x, y};
+  self->send_("drag", fl_value_new_int32_list(at, 2));
+}
+
+void IslandWindow::OnDragLeave(GtkWidget*, GdkDragContext*, guint, gpointer data) {
+  auto* self = static_cast<IslandWindow*>(data);
+  self->KeepDrag();
+  self->drag_gone_ = g_timeout_add(250, DragGone, self);
+}
+
+gboolean IslandWindow::DragGone(gpointer data) {
+  auto* self = static_cast<IslandWindow*>(data);
+  self->drag_gone_ = 0;
+  if (self->send_) self->send_("drag", fl_value_new_null());
+  return G_SOURCE_REMOVE;
+}
+
+void IslandWindow::OnDragData(GtkWidget*, GdkDragContext*, gint x, gint y, GtkSelectionData* selection, guint, guint,
+                              gpointer data) {
+  auto* self = static_cast<IslandWindow*>(data);
+  self->KeepDrag();
+  if (!self->send_) return;
+  FlValue* args = fl_value_new_map();
+  FlValue* files = fl_value_new_list();
+  g_auto(GStrv) uris = gtk_selection_data_get_uris(selection);
+  for (gchar** uri = uris; uri != nullptr && *uri != nullptr; uri++) {
+    g_autofree gchar* path = g_filename_from_uri(*uri, nullptr, nullptr);
+    if (path != nullptr) {
+      fl_value_append_take(files, fl_value_new_string(path));
+    } else if (uris[1] == nullptr) {
+      fl_value_set_string_take(args, "text", fl_value_new_string(*uri));
+    }
+  }
+  if (uris == nullptr) {
+    g_autofree guchar* text = gtk_selection_data_get_text(selection);
+    if (text != nullptr) {
+      fl_value_set_string_take(args, "text", fl_value_new_string(reinterpret_cast<const gchar*>(text)));
+    }
+  }
+  fl_value_set_string_take(args, "files", files);
+  fl_value_set_string_take(args, "x", fl_value_new_float(x));
+  fl_value_set_string_take(args, "y", fl_value_new_float(y));
+  self->send_("drop", args);
 }
 
 void IslandWindow::OnScreenChanged(GdkScreen*, gpointer data) { static_cast<IslandWindow*>(data)->Place(); }

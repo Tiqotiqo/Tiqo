@@ -10,6 +10,8 @@ add_executable(${BINARY_NAME}
   "main.cc"
   "my_application.cc"
   "island_window.cc"
+  "splash.cc"
+  "glass.cc"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
 
@@ -34,5 +36,12 @@ endif()
 
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK ${CMAKE_DL_LIBS})
+
+# Opcional: con él, KWin difumina lo que hay detrás de la ventana translúcida. Va después de gtk-layer-shell.
+pkg_check_modules(WAYLAND_CLIENT IMPORTED_TARGET wayland-client)
+if(WAYLAND_CLIENT_FOUND)
+  target_compile_definitions(${BINARY_NAME} PRIVATE HAVE_WAYLAND_CLIENT)
+  target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::WAYLAND_CLIENT)
+endif()
 
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")

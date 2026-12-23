@@ -10,7 +10,9 @@
 
 class IslandWindow {
  public:
-  IslandWindow(FlEngine* engine, std::function<void(const char*, bool)> notify);
+  using Send = std::function<void(const char*, FlValue*)>;
+
+  IslandWindow(FlEngine* engine, Send send);
   ~IslandWindow();
 
   static const char* Unsupported();
@@ -24,14 +26,24 @@ class IslandWindow {
  private:
   static gboolean OnFocusOut(GtkWidget* widget, GdkEvent* event, gpointer data);
   static void OnScreenChanged(GdkScreen* screen, gpointer data);
+  static gboolean OnDelete(GtkWidget* widget, GdkEvent* event, gpointer data);
+  static gboolean Reopen(gpointer data);
+  static void OnDragMotion(GtkWidget* widget, GdkDragContext* context, gint x, gint y, guint time, gpointer data);
+  static void OnDragLeave(GtkWidget* widget, GdkDragContext* context, guint time, gpointer data);
+  static void OnDragData(GtkWidget* widget, GdkDragContext* context, gint x, gint y, GtkSelectionData* selection,
+                         guint info, guint time, gpointer data);
+  static gboolean DragGone(gpointer data);
+  void KeepDrag();
   void Place();
   void ApplyShape();
 
   FlEngine* engine_;
-  std::function<void(const char*, bool)> notify_;
+  Send send_;
   GtkWindow* window_ = nullptr;
   FlView* view_ = nullptr;
   gulong screen_handler_ = 0;
+  guint reopen_ = 0;
+  guint drag_gone_ = 0;
   int64_t view_id_ = -1;
   int width_ = 680;
   int height_ = 460;

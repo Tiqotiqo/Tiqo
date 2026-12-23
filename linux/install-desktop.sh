@@ -43,13 +43,16 @@ cat > "$DESKTOP" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Tiqotiqo
-GenericName=Tareas y calendario
-Comment=Tareas, calendario, hábitos y Focus. Sin conexión.
+GenericName=Tasks and calendar
+GenericName[es]=Tareas y calendario
+Comment=Tasks, calendar, habits, Focus, notes and studies
+Comment[es]=Tareas, calendario, hábitos, Focus, notas y estudios
 Exec="$APP_DIR/tiqo" %U
 Icon=$ID
 Terminal=false
 Categories=Office;ProjectManagement;Calendar;
-Keywords=tareas;todo;calendario;hábitos;pomodoro;focus;notas;
+Keywords=tasks;todo;calendar;habits;pomodoro;focus;notes;
+Keywords[es]=tareas;calendario;hábitos;pomodoro;focus;notas;
 StartupWMClass=$ID
 StartupNotify=true
 X-GNOME-UsesNotifications=true

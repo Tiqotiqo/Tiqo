@@ -21,6 +21,7 @@ cat > "$out/AppDir/$id.desktop" <<DESKTOP
 Type=Application
 Name=Tiqotiqo
 Comment=Tasks, calendar, habits, Focus, notes and studies
+Comment[es]=Tareas, calendario, hábitos, Focus, notas y estudios
 Exec=tiqo %U
 Icon=$id
 Terminal=false
