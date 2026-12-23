@@ -4,11 +4,14 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../logic/epub.dart';
 import '../common.dart';
 import '../kit.dart';
+import 'marker.dart';
+import 'page_curl.dart';
 import 'page_layout.dart';
 import 'read_marks.dart';
 import 'reader_kit.dart';
@@ -29,8 +32,9 @@ class EpubBody extends StatefulWidget {
 
 typedef _At = ({int section, int leaf});
 
+const _leafEase = Cubic(.42, 0, .24, 1);
+
 class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin implements ReaderPort {
-  /// De -1 (hoja anterior) a 1 (la siguiente).
   late final _slide = AnimationController(vsync: this, lowerBound: -1, upperBound: 1, value: 0);
   late final _flash = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
   final _sel = ValueNotifier<(int, int)?>(null);
@@ -47,6 +51,17 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
   int _selFrom = 0;
   bool _touchSel = false;
 
+  final _sheets = <_At, GlobalKey>{};
+  CurlShots? _shots;
+  bool _shooting = false;
+  bool _noCurl = false;
+  double _tilt = 1;
+  bool _mouseTurn = false;
+
+  late final AnimationController _stroke;
+  late Set<String> _known;
+  String? _newest;
+
   final _scroll = ScrollController();
   int _pivot = 0;
   double _nudge = 0;
@@ -54,10 +69,13 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
 
   EpubBook get book => widget.book;
   bool get _paged => !widget.prefs.scroll;
+  bool get _curl => widget.prefs.curl && !_noCurl;
 
   @override
   void initState() {
     super.initState();
+    _stroke = AnimationController(vsync: this, duration: const Duration(milliseconds: 420), value: 1);
+    _known = {for (final m in widget.marks) m.id};
     widget.ctl.port = this;
     _scroll.addListener(_scrolled);
     _sel.addListener(_regrip);
@@ -74,8 +92,10 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
   @override
   void dispose() {
     _tell?.cancel();
+    _shots?.dispose();
     _slide.dispose();
     _flash.dispose();
+    _stroke.dispose();
     _sel.dispose();
     _scroll.dispose();
     super.dispose();
@@ -126,7 +146,7 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
     final p = widget.prefs;
     final i = widget.insets;
     final wide = box.width - i.horizontal;
-    final two = _paged && box.width >= 1000 && box.height >= 480;
+    final two = widget.prefs.opensInTwo(box);
     const gutter = 88.0;
     final room = two ? (wide - gutter) / 2 : wide;
     final type = PageType(prefs: p, width: min(room, p.measure * scale).floorToDouble(), height: max(120, box.height - i.vertical), scale: scale);
@@ -136,6 +156,8 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
       _setter = PageSetter(book, type);
       _made.clear();
     }
+    _sheets.clear();
+    _dropShots();
     _two = two;
     _box = box;
     _slide.value = 0;
@@ -201,8 +223,9 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
       _land();
       return;
     }
-    final left = (dir - _slide.value).abs().clamp(.3, 1.0);
-    _slide.animateTo(dir.toDouble(), duration: Duration(milliseconds: (Mo.panel.inMilliseconds * 1.35 * left).round()), curve: Mo.settle).whenCompleteOrCancel(() {
+    final left = (dir - _slide.value).abs().clamp(.3, 1.0), held = _slide.value != 0;
+    if (!held) _tilt = 1;
+    _slide.animateTo(dir.toDouble(), duration: Duration(milliseconds: (_curl ? 340 + 300 * left : Mo.panel.inMilliseconds * 1.35 * left).round()), curve: _curl && !held ? _leafEase : Mo.settle).whenCompleteOrCancel(() {
       if (mounted && _going == dir && _slide.value == dir) _land();
     });
   }
@@ -212,6 +235,7 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
     _going = 0;
     final n = dir == 0 || _at == null ? null : _beside(_at!, dir);
     _slide.value = 0;
+    _dropShots();
     if (n == null) return;
     setState(() => _at = n);
     _anchor = _shown().$1;
@@ -252,10 +276,16 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
 
   @override
   void refresh() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final now = {for (final m in widget.marks) m.id}, born = now.difference(_known);
+    _known = now;
+    if (born.length == 1 && !reduceMotion) {
+      _newest = born.single;
+      _stroke.forward(from: 0);
+    }
+    setState(() {});
   }
 
-  // Scroll seguido
 
   (int, int)? _visible() {
     final host = context.findRenderObject();
@@ -299,7 +329,6 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
     });
   }
 
-  // Tocar y seleccionar
 
   (_SliceViewState, int)? _hit(Offset global, {bool near = false}) {
     _SliceViewState? best;
@@ -332,7 +361,6 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
     if (t == null) return (offset, offset);
     final raw = book.blocks[b].text;
     if (raw.isEmpty) return (offset, offset);
-    // Entre dos palabras se coge la de al lado, no el hueco.
     var at = min(c, raw.length - 1);
     while (at > 0 && raw[at].trim().isEmpty) {
       at--;
@@ -449,6 +477,19 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
     setState(() {});
   }
 
+  bool _grabs(Offset at) {
+    if (!_paged || _hit(at) != null) return false;
+    final x = (context.findRenderObject()! as RenderBox).globalToLocal(at).dx, edge = max(28.0, widget.insets.left * .9);
+    return x < edge || x > _box.width - edge;
+  }
+
+  void _pull0(Offset global) {
+    if (_going != 0) _land();
+    clear();
+    _pull = 0;
+    _tilt = (context.findRenderObject()! as RenderBox).globalToLocal(global).dy > _box.height * .42 ? 1 : -1;
+  }
+
   void _selStart(Offset at, {bool word = false}) {
     final h = _hit(at, near: true);
     if (h == null) return;
@@ -481,7 +522,6 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
     setState(() {});
   }
 
-  // Dibujo
 
   Map<Type, GestureRecognizerFactory> get _gestures => {
         TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(TapGestureRecognizer.new, (r) => r.onTapUp = _tapped),
@@ -496,19 +536,18 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
           () => PanGestureRecognizer(supportedDevices: const {PointerDeviceKind.mouse}),
           (r) => r
             ..dragStartBehavior = DragStartBehavior.down
-            ..onStart = ((d) => _selStart(d.globalPosition))
-            ..onUpdate = ((d) => _selMove(d.globalPosition))
-            ..onEnd = ((_) => _offer()),
+            ..onStart = ((d) {
+              _mouseTurn = _grabs(d.globalPosition);
+              _mouseTurn ? _pull0(d.globalPosition) : _selStart(d.globalPosition);
+            })
+            ..onUpdate = ((d) => _mouseTurn ? _dragged(d) : _selMove(d.globalPosition))
+            ..onEnd = ((d) => _mouseTurn ? _dropped(d) : _offer()),
         ),
         if (_paged)
           HorizontalDragGestureRecognizer: GestureRecognizerFactoryWithHandlers<HorizontalDragGestureRecognizer>(
             () => HorizontalDragGestureRecognizer(supportedDevices: const {PointerDeviceKind.touch, PointerDeviceKind.stylus, PointerDeviceKind.trackpad}),
             (r) => r
-              ..onStart = ((_) {
-                if (_going != 0) _land();
-                clear();
-                _pull = 0;
-              })
+              ..onStart = ((d) => _pull0(d.globalPosition))
               ..onUpdate = _dragged
               ..onEnd = _dropped,
           ),
@@ -522,10 +561,12 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
   }
 
   void _dropped(DragEndDetails d) {
-    final v = -(d.primaryVelocity ?? 0) / _box.width;
+    final v = -d.velocity.pixelsPerSecond.dx / _box.width;
     final dir = _pull > 0 ? 1 : -1;
     if ((_pull.abs() > .3 && v * dir > -.4) || v * dir > .6) return turn(dir);
-    _slide.animateTo(0, duration: Mo.slow, curve: Mo.settle);
+    _slide.animateTo(0, duration: Mo.slow, curve: Mo.settle).whenCompleteOrCancel(() {
+      if (mounted && _slide.value == 0) _dropShots();
+    });
   }
 
   void _wheel(PointerSignalEvent e) {
@@ -555,12 +596,37 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
     );
   }
 
+  void _dropShots() {
+    final s = _shots;
+    _shots = null;
+    if (s != null) WidgetsBinding.instance.addPostFrameCallback((_) => s.dispose());
+  }
+
+  void _shoot(_At lo, _At hi) {
+    if (_shooting) return;
+    _shooting = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _shooting = false;
+      if (!mounted) return;
+      final a = _sheets[lo]?.currentContext?.findRenderObject(), b = _sheets[hi]?.currentContext?.findRenderObject();
+      if (a is! RenderRepaintBoundary || b is! RenderRepaintBoundary) return;
+      try {
+        final dpr = MediaQuery.devicePixelRatioOf(context);
+        final next = CurlShots(lo, hi, a.toImageSync(pixelRatio: dpr), b.toImageSync(pixelRatio: dpr), dpr);
+        _dropShots();
+        setState(() => _shots = next);
+      } catch (_) {
+        setState(() => _noCurl = true);
+      }
+    });
+  }
+
   Widget _spread(_At a, {required bool live}) {
     final l = _leaves(a.section);
     final skin = widget.prefs.skin;
     Leaf? at(int i) => i < l.length ? l[i] : null;
     return RepaintBoundary(
-      key: ValueKey(a),
+      key: _sheets[a] ??= GlobalKey(),
       child: ColoredBox(
         color: skin.page,
         child: Stack(children: [
@@ -599,12 +665,25 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
 
   Widget _pages() {
     final a = _at!;
+    if (_sheets.length > 12) _sheets.removeWhere((k, _) => k != a);
+    final made = <_At, Widget>{};
+    Widget still(_At x) => made[x] ??= _spread(x, live: x == a);
     return AnimatedBuilder(
       animation: _slide,
       builder: (context, _) {
         final v = _slide.value, w = _box.width;
-        if (v == 0) return _spread(a, live: true);
+        if (v == 0) return Stack(fit: StackFit.expand, children: [still(a)]);
         final other = _beside(a, v > 0 ? 1 : -1);
+        if (_curl && other != null) {
+          final lo = v > 0 ? a : other, hi = v > 0 ? other : a, shots = _shots;
+          final fits = shots != null && shots.lo == lo && shots.hi == hi;
+          if (!fits) _shoot(lo, hi);
+          return Stack(fit: StackFit.expand, children: [
+            still(other),
+            still(a),
+            if (fits) CustomPaint(painter: CurlPainter(shots: shots, turned: v > 0 ? v : 1 + v, two: _two, skin: widget.prefs.skin, tilt: _tilt)),
+          ]);
+        }
         final under = v > 0 ? other : a, over = v > 0 ? a : other;
         final x = over == null ? -v * w : (v > 0 ? -v * w : (-1 - v) * w);
         final open = over == null ? 0.0 : -x / w;
@@ -613,7 +692,7 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
             Transform.translate(
               offset: Offset(over == null ? x : (1 - open) * w * .14, 0),
               child: Stack(fit: StackFit.expand, children: [
-                _spread(under, live: under == a),
+                still(under),
                 IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: (widget.prefs.skin.dark ? .42 : .16) * (1 - open)))),
               ]),
             )
@@ -624,7 +703,7 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
               offset: Offset(x, 0),
               child: DecoratedBox(
                 decoration: BoxDecoration(boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .5 * (1 - open).clamp(0, 1)), blurRadius: 32, offset: const Offset(6, 0))]),
-                child: _spread(over, live: over == a),
+                child: still(over),
               ),
             ),
         ]);
@@ -674,7 +753,6 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
     );
   }
 
-  /// Las asas se miden al tocar, con la hoja ya colocada.
   (Offset, Offset)? _ends;
 
   void _regrip() {
@@ -705,7 +783,7 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
           behavior: HitTestBehavior.opaque,
           onPanUpdate: (d) => _grip(start, d.globalPosition + Offset(0, start ? 18 : -18)),
           onPanEnd: (_) => _offer(),
-          child: SizedBox(width: 44, height: 44, child: Center(child: Container(width: 13, height: 13, decoration: BoxDecoration(shape: BoxShape.circle, color: C.blue, border: Border.all(color: widget.prefs.skin.page, width: 2))))),
+          child: SizedBox(width: 44, height: 44, child: Center(child: Container(width: 13, height: 13, decoration: BoxDecoration(shape: BoxShape.circle, color: Dk.blue, border: Border.all(color: widget.prefs.skin.page, width: 2))))),
         ),
       );
     }
@@ -803,13 +881,12 @@ class _SliceViewState extends State<_SliceView> {
     }
     final paint = CustomPaint(
       size: Size.infinite,
-      painter: _SlicePainter(h.book, s, h.widget.prefs.skin, [for (final m in h.widget.marks) if (!m.flag) m], h._sel, h._lit, h._flash, h._setter!.type.size),
+      painter: _SlicePainter(h.book, s, h.widget.prefs.skin, [for (final m in h.widget.marks) if (!m.flag) m], h._sel, h._lit, h._flash, h._setter!.type.size, h._stroke, h._newest),
     );
     return b.text.isEmpty ? paint : Semantics(label: b.text.substring(min(s.from, b.text.length), min(s.to, b.text.length)), header: b.kind == BlockKind.heading, child: paint);
   }
 }
 
-/// Las cajas de un tramo de texto dentro de una hoja, de línea en línea y sin huecos.
 List<Rect> sliceBoxes(EpubBook book, Slice s, int a, int z) {
   final l = s.laid;
   final base = book.starts[l.index];
@@ -835,7 +912,7 @@ List<Rect> sliceBoxes(EpubBook book, Slice s, int a, int z) {
 }
 
 class _SlicePainter extends CustomPainter {
-  _SlicePainter(this.book, this.s, this.skin, this.marks, this.sel, this.lit, this.flash, this.size) : super(repaint: Listenable.merge([sel, flash]));
+  _SlicePainter(this.book, this.s, this.skin, this.marks, this.sel, this.lit, this.flash, this.size, this.stroke, this.newest) : super(repaint: Listenable.merge([sel, flash, stroke]));
   final EpubBook book;
   final Slice s;
   final ReaderSkin skin;
@@ -844,6 +921,8 @@ class _SlicePainter extends CustomPainter {
   final (int, int)? lit;
   final Animation<double> flash;
   final double size;
+  final Animation<double> stroke;
+  final String? newest;
 
   void _glaze(Canvas c, int a, int z, Color color) {
     final p = Paint()..color = color;
@@ -875,10 +954,14 @@ class _SlicePainter extends CustomPainter {
       return;
     }
     for (final m in marks) {
-      _glaze(canvas, m.from(book), m.to(book), m.color.withValues(alpha: skin.glaze));
+      final a = m.from(book), z = m.to(book);
+      final boxes = sliceBoxes(book, s, a, z);
+      if (boxes.isEmpty) continue;
+      final base = book.starts[l.index];
+      drawMarker(canvas, boxes, m.ink, dark: skin.dark, seed: m.id.hashCode, opens: a - base >= s.from, ends: z - base <= s.to, drawn: m.id == newest ? stroke.value : 1);
     }
-    if (lit case (final a, final z)) _glaze(canvas, a, z, C.amber.withValues(alpha: (skin.dark ? .5 : .6) * (1 - Mo.exit.transform(flash.value))));
-    if (sel.value case (final a, final z)) _glaze(canvas, min(a, z), max(a, z), C.blue.withValues(alpha: skin.dark ? .38 : .26));
+    if (lit case (final a, final z)) _glaze(canvas, a, z, const Color(0xFFFFB020).withValues(alpha: (skin.dark ? .5 : .6) * (1 - Mo.exit.transform(flash.value))));
+    if (sel.value case (final a, final z)) _glaze(canvas, min(a, z), max(a, z), Dk.blue.withValues(alpha: skin.dark ? .38 : .26));
     if (b.kind == BlockKind.quote) {
       final x = l.left - size * .8;
       canvas.drawRRect(RRect.fromLTRBR(x, 2, x + 3, box.height - 2, const Radius.circular(2)), Paint()..color = skin.faint.withValues(alpha: .55));

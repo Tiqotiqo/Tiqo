@@ -11,9 +11,13 @@ import '../kit.dart';
 import 'read_marks.dart';
 import 'reader_skin.dart';
 
+bool safeLink(String url) {
+  final u = Uri.tryParse(url);
+  return u != null && (u.scheme == 'mailto' && u.path.isNotEmpty || (u.scheme == 'https' || u.scheme == 'http') && u.host.isNotEmpty);
+}
+
 enum ReadMove { still, turn, jump }
 
-/// Lo que se está viendo. Las medidas van en letras; en un PDF cada página cuenta como [pageUnit].
 class ReaderNow {
   const ReaderNow({required this.place, required this.from, required this.to, required this.total, this.chapter = '', this.chapterLeft = 0, this.text = '', this.move = ReadMove.still, this.last = false, this.first = false});
   final String place;
@@ -33,7 +37,6 @@ class ReaderNow {
 
 const pageUnit = 1600;
 
-/// Un trozo de texto elegido, o un subrayado que ya estaba.
 class ReaderPick {
   const ReaderPick({required this.text, required this.rect, this.fresh, this.mark});
   final String text;
@@ -102,7 +105,6 @@ class InkIcon extends StatelessWidget {
       );
 }
 
-/// Un botón que se pinta con la tinta de la hoja.
 class InkBtn extends StatelessWidget {
   const InkBtn(this.label, {super.key, required this.skin, required this.onTap, this.icon});
   final String label;
@@ -125,7 +127,6 @@ class InkBtn extends StatelessWidget {
       );
 }
 
-/// La línea de avance: se arrastra, y los cortes son los capítulos.
 class ReadTrack extends StatefulWidget {
   const ReadTrack({super.key, required this.at, required this.cuts, required this.skin, required this.label, required this.onGo});
   final double at;
@@ -188,8 +189,8 @@ class _ReadTrackState extends State<ReadTrack> {
                             child: Builder(builder: (_) {
                               final (t, s) = widget.label(shown);
                               return Column(mainAxisSize: MainAxisSize.min, children: [
-                                if (t.isNotEmpty) Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text, height: 1.35)),
-                                Text(s, maxLines: 1, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted, height: 1.35, fontFeatures: [FontFeature.tabularFigures()])),
+                                if (t.isNotEmpty) Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text, height: 1.35)),
+                                Text(s, maxLines: 1, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted, height: 1.35, fontFeatures: [FontFeature.tabularFigures()])),
                               ]);
                             }),
                           ),
@@ -232,7 +233,6 @@ class _TrackPainter extends CustomPainter {
   bool shouldRepaint(_TrackPainter old) => old.at != at || old.held != held || old.skin != skin || !listEquals(old.cuts, cuts);
 }
 
-/// Lo que se puede hacer con un trozo de texto.
 class PickBar extends StatelessWidget {
   const PickBar({super.key, required this.pick, required this.onInk, required this.onNote, required this.onCopy, required this.onCard, required this.onQuote, required this.onTiqo, required this.onErase});
   final ReaderPick pick;
@@ -277,7 +277,7 @@ class PickBar extends StatelessWidget {
               onTap: onNote,
               r: R.md,
               padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: 6),
-              builder: (_) => SizedBox(height: 32, width: double.infinity, child: Align(alignment: Alignment.centerLeft, child: Text(m.note, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.text2, height: 1.3)))),
+              builder: (_) => SizedBox(height: 32, width: double.infinity, child: Align(alignment: Alignment.centerLeft, child: Text(m.note, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.text2, height: 1.3)))),
             ),
           SizedBox(
             height: 44,
@@ -296,11 +296,11 @@ class PickBar extends StatelessWidget {
                       height: 44,
                       child: Center(
                         child: Container(
-                          width: 22,
-                          height: 22,
+                          width: 24,
+                          height: 24,
                           alignment: Alignment.center,
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: c),
-                          child: m?.ink == i ? const Icon(IcF.check, size: 13, color: C.onPrimary) : null,
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: c, border: Border.all(color: C.lineSoft)),
+                          child: m?.ink == i ? Icon(IcF.check, size: 13, color: Dk.onPrimary) : null,
                         ),
                       ),
                     ),
@@ -323,7 +323,6 @@ class PickBar extends StatelessWidget {
   }
 }
 
-/// Dónde cae la barra: encima de lo elegido si cabe, y si no, debajo.
 Offset pickSpot(Rect r, Size bar, Size screen, EdgeInsets safe) {
   final x = (r.center.dx - bar.width / 2).clamp(Sp.sm, max(Sp.sm, screen.width - bar.width - Sp.sm)).toDouble();
   final above = r.top - bar.height - Sp.md, below = r.bottom + 28;

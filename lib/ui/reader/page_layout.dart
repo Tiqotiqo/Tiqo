@@ -20,10 +20,9 @@ class PageType {
   bool operator ==(Object other) => other is PageType && other.hashCode == hashCode;
 
   @override
-  int get hashCode => Object.hash(width, height, scale, prefs.size, prefs.font, prefs.air, prefs.tone, prefs.justify);
+  int get hashCode => Object.hash(width, height, scale, prefs.size, prefs.font, prefs.air, prefs.skin.ink, prefs.justify);
 }
 
-/// Un bloque ya medido a un ancho.
 class LaidBlock {
   LaidBlock(this.index, this.block, {required this.width, this.left = 0, this.before = 0, this.after = 0, this.text, this.marker, this.cells = const [], this.cellWidth = 0, required this.height, this.lines = const []});
   final int index;
@@ -38,7 +37,6 @@ class LaidBlock {
   final double cellWidth;
   final double height;
 
-  /// El borde de arriba de cada línea, y al final el de abajo de la última.
   final List<double> lines;
 
   int get count => max(0, lines.length - 1);
@@ -56,7 +54,6 @@ class LaidBlock {
   }
 }
 
-/// Lo que se ve de un bloque en una hoja.
 class Slice {
   const Slice(this.laid, this.top, {this.cut = 0, required this.height, required this.from, required this.to, this.pictureScale = 1});
   final LaidBlock laid;

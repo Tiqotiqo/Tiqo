@@ -13,7 +13,6 @@ import '../library/shelf_art.dart';
 import '../mascot.dart';
 import 'reader_skin.dart';
 
-/// La última hoja: el libro cerrado sobre su balda, lo que ha dado de sí y la nota que le pones.
 class ReaderEnd extends StatefulWidget {
   const ReaderEnd({super.key, required this.book, required this.skin, required this.marks, required this.onRate, required this.onBack, required this.onNote, required this.onDone});
   final Book book;
@@ -44,8 +43,8 @@ class _ReaderEndState extends State<ReaderEnd> with SingleTickerProviderStateMix
   }
 
   Widget _fact(String n, String l) => Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(n, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.6, height: 1.2, fontFeatures: [FontFeature.tabularFigures()])),
-        Text(l, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, height: 1.4)),
+        Text(n, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.6, height: 1.2, fontFeatures: [FontFeature.tabularFigures()])),
+        Text(l, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, height: 1.4)),
       ]);
 
   @override
@@ -71,13 +70,13 @@ class _ReaderEndState extends State<ReaderEnd> with SingleTickerProviderStateMix
                   height: 236 + ShelfPlank.height(.9) - ShelfPlank.stand * .9,
                   child: Stack(alignment: Alignment.topCenter, children: [
                     const Positioned(left: 0, right: 0, top: 236 - ShelfPlank.stand * .9, child: ShelfPlank(scale: .9)),
-                    if (mascotOn) const Positioned(right: 0, bottom: ShelfPlank.top * .9 + ShelfPlank.face * .9 + ShelfPlank.shade * .9 - ShelfPlank.stand * .9 - 8, child: Mascot(mood: TiqoMood.happy, size: 74)),
+                    if (mascotOn) Positioned(right: 0, bottom: ShelfPlank.top * .9 + ShelfPlank.face * .9 + ShelfPlank.shade * .9 - ShelfPlank.stand * .9 - 8, child: Mascot(mood: TiqoMood.happy, size: 74)),
                     SizedBox(width: 190, height: 236, child: BookCover(book: b)),
                   ]),
                 ),
-                Text(tr('You\'ve finished it', 'Lo has terminado'), textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1.15)),
+                Text(tr('You\'ve finished it', 'Lo has terminado'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1.15)),
                 const SizedBox(height: 6),
-                Text(b.author.isEmpty ? bookName(b) : tr('${bookName(b)}, by ${b.author}', '${bookName(b)}, de ${b.author}'), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted, height: 1.4)),
+                Text(b.author.isEmpty ? bookName(b) : tr('${bookName(b)}, by ${b.author}', '${bookName(b)}, de ${b.author}'), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted, height: 1.4)),
                 const SizedBox(height: Sp.xl),
                 Wrap(spacing: Sp.x2, runSpacing: Sp.md, alignment: WrapAlignment.center, children: [
                   if (b.pages > 0) _fact('${b.pages}', b.pages == 1 ? tr('page', 'página') : tr('pages', 'páginas')),
@@ -102,7 +101,6 @@ class _ReaderEndState extends State<ReaderEnd> with SingleTickerProviderStateMix
   }
 }
 
-/// Puntos que suben y se apagan.
 class _Dots extends CustomPainter {
   const _Dots(this.t);
   final double t;
@@ -110,7 +108,7 @@ class _Dots extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rnd = Random(12);
-    const inks = [C.amber, C.rose, C.blue, C.green, C.text];
+    final inks = [C.amber, C.rose, C.blue, C.green, C.text];
     for (var i = 0; i < 110; i++) {
       final a = -pi / 2 + (rnd.nextDouble() - .5) * 2.7, far = (.18 + rnd.nextDouble() * .62) * size.shortestSide * .95, late = rnd.nextDouble() * .16, r = 2.0 + rnd.nextInt(3);
       final k = ((t - late) / (1 - late)).clamp(0.0, 1.0);

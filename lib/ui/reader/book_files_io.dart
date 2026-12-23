@@ -5,8 +5,6 @@ import '../../app/native/win_native.dart' show isDesktop;
 import '../../data/app_state.dart';
 import '../../data/vault.dart';
 
-/// Los archivos de los libros. En el ordenador se lee el original y se guarda una copia si es pequeño;
-/// en el móvil siempre hay copia propia, porque la ruta que da el sistema caduca.
 abstract final class BookFiles {
   static const ready = true;
   static const small = 40 << 20;

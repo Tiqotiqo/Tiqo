@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -10,10 +11,11 @@ import '../kit.dart';
 import '../library/book_art.dart';
 import '../library/book_intake.dart';
 import 'book_files.dart';
+import 'book_scene.dart';
+import 'paper.dart';
 import 'reader_page.dart';
 import 'reader_skin.dart';
 
-/// Abre el libro por donde ibas. Si su archivo ya no está, deja elegirlo otra vez.
 Future<void> readBook(BuildContext context, Book b) async {
   var path = BookFiles.locate(b);
   if (path == null) {
@@ -23,7 +25,7 @@ Future<void> readBook(BuildContext context, Book b) async {
       builder: (ctx) => SqAlert(
         title: tr('I can\'t find its file', 'No encuentro su archivo'),
         actions: dialogActions(ctx, ok: tr('Choose the file', 'Elegir archivo'), onOk: () => Navigator.pop(ctx, true)),
-        child: Text(tr('“${b.fileName}” has moved or been deleted. Choose it again and you\'ll go on from where you were.', '«${b.fileName}» se ha movido o borrado. Elígelo otra vez y sigues por donde ibas.'), style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted, height: 1.45)),
+        child: Text(tr('“${b.fileName}” has moved or been deleted. Choose it again and you\'ll go on from where you were.', '«${b.fileName}» se ha movido o borrado. Elígelo otra vez y sigues por donde ibas.'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted, height: 1.45)),
       ),
     );
     if (again != true || !context.mounted || !await giveFile(context, b) || !context.mounted) return;
@@ -31,16 +33,15 @@ Future<void> readBook(BuildContext context, Book b) async {
     if (path == null) return;
   }
   haptic();
+  PaperStock.load();
   if (!context.mounted) return;
-  final skin = ReaderPrefs.load().skin;
-  await Navigator.of(context, rootNavigator: true).push<void>(BookRoute(book: b, page: ReaderPage(book: b, path: path), paper: skin.page));
+  await Navigator.of(context, rootNavigator: true).push<void>(BookRoute(book: b, page: ReaderPage(book: b, path: path)));
 }
 
 class BookRoute extends PageRoute<void> {
-  BookRoute({required this.book, required this.page, required this.paper});
+  BookRoute({required this.book, required this.page});
   final Book book;
   final Widget page;
-  final Color paper;
 
   @override
   Color? get barrierColor => null;
@@ -49,9 +50,9 @@ class BookRoute extends PageRoute<void> {
   @override
   bool get maintainState => true;
   @override
-  Duration get transitionDuration => reduceMotion ? Mo.base : const Duration(milliseconds: 980);
+  Duration get transitionDuration => reduceMotion ? Mo.base : const Duration(milliseconds: 1240);
   @override
-  Duration get reverseTransitionDuration => reduceMotion ? Mo.base : const Duration(milliseconds: 660);
+  Duration get reverseTransitionDuration => reduceMotion ? Mo.base : const Duration(milliseconds: 860);
   @override
   bool canTransitionTo(TransitionRoute<dynamic> nextRoute) => false;
 
@@ -59,15 +60,13 @@ class BookRoute extends PageRoute<void> {
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) => page;
 
   @override
-  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => reduceMotion ? FadeTransition(opacity: animation, child: child) : BookFlight(book: book, animation: animation, paper: paper, child: child);
+  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => reduceMotion ? FadeTransition(opacity: animation, child: child) : BookFlight(book: book, animation: animation, child: child);
 }
 
-/// El libro sale de su sitio, se pone de frente, abre la tapa y su página crece hasta ser la pantalla.
 class BookFlight extends StatefulWidget {
-  const BookFlight({super.key, required this.book, required this.animation, required this.paper, required this.child});
+  const BookFlight({super.key, required this.book, required this.animation, required this.child});
   final Book book;
   final Animation<double> animation;
-  final Color paper;
   final Widget child;
 
   @override
@@ -75,10 +74,20 @@ class BookFlight extends StatefulWidget {
 }
 
 class _BookFlightState extends State<BookFlight> {
-  static const _face = .36;
+  final _once = SnapshotController(allowSnapshotting: true);
   BookPose? _from;
+  late ReaderPrefs _prefs = ReaderPrefs.load();
+  late double _read = _part;
+  ui.Image? _sharp;
   Size _size = Size.zero;
   bool _asked = false;
+
+  double get _part {
+    final b = widget.book;
+    return b.status == BookStatus.finished && b.place.isEmpty ? 0 : b.progress.clamp(0, 1).toDouble();
+  }
+
+  bool get _two => !widget.book.isPdf && _prefs.opensInTwo(_size);
 
   @override
   void initState() {
@@ -94,11 +103,29 @@ class _BookFlightState extends State<BookFlight> {
 
   void _take() {
     _from = BookCover.poseOf(widget.book.id, _size);
+    _prefs = ReaderPrefs.load();
+    _read = _part;
     if (_from == null) return;
-    // Se avisa cuando ya se está montando el árbol: al hueco le toca en el fotograma siguiente.
+    _sharpen(_from!);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !widget.animation.isCompleted) BookCover.flying.value = widget.book.id;
     });
+  }
+
+  Future<void> _sharpen(BookPose p) async {
+    final raw = p.image;
+    if (raw == null || _sharp != null) return;
+    try {
+      final tall = (BookScene.tallIn(_size, p.shape.ratio) * MediaQuery.devicePixelRatioOf(context)).round();
+      final buf = await ui.ImmutableBuffer.fromUint8List(raw);
+      final d = await ui.ImageDescriptor.encoded(buf);
+      final codec = await d.instantiateCodec(targetHeight: min(tall, d.height));
+      final im = (await codec.getNextFrame()).image;
+      codec.dispose();
+      if (!mounted) return im.dispose();
+      setState(() => _sharp = im);
+      _once.clear();
+    } catch (_) {}
   }
 
   void _status(AnimationStatus s) {
@@ -111,74 +138,63 @@ class _BookFlightState extends State<BookFlight> {
   @override
   void dispose() {
     widget.animation.removeStatusListener(_status);
+    _once.dispose();
+    _sharp?.dispose();
     if (BookCover.flying.value == widget.book.id) WidgetsBinding.instance.addPostFrameCallback((_) => BookCover.flying.value = null);
     super.dispose();
   }
 
-  static double _span(double t, double a, double z) => ((t - a) / (z - a)).clamp(0.0, 1.0);
-
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-        animation: widget.animation,
+        animation: Listenable.merge([widget.animation, PaperStock.ready]),
         child: widget.child,
         builder: (context, child) {
           final t = widget.animation.value;
-          // El primer fotograma de una ruta va fuera de escena y ya acabado: se espera al de verdad.
           if (!_asked && t < 1) {
             _asked = true;
             _take();
           }
           final from = _from;
-          final full = Offset.zero & _size;
           if (t >= 1 || from == null) {
             final k = Mo.settle.transform(t);
-            return _stage([
-              _page(child!, Matrix4.identity()..scaleByDouble(.94 + .06 * k, .94 + .06 * k, 1, 1), _size, 1, k, align: Alignment.center),
-            ]);
+            return _stage([_page(child!, t >= 1 ? Matrix4.identity() : (Matrix4.identity()..scaleByDouble(.94 + .06 * k, .94 + .06 * k, 1, 1)), Offset.zero & _size, fade: k, align: Alignment.center)]);
           }
-          final near = Mo.move.transform(_span(t, 0, _face));
-          final grow = Mo.move.transform(_span(t, _face - .02, .96));
-          final ratio = from.shape.ratio;
-          final big = min(_size.height * .74, _size.width * .8 / ratio);
-          final scale = from.scale + (big - from.scale) * near;
-          final arc = Offset(0, -_size.height * .03 * sin(near * pi));
-          final origin = Offset.lerp(from.origin, full.center, near)! + arc;
-          final shape = BookShape(ratio: ratio, depth: from.shape.depth, turn: from.shape.turn * (1 - near));
-          final flat = near >= 1;
-          final front = Rect.fromCenter(center: origin, width: ratio * scale, height: scale);
-          final rect = flat ? Rect.lerp(front, full, grow)! : front;
-          final hinge = flat ? rect.height : scale;
-          final at = flat ? Offset(rect.left + ratio * hinge / 2, rect.center.dy) : origin;
-          final open = Mo.move.transform(_span(t, _face * .72, .9));
-          Matrix4 leaf(double swing) => shape.leaf(hinge, at, swing: swing);
-          Widget sheet(int i) {
-            final swing = 2.9 * Mo.move.transform(_span(t, _face * .8 + i * .055, .93));
-            return _leaf(ValueKey(i), leaf(swing), Size(ratio * hinge * .985, hinge), ColoredBox(color: Color.lerp(widget.paper, Colors.black, .06 + .2 * sin(swing).abs())!), hide: swing <= .01);
-          }
-
-          final swing = 2.95 * open;
+          final s = BookScene(t: t, from: from, screen: _size, two: _two, read: _read, skin: _prefs.skin);
+          final big = BookScene.tallIn(_size, from.shape.ratio), wide = from.shape.ratio * big;
           return _stage([
-            Positioned.fill(key: const ValueKey('dim'), child: IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: .55 * _span(t, 0, .4))))),
-            if (grow < .5) Positioned.fill(key: const ValueKey('body'), child: CustomPaint(painter: BookBody(shape, scale, origin, from.tone, mark: from.mark, earth: 1 - near, drop: 1 - _span(t, _face * .7, _face * 1.5)))),
-            _page(child!, flat ? Matrix4.translationValues(rect.left, rect.top, 0) : leaf(0), rect.size, hinge, _span(t, _face * 1.12, .66)),
-            for (final i in const [2, 1, 0]) sheet(i),
-            _leaf(
-              const ValueKey('cover'),
-              leaf(swing),
-              Size(ratio * hinge, hinge),
-              swing < pi / 2
-                  ? FittedBox(
-                      fit: BoxFit.fill,
-                      child: SizedBox(
-                        width: ratio * from.scale,
-                        height: from.scale,
-                        child: Material(type: MaterialType.transparency, child: CustomPaint(foregroundPainter: BookLight(printed: from.printed), child: from.face)),
+            Positioned.fill(key: const ValueKey('under'), child: IgnorePointer(child: CustomPaint(painter: SceneUnder(s)))),
+            _page(child!, s.sheet, s.window),
+            Positioned.fill(key: const ValueKey('over'), child: IgnorePointer(child: CustomPaint(painter: SceneOver(s)))),
+            Positioned(
+              key: const ValueKey('cover'),
+              left: 0,
+              top: 0,
+              width: wide,
+              height: big,
+              child: IgnorePointer(
+                child: Offstage(
+                  offstage: s.cover >= pi / 2 - .01,
+                  child: Transform(
+                    transform: s.front..scaleByDouble(s.tall / big, s.tall / big, 1, 1),
+                    child: CustomPaint(
+                      foregroundPainter: CoverSheen(s.cover),
+                      child: SnapshotWidget(
+                        controller: _once,
+                        mode: SnapshotMode.permissive,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.horizontal(left: Radius.circular(wide * .01), right: Radius.circular(wide * .018 + .5)),
+                          child: CustomPaint(
+                            foregroundPainter: BookLight(printed: from.printed),
+                            child: _sharp != null
+                                ? RawImage(image: _sharp, fit: BoxFit.cover)
+                                : FittedBox(fit: BoxFit.fill, child: SizedBox(width: from.shape.ratio * from.scale, height: from.scale, child: Material(type: MaterialType.transparency, child: from.face))),
+                          ),
+                        ),
                       ),
-                    )
-                  : DecoratedBox(
-                      decoration: BoxDecoration(gradient: LinearGradient(colors: [Color.lerp(from.tone, Colors.black, .55)!, Color.lerp(from.tone, Colors.black, .3)!])),
-                      child: Padding(padding: EdgeInsets.all(hinge * .018), child: ColoredBox(color: Color.lerp(widget.paper, Colors.black, .22)!)),
                     ),
+                  ),
+                ),
+              ),
             ),
           ]);
         },
@@ -186,42 +202,26 @@ class _BookFlightState extends State<BookFlight> {
 
   Widget _stage(List<Widget> kids) => Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: kids);
 
-  Widget _page(Widget child, Matrix4 m, Size size, double tall, double ink, {Alignment align = Alignment.topLeft}) {
-    final k = max(size.width / _size.width, size.height / _size.height);
-    return Positioned(
-      key: const ValueKey('page'),
-      left: 0,
-      top: 0,
-      width: size.width,
-      height: size.height,
-      child: Transform(
-        transform: m,
-        alignment: align,
-        child: ClipRect(
-          child: ColoredBox(
-            color: ink >= 1 ? Colors.transparent : widget.paper.withValues(alpha: _from == null ? 0 : 1),
-            child: Opacity(
-              opacity: ink,
-              child: OverflowBox(
-                minWidth: _size.width,
-                maxWidth: _size.width,
-                minHeight: _size.height,
-                maxHeight: _size.height,
-                child: Transform.scale(scale: k, child: RepaintBoundary(child: child)),
-              ),
-            ),
+  Widget _page(Widget child, Matrix4 m, Rect window, {double fade = 1, Alignment? align}) => Positioned.fill(
+        key: const ValueKey('page'),
+        child: Transform(
+          transform: m,
+          alignment: align,
+          child: ClipRect(
+            clipper: _Window(window),
+            child: Opacity(opacity: fade, child: RepaintBoundary(child: child)),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _leaf(Key key, Matrix4 m, Size size, Widget child, {bool hide = false}) => Positioned(
-        key: key,
-        left: 0,
-        top: 0,
-        width: size.width,
-        height: size.height,
-        child: IgnorePointer(child: hide ? null : Transform(transform: m, child: child)),
       );
+}
+
+class _Window extends CustomClipper<Rect> {
+  const _Window(this.r);
+  final Rect r;
+
+  @override
+  Rect getClip(Size size) => r;
+
+  @override
+  bool shouldReclip(_Window old) => old.r != r;
 }

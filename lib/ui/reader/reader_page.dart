@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -35,8 +37,8 @@ import 'reader_end.dart';
 import 'reader_kit.dart';
 import 'reader_panel.dart';
 import 'reader_skin.dart';
+import 'ruler.dart';
 
-/// El último libro leído se queda a mano: volver a abrirlo no espera.
 abstract final class EpubDesk {
   static String? _path;
   static EpubBook? _book;
@@ -75,7 +77,7 @@ class ReaderPage extends StatefulWidget {
   State<ReaderPage> createState() => _ReaderPageState();
 }
 
-class _ReaderPageState extends State<ReaderPage> {
+class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateMixin {
   final _ctl = ReaderCtl();
   final _focus = FocusNode();
   final _bar = GlobalKey();
@@ -97,6 +99,14 @@ class _ReaderPageState extends State<ReaderPage> {
   Timer? _keep;
   Timer? _warm;
 
+  late final AnimationController _wash;
+  final _lineAt = ValueNotifier<double?>(null);
+  final _sheet = GlobalKey();
+  ui.Image? _before;
+  Offset _drop = Offset.zero;
+  Animation<double>? _flight;
+  bool _flying = false;
+
   late int _far = b.status == BookStatus.reading ? b.page : 0;
   ReaderNow? _last;
   DateTime _since = DateTime.now();
@@ -110,10 +120,11 @@ class _ReaderPageState extends State<ReaderPage> {
   @override
   void initState() {
     super.initState();
+    _wash = AnimationController(vsync: this, duration: const Duration(milliseconds: 620));
     _ctl
       ..onEnd = _end
       ..onCenter = (() => _show(!_ui, stay: true))
-      ..onLink = ((u) => openExternal(u))
+      ..onLink = ((u) => safeLink(u) ? openExternal(u) : null)
       ..onJump = _jump
       ..onNote = _footnote
       ..endLabel = tr('Finish the book', 'Terminar el libro');
@@ -127,10 +138,9 @@ class _ReaderPageState extends State<ReaderPage> {
       if (mounted) MascotStage.zen.value = true;
     });
     if (onPhone) WakelockPlus.enable().catchError((_) {});
-    // En el móvil las barras tapan texto: solo salen solas la primera vez, para que se sepa que están.
     if (onPhone && AppState.instance.setting('rdSeen', false)) _ui = false;
     AppState.instance.setSettingQuiet('rdSeen', true);
-    _hideSoon(3200);
+    _hideSoon(4200);
     if (_pdf) return;
     final ready = EpubDesk.at(widget.path);
     if (ready != null) {
@@ -163,14 +173,35 @@ class _ReaderPageState extends State<ReaderPage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final a = ModalRoute.of(context)?.animation;
+    if (a == _flight) return;
+    _flight?.removeStatusListener(_flew);
+    _flight = a?..addStatusListener(_flew);
+    _flying = !reduceMotion && a?.status == AnimationStatus.forward;
+  }
+
+  void _flew(AnimationStatus s) {
+    final on = !reduceMotion && (s == AnimationStatus.forward || s == AnimationStatus.reverse);
+    if (mounted && on != _flying) setState(() => _flying = on);
+  }
+
+  bool get _bars => _ui && !_flying;
+
+  @override
   void dispose() {
+    _flight?.removeStatusListener(_flew);
+    _lineAt.dispose();
+    _wash.dispose();
+    _before?.dispose();
     _hide?.cancel();
     _warm?.cancel();
     TiqoContext.hide(this);
     if (onPhone) WakelockPlus.disable().catchError((_) {});
     if (_keep?.isActive ?? false) {
       _keep!.cancel();
-      scheduleMicrotask(() => Vault.instance.saveBook(b));
+      scheduleMicrotask(() => Vault.instance.keepReading(b));
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => MascotStage.zen.value = false);
     _ctl.dispose();
@@ -184,7 +215,6 @@ class _ReaderPageState extends State<ReaderPage> {
     return TiqoView(kind: 'book', title: [bookName(b), if (b.author.isNotEmpty) b.author, if (n.chapter.isNotEmpty) n.chapter].join(' · '), text: n.text);
   }
 
-  // Avance
 
   int _pageOf(ReaderNow n) => n.last ? _pages : (n.done * _pages).round().clamp(n.done > 0 ? 1 : 0, _pages);
 
@@ -221,7 +251,7 @@ class _ReaderPageState extends State<ReaderPage> {
 
   void _save() {
     _keep?.cancel();
-    _keep = Timer(const Duration(milliseconds: 1200), () => Vault.instance.saveBook(b));
+    _keep = Timer(const Duration(milliseconds: 1200), () => Vault.instance.keepReading(b));
   }
 
   void _end() {
@@ -242,7 +272,6 @@ class _ReaderPageState extends State<ReaderPage> {
     });
   }
 
-  // Barras
 
   void _show(bool on, {bool stay = false}) {
     _hide?.cancel();
@@ -254,7 +283,6 @@ class _ReaderPageState extends State<ReaderPage> {
   void _hideSoon(int ms) {
     _hide?.cancel();
     _hide = Timer(Duration(milliseconds: ms), () {
-      // Con texto elegido la hoja no se mueve: se separaría de su barra.
       if (mounted && _ctl.pick.value != null) return _hideSoon(1200);
       if (mounted && !_type && !_panel && !_mouseOn && _ui) setState(() => _ui = false);
     });
@@ -262,6 +290,7 @@ class _ReaderPageState extends State<ReaderPage> {
 
   void _hover(PointerEvent e, Size size) {
     if (e.kind != PointerDeviceKind.mouse) return;
+    _lineAt.value = e.localPosition.dy;
     final near = e.localPosition.dy < 76 || e.localPosition.dy > size.height - 84;
     if (near == _mouseOn) return;
     _mouseOn = near;
@@ -318,7 +347,45 @@ class _ReaderPageState extends State<ReaderPage> {
   void _setPrefs(ReaderPrefs p) {
     p.save();
     _ctl.port?.clear();
+    if (p.tone != _prefs.tone) _spill();
     setState(() => _prefs = p);
+  }
+
+  void _spill() {
+    if (reduceMotion) return;
+    final box = _sheet.currentContext?.findRenderObject();
+    if (box is! RenderRepaintBoundary || !box.hasSize) return;
+    try {
+      final im = box.toImageSync(pixelRatio: MediaQuery.devicePixelRatioOf(context));
+      _before?.dispose();
+      _before = im;
+      final from = TapOrigin.last;
+      _drop = _type && from != null ? box.globalToLocal(from) : Offset(box.size.width - 60, MediaQuery.paddingOf(context).top + 28);
+      if (MediaQuery.sizeOf(context).width < 700) _drop = Offset(box.size.width / 2, box.size.height);
+      _wash.forward(from: 0).whenCompleteOrCancel(() {
+        if (!mounted || !_wash.isCompleted) return;
+        setState(() {
+          _before?.dispose();
+          _before = null;
+        });
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _askPage() async {
+    final c = TextEditingController();
+    final p = await showSqDialog<int>(
+      context,
+      width: 360,
+      builder: (ctx) => SqAlert(
+        title: tr('Go to page', 'Ir a la página'),
+        actions: dialogActions(ctx, ok: tr('Go', 'Ir'), onOk: () => Navigator.pop(ctx, int.tryParse(c.text.trim()))),
+        child: Field(controller: c, autofocus: true, keyboard: TextInputType.number, hint: _pages == 1 ? '1' : tr('From 1 to $_pages', 'De 1 a $_pages'), onSubmit: (t) => Navigator.pop(ctx, int.tryParse(t.trim()))),
+      ),
+    );
+    Future.delayed(const Duration(milliseconds: 600), c.dispose);
+    if (!mounted || p == null) return;
+    _slideTo(((p.clamp(1, _pages) - (_pdf ? .5 : 1)) / _pages).clamp(0, 1).toDouble());
   }
 
   Future<void> _openPanel(PanelTab t) async {
@@ -351,6 +418,7 @@ class _ReaderPageState extends State<ReaderPage> {
         query: _query,
         onQuery: (q) => _query = q,
         onErase: _erase,
+        onExport: _export,
         onClose: close == null ? () => setState(() => _panel = false) : null,
         onGo: (p, {length}) {
           close?.call();
@@ -387,7 +455,6 @@ class _ReaderPageState extends State<ReaderPage> {
     );
   }
 
-  // Marcas
 
   void _keepAll() {
     keepMarks(b, _marks);
@@ -486,10 +553,37 @@ class _ReaderPageState extends State<ReaderPage> {
     return [if (n != null && n.chapter.isNotEmpty) n.chapter, if (n != null) tr('p. ${_pageOf(n)}', 'p. ${_pageOf(n)}')].join(', ');
   }
 
+  static String _cite(String text) => text.trim().split('\n').where((l) => l.trim().isNotEmpty).map((l) => '> ${l.trim()}').join('\n> \n');
+
+  int _markPage(ReadMark m) => m.page > 0 ? m.page : (m.from(_epub!) / _epub!.length * _pages).ceil().clamp(1, _pages);
+
+  void _export() {
+    final n = bookNote(b);
+    final out = StringBuffer();
+    var chapter = '', count = 0;
+    for (final m in _sorted) {
+      if (m.flag) continue;
+      final cite = _cite(m.text);
+      if (cite.isEmpty || alreadyQuoted(n.body, cite)) continue;
+      if (m.chapter != chapter) {
+        chapter = m.chapter;
+        final head = '### $chapter';
+        if (chapter.isNotEmpty) out.write('$head\n\n');
+      }
+      out.write('$cite\n> — *${tr('p. ${_markPage(m)}', 'p. ${_markPage(m)}')}*\n\n');
+      if (m.note.isNotEmpty) out.write('${m.note}\n\n');
+      count++;
+    }
+    if (count == 0) return toast(context, tr('They were all in the note already', 'Ya estaban todos en la nota'));
+    final body = n.body.trimRight();
+    Vault.instance.updateNote(n, (n) => n.body = '${body.isEmpty ? '' : '$body\n\n'}${out.toString().trimRight()}\n');
+    toast(context, count == 1 ? tr('1 highlight added to the note', '1 subrayado pasado a la nota') : tr('$count highlights added to the note', '$count subrayados pasados a la nota'));
+  }
+
   void _quote(ReaderPick p) {
     final n = bookNote(b);
     final body = n.body.trimRight();
-    final cite = p.text.trim().split('\n').where((l) => l.trim().isNotEmpty).map((l) => '> ${l.trim()}').join('\n> \n');
+    final cite = _cite(p.text);
     Vault.instance.updateNote(n, (n) => n.body = '${body.isEmpty ? '' : '$body\n\n'}$cite\n> — *$_where*\n');
     _ctl.port?.clear();
     toast(context, tr('It\'s in the book\'s note', 'Ya está en la nota del libro'));
@@ -547,9 +641,9 @@ class _ReaderPageState extends State<ReaderPage> {
         builder: (ctx) => Padding(
           padding: const EdgeInsets.all(Sp.xl),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(tr('Note', 'Nota'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+            Text(tr('Note', 'Nota'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
             const SizedBox(height: Sp.sm),
-            Text(text, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w500, color: C.text, height: 1.5)),
+            Text(text, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w500, color: C.text, height: 1.5)),
             if (place != null) ...[
               const SizedBox(height: Sp.lg),
               Align(
@@ -564,7 +658,6 @@ class _ReaderPageState extends State<ReaderPage> {
         ),
       );
 
-  // Teclado
 
   KeyEventResult _key(FocusNode node, KeyEvent e) {
     if (e is KeyUpEvent) return KeyEventResult.ignored;
@@ -606,12 +699,17 @@ class _ReaderPageState extends State<ReaderPage> {
     if (k == LogicalKeyboardKey.home) _slideTo(0);
     if (k == LogicalKeyboardKey.end) _slideTo(.9999);
     if (k == LogicalKeyboardKey.keyB || k == LogicalKeyboardKey.keyM) _flag();
+    if (k == LogicalKeyboardKey.keyN) _setPrefs(_prefs.but(tone: PaperTone.values[(_prefs.tone.index + 1) % PaperTone.values.length]));
+    if (k == LogicalKeyboardKey.keyR) _setPrefs(_prefs.but(ruler: !_prefs.ruler));
+    if (k == LogicalKeyboardKey.keyG) {
+      _askPage();
+      return KeyEventResult.handled;
+    }
     final up = k == LogicalKeyboardKey.add || k == LogicalKeyboardKey.numpadAdd || k == LogicalKeyboardKey.equal, down = k == LogicalKeyboardKey.minus || k == LogicalKeyboardKey.numpadSubtract;
     if (up || down) _pdf ? _ctl.zoom?.call(up ? 1 : -1) : _setPrefs(_prefs.but(size: (_prefs.size + (up ? 1 : -1)).clamp(ReaderPrefs.minSize, ReaderPrefs.maxSize)));
     return KeyEventResult.ignored;
   }
 
-  // Dibujo
 
   String get _left {
     final n = _ctl.now.value;
@@ -689,8 +787,7 @@ class _ReaderPageState extends State<ReaderPage> {
       child: phone
           ? Column(mainAxisSize: MainAxisSize.min, children: [
               track,
-              Padding(padding: const EdgeInsets.symmetric(horizontal: Sp.sm), child: Row(children: [Expanded(child: Text(_left, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)), Text(page, style: style)])),
-              const SizedBox(height: Sp.xs),
+              Padding(padding: const EdgeInsets.only(left: Sp.sm), child: Row(children: [Expanded(child: Text(_left, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)), _pageBtn(page, skin, style)])),
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 Transform.translate(offset: const Offset(-Sp.sm, 0), child: InkIcon(Ic.menu, size: 48, skin: skin, tip: tr('Contents', 'Índice'), onTap: () => _openPanel(PanelTab.chapters))),
                 InkIcon(Ic.search, size: 48, skin: skin, tip: tr('Search', 'Buscar'), onTap: () => _openPanel(PanelTab.find)),
@@ -703,10 +800,15 @@ class _ReaderPageState extends State<ReaderPage> {
               const SizedBox(width: Sp.lg),
               Expanded(child: track),
               const SizedBox(width: Sp.lg),
-              SizedBox(width: 210, child: Text(page, textAlign: TextAlign.end, style: style)),
+              SizedBox(width: 210, child: Align(alignment: Alignment.centerRight, child: Transform.translate(offset: const Offset(Sp.sm, 0), child: _pageBtn(page, skin, style)))),
             ]),
     );
   }
+
+  Widget _pageBtn(String page, ReaderSkin skin, TextStyle style) => Tooltip(
+        message: tr('Go to page', 'Ir a la página'),
+        child: Hover(onTap: _askPage, r: R.sm, hoverColor: skin.hover, padding: EdgeInsets.symmetric(horizontal: Sp.sm, vertical: touchUI(context) ? Sp.sm : 6), builder: (h) => Text(page, style: style.copyWith(color: h ? skin.title : null))),
+      );
 
   Widget _reveal({required bool on, required double from, required Widget child}) => IgnorePointer(
         ignoring: !on,
@@ -749,15 +851,14 @@ class _ReaderPageState extends State<ReaderPage> {
         },
       );
 
-  /// En el móvil la hoja se encoge entre las barras: así no tapan ni la primera línea ni la última.
   Widget _shrink(Size size, EdgeInsets safe, EdgeInsets insets, bool can) {
-    final top = safe.top + 57 + Sp.sm, end = size.height - safe.bottom - 112 - Sp.sm;
+    final top = safe.top + 57 + Sp.sm, end = size.height - safe.bottom - 124 - Sp.sm;
     final k = ((end - top) / (size.height - insets.vertical)).clamp(.6, .98);
     final pivot = (top - k * insets.top) / (1 - k);
     return AnimatedScale(
-      scale: can && _ui && _ctl.now.value != null ? k : 1,
+      scale: can && _bars && _ctl.now.value != null ? k : 1,
       alignment: Alignment(0, pivot / size.height * 2 - 1),
-      duration: reduceMotion ? Duration.zero : (_ui ? Mo.panel : Mo.base),
+      duration: reduceMotion ? Duration.zero : (_bars ? Mo.panel : Mo.base),
       curve: Mo.settle,
       child: _body(insets),
     );
@@ -797,20 +898,23 @@ class _ReaderPageState extends State<ReaderPage> {
         focusNode: _focus,
         autofocus: true,
         onKeyEvent: _key,
-        child: Material(
+        child: RepaintBoundary(
+          key: _sheet,
+          child: Material(
           color: skin.page,
           child: Listener(
             onPointerHover: (e) => _hover(e, size),
             child: Stack(fit: StackFit.expand, children: [
               Positioned.fill(child: _shrink(size, safe, insets, phone && !_pdf)),
-              Positioned(left: 0, right: 0, bottom: 0, child: IgnorePointer(child: AnimatedOpacity(opacity: _ui || _pdf ? 0 : 1, duration: Mo.base, child: _foot(skin, safe, phone)))),
-              Positioned(left: 0, right: 0, top: 0, child: _reveal(on: _ui, from: -.4, child: _top(skin, safe, phone))),
-              Positioned(left: 0, right: 0, bottom: 0, child: _reveal(on: _ui && _ctl.now.value != null, from: .4, child: _bottom(skin, safe, phone))),
+              if (_prefs.ruler && !_flying) Positioned.fill(child: ReadingRuler(skin: skin, line: _pdf ? 22 : _prefs.size * _prefs.leading, top: insets.top, bottom: insets.bottom, y: _lineAt)),
+              Positioned(left: 0, right: 0, bottom: 0, child: IgnorePointer(child: AnimatedOpacity(opacity: _bars || _flying || _pdf ? 0 : 1, duration: Mo.base, child: _foot(skin, safe, phone)))),
+              Positioned(left: 0, right: 0, top: 0, child: _reveal(on: _bars, from: -.4, child: _top(skin, safe, phone))),
+              Positioned(left: 0, right: 0, bottom: 0, child: _reveal(on: _bars && _ctl.now.value != null, from: .4, child: _bottom(skin, safe, phone))),
               if (_back case final to?)
                 Positioned(
                   left: 0,
                   right: 0,
-                  bottom: safe.bottom + (_ui ? (phone ? 136 : 80) : 52),
+                  bottom: safe.bottom + (_bars ? (phone ? 148 : 80) : 52),
                   child: Center(
                     child: Entrance(
                       offset: 8,
@@ -844,6 +948,7 @@ class _ReaderPageState extends State<ReaderPage> {
                     child: _Card(child: ConstrainedBox(constraints: BoxConstraints(maxHeight: size.height - 57 * 2 - Sp.xl), child: EdgeFade(top: 0, bottom: 40, child: SingleChildScrollView(child: TypePanel(prefs: _prefs, pdf: _pdf, onZoom: _ctl.zoom, onChanged: _setPrefs))))),
                   ),
                 ),
+              if (_prefs.dim > 0) Positioned.fill(child: IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: _prefs.dim * .8)))),
               Positioned.fill(child: _picker(size, safe)),
               if (_ended)
                 Positioned.fill(
@@ -863,12 +968,37 @@ class _ReaderPageState extends State<ReaderPage> {
                     onDone: () => Navigator.maybePop(context),
                   ),
                 ),
+              if (_before != null) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Spill(_before!, _drop, _wash)))),
             ]),
+          ),
           ),
         ),
       ),
     );
   }
+}
+
+class _Spill extends CustomPainter {
+  _Spill(this.old, this.from, this.t) : super(repaint: t);
+  final ui.Image old;
+  final Offset from;
+  final Animation<double> t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = Mo.move.transform(t.value), far = [Offset.zero, Offset(size.width, 0), Offset(0, size.height), Offset(size.width, size.height)].map((c) => (c - from).distance).reduce(max);
+    final r = far * k;
+    canvas.save();
+    canvas.clipPath(Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Offset.zero & size)
+      ..addOval(Rect.fromCircle(center: from, radius: r)));
+    canvas.drawImageRect(old, Offset.zero & Size(old.width.toDouble(), old.height.toDouble()), Offset.zero & size, Paint()..filterQuality = FilterQuality.low);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Spill old) => old.old != this.old || old.from != from;
 }
 
 class _Card extends StatelessWidget {
@@ -920,7 +1050,7 @@ class _Quote extends StatelessWidget {
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(width: 4, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
           const SizedBox(width: Sp.md),
-          Expanded(child: Text(text, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted, height: 1.45))),
+          Expanded(child: Text(text, maxLines: 4, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted, height: 1.45))),
         ]),
       );
 }
@@ -937,7 +1067,7 @@ class _Broken extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 380),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              if (mascotOn) const Mascot(mood: TiqoMood.look, size: 96) else Icon(Ic.book, size: 36, color: skin.faint),
+              if (mascotOn) Mascot(mood: TiqoMood.look, size: 96) else Icon(Ic.book, size: 36, color: skin.faint),
               const SizedBox(height: Sp.lg),
               Text(tr('It won\'t open', 'No se abre'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: skin.title, letterSpacing: -.3)),
               const SizedBox(height: Sp.sm),

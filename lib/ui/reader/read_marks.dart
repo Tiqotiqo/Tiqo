@@ -1,13 +1,12 @@
 import 'dart:ui';
 
-import '../../app/tokens.dart';
 import '../../data/app_state.dart' show newId;
 import '../../data/vault.dart';
 import '../../logic/epub.dart';
+import 'marker.dart';
 
-const markInks = [C.amber, C.green, C.blue, C.rose];
+export 'marker.dart' show markInks;
 
-/// Un subrayado o un marcador, de un EPUB (bloque y letra) o de un PDF (página y cajas).
 class ReadMark {
   ReadMark({String? id, this.flag = false, this.block = 0, this.char = 0, this.endBlock = 0, this.endChar = 0, this.page = 0, this.boxes = const [], this.text = '', this.ink = 0, this.note = '', this.chapter = '', DateTime? at})
       : id = id ?? newId(),
@@ -65,31 +64,47 @@ class ReadMark {
     }
   }
 
-  /// Si el archivo ha cambiado, el subrayado vuelve a su frase.
   void settle(EpubBook b) {
     if (flag || page > 0 || text.length < 4) return;
     final head = text.split('\n').first;
     final probe = head.substring(0, head.length.clamp(0, 60));
-    if (block < b.blocks.length && b.blocks[block].text.startsWith(probe, char.clamp(0, b.blocks[block].text.length))) return;
+    bool here(int i, int at) => i < b.blocks.length && b.blocks[i].text.substring(at.clamp(0, b.blocks[i].text.length)).trimLeft().startsWith(probe);
+    if (here(block, char)) return;
+    if (block < b.blocks.length && b.blocks[block].text.substring(char.clamp(0, b.blocks[block].text.length)).trim().isEmpty && here(block + 1, 0)) return;
+    final was = from(b), long = text.replaceAll('\n\n', '').length;
+    int? best;
     for (var i = 0; i < b.blocks.length; i++) {
-      final at = b.blocks[i].text.indexOf(probe);
-      if (at < 0) continue;
-      final (eb, ec) = b.placeAt(b.offsetOf(i, at) + (to(b) - from(b)).clamp(1, text.length + 1));
-      block = i;
-      char = at;
-      endBlock = eb;
-      endChar = ec;
-      return;
+      final t = b.blocks[i].text;
+      for (var at = t.indexOf(probe); at >= 0; at = t.indexOf(probe, at + 1)) {
+        final o = b.offsetOf(i, at);
+        if (best == null || (o - was).abs() < (best - was).abs()) best = o;
+      }
     }
+    if (best == null) return;
+    final (sb, sc) = b.placeAt(best);
+    final (eb, ec) = b.placeAt(best + long - 1);
+    block = sb;
+    char = sc;
+    endBlock = eb;
+    endChar = ec + 1;
   }
 }
 
-List<ReadMark> marksOf(Book b) => [for (final m in b.marks) ?ReadMark.read(m)];
+List<ReadMark> marksOf(Book b) => [for (final m in b.marks) if (ReadMark.read(m) case final ReadMark x when _fits(b, x)) x];
+
+bool _fits(Book b, ReadMark m) => m.page > 0 == b.isPdf;
 
 void keepMarks(Book b, List<ReadMark> l) {
-  b.marks = [for (final m in l) m.toJson()];
-  Vault.instance.saveBook(b);
+  b.marks = [
+    for (final m in b.marks) if (ReadMark.read(m) case final x when x == null || !_fits(b, x)) m,
+    for (final m in l) m.toJson(),
+  ];
+  Vault.instance.keepReading(b);
 }
+
+bool placeFits(String place, {required bool pdf}) => place.isEmpty || place.contains(':') != pdf;
+
+bool alreadyQuoted(String body, String cite) => '\n$body\n'.contains('\n$cite\n');
 
 (int, int)? readPlace(String s) {
   final p = s.split(':');

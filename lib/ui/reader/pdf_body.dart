@@ -7,11 +7,11 @@ import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../logic/epub.dart' show foldText;
 import '../kit.dart';
+import 'marker.dart';
 import 'read_marks.dart';
 import 'reader_kit.dart';
 import 'reader_skin.dart';
 
-/// Un PDF con la misma piel: la hoja toma el tono elegido y las barras son las del lector.
 class PdfBody extends StatefulWidget {
   const PdfBody({super.key, required this.path, required this.prefs, required this.ctl, required this.start, required this.marks, required this.insets, required this.onPages});
   final String path;
@@ -33,9 +33,31 @@ const _night = ColorFilter.matrix([
   0, 0, 0, 1, 0,
 ]);
 
+Color _nightInk(PaperTone tone) => tone == PaperTone.night ? const Color(0xFFDDD5C8) : const Color(0xFFDCDCE0);
+
+Color beforeNight(Color want, PaperTone tone) {
+  final t = _nightInk(tone), r = min(1.0, want.r / t.r), g = min(1.0, want.g / t.g), b = min(1.0, want.b / t.b);
+  double at(double v) => v.clamp(0.0, 1.0);
+  return Color.from(alpha: 1, red: at(.57 * r - 1.43 * g - .14 * b + 1), green: at(-.43 * r - .43 * g - .14 * b + 1), blue: at(-.43 * r - 1.43 * g + .86 * b + 1));
+}
+
+List<Rect> joinLines(Iterable<Rect> boxes) {
+  final out = <Rect>[];
+  for (final b in boxes) {
+    if (out.lastOrNull case final l?) {
+      final shared = min(l.bottom, b.bottom) - max(l.top, b.top), tall = max(l.height, b.height);
+      if (shared > min(l.height, b.height) * .5 && b.left - l.right < tall * 2 && l.left - b.right < tall * 2) {
+        out.last = l.expandToInclude(b);
+        continue;
+      }
+    }
+    out.add(b);
+  }
+  return out;
+}
+
 class _PdfBodyState extends State<PdfBody> implements ReaderPort {
   final _pdf = PdfViewerController();
-  // Al cambiar de hoja cambian los filtros de encima: con esta clave el visor no se vuelve a abrir.
   final _view = GlobalKey();
   PdfDocument? _doc;
   late int _page = max(1, widget.start);
@@ -136,7 +158,7 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
     if (p == null || !_pdf.isReady) return;
     _next = ReadMove.jump;
     final page = p.clamp(1, _count);
-    _slideTo(page,  reduceMotion || (page - _page).abs() > 3 ? Duration.zero : Mo.panel);
+    _slideTo(page, reduceMotion || (page - _page).abs() > 3 ? Duration.zero : Mo.panel);
     if (page == _page) {
       _next = ReadMove.turn;
       _seen(ReadMove.jump);
@@ -144,7 +166,6 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
     if (light && place.contains(':')) _light(page, int.tryParse(place.split(':').last) ?? 0, to ?? 1);
   }
 
-  /// Al principio de la página, sin tocar el zoom.
   void _slideTo(int page, Duration d) {
     final r = _pdf.layout.pageLayouts[page - 1], z = _pdf.currentZoom;
     final y = r.top - (widget.insets.top - 8) / z + _pdf.viewSize.height / 2 / z;
@@ -265,17 +286,14 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
   }
 
   void _paint(Canvas c, Rect rect, PdfPage p) {
-    void glaze(List<List<double>> boxes, Color color) {
-      final k = Paint()..color = color..blendMode = BlendMode.multiply;
-      for (final b in boxes) {
-        c.drawRRect(RRect.fromRectAndRadius(PdfRect(b[0], b[1], b[2], b[3]).toRectInDocument(page: p, pageRect: rect).inflate(1), const Radius.circular(2)), k);
-      }
-    }
+    final skin = widget.prefs.skin, tone = widget.prefs.tone;
+    List<Rect> lines(List<List<double>> boxes) => joinLines([for (final b in boxes) PdfRect(b[0], b[1], b[2], b[3]).toRectInDocument(page: p, pageRect: rect).inflate(1)]);
+    Color? ink(int i) => skin.dark ? beforeNight(Color.alphaBlend(markerOn(i, true), skin.page), tone) : null;
 
     for (final m in widget.marks) {
-      if (!m.flag && m.page == p.pageNumber) glaze(m.boxes, m.color.withValues(alpha: .5));
+      if (!m.flag && m.page == p.pageNumber) drawMarker(c, lines(m.boxes), m.ink, dark: false, seed: m.id.hashCode, blend: BlendMode.multiply, color: ink(m.ink));
     }
-    if (_lit case (final page, final boxes) when page == p.pageNumber) glaze(boxes, C.amber.withValues(alpha: .7));
+    if (_lit case (final page, final boxes) when page == p.pageNumber) drawMarker(c, lines(boxes), 0, dark: false, blend: BlendMode.multiply, color: ink(0) ?? const Color(0xB3FFB020));
   }
 
   @override
@@ -288,7 +306,7 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
       controller: _pdf,
       initialPageNumber: _page,
       params: PdfViewerParams(
-        backgroundColor: tone == PaperTone.black || tone == PaperTone.app ? const Color(0xFFE6E6E4) : (tone == PaperTone.sepia ? const Color(0xFFF6F3EC) : skin.bar),
+        backgroundColor: skin.dark ? const Color(0xFFE6E6E4) : (tone == PaperTone.sepia ? const Color(0xFFF6F3EC) : const Color(0xFFEFEFF1)),
         margin: phone ? Sp.sm : Sp.lg,
         boundaryMargin: EdgeInsets.only(top: widget.insets.top, bottom: widget.insets.bottom),
         // ignore: deprecated_member_use
@@ -299,9 +317,9 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
           child: Padding(
             padding: const EdgeInsets.all(Sp.xl),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Ic.pdf, size: 32, color: C.dim),
+              Icon(Ic.pdf, size: 32, color: C.dim),
               const SizedBox(height: Sp.md),
-              Text(tr('This PDF won\'t open. It may be damaged or locked with a password.', 'Este PDF no se abre. Puede estar dañado o tener contraseña.'), textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.dim, height: 1.45)),
+              Text(tr('This PDF won\'t open. It may be damaged or locked with a password.', 'Este PDF no se abre. Puede estar dañado o tener contraseña.'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.dim, height: 1.45)),
             ]),
           ),
         ),
@@ -326,9 +344,13 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
         ),
       ),
     );
-    if (skin.dark) body = ColorFiltered(colorFilter: _night, child: body);
-    if (tone == PaperTone.app) body = ColorFiltered(colorFilter: const ColorFilter.mode(C.s1, BlendMode.lighten), child: body);
-    if (tone == PaperTone.sepia) body = ColorFiltered(colorFilter: const ColorFilter.mode(Color(0xFFF1E6CF), BlendMode.multiply), child: body);
+    body = Theme(data: Theme.of(context).copyWith(textSelectionTheme: TextSelectionThemeData(selectionColor: Dk.blue.withValues(alpha: .28), selectionHandleColor: Dk.blue)), child: body);
+    if (skin.dark) {
+      body = ColorFiltered(colorFilter: _night, child: body);
+      body = ColorFiltered(colorFilter: ColorFilter.mode(_nightInk(tone), BlendMode.multiply), child: body);
+      if (tone != PaperTone.black) body = ColorFiltered(colorFilter: ColorFilter.mode(skin.page, BlendMode.lighten), child: body);
+    }
+    if (tone == PaperTone.sepia) body = ColorFiltered(colorFilter: ColorFilter.mode(skin.page, BlendMode.multiply), child: body);
     return body;
   }
 }

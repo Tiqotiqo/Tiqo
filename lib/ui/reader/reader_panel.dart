@@ -13,15 +13,15 @@ import 'reader_skin.dart';
 
 enum PanelTab { chapters, marks, find }
 
-/// Índice, lo subrayado y la búsqueda.
 class ReaderPanel extends StatefulWidget {
-  const ReaderPanel({super.key, required this.ctl, required this.tab, required this.marks, required this.pageAt, required this.onGo, required this.onErase, this.onClose, this.query = '', this.onQuery});
+  const ReaderPanel({super.key, required this.ctl, required this.tab, required this.marks, required this.pageAt, required this.onGo, required this.onErase, required this.onExport, this.onClose, this.query = '', this.onQuery});
   final ReaderCtl ctl;
   final PanelTab tab;
   final List<ReadMark> Function() marks;
   final int Function(double at) pageAt;
   final void Function(String place, {int? length}) onGo;
   final ValueChanged<ReadMark> onErase;
+  final VoidCallback onExport;
   final VoidCallback? onClose;
   final String query;
   final ValueChanged<String>? onQuery;
@@ -39,6 +39,7 @@ class _ReaderPanelState extends State<ReaderPanel> {
   List<FindHit>? _hits;
   bool _busy = false;
   int _ask = 0;
+  int? _ink;
 
   @override
   void initState() {
@@ -86,7 +87,7 @@ class _ReaderPanelState extends State<ReaderPanel> {
 
   Widget _say(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.x2, Sp.xl, Sp.xl),
-        child: Text(t, textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint, height: 1.45)),
+        child: Text(t, textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint, height: 1.45)),
       );
 
   Widget _index() => ValueListenableBuilder(
@@ -114,7 +115,7 @@ class _ReaderPanelState extends State<ReaderPanel> {
                       child: Text(o.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: o.depth == 0 ? Fs.md : Fs.sm, fontWeight: i == here ? FontWeight.w600 : FontWeight.w500, height: 1.35, color: i == here || h ? C.text : (o.depth == 0 ? C.text2 : C.muted))),
                     ),
                     const SizedBox(width: Sp.md),
-                    Text('${widget.pageAt(o.at)}', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+                    Text('${widget.pageAt(o.at)}', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
                   ]),
                 ),
             ]),
@@ -123,8 +124,60 @@ class _ReaderPanelState extends State<ReaderPanel> {
       );
 
   Widget _marks() {
-    final l = widget.marks();
-    if (l.isEmpty) return _say(touchUI(context) ? tr('Press and hold on the text to highlight it. What you save shows up here.', 'Mantén pulsado el texto para subrayarlo. Lo que guardes sale aquí.') : tr('Drag over the text to highlight it. What you save shows up here.', 'Arrastra sobre el texto para subrayarlo. Lo que guardes sale aquí.'));
+    final all = widget.marks();
+    if (all.isEmpty) return _say(touchUI(context) ? tr('Press and hold on the text to highlight it. What you save shows up here.', 'Mantén pulsado el texto para subrayarlo. Lo que guardes sale aquí.') : tr('Drag over the text to highlight it. What you save shows up here.', 'Arrastra sobre el texto para subrayarlo. Lo que guardes sale aquí.'));
+    final inks = {for (final m in all) if (!m.flag) m.ink}.toList()..sort();
+    if (!inks.contains(_ink)) _ink = null;
+    final l = [for (final m in all) if (_ink == null || (!m.flag && m.ink == _ink)) m];
+    final lines = all.where((m) => !m.flag).length, flags = all.length - lines;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(Sp.xl, 0, Sp.lg, Sp.xs),
+        child: SizedBox(
+          height: touchUI(context) ? 40 : 30,
+          child: Row(children: [
+            Expanded(
+              child: Text(
+                [if (lines > 0) lines == 1 ? tr('1 highlight', '1 subrayado') : tr('$lines highlights', '$lines subrayados'), if (flags > 0) flags == 1 ? tr('1 bookmark', '1 marcador') : tr('$flags bookmarks', '$flags marcadores')].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint),
+              ),
+            ),
+            if (inks.length > 1)
+              for (final i in inks)
+                Semantics(
+                  button: true,
+                  selected: _ink == i,
+                  label: tr('Only this color', 'Solo este color'),
+                  child: Pressable(
+                    onTap: () => setState(() => _ink = _ink == i ? null : i),
+                    child: SizedBox(
+                      width: touchUI(context) ? 36 : 26,
+                      height: double.infinity,
+                      child: Center(
+                        child: AnimatedOpacity(
+                          opacity: _ink == null || _ink == i ? 1 : .3,
+                          duration: Mo.fast,
+                          child: Container(width: 14, height: 14, decoration: BoxDecoration(shape: BoxShape.circle, color: markInks[i.clamp(0, markInks.length - 1)])),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+          ]),
+        ),
+      ),
+      Expanded(child: EdgeFade(top: 20, bottom: 32, child: _markList(l))),
+      if (lines > 0)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xs, Sp.lg, Sp.lg),
+          child: Btn(tr('All to the book\'s note', 'Todo a la nota del libro'), icon: Ic.notebook, onTap: widget.onExport),
+        ),
+    ]);
+  }
+
+  Widget _markList(List<ReadMark> l) {
     return ListView.builder(
       controller: _list,
       padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.xl),
@@ -136,13 +189,13 @@ class _ReaderPanelState extends State<ReaderPanel> {
           r: R.md,
           padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.xs, Sp.md),
           builder: (h) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (m.flag) const Padding(padding: EdgeInsets.only(top: 1), child: Icon(IcF.bookmark, size: 14, color: C.text2)) else Container(width: 4, height: 34, margin: const EdgeInsets.only(left: 5, right: 5, top: 2), decoration: BoxDecoration(color: m.color, borderRadius: BorderRadius.circular(2))),
+            if (m.flag) Padding(padding: EdgeInsets.only(top: 1), child: Icon(IcF.bookmark, size: 14, color: C.text2)) else Container(width: 4, height: 34, margin: const EdgeInsets.only(left: 5, right: 5, top: 2), decoration: BoxDecoration(color: m.color, borderRadius: BorderRadius.circular(2))),
             const SizedBox(width: Sp.md),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(m.text.replaceAll(RegExp(r'\s+'), ' '), maxLines: m.flag ? 1 : 4, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, height: 1.4, color: m.flag ? C.muted : C.text2)),
-                if (m.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(m.note, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, height: 1.4, color: C.text))),
-                if (m.chapter.isNotEmpty || m.page > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text([if (m.chapter.isNotEmpty) m.chapter, if (m.page > 0) tr('Page ${m.page}', 'Página ${m.page}')].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
+                if (m.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(m.note, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, height: 1.4, color: C.text))),
+                if (m.chapter.isNotEmpty || m.page > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text([if (m.chapter.isNotEmpty) m.chapter, if (m.page > 0) tr('Page ${m.page}', 'Página ${m.page}')].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
               ]),
             ),
             AnimatedOpacity(opacity: h || touchUI(context) ? 1 : 0, duration: Mo.fast, child: IconBtn(Ic.trash2, size: 28, iconSize: 15, tip: tr('Remove', 'Quitar'), onTap: () => setState(() => widget.onErase(m)))),
@@ -165,7 +218,7 @@ class _ReaderPanelState extends State<ReaderPanel> {
       else ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(Sp.lg + Sp.xs, Sp.xs, Sp.lg, Sp.xs),
-          child: Text(l.length >= 200 ? tr('The first 200', 'Las 200 primeras') : (l.length == 1 ? tr('1 match', '1 vez') : tr('${l.length} matches', '${l.length} veces')), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+          child: Text(l.length >= 200 ? tr('The first 200', 'Las 200 primeras') : (l.length == 1 ? tr('1 match', '1 vez') : tr('${l.length} matches', '${l.length} veces')), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
         ),
         Expanded(
           child: EdgeFade(
@@ -180,11 +233,11 @@ class _ReaderPanelState extends State<ReaderPanel> {
                 padding: const EdgeInsets.all(Sp.md),
                 builder: (_) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text.rich(
-                    TextSpan(style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, height: 1.4, color: C.muted), children: [TextSpan(text: l[i].before), TextSpan(text: l[i].found, style: const TextStyle(color: C.text, fontWeight: FontWeight.w700)), TextSpan(text: l[i].after)]),
+                    TextSpan(style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, height: 1.4, color: C.muted), children: [TextSpan(text: l[i].before), TextSpan(text: l[i].found, style: TextStyle(color: C.text, fontWeight: FontWeight.w700)), TextSpan(text: l[i].after)]),
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (l[i].where.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(l[i].where, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
+                  if (l[i].where.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(l[i].where, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
                 ]),
               ),
             ),
@@ -212,14 +265,13 @@ class _ReaderPanelState extends State<ReaderPanel> {
         Expanded(
           child: switch (_tab) {
             PanelTab.chapters => EdgeFade(top: 20, bottom: 40, child: _index()),
-            PanelTab.marks => EdgeFade(top: 20, bottom: 40, child: _marks()),
+            PanelTab.marks => _marks(),
             PanelTab.find => _finder(),
           },
         ),
       ]);
 }
 
-/// Letra, hoja y forma de pasar página.
 class TypePanel extends StatelessWidget {
   const TypePanel({super.key, required this.prefs, required this.pdf, required this.onChanged, this.onZoom});
   final ReaderPrefs prefs;
@@ -230,7 +282,7 @@ class TypePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = prefs;
-    Widget label(String t) => Padding(padding: const EdgeInsets.only(top: Sp.lg, bottom: Sp.sm), child: Text(t, style: const TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)));
+    Widget label(String t) => Padding(padding: const EdgeInsets.only(top: Sp.lg, bottom: Sp.sm), child: Text(t, style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)));
     Widget step(IconData i, String tip, VoidCallback? onTap) => Hover(
           onTap: onTap,
           r: R.pill,
@@ -238,6 +290,10 @@ class TypePanel extends StatelessWidget {
           scale: .95,
           builder: (_) => Semantics(button: true, label: tip, child: SizedBox(height: 40, width: 72, child: Icon(i, size: 18, color: onTap == null ? C.ghost : C.text))),
         );
+    Widget flip(String t, bool on, ValueChanged<bool> set) => Row(children: [
+          Expanded(child: Text(t, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2))),
+          Toggle(on, set),
+        ]);
     return Padding(
       padding: const EdgeInsets.all(Sp.lg),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -247,6 +303,20 @@ class TypePanel extends StatelessWidget {
             Expanded(child: _Sheet(tone: t, on: t == p.tone, onTap: () => onChanged(p.but(tone: t)))),
           ],
         ]),
+        const SizedBox(height: Sp.md),
+        Row(children: [
+          Icon(Ic.moon, size: 17, color: C.muted),
+          Expanded(
+            child: Semantics(
+              label: tr('Page brightness', 'Luz de la hoja'),
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(overlayShape: SliderComponentShape.noOverlay, showValueIndicator: ShowValueIndicator.never),
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm), child: Slider(value: 1 - p.dim, min: 1 - ReaderPrefs.maxDim, onChanged: (v) => onChanged(p.but(dim: 1 - v < .02 ? 0 : 1 - v)))),
+              ),
+            ),
+          ),
+          Icon(Ic.sun, size: 17, color: C.muted),
+        ]),
         if (pdf) ...[
           label(tr('Zoom', 'Zoom')),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [step(Ic.minus, tr('Zoom out', 'Alejar'), () => onZoom?.call(-1)), step(Ic.plus, tr('Zoom in', 'Acercar'), () => onZoom?.call(1))]),
@@ -254,7 +324,7 @@ class TypePanel extends StatelessWidget {
           label(tr('Size', 'Tamaño')),
           Row(children: [
             step(Ic.minus, tr('Smaller', 'Más pequeña'), p.size <= ReaderPrefs.minSize ? null : () => onChanged(p.but(size: p.size - 1))),
-            Expanded(child: Text('${p.size.round()}', textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()]))),
+            Expanded(child: Text('${p.size.round()}', textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, fontFeatures: [FontFeature.tabularFigures()]))),
             step(Ic.plus, tr('Bigger', 'Más grande'), p.size >= ReaderPrefs.maxSize ? null : () => onChanged(p.but(size: p.size + 1))),
           ]),
           label(tr('Typeface', 'Letra')),
@@ -286,14 +356,17 @@ class TypePanel extends StatelessWidget {
             SegTabs<int>(value: p.width, onChanged: (v) => onChanged(p.but(width: v)), items: [(0, tr('Narrow', 'Estrecha'), null), (1, tr('Normal', 'Normal'), null), (2, tr('Wide', 'Ancha'), null)]),
           ],
           label(tr('Reading', 'Lectura')),
-          SegTabs<bool>(value: p.scroll, onChanged: (v) => onChanged(p.but(scroll: v)), items: [(false, tr('Pages', 'Páginas'), null), (true, tr('Continuous', 'Seguido'), null)]),
+          SegTabs<int>(
+            value: p.scroll ? 2 : (p.curl ? 0 : 1),
+            onChanged: (v) => onChanged(p.but(scroll: v == 2, curl: v == 2 ? null : v == 0)),
+            items: [(0, tr('Turn', 'Hoja'), null), (1, tr('Slide', 'Deslizar'), null), (2, tr('Scroll', 'Seguido'), null)],
+          ),
           const SizedBox(height: Sp.md),
-          Row(children: [
-            Expanded(child: Text(tr('Justify the text', 'Justificar el texto'), style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2))),
-            Toggle(p.justify, (v) => onChanged(p.but(justify: v))),
-          ]),
+          flip(tr('Justify the text', 'Justificar el texto'), p.justify, (v) => onChanged(p.but(justify: v))),
         ],
-        if (isDesktop && !touchUI(context)) Padding(padding: const EdgeInsets.only(top: Sp.lg), child: Text(pdf ? tr('Arrows and space move the page. Ctrl and the wheel, the zoom.', 'Flechas y espacio mueven la página. Ctrl y la rueda, el zoom.') : tr('Arrows, space or the wheel turn the page. + and − change the size.', 'Flechas, espacio o la rueda pasan página. + y − cambian el tamaño.'), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, height: 1.4))),
+        const SizedBox(height: Sp.md),
+        flip(tr('Reading ruler', 'Regla de lectura'), p.ruler, (v) => onChanged(p.but(ruler: v))),
+        if (isDesktop && !touchUI(context)) Padding(padding: const EdgeInsets.only(top: Sp.lg), child: Text(pdf ? tr('Arrows and space move the page. Ctrl and the wheel, the zoom.', 'Flechas y espacio mueven la página. Ctrl y la rueda, el zoom.') : tr('Arrows, space or the wheel turn the page, and so does pulling it by the edge. N changes the paper, R the ruler, G goes to a page.', 'Flechas, espacio o la rueda pasan página; también tirando de ella por el borde. N cambia el papel, R pone la regla y G va a una página.'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, height: 1.4))),
       ]),
     );
   }
@@ -307,8 +380,8 @@ class _Sheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = ReaderSkin.all[tone]!;
-    final name = switch (tone) { PaperTone.app => tr('Night', 'Noche'), PaperTone.black => tr('Black', 'Negro'), PaperTone.sepia => tr('Sepia', 'Sepia'), PaperTone.paper => tr('Paper', 'Papel') };
+    final s = ReaderSkin.of(tone);
+    final name = toneName(tone);
     return Semantics(
       button: true,
       selected: on,
