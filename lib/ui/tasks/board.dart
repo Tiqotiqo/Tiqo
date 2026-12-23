@@ -12,7 +12,7 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../glyph.dart';
-import '../kit.dart' show SegTabs, PillTabs, PillTab, reduceMotion, KMenu, MenuOpt, askText, PageHead, Field, Btn, IconBtn, kSide, pageSide, tintBg, tintInk;
+import '../kit.dart' show SegTabs, PillTabs, PillTab, reduceMotion, KMenu, MenuOpt, askText, PageHead, Field, Btn, IconBtn, kSide, pageSide, tintInk;
 import '../color_picker.dart';
 import '../lists/list_dialogs.dart';
 import 'quick_add.dart';
@@ -27,7 +27,6 @@ Color get bText => C.text;
 Color get bMuted => C.muted;
 Color get bFaint => C.faint;
 Color get bLine => C.line;
-Color get bCol => C.s1;
 Color get bCard => C.s4;
 Color get bCardHover => C.light ? C.s4 : C.s6;
 
@@ -533,14 +532,17 @@ class _ColumnState extends State<_Column> {
       onWillAcceptWithDetails: (d) => !widget.tasks.any((t) => t.id == d.data),
       onAcceptWithDetails: (d) {
         final t = s.tasks[d.data];
-        if (t != null) widget.accept(t);
+        if (t == null) return;
+        haptic(true);
+        TaskFx.instance.drop(t.id, d.offset & Size(_ColWidth.of(context) - _colPad * 2, 60));
+        widget.accept(t);
       },
       builder: (ctx, cand, _) => AnimatedContainer(
         duration: Mo.fast,
         width: _ColWidth.of(context),
         margin: const EdgeInsets.only(right: 12),
         padding: const EdgeInsets.fromLTRB(_colPad, 4, _colPad, _colPad),
-        decoration: BoxDecoration(color: cand.isNotEmpty ? C.s3 : bCol, borderRadius: BorderRadius.circular(_cardR + _colPad)),
+        decoration: BoxDecoration(color: C.veil(cand.isNotEmpty ? .07 : (C.light ? .035 : 0)), borderRadius: BorderRadius.circular(_cardR + _colPad)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SizedBox(
             height: 42,
@@ -560,7 +562,7 @@ class _ColumnState extends State<_Column> {
                     constraints: const BoxConstraints(minWidth: 18),
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: widget.color == bText || widget.color == bMuted ? C.active : tintBg(widget.color), borderRadius: BorderRadius.circular(R.xs)),
+                    
                     child: Text('${widget.tasks.length}',
                         style: TextStyle(color: widget.color == bText || widget.color == bMuted ? C.muted : tintInk(widget.color), fontSize: Fs.xxs, height: 1, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
                   ),

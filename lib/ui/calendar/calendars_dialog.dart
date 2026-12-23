@@ -13,6 +13,7 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../logic/calendars.dart';
 import '../../logic/ics.dart';
+import '../../logic/task_event.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../pickers.dart';
@@ -331,6 +332,13 @@ class _EventEditorState extends State<_EventEditor> {
     toast(context, tr('Event deleted', 'Evento borrado'), undo: true);
   }
 
+  void _toTask() {
+    final e = widget.event!;
+    Navigator.pop(context);
+    AppState.instance.eventToTask(e);
+    toast(context, tr('Now it\'s a task', 'Ahora es una tarea'), undo: true);
+  }
+
   Future<void> _pickDay() async {
     final d = await pickDateSq(context: context, initialDate: _day, firstDate: DateTime(2000), lastDate: DateTime(2100), locale: Locale(Lang.code));
     if (d != null && mounted) setState(() => _day = dateOnly(d));
@@ -373,6 +381,7 @@ class _EventEditorState extends State<_EventEditor> {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(child: Text(editing ? tr('Edit event', 'Editar evento') : tr('New event', 'Nuevo evento'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4))),
+          if (editing && AppState.instance.canBeTask(widget.event!)) IconBtn(Ic.squareCheck, tip: tr('Turn into task', 'Pasar a tarea'), onTap: _toTask),
           if (editing) IconBtn(Ic.trash2, tip: tr('Delete event', 'Borrar evento'), onTap: _delete),
         ]),
         const SizedBox(height: Sp.lg),

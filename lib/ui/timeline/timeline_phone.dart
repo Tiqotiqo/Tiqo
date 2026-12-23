@@ -516,7 +516,7 @@ class _TimelinePhoneState extends State<TimelinePhone> {
                   : Container(
                       clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(
-                        color: done ? (C.light ? C.s3 : const Color(0xFF1C1C1E)) : C.s6,
+                        color: C.light ? (done ? C.s6 : C.s7) : (done ? C.s3 : C.s6),
                         borderRadius: BorderRadius.circular(8),
                         boxShadow: dragging ? Sh.lifted : null,
                       ),
@@ -525,7 +525,7 @@ class _TimelinePhoneState extends State<TimelinePhone> {
                           Positioned.fill(
                             child: Align(
                               alignment: Alignment.centerLeft,
-                              child: FractionallySizedBox(widthFactor: p, heightFactor: 1, child: ColoredBox(color: C.light ? C.picked : const Color(0xFF3F3F44))),
+                              child: FractionallySizedBox(widthFactor: p, heightFactor: 1, child: ColoredBox(color: C.picked)),
                             ),
                           ),
                         if (w >= 24)

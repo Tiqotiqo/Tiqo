@@ -13,6 +13,8 @@ import '../common.dart';
 import '../dust.dart';
 import '../kit.dart' show FocusRing, keyboardNav, reduceMotion;
 import '../mascot.dart' show MascotCheer;
+import '../../logic/task_event.dart';
+import 'ask_subtasks.dart';
 import 'task_actions.dart';
 import 'task_detail.dart';
 
@@ -31,6 +33,11 @@ class TaskFx extends ChangeNotifier {
   bool takeReturn(Task t) => t.isOpen && _gone.remove(t.id);
 
   Rect? takeRect(String id) => _rects.remove(id);
+
+  void drop(String id, Rect from) {
+    _rects[id] = from;
+    WidgetsBinding.instance.addPostFrameCallback((_) => WidgetsBinding.instance.addPostFrameCallback((_) => _rects.remove(id)));
+  }
 
   void _set(String id, int? v) {
     v == null ? _phase.remove(id) : _phase[id] = v;
@@ -73,7 +80,7 @@ class TaskFx extends ChangeNotifier {
   }
 }
 
-void finishTask(BuildContext context, Task t) {
+Future<void> finishTask(BuildContext context, Task t) async {
   final s = AppState.instance;
   final fx = TaskFx.instance;
   if (t.inTrash || t.isNote) return;
@@ -82,9 +89,12 @@ void finishTask(BuildContext context, Task t) {
     s.toggle(t);
     return;
   }
+  final kids = t.recurrence == null && !Nav.instance.selecting ? s.openSubtasks(t) : const <Task>[];
+  final all = kids.isEmpty ? true : await askSubtasks(context, t, kids);
+  if (all == null || !context.mounted) return;
   fx._run(t, () {
     if (!t.isOpen) return;
-    s.complete(t);
+    all ? s.complete(t) : s.completeAlone(t);
     MascotCheer.fire();
     doneToast(context, t);
   });

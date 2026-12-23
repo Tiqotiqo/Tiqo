@@ -43,12 +43,24 @@ class TaskSays extends StatelessWidget {
     final phone = !Nav.instance.wide;
     final size = phone ? 17.0 : Fs.lg;
     final out = <InlineSpan>[];
-    void say(String x) => out.add(TextSpan(text: x));
-    void fact(String text, void Function(BuildContext) tap, {IconData? icon, Color? dot, Color? color, String? tip}) => out.add(WidgetSpan(
-          alignment: PlaceholderAlignment.baseline,
-          baseline: TextBaseline.alphabetic,
-          child: _Fact(text, tap, icon: icon, dot: dot, color: (color ?? C.text), size: size, tip: tip),
-        ));
+    WidgetSpan Function(String)? last;
+    void say(String x) {
+      if (last != null && RegExp(r'^[,.]').hasMatch(x)) {
+        out.last = last!(x[0]);
+        x = x.substring(1);
+      }
+      last = null;
+      if (x.isNotEmpty) out.add(TextSpan(text: x));
+    }
+
+    void fact(String text, void Function(BuildContext) tap, {IconData? icon, Color? dot, Color? color, String? tip}) {
+      last = (tail) => WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: _Fact(text, tap, icon: icon, dot: dot, color: color ?? C.text, size: size, tip: tip, tail: tail),
+          );
+      out.add(last!(''));
+    }
 
     if (!t.isNote) {
       final stage = s.stageOf(t);
@@ -337,7 +349,7 @@ class _RenderNoBaseline extends RenderProxyBox {
 }
 
 class _Fact extends StatelessWidget {
-  const _Fact(this.text, this.tap, {this.icon, this.dot, required this.color, required this.size, this.tip});
+  const _Fact(this.text, this.tap, {this.icon, this.dot, required this.color, required this.size, this.tip, this.tail = ''});
   final String text;
   final void Function(BuildContext) tap;
   final IconData? icon;
@@ -345,6 +357,7 @@ class _Fact extends StatelessWidget {
   final Color color;
   final double size;
   final String? tip;
+  final String tail;
 
   @override
   Widget build(BuildContext context) {
@@ -377,7 +390,14 @@ class _Fact extends StatelessWidget {
         ]),
       ]),
     );
-    final fact = MediaQuery.withNoTextScaling(child: body);
-    return tip == null ? fact : Tooltip(message: tip!, child: fact);
+    final Widget fact = tip == null ? body : Tooltip(message: tip!, child: body);
+    return MediaQuery.withNoTextScaling(
+      child: tail.isEmpty
+          ? fact
+          : Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Flexible(child: fact),
+              Text(tail, style: TextStyle(fontSize: size, height: 1.35, fontWeight: FontWeight.w600, letterSpacing: -.2, color: C.faint)),
+            ]),
+    );
   }
 }

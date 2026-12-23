@@ -19,6 +19,7 @@ import 'task_fx.dart';
 import '../../app/icons.dart';
 import '../glyph.dart';
 import '../kit.dart';
+import '../postits/postits.dart';
 import '../focus/focus_view.dart';
 import '../../app/lang.dart';
 
@@ -333,6 +334,7 @@ class _TaskTileState extends State<TaskTile> {
                         child: Row(children: [
                           if (t.pinned) Padding(padding: EdgeInsets.only(right: 5), child: Icon(IcF.pin, size: 12, color: C.muted)),
                           Flexible(child: StrikeText(t.title, struck: done, maxLines: cols ? 1 : 2, color: C.faint)),
+                          if (s.postItsOn('t:${t.id}').isNotEmpty) Padding(padding: const EdgeInsets.only(left: Sp.sm), child: PostItMark(place: 't:${t.id}')),
                         ]),
                       ),
                       if (!cols && meta.isNotEmpty && !done && s.showDetails)
@@ -470,7 +472,7 @@ class _TaskTileState extends State<TaskTile> {
     }
 
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      TaskLeave(task: t, child: CursorMark(id: t.id, child: tile)),
+      TaskLeave(task: t, child: CursorMark(id: t.id, child: t.inTrash ? tile : PostItTarget(place: 't:${t.id}', r: R.sm, child: tile))),
       AnimatedSize(
         duration: springMs,
         curve: spring,
@@ -712,8 +714,12 @@ class StepDots extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tooltip(
         message: tr('$done of $total steps', '$done de $total pasos'),
-        child: total > 8
-            ? Text('$done/$total', style: TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]))
-            : SizedBox(width: total * 9 - 4, height: 14, child: Center(child: DotTrack.count(done, total))),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (total <= 8) ...[
+            SizedBox(width: total * 9 - 4, height: 14, child: Center(child: DotTrack.count(done, total))),
+            const SizedBox(width: 6),
+          ],
+          Text('$done/$total', style: TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
+        ]),
       );
 }

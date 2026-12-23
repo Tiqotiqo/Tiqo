@@ -15,6 +15,7 @@ import '../kit.dart';
 import '../../mobile/m_kit.dart' show M;
 import '../tasks/task_detail.dart';
 import '../../app/lang.dart';
+import '../calendar/blocks.dart' show Paint2;
 import '../motion/motion.dart' show StrikeText;
 import '../../app/theme.dart' show appFont;
 
@@ -402,7 +403,11 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
     final days = _days(first, last) + 1;
     if (!_jumped) {
       _jumped = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _goToday());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _goToday();
+        final i = rows.indexWhere((r) => r.task != null && r.task!.isOpen);
+        if (i > 3 && _v.hasClients) _v.jumpTo(((i - 2) * _rowH).clamp(0, _v.position.maxScrollExtent));
+      });
     }
 
     final conflicts = <(Task, Task)>[];
@@ -876,8 +881,9 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
         ),
       );
     } else {
-      final base = t.isDone ? (C.light ? C.s3 : C.s4) : (hot ? C.s7 : C.s6);
-      final fill = t.isDone ? (C.light ? C.s6 : C.s5) : C.picked;
+      final paint = Paint2.of(color, hot: hot);
+      final base = t.isDone ? (C.light ? C.s3 : C.s4) : paint.fill;
+      final fill = t.isDone ? (C.light ? C.s6 : C.s5) : paint.ink.withValues(alpha: .14);
       body = AnimatedContainer(
         duration: Mo.fast,
         decoration: BoxDecoration(
@@ -899,22 +905,22 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                     final hidden = _h.hasClients ? _h.offset - r.left : 0.0;
                     return Padding(padding: EdgeInsets.only(left: 9 + hidden.clamp(0.0, math.max(0.0, r.width - 96)), right: 9), child: child);
                   },
-                  child: Row(children: [
-                    Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: t.isDone ? C.ghost : color)),
+                  child: LayoutBuilder(builder: (_, box) => Row(children: [
+                    Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: t.isDone ? C.ghost : paint.ink)),
                     const SizedBox(width: 7),
                     Expanded(
                       child: Text(label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: Fs.xs + .5, fontWeight: FontWeight.w500, color: t.isDone ? C.muted : C.text, height: 1.2)),
+                          style: TextStyle(fontSize: Fs.xs + .5, fontWeight: FontWeight.w600, color: t.isDone ? C.muted : paint.ink, height: 1.2)),
                     ),
-                    if (measured) Text('${(p * 100).round()} %', style: TextStyle(fontSize: Fs.xxs, color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
-                  ]),
+                    if (measured && box.maxWidth >= _barText(label) + 56) Text('${(p * 100).round()} %', style: TextStyle(fontSize: Fs.xxs, color: t.isDone ? C.muted : paint.soft, fontFeatures: [FontFeature.tabularFigures()])),
+                  ])),
                 ),
               ),
             if (hot && !t.milestone) ...[
-              Positioned(left: 2, top: 5, bottom: 5, width: 2.5, child: DecoratedBox(decoration: BoxDecoration(color: C.muted, borderRadius: BorderRadius.circular(2)))),
-              Positioned(right: 2, top: 5, bottom: 5, width: 2.5, child: DecoratedBox(decoration: BoxDecoration(color: C.muted, borderRadius: BorderRadius.circular(2)))),
+              Positioned(left: 2, top: 5, bottom: 5, width: 2.5, child: DecoratedBox(decoration: BoxDecoration(color: t.isDone ? C.muted : paint.soft, borderRadius: BorderRadius.circular(2)))),
+              Positioned(right: 2, top: 5, bottom: 5, width: 2.5, child: DecoratedBox(decoration: BoxDecoration(color: t.isDone ? C.muted : paint.soft, borderRadius: BorderRadius.circular(2)))),
             ],
           ]),
         ),
@@ -1119,7 +1125,7 @@ class _DotPainter extends CustomPainter {
     }
     const r = 5.5;
     if (done) {
-      canvas.drawCircle(c, r, Paint()..color = color.withValues(alpha: .55));
+      canvas.drawCircle(c, r, Paint()..color = C.dim);
       final p = Path()
         ..moveTo(c.dx - 2.4, c.dy + .1)
         ..lineTo(c.dx - .6, c.dy + 1.9)
@@ -1157,6 +1163,8 @@ Color _soft(Color c) {
   final g = (c.r * .299 + c.g * .587 + c.b * .114);
   return Color.from(alpha: 1, red: c.r + (g - c.r) * .35, green: c.g + (g - c.g) * .35, blue: c.b + (g - c.b) * .35);
 }
+
+double _barText(String s) => (TextPainter(text: TextSpan(text: s, style: TextStyle(fontFamily: appFont, fontSize: Fs.xs + .5, fontWeight: FontWeight.w600)), maxLines: 1, textDirection: TextDirection.ltr)..layout()).width;
 
 Color get _clash => C.light ? C.rose : const Color(0xFFE8708F);
 

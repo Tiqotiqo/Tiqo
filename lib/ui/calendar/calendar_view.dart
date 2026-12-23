@@ -27,7 +27,7 @@ import '../../app/icons.dart';
 import '../today/day_strip.dart' show DayNumber, nowColor;
 import 'calendars_dialog.dart';
 import '../../app/lang.dart';
-import '../motion/motion.dart' show StrikeText;
+import '../motion/motion.dart' show StrikeText, brushStroke;
 
 part 'time_grid.dart';
 part 'zoom_switch.dart';
@@ -918,7 +918,7 @@ class _WeekBar {
     if (t == null) return pill;
     return Draggable<String>(
       data: t.id,
-      feedback: Material(color: Colors.transparent, child: _CalChip(task: t, width: 160, hot: true)),
+      feedback: HeldBlock(r: R.xs, child: _CalChip(task: t, width: 160, hot: true)),
       childWhenDragging: Opacity(opacity: .3, child: pill),
       child: pill,
     );
@@ -1058,7 +1058,7 @@ class _Unscheduled extends StatelessWidget {
                   for (final t in items.take(80))
                     Draggable<String>(
                       data: t.id,
-                      feedback: Material(color: Colors.transparent, child: _CalChip(task: t, width: 200, hot: true)),
+                      feedback: HeldBlock(r: R.xs, child: _CalChip(task: t, width: 200, hot: true)),
                       childWhenDragging: Opacity(opacity: .4, child: _CalChip(task: t)),
                       child: GestureDetector(
                         onTap: () => openTask(context, t),

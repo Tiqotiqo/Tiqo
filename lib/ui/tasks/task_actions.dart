@@ -7,10 +7,12 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../kit.dart';
 import '../common.dart';
+import '../postits/postits.dart';
 import '../dust.dart';
 import 'due_picker.dart';
 import '../../app/icons.dart';
 import '../focus/focus_view.dart' show FocusController;
+import '../../logic/task_event.dart';
 import 'task_extras.dart';
 import 'task_fx.dart';
 import '../../app/lang.dart';
@@ -118,6 +120,7 @@ Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool from
               MenuOpt('move', tr('Move to list', 'Mover a lista'), icon: Ic.folderInput),
             ],
             MenuOpt('pin', task.pinned ? tr('Unpin', 'Desfijar') : tr('Pin to top', 'Fijar arriba'), icon: Ic.pin),
+            MenuOpt('postit', tr('Add a sticky note', 'Pegar un post-it'), icon: Ic.stickyNote),
             MenuOpt('parent', task.parentId == null ? tr('Make subtask of…', 'Hacer subtarea de…') : tr('Remove from parent task', 'Sacar de la tarea padre'), icon: Ic.cornerLeftUp),
             MenuOpt('dup', tr('Duplicate', 'Duplicar'), icon: Ic.copy, divider: true),
             if (!lean) ...[
@@ -126,6 +129,7 @@ Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool from
               MenuOpt('template', tr('Save as template', 'Guardar como plantilla'), icon: Ic.bookmark),
             ],
             MenuOpt('note', task.isNote ? tr('Convert to task', 'Convertir en tarea') : tr('Convert to note', 'Convertir en nota'), icon: task.isNote ? Ic.squareCheck : Ic.stickyNote),
+            if (s.canBeEvent(task)) MenuOpt('event', tr('Turn into event', 'Pasar a evento'), icon: Ic.calendarPlus),
             if (task.recurrence != null) MenuOpt('skip', tr('Skip this repeat', 'Saltar esta repetición'), icon: Ic.skipForward, divider: true),
             if (task.isOpen) MenuOpt('wont', tr('Won\'t do', 'No la haré'), icon: Ic.ban, divider: task.recurrence == null),
             MenuOpt('delete', tr('Delete', 'Borrar'), icon: Ic.trash2, danger: true, divider: task.recurrence == null && !task.isOpen),
@@ -162,6 +166,8 @@ Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool from
       }
     case 'pin':
       s.update(task, (t) => t.pinned = !t.pinned);
+    case 'postit':
+      await newPostIt(context, on: 't:${task.id}');
     case 'dup':
       s.duplicate(task);
     case 'copy':
@@ -174,6 +180,10 @@ Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool from
       toast(context, tr('Marked as "won\'t do"', 'Marcada como "no la haré"'), undo: true);
     case 'note':
       s.convertNote(task);
+    case 'event':
+      s.taskToEvent(task);
+      if (Nav.instance.openTask == task.id) Nav.instance.open(null);
+      toast(context, tr('Now it\'s an event', 'Ahora es un evento'), undo: true);
     case 'link':
       copyTaskLink(context, task);
     case 'focus':

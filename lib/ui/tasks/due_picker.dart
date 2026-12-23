@@ -262,7 +262,7 @@ class _RecSheetState extends State<_RecSheet> {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: _r.weekdays.contains(d) ? C.picked : C.fill,
-                      shape: BoxShape.circle,
+                      borderRadius: BorderRadius.circular(R.md),
                     ),
                     child: Text(weekdayShort[d - 1],
                         style: TextStyle(fontWeight: FontWeight.w500, fontSize: Fs.sm, color: _r.weekdays.contains(d) ? C.text : C.faint)),

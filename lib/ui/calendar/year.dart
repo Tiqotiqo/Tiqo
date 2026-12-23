@@ -120,16 +120,14 @@ class _YearDayState extends State<_YearDay> {
         child: Center(
           child: AspectRatio(
             aspectRatio: 1,
-            child: Container(
-              margin: const EdgeInsets.all(1),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: widget.today ? nowColor : (_h ? C.picked : (n > 0 ? C.veil(.07 + .2 * min(1, n / widget.top)) : null)),
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: _h ? C.active : null, borderRadius: BorderRadius.circular(R.xs)),
+              child: CustomPaint(
+                painter: n > 0 ? _LoadStroke(min(1, n / widget.top), widget.day.day, C.light ? C.dim : C.muted) : null,
+                child: Center(
+                  child: DayNumber(widget.day.day, today: widget.today, size: Fs.xxs, color: _h || n > 0 ? C.text2 : C.dim),
+                ),
               ),
-              child: Text('${widget.day.day}',
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(fontSize: Fs.micro, fontWeight: widget.today || n > 0 ? FontWeight.w700 : FontWeight.w500, color: widget.today ? Colors.white : (_h || n > 0 ? C.text : C.faint), fontFeatures: const [FontFeature.tabularFigures()])),
             ),
           ),
         ),
@@ -138,4 +136,24 @@ class _YearDayState extends State<_YearDay> {
     if (n == 0) return body;
     return Tooltip(message: '${toBeginningOfSentenceCase(DateFormat('EEE d MMM', Lang.code).format(widget.day))} · ${n == 1 ? tr('1 task', '1 tarea') : tr('$n tasks', '$n tareas')}', waitDuration: const Duration(milliseconds: 350), child: body);
   }
+}
+
+class _LoadStroke extends CustomPainter {
+  const _LoadStroke(this.load, this.seed, this.color);
+  final double load;
+  final int seed;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final half = size.width * (.12 + .26 * load);
+    final c = Offset(size.width / 2, size.height * .86);
+    final line = Path()
+      ..moveTo(c.dx - half, c.dy + .6)
+      ..quadraticBezierTo(c.dx, c.dy - .8, c.dx + half, c.dy);
+    canvas.drawPath(brushStroke(line, 1, 2.6, seed: seed), Paint()..color = color.withValues(alpha: .45 + .55 * load));
+  }
+
+  @override
+  bool shouldRepaint(_LoadStroke o) => o.load != load || o.color != color;
 }

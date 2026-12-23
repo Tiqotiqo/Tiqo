@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../app/tokens.dart';
+import '../kit.dart' show reduceMotion;
 
 class HourDots extends CustomPainter {
   const HourDots(this.hourH, {this.inset = 0});
@@ -36,8 +37,9 @@ class Paint2 {
   static final _seen = <(int, bool, bool, bool), Paint2>{};
 
   factory Paint2.of(Color c, {bool hot = false, bool wash = false}) => _seen.putIfAbsent((c.toARGB32(), hot, wash, C.light), () {
-        final h = HSLColor.fromColor(c);
-        final grey = h.saturation < .15;
+        final raw = HSLColor.fromColor(c);
+        final grey = raw.saturation < .15;
+        final h = grey ? raw.withHue(38) : raw;
         final green = h.hue > 85 && h.hue < 172;
         final s = grey ? .06 : (green ? .26 : .46);
         if (wash) {
@@ -152,4 +154,26 @@ class BlockFace extends StatelessWidget {
         }),
       );
   }
+}
+
+class HeldBlock extends StatelessWidget {
+  const HeldBlock({super.key, required this.child, this.width, this.height, this.r = R.sm});
+  final Widget child;
+  final double? width, height;
+  final double r;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: reduceMotion ? 1 : 0, end: 1),
+        duration: Mo.slow,
+        curve: Mo.pop,
+        child: Material(
+          color: Colors.transparent,
+          child: DecoratedBox(
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(r), boxShadow: Sh.lifted),
+            child: SizedBox(width: width, height: height, child: child),
+          ),
+        ),
+        builder: (_, v, child) => Transform.rotate(angle: -.018 * v, child: Transform.scale(scale: 1 + .03 * v, child: child)),
+      );
 }

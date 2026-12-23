@@ -1,15 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:provider/provider.dart';
 
 import '../../app/icons.dart';
 import '../../app/theme.dart';
-import '../kit.dart' show IconBtn;
+import '../kit.dart' show kSide, IconBtn;
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
 import '../tasks/task_detail.dart';
 import '../../app/lang.dart';
+import '../calendar/blocks.dart' show Paint2;
 import '../motion/motion.dart' show StrikeText;
 
 List<Task> timelineOrder(List<Task> tasks) => tasks.where((t) => t.isOpen && t.due != null).toList()..sort((a, b) => (a.start ?? a.due!).compareTo(b.start ?? b.due!));
@@ -24,11 +27,12 @@ class TimelineSimple extends StatefulWidget {
 
 const _rowH = 38.0;
 const _headH = 46.0;
-const _leftW = 230.0;
+const _leftW = 244.0;
 
 class _TimelineSimpleState extends State<TimelineSimple> {
   final _h = ScrollController();
   final _head = ScrollController();
+  final _v = ScrollController();
   double _dw = 40;
   bool _jumped = false;
 
@@ -44,6 +48,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
   void dispose() {
     _h.dispose();
     _head.dispose();
+    _v.dispose();
     super.dispose();
   }
 
@@ -73,6 +78,8 @@ class _TimelineSimpleState extends State<TimelineSimple> {
       _jumped = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_h.hasClients) _h.jumpTo((xOf(today) - 3 * _dw).clamp(0, _h.position.maxScrollExtent));
+        final i = rows.indexWhere((t) => t.isOpen);
+        if (i > 2 && _v.hasClients) _v.jumpTo(((i - 1) * _rowH).clamp(0, _v.position.maxScrollExtent));
       });
     }
     final index = {for (var i = 0; i < rows.length; i++) rows[i].id: i};
@@ -83,7 +90,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
         SizedBox(
           width: _leftW,
           child: Row(children: [
-            const SizedBox(width: 12),
+            const SizedBox(width: kSide),
             Expanded(child: Text(tr('${rows.length} tasks', '${rows.length} tareas'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: tq.muted, fontSize: Fs.xs))),
             IconBtn(Ic.minus, tip: tr('Zoom out', 'Alejar'), size: 30, iconSize: 15, onTap: _dw > 16 ? () => setState(() => _dw = (_dw * .75).clamp(16, 120)) : null),
             IconBtn(Ic.plus, tip: tr('Zoom in', 'Acercar'), size: 30, iconSize: 15, onTap: _dw < 120 ? () => setState(() => _dw = (_dw / .75).clamp(16, 120)) : null),
@@ -100,6 +107,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
             physics: const NeverScrollableScrollPhysics(),
             child: SizedBox(
               width: days * _dw,
+              height: _headH,
               child: CustomPaint(painter: _HeadPainter(first, days, _dw, today, tq.muted, tq.text, C.text)),
             ),
           ),
@@ -116,6 +124,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
       Divider(height: 1, color: tq.line),
       Expanded(
         child: SingleChildScrollView(
+          controller: _v,
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SizedBox(
               width: _leftW,
@@ -129,7 +138,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
                     child: SizedBox(
                       height: _rowH,
                       child: Row(children: [
-                        const SizedBox(width: 12),
+                        const SizedBox(width: kSide),
                         Icon(t.isOpen ? Ic.circleDashed : Ic.circleCheck, size: 13, color: t.priority == Priority.none ? tq.muted : priorityColor(t.priority, tq.muted)),
                         const SizedBox(width: 8),
                         Expanded(
@@ -189,6 +198,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
                           width: (_days(rows[i].begin!, rows[i].due ?? rows[i].begin!) + 1).clamp(1, 3650) * _dw,
                           dw: _dw,
                           color: AppState.instance.colorOf(rows[i]),
+                          scroll: _h,
                         ),
                   ]),
                 ),
@@ -205,10 +215,11 @@ int _days(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day).differ
 DateTime _plus(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
 
 class _Bar extends StatefulWidget {
-  const _Bar({super.key, required this.task, required this.top, required this.left, required this.width, required this.dw, required this.color});
+  const _Bar({super.key, required this.task, required this.top, required this.left, required this.width, required this.dw, required this.color, required this.scroll});
   final Task task;
   final double top, left, width, dw;
   final Color color;
+  final ScrollController scroll;
 
   @override
   State<_Bar> createState() => _BarState();
@@ -228,8 +239,8 @@ class _BarState extends State<_Bar> {
       var start = DateTime(b.year, b.month, b.day + move + startShift, b.hour, b.minute);
       final e = t.due ?? b;
       var end = DateTime(e.year, e.month, e.day + move + endShift, e.hour, e.minute);
-      if (dateOnly(end).isBefore(dateOnly(start))) end = DateTime(start.year, start.month, start.day, e.hour, e.minute);
       if (startShift != 0 && dateOnly(start).isAfter(dateOnly(end))) start = end;
+      if (dateOnly(end).isBefore(dateOnly(start))) end = DateTime(start.year, start.month, start.day, e.hour, e.minute);
       t.due = end;
       t.start = dateOnly(start) == dateOnly(end) ? null : dateOnly(start);
     }, label: tr('Move in the timeline', 'Mover en la línea de tiempo'));
@@ -241,6 +252,7 @@ class _BarState extends State<_Bar> {
     final left = widget.left + _dx + _dl;
     final width = (widget.width - _dl + _dr).clamp(widget.dw * .6, 1e6);
     const handle = 8.0;
+    final paint = Paint2.of(widget.color);
     return Positioned(
       top: widget.top + 6,
       left: left,
@@ -259,20 +271,24 @@ class _BarState extends State<_Bar> {
           waitDuration: const Duration(milliseconds: 600),
           child: Container(
             decoration: BoxDecoration(
-              color: t.isOpen ? C.s6 : (C.light ? C.s3 : C.s4),
+              color: t.isOpen ? paint.fill : (C.light ? C.s3 : C.s4),
               borderRadius: BorderRadius.circular(R.sm),
             ),
             child: Stack(children: [
               Positioned.fill(
                 left: handle,
                 right: handle,
-                child: Align(
-                  alignment: Alignment.centerLeft,
+                child: AnimatedBuilder(
+                  animation: widget.scroll,
+                  builder: (_, child) {
+                    final hidden = widget.scroll.hasClients ? widget.scroll.offset - left : 0.0;
+                    return Padding(padding: EdgeInsets.only(left: hidden.clamp(0.0, math.max(0.0, width - 80))), child: child);
+                  },
                   child: Row(children: [
-                    Container(width: 6, height: 6, decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle)),
+                    Container(width: 6, height: 6, decoration: BoxDecoration(color: t.isOpen ? paint.ink : C.ghost, shape: BoxShape.circle)),
                     const SizedBox(width: 6),
                     Flexible(
-                      child: DefaultTextStyle.merge(style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: t.isOpen ? C.text : C.faint), child: StrikeText(t.title, struck: !(t.isOpen), maxLines: 1, color: C.faint)),
+                      child: DefaultTextStyle.merge(style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: t.isOpen ? paint.ink : C.faint), child: StrikeText(t.title, struck: !(t.isOpen), maxLines: 1, color: C.faint)),
                     ),
                   ]),
                 ),
@@ -285,7 +301,7 @@ class _BarState extends State<_Bar> {
                 child: MouseRegion(
                   cursor: SystemMouseCursors.resizeLeftRight,
                   child: GestureDetector(
-                    onHorizontalDragUpdate: (d) => setState(() => _dl += d.delta.dx),
+                    onHorizontalDragUpdate: (d) => setState(() => _dl = math.min(_dl + d.delta.dx, math.max(0, widget.width - widget.dw * .6))),
                     onHorizontalDragEnd: (_) {
                       final n = (_dl / widget.dw).round();
                       setState(() => _dl = 0);
@@ -353,7 +369,7 @@ class _HeadPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_HeadPainter o) => o.first != first || o.dw != dw || o.days != days;
+  bool shouldRepaint(_HeadPainter o) => o.first != first || o.dw != dw || o.days != days || o.today != today || o.text != text;
 }
 
 class _GridPainter extends CustomPainter {

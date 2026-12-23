@@ -531,9 +531,12 @@ class _BlockState extends State<_Block> {
       label: '${fmtTime(start)} ${t?.title ?? e!.title}',
       child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: open, child: face),
     );
-    final lifted = Material(
-      color: Colors.transparent,
-      child: Opacity(opacity: .9, child: _Pill(color: t != null ? AppState.instance.colorOf(t) : Color(e!.color), text: t?.title ?? e!.title, tinted: e != null, hot: true, width: min(180, widget.width))),
+    final lifted = HeldBlock(
+      width: widget.width,
+      height: min(132, max(24, _len / 60 * _TimeGridState.hourH - 2)),
+      child: t != null
+          ? BlockFace(title: t.title, time: fmtTime(start), color: AppState.instance.colorOf(t), done: !t.isOpen, hot: true)
+          : BlockFace(title: e!.title, time: fmtTime(e.start), color: Color(e.color), tinted: true, hot: true),
     );
     final touch = touchUI(context);
     final Object data = t?.id ?? e!;

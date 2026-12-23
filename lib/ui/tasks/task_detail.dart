@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../logic/tiqo_context.dart';
@@ -12,6 +13,7 @@ import '../../data/models.dart';
 import '../../logic/nlp.dart';
 import '../common.dart';
 import '../kit.dart';
+import '../postits/postits.dart';
 import 'task_actions.dart';
 import 'task_extras.dart';
 import 'task_fx.dart';
@@ -154,7 +156,7 @@ class _TaskDetailState extends State<TaskDetail> {
       showTaskMenu(context, task, box.localToGlobal(Offset(0, box.size.height)), fromDetail: true);
     }
 
-    return Column(
+    return PostItTarget(place: 't:${task.id}', r: phone ? 0 : R.xl, child: Column(
       children: [
         Padding(
           padding: phone ? const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, 0) : const EdgeInsets.fromLTRB(Sp.md, Sp.sm, Sp.md, 0),
@@ -267,6 +269,7 @@ class _TaskDetailState extends State<TaskDetail> {
                   onDependency: () => _addDependency(context, task),
                   onFile: () => attachFiles(context, task),
                 ),
+                PostItStrip(place: 't:${task.id}'),
                 const SizedBox(height: Sp.xl),
                 NotesEditor(key: ValueKey('notes-${task.id}'), task: task, controller: _notes),
                 if (!task.isNote || task.checklist.isNotEmpty) ...[
@@ -283,23 +286,7 @@ class _TaskDetailState extends State<TaskDetail> {
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       buildDefaultDragHandles: false,
-                      proxyDecorator: (child, i, a) => AnimatedBuilder(
-                        animation: a,
-                        child: child,
-                        builder: (_, child) {
-                          final v = Mo.enter.transform(a.value);
-                          return Transform.scale(
-                            scale: 1 + .02 * v,
-                            child: Material(
-                              color: Colors.transparent,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(color: Color.lerp(C.s3, C.s6, v), borderRadius: BorderRadius.circular(R.md), boxShadow: v > .5 ? Sh.lifted : null),
-                                child: child,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
+                      proxyDecorator: _lifted,
                       onReorder: (a, b) => s.update(task, (t) {
                         if (b > a) b--;
                         final item = t.checklist.removeAt(a);
@@ -321,7 +308,24 @@ class _TaskDetailState extends State<TaskDetail> {
                     action: subs.isEmpty ? null : tr('Turn into steps', 'Pasar a pasos'),
                     onAction: () => s.subtasksToChecklist(task),
                   ),
-                  for (final sub in subs) Transform.translate(offset: const Offset(-10, 0), child: TaskTile(key: ValueKey(sub.id), task: sub, showList: false, dense: true)),
+                  if (subs.isNotEmpty)
+                    ReorderableListView(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      clipBehavior: Clip.none,
+                      buildDefaultDragHandles: false,
+                      proxyDecorator: _lifted,
+                      onReorder: (a, b) => _moveSub(subs, a, b),
+                      children: [
+                        for (final (i, sub) in subs.indexed)
+                          _SubDrag(
+                            key: ValueKey(sub.id),
+                            index: i,
+                            touch: touchUI(context),
+                            child: Transform.translate(offset: const Offset(-10, 0), child: TaskTile(task: sub, showList: false, dense: true)),
+                          ),
+                      ],
+                    ),
                   _AddLine(
                     controller: _newSub,
                     autofocus: _subOpen,
@@ -371,7 +375,30 @@ class _TaskDetailState extends State<TaskDetail> {
           ),
         ),
       ],
-    );
+    ));
+  }
+
+  static Widget _lifted(Widget child, int i, Animation<double> a) => AnimatedBuilder(
+        animation: a,
+        child: child,
+        builder: (_, child) {
+          final v = Mo.enter.transform(a.value);
+          return Transform.scale(
+            scale: 1 + .02 * v,
+            child: Material(
+              color: Colors.transparent,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: Color.lerp(C.s3, C.s6, v), borderRadius: BorderRadius.circular(R.md), boxShadow: v > .5 ? Sh.lifted : null),
+                child: child,
+              ),
+            ),
+          );
+        },
+      );
+
+  void _moveSub(List<Task> subs, int a, int b) {
+    if (b == a || b == a + 1) return;
+    AppState.instance.moveBefore(subs[a], b < subs.length ? subs[b] : null, subs);
   }
 
   static String _dates(Task t) {
@@ -387,6 +414,15 @@ class _TaskDetailState extends State<TaskDetail> {
     final r = await pickTask(context, title: tr('Waits for', 'Espera a'), exclude: {task.id, ...task.dependsOn});
     if (r != null) s.update(task, (t) => t.dependsOn = [...t.dependsOn, r.id]);
   }
+}
+
+class _SubDrag extends ReorderableDragStartListener {
+  const _SubDrag({super.key, required super.index, required super.child, required this.touch});
+  final bool touch;
+
+  @override
+  MultiDragGestureRecognizer createRecognizer() =>
+      touch ? DelayedMultiDragGestureRecognizer(delay: const Duration(milliseconds: 220), debugOwner: this) : super.createRecognizer();
 }
 
 class _CheckRow extends StatefulWidget {
