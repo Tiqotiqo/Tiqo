@@ -7,7 +7,7 @@ import '../data/vault.dart';
 enum Grade { again, hard, good, easy }
 
 class Flashcard {
-  const Flashcard({required this.id, required this.noteId, required this.front, required this.back, required this.line, required this.lines, this.reversed = false, this.twoWay = false, this.prefix = ''});
+  const Flashcard({required this.id, required this.noteId, required this.front, required this.back, required this.line, required this.lines, this.reversed = false, this.twoWay = false, this.prefix = '', this.source, this.filled});
   final String id;
   final String noteId;
   final String front;
@@ -17,6 +17,10 @@ class Flashcard {
   final bool reversed;
   final bool twoWay;
   final String prefix;
+
+  final String? source;
+  final (String, String, String)? filled;
+  bool get gap => source != null;
 
   String get question => reversed ? back : front;
   String get answer => reversed ? front : back;
@@ -37,10 +41,14 @@ final _fence = RegExp(r'^\s*(```|~~~)');
 final _heading = RegExp(r'^\s*#{1,6}\s');
 final _lead = RegExp(r'^\s*(?:>\s?)*(?:[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)?');
 final _sep = RegExp(r'\s(:::?)\s');
+final gapMark = RegExp(r'\{\{([^{}\n]*[^{}\s][^{}\n]*)\}\}');
+const gapBlank = '[…]';
+
+String plainGaps(String s) => s.replaceAllMapped(gapMark, (m) => m[1]!.trim());
+
 final _q = RegExp(r'^\s*(?:[-*]\s+)?\**(?:Q|P)\**\s*:\**\s+(\S.*)$');
 final _a = RegExp(r'^\s*(?:[-*]\s+)?\**(?:A|R)\**\s*:\**(?:\s+(.*))?$');
 
-/// Saca las tarjetas de una nota: «pregunta :: respuesta», «:::» para los dos sentidos y bloques Q:/A: (P:/R:).
 List<Flashcard> parseCards(String noteId, String body) {
   final out = <String, Flashcard>{};
   void add(String front, String back, int line, int lines, {bool twoWay = false, String prefix = ''}) {
@@ -52,7 +60,23 @@ List<Flashcard> parseCards(String noteId, String body) {
     out.putIfAbsent(rid, () => Flashcard(id: rid, noteId: noteId, front: back, back: front, line: line, lines: lines, reversed: true, twoWay: true, prefix: prefix));
   }
 
-  if (!body.contains('::') && !_mayAsk.hasMatch(body)) return const [];
+  void gaps(String line, int at) {
+    final prefix = _lead.firstMatch(line)!.group(0)!;
+    final raw = line.substring(prefix.length).trim();
+    final holes = [
+      for (final m in gapMark.allMatches(raw))
+        if ('`'.allMatches(raw.substring(0, m.start)).length.isEven && r'$'.allMatches(raw.substring(0, m.start)).length.isEven) m,
+    ];
+    for (final h in holes) {
+      final before = plainGaps(raw.substring(0, h.start)), after = plainGaps(raw.substring(h.end)), back = h[1]!.trim();
+      if (before.trim().isEmpty && after.trim().isEmpty) continue;
+      final front = '$before$gapBlank$after';
+      final id = textKey('$noteId\n${_norm(front)}');
+      out.putIfAbsent(id, () => Flashcard(id: id, noteId: noteId, front: front, back: back, line: at, lines: 1, prefix: prefix, source: raw, filled: (before, back, after)));
+    }
+  }
+
+  if (!body.contains('::') && !body.contains('{{') && !_mayAsk.hasMatch(body)) return const [];
   final l = const LineSplitter().convert(body);
   var fenced = false;
   for (var i = 0; i < l.length; i++) {
@@ -79,6 +103,10 @@ List<Flashcard> parseCards(String noteId, String body) {
       i = j - 1;
       continue;
     }
+    if (!_sep.hasMatch(l[i]) && l[i].contains('{{')) {
+      gaps(l[i], i);
+      continue;
+    }
     for (final m in _sep.allMatches(l[i])) {
       if ('`'.allMatches(l[i].substring(0, m.start)).length.isOdd) continue;
       final prefix = _lead.firstMatch(l[i])!.group(0)!;
@@ -101,24 +129,38 @@ String cardText(String question, String answer, {bool twoWay = false, String pre
   return '$prefix$q ${twoWay ? ':::' : '::'} $a';
 }
 
-String appendCard(String body, String question, String answer, {bool twoWay = false}) {
+String appendCard(String body, String question, String answer, {bool twoWay = false}) => _append(body, cardText(question, answer, twoWay: twoWay));
+
+String appendGap(String body, String sentence) => _append(body, sentence.trim().replaceAll(RegExp(r'\s*\n\s*'), ' '));
+
+String _append(String body, String line) {
   final b = body.trimRight();
-  final line = cardText(question, answer, twoWay: twoWay);
   if (b.isEmpty) return '${line.trimLeft()}\n';
   final last = b.split('\n').last;
-  final near = _sep.hasMatch(last);
+  final near = _sep.hasMatch(last) || gapMark.hasMatch(last);
   return '$b${near ? '\n' : '\n\n'}${line.trimLeft()}\n';
 }
 
 String replaceCard(String body, Flashcard c, String? question, String answer) {
   final l = body.split('\n');
   if (c.line + c.lines > l.length) return body;
+  if (c.gap) {
+    final (before, back, _) = c.filled!;
+    var out = question?.trim().replaceAll('\n', ' ') ?? c.source!;
+    if (question == null) {
+      for (final m in gapMark.allMatches(c.source!)) {
+        if (m[1]!.trim() != back || plainGaps(c.source!.substring(0, m.start)) != before) continue;
+        out = c.source!.replaceRange(m.start, m.end, back);
+        break;
+      }
+    }
+    l[c.line] = '${c.prefix}$out';
+    return l.join('\n');
+  }
   l.replaceRange(c.line, c.line + c.lines, [if (question != null) cardText(question, answer, twoWay: c.twoWay, prefix: c.prefix)]);
   return l.join('\n');
 }
 
-/// Lo que se recuerda de una tarjeta. Modelo de dos variables (estabilidad y dificultad): a los [stability] días la
-/// probabilidad de acordarse es del 90 %, y esa es la fecha en la que se vuelve a preguntar.
 class CardMemory {
   const CardMemory({required this.stability, required this.difficulty, required this.last, required this.due, required this.first, this.reps = 0, this.lapses = 0, this.noteId = '', this.answerKey = ''});
   final double stability;
@@ -131,7 +173,6 @@ class CardMemory {
   final String noteId;
   final String answerKey;
 
-  /// 1 a 4: los puntos con los que se dibuja lo firme que está.
   int get level => stability < 3 ? 1 : (stability < 10 ? 2 : (stability < 30 ? 3 : 4));
 
   String encode() => jsonEncode({'s': stability, 'd': difficulty, 'at': last.toIso8601String(), 'due': dayKey(due), 'f': first, 'n': reps, 'l': lapses, 'note': noteId, 'a': answerKey});
@@ -184,7 +225,6 @@ abstract final class Srs {
     return (w[7] * _d0(3) + (1 - w[7]) * (m.difficulty - w[6] * (k - 3))).clamp(1.0, 10.0);
   }
 
-  /// Días hasta la próxima vez con cada respuesta. Siempre crecen de «difícil» a «fácil».
   static List<int> intervals(CardMemory? m, DateTime now) {
     int days(Grade g) => _stability(m, g, now).round().clamp(1, longest);
     final hard = days(Grade.hard);
@@ -194,7 +234,6 @@ abstract final class Srs {
     return [0, hard, good, easy];
   }
 
-  /// [before]: si hay un examen, la tarjeta vuelve como muy tarde la víspera.
   static CardMemory rate(CardMemory? m, Grade g, DateTime now, {DateTime? before, String noteId = '', String answer = ''}) {
     final today = dateOnly(now);
     return CardMemory(
@@ -289,7 +328,6 @@ abstract final class Deck {
       for (final c in cards) {
         var m = known[c.id];
         var mid = m == null ? null : c.id;
-        // Si se corrige la pregunta, la memoria se reconoce por la respuesta y no se pierde.
         if (m == null && orphans.isNotEmpty) {
           final key = textKey(_norm(c.back));
           final i = orphans.indexWhere((x) => x.$2.answerKey == key);
@@ -301,7 +339,6 @@ abstract final class Deck {
     return out;
   }
 
-  /// Lo que toca: primero lo que se está olvidando y después, con tope diario, lo nuevo.
   static List<DeckCard> today(List<DeckCard> all, DateTime now, {String? subjectId, int newPerDay = 20}) {
     final started = all.where((c) => c.memory?.first == dayKey(now)).length;
     final mine = subjectId == null ? all : [for (final c in all) if (c.subject?.id == subjectId) c];
@@ -309,6 +346,11 @@ abstract final class Deck {
     final fresh = [for (final c in mine) if (c.isNew) c].take(max(0, newPerDay - started));
     return [...due, ...fresh];
   }
+
+  static List<DeckCard> tough(List<DeckCard> all) => [
+        for (final c in all)
+          if ((c.memory?.lapses ?? 0) > 0 && c.memory!.level < 3) c,
+      ]..sort((a, b) => a.memory!.lapses != b.memory!.lapses ? b.memory!.lapses - a.memory!.lapses : a.memory!.stability.compareTo(b.memory!.stability));
 
   static CardMemory rate(Vault v, DeckCard c, CardMemory? from, Grade g, DateTime now) {
     final m = Srs.rate(from, g, now, before: c.examDay(now), noteId: c.note.id, answer: c.card.back);

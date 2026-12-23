@@ -17,12 +17,10 @@ class McpCall {
   final String client, tool, text;
   final bool failed;
 
-  /// Si venía con la clave. Las conexiones de antes pueden no traerla.
   final bool keyed;
   final ToolUndo? undo;
 }
 
-/// Estado del servidor MCP: clave, permisos y lo último que han pedido.
 class Mcp extends ChangeNotifier {
   Mcp._();
   static final instance = Mcp._();
@@ -40,7 +38,6 @@ class Mcp extends ChangeNotifier {
   bool get running => McpHost.running;
   bool get writes => _s.setting('mcpWrite', true);
 
-  /// Quien ya lo tenía conectado sigue entrando sin clave hasta que se exija.
   bool get openDoor => _s.setting('mcpNoKey', false);
 
   String get token {
@@ -126,7 +123,6 @@ class _Rpc implements Exception {
 
 Map<String, dynamic> rpcError(Object? id, int code, String message, [Object? data]) => {'jsonrpc': '2.0', 'id': id, 'error': {'code': code, 'message': message, 'data': ?data}};
 
-/// Nulo cuando no hay nada que contestar: notificaciones y respuestas del otro lado.
 Future<Map<String, dynamic>?> mcpHandle(Object? m, {McpDoor door = McpDoor.key}) async {
   if (m is! Map) return rpcError(null, -32600, 'Invalid Request');
   final id = m['id'], method = m['method'];

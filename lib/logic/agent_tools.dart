@@ -38,7 +38,6 @@ class AgentTool {
         'annotations': {'title': title, 'readOnlyHint': reads, 'destructiveHint': kind == ToolKind.delete, 'openWorldHint': false},
       };
 
-  /// La firma en una línea, para los modelos que reciben las herramientas como texto.
   String get line {
     String type(Map p) => switch (p['type']) {
           'array' => '[${type(p['items'] as Map)}]',
@@ -159,7 +158,6 @@ class ToolError implements Exception {
   final String msg;
 }
 
-/// Comprueba los argumentos contra el esquema. Solo perdona un número o un sí/no escrito como texto.
 Object? _check(Object? v, Map schema, String at) {
   Never bad(String en, String es) => throw ToolError(tr('"$at" $en.', '«$at» $es.'));
   switch (schema['type']) {
@@ -206,7 +204,6 @@ Object? _check(Object? v, Map schema, String at) {
   return v;
 }
 
-/// Todo lo que hace falta para volver atrás: la pila de la app y lo que se guarda fuera de ella.
 class ToolUndo {
   final Object? _mark = AppState.instance.undoMark;
   Object? _after;
@@ -218,9 +215,10 @@ class ToolUndo {
     _closed = true;
   }
 
+  void also(void Function() back) => _backs.add(back);
+
   bool get any => _backs.isNotEmpty || (_closed && _after != _mark);
 
-  /// Si después se ha hecho otra cosa, volver atrás se la llevaría por delante.
   bool get ready => _closed && any && AppState.instance.undoMark == _after;
 
   bool run() {
@@ -321,7 +319,6 @@ String _fmt(Task t) {
   return '[${t.id.length > 8 ? t.id.substring(0, 8) : t.id}] ${parts.join(' · ')}';
 }
 
-/// El que se llama igual y, si no, el único que lo contiene. Con dudas pregunta: nunca toca el que no es.
 T _pick<T>(Iterable<T> all, String q, String Function(T) name, String en, String es) {
   final want = q.toLowerCase().trim();
   final list = all.toList();
@@ -386,7 +383,6 @@ Priority? _priority(String? p) => switch (p) {
       _ => Priority.none,
     };
 
-/// La lista de destino. `(false, null)` es no cambiarla; `(true, null)`, la bandeja.
 (bool, String?) _listOf(String? name) {
   if (name == null) return (false, null);
   if (const {'', 'bandeja', 'bandeja de entrada', 'inbox'}.contains(name.toLowerCase())) return (true, null);

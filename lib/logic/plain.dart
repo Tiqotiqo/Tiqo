@@ -1,4 +1,3 @@
-/// Minúsculas y sin tildes, para buscar sin pensar en cómo se escribe.
 String plain(String s) {
   const from = 'áéíóúüñàèìòùçâêîôû', to = 'aeiouunaeioucaeiou';
   final b = StringBuffer();

@@ -26,7 +26,22 @@ abstract final class SystemNotifications {
   static bool _exact = true;
   static Timer? _debounce;
 
-  static bool get supported => Platform.isAndroid;
+  static bool get supported => Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
+
+  static const _apple = DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false);
+
+  static Future<void> askOnce() async {
+    final s = AppState.instance;
+    if (!supported || s.setting('notifAsked', false)) return;
+    s.setSettingQuiet('notifAsked', true);
+    try {
+      await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
+      await _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.requestPermissions(alert: true, badge: true, sound: true);
+      await _plugin.resolvePlatformSpecificImplementation<MacOSFlutterLocalNotificationsPlugin>()?.requestPermissions(alert: true, badge: true, sound: true);
+    } catch (e) {
+      debugPrint('Tiqo: no se pudo pedir permiso para avisar: $e');
+    }
+  }
 
   static int _id(String key) => key.hashCode & 0x7fffffff;
 
@@ -39,7 +54,11 @@ abstract final class SystemNotifications {
         tz.setLocalLocation(tz.getLocation(zone.identifier));
       } catch (_) {}
       await _plugin.initialize(
-        const InitializationSettings(android: AndroidInitializationSettings('ic_stat_notify')),
+        const InitializationSettings(
+          android: AndroidInitializationSettings('ic_stat_notify'),
+          iOS: _apple,
+          macOS: _apple,
+        ),
         onDidReceiveNotificationResponse: _open,
       );
       final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
@@ -79,11 +98,7 @@ abstract final class SystemNotifications {
       final s = AppState.instance;
       final on = s.setting('systemNotify', true);
       final alerts = on ? Reminders.instance.upcoming(DateTime.now()).take(60).toList() : const <Alert>[];
-      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-      if (alerts.isNotEmpty && !s.setting('notifAsked', false)) {
-        s.setSettingQuiet('notifAsked', true);
-        await android?.requestNotificationsPermission();
-      }
+      if (alerts.isNotEmpty) await askOnce();
       final want = {for (final a in alerts) _id(a.key): a};
       for (final e in want.entries) {
         await _schedule(e.key, e.value);
@@ -122,6 +137,8 @@ abstract final class SystemNotifications {
         icon: 'ic_stat_notify',
         category: AndroidNotificationCategory.reminder,
       ),
+      iOS: const DarwinNotificationDetails(interruptionLevel: InterruptionLevel.timeSensitive),
+      macOS: const DarwinNotificationDetails(),
     );
     final when = tz.TZDateTime.from(a.at, tz.local);
     try {

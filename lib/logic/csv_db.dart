@@ -9,14 +9,11 @@ const _yes = {'true', 'yes', 'sí', 'si', 'x', '✓'}, _no = {'false', 'no'};
 
 String _clean(String s) => s.trim().replaceAll(RegExp(r'[€$%\s]'), '');
 
-/// Un código como 007 no es un número.
 bool isCsvNumber(String s) {
   final t = _clean(s);
   return _num.hasMatch(t) && !RegExp(r'^-?0\d').hasMatch(t);
 }
 
-/// Qué signo separa los decimales de una columna. Con 1.234 no se sabe solo por el número: lo dice el resto de la columna,
-/// y si no, el propio archivo (los que separan con punto y coma escriben los decimales con coma).
 String _decimal(List<String> vals, String raw) {
   for (final v in vals.map(_clean)) {
     final dot = v.lastIndexOf('.'), comma = v.lastIndexOf(',');
@@ -32,7 +29,6 @@ String _decimal(List<String> vals, String raw) {
 
 double? _number(String s, String decimal) => double.tryParse(_clean(s).replaceAll(decimal == '.' ? ',' : '.', '').replaceAll(decimal, '.'));
 
-/// Los números de una columna, con el mismo criterio de decimales para todos.
 List<double?> csvNumbers(List<String> vals, [String raw = '']) {
   final d = _decimal([for (final v in vals) if (isCsvNumber(v)) v], raw);
   return [for (final v in vals) isCsvNumber(v) ? _number(v, d) : null];
@@ -54,7 +50,6 @@ DateTime? _day(int y, int m, int d) {
   return r.month == m && r.day == d ? r : null;
 }
 
-/// Una base de datos con las columnas del CSV; el tipo de cada una sale de lo que contiene.
 Database? dbFromCsv(String raw, {required String name}) {
   final rows = parseCsv(raw);
   if (rows.length < 2) return null;
@@ -67,7 +62,6 @@ Database? dbFromCsv(String raw, {required String name}) {
     final label = at(head, i).isEmpty ? '${i + 1}' : at(head, i);
     final vals = [for (final r in body) at(r, i)];
     final full = [for (final v in vals) if (v.isNotEmpty) v];
-    // La primera columna da nombre a la fila: siempre es texto.
     var type = PropType.text;
     var monthFirst = false;
     if (i > 0 && full.isNotEmpty) {

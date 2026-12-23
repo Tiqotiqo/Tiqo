@@ -35,18 +35,15 @@ class EpubBlock {
   final String text;
   final List<EpubSpan> spans;
 
-  /// El tamaño de un título (1 a 6) o lo metido que va una lista o una cita.
   final int level;
   final String marker;
 
-  /// 0 natural, 1 centrado, 2 a la derecha.
   final int align;
   final String? image;
   final int w;
   final int h;
   final List<String> cells;
 
-  /// En una fila de tabla: 1 la primera, 2 la última, 3 las dos.
   final int edge;
 
   int get weight => kind == BlockKind.image ? 300 : (kind == BlockKind.rule ? 1 : max(1, text.length));
@@ -78,7 +75,6 @@ class EpubBook {
   final Uint8List? cover;
   final List<EpubBlock> blocks;
 
-  /// Bloques en los que empieza hoja nueva.
   final List<int> sections;
   final List<EpubChapter> toc;
   final Map<String, Uint8List> images;
@@ -95,7 +91,6 @@ class EpubBook {
 
   int get length => starts.last;
 
-  /// Páginas como las del papel: no cambian al agrandar la letra.
   int get paperPages => max(1, (length / 1600).round());
 
   int offsetOf(int block, int char) {
@@ -167,7 +162,6 @@ int lastAtOrBefore(List<int> l, int v) {
 
 const _accents = {'á': 'a', 'à': 'a', 'â': 'a', 'ä': 'a', 'ã': 'a', 'å': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', 'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i', 'ó': 'o', 'ò': 'o', 'ô': 'o', 'ö': 'o', 'õ': 'o', 'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ç': 'c', '’': '\'', '‘': '\'', '“': '"', '”': '"', '\u00a0': ' ', '\n': ' '};
 
-/// Minúsculas y sin tildes, letra a letra: las posiciones no se mueven.
 String foldText(String s) {
   final low = s.toLowerCase();
   final src = low.length == s.length ? low : s;
@@ -353,7 +347,6 @@ class _Epub {
     );
   }
 
-  /// Un capítulo enorme en un solo archivo se parte, a poder ser por un título.
   void _splitLong(List<EpubChapter> toc) {
     final heads = {for (final c in toc) c.block};
     final out = <int>[];
@@ -683,7 +676,7 @@ class _Walk {
       final s = String.fromCharCode(97 + (n - 1) % 26);
       return '${type == 'a' ? s : s.toUpperCase()}.';
     }
-    if (type == 'i' || type == 'I') {
+    if ((type == 'i' || type == 'I') && n < 4000) {
       var left = n;
       final b = StringBuffer();
       for (final (v, s) in const [(1000, 'm'), (900, 'cm'), (500, 'd'), (400, 'cd'), (100, 'c'), (90, 'xc'), (50, 'l'), (40, 'xl'), (10, 'x'), (9, 'ix'), (5, 'v'), (4, 'iv'), (1, 'i')]) {
@@ -782,7 +775,6 @@ class _Walk {
   }
 }
 
-/// Un trozo de XHTML, OPF o NCX. Las etiquetas van en minúsculas y sin prefijo; '#' es texto.
 class MarkNode {
   MarkNode(this.tag, [this.attrs = const {}]);
   final String tag;
@@ -833,7 +825,6 @@ final _attr = RegExp(r'''([^\s=/>"']+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>]+))?''');
 
 String _local(String n) => n.substring(n.lastIndexOf(':') + 1).toLowerCase();
 
-/// Lector tolerante: etiquetas sin cerrar, mal cruzadas o comillas que faltan no lo tumban.
 MarkNode parseMarkup(String src) {
   final root = MarkNode('');
   final stack = [root];
@@ -945,7 +936,6 @@ String decodeText(Uint8List b) {
   return utf8.decode(b, allowMalformed: true);
 }
 
-/// Ancho y alto sin abrir la imagen entera. Null si no es de un tipo que sepamos pintar.
 (int, int)? imageSize(Uint8List b) {
   try {
     final d = ByteData.sublistView(b);

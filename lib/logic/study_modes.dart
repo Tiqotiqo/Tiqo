@@ -4,7 +4,6 @@ import '../data/vault.dart';
 import 'agent_tools.dart' show subjectText;
 import 'flashcards.dart';
 
-/// Una manera de estudiar con Tiqo. [rules] le dice cómo hacerlo; al usuario solo se le enseña la pregunta.
 class StudyMode {
   const StudyMode(this.id, this.title, this.rules);
   final String id, title, rules;
@@ -29,7 +28,6 @@ class StudyMode {
   static List<StudyMode> get main => all.take(4).toList();
 }
 
-/// Sobre qué se estudia: una asignatura, un tema o una nota tuya.
 class StudyAim {
   const StudyAim(this.name, this.view, {this.color, this.detail = ''});
   final String name, detail;
@@ -72,7 +70,6 @@ String _inDays(DateTime d, DateTime now) {
   return n <= 0 ? tr('today', 'hoy') : (n == 1 ? tr('tomorrow', 'mañana') : tr('in $n days', 'en $n días'));
 }
 
-/// La propuesta de cada modo con lo que toca ahora: el examen más cercano, su primer tema flojo, la última nota.
 StudyAim? bestAim(StudyMode m, Vault v, DateTime now) {
   final subs = v.subjects.values.where((s) => s.nextExam != null && s.nextExam!.grade == null).toList()..sort((a, b) => a.nextExam!.date.compareTo(b.nextExam!.date));
   final s = subs.firstOrNull ?? v.subjects.values.firstOrNull;

@@ -7,7 +7,6 @@ import 'flashcards.dart';
 
 enum StudyKind { cards, topic, focus }
 
-/// Algo concreto que estudiar ahora y por qué.
 class StudyPick {
   const StudyPick({required this.kind, required this.score, required this.why, this.subject, this.topic, this.exam, this.cards = 0});
   final StudyKind kind;
@@ -27,8 +26,6 @@ String inDaysText(int d) => d == 0 ? tr('today', 'hoy') : (d == 1 ? tr('tomorrow
 
 String _agoText(int d) => d <= 0 ? tr('today', 'hoy') : (d == 1 ? tr('yesterday', 'ayer') : tr('$d days ago', 'hace $d días'));
 
-/// Lo que más conviene estudiar, de más a menos: el tema flojo del examen que se acerca, las tarjetas de hoy,
-/// lo que toca repasar y, si no hay nada de eso, la asignatura que lleva más tiempo sin tocarse.
 List<StudyPick> studyPicks(Iterable<Subject> subjects, List<DeckCard> today, DateTime now) {
   final out = <StudyPick>[];
   if (today.isNotEmpty) {

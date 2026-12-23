@@ -285,13 +285,13 @@ void seedDemoBooks(Vault v) {
   if (v.books.isNotEmpty) return;
   final now = DateTime.now();
   for (final (t, a, pages, page, st, rating, ago) in [
-    ('Sapiens', 'Yuval Noah Harari', 496, 212, BookStatus.reading, 0, 2),
-    ('El problema de los tres cuerpos', 'Liu Cixin', 416, 64, BookStatus.reading, 0, 5),
-    ('Cien años de soledad', 'Gabriel García Márquez', 471, 471, BookStatus.finished, 5, 40),
-    ('1984', 'George Orwell', 328, 328, BookStatus.finished, 4, 90),
-    ('Hábitos atómicos', 'James Clear', 320, 0, BookStatus.toRead, 0, 10),
-    ('El principito', 'Antoine de Saint-Exupéry', 96, 0, BookStatus.toRead, 0, 12),
-    ('Pensar rápido, pensar despacio', 'Daniel Kahneman', 512, 140, BookStatus.dropped, 0, 60),
+    ('La isla de los relojes', 'Irene Valdés', 496, 212, BookStatus.reading, 0, 2),
+    ('Mareas de invierno', 'Tomás Arce', 416, 64, BookStatus.reading, 0, 5),
+    ('El jardín de Olmo', 'Clara Montiel', 471, 471, BookStatus.finished, 5, 40),
+    ('Ruido blanco en Marte', 'Hugo Lerma', 328, 328, BookStatus.finished, 4, 90),
+    ('Aprender a estudiar', 'Nora Campos', 320, 0, BookStatus.toRead, 0, 10),
+    ('Cartas a un faro', 'Julia Serna', 96, 0, BookStatus.toRead, 0, 12),
+    ('Breve historia del silencio', 'Marcos Rey', 512, 140, BookStatus.dropped, 0, 60),
   ]) {
     final b = v.newBook(title: t, author: a)
       ..pages = pages

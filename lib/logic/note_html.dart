@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:markdown/markdown.dart' as md;
 
+import 'note_gaps.dart';
+
 final _callout = RegExp(r'^> ?\[!(\w+)\][+-]? ?(.*)$');
 
 String _escape(String s) => const HtmlEscape(HtmlEscapeMode.element).convert(s);
@@ -38,7 +40,7 @@ String noteBodyHtml(String markdown, {bool Function(String name)? isIcon, String
       while (i + 1 < lines.length && lines[i + 1].startsWith('>')) {
         body.add(lines[++i].replaceFirst(RegExp(r'^> ?'), ''));
       }
-      final inner = md.markdownToHtml(inline(body.join('\n')), extensionSet: md.ExtensionSet.gitHubFlavored).trim();
+      final inner = md.markdownToHtml(inline(body.join('\n')), extensionSet: md.ExtensionSet.gitHubFlavored, inlineSyntaxes: [KeepMathSyntax(), GapSyntax(tag: 'mark'), MarkSyntax()]).trim();
       out..add('')..add('<aside class="callout callout-$kind">$inner</aside>')..add('');
       continue;
     }
@@ -49,7 +51,7 @@ String noteBodyHtml(String markdown, {bool Function(String name)? isIcon, String
     }
     out.add(inline(l));
   }
-  return md.markdownToHtml(out.join('\n'), extensionSet: md.ExtensionSet.gitHubFlavored).trim();
+  return md.markdownToHtml(out.join('\n'), extensionSet: md.ExtensionSet.gitHubFlavored, inlineSyntaxes: [KeepMathSyntax(), GapSyntax(tag: 'mark'), MarkSyntax()]).trim();
 }
 
 String _inline(String l, bool Function(String)? isIcon) {
@@ -81,11 +83,9 @@ String noteHtmlPage(String title, String markdown, {String lang = 'en', bool Fun
   aside.callout > :first-child { margin-top: 0; } aside.callout > :last-child { margin-bottom: 0; }
   table { border-collapse: collapse; } th, td { border: 1px solid #d2d2d7; padding: .4rem .7rem; text-align: left; }
   hr { border: 0; border-top: 1px solid #d2d2d7; margin: 2rem 0; }
-  @media (prefers-color-scheme: dark) {
-    body { color: #e8e8ed; background: #161617; }
-    pre, aside.callout { background: #232325; } blockquote { color: #a1a1a6; border-color: #3a3a3c; }
-    th, td, hr { border-color: #3a3a3c; }
-  }
+  mark { background: #ffe98a; color: inherit; border-radius: 4px; padding: .05em .15em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  mark.gap { background: #eef0f6; color: inherit; border-bottom: 1.5px solid #8b8fa3; border-radius: 3px 3px 0 0; padding: 0 .25em; }
+  @media print { body { max-width: none; margin: 0; padding: 0; } pre { white-space: pre-wrap; } pre, blockquote, aside.callout, img, tr { break-inside: avoid; } h1, h2, h3 { break-after: avoid; } }
 </style>
 </head>
 <body>

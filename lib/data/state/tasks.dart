@@ -90,7 +90,6 @@ extension TaskOps on AppState {
 
   int _stepsDone(Task t) => t.checklist.where((c) => c.done).length;
 
-  /// Un paso nuevo hecho vuelve a poner en curso a la tarea de la que cuelga.
   void _wakeParent(Task t) {
     final p = t.parentId == null ? null : tasks[t.parentId];
     if (p == null || !p.held) return;
@@ -301,6 +300,8 @@ extension TaskOps on AppState {
       _cloneSubtasks(s.id, sc.id, now);
     }
   }
+
+  void group(String label, void Function() change) => _action(label, change);
 
   void batch(String label, Iterable<Task> list, void Function(Task t) change) {
     _action(label, () {

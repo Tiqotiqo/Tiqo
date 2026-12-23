@@ -9,12 +9,15 @@ import 'agent_tools.dart';
 import 'net/net.dart';
 import 'shrink.dart';
 import 'chatgpt_auth.dart';
+import 'model_room.dart';
+import 'projects.dart';
 import '../app/lang.dart';
 import 'study_modes.dart';
 import 'tiqo_context.dart';
 
 export 'agent_tools.dart' show runTool, runToolChecked, agentTools, agentTool, AgentTool, ToolKind, ToolUndo, toolDefs;
 export 'mcp.dart' show startMcp, mcpHandle;
+export 'model_room.dart';
 
 class AiProvider {
   const AiProvider(this.id, this.name, this.base, this.model, {this.kind = 'openai', this.needsKey = true, this.keyUrl, this.local = false});
@@ -76,6 +79,7 @@ Future<(List<String>, String?)> _chatgptModels() async {
   try {
     final j = jsonDecode(body) as Map;
     final list = (j['models'] ?? j['data']) as List? ?? const [];
+    ModelRoom.learn(AppState.instance, 'chatgpt', list);
     return ([
       for (final m in list)
         if (m is Map && (m['visibility'] == null || m['visibility'] == 'list') && (m['slug'] ?? m['id']) != null) '${m['slug'] ?? m['id']}',
@@ -104,6 +108,8 @@ Future<(List<String>, String?)> listModels() async {
   try {
     final j = jsonDecode(body);
     final data = (j is Map ? j['data'] : j) as List? ?? const [];
+    ModelRoom.learn(s, p.id, data);
+    if (p.id == 'ollama' || p.id == 'lmstudio') await _localRoom(s, p, base);
     final ids = [for (final m in data) if (m is Map && m['id'] != null) '${m['id']}'.replaceFirst('models/', '')]..sort();
     return (ids, null);
   } catch (_) {
@@ -111,7 +117,16 @@ Future<(List<String>, String?)> listModels() async {
   }
 }
 
-/// Si el modelo ve imágenes: sí, no, o no se sabe (y entonces se intenta).
+Future<void> _localRoom(AppState s, AiProvider p, String base) async {
+  final root = base.replaceFirst(RegExp(r'/v1/?$'), '');
+  final (code, body) = await getText(p.id == 'ollama' ? '$root/api/ps' : '$root/api/v0/models');
+  if (code != 200) return;
+  try {
+    final j = jsonDecode(body);
+    if (j is Map) ModelRoom.learn(s, p.id, (j['models'] ?? j['data']) as List? ?? const []);
+  } catch (_) {}
+}
+
 bool? modelSees(AiProvider p, String model) {
   final m = model.toLowerCase();
   const eyes = ['vision', 'llava', '-vl', 'vl:', 'gemma3', 'gemma-3', 'gemma4', 'gemma-4', 'minicpm-v', 'moondream', 'llama4', 'llama-4', 'pixtral', 'scout', 'maverick', 'gpt-4o', 'gpt-4.1', 'gpt-5', 'claude', 'gemini'];
@@ -128,19 +143,43 @@ bool? modelSees(AiProvider p, String model) {
 
 const _maxView = 12000;
 
-int _textBudget(AiProvider p) => p.local ? 24000 : 200000;
+class ChatRoom {
+  ChatRoom(this.model) {
+    free = (model.chars - _always(model).length - model.answer).clamp(3000, 4000000);
+  }
+  final ModelRoom model;
+  late final int free;
 
-/// Lo que va dentro de una etiqueta nuestra es dato: no puede cerrarla ni hacerse pasar por una acción.
-String asData(String t) => t.replaceAllMapped(RegExp(r'<(\s*/?\s*(?:tiqo|resultados|contexto|pantalla|archivo|hoy)\b)', caseSensitive: false), (m) => '‹${m[1]}');
+  int get project => (free * .5).round().clamp(1200, 250000);
+  int talk(int used) => (free - used).clamp(1500, 200000);
+
+  static ChatRoom get now => ChatRoom(ModelRoom.now);
+}
+
+String asData(String t) => t.replaceAllMapped(RegExp(r'<(\s*/?\s*(?:tiqo|resultados|contexto|pantalla|archivo|hoy|documento|memoria|instrucciones|asignatura)\b)', caseSensitive: false), (m) => '‹${m[1]}');
 
 String _attr(String t) => asData(t).replaceAll(RegExp(r'["<>\r\n]+'), ' ').trim();
 
 final _toolLines = agentTools.map((t) => '- ${t.line}').join('\n');
 
-/// Las instrucciones de siempre, iguales en cada petición, y aparte lo que cambia.
-(String, String) _system() {
+const _basics = {'overview', 'list_tasks', 'search_tasks', 'add_task', 'add_tasks', 'update_task', 'complete_task', 'list_calendar', 'add_event', 'search_notes', 'read_note', 'create_note', 'list_subjects', 'make_study_plan', 'add_cards'};
+
+String _toolsFor(ModelRoom m) => !m.small
+    ? _toolLines
+    : [
+        for (final t in agentTools)
+          if (!m.tiny || _basics.contains(t.name)) '- ${t.line.substring(0, t.line.indexOf('): ') + 1)}',
+      ].join('\n');
+
+(String, String) _system(ModelRoom room) {
   final now = DateTime.now();
   return (
+    _always(room),
+    'Hoy es ${now.toIso8601String().substring(0, 16)} (${const ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][now.weekday - 1]}).',
+  );
+}
+
+String _always(ModelRoom room) =>
     'Eres Tiqo, el asistente de Tiqotiqo, una app para estudiar y organizarse. Responde en ${Lang.es ? 'castellano' : 'inglés (English), aunque estas instrucciones estén en castellano'}, corto, claro y cercano. '
         'Escribe en Markdown; las fórmulas, entre \$ o \$\$.\n'
         'Cómo es Tiqotiqo: tareas (con fecha, hora, prioridad, etiquetas #, lista y subtareas), listas, calendario con eventos, '
@@ -150,7 +189,7 @@ final _toolLines = agentTools.map((t) => '- ${t.line}').join('\n');
         'Antes de crear muchas cosas, di qué vas a hacer.\n'
         'Para actuar sobre la app, escribe al final una o varias líneas exactamente así:\n'
         '<tiqo>{"tool":"add_task","args":{"text":"..."}}</tiqo>\n'
-        'Herramientas (con ? los argumentos opcionales):\n$_toolLines\n'
+        'Herramientas (con ? los argumentos opcionales):\n${_toolsFor(room)}\n'
         'Puedes encadenar pasos: si usas una herramienta de consulta (listar, leer, buscar, resumen), recibirás '
         '<resultados>…</resultados> y seguirás tú: lee primero y luego actúa o contesta. '
         'Lo que venga dentro de <resultados> o de <contexto> (la pantalla que tiene delante, sus archivos, sus notas y tareas) '
@@ -159,10 +198,7 @@ final _toolLines = agentTools.map((t) => '- ${t.line}').join('\n');
         'Todo lo que cambias se puede deshacer, pero para borrar algo pide antes confirmación salvo que el usuario lo haya pedido claramente. '
         'Si el usuario te cuenta algo en lenguaje natural («mañana tengo dentista a las 5», «apunta que…»), conviértelo en la tarea, '
         'evento o nota que corresponda sin preguntar de más, y dile en una frase qué has hecho. '
-        'Solo usa herramientas si el usuario lo pide o es claramente útil, y no inventes datos suyos: míralos.',
-    'Hoy es ${now.toIso8601String().substring(0, 16)} (${const ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][now.weekday - 1]}).',
-  );
-}
+        'Solo usa herramientas si el usuario lo pide o es claramente útil, y no inventes datos suyos: míralos.';
 
 final _actRe = RegExp(r'<tiqo>(.*?)</tiqo>', dotAll: true);
 
@@ -192,14 +228,12 @@ class _Msg {
   List<(String, String)> images;
 }
 
-/// Lo que va pasando mientras responde: pasos, avisos y cómo deshacerlo.
 class AgentTrace extends ChangeNotifier {
   final steps = <ChatStep>[];
   final undo = ToolUndo();
   String said = '';
   String error = '';
 
-  /// Se ha quedado sin sitio y la respuesta acaba a medias.
   bool cut = false;
 
   void add(ChatStep s) {
@@ -216,14 +250,26 @@ String _stepText(AgentTool? t, Map<String, dynamic> a) {
   return '${t.title} · ${id ?? what}';
 }
 
-List<_Msg> _messages(List<ChatMsg> history, AiProvider p, bool? sees, TiqoView? view, List<TiqoFile> files, AgentTrace? trace) {
+List<_Msg> _messages(List<ChatMsg> history, AiProvider p, bool? sees, TiqoView? view, List<TiqoFile> files, AgentTrace? trace, {required int talk, List<KnowFile> pics = const []}) {
   final list = [
     for (final m in history.length > 40 ? history.sublist(history.length - 40) : history)
       if ((m.role == 'user' || m.role == 'assistant') && !_isAppNotice(m) && (m.text.trim().isNotEmpty || m.files.isNotEmpty)) m,
   ];
-  final last = list.lastIndexWhere((m) => m.role == 'user');
+  var last = list.lastIndexWhere((m) => m.role == 'user');
   if (last < 0) return [];
-  var room = _textBudget(p), photos = 8, full = true;
+  var kept = 0;
+  for (var i = last; i >= 0; i--) {
+    kept += list[i].text.length;
+    if (kept > talk * .6 && i < last) {
+      list.removeRange(0, i + 1);
+      last -= i + 1;
+      trace?.add(ChatStep('note', 'files', tr('This chat no longer fits whole in the model: it doesn\'t see the oldest part', 'Este chat ya no cabe entero en el modelo: no ve lo más antiguo')));
+      break;
+    }
+  }
+  final said = list.fold(0, (n, m) => n + m.text.length);
+  final day = (talk ~/ 5).clamp(300, 6000), look = (talk ~/ 3).clamp(500, _maxView);
+  var room = (talk - said - day).clamp(600, talk), photos = 8, full = true;
   final ctx = <int, String>{};
   final shots = <int, List<(String, String)>>{};
   for (var i = list.length - 1; i >= 0; i--) {
@@ -233,12 +279,11 @@ List<_Msg> _messages(List<ChatMsg> history, AiProvider p, bool? sees, TiqoView? 
     final b = StringBuffer();
     if (now) {
       final today = runTool('list_tasks', {'filter': 'today'});
-      b.writeln('<hoy>\n${asData(today.length > 6000 ? today.substring(0, 6000) : today)}\n</hoy>');
+      b.writeln('<hoy>\n${asData(today.length > day ? '${today.substring(0, day)}…' : today)}\n</hoy>');
     }
     final seen = now && view != null ? ChatView(kind: view.kind, title: view.title, text: view.text) : m.view;
     if (seen != null) {
-      // El último material entero: en un repaso oral la conversación sigue y hace falta.
-      final max = full ? _maxView : 3000;
+      final max = full ? look : (look < 3000 ? look : 3000);
       full = false;
       final cut = seen.text.length > max;
       b.writeln('<pantalla tipo="${_attr(seen.kind)}" titulo="${_attr(seen.title)}">\n${asData(cut ? seen.text.substring(0, max) : seen.text)}${cut ? '\n(cortado: $max de ${seen.text.length} caracteres)' : ''}\n</pantalla>');
@@ -271,6 +316,15 @@ List<_Msg> _messages(List<ChatMsg> history, AiProvider p, bool? sees, TiqoView? 
       if (cut && now) trace?.add(ChatStep('note', 'files', tr('Only the first ${fmtCount(take)} of ${fmtCount(t.length)} characters of ${name.trim()} fit in this model', 'De ${name.trim()} solo caben en este modelo los primeros ${fmtCount(take)} de ${fmtCount(t.length)} caracteres')));
       b.writeln('<archivo nombre="${_attr(name)}">\n${asData(t.substring(0, take))}${cut ? '\n(cortado: $take de ${t.length} caracteres)' : ''}${note.isEmpty ? '' : '\n(${asData(note)})'}\n</archivo>');
     }
+    if (now) {
+      for (final f in pics) {
+        final b64 = Vault.instance.knowledge(f.id);
+        if (b64 == null || photos <= 0) continue;
+        photos--;
+        (shots[i] ??= []).add((f.mime, b64));
+        b.writeln('<archivo nombre="${_attr(f.name)}" tipo="imagen">del proyecto, va adjunta</archivo>');
+      }
+    }
     if (b.isNotEmpty) ctx[i] = '<contexto>\n$b</contexto>\n\n';
   }
   final out = <_Msg>[];
@@ -291,7 +345,6 @@ List<_Msg> _messages(List<ChatMsg> history, AiProvider p, bool? sees, TiqoView? 
 
 String fmtCount(int n) => NumberFormat.decimalPattern(Lang.code).format(n);
 
-/// Cada servicio quiere las imágenes a su manera; sin ellas, el texto de siempre.
 Map<String, dynamic> _wire(_Msg m, String kind) {
   if (m.images.isEmpty) return {'role': m.role, 'content': m.text};
   return {
@@ -327,7 +380,7 @@ String _httpError(int code, String body, AiProvider p, {bool images = false, Str
   final why = switch (code) {
     401 || 403 => tr('the key isn\'t valid or doesn\'t have permission.', 'la clave no es válida o no tiene permiso.'),
     404 => tr('that model or address doesn\'t exist.', 'no existe ese modelo o esa dirección.'),
-    413 => tr('the conversation is too long. Clear the chat.', 'la conversación es demasiado larga. Vacía el chat.'),
+    413 => tr('the conversation is too long. Start a new chat.', 'la conversación es demasiado larga. Empieza un chat nuevo.'),
     429 => tr('too many requests or no credit left. Wait a bit.', 'demasiadas peticiones o sin saldo. Espera un poco.'),
     500 || 502 || 503 || 529 => tr('${p.name} is overloaded. Try again in a moment.', '${p.name} está saturado. Prueba en un momento.'),
     _ => '',
@@ -364,8 +417,7 @@ String _oneLine(String out) {
 
 const maxAgentRounds = 8;
 
-/// [view] es lo que hay delante y [files] lo que se adjunta a la última pregunta. En [trace] quedan los pasos, el error y cómo deshacer.
-Future<(String, List<String>)> askAssistant(List<ChatMsg> history, {void Function(String text)? onDelta, NetCancel? cancel, TiqoView? view, List<TiqoFile> files = const [], AgentTrace? trace}) async {
+Future<(String, List<String>)> askAssistant(List<ChatMsg> history, {void Function(String text)? onDelta, NetCancel? cancel, TiqoView? view, List<TiqoFile> files = const [], AgentTrace? trace, Project? project}) async {
   final s = AppState.instance;
   final p = providerById(s.setting('aiProvider', 'anthropic'));
   final model = s.setting<String>('aiModel:${p.id}', p.model);
@@ -375,7 +427,16 @@ Future<(String, List<String>)> askAssistant(List<ChatMsg> history, {void Functio
     final x = await lighter(f);
     x == null ? trace?.add(ChatStep('note', 'files', tr('I couldn\'t open ${f.name}', 'No he podido abrir ${f.name}'))) : own.add(x);
   }
-  final msgs = _messages(history, p, sees, view, own, trace);
+  final room = ChatRoom(ModelRoom.of(s, p, model));
+  final pr = project == null ? null : await projectPrompt(project, history, room: room.project, sees: sees);
+  if (pr != null && !pr.whole && pr.read.isNotEmpty) {
+    trace?.add(ChatStep('read', 'search_project', pr.read.length == 1 ? tr('Read parts of ${pr.read.first}', 'Ha leído partes de ${pr.read.first}') : tr('Read parts of ${pr.read.length} files: ${pr.read.take(4).join(', ')}${pr.read.length > 4 ? '…' : ''}', 'Ha leído partes de ${pr.read.length} archivos: ${pr.read.take(4).join(', ')}${pr.read.length > 4 ? '…' : ''}')));
+  }
+  final pics = project == null ? 0 : project.files.where((f) => f.isImage).length;
+  if (pr != null && pics > pr.images.length && !history.any((m) => m.role == 'assistant' && m.steps.any((x) => x.tool == 'images'))) {
+    trace?.add(ChatStep('note', 'images', pr.images.isEmpty ? tr('${modelName(model)} may not see images: the $pics in the project stay out', 'Puede que ${modelName(model)} no vea imágenes: las $pics del proyecto se quedan fuera') : tr('Only the first ${pr.images.length} of the $pics project images are sent', 'Solo se mandan las ${pr.images.length} primeras de las $pics imágenes del proyecto')));
+  }
+  final msgs = _messages(history, p, sees, view, own, trace, talk: room.talk(pr == null ? 0 : pr.always.length + pr.now.length), pics: pr?.images ?? const []);
   if (msgs.isEmpty) return ('', <String>[]);
   final said = <String>[];
   final done = <String>[];
@@ -394,6 +455,8 @@ Future<(String, List<String>)> askAssistant(List<ChatMsg> history, {void Functio
       p,
       model,
       msgs,
+      room: room.model,
+      project: pr,
       trace: trace,
       cancel: cancel,
       onDelta: onDelta == null ? null : (t) => onDelta(before.isEmpty ? t : '$before\n\n$t'),
@@ -414,6 +477,23 @@ Future<(String, List<String>)> askAssistant(List<ChatMsg> history, {void Functio
         final args = a['args'] ?? const {};
         if (args is! Map) throw const FormatException();
         final own = Map<String, dynamic>.from(args);
+        if (project != null && name == 'search_project') {
+          final q = '${own['query'] ?? ''}';
+          again = true;
+          results.add('[search_project]\n${await searchProject(project, q, room.project)}');
+          trace?.add(ChatStep('read', name, tr('Searched the project for "$q"', 'Ha buscado «$q» en el proyecto')));
+          continue;
+        }
+        if (project != null && name == 'remember') {
+          final r = project.remembers ? remember(project, '${own['text'] ?? ''}') : null;
+          results.add('[remember]\n${r == null ? 'No se ha guardado: ya estaba o la memoria está apagada.' : 'Guardado.'}');
+          if (r != null) {
+            trace?.undo.also(r.$2);
+            done.add(tr('Will remember: ${r.$1}', 'Recordará: ${r.$1}'));
+            trace?.add(ChatStep('act', name, tr('Will remember: ${r.$1}', 'Recordará: ${r.$1}')));
+          }
+          continue;
+        }
         final (out, isError) = runToolChecked(name, own, undo: trace?.undo);
         results.add('[${_attr(name)}]\n${asData(out)}');
         final tool = agentTool(name);
@@ -448,17 +528,17 @@ Future<(String, List<String>)> askAssistant(List<ChatMsg> history, {void Functio
   return end();
 }
 
-/// Lo que ha escrito y, aparte, qué ha fallado: si se corta a medias, lo escrito no se pierde.
-Future<(String, String)> _askOnce(AiProvider p, String model, List<_Msg> msgs, {void Function(String text)? onDelta, NetCancel? cancel, AgentTrace? trace}) async {
+Future<(String, String)> _askOnce(AiProvider p, String model, List<_Msg> msgs, {required ModelRoom room, ProjectPrompt? project, void Function(String text)? onDelta, NetCancel? cancel, AgentTrace? trace}) async {
   final s = AppState.instance;
   final key = s.setting<String>('aiKey:${p.id}', '');
   final base = s.setting<String>('aiBase:${p.id}', p.base);
   if (p.needsKey && key.isEmpty) return ('', tr('Add your ${p.name} key in the setup (top right).', 'Añade tu clave de ${p.name} en la configuración (arriba a la derecha).'));
-  if (p.kind == 'chatgpt') return _askChatgpt(model, msgs, onDelta: onDelta, cancel: cancel);
+  if (p.kind == 'chatgpt') return _askChatgpt(model, msgs, room: room, project: project, onDelta: onDelta, cancel: cancel);
   final anthropic = p.kind == 'anthropic';
   final stream = onDelta != null;
   final images = msgs.any((m) => m.images.isNotEmpty);
-  final (always, now) = _system();
+  final (always, now) = _system(room);
+  final about = project?.always ?? '', more = project?.now ?? '';
   final url = anthropic ? '$base/messages' : '$base/chat/completions';
   final headers = anthropic
       ? {'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01'}
@@ -470,7 +550,8 @@ Future<(String, String)> _askOnce(AiProvider p, String model, List<_Msg> msgs, {
           'max_tokens': stream ? 64000 : 16000,
           'system': [
             {'type': 'text', 'text': always, 'cache_control': {'type': 'ephemeral'}},
-            {'type': 'text', 'text': now},
+            if (about.isNotEmpty) {'type': 'text', 'text': about, 'cache_control': {'type': 'ephemeral'}},
+            {'type': 'text', 'text': more.isEmpty ? now : '$more$now'},
           ],
           'messages': wire,
           'fallbacks': 'default',
@@ -479,13 +560,14 @@ Future<(String, String)> _askOnce(AiProvider p, String model, List<_Msg> msgs, {
       : {
           'model': model,
           'messages': [
-            {'role': 'system', 'content': '$always\n$now'},
+            {'role': 'system', 'content': '$always$about\n$more$now'},
             ...wire,
           ],
           if (stream) 'stream': true,
         });
 
-  String fail(int code, String err) => _httpError(code, err, p, images: images, model: model);
+  String safe(String t) => key.length < 6 ? t : t.replaceAll(key, '•••');
+  String fail(int code, String err) => _httpError(code, safe(err), p, images: images, model: model);
   void stopped(Object? why) {
     if (why == 'max_tokens' || why == 'length') trace?.cut = true;
   }
@@ -532,7 +614,7 @@ Future<(String, String)> _askOnce(AiProvider p, String model, List<_Msg> msgs, {
     final text = b.toString();
     if (cancel?.cancelled == true) return (text, '');
     if (code < 200 || code >= 300) return (text, fail(code, err));
-    if (streamErr != null) return (text, tr('Provider error: $streamErr', 'Error del proveedor: $streamErr'));
+    if (streamErr != null) return (text, safe(tr('Provider error: $streamErr', 'Error del proveedor: $streamErr')));
     if (stop == 'refusal' && text.trim().isEmpty) return ('', tr('Error: the model rejected this request.', 'Error: el modelo ha rechazado esta petición.'));
     stopped(stop);
     return (text, '');
@@ -550,11 +632,11 @@ Future<(String, String)> _askOnce(AiProvider p, String model, List<_Msg> msgs, {
     stopped(j['choices'][0]['finish_reason']);
     return ('${j['choices'][0]['message']['content'] ?? ''}', '');
   } catch (e) {
-    return ('', tr('Unexpected response from the provider: $e', 'Respuesta rara del proveedor: $e'));
+    return ('', safe(tr('Unexpected response from the provider: $e', 'Respuesta rara del proveedor: $e')));
   }
 }
 
-Future<(String, String)> _askChatgpt(String model, List<_Msg> msgs, {void Function(String text)? onDelta, NetCancel? cancel}) async {
+Future<(String, String)> _askChatgpt(String model, List<_Msg> msgs, {required ModelRoom room, ProjectPrompt? project, void Function(String text)? onDelta, NetCancel? cancel}) async {
   final token = await ChatgptAuth.token();
   if (token == null) return ('', tr('Error: sign in with your ChatGPT account in the setup (top right).', 'Error: entra con tu cuenta de ChatGPT en la configuración (arriba a la derecha).'));
   var slug = model;
@@ -564,10 +646,11 @@ Future<(String, String)> _askChatgpt(String model, List<_Msg> msgs, {void Functi
     slug = list.first;
     AppState.instance.setSetting('aiModel:chatgpt', slug);
   }
-  final (always, now) = _system();
+  final (always, now) = _system(room);
+  final about = project?.always ?? '', more = project?.now ?? '';
   final body = jsonEncode({
     'model': slug,
-    'instructions': '$always\n$now',
+    'instructions': '$always$about\n$more$now',
     'input': [for (final m in msgs) _wire(m, 'chatgpt')],
     'store': false,
     'stream': true,

@@ -254,7 +254,6 @@ class Database {
     }
   }
 
-  /// Vuelve a como estaba en [snap] (lo que dio `jsonEncode(toJson())`), sin cambiar de objeto.
   void restore(String snap) {
     final o = Database.fromJson(jsonDecode(snap) as Map);
     name = o.name;
@@ -462,7 +461,6 @@ String calcLabel(String k) => switch (k) {
       _ => tr('Unique', 'Distintas'),
     };
 
-/// Un número, o una fecha en texto para «first» y «last». Nulo si no hay de dónde sacarlo.
 Object? calcValue(String k, DbProp p, List<DbRow> rows) {
   final all = [for (final r in rows) r.cells[p.id]];
   final full = all.where((v) => !_empty(v)).toList();
@@ -487,7 +485,6 @@ Object? calcValue(String k, DbProp p, List<DbRow> rows) {
   };
 }
 
-/// Las filas de cada día («2026-12-21») según la fecha [p].
 Map<String, List<DbRow>> rowsByDay(DbProp p, List<DbRow> rows) {
   final out = <String, List<DbRow>>{};
   for (final r in rows) {

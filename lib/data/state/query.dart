@@ -1,7 +1,6 @@
 part of '../app_state.dart';
 
 extension Queries on AppState {
-  /// La única regla de «en curso»: abierta y empezada a mano, con algún paso hecho o con minutos de foco.
   bool inProgress(Task t) => t.isOpen && (t.touched || !t.held && _hasDoneSub(t));
 
   int stageOf(Task t) => t.isDone ? 2 : (inProgress(t) ? 1 : 0);

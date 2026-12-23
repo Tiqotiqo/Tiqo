@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-/// Una pantalla que se cierra guarda lo suyo en ese momento, pero avisa cuando ya se ha cerrado:
-/// avisar a mitad de cierre rompe el árbol de widgets.
 mixin QuietNotify on ChangeNotifier {
   int _quiet = 0;
   bool _owed = false;

@@ -132,7 +132,6 @@ Future<(int, String)> getText(String url, {Map<String, String> headers = const {
   }
 }
 
-/// Cómo entra una petición al servidor MCP: con la clave, sin ella pero permitida, o fuera.
 enum McpDoor { key, noKey, closed }
 
 typedef McpHandle = Future<Map<String, dynamic>?> Function(Object? message, {McpDoor door});
@@ -171,7 +170,6 @@ class McpHost {
     return null;
   }
 
-  /// Una web que apunte su dominio a este equipo llega con su propio Host: fuera.
   static bool _local(HttpRequest req) {
     final h = req.headers.value('host')?.toLowerCase();
     return h != null && const ['127.0.0.1', 'localhost', '[::1]'].any((x) => h == '$x:$port' || (port == 80 && h == x));
@@ -204,7 +202,6 @@ class McpHost {
       final bytes = BytesBuilder(copy: false);
       await for (final part in req) {
         size += part.length;
-        // Se lee hasta el final aunque sobre: cortar a medias deja al otro sin saber por qué.
         if (size > _maxBody * 16) break;
         if (size <= _maxBody) bytes.add(part);
       }

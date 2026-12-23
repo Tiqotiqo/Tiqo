@@ -6,7 +6,6 @@ import 'tiqo_context.dart';
 const _side = 1568;
 const _light = 900 * 1024;
 
-/// Los servicios reducen por su cuenta lo que pase de aquí: se manda ya a su medida.
 Uint8List? shrinkImage(Uint8List bytes) {
   final x = img.decodeImage(bytes);
   if (x == null) return null;
@@ -18,7 +17,6 @@ Uint8List? shrinkImage(Uint8List bytes) {
   return img.encodeJpg(img.compositeImage(onWhite, small), quality: 84);
 }
 
-/// La misma imagen en un formato que entienden todos y sin pasarse de peso. Nulo si no se puede leer.
 Future<TiqoFile?> lighter(TiqoFile f) async {
   final b = f.bytes;
   if (!f.isImage || b == null) return f;

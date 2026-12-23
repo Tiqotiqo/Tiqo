@@ -10,9 +10,11 @@ import 'package:uuid/uuid.dart';
 import 'models.dart' show calDays, dayKey;
 import '../app/lang.dart';
 import 'database.dart';
+import 'project.dart';
 import 'quiet.dart';
 
 export 'database.dart';
+export 'project.dart';
 
 const _uuid = Uuid();
 
@@ -386,11 +388,9 @@ class Book {
 
   int nudge;
 
-  /// Dónde estaba el archivo en este equipo; [fileName] dice de qué tipo es.
   String file;
   String fileName;
 
-  /// Por dónde va la lectura dentro del archivo («bloque:letra», o la página de un PDF).
   String place;
   List<Map<String, dynamic>> marks;
   List<String> tags;
@@ -525,7 +525,6 @@ class Book {
       );
 }
 
-/// Lo que acompaña a un mensaje. Las imágenes van aparte, en `file:<blob>`, para no repetirlas.
 class ChatFile {
   ChatFile({required this.name, this.mime = '', this.size = 0, this.text, this.blob, this.note = ''});
   final String name;
@@ -534,7 +533,6 @@ class ChatFile {
   final String? text;
   final String? blob;
 
-  /// Qué se ha quedado fuera, si no cabía entero.
   final String note;
 
   bool get isImage => mime.startsWith('image/');
@@ -543,7 +541,6 @@ class ChatFile {
   factory ChatFile.fromJson(Map m) => ChatFile(name: '${m['n'] ?? ''}', mime: '${m['m'] ?? ''}', size: (m['s'] as num?)?.toInt() ?? 0, text: m['x'] as String?, blob: m['b'] as String?, note: '${m['o'] ?? ''}');
 }
 
-/// La pantalla que se veía al preguntar.
 class ChatView {
   const ChatView({required this.kind, required this.title, required this.text});
   final String kind, title, text;
@@ -551,7 +548,6 @@ class ChatView {
   factory ChatView.fromJson(Map m) => ChatView(kind: '${m['k'] ?? ''}', title: '${m['t'] ?? ''}', text: '${m['x'] ?? ''}');
 }
 
-/// Un paso del asistente: ha mirado algo (`read`), ha cambiado algo (`act`) o no ha podido (`fail`).
 class ChatStep {
   const ChatStep(this.kind, this.tool, this.text);
   final String kind, tool, text;
@@ -568,7 +564,6 @@ class ChatMsg {
   final ChatView? view;
   final List<ChatStep> steps;
 
-  /// Modo de estudio con el que se hizo la pregunta.
   final String mode;
   final String error;
 
@@ -595,24 +590,28 @@ class ChatMsg {
 }
 
 class ChatThread {
-  ChatThread({required this.id, this.name = '', List<ChatMsg>? msgs, DateTime? created, DateTime? updated})
+  ChatThread({required this.id, this.name = '', this.project = '', this.pinned = false, List<ChatMsg>? msgs, DateTime? created, DateTime? updated})
       : msgs = msgs ?? [],
         created = created ?? DateTime.now(),
         updated = updated ?? DateTime.now();
   final String id;
 
-  /// El nombre puesto a mano; vacío, sale de la primera pregunta.
   String name;
+
+  String project;
+  bool pinned;
   final List<ChatMsg> msgs;
   final DateTime created;
   DateTime updated;
 
   String get title => name.isNotEmpty ? name : chatTitle(msgs.where((m) => m.role == 'user').map((m) => m.text).firstOrNull ?? '');
 
-  Map<String, dynamic> toJson() => {'id': id, if (name.isNotEmpty) 'name': name, 'created': created.toIso8601String(), 'updated': updated.toIso8601String(), 'msgs': [for (final m in msgs) m.toJson()]};
+  Map<String, dynamic> toJson() => {'id': id, if (name.isNotEmpty) 'name': name, if (project.isNotEmpty) 'project': project, if (pinned) 'pinned': true, 'created': created.toIso8601String(), 'updated': updated.toIso8601String(), 'msgs': [for (final m in msgs) m.toJson()]};
   factory ChatThread.fromJson(Map m) => ChatThread(
         id: m['id'] as String,
         name: '${m['name'] ?? ''}',
+        project: '${m['project'] ?? ''}',
+        pinned: m['pinned'] == true,
         created: DateTime.tryParse('${m['created'] ?? ''}'),
         updated: DateTime.tryParse('${m['updated'] ?? ''}'),
         msgs: [for (final e in (m['msgs'] as List? ?? const [])) if (_ok(() => ChatMsg.fromJson(e as Map)) case final ChatMsg x) x],
@@ -668,9 +667,9 @@ class Vault extends ChangeNotifier with QuietNotify {
   final Map<String, Database> dbs = {};
   List<Map<String, dynamic>> recentFiles = [];
   final Map<String, ChatThread> threads = {};
+  final Map<String, Project> projects = {};
   ChatThread _thread = ChatThread(id: _uuid.v4());
 
-  /// La conversación abierta. Una recién empezada no se guarda hasta que tiene algo dentro.
   ChatThread get thread => _thread;
   List<ChatMsg> get chat => _thread.msgs;
   bool _ready = false;
@@ -1012,6 +1011,10 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     notifyListeners();
   }
 
+  void keepReading(Book b) {
+    if (books.containsKey(b.id)) saveBook(b);
+  }
+
   void readToday(String id) {
     final b = books[id];
     if (b == null || b.status == BookStatus.finished) return;
@@ -1138,7 +1141,7 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
         'books': [for (final b in books.values) b.toJson()],
         'databases': [for (final d in dbs.values) d.toJson()],
         'misc': {for (final k in _misc.keys) k.toString(): _misc.get(k)},
-        'chats': {for (final k in _chats.keys) k.toString(): _chats.get(k)},
+        'chats': {for (final k in _chats.keys) if (!'$k'.startsWith('draft:')) k.toString(): _chats.get(k)},
       };
 
   int importMap(Map j) {
@@ -1186,7 +1189,7 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     }
     if (j['chats'] case final Map m) {
       for (final e in m.entries) {
-        if (e.key is String && e.key != 'open' && e.value is String) _chats.put(e.key as String, e.value as String);
+        if (e.key is String && e.key != 'open' && !(e.key as String).startsWith('draft:') && e.value is String) _chats.put(e.key as String, e.value as String);
       }
     }
     _loadChats();
@@ -1194,15 +1197,21 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     return n;
   }
 
-  /// Lee las conversaciones y pasa a una propia la única que había antes.
   @visibleForTesting
   void reloadChats() => _loadChats();
 
   void _loadChats() {
     threads.clear();
+    projects.clear();
+    var allChats = true, allProjects = true;
     for (final k in _chats.keys) {
+      if (k is String && k.startsWith('project:')) {
+        final p = _ok(() => Project.fromJson(jsonDecode(_chats.get(k)!) as Map));
+        p == null ? allProjects = false : projects[p.id] = p;
+      }
       if (k is! String || !k.startsWith('chat:')) continue;
-      if (_ok(() => ChatThread.fromJson(jsonDecode(_chats.get(k)!) as Map)) case final ChatThread t) threads[t.id] = t;
+      final t = _ok(() => ChatThread.fromJson(jsonDecode(_chats.get(k)!) as Map));
+      t == null ? allChats = false : threads[t.id] = t;
     }
     final old = [for (final e in _miscList('chat')) if (_ok(() => ChatMsg.fromJson(e as Map)) case final ChatMsg m) m];
     if (old.isNotEmpty) {
@@ -1218,7 +1227,13 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     _thread = threads[_chats.get('open')] ?? ChatThread(id: _uuid.v4());
     final used = {for (final t in threads.values) for (final m in t.msgs) for (final f in m.files) ?f.blob};
     for (final k in _chats.keys.toList()) {
-      if (k is String && k.startsWith('file:') && !used.contains(k.substring(5))) _chats.delete(k);
+      if (allChats && k is String && k.startsWith('file:') && !used.contains(k.substring(5))) _chats.delete(k);
+    }
+    final known = {for (final p in projects.values) for (final f in p.files) f.id};
+    for (final k in _chats.keys.toList()) {
+      if (k is! String) continue;
+      if (allProjects && k.startsWith('know:') && !known.contains(k.substring(5))) _chats.delete(k);
+      if (allChats && allProjects && k.startsWith('draft:') && !threads.containsKey(k.substring(6)) && !projects.containsKey(k.substring(6)) && k != 'draft:new') _chats.delete(k);
     }
   }
 
@@ -1239,9 +1254,13 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     notifyListeners();
   }
 
-  void newChat() {
-    if (_thread.msgs.isEmpty) return;
-    _thread = ChatThread(id: _uuid.v4());
+  void newChat({String project = ''}) {
+    if (_thread.msgs.isEmpty) {
+      if (_thread.project == project) return;
+      _thread.project = project;
+      return notifyListeners();
+    }
+    _thread = ChatThread(id: _uuid.v4(), project: project);
     _chats.delete('open');
     notifyListeners();
   }
@@ -1258,6 +1277,41 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     t.name = name.trim();
     _keepThread(t);
   }
+
+  void pinChat(ChatThread t, bool on) {
+    t.pinned = on;
+    _keepThread(t);
+  }
+
+  void moveChat(ChatThread t, String project) {
+    t.project = project;
+    t.msgs.isEmpty ? notifyListeners() : _keepThread(t);
+  }
+
+  Project? projectOf(ChatThread t) => projects[t.project];
+
+  void saveProject(Project p, {bool touch = true}) {
+    if (touch) p.updated = DateTime.now();
+    projects[p.id] = p;
+    _chats.put('project:${p.id}', jsonEncode(p.toJson()));
+    notifyListeners();
+  }
+
+  void deleteProject(Project p) {
+    projects.remove(p.id);
+    _chats.delete('project:${p.id}');
+    notifyListeners();
+  }
+
+  String? knowledge(String id) => _chats.get('know:$id');
+  String putKnowledge(String data) {
+    final id = _uuid.v4();
+    _chats.put('know:$id', data);
+    return id;
+  }
+
+  String draft(String key) => _chats.get('draft:$key') ?? '';
+  void setDraft(String key, String text) => text.trim().isEmpty ? _chats.delete('draft:$key') : _chats.put('draft:$key', text);
 
   void deleteChat(ChatThread t) {
     threads.remove(t.id);

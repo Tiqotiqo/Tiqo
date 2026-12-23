@@ -264,7 +264,6 @@ class Task {
 
   bool started;
 
-  /// Devuelta a «Por hacer» a mano: lo avanzado hasta entonces ya no la pone en curso.
   bool held;
   String? column;
 

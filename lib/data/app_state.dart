@@ -333,7 +333,6 @@ class AppState extends ChangeNotifier with QuietNotify {
 
   int get undoDepth => _undo.length;
 
-  /// Dónde está la pila ahora, para volver justo aquí aunque se hayan perdido los pasos más viejos.
   Object? get undoMark => _undo.lastOrNull;
 
   bool undoTo(Object? mark) {
@@ -429,7 +428,6 @@ class AppState extends ChangeNotifier with QuietNotify {
 
   Map<String, dynamic> get _settingsMap => {for (final k in _settings.keys) k.toString(): _settings.get(k)};
 
-  ThemeMode get themeMode => ThemeMode.values[setting('themeMode', 2).clamp(0, 2)];
   Color get accent {
     final v = upColor(setting('accent', defaultAccent));
     return Color(accents.contains(v) || setting('accentOwn', false) ? v : defaultAccent);

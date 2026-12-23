@@ -7,10 +7,8 @@ class NoteBlock {
   final int end;
   final String source;
 
-  /// En una lista, su marca: `-`, `*`, `+`, `.` o `)`.
   final String mark;
 
-  /// La cabecera de propiedades y un bloque sin cerrar no se pueden mover.
   final bool fixed;
 
   bool get ordered => kind == BlockKind.item && (mark == '.' || mark == ')');
@@ -64,7 +62,6 @@ int _indent(String l) {
   return n;
 }
 
-/// Línea que cierra la valla abierta en [i], o null si nunca se cierra.
 int? _fenceEnd(List<_Line> ls, int i, String text) {
   final m = _fence.firstMatch(text);
   if (m == null) return null;
@@ -91,7 +88,6 @@ bool _interrupts(List<_Line> ls, int i, {bool lazy = false}) {
   return _startsTable(ls, i);
 }
 
-/// Parte el Markdown en bloques de primer nivel sin perder un carácter: lo que no está en un bloque son saltos de línea.
 List<NoteBlock> splitBlocks(String text) {
   final ls = _linesOf(text);
   final out = <NoteBlock>[];
@@ -230,7 +226,6 @@ List<NoteBlock> splitBlocks(String text) {
   return out;
 }
 
-/// ¿Basta un salto de línea entre los dos para que sigan siendo dos bloques?
 bool _tightOk(NoteBlock a, NoteBlock b) {
   if (a.kind == BlockKind.front) return true;
   if (b.kind == BlockKind.indented || a.kind == BlockKind.indented) return false;
@@ -252,7 +247,6 @@ final _number = RegExp(r'^( {0,3})(\d{1,9})');
 
 int? _numberOf(String s) => int.tryParse(_number.firstMatch(s)?.group(2) ?? '');
 
-/// Inicio de la numeración si la lista va seguida (4, 5, 6…); null si no.
 int? _sequence(List<NoteBlock> bs, int a, int b) {
   final first = _numberOf(bs[a].source);
   if (first == null || a == b) return null;
@@ -275,8 +269,6 @@ int? _sequence(List<NoteBlock> bs, int a, int b) {
 
 bool _multi(String s) => s.contains('\n') || s.contains('\r');
 
-/// Mueve el bloque [from] al hueco [slot] (0 = arriba del todo, n = al final). Devuelve el texto nuevo o null si no se
-/// puede sin cambiar nada más. En una lista numerada seguida, los números se quedan en su sitio.
 String? moveBlock(String text, int from, int slot) {
   final bs = splitBlocks(text);
   if (from < 0 || from >= bs.length || slot < 0 || slot > bs.length || slot == from || slot == from + 1) return null;
@@ -308,7 +300,6 @@ String? moveBlock(String text, int from, int slot) {
         if (s != null) runs.add((s, [for (final i in order) if ((i >= a && i <= b) || i == from) i]));
       }
     }
-    // Un número más largo desplaza lo que cuelga de él: en ese caso no se renumera.
     runs = runs.where((r) => [for (final (k, i) in r.$2.indexed) !_multi(src[i]) || '${r.$1 + k}'.length == '${_numberOf(src[i])}'.length].every((ok) => ok)).toList();
     for (final (start, ids) in runs) {
       for (final (k, i) in ids.indexed) {
@@ -368,7 +359,6 @@ String removeBlock(String text, int i) {
   return text.replaceRange(bs[i - 1].end, bs[i + 1].start, _joint(bs[i - 1], bs[i + 1], big, eol));
 }
 
-/// Propiedades de la cabecera, en su orden: `clave: valor`, con las listas juntas.
 List<(String, List<String>)> frontProps(String source) {
   final out = <(String, List<String>)>[];
   String clean(String v) => v.trim().replaceAll(RegExp(r'''^["']|["']$'''), '');
