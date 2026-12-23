@@ -14,10 +14,11 @@ import 'package:tiqo/logic/assistant.dart';
 import 'package:tiqo/logic/net/net.dart';
 import 'package:tiqo/logic/tiqo_context.dart';
 import 'package:tiqo/ui/ai/chat_files.dart';
+import 'package:tiqo/ui/ai/ai_parts.dart' show withoutHalfMath;
 import 'package:tiqo/ui/ai/chat_run.dart';
+import 'package:tiqo/ui/tiqo/tiqo_talk.dart' show TiqoTalk;
 import 'package:tiqo/ui/tiqo/tiqo_files.dart' show readForTiqo;
 
-/// Un servicio de mentira: guarda lo que le llega y contesta con [reply] según la petición.
 Future<(HttpServer, List<Map>)> fake(void Function(int i, HttpRequest req) reply) async {
   final seen = <Map>[];
   final srv = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -209,6 +210,36 @@ void main() {
       await askAssistant([ChatMsg('user', 'célula')], onDelta: (_) {}, trace: trace);
       expect(trace.said, 'La célula tiene núcleo');
       expect(trace.error, contains('sobrecargado'));
+    });
+
+    test('si el servicio cierra sin acabar, se dice que se ha cortado', () async {
+      final (srv, _) = await fake((_, r) => stream(r, ['La célula ']));
+      use('openai', srv);
+      final trace = AgentTrace();
+      await askAssistant([ChatMsg('user', 'célula')], onDelta: (_) {}, trace: trace);
+      expect(trace.said, 'La célula');
+      expect(trace.error, contains('cortado'));
+    });
+
+    test('Tiqo guarda aparte lo escrito y el fallo', () async {
+      final (srv, _) = await fake((_, r) => stream(r, ['Media respuesta', {'error': {'message': 'sobrecargado'}}]));
+      use('custom', srv);
+      v.newChat();
+      final talk = TiqoTalk.instance;
+      talk.send('explícame la mitosis con detalle');
+      await Future.doWhile(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        return talk.turns.last.busy;
+      });
+      expect(talk.turns.last.failed, isTrue);
+      expect(v.chat.last.text, 'Media respuesta');
+      expect(v.chat.last.error, contains('sobrecargado'));
+    });
+
+    test('una fórmula a medias espera a estar entera', () {
+      expect(withoutHalfMath('Mira:\n\n\$\$\n\\frac{a'), 'Mira:');
+      expect(withoutHalfMath('\$\$a\$\$ y ya'), '\$\$a\$\$ y ya');
+      expect(withoutHalfMath('```sh\necho \$\$\n'), '```sh\necho \$\$\n');
     });
 
     test('parar antes de empezar no se queda colgado', () async {

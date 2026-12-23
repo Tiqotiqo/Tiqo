@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 import 'package:tiqo/app/dock.dart';
 import 'package:tiqo/app/icons.dart';
@@ -78,6 +78,16 @@ Future<void> _boot(WidgetTester t, double w, Dest d, {CalMode? mode}) async {
 
 Rect _cardOf(WidgetTester t, Finder inside) => t.getRect(find.ancestor(of: inside, matching: find.byType(ClipRRect)).first);
 
+(Rect, Rect) _dock(WidgetTester t) {
+  final add = find.descendant(of: find.byType(DockAdd), matching: find.byType(DockGlass));
+  final a = t.getRect(add), b = t.getRect(find.byWidgetPredicate((x) => x is DockGlass && x != t.widget(add)));
+  expect(a.top, closeTo(b.top, .01));
+  expect(a.bottom, closeTo(b.bottom, .01));
+  expect(a.width, closeTo(a.height, .01));
+  expect(t.getCenter(find.descendant(of: add, matching: find.byIcon(Ic.mAddRounded))), offsetMoreOrLessEquals(a.center, epsilon: .5));
+  return (b, a);
+}
+
 void main() {
   for (final w in [360.0, 412.0]) {
     void sides(Rect r, String what) {
@@ -87,13 +97,13 @@ void main() {
 
     testWidgets('Hoy cuadra a $w: tira, título, tarjetas y barra', (t) async {
       await _boot(t, w, Dest.today);
-      final strip = find.ancestor(of: find.byType(DayStrip), matching: find.byType(DockGlass));
-      sides(t.getRect(strip), 'tira de días');
-      final menu = t.getRect(find.descendant(of: strip, matching: find.byType(MenuDots)));
-      final mid = t.getRect(strip).center.dy;
-      expect(menu.center.dy, closeTo(mid, .6));
-      expect(menu.height, 44);
-      expect(t.getRect(find.byType(DayStrip)).center.dy, closeTo(mid, .6));
+      final strip = t.getRect(find.byType(DayStrip));
+      final disc = t.widget<DayStrip>(find.byType(DayStrip)).disc, pitch = strip.width / 7;
+      expect(strip.left + (pitch - disc) / 2, closeTo(M.side, .6));
+      expect(strip.right - (pitch - disc) / 2, closeTo(w - M.side, .6));
+      final menu = t.getRect(find.byType(MenuDots).first);
+      expect(menu.left, closeTo(M.side, .6));
+      expect(menu.height, M.tap);
 
       final day = toBeginningOfSentenceCase(DateFormat('EEEE', 'es').format(DateTime.now()));
       expect(t.getRect(find.text(day).first).left, closeTo(M.side, 1.5));
@@ -103,14 +113,34 @@ void main() {
       }
       sides(_cardOf(t, find.byType(TaskTile).first), 'primera tarjeta');
 
-      final bar = t.getRect(find.byType(DockGlass).last);
-      final add = t.getRect(find.byIcon(Ic.mAddRounded).last);
+      final (bar, circle) = _dock(t);
       expect(bar.left, closeTo(M.side, .6));
-      expect(add.center.dy, closeTo(bar.center.dy, .6));
-      final circle = t.getRect(find.ancestor(of: find.byIcon(Ic.mAddRounded).last, matching: find.byType(DecoratedBox)).first);
-      expect(circle.height, closeTo(bar.height, .6));
       expect(circle.right, closeTo(w - M.side, .6));
       expect(t.takeException(), null);
+    });
+
+    testWidgets('el + mide lo mismo que la barra también mientras se encoge y con el teclado a $w', (t) async {
+      await _boot(t, w, Dest.today);
+      final tall = _dock(t).$1.height;
+      final g = await t.startGesture(t.getCenter(find.byKey(const ValueKey('today-list'))));
+      for (var i = 0; i < 8; i++) {
+        await g.moveBy(const Offset(0, -20));
+        await t.pump(const Duration(milliseconds: 40));
+        _dock(t);
+      }
+      await t.pump(const Duration(milliseconds: 400));
+      expect(_dock(t).$1.height, lessThan(tall));
+      await g.up();
+      t.view.viewInsets = FakeViewPadding(bottom: 300 * t.view.devicePixelRatio);
+      addTearDown(t.view.resetViewInsets);
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.byType(DockGlass), findsNothing);
+      t.view.viewInsets = FakeViewPadding.zero;
+      await t.pump(const Duration(milliseconds: 400));
+      _dock(t);
+      for (var i = 0; i < 20; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
     });
 
     testWidgets('al llegar abajo del todo, la barra no tapa lo último de Hoy a $w', (t) async {
@@ -122,7 +152,7 @@ void main() {
       }
       final pos = t.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable)).first).position;
       expect(pos.pixels, pos.maxScrollExtent);
-      final bar = t.getRect(find.byType(DockGlass).last);
+      final (bar, _) = _dock(t);
       final under = [
         for (final e in find.descendant(of: list, matching: find.byType(Text)).evaluate())
           if (t.getRect(find.byWidget(e.widget).first).bottom > bar.top) (e.widget as Text).data,
@@ -148,11 +178,16 @@ void main() {
       });
     }
 
-    testWidgets('la semana no parte palabras a $w', (t) async {
+    testWidgets('la semana no corta letras a $w: palabras enteras o por sílabas', (t) async {
       await _boot(t, w, Dest.calendar, mode: CalMode.week);
       final face = find.byWidgetPredicate((x) => x is BlockFace && x.title == 'Repasar integrales');
       final words = t.widgetList<Text>(find.descendant(of: face, matching: find.byType(Text))).toList();
-      expect([for (final x in words) x.data], ['Repasar', 'integrales']);
+      expect([for (final x in words) x.data!.replaceAll('-', '')].join(), 'Repasarintegrales');
+      final box = t.getRect(face);
+      for (final x in words) {
+        final tp = TextPainter(text: TextSpan(text: x.data, style: DefaultTextStyle.of(t.element(find.byWidget(x))).style.merge(x.style)), textDirection: TextDirection.ltr)..layout();
+        expect(tp.width, lessThanOrEqualTo(box.width), reason: x.data);
+      }
       expect(words.every((x) => x.maxLines == 1 && x.softWrap == false), isTrue);
     });
   }
@@ -183,13 +218,14 @@ void main() {
     });
   }
 
-  testWidgets('hoy va en coral, o en el acento que hayas elegido', (t) async {
+  testWidgets('hoy va en azul, o en el acento que hayas elegido', (t) async {
     late AppState s;
     await t.runAsync(() async => s = await _load());
-    expect(todayColor, C.red);
-    s.setSetting('accent', C.blue.toARGB32());
-    addTearDown(() => s.setSetting('accent', null));
     expect(todayColor, C.blue);
+    expect(nowColor, C.red);
+    s.setSetting('accent', C.green.toARGB32());
+    addTearDown(() => s.setSetting('accent', null));
+    expect(todayColor, C.green);
     await t.pump(const Duration(seconds: 2));
   });
 }

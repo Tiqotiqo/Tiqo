@@ -26,7 +26,7 @@ void main() {
 
   test('ningún color repite a mano uno que ya tiene nombre en C', () {
     final tokens = {
-      for (final m in RegExp(r'static const (\w+) = Color\((0x[0-9A-Fa-f]{8})\)').allMatches(File('lib/app/tokens.dart').readAsStringSync())) m[2]!.toUpperCase(): m[1]!,
+      for (final m in RegExp(r'static const (\w+) = Color\((0x[0-9A-Fa-f]{8})\)').allMatches(File('lib/app/tokens.dart').readAsStringSync().split('class Lt').first)) m[2]!.toUpperCase(): m[1]!,
     };
     final bad = [
       for (final f in files)

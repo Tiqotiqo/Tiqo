@@ -19,6 +19,7 @@ import 'package:tiqo/ui/ai/ask_tiqo.dart';
 import 'package:tiqo/ui/focus/focus_view.dart';
 import 'package:tiqo/ui/mascot.dart';
 import 'package:tiqo/ui/tiqo/tiqo_files.dart';
+import 'package:tiqo/ui/tiqo/tiqo_know.dart';
 import 'package:tiqo/ui/tiqo/tiqo_mind.dart';
 import 'package:tiqo/ui/tiqo/tiqo_study.dart';
 import 'package:tiqo/ui/tiqo/tiqo_talk.dart';
@@ -218,7 +219,6 @@ void main() {
     await t.tap(find.text('Otra vez'));
     await run(t, 400);
     expect(talk.round!.done, 0);
-    // El resto, con el teclado.
     for (var i = 0; i < 2; i++) {
       await t.sendKeyEvent(LogicalKeyboardKey.space);
       await run(t, 300);
@@ -366,7 +366,7 @@ void main() {
     expect(talk.files.single.name, 'tema 1.txt');
     expect(TiqoTalk.catching, isFalse);
     await close(t);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('soltar una tarea sobre Tiqo abre el panel con ella delante', (t) async {
     MascotMotion.inTests = true;
@@ -380,7 +380,9 @@ void main() {
     s.setSetting('mascotPin', [.5, .5]);
     addTearDown(() => s.setSetting('mascotPin', const []));
     await t.pumpWidget(host(const MascotPet()));
-    showDialog<void>(context: ctx(), builder: (_) => Align(alignment: Alignment.topLeft, child: Draggable<String>(data: task.id, feedback: const SizedBox(width: 20, height: 20), child: const SizedBox(width: 80, height: 40, child: ColoredBox(color: Colors.red)))));
+    final drag = OverlayEntry(builder: (_) => Align(alignment: Alignment.topLeft, child: Draggable<String>(data: task.id, feedback: const SizedBox(width: 20, height: 20), child: const SizedBox(width: 80, height: 40, child: ColoredBox(color: Colors.red)))));
+    Nav.instance.navigatorKey.currentState!.overlay!.insert(drag);
+    addTearDown(drag.dispose);
     await run(t, 400);
     final g = await t.startGesture(const Offset(20, 20));
     await g.moveBy(const Offset(60, 60));
@@ -389,11 +391,28 @@ void main() {
     await run(t, 200);
     expect(t.widget<Mascot>(find.byType(Mascot)).mood, TiqoMood.hungry);
     await g.up();
+    drag.remove();
     await run(t);
     expect(talk.task!.id, task.id);
     await t.tap(find.text('Déjala para mañana'));
     await run(t);
     expect(dateOnly(s.tasks[task.id]!.due!), addDays(dateOnly(DateTime.now()), 1));
     await close(t);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  test('iPhone y Mac usan la voz del sistema como Android; Windows y Linux, no', () {
+    expect([for (final os in ['android', 'ios', 'macos', 'windows', 'linux']) voiceByChannel(os)], [true, true, true, false, false]);
+  });
+
+  test('los huecos de las tarjetas se leen sin llaves, menos en el código', () {
+    expect(withoutGaps('Hierve a {{100 °C}} y `{{x}}`\n```\n{{y}}\n```'), 'Hierve a 100 °C y `{{x}}`\n```\n{{y}}\n```');
+    expect(speakable('Hierve a {{cien}} grados'), 'Hierve a cien grados.');
+    expect(cardsIn('El agua hierve a {{100 °C}}').single, (front: 'El agua hierve a […]', back: '100 °C'));
+    expect(briefOf('# El {{agua}}').heads.single.$2, 'El agua');
+  });
+
+  test('la imagen pegada en Mac llega en hexadecimal', () {
+    expect(clipHex('«data PNGf89504E47»\n'), [0x89, 0x50, 0x4E, 0x47]);
+    expect(clipHex('execution error'), isNull);
   });
 }

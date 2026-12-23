@@ -95,7 +95,7 @@ void main() {
   });
 
   test('la fuerza del acento va del gris de la app al color entero', () {
-    const c = Color(0xFF3D8BFF);
+    const c = Color(0xFF4F90EC);
     expect(strengthen(c, 1), c);
     final soft = HSLColor.fromColor(strengthen(c, 0)).saturation;
     final half = strengthen(c, .5);

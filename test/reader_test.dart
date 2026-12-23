@@ -227,13 +227,36 @@ void main() {
     await close(t);
   });
 
+  Future<void> press(WidgetTester t, String tip) async {
+    if (find.byTooltip(tip).hitTestable().evaluate().isEmpty) {
+      await t.tapAt(t.getCenter(find.byType(ReaderPage)));
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.byTooltip(tip).hitTestable().first);
+    await t.pumpAndSettle();
+  }
+
   for (final (w, s) in const [(360.0, 1.3), (720.0, 1.0), (1440.0, 1.0)]) {
     testWidgets('a ${w.round()} y letra x$s cabe todo', (t) async {
       final b = book(place: '30:0')..title = 'Un título larguísimo que no acaba nunca y que además lleva subtítulo dentro';
       await open(t, b, size: Size(w, 760), scale: s);
       expect(t.takeException(), isNull);
-      await t.tap(find.byTooltip('Letra y hoja').first);
+      await press(t, 'Letra y hoja');
+      expect(find.text('Sepia'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await close(t);
+    });
+
+    testWidgets('a ${w.round()} y letra x$s cabe la lista de subrayados', (t) async {
+      final b = book(place: '30:0')
+        ..marks = [
+          for (var i = 0; i < 12; i++) ReadMark(block: i, char: 0, endBlock: i, endChar: 5, text: 'Un trozo subrayado bastante largo ' * 6, ink: i % 4, note: i.isEven ? 'Lo que escribí al lado, también largo' : '', chapter: 'Un capítulo con un nombre muy largo').toJson(),
+        ];
+      await open(t, b, size: Size(w, 760), scale: s);
+      await press(t, 'Índice');
+      await t.tap(find.text('Subrayado'));
       await t.pumpAndSettle();
+      expect(find.text('Todo a la nota del libro').hitTestable(), findsOneWidget);
       expect(t.takeException(), isNull);
       await close(t);
     });

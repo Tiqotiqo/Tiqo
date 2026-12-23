@@ -99,7 +99,7 @@ void main() {
     ai(false);
     await talk(t, [ChatMsg('user', 'una'), ChatMsg('assistant', 'r1'), ChatMsg('user', 'dso'), ChatMsg('assistant', 'r2')]);
     await show(t);
-    await t.tap(find.byTooltip('Editar y volver a preguntar').first, warnIfMissed: false);
+    await t.tap(find.byTooltip('Editar y volver a preguntar').last, warnIfMissed: false);
     await t.pump();
     expect(find.text('Corrigiendo tu pregunta'), findsOneWidget);
     expect(v.chat, hasLength(4), reason: 'hasta enviar no se pierde nada');
@@ -132,6 +132,15 @@ void main() {
       await t.pump(const Duration(milliseconds: 200));
     }
     expect(sc.position.pixels, greaterThan(at));
+    await bye(t);
+  });
+
+  testWidgets('una fórmula larga cabe en la celda de una tabla en el móvil', (t) async {
+    ai(true);
+    await talk(t, [ChatMsg('user', 'x'), ChatMsg('assistant', '| a | b | c |\n|---|---|---|\n| uno | \$f(x) = a_1 + a_2 + a_3 + a_4 + a_5 + a_6 + a_7\$ | tres |')]);
+    await show(t, size: const Size(360, 740));
+    expect(t.takeException(), isNull);
+    expect(find.byType(FittedBox), findsWidgets);
     await bye(t);
   });
 

@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
@@ -71,10 +73,15 @@ void main() {
     expect(Nav.instance.dest, Dest.habits);
   });
 
-  testWidgets('la barra va solo con iconos, sin textos que no caben', (t) async {
+  testWidgets('cada icono de la barra lleva su nombre debajo, entero, también en un móvil estrecho', (t) async {
+    await t.runAsync(() => (FontLoader('Inter')..addFont(File('fonts/Inter-Bold.ttf').readAsBytes().then((b) => ByteData.view(b.buffer)))).load());
     await boot(t);
+    t.view.physicalSize = const Size(340, 740);
+    await t.pumpAndSettle();
     for (final l in ['Hoy', 'Calendario', 'Hábitos', 'Notas']) {
-      expect(find.text(l), findsNothing, reason: l);
+      final p = t.renderObject<RenderParagraph>(find.text(l));
+      expect(p.didExceedMaxLines, isFalse, reason: l);
+      expect(p.getMaxIntrinsicWidth(double.infinity), lessThanOrEqualTo(p.size.width + .5), reason: l);
     }
   });
 

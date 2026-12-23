@@ -126,7 +126,7 @@ void main() {
     expect(t.getCenter(pet).dy, closeTo(floor, 6));
     await run(t, 3200);
     expect(t.takeException(), isNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('ofrece mover lo vencido y el botón lo hace', (t) async {
     final task = add('Uno', addDays(dateOnly(DateTime.now()), -2));
@@ -141,5 +141,5 @@ void main() {
     expect(find.text('A hoy'), findsNothing);
     await t.pump(const Duration(seconds: 15));
     await t.pump(const Duration(seconds: 15));
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

@@ -13,12 +13,15 @@ import 'package:tiqo/data/app_state.dart';
 import 'package:tiqo/data/demo.dart';
 import 'package:tiqo/data/models.dart';
 import 'package:tiqo/data/vault.dart';
+import 'package:tiqo/logic/flashcards.dart';
 import 'package:tiqo/logic/tiqo_context.dart';
 import 'package:tiqo/main.dart';
 import 'package:tiqo/ui/ascii/ascii_field.dart';
 import 'package:tiqo/ui/focus/focus_view.dart';
 import 'package:tiqo/ui/kit.dart';
 import 'package:tiqo/ui/notes/notes_view.dart';
+import 'package:tiqo/ui/study/cards_session.dart' show CardText;
+import 'package:tiqo/ui/study/paper.dart';
 import 'package:tiqo/ui/study/study_view.dart';
 import 'package:tiqo/ui/mascot.dart';
 import 'package:tiqo/ui/tiqo/tiqo_talk.dart';
@@ -60,7 +63,6 @@ Future<void> _open(WidgetTester t, Size size, String? tab, {String? id}) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
-  // Sin desmontarlo antes, el navegador (con clave global) conservaría la pestaña anterior.
   await t.pumpWidget(const SizedBox());
   StudyNav.open = id;
   StudyNav.tab = tab;
@@ -83,7 +85,6 @@ Future<void> _open(WidgetTester t, Size size, String? tab, {String? id}) async {
   }
 }
 
-/// Una caja a lo ancho va de [l] a [r]; en dos columnas, cada una toca el suyo.
 void _square(WidgetTester t, Finder inside, double l, double r, String where) {
   final phone = t.view.physicalSize.width < 600;
   for (final e in find.descendant(of: inside, matching: find.byType(Panel)).evaluate()) {
@@ -148,7 +149,6 @@ void main() {
     expect(TiqoContext.current!.text, contains(topic.name));
     expect(TiqoContext.current!.kind, 'study');
 
-    // Como si llevara 25 minutos.
     f.reset();
     f.setStudy(s.id, topic: topic.id);
     final from = DateTime.now().subtract(const Duration(minutes: 20)), before = s.log[dayKey(DateTime.now())] ?? 0;
@@ -171,6 +171,130 @@ void main() {
     expect(f.subjectId, isNull, reason: 'lo siguiente en Focus ya no cuenta para esta asignatura');
     await t.pump(const Duration(seconds: 8));
     debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('el examen de prueba: se contesta con el teclado, da nota y lo fallado vuelve hoy', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    await t.runAsync(_load);
+    final v = Vault.instance, s = _fis;
+    v.updateNote(v.notes.values.firstWhere((n) => n.title == 'Cinemática'), (n) => n.body = '#física\n\nVelocidad :: Espacio entre tiempo\nAceleración :: Cambio de velocidad\nFuerza :: Masa por aceleración\nPeso :: Masa por gravedad\n');
+    await _open(t, const Size(1440, 900), 'cards', id: s.id);
+    await t.tap(find.text('Examen de prueba').first);
+    await wait(t);
+    expect(StudyNav.mock.value!.run, isNull);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await wait(t);
+    final r = StudyNav.mock.value!.run!;
+    expect(r.questions, hasLength(4));
+    expect(TiqoContext.current!.text, contains('No le des respuestas'));
+    for (final (i, q) in r.questions.indexed) {
+      expect(r.at, i);
+      final pick = i == 0 ? (q.right + 1) % 4 : q.right;
+      await t.sendKeyEvent(const [LogicalKeyboardKey.digit1, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit3, LogicalKeyboardKey.digit4][pick], character: '${pick + 1}');
+      await t.pump();
+      expect(q.picked, pick);
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await wait(t);
+    }
+    await wait(t);
+    expect(r.end, isNotNull);
+    expect(r.grade, 7.5);
+    expect(find.text('7,5'), findsOneWidget);
+    expect(Mocks.past(s), [7.5]);
+    final now = DateTime.now();
+    final missed = Deck.all(v).firstWhere((c) => c.card.id == r.questions.first.card.card.id);
+    expect(missed.memory!.reps, greaterThan(0));
+    expect(missed.due(now), isTrue, reason: 'lo fallado vuelve hoy');
+    for (final q in r.questions.skip(1)) {
+      expect(Deck.all(v).firstWhere((c) => c.card.id == q.card.card.id).isNew, isTrue, reason: 'acertar en un test no cuenta como repaso');
+    }
+    await t.tap(find.text('Repasar la fallada'));
+    await wait(t);
+    expect(StudyNav.mock.value, isNull);
+    expect(StudyNav.round.value!.cards.single.card.id, missed.card.id);
+    StudyNav.round.value = null;
+    await t.pump(const Duration(seconds: 8));
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('el papel se elige en la tarjeta, se guarda y es el mismo en el examen', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    await t.runAsync(_load);
+    final v = Vault.instance, s = _fis;
+    v.updateNote(v.notes.values.firstWhere((n) => n.title == 'Cinemática'), (n) => n.body = '#física\n\nVelocidad :: Espacio entre tiempo\nAceleración :: Cambio de velocidad\nFuerza :: Masa por aceleración\nPeso :: Masa por gravedad\n');
+    await _open(t, const Size(1440, 900), 'cards', id: s.id);
+    StudyCards.start(s);
+    await wait(t);
+    await t.tap(find.byTooltip('Papel'));
+    await wait(t);
+    await t.tap(find.text('Puntos'));
+    await t.tap(find.text('Bosque'));
+    await wait(t);
+    expect(Paper.now, const Paper(PaperRule.dots, PaperTone.forest));
+    expect(t.widget<PaperSheet>(find.byKey(const ValueKey('paper-preview'))).paper, Paper.now);
+    await t.tap(find.text('Listo'));
+    await wait(t);
+    expect(t.widget<PaperSheet>(find.byType(PaperSheet).first).paper, Paper.now);
+    StudyNav.round.value = null;
+    await wait(t);
+    Mocks.open(s);
+    await wait(t);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await wait(t);
+    expect(t.widget<PaperSheet>(find.byType(PaperSheet).first).paper, Paper.now);
+    expect(find.byTooltip('Papel'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('salir del examen a medias pregunta antes', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    await t.runAsync(_load);
+    await _open(t, const Size(1440, 900), 'cards', id: _fis.id);
+    Mocks.open(_fis);
+    await wait(t);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await wait(t);
+    StudyNav.mock.value!.run!.questions.first.picked = 0;
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await wait(t);
+    expect(StudyNav.mock.value, isNotNull);
+    await t.tap(find.text('Salir').last);
+    await wait(t);
+    expect(StudyNav.mock.value, isNull);
+    await t.pump(const Duration(seconds: 8));
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('tapar una palabra crea la tarjeta de hueco en la nota', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    await t.runAsync(_load);
+    await _open(t, const Size(1440, 900), 'cards', id: _fis.id);
+    await t.tap(find.text('Rellenar huecos'));
+    await wait(t);
+    final box = find.byWidgetPredicate((w) => w is TextField && w.controller is GapController);
+    await t.enterText(box, 'La luz viaja en línea recta');
+    final c = t.widget<TextField>(box).controller! as GapController;
+    c.selection = const TextSelection.collapsed(offset: 5);
+    await t.pump();
+    await t.tap(find.text('Tapar'));
+    await t.pump();
+    expect(c.text, 'La {{luz}} viaja en línea recta');
+    await t.tap(find.text('Añadir tarjeta'));
+    await wait(t);
+    expect(c.text, isEmpty);
+    final made = Deck.all(Vault.instance).where((d) => d.card.gap && d.subject?.id == _fis.id).single;
+    expect((made.card.question, made.card.answer), ('La […] viaja en línea recta', 'luz'));
+    await t.tap(find.text('Pregunta').first);
+    await t.pump(const Duration(seconds: 8));
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('una fórmula larga cabe entera en una opción estrecha', (t) async {
+    await t.runAsync(_load);
+    await t.pumpWidget(MaterialApp(home: Center(child: SizedBox(width: 150, child: CardText(r'$x = x_0 + v_0 t + \frac{1}{2} a t^2$', size: 20, align: TextAlign.start)))));
+    expect(t.takeException(), isNull);
+    expect(t.getSize(find.byType(CardText)).width, lessThanOrEqualTo(150));
   });
 
   testWidgets('soltar un archivo sobre un tema lo deja en ese tema', (t) async {

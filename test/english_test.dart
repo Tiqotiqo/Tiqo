@@ -18,6 +18,7 @@ import 'package:tiqo/ui/focus/focus_view.dart';
 import 'package:tiqo/ui/habits/habits_view.dart';
 import 'package:tiqo/ui/notes/notes_view.dart';
 import 'package:tiqo/ui/settings/settings_view.dart';
+import 'package:tiqo/ui/tasks/quick_add.dart';
 
 Future<AppState> _boot(WidgetTester tester, Size size) async {
   late AppState s;
@@ -67,8 +68,10 @@ void main() {
 
   testWidgets('quick add: clicking the priority chip rewrites the text', (tester) async {
     await _boot(tester, const Size(1440, 900));
-    final field = find.byWidgetPredicate((w) => w is TextField && (w.decoration?.hintText ?? '').startsWith('New task:'));
+    final field = find.descendant(of: find.byType(QuickAdd), matching: find.byType(TextField));
     expect(field, findsOneWidget);
+    final examples = RegExp(r'^(Call Ana tomorrow 5pm #family|Hand in the essay friday #history|Water the plants every sunday #home)$');
+    expect(find.descendant(of: find.byType(QuickAdd), matching: find.textContaining(examples, findRichText: true)), findsOneWidget);
     await tester.enterText(field, 'Call Ana tomorrow !high');
     await tester.pumpAndSettle();
     await tester.tap(find.text('High').last);
@@ -94,7 +97,7 @@ void main() {
         Nav.instance.go(d);
         await check('$d at $size');
       }
-      for (final sec in ['apariencia', 'fondo', 'barra', 'secciones', 'tareas', 'avisos', 'asistente', 'organizar', 'datos', 'widgets', 'atajos', 'acerca']) {
+      for (final sec in ['apariencia', 'general', 'fondo', 'barra', 'secciones', 'tareas', 'avisos', 'asistente', 'organizar', 'datos', 'widgets', 'atajos', 'acerca']) {
         SettingsView.debugSec = sec;
         Nav.instance.go(Dest.today);
         await check('leave settings');

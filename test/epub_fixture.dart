@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:image/image.dart' as img;
 
-/// EPUB pequeños hechos al vuelo para las pruebas.
 Uint8List zipOf(Map<String, Object> files) {
   final a = Archive();
   for (final e in files.entries) {
@@ -62,7 +61,6 @@ ${[for (var c = 1; c <= chapters; c++) '<item id="c$c" href="text/c$c.xhtml" med
   });
 }
 
-/// EPUB 2: índice en NCX, portada por meta y archivos en otra carpeta.
 Uint8List oldEpub() => zipOf({
       'mimetype': 'application/epub+zip',
       'META-INF/container.xml': container,
@@ -73,7 +71,6 @@ Uint8List oldEpub() => zipOf({
       'OEBPS/b.html': '<html><body><h2>Segunda</h2><p>Todo bien.</p></body></html>',
     });
 
-/// Sin container, con etiquetas sin cerrar, un archivo que falta y otro sin declarar.
 Uint8List brokenEpub() => zipOf({
       'libro.opf': '<package><metadata><title>A medias</title></metadata><manifest><item id="x" href="Uno.HTML" media-type="text/html"><item id="y" href="falta.html" media-type="text/html"/></manifest><spine><itemref idref="x"/><itemref idref="y"/><itemref idref="z"/></spine></package>',
       'uno.html': '<html><body><h1>Título sin cerrar<p>Primero <b>negrita <i>las dos</b> suelta</i><p>Dos < tres & cuatro &noexiste; <img src="nada.png" alt="dibujo"><li>suelto</body>',

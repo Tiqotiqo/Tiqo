@@ -10,7 +10,6 @@ import 'package:tiqo/ui/today/day_strip.dart';
 
 void main() {
   late AppState s;
-  // Miércoles, para tener días a los dos lados dentro de la semana.
   final today = DateTime(2026, 7, 15);
 
   setUpAll(() async {
@@ -39,7 +38,7 @@ void main() {
 
   Task task(DateTime d, {String? list, bool done = false}) => Task(id: newId(), title: 'x', due: d, listId: list, completedAt: done ? d : null, status: done ? TaskStatus.done : TaskStatus.open, createdAt: d, updatedAt: d);
 
-  testWidgets('tocar un día lo elige y el disco viaja, no aparece de golpe', (t) async {
+  testWidgets('tocar un día lo elige y la columna viaja, no aparece de golpe', (t) async {
     final v = await boot(t);
     await t.tap(find.text('17'));
     await t.pump();
@@ -47,10 +46,12 @@ void main() {
     await t.pump(const Duration(milliseconds: 60));
     expect(t.hasRunningAnimations, isTrue);
     await t.pumpAndSettle();
-    final num = t.widget<Text>(find.text('17'));
-    expect(num.style!.color, C.onPrimary);
-    // Hoy sigue marcado aunque no sea el elegido.
-    expect(t.widget<Text>(find.text('15')).style!.color, todayColor);
+    expect(t.widget<Text>(find.text('17')).style!.color, isSameColorAs(C.text, threshold: .01));
+    expect(t.widget<Text>(find.text('16')).style!.color, isSameColorAs(C.muted, threshold: .01));
+    final dot = find.byWidgetPredicate((w) => w is Container && w.decoration is BoxDecoration && (w.decoration! as BoxDecoration).color == nowColor);
+    expect(dot, findsOneWidget);
+    expect(find.descendant(of: find.ancestor(of: find.text('15'), matching: find.byType(DayNumber)), matching: dot), findsOneWidget);
+    expect(t.widget<Text>(find.text('15')).style!.fontWeight, FontWeight.w700);
   });
 
   testWidgets('deslizar pasa de semana y conserva el día de la semana', (t) async {
@@ -94,7 +95,7 @@ void main() {
   });
 
   test('los puntos enseñan colores distintos primero y el día hecho se cierra', () {
-    final l1 = TaskList(id: 'l1', name: 'A', color: 0xFF3D8BFF, order: 0), l2 = TaskList(id: 'l2', name: 'B', color: 0xFF30D158, order: 1);
+    final l1 = TaskList(id: 'l1', name: 'A', color: 0xFF4F90EC, order: 0), l2 = TaskList(id: 'l2', name: 'B', color: 0xFF4DBD72, order: 1);
     s.lists['l1'] = l1;
     s.lists['l2'] = l2;
     final d = DateTime(2026, 7, 16), e = DateTime(2026, 7, 14);

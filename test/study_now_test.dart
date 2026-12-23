@@ -26,7 +26,7 @@ void main() {
   });
 
   Subject subject(String name, List<Topic> topics, {List<Exam> exams = const []}) {
-    final s = v.newSubject('$name ${made++}', color: 0xFF30D158, icon: 'chem');
+    final s = v.newSubject('$name ${made++}', color: 0xFF4DBD72, icon: 'chem');
     s.topics.addAll(topics);
     s.exams.addAll(exams);
     v.saveSubject(s);

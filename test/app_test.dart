@@ -244,6 +244,28 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('el lápiz traza, se guarda al salir y la goma lo borra', (tester) async {
+    await _load();
+    final sk = Sketch(id: 'lapiz', title: 'Trazo', elements: []);
+    Vault.instance.sketches[sk.id] = sk;
+    List alive() => [for (final e in (jsonDecode(sk.scene ?? '{"elements":[]}') as Map)['elements'] as List) if (e['isDeleted'] != true) e['type']];
+    for (final (key, left) in [(LogicalKeyboardKey.keyP, ['freedraw']), (LogicalKeyboardKey.keyE, [])]) {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: DrawBoard(key: UniqueKey(), sketch: sk, onBack: () {}))));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+      final g = await tester.startGesture(const Offset(300, 300), kind: PointerDeviceKind.mouse);
+      for (var i = 1; i < 12; i++) {
+        await g.moveTo(Offset(300 + i * 12, 300 + i * 6));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await g.up();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      expect(alive(), left);
+    }
+  });
+
   test('repetición crea copia hecha y avanza fecha', () async {
     final s = await _load();
     final now = DateTime.now();
@@ -479,7 +501,7 @@ void main() {
         Nav.instance.go(d);
         await settle('$d a $size');
       }
-      for (final sec in ['apariencia', 'fondo', 'barra', 'secciones', 'tareas', 'avisos', 'asistente', 'organizar', 'seguridad', 'datos', 'atajos', 'acerca']) {
+      for (final sec in ['apariencia', 'general', 'fondo', 'barra', 'secciones', 'tareas', 'avisos', 'asistente', 'organizar', 'seguridad', 'datos', 'atajos', 'acerca']) {
         SettingsView.debugSec = sec;
         Nav.instance.go(Dest.today);
         await settle('salir de ajustes');
