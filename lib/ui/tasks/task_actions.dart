@@ -52,7 +52,7 @@ Future<Task?> pickTask(BuildContext context, {String? title, Set<String> exclude
                       padding: const EdgeInsets.symmetric(horizontal: Sp.sm + 2, vertical: Sp.sm),
                       builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text : C.text2)),
-                        Text(s.listOf(t)?.name ?? tr('Inbox', 'Bandeja'), style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                        Text(s.listOf(t)?.name ?? tr('Inbox', 'Bandeja'), style: TextStyle(fontSize: Fs.xs, color: C.faint)),
                       ]),
                     ),
                 ]);

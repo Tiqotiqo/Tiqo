@@ -14,6 +14,7 @@ import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
+import '../../logic/note_gaps.dart';
 import '../../logic/reminders.dart';
 import '../kit.dart';
 import '../common.dart';
@@ -128,8 +129,8 @@ class _NotesEditorState extends State<NotesEditor> {
                   return MarkdownBody(
                     data: prepRich(widget.controller.text.replaceAllMapped(RegExp(r'\[\[([^\]\n]+)\]\]'), (m) => '[${m[1]}](tiqo-nota:${Uri.encodeComponent(m[1]!)})')),
                     selectable: true,
-                    builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder()},
-                    inlineSyntaxes: [InlineMathSyntax()],
+                    builders: {'pre': RichBlockBuilder(styleSheet: mdStyle(context)), 'math': InlineMathBuilder(), ...InkBuilder.both()},
+                    inlineSyntaxes: [InlineMathSyntax(), GapSyntax(), MarkSyntax()],
                     onTapLink: (_, href, _) {
                       if (href == null) return;
                       if (href.startsWith('tiqo-nota:')) {
@@ -166,7 +167,7 @@ class _NotesEditorState extends State<NotesEditor> {
           TextField(
             controller: widget.controller,
             focusNode: _focus,
-            style: const TextStyle(fontSize: Fs.md, height: 1.5, color: C.text2),
+            style: TextStyle(fontSize: Fs.md, height: 1.5, color: C.text2),
             maxLines: null,
             minLines: 1,
             scrollPadding: const EdgeInsets.only(bottom: 160),
@@ -258,11 +259,11 @@ class AttachmentsSection extends StatelessWidget {
                         a.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2),
+                        style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2),
                       ),
                       Text(
                         '${fmtSize(a.size)} · ${DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(a.added)}',
-                        style: const TextStyle(color: C.faint, fontSize: Fs.xs),
+                        style: TextStyle(color: C.faint, fontSize: Fs.xs),
                       ),
                     ],
                   ),
@@ -277,7 +278,7 @@ class AttachmentsSection extends StatelessWidget {
                     if (v == 'remove') s.detach(task, a);
                   },
                   items: () => [MenuOpt('save', tr('Save as…', 'Guardar como…'), icon: Ic.download), MenuOpt('remove', tr('Remove', 'Quitar'), icon: Ic.x, danger: true)],
-                  child: const Padding(
+                  child: Padding(
                     padding: EdgeInsets.all(6),
                     child: Icon(Ic.ellipsis, size: 16, color: C.faint),
                   ),
@@ -390,7 +391,7 @@ class _Quiet extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
         height: 34,
         child: Row(children: [
-          Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))),
+          Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))),
           Hover(
             onTap: onAction,
             r: R.sm,

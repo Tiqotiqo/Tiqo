@@ -58,7 +58,7 @@ class MetaPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tq = Tq.of(context);
-    final c = color ?? tq.muted;
+    final c = C.ink(color ?? tq.muted);
     return Container(
       height: 20,
       padding: EdgeInsets.symmetric(horizontal: bg == null ? 0 : 7),
@@ -189,7 +189,6 @@ class TaskTile extends StatefulWidget {
   final bool reorder;
   final bool card;
 
-  /// Título a la izquierda y los datos en columnas alineadas a la derecha.
   final bool columns;
 
   @override
@@ -270,7 +269,7 @@ class _TaskTileState extends State<TaskTile> {
               : selected || isOpenInPanel
               ? C.active
               : widget.card
-                  ? (_hover ? C.s5 : C.s3)
+                  ? (_hover ? (C.light ? C.s6 : C.s5) : C.s3)
                   : (_hover ? C.hover : Colors.transparent),
           borderRadius: BorderRadius.circular(phone && !widget.card ? R.lg : (widget.card ? R.md : R.sm)),
           border: Border.all(color: Colors.transparent),
@@ -289,7 +288,9 @@ class _TaskTileState extends State<TaskTile> {
               nav.toggleSelected(t.id);
             },
             onSecondaryTapUp: (d) => showTaskMenu(context, t, d.globalPosition),
-            child: Padding(
+            child: Stack(children: [
+              if (phone && !nav.selecting && !t.isNote) Positioned(left: 0, top: 0, width: 44, height: 46, child: GestureDetector(behavior: HitTestBehavior.opaque, excludeFromSemantics: true, onTap: () => finishTask(context, t))),
+              Padding(
               padding: EdgeInsets.fromLTRB(phone ? (selected ? 2 : 8) : 4, widget.dense ? 1 : (phone ? 5 : 3), phone ? 14 : 10, widget.dense ? 1 : (phone ? 5 : 3)),
               child: Row(crossAxisAlignment: cols ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
                 if (nav.selecting)
@@ -307,7 +308,7 @@ class _TaskTileState extends State<TaskTile> {
                         shape: BoxShape.circle,
                         border: Border.all(color: selected ? (phone ? C.text : tq.accent) : C.dim, width: 1.5),
                       ),
-                      child: selected ? Icon(Ic.mCheck, size: 12, color: phone ? const Color(0xFF141414) : onAccent(tq.accent)) : null,
+                      child: selected ? Icon(Ic.mCheck, size: 12, color: phone ? C.onPrimary : onAccent(tq.accent)) : null,
                     ),
                     ),
                   )
@@ -318,7 +319,7 @@ class _TaskTileState extends State<TaskTile> {
                 Expanded(
                   child: Padding(
                     padding: EdgeInsets.only(top: cols ? 0 : 8),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    child: _Giveway(enabled: !cols && !phone, on: _hover && !_lastTouch && !nav.selecting && !t.inTrash, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       AnimatedDefaultTextStyle(
                         duration: Mo.base,
                         style: TextStyle(
@@ -330,7 +331,7 @@ class _TaskTileState extends State<TaskTile> {
                           color: done ? C.faint : tq.text,
                         ),
                         child: Row(children: [
-                          if (t.pinned) const Padding(padding: EdgeInsets.only(right: 5), child: Icon(IcF.pin, size: 12, color: C.muted)),
+                          if (t.pinned) Padding(padding: EdgeInsets.only(right: 5), child: Icon(IcF.pin, size: 12, color: C.muted)),
                           Flexible(child: StrikeText(t.title, struck: done, maxLines: cols ? 1 : 2, color: C.faint)),
                         ]),
                       ),
@@ -340,7 +341,7 @@ class _TaskTileState extends State<TaskTile> {
                           child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: meta),
                         ),
                       if (!cols) SizedBox(height: meta.isNotEmpty && !done && s.showDetails ? 4 : 8),
-                    ]),
+                    ])),
                   ),
                 ),
                 if (cols) _TaskCols(task: t, hover: _hover && !_lastTouch && !nav.selecting, showList: widget.showList, showDate: widget.showDate, calm: widget.calm, details: s.showDetails && !done),
@@ -362,6 +363,7 @@ class _TaskTileState extends State<TaskTile> {
                   ),
               ]),
             ),
+            ]),
           ),
         ),
       ),
@@ -542,6 +544,32 @@ class _SwipeBg extends StatelessWidget {
   }
 }
 
+class _Giveway extends StatelessWidget {
+  const _Giveway({required this.enabled, required this.on, required this.child});
+  final bool enabled;
+  final bool on;
+  final Widget child;
+
+  static const _room = 94.0;
+
+  @override
+  Widget build(BuildContext context) => !enabled
+      ? child
+      : TweenAnimationBuilder<double>(
+          tween: Tween(end: on ? 1 : 0),
+          duration: reduceMotion ? Duration.zero : Mo.fast,
+          builder: (_, v, child) => ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (r) {
+              final end = ((r.width - _room) / r.width).clamp(0.0, 1.0);
+              return LinearGradient(colors: [Colors.black, Colors.black.withValues(alpha: 1 - v)], stops: [(end - 24 / r.width).clamp(0.0, 1.0), end]).createShader(r);
+            },
+            child: child,
+          ),
+          child: SizedBox(width: double.infinity, child: child),
+        );
+}
+
 class _HoverActions extends StatefulWidget {
   const _HoverActions({required this.child, required this.actions, this.inset = 0});
   final Widget child;
@@ -576,6 +604,7 @@ class _HoverActionsState extends State<_HoverActions> {
                     color: C.s5,
                     borderRadius: BorderRadius.circular(R.sm + 2),
                     border: Border.all(color: C.line),
+                    boxShadow: C.light ? Sh.thumb : null,
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     for (final (icon, tip, onTap) in widget.actions) IconBtn(icon, tip: tip, size: 28, iconSize: 14, onTap: onTap),
@@ -597,13 +626,12 @@ class _ListPill extends StatelessWidget {
   final Color color;
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 12, color: color),
+        Icon(icon, size: 12, color: C.tone(color)),
         const SizedBox(width: 4),
-        Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted))),
+        Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted))),
       ]);
 }
 
-/// Los datos de una tarea en columnas fijas, para que se lean de arriba abajo.
 class _TaskCols extends StatelessWidget {
   const _TaskCols({required this.task, this.hover = false, required this.showList, required this.showDate, required this.calm, required this.details});
   final Task task;
@@ -635,7 +663,7 @@ class _TaskCols extends StatelessWidget {
       };
       when = [if (day.isNotEmpty) day, if (t.hasTime) fmtTime(t.due!)].join(' ');
     }
-    const st = TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]);
+    final st = TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]);
     Widget mark(IconData i, String tip) => Padding(padding: const EdgeInsets.only(left: 10), child: Tooltip(message: tip, child: Icon(i, size: 13, color: C.dim)));
     return Row(mainAxisSize: MainAxisSize.min, children: [
       if (details) ...[
@@ -676,7 +704,6 @@ class _TaskCols extends StatelessWidget {
   }
 }
 
-/// Los pasos de una tarea, un punto por paso. Si son muchos, la cifra.
 class StepDots extends StatelessWidget {
   const StepDots(this.done, this.total, {super.key});
   final int done;
@@ -686,7 +713,7 @@ class StepDots extends StatelessWidget {
   Widget build(BuildContext context) => Tooltip(
         message: tr('$done of $total steps', '$done de $total pasos'),
         child: total > 8
-            ? Text('$done/$total', style: const TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]))
+            ? Text('$done/$total', style: TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]))
             : SizedBox(width: total * 9 - 4, height: 14, child: Center(child: DotTrack.count(done, total))),
       );
 }

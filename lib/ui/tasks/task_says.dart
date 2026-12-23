@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/icons.dart';
@@ -20,8 +21,6 @@ import 'task_actions.dart';
 import 'task_extras.dart';
 import 'task_fx.dart';
 
-/// Lo que se sabe de una tarea, contado en una frase. Cada dato se cambia tocándolo ahí mismo;
-/// lo que aún no tiene va debajo, en unas pocas pastillas.
 class TaskSays extends StatelessWidget {
   const TaskSays({super.key, required this.task, this.onSubtask, this.onDependency, this.onFile});
   final Task task;
@@ -45,10 +44,10 @@ class TaskSays extends StatelessWidget {
     final size = phone ? 17.0 : Fs.lg;
     final out = <InlineSpan>[];
     void say(String x) => out.add(TextSpan(text: x));
-    void fact(String text, void Function(BuildContext) tap, {IconData? icon, Color? dot, Color color = C.text, String? tip}) => out.add(WidgetSpan(
+    void fact(String text, void Function(BuildContext) tap, {IconData? icon, Color? dot, Color? color, String? tip}) => out.add(WidgetSpan(
           alignment: PlaceholderAlignment.baseline,
           baseline: TextBaseline.alphabetic,
-          child: _Fact(text, tap, icon: icon, dot: dot, color: color, size: size, tip: tip),
+          child: _Fact(text, tap, icon: icon, dot: dot, color: (color ?? C.text), size: size, tip: tip),
         ));
 
     if (!t.isNote) {
@@ -322,7 +321,21 @@ class TaskSays extends StatelessWidget {
   }
 }
 
-/// Un dato de la frase: en blanco, con su punto o icono, y una placa gris al pasar por encima.
+class _NoBaseline extends SingleChildRenderObjectWidget {
+  const _NoBaseline({super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderNoBaseline();
+}
+
+class _RenderNoBaseline extends RenderProxyBox {
+  @override
+  double? computeDryBaseline(BoxConstraints constraints, TextBaseline baseline) => null;
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) => null;
+}
+
 class _Fact extends StatelessWidget {
   const _Fact(this.text, this.tap, {this.icon, this.dot, required this.color, required this.size, this.tip});
   final String text;
@@ -335,7 +348,7 @@ class _Fact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final line = MediaQuery.textScalerOf(context).scale(size) * 1.35;
+    final line = size * 1.35;
     final body = Hover(
       onTap: () => tap(context),
       r: R.xs,
@@ -346,14 +359,16 @@ class _Fact extends StatelessWidget {
           right: -4,
           top: -1,
           bottom: -1,
-          child: AnimatedContainer(
-            duration: Mo.fast,
-            curve: Mo.ease,
-            decoration: BoxDecoration(color: h ? C.active : Colors.transparent, borderRadius: BorderRadius.circular(R.xs)),
+          child: _NoBaseline(
+            child: AnimatedContainer(
+              duration: Mo.fast,
+              curve: Mo.ease,
+              decoration: BoxDecoration(color: h ? C.active : Colors.transparent, borderRadius: BorderRadius.circular(R.xs)),
+            ),
           ),
         ),
         Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (dot != null) SizedBox(width: 13, height: line, child: Align(alignment: Alignment.centerLeft, child: Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: dot)))),
+          if (dot != null) SizedBox(width: 13, height: line, child: _NoBaseline(child: Align(alignment: Alignment.centerLeft, child: Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: dot))))),
           if (icon != null) SizedBox(width: 18, height: line, child: Align(alignment: Alignment.centerLeft, child: Icon(icon, size: 13, color: C.muted))),
           Flexible(
             child: Text(text,
@@ -362,6 +377,7 @@ class _Fact extends StatelessWidget {
         ]),
       ]),
     );
-    return tip == null ? body : Tooltip(message: tip!, child: body);
+    final fact = MediaQuery.withNoTextScaling(child: body);
+    return tip == null ? fact : Tooltip(message: tip!, child: fact);
   }
 }

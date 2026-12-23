@@ -16,7 +16,6 @@ import '../mascot.dart' show MascotCheer;
 import 'task_actions.dart';
 import 'task_detail.dart';
 
-/// Lo que está pasando con una tarea al marcarla. Es común: si se ve en la lista y en su ficha, las dos la cierran a la vez.
 class TaskFx extends ChangeNotifier {
   TaskFx._();
   static final instance = TaskFx._();
@@ -31,7 +30,6 @@ class TaskFx extends ChangeNotifier {
 
   bool takeReturn(Task t) => t.isOpen && _gone.remove(t.id);
 
-  /// Dónde estaba la ficha al completarse, para que vuele desde ahí a su columna nueva.
   Rect? takeRect(String id) => _rects.remove(id);
 
   void _set(String id, int? v) {
@@ -75,8 +73,6 @@ class TaskFx extends ChangeNotifier {
   }
 }
 
-/// La única forma de marcar una tarea en estas pantallas: se cierra el aro, se tacha, sale y se puede deshacer.
-/// Tocarla otra vez mientras se cierra la deja como estaba.
 void finishTask(BuildContext context, Task t) {
   final s = AppState.instance;
   final fx = TaskFx.instance;
@@ -103,7 +99,6 @@ void doneToast(BuildContext context, Task t) {
   );
 }
 
-/// La fila se recoge al completarse y vuelve a abrirse si se deshace.
 class TaskLeave extends StatefulWidget {
   const TaskLeave({super.key, required this.task, required this.child, this.enabled = true});
   final Task task;
@@ -161,7 +156,6 @@ class _TaskLeaveState extends State<TaskLeave> with SingleTickerProviderStateMix
       );
 }
 
-/// Marca dónde está una tarea en pantalla. Con eso se deshace en polvo al borrarla y viaja al cambiar de vista.
 class TaskSpot extends StatefulWidget {
   const TaskSpot({super.key, required this.id, required this.child});
   final String id;
@@ -198,7 +192,6 @@ class _TaskSpotState extends State<TaskSpot> {
   Widget build(BuildContext context) => RepaintBoundary(key: _k, child: widget.child);
 }
 
-/// Al pasar de lista a tablero o cronograma, cada tarea va de su sitio viejo al nuevo.
 class TaskMorph {
   TaskMorph._(this._area, this._from, this._old);
   final Rect _area;
@@ -232,7 +225,6 @@ class TaskMorph {
   }
 
   void play(BuildContext context) {
-    // Dos fotogramas: el cronograma salta a hoy en el primero.
     WidgetsBinding.instance.addPostFrameCallback((_) => WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!context.mounted) return;
           final overlay = Overlay.maybeOf(context, rootOverlay: true);
@@ -300,7 +292,6 @@ class _AreaClip extends CustomClipper<Rect> {
   bool shouldReclip(_AreaClip o) => o.r != r;
 }
 
-/// La tarea en la que está el teclado.
 final taskCursor = ValueNotifier<String?>(null);
 
 class CursorMark extends StatelessWidget {
@@ -317,7 +308,6 @@ class CursorMark extends StatelessWidget {
       );
 }
 
-/// Atajos de las pantallas de tareas. [columns] da las tareas tal y como se leen: una columna en la lista, varias en el tablero.
 class TaskKeys extends StatefulWidget {
   const TaskKeys({super.key, required this.columns, required this.child});
   final List<List<Task>> Function() columns;
@@ -346,7 +336,6 @@ class _TaskKeysState extends State<TaskKeys> {
     super.dispose();
   }
 
-  // Si nadie tiene el foco (al soltar un campo, al entrar), lo recoge la vista para que los atajos funcionen sin hacer clic.
   void _reclaim() {
     if (_asked || !Nav.instance.wide) return;
     _asked = true;

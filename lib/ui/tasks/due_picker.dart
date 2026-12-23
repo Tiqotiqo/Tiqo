@@ -19,11 +19,9 @@ class DueResult {
   final Recurrence? recurrence;
   final int? duration;
 
-  /// Solo si se pidieron al abrir.
   final List<int>? reminders;
 }
 
-/// Con [reminders] el selector también deja tocar los avisos.
 Future<DueResult?> pickDue(BuildContext context, {DateTime? due, bool hasTime = false, Recurrence? recurrence, int? duration, List<int>? reminders}) {
   return showSqDialog<DueResult>(
     context,
@@ -65,7 +63,6 @@ class _DueDialogState extends State<_DueDialog> {
 
   void _quick(DateTime d) => setState(() => _day = d);
 
-  // Lo escrito manda en lo que nombra y deja el resto como estaba.
   void _typed(String v) {
     final p = parseQuick(v, DateTime.now());
     setState(() {
@@ -175,7 +172,7 @@ class _Row extends StatelessWidget {
         child: Row(children: [
           Icon(icon, size: 16, color: h ? C.text2 : C.faint),
           const SizedBox(width: Sp.md),
-          Text(label, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
+          Text(label, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
           const SizedBox(width: Sp.md),
           Expanded(
               child: Text(value ?? tr('None', 'Nada'),
@@ -239,7 +236,7 @@ class _RecSheetState extends State<_RecSheet> {
               const SizedBox(width: 12),
               _Stepper(value: _r.interval, min: 1, onChanged: (v) => setState(() => _r = _r.copyWith(interval: v))),
               const SizedBox(width: 12),
-              Text(style: const TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w500), switch (_r.freq) {
+              Text(style: TextStyle(fontSize: Fs.md, color: C.text2, fontWeight: FontWeight.w500), switch (_r.freq) {
                 RepeatFreq.daily => _r.interval == 1 ? tr('day', 'día') : tr('days', 'días'),
                 RepeatFreq.weekly => _r.interval == 1 ? tr('week', 'semana') : tr('weeks', 'semanas'),
                 RepeatFreq.monthly => _r.interval == 1 ? tr('month', 'mes') : tr('months', 'meses'),
@@ -264,7 +261,7 @@ class _RecSheetState extends State<_RecSheet> {
                     height: 38,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: _r.weekdays.contains(d) ? C.picked : C.s4,
+                      color: _r.weekdays.contains(d) ? C.picked : C.fill,
                       shape: BoxShape.circle,
                     ),
                     child: Text(weekdayShort[d - 1],
@@ -320,7 +317,7 @@ class _RecSheetState extends State<_RecSheet> {
                 style: TextStyle(fontSize: Fs.sm, color: h ? C.text : C.muted, fontWeight: FontWeight.w500),
               ),
               const SizedBox(width: 4),
-              const Icon(Ic.chevronRight, size: 15, color: C.dim),
+              Icon(Ic.chevronRight, size: 15, color: C.dim),
             ]),
             onTap: () async {
               final box = rowCtx.findRenderObject() as RenderBox?;
@@ -383,7 +380,7 @@ class _Stepper extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 28),
             child: Text('$value',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: Fs.md, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: Fs.md, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
           ),
           _b(Ic.mAdd, value < max, 1),
         ]),

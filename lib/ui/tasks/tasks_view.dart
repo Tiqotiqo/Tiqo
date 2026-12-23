@@ -400,7 +400,7 @@ class _TasksViewState extends State<TasksView> {
                 turns: collapsed ? -.25 : 0,
                 duration: Mo.base,
                 curve: Mo.ease,
-                child: const Icon(Ic.mExpandMoreRounded, size: 16, color: C.faint),
+                child: Icon(Ic.mExpandMoreRounded, size: 16, color: C.faint),
               ),
               const SizedBox(width: 6),
               Flexible(
@@ -412,7 +412,7 @@ class _TasksViewState extends State<TasksView> {
             Padding(
               padding: const EdgeInsets.only(left: 22, top: 2),
               child: Text('${tasks.length} ${tasks.length == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}',
-                  style: const TextStyle(color: C.faint, fontSize: Fs.sm, fontFeatures: [FontFeature.tabularFigures()])),
+                  style: TextStyle(color: C.faint, fontSize: Fs.sm, fontFeatures: [FontFeature.tabularFigures()])),
             ),
             if (trailing != null) Transform.translate(offset: Offset(sec == null ? 10 : 16, 0), child: Padding(padding: const EdgeInsets.only(top: Sp.xs), child: trailing)),
           ]),
@@ -428,13 +428,13 @@ class _TasksViewState extends State<TasksView> {
               child: Row(children: [
                 Flexible(child: FitText(title, minScale: .85, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: color ?? C.muted))),
                 const SizedBox(width: 6),
-                Text('${tasks.length}', style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
+                Text('${tasks.length}', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
                 const SizedBox(width: 2),
                 AnimatedRotation(
                   turns: collapsed ? -.25 : 0,
                   duration: MMo.base,
                   curve: MMo.ease,
-                  child: const Icon(Ic.mExpandMoreRounded, size: 16, color: C.dim),
+                  child: Icon(Ic.mExpandMoreRounded, size: 16, color: C.dim),
                 ),
               ]),
             ),
@@ -471,7 +471,7 @@ class _TasksViewState extends State<TasksView> {
               decoration: BoxDecoration(
                 color: cand.isNotEmpty ? C.active : Colors.transparent,
                 borderRadius: BorderRadius.circular(R.sm),
-                border: lastIsHead && nav.wide ? const Border(bottom: BorderSide(color: C.lineSoft)) : null,
+                border: lastIsHead && nav.wide ? Border(bottom: BorderSide(color: C.lineSoft)) : null,
               ),
               child: nav.wide
                   ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -491,7 +491,7 @@ class _TasksViewState extends State<TasksView> {
             ? Container(
                 key: ValueKey('r-${t.id}'),
                 padding: EdgeInsets.only(left: indent, bottom: last ? Sp.md : 0),
-                decoration: last ? const BoxDecoration(border: Border(bottom: BorderSide(color: C.lineSoft))) : null,
+                decoration: last ? BoxDecoration(border: Border(bottom: BorderSide(color: C.lineSoft))) : null,
                 child: tile(t, n),
               )
             : Container(
@@ -519,7 +519,6 @@ class _TasksViewState extends State<TasksView> {
   }
 }
 
-/// Un dato de la frase de arriba. Al tocarlo, la lista se queda solo con eso.
 enum TaskFact {
   overdue,
   week,
@@ -534,7 +533,6 @@ enum TaskFact {
       };
 }
 
-/// La lista contada por Tiqo. Los datos son botones: tocar «3 vencidas» deja solo esas.
 class TasksTalk extends StatelessWidget {
   const TasksTalk({super.key, required this.tasks, required this.fact, required this.onFact});
   final List<Task> tasks;
@@ -548,9 +546,9 @@ class TasksTalk extends StatelessWidget {
     final spans = <InlineSpan>[];
     void grey(String t) => spans.add(TextSpan(text: t, style: SentenceText.grey));
     var order = 0;
-    void chip(IconData icon, String t, {Color tint = C.text2, TaskFact? f}) => spans.add(WidgetSpan(
+    void chip(IconData icon, String t, {Color? tint, TaskFact? f}) => spans.add(WidgetSpan(
           alignment: PlaceholderAlignment.middle,
-          child: SentenceFact(key: ValueKey(f), icon: icon, text: t, tint: tint, order: order++, on: f != null && f == fact, onTap: f == null ? null : () => onFact(f)),
+          child: SentenceFact(key: ValueKey(f), icon: icon, text: t, tint: (tint ?? C.text2), order: order++, on: f != null && f == fact, onTap: f == null ? null : () => onFact(f)),
         ));
     if (open.isEmpty) {
       grey(tr('All caught up here. Nothing is waiting for you.', 'Aquí estás al día. No te espera nada.'));
@@ -561,8 +559,8 @@ class TasksTalk extends StatelessWidget {
       int c(TaskFact f) => open.where((t) => f.has(t, now)).length;
       final parts = [
         (TaskFact.overdue, Ic.clockAlert, (int k) => tr('$k overdue', '$k ${k == 1 ? 'vencida' : 'vencidas'}'), C.late),
-        (TaskFact.week, Ic.calendar, (int k) => tr('$k for this week', '$k para esta semana'), C.blue),
-        (TaskFact.high, Ic.flag, (int k) => tr('$k high priority', '$k de prioridad alta'), C.red),
+        (TaskFact.week, Ic.calendar, (int k) => tr('$k for this week', '$k para esta semana'), C.text),
+        (TaskFact.high, Ic.flag, (int k) => tr('$k high priority', '$k de prioridad alta'), C.text),
         (TaskFact.loose, Ic.circleDashed, (int k) => tr('$k with no date', '$k sin fecha'), C.slate),
       ].where((p) => c(p.$1) > 0).toList();
       grey(parts.isEmpty ? '.' : tr(': ', ': '));
@@ -615,12 +613,12 @@ class SelectionBar extends StatelessWidget {
         child: Row(mainAxisSize: nav.wide ? MainAxisSize.min : MainAxisSize.max, children: [
           IconBtn(Ic.mClose, tip: tr('Clear selection', 'Quitar selección'), onTap: nav.clearSelection),
           if (nav.wide)
-            Text(tr('${tasks.length} selected', '${tasks.length} ${tasks.length == 1 ? 'seleccionada' : 'seleccionadas'}'), style: const TextStyle(fontWeight: FontWeight.w600, color: C.text2, fontSize: Fs.sm))
+            Text(tr('${tasks.length} selected', '${tasks.length} ${tasks.length == 1 ? 'seleccionada' : 'seleccionadas'}'), style: TextStyle(fontWeight: FontWeight.w600, color: C.text2, fontSize: Fs.sm))
           else ...[
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 180),
               transitionBuilder: (c, a) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: .7, end: 1.0).animate(a), child: c)),
-              child: Text('${tasks.length}', key: ValueKey(tasks.length), style: const TextStyle(fontWeight: FontWeight.w700, color: C.text, fontSize: 17, fontFeatures: [FontFeature.tabularFigures()])),
+              child: Text('${tasks.length}', key: ValueKey(tasks.length), style: TextStyle(fontWeight: FontWeight.w700, color: C.text, fontSize: 17, fontFeatures: [FontFeature.tabularFigures()])),
             ),
             const SizedBox(width: 12),
             Container(width: 1, height: 22, color: C.line),

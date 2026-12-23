@@ -23,15 +23,14 @@ import 'task_tile.dart' show StepDots;
 import '../../app/lang.dart';
 import '../motion/motion.dart' show StrikeText;
 
-const bText = C.text;
-const bMuted = C.muted;
-const bFaint = C.faint;
-const bLine = C.line;
-const bCol = C.s1;
-const bCard = C.s4;
-const bCardHover = C.s6;
+Color get bText => C.text;
+Color get bMuted => C.muted;
+Color get bFaint => C.faint;
+Color get bLine => C.line;
+Color get bCol => C.s1;
+Color get bCard => C.s4;
+Color get bCardHover => C.light ? C.s4 : C.s6;
 
-// La esquina de fuera es la de dentro más el hueco: así las dos curvas van a la par.
 const _colPad = 8.0;
 const _cardR = 12.0;
 
@@ -125,7 +124,7 @@ class _TasksHeaderState extends State<TasksHeader> {
             ? null
             : SizedBox(
                 height: Fs.x3 * 1.15,
-                child: Center(child: list.emoji.isNotEmpty ? Glyph(list.emoji, color: color, size: 24) : Container(width: 12, height: 12, decoration: BoxDecoration(color: color, shape: BoxShape.circle))),
+                child: Center(child: list.emoji.isNotEmpty ? Glyph(list.emoji, color: C.tone(color), size: 24) : Container(width: 12, height: 12, decoration: BoxDecoration(color: color, shape: BoxShape.circle))),
               ),
         actions: extra,
       ),
@@ -203,7 +202,6 @@ class Board extends StatefulWidget {
   final Sel sel;
   final bool Function(Task) filter;
 
-  /// Las tareas del tablero columna a columna, para moverse con el teclado.
   static List<List<Task>> columns(AppState s, Sel sel, bool Function(Task) filter) {
     final list = sel.listId == null ? null : s.lists[sel.listId];
     if (list != null && list.sections.isNotEmpty && s.setting('boardBy', 'status') == 'section') {
@@ -273,7 +271,7 @@ class _BoardState extends State<Board> {
           child: EdgeFade(
           horizontal: true,
           top: 60,
-          bottom: 160,
+          bottom: MediaQuery.sizeOf(context).width < 600 ? 40 : 160,
           child: ListView(
           controller: _scroll,
           scrollDirection: Axis.horizontal,
@@ -391,7 +389,7 @@ class _BoardState extends State<Board> {
         title: tr('Done', 'Hecho'),
         hint: tr('Finished in the last two weeks', 'Terminado estas dos semanas'),
         icon: Ic.circleCheck,
-        color: C.green,
+        color: C.text2,
         tasks: done,
         accept: (t) => toStage(t, 2),
         canAdd: false,
@@ -434,7 +432,6 @@ class _ColWidth extends InheritedWidget {
 
   static bool keeps(BuildContext context) => context.getInheritedWidgetOfExactType<_ColWidth>()?.done ?? true;
 
-  /// Llevar una ficha al borde desliza el tablero: la columna de destino puede no verse.
   static void pan(BuildContext context, double x) {
     final c = context.getInheritedWidgetOfExactType<_ColWidth>()?.scroll;
     if (c == null || !c.hasClients) return;
@@ -497,7 +494,6 @@ class _ColumnState extends State<_Column> {
     final lifted = Material(color: Colors.transparent, child: SizedBox(width: w, child: TweenAnimationBuilder<double>(tween: Tween(begin: 0, end: 1), duration: Mo.slow, curve: Mo.settle, builder: (_, v, child) => Transform.rotate(angle: -.02 * v, child: Transform.scale(scale: 1 + .02 * v, child: child)), child: BoardCard(task: t, lifted: true))));
     final hole = _DropHole(child: BoardCard(task: t, lifted: true));
     void move(DragUpdateDetails d) => _ColWidth.pan(context, d.globalPosition.dx);
-    // Con el dedo hay que mantener pulsado: si no, no se podría deslizar la columna.
     final drag = Nav.instance.wide
         ? Draggable<String>(data: t.id, feedback: lifted, childWhenDragging: hole, onDragUpdate: move, child: card)
         : LongPressDraggable<String>(data: t.id, delay: const Duration(milliseconds: 220), onDragStarted: () => haptic(true), feedback: lifted, childWhenDragging: hole, onDragUpdate: move, child: card);
@@ -550,13 +546,13 @@ class _ColumnState extends State<_Column> {
             height: 42,
             child: Row(children: [
               const SizedBox(width: 6),
-              Icon(widget.icon, size: 15, color: widget.color),
+              Icon(widget.icon, size: 15, color: C.tone(widget.color)),
               const SizedBox(width: 8),
               Expanded(
                 child: Row(children: [
                   Flexible(
                     child: Text(widget.title,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: bText, fontSize: Fs.sm, height: 1, fontWeight: FontWeight.w600)),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: bText, fontSize: Fs.sm, height: 1, fontWeight: FontWeight.w600)),
                   ),
                   const SizedBox(width: 8),
                   Container(
@@ -596,7 +592,7 @@ class _ColumnState extends State<_Column> {
           if (widget.hint != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
-              child: Text(widget.hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: bFaint, fontSize: Fs.xs)),
+              child: Text(widget.hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: bFaint, fontSize: Fs.xs)),
             ),
           Expanded(
             child: EdgeFade(top: 16, bottom: 40, child: ListView(padding: EdgeInsets.zero, children: [
@@ -665,7 +661,6 @@ class BoardCard extends StatefulWidget {
   final Task task;
   final bool lifted;
 
-  /// Al completarla sigue en el tablero (vuela a «Hecho») en vez de recogerse.
   final bool stays;
   final bool showList;
   @override
@@ -769,9 +764,9 @@ class _BoardCardState extends State<BoardCard> {
     final bits = <Widget>[
       if (t.priority != Priority.none) _PrioBars(t.priority),
       if (due != null) Text(t.hasTime ? '$due, ${fmtTime(t.due!)}' : due, style: TextStyle(color: dueColor, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
-      if (s.isBlocked(t)) Tooltip(message: tr('Blocked', 'Bloqueada'), child: const Icon(Ic.lock, size: 13, color: bMuted)),
-      if (t.recurrence != null) const Icon(Ic.repeat, size: 13, color: bMuted),
-      if (t.notes.isNotEmpty) const Icon(Ic.alignLeft, size: 13, color: bMuted),
+      if (s.isBlocked(t)) Tooltip(message: tr('Blocked', 'Bloqueada'), child: Icon(Ic.lock, size: 13, color: bMuted)),
+      if (t.recurrence != null) Icon(Ic.repeat, size: 13, color: bMuted),
+      if (t.notes.isNotEmpty) Icon(Ic.alignLeft, size: 13, color: bMuted),
       if (list != null) _Dotted(list.name, list.colorValue),
       for (final tag in t.tags.take(3)) _Dotted(tag, tagColor(tag)),
     ];
@@ -781,7 +776,7 @@ class _BoardCardState extends State<BoardCard> {
       decoration: BoxDecoration(
         color: on ? C.picked : (_h || widget.lifted ? bCardHover : bCard),
         borderRadius: BorderRadius.circular(_cardR),
-        boxShadow: widget.lifted ? Sh.lifted : null,
+        boxShadow: widget.lifted ? Sh.lifted : (on ? null : Sh.card(_h)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -841,7 +836,7 @@ class _Dotted extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 5),
-        Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: bMuted, fontSize: Fs.xs, fontWeight: FontWeight.w500))),
+        Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: bMuted, fontSize: Fs.xs, fontWeight: FontWeight.w500))),
       ]);
 }
 
@@ -961,11 +956,11 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
                   alignment: Alignment.centerLeft,
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (list != null && list.emoji.isNotEmpty) ...[Glyph(list.emoji, color: list.colorValue, size: 24), const SizedBox(width: 10)],
-                    Text(s.titleOf(sel), maxLines: 1, softWrap: false, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
+                    Text(s.titleOf(sel), maxLines: 1, softWrap: false, style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
                   ]),
                 )),
                 const SizedBox(height: 2),
-                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
               ]),
             ),
             // Arriba solo el menú, el título y sus opciones: así un nombre largo no aprieta la cabecera.
@@ -986,7 +981,7 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
                     padding: const EdgeInsets.only(left: 14, right: 6),
                     decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(22)),
                     child: Row(children: [
-                      const Icon(Ic.search, size: 18, color: C.faint),
+                      Icon(Ic.search, size: 18, color: C.faint),
                       const SizedBox(width: 10),
                       Expanded(
                         child: TextFormField(
@@ -994,7 +989,7 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
                           initialValue: w.query,
                           autofocus: w.query.isEmpty,
                           onChanged: w.onQuery,
-                          style: const TextStyle(fontSize: Fs.base, color: C.text),
+                          style: TextStyle(fontSize: Fs.base, color: C.text),
                           decoration: InputDecoration(isCollapsed: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, hintText: tr('Search the list', 'Buscar en la lista'), hintStyle: TextStyle(fontSize: Fs.base, color: C.faint)),
                         ),
                       ),
@@ -1007,7 +1002,7 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
                         child: Semantics(
                           button: true,
                           label: tr('Close search', 'Cerrar búsqueda'),
-                          child: const SizedBox(width: 32, height: 32, child: Icon(Ic.mClose, size: 18, color: C.muted)),
+                          child: SizedBox(width: 32, height: 32, child: Icon(Ic.mClose, size: 18, color: C.muted)),
                         ),
                       ),
                     ]),

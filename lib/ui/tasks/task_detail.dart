@@ -22,7 +22,6 @@ import '../../mobile/m_kit.dart';
 import '../../app/lang.dart';
 import '../motion/motion.dart' show StrikeText;
 
-/// La tarea cuyo título hay que ponerse a escribir en cuanto se abra su ficha.
 final editTaskTitle = ValueNotifier<String?>(null);
 
 void openTask(BuildContext context, Task t) {
@@ -251,7 +250,7 @@ class _TaskDetailState extends State<TaskDetail> {
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
                           hintText: tr('Title', 'Título'),
-                          hintStyle: const TextStyle(color: C.dim),
+                          hintStyle: TextStyle(color: C.dim),
                           contentPadding: const EdgeInsets.symmetric(vertical: Sp.sm),
                         ),
                         onChanged: (v) => saveSoon('t:${task.id}:title', () {
@@ -365,7 +364,7 @@ class _TaskDetailState extends State<TaskDetail> {
                 const SizedBox(height: Sp.lg),
                 Text(
                   _dates(task),
-                  style: const TextStyle(color: C.dim, fontSize: Fs.xs, height: 1.5, fontFeatures: [FontFeature.tabularFigures()]),
+                  style: TextStyle(color: C.dim, fontSize: Fs.xs, height: 1.5, fontFeatures: [FontFeature.tabularFigures()]),
                 ),
               ],
             ),
@@ -459,7 +458,7 @@ class _CheckRowState extends State<_CheckRow> {
           AnimatedOpacity(
             duration: Mo.fast,
             opacity: _h ? 1 : 0,
-            child: ReorderableDragStartListener(index: widget.index, child: const MouseRegion(cursor: SystemMouseCursors.grab, child: Padding(padding: EdgeInsets.all(6), child: Icon(Ic.mDragIndicator, size: 16, color: C.faint)))),
+            child: ReorderableDragStartListener(index: widget.index, child: MouseRegion(cursor: SystemMouseCursors.grab, child: Padding(padding: EdgeInsets.all(6), child: Icon(Ic.mDragIndicator, size: 16, color: C.faint)))),
           ),
         AnimatedOpacity(duration: Mo.fast, opacity: touch || _h ? 1 : 0, child: IconBtn(
           Ic.mClose,
@@ -492,7 +491,7 @@ class _Label extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
         height: 34,
         child: Row(children: [
-          Text(text, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+          Text(text, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
           if (mark != null) ...[const SizedBox(width: Sp.md), mark!],
           const SizedBox(width: Sp.sm),
           Expanded(
@@ -523,17 +522,17 @@ class _AddLine extends StatelessWidget {
   Widget build(BuildContext context) => TextField(
         controller: controller,
         autofocus: autofocus,
-        style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text),
+        style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text),
         decoration: InputDecoration(
           filled: false,
           hintText: hint,
-          hintStyle: const TextStyle(color: C.faint, fontSize: Fs.md, fontWeight: FontWeight.w500),
+          hintStyle: TextStyle(color: C.faint, fontSize: Fs.md, fontWeight: FontWeight.w500),
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: Sp.sm + 2),
-          prefixIcon: const Align(alignment: Alignment.centerLeft, widthFactor: 1, child: Icon(Ic.plus, size: 17, color: C.faint)),
+          prefixIcon: Align(alignment: Alignment.centerLeft, widthFactor: 1, child: Icon(Ic.plus, size: 17, color: C.faint)),
           prefixIconConstraints: const BoxConstraints(minWidth: 28, maxWidth: 28, minHeight: 20, maxHeight: 24),
         ),
         onEditingComplete: () {},

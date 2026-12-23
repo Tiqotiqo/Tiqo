@@ -1,4 +1,7 @@
+import 'dart:math' show pi;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
@@ -7,7 +10,9 @@ import '../../logic/nlp.dart';
 import '../../logic/recurrence.dart';
 import '../common.dart';
 import '../kit.dart' show showSqDialog, menuAt, MenuOpt;
+import '../../logic/paste_lines.dart';
 import 'due_picker.dart';
+import 'paste_tasks.dart';
 import '../../mobile/m_kit.dart' show MRound;
 import '../../app/icons.dart';
 import '../../app/lang.dart';
@@ -100,6 +105,29 @@ class _QuickAddState extends State<QuickAdd> {
   late final FocusNode _focus = widget.focusNode ?? FocusNode();
   ParsedTask? _preview;
   bool _focused = false;
+  List<PastedTask>? _pasted;
+
+  void _paste(List<PastedTask> lines) {
+    if (mounted) setState(() => _pasted = lines);
+  }
+
+  void _addPasted() {
+    final lines = _pasted!;
+    final made = addPasted(lines, sel: widget.sel, sectionId: widget.sectionId, day: widget.day);
+    haptic(true);
+    setState(() => _pasted = null);
+    _focus.requestFocus();
+    toast(context, tr('${lines.length} tasks added', '${lines.length} tareas añadidas'), undo: true);
+    widget.onAdded?.call(made.last);
+  }
+
+  void _joinPasted() {
+    final one = _pasted!.map((l) => l.text).join(' ');
+    final v = _c.value, at = v.selection.isValid ? v.selection : TextSelection.collapsed(offset: v.text.length);
+    setState(() => _pasted = null);
+    _c.value = TextEditingValue(text: v.text.replaceRange(at.start, at.end, one), selection: TextSelection.collapsed(offset: at.start + one.length));
+    _focus.requestFocus();
+  }
 
   @override
   void initState() {
@@ -132,6 +160,7 @@ class _QuickAddState extends State<QuickAdd> {
   }
 
   void _submit() {
+    if (_pasted != null) return _addPasted();
     final text = _c.text.trim();
     if (text.isEmpty) return;
     final p = parseQuick(text, DateTime.now(), listNames: [for (final l in AppState.instance.activeLists) l.name]);
@@ -196,24 +225,42 @@ class _QuickAddState extends State<QuickAdd> {
         chips.add(_chip(Ic.hash, tag, C.green));
       }
     }
+    final open = !widget.compact;
+    final size = open ? Fs.lg : Fs.md;
     return AnimatedContainer(
       duration: springMs,
       curve: spring,
-      decoration: BoxDecoration(
-        color: _focused ? C.s4 : C.s3,
-        borderRadius: BorderRadius.circular(R.md),
-        border: Border.all(color: _focused ? C.lineStrong : Colors.transparent),
-      ),
+      decoration: open
+          ? BoxDecoration(border: Border(bottom: BorderSide(color: _focused ? C.text : C.lineStrong, width: 1)))
+          : BoxDecoration(
+              color: _focused ? C.s4 : C.s3,
+              borderRadius: BorderRadius.circular(R.md),
+              border: Border.all(color: _focused ? C.lineStrong : Colors.transparent),
+            ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              const SizedBox(width: 13),
-              Icon(Ic.plus, size: 15, color: _focused ? C.text : C.faint),
+              SizedBox(width: open ? 11 : 13),
+              if (open) _Blank(live: _focused, full: p != null) else Icon(Ic.plus, size: 15, color: _focused ? C.text : C.faint),
               Expanded(
                 child: Builder(
-                  builder: (fc) => TextField(
+                  builder: (fc) => CallbackShortcuts(
+                    bindings: {if (_pasted != null) const SingleActivator(LogicalKeyboardKey.escape): () => setState(() => _pasted = null)},
+                    child: Actions(
+                    actions: {PasteTextIntent: PasteTasksAction(_paste)},
+                    child: TextField(
+                    contextMenuBuilder: (ctx, st) => AdaptiveTextSelectionToolbar.buttonItems(
+                      anchors: st.contextMenuAnchors,
+                      buttonItems: [
+                        for (final b in st.contextMenuButtonItems)
+                          b.type == ContextMenuButtonType.paste ? b.copyWith(onPressed: () => pasteOr((l) {
+                            st.hideToolbar();
+                            _paste(l);
+                          }, () => b.onPressed?.call())) : b,
+                      ],
+                    ),
                     controller: _c,
                     focusNode: _focus,
                     onTap: () {
@@ -223,19 +270,20 @@ class _QuickAddState extends State<QuickAdd> {
                     autofocus: widget.autofocus,
                     onSubmitted: (_) => _submit(),
                     textInputAction: TextInputAction.done,
-                    style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text),
+                    style: TextStyle(fontSize: size, fontWeight: open ? FontWeight.w600 : FontWeight.w500, color: C.text),
                     decoration: InputDecoration(
-                      hintStyle: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.faint),
+                      hint: open && widget.hint == null ? const _Example() : null,
+                      hintStyle: TextStyle(fontSize: size, fontWeight: FontWeight.w500, color: C.faint),
                       filled: false,
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
-                      hintText:
-                          widget.hint ??
-                          (widget.compact ? tr('New task', 'Nueva tarea') : tr('New task: "Call Ana tomorrow 5pm #work !high"', 'Nueva tarea: "Llamar a Ana mañana 17:00 #trabajo !alta"')),
+                      hintText: open && widget.hint == null ? null : (widget.hint ?? tr('New task', 'Nueva tarea')),
                       isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
+                      contentPadding: EdgeInsets.symmetric(horizontal: open ? 12 : 11, vertical: open ? 15 : 11),
                     ),
+                  ),
+                  ),
                   ),
                 ),
               ),
@@ -253,10 +301,12 @@ class _QuickAddState extends State<QuickAdd> {
             duration: springMs,
             curve: spring,
             alignment: Alignment.topCenter,
-            child: chips.isEmpty
+            child: _pasted != null
+                ? PastePreview(lines: _pasted!, onAdd: _addPasted, onJoin: _joinPasted, onCancel: () => setState(() => _pasted = null))
+                : chips.isEmpty
                 ? const SizedBox(width: double.infinity)
                 : Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                    padding: EdgeInsets.fromLTRB(open ? 41 : 12, 0, 12, open ? 14 : 10),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Wrap(spacing: 6, runSpacing: 6, children: chips),
@@ -289,17 +339,74 @@ class _QuickAddState extends State<QuickAdd> {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 12, color: c),
+        Icon(icon, size: 12, color: C.ink(c)),
         const SizedBox(width: 4),
         Text(
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: Fs.xs, color: c, fontWeight: FontWeight.w500),
+          style: TextStyle(fontSize: Fs.xs, color: C.ink(c), fontWeight: FontWeight.w500),
         ),
       ],
     ),
   );
+}
+
+class _Blank extends StatelessWidget {
+  const _Blank({required this.live, required this.full});
+  final bool live, full;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(end: full ? 1 : 0),
+        duration: springMs,
+        curve: spring,
+        builder: (_, v, _) => CustomPaint(size: const Size.square(18), painter: _BlankPainter(v.clamp(0.0, 1.0), live ? C.text : C.faint)),
+      );
+}
+
+class _BlankPainter extends CustomPainter {
+  const _BlankPainter(this.v, this.color);
+  final double v;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = (Offset.zero & size).deflate(1);
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round
+      ..color = color;
+    const n = 8;
+    for (var i = 0; i < n; i++) {
+      canvas.drawArc(r, (i + .5 * v) * 2 * pi / n + pi * v, 2 * pi / n * (.46 + .54 * v), false, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BlankPainter o) => o.v != v || o.color != color;
+}
+
+class _Example extends StatelessWidget {
+  const _Example();
+
+  @override
+  Widget build(BuildContext context) {
+    final all = [
+      (tr('Call Ana ', 'Llamar a Ana '), tr('tomorrow 5pm', 'mañana 17:00'), tr(' #family', ' #familia')),
+      (tr('Hand in the essay ', 'Entregar el trabajo '), tr('friday', 'el viernes'), tr(' #history', ' #historia')),
+      (tr('Water the plants ', 'Regar las plantas '), tr('every sunday', 'cada domingo'), tr(' #home', ' #casa')),
+    ];
+    final (what, day, tag) = all[DateTime.now().day % all.length];
+    TextSpan t(String s, Color c) => TextSpan(text: s, style: TextStyle(color: c));
+    return Text.rich(
+      TextSpan(children: [t(what, C.faint), t(day, C.ink(C.blue).withValues(alpha: .8)), t(tag, C.ink(C.green).withValues(alpha: .8))]),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, letterSpacing: -.2),
+    );
+  }
 }
 
 Future<void> showQuickAddSheet(BuildContext context, Sel sel) {
