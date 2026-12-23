@@ -141,17 +141,13 @@ class _BareState extends State<_Bare> {
             height: 30,
             margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: BoxDecoration(
-              color: (_h && en) || widget.on
-                  ? Colors.white.withValues(alpha: _down ? .14 : (widget.on ? .1 : .07))
-                  : Colors.transparent,
+              color: (_h && en) || widget.on ? C.veil(_down ? .14 : (widget.on ? .1 : .07)) : Colors.transparent,
               shape: BoxShape.circle,
             ),
             child: Icon(
               widget.icon,
               size: 16,
-              color: !en
-                  ? Colors.white24
-                  : (_h || widget.on ? Colors.white : Colors.white60),
+              color: !en ? C.ghost : (_h || widget.on ? C.text : C.muted),
             ),
           ),
         ),
@@ -167,7 +163,6 @@ class _Slot {
   double left = 0, width = 0;
 }
 
-/// Las pestañas: encogen hasta quedarse en su icono, se arrastran para ordenarlas y nacen y mueren en su sitio.
 class _TabStrip extends StatefulWidget {
   const _TabStrip({required this.info, required this.chrome, required this.fill});
   final (IconData, String) Function(NavTab) info;
@@ -243,6 +238,7 @@ class _TabStripState extends State<_TabStrip> {
     final r = await menuAt<String>(context, at, [
       MenuOpt('dup', tr('Duplicate', 'Duplicar'), icon: Ic.copy),
       if (t.dest != nav.dest && !Nav.noSplit.contains(t.dest)) MenuOpt('side', tr('Open on the side', 'Abrir al lado'), icon: Ic.split),
+      if (nav.wide && t.dest == nav.dest && nav.split == null && !Nav.noSplit.contains(t.dest)) MenuOpt('split', tr('Split with…', 'Dividir con…'), icon: Ic.split),
       if (nav.canReopenTab) MenuOpt('back', tr('Reopen the closed tab', 'Reabrir la cerrada'), icon: Ic.rotateCcw, keys: tr('Ctrl Shift T', 'Ctrl Mayús T')),
       if (many) MenuOpt('close', tr('Close', 'Cerrar'), icon: Ic.x, divider: true, keys: i == nav.tab ? 'Ctrl W' : null),
       if (nav.tabs.length > 2) MenuOpt('others', tr('Close the others', 'Cerrar las demás')),
@@ -255,6 +251,8 @@ class _TabStripState extends State<_TabStrip> {
         nav.duplicateTab(now);
       case 'side':
         nav.openSplit(t.dest);
+      case 'split':
+        if (mounted) await pickSplit(context, at: at);
       case 'back':
         nav.reopenTab();
       case 'close':
@@ -424,8 +422,9 @@ class _TabState extends State<_Tab> {
         height: chrome ? 36 : 30,
         padding: EdgeInsets.only(left: small ? 0 : 11, right: small ? 0 : 5),
         decoration: BoxDecoration(
-          color: widget.lifted && !chrome ? C.picked : (on ? (chrome ? widget.fill : C.s6) : (_h ? C.hover : Colors.transparent)),
+          color: widget.lifted && !chrome ? C.picked : (on ? (chrome ? widget.fill : (C.light ? C.s4 : C.s6)) : (_h ? C.hover : Colors.transparent)),
           borderRadius: chrome ? const BorderRadius.vertical(top: Radius.circular(10)) : BorderRadius.circular(R.pill),
+          boxShadow: on && !chrome ? Sh.thumb : null,
         ),
         child: small
             ? (c.maxWidth < 16 ? null : Center(child: Icon(widget.icon, size: 15, color: on ? C.text : (_h ? C.text2 : C.faint))))
@@ -520,7 +519,7 @@ class _Win extends StatefulWidget {
 }
 
 class _WinState extends State<_Win> {
-  bool _h = false;
+  bool _h = false, _down = false;
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
@@ -530,14 +529,23 @@ class _WinState extends State<_Win> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
+        onTapDown: (_) => setState(() => _down = true),
+        onTapUp: (_) => setState(() => _down = false),
+        onTapCancel: () => setState(() => _down = false),
         child: SizedBox(
-          width: 40,
+          width: 38,
           height: kTopH,
           child: Center(
-            child: Icon(
-              widget.icon,
-              size: widget.small ? 12 : 14,
-              color: _h ? Colors.white : Colors.white54,
+            child: AnimatedContainer(
+              duration: _h ? Mo.fast : Mo.slow,
+              curve: Mo.ease,
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: !_h ? C.red.withValues(alpha: 0) : (widget.danger ? C.red.withValues(alpha: _down ? .8 : 1) : C.veil(_down ? .16 : .09)),
+              ),
+              child: Icon(widget.icon, size: widget.small ? 12 : 14, color: _h ? (widget.danger ? Colors.white : C.text) : C.muted),
             ),
           ),
         ),

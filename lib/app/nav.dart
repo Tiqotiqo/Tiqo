@@ -56,7 +56,6 @@ Sel? selFrom(Object? o) {
   return null;
 }
 
-/// Una vista dividida guardada: qué hay a cada lado y cuánto ocupa la izquierda.
 class SplitLayout {
   const SplitLayout({required this.id, required this.name, required this.left, required this.right, required this.ratio, this.sel});
   final String id;
@@ -404,7 +403,6 @@ class Nav extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Cada lado se lleva su ancho; al saltar desde el riel solo cambia el contenido.
   void swapSplit({bool keepRatio = false}) {
     final other = split;
     if (other == null) return;

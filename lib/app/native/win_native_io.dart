@@ -154,6 +154,9 @@ Future<String?> connectClaudeDesktop(int port, {required String token}) async {
     if (npx.exitCode != 0) return tr('Node.js is missing (Claude Desktop uses it to talk to Tiqotiqo). Install it from nodejs.org and press again.', 'Falta Node.js (lo usa Claude Desktop para hablar con Tiqotiqo). Instálalo desde nodejs.org y vuelve a pulsar.');
   } catch (_) {}
   final home = Platform.environment['HOME'] ?? '';
+  if (Platform.isMacOS && home.contains('/Library/Containers/')) {
+    return tr('macOS doesn\'t let Tiqotiqo edit that file. Copy the JSON below and paste it in the Claude Desktop settings.', 'macOS no deja que Tiqotiqo toque ese archivo. Copia el JSON de abajo y pégalo en los ajustes de Claude Desktop.');
+  }
   final xdg = Platform.environment['XDG_CONFIG_HOME'];
   final dir = Platform.isWindows
       ? '${Platform.environment['APPDATA']}\\Claude'
@@ -173,7 +176,6 @@ Future<String?> connectClaudeDesktop(int port, {required String token}) async {
     }
     final servers = Map<String, dynamic>.from((cfg['mcpServers'] as Map?) ?? {});
     final url = 'http://127.0.0.1:$port/mcp';
-    // La clave va en una variable: con espacios en los argumentos, Windows la parte en dos.
     const args = ['-y', 'mcp-remote'];
     const header = ['--header', r'Authorization:${TIQO_AUTH}'];
     servers['tiqo'] = {

@@ -16,10 +16,13 @@ import 'theme.dart';
 final _lead = SpringDescription.withDampingRatio(mass: 1, stiffness: 700, ratio: .82);
 final _trail = SpringDescription.withDampingRatio(mass: 1, stiffness: 320, ratio: .82);
 
-const dockHeight = 58.0;
+const dockHeight = 62.0;
 /// El mismo margen que el contenido de las pantallas (M.side), a los dos lados.
 const dockMargin = 16.0;
+const dockMax = 480.0;
 const _inset = 6.0;
+
+const _mark = 16.0;
 
 const defaultTabs = [Dest.today, Dest.calendar, Dest.habits, Dest.notes];
 
@@ -209,7 +212,6 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
 
   double _up = 0;
 
-  /// Tirar de la barra hacia arriba la despega un poco y, pasado el tope, la abre en el menú.
   void _lift(DragUpdateDetails d) {
     if (_up < 0) return;
     _up = _max(0, _up - d.delta.dy);
@@ -272,7 +274,8 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
     final selecting = nav.selecting && widget.selection != null && !_kb;
     final hide = nav.dockHidden || _kb || selecting;
     final reserved = hide && !selecting ? bottom : dockHeight + dockMargin + 6 + bottom;
-    final screenW = MediaQuery.sizeOf(context).width;
+    final screenW = _min(MediaQuery.sizeOf(context).width, dockMax + dockMargin * 2);
+    final side = (MediaQuery.sizeOf(context).width - screenW) / 2 + dockMargin;
 
     return Stack(fit: StackFit.expand, children: [
       Positioned.fill(
@@ -286,17 +289,17 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
         right: 0,
         bottom: 0,
         height: reserved + 10,
-        child: const IgnorePointer(
+        child: IgnorePointer(
           child: DecoratedBox(
             decoration: BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x000E0E0E), Color(0x260E0E0E), Color(0x990E0E0E)], stops: [0, .5, 1]),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [for (final a in C.light ? const [.0, .3, .8] : const [.0, .15, .6]) M.bg.withValues(alpha: a)], stops: const [0, .5, 1]),
             ),
           ),
         ),
       ),
       if (!hide) Positioned(
-        left: dockMargin,
-        right: dockMargin,
+        left: side,
+        right: side,
         bottom: 6 + bottom,
         height: dockHeight,
         child: AnimatedBuilder(
@@ -305,14 +308,12 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
             final c = Mo.move.transform(_compact.value);
             final squeeze = 22.0 * c;
             final height = dockHeight - 10 * c;
-            // El botón + mide lo mismo que la barra, y su borde derecho cae en el mismo margen que el izquierdo de ella.
             final fabW = widget.fab != null ? height + 10 : 0.0;
             final barW = screenW - dockMargin * 2 - fabW - squeeze * 2;
             _slot = (barW - _inset * 2) / n;
             final press = Mo.enter.transform(_press.value);
             final lensH = height - _inset * 2 + 2 * press;
-            // La lente es un disco, como el del día elegido: viaja estirándose y se cierra al llegar.
-            final trim = _max(2, (_slot - lensH) / 2);
+            final trim = lerpDouble(0, _max(0, (_slot - lensH * 1.35) / 2), c)!;
             final left = _inset + _slot * _from.value + trim;
             final right = _inset + _slot * (_to.value + 1) - trim;
             return Transform.translate(offset: Offset(0, -12 * Mo.enter.transform(_tug.value)), child: Padding(padding: EdgeInsets.symmetric(horizontal: squeeze), child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -349,29 +350,21 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
                   width: barW,
                   height: height,
                   child: Stack(clipBehavior: Clip.none, children: [
-                    if (_shown.value > 0)
+                    if (_shown.value > 0 && press > 0)
                       Positioned(
                         left: left,
                         width: _max(0, right - left),
                         top: (height - lensH) / 2,
                         height: lensH,
-                        child: Opacity(
-                          opacity: _shown.value,
-                          // La lente también es cristal: un poco más clara arriba y con su propio canto.
-                          child: CustomPaint(
-                            foregroundPainter: _Rim(BorderRadius.circular(lensH / 2)),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(lensH / 2),
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [Colors.white.withValues(alpha: .24 + .05 * press), Colors.white.withValues(alpha: .14 + .05 * press)],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                        child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(lensH / 2), color: C.veil(.08 * press))),
+                      ),
+                    if (_shown.value > 0)
+                      Positioned(
+                        left: _inset + _slot * (_from.value + .5) - _mark / 2,
+                        width: _max(0, _slot * (_to.value - _from.value) + _mark),
+                        bottom: lerpDouble(5, 7, c),
+                        height: 2.5,
+                        child: Opacity(opacity: _shown.value, child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(2), color: C.text))),
                       ),
                     Positioned.fill(
                       left: _inset,
@@ -383,6 +376,7 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
                             width: _slot,
                             lit: (1 - (((_from.value + _to.value) / 2) - i).abs()).clamp(0.0, 1.0) * _shown.value,
                             down: _down == i,
+                            named: 1 - c,
                           ),
                       ]),
                     ),
@@ -419,6 +413,7 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
 }
 
 double _max(double a, double b) => a > b ? a : b;
+double _min(double a, double b) => a < b ? a : b;
 
 class DockGlass extends StatelessWidget {
   const DockGlass({super.key, required this.child, this.width, this.height, this.radius, this.bottomRadius});
@@ -435,10 +430,11 @@ class DockGlass extends StatelessWidget {
     final r = BorderRadius.vertical(top: top, bottom: bottom);
     // Cristal: desenfoque fuerte que además aviva el color de lo que pasa por debajo, relleno muy translúcido,
     // y un canto que coge luz arriba y se apaga hacia abajo. Nada de halos: la luz está en el borde, no alrededor.
+    final light = C.light;
     return Container(
       width: width,
       height: height,
-      decoration: BoxDecoration(
+      decoration: light ? _Shade(r) : BoxDecoration(
         borderRadius: r,
         boxShadow: const [
           BoxShadow(color: Color(0x73000000), blurRadius: 30, offset: Offset(0, 12), spreadRadius: -4),
@@ -448,16 +444,16 @@ class DockGlass extends StatelessWidget {
       child: ClipRRect(
         borderRadius: r,
         child: BackdropFilter(
-          filter: ImageFilter.compose(outer: _vivid, inner: ImageFilter.blur(sigmaX: 14, sigmaY: 14)),
+          filter: ImageFilter.compose(outer: light ? _clear : _vivid, inner: ImageFilter.blur(sigmaX: 14, sigmaY: 14)),
           child: CustomPaint(
-            foregroundPainter: _Rim(r),
+            foregroundPainter: _Rim(r, light),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: r,
-                gradient: const LinearGradient(
+                gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [C.lineStrong, C.active],
+                  colors: light ? const [Color(0x80FFFFFF), Color(0x52FFFFFF)] : const [Color(0x1FFFFFFF), Color(0x17FFFFFF)],
                 ),
               ),
               child: child,
@@ -469,7 +465,6 @@ class DockGlass extends StatelessWidget {
   }
 }
 
-/// Más color y bastante menos de luz: se ve lo que pasa por debajo, pero una portada clara no se come los iconos.
 const _vivid = ColorFilter.matrix([
   .955, -.371, -.038, 0, 0, //
   -.110, .695, -.038, 0, 0, //
@@ -477,58 +472,104 @@ const _vivid = ColorFilter.matrix([
   0, 0, 0, 1, 0,
 ]);
 
+const _clear = ColorFilter.matrix([
+  .930, -.300, -.030, 0, 102, //
+  -.090, .720, -.030, 0, 102, //
+  -.090, -.300, .990, 0, 102, //
+  0, 0, 0, 1, 0,
+]);
+
+class _Shade extends Decoration {
+  const _Shade(this.r);
+  final BorderRadius r;
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _ShadePainter(r);
+
+  @override
+  bool operator ==(Object other) => other is _Shade && other.r == r;
+  @override
+  int get hashCode => r.hashCode;
+}
+
+class _ShadePainter extends BoxPainter {
+  _ShadePainter(this.r);
+  final BorderRadius r;
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final rr = r.toRRect(offset & configuration.size!);
+    canvas.save();
+    canvas.clipPath(Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(rr.outerRect.inflate(60))
+      ..addRRect(rr));
+    canvas.drawRRect(rr.deflate(4).shift(const Offset(0, 10)), Paint()
+      ..color = const Color(0x2E15151F)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 13));
+    canvas.drawRRect(rr.shift(const Offset(0, 1)), Paint()
+      ..color = const Color(0x1F15151F)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.4));
+    canvas.restore();
+  }
+}
+
 /// El canto del cristal: un trazo que brilla arriba y casi desaparece abajo, y un hilo de luz por dentro del borde superior.
 class _Rim extends CustomPainter {
-  const _Rim(this.r);
+  const _Rim(this.r, this.light);
   final BorderRadius r;
+  final bool light;
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final rr = r.toRRect(rect).deflate(.5);
+    if (light) {
+      canvas.drawRRect(rr, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: const [Color(0x0D000000), Color(0x1F000000)],
+        ).createShader(rect));
+      canvas.drawRRect(rr.deflate(1), Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFFFFF), Color(0x59FFFFFF), Color(0x99FFFFFF)], stops: [0, .5, 1]).createShader(rect));
+      return;
+    }
     canvas.drawRRect(
       rr,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0x66FFFFFF), C.active, Color(0x0AFFFFFF), Color(0x33FFFFFF)],
+          colors: const [Color(0x26FFFFFF), Dk.active, Dk.hover, Dk.active],
           stops: [0, .38, .7, 1],
         ).createShader(rect),
     );
-    canvas.save();
-    canvas.clipRRect(r.toRRect(rect));
-    canvas.drawRRect(
-      rr.shift(const Offset(0, 1.2)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment(0, -.2),
-          colors: [Color(0x33FFFFFF), Color(0x00FFFFFF)],
-        ).createShader(rect),
-    );
-    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_Rim old) => old.r != r;
+  bool shouldRepaint(_Rim old) => old.r != r || old.light != light;
 }
 
 class _Item extends StatelessWidget {
-  const _Item({required this.dest, required this.width, required this.lit, required this.down});
+  const _Item({required this.dest, required this.width, required this.lit, required this.down, required this.named});
   final Dest dest;
   final double width;
   final double lit;
   final bool down;
 
+  final double named;
+
   @override
   Widget build(BuildContext context) {
     final label = destShort(dest);
-    final tint = Color.lerp(C.text.withValues(alpha: .74), C.text, lit)!;
+    final tint = Color.lerp(C.text.withValues(alpha: .5), C.text, lit)!;
     return Semantics(
       button: true,
       selected: lit > .5,
@@ -540,7 +581,7 @@ class _Item extends StatelessWidget {
           scale: down ? .86 : 1,
           duration: Duration(milliseconds: down ? 90 : 260),
           curve: down ? Mo.enter : Mo.pop,
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
+          child: Padding(padding: const EdgeInsets.only(bottom: 5), child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
             SizedBox(
               width: 26,
               height: 26,
@@ -549,7 +590,16 @@ class _Item extends StatelessWidget {
                 Opacity(opacity: lit, child: Icon(destBold(dest), size: 24, color: tint)),
               ]),
             ),
-          ]),
+            ClipRect(
+              child: Align(
+                heightFactor: named,
+                child: Opacity(
+                  opacity: named,
+                  child: Text(label, maxLines: 1, softWrap: false, overflow: TextOverflow.fade, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: Fs.micro, height: 1.35, fontWeight: lit > .5 ? FontWeight.w700 : FontWeight.w600, color: tint)),
+                ),
+              ),
+            ),
+          ])),
         ),
       ),
     );

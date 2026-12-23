@@ -12,6 +12,7 @@ import '../ui/kit.dart';
 import 'nav.dart';
 import 'shell.dart';
 import 'theme.dart';
+import 'wallpaper.dart' show wpVeil;
 import 'icons.dart';
 import 'lang.dart';
 
@@ -170,7 +171,7 @@ class _ListDraggableState extends State<ListDraggable> {
           if (widget.lead != null) ...[SizedBox(width: 18, child: widget.lead), const SizedBox(width: Sp.sm)],
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 200),
-            child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text)),
+            child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text)),
           ),
         ]),
       ),
@@ -395,7 +396,7 @@ class _SidebarState extends State<Sidebar> {
             ? LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Colors.black.withValues(alpha: .5), Colors.black.withValues(alpha: .34), Colors.black.withValues(alpha: .55)],
+                colors: [wpVeil(.5), wpVeil(.34), wpVeil(.55)],
               )
             : null,
       ),
@@ -412,7 +413,7 @@ class _SidebarState extends State<Sidebar> {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Colors.black.withValues(alpha: 0), Colors.black.withValues(alpha: .55), Colors.black.withValues(alpha: .85)],
+                    colors: C.light ? [Lt.s2.withValues(alpha: 0), Lt.s2.withValues(alpha: .5), Lt.s2.withValues(alpha: .8)] : [Colors.black.withValues(alpha: 0), Colors.black.withValues(alpha: .55), Colors.black.withValues(alpha: .85)],
                     stops: const [0, .55, 1],
                   ),
                 ),
@@ -790,7 +791,7 @@ class SideRail extends StatelessWidget {
           ),
         );
     return DecoratedBox(
-      decoration: BoxDecoration(color: tq.glass ? (tq.sysGlass ? null : Colors.black.withValues(alpha: .45)) : tq.chrome),
+      decoration: BoxDecoration(color: tq.glass ? (tq.sysGlass ? null : wpVeil(.45)) : tq.chrome),
       child: SafeArea(
         right: false,
         child: Column(children: [
@@ -819,7 +820,7 @@ class SideRail extends StatelessWidget {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: l.emoji.isNotEmpty
-                            ? Glyph(l.emoji, size: 16, color: l.colorValue)
+                            ? Glyph(l.emoji, size: 16, color: C.tone(l.colorValue))
                             : Container(width: 10, height: 10, decoration: BoxDecoration(color: l.colorValue, borderRadius: BorderRadius.circular(3))),
                       ),
                     ),

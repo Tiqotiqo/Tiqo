@@ -7,13 +7,13 @@ import 'package:flutter/services.dart';
 
 import '../lang.dart';
 import '../ui_scale.dart';
-import 'win_native.dart' show hasNativeWindow, isWindowsDesktop;
+import 'win_native.dart' show hasNativeWindow, isDesktop, isWindowsDesktop;
 
 const _channel = MethodChannel('tiqo/window');
 
 abstract final class NativeWindow {
-  static Future<void> _call(String m, [Object? a]) async {
-    if (!hasNativeWindow) return;
+  static Future<void> _call(String m, [Object? a, bool mac = false]) async {
+    if (!hasNativeWindow && !(mac && isDesktop)) return;
     try {
       await _channel.invokeMethod(m, a);
     } catch (_) {}
@@ -28,12 +28,21 @@ abstract final class NativeWindow {
 
   static void sendLabels() => _call('labels', {
         'open': tr('Open Tiqotiqo', 'Abrir Tiqotiqo'),
+        'add': tr('Quick add', 'Apuntar algo'),
         'quit': tr('Quit', 'Salir'),
         'done': tr('Done', 'Hecho'),
         'snooze': tr('Snooze 15 min', 'Posponer 15 min'),
         'hintTitle': tr('Tiqotiqo is still in the tray', 'Tiqotiqo sigue en la bandeja'),
         'hintBody': tr('Reminders will keep coming. To quit, right-click the tray icon and choose Quit.', 'Los avisos seguirán saltando. Para salir: clic derecho en el icono de la bandeja y Salir.'),
       });
+
+  static bool? _light;
+
+  static void look({required bool light, required Color color}) {
+    if (_light == light) return;
+    _light = light;
+    _call('look', {'light': light, 'color': '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}'}, true);
+  }
 
   static void quit() => _call('quit');
 
@@ -42,13 +51,16 @@ abstract final class NativeWindow {
 
   static void withdraw(String key) => _call('unnotify', key);
 
+  static VoidCallback? onCapture;
+
   static void onNotification(void Function(String? key, String action) handler) {
-    if (!hasNativeWindow) return;
+    if (!isDesktop) return;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'notifyClick') {
         final a = call.arguments;
         handler(a is Map ? a['key'] as String? : null, a is Map ? (a['action'] as String? ?? 'open') : 'open');
       }
+      if (call.method == 'capture') onCapture?.call();
       return null;
     });
   }

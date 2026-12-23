@@ -10,7 +10,6 @@ import 'lang.dart';
 import 'nav.dart';
 import 'sidebar.dart' show destIcons;
 
-/// Dos pantallas a la vez. Con [side] nulo es solo [main]; al abrir y cerrar, la de al lado entra y sale por la derecha.
 class SplitView extends StatefulWidget {
   const SplitView({super.key, required this.main, required this.side, required this.sideDest});
   final Widget main;
@@ -174,7 +173,6 @@ class _DividerState extends State<_Divider> {
   bool _hover = false, _focus = false;
   DateTime _tap = DateTime(0);
 
-  /// El menú espera un poco: si llega un segundo toque, era para igualar los lados.
   void _tapped() {
     final now = DateTime.now();
     if (now.difference(_tap).inMilliseconds < 280) {
@@ -224,7 +222,7 @@ class _DividerState extends State<_Divider> {
             onTap: _tapped,
             onSecondaryTapUp: (d) => splitMenu(context, at: d.globalPosition),
             child: Stack(alignment: Alignment.center, children: [
-              const Positioned.fill(child: Center(child: SizedBox(width: 1, height: double.infinity, child: ColoredBox(color: C.line)))),
+              Positioned.fill(child: Center(child: SizedBox(width: 1, height: double.infinity, child: ColoredBox(color: C.line)))),
               TweenAnimationBuilder<double>(
                 tween: Tween(end: widget.drag ? 1 : (lit ? .6 : 0)),
                 duration: reduceMotion ? Duration.zero : Mo.base,
@@ -239,7 +237,6 @@ class _DividerState extends State<_Divider> {
   }
 }
 
-/// Cinco puntos en una cápsula: en reposo se intuyen; al coger el asa se separan y se encienden.
 class _GripPainter extends CustomPainter {
   _GripPainter(this.v);
   final double v;
@@ -324,7 +321,6 @@ List<MenuOpt<SplitAct>> _destOpts() {
   ];
 }
 
-/// Menú de la vista dividida ya abierta: lo que se puede hacer con los dos lados.
 Future<void> splitMenu(BuildContext context, {Offset? at}) async {
   final nav = Nav.instance;
   if (nav.split == null) return pickSplit(context, at: at);
@@ -341,7 +337,6 @@ Future<void> splitMenu(BuildContext context, {Offset? at}) async {
   if (f != null && ctx != null && ctx.mounted) f(ctx);
 }
 
-/// Elegir qué abrir al lado, con las vistas guardadas delante.
 Future<void> pickSplit(BuildContext context, {Offset? at, Rect? anchor}) async {
   final nav = Nav.instance;
   final box = context.findRenderObject() as RenderBox?;
@@ -363,7 +358,6 @@ Future<void> pickSplit(BuildContext context, {Offset? at, Rect? anchor}) async {
   if (f != null && ctx != null && ctx.mounted) f(ctx);
 }
 
-/// Opciones de vista dividida para el menú de una sección del riel.
 List<MenuOpt<SplitAct>> splitOptsFor(Dest d) {
   final nav = Nav.instance;
   return [

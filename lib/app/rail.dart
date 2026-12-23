@@ -24,8 +24,8 @@ import '../ui/glyph.dart';
 import '../ui/mascot.dart';
 import 'lang.dart';
 
-const panelColor = kPanel;
-const panelItem = C.s6;
+Color get panelColor => kPanel;
+Color get panelItem => C.s6;
 
 class _RailItem {
   const _RailItem(this.dest, this.icon, this.iconOn, this.label, {this.sel, this.motion = IconMotion.pop});
@@ -280,8 +280,9 @@ class _RailButtonState extends State<_RailButton> {
                   width: min(38, widget.height - 2),
                   height: min(38, widget.height - 2),
                   decoration: BoxDecoration(
-                    color: on ? C.s6 : (_hover ? C.hover : Colors.transparent),
+                    color: on ? (C.light ? C.s4 : C.s6) : (_hover ? C.hover : Colors.transparent),
                     borderRadius: BorderRadius.circular(R.md - 2),
+                    boxShadow: on ? Sh.thumb : null,
                     border: Border.all(color: on ? C.line : (_hover ? C.lineSoft : Colors.transparent)),
                   ),
                   child: Stack(alignment: Alignment.center, children: [
@@ -310,7 +311,6 @@ class _RailButtonState extends State<_RailButton> {
   }
 }
 
-/// El nombre de un icono: sale de él, al instante. Lo que va tras dos espacios es su atajo.
 class _RailTag extends StatelessWidget {
   const _RailTag(this.label);
   final String label;
@@ -332,12 +332,12 @@ class _RailTag extends StatelessWidget {
       child: Container(
         height: 32,
         padding: const EdgeInsets.symmetric(horizontal: 13),
-        decoration: BoxDecoration(color: C.picked, borderRadius: BorderRadius.circular(R.pill)),
+        decoration: BoxDecoration(color: C.light ? C.primary : C.picked, borderRadius: BorderRadius.circular(R.pill)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text(parts.first, style: const TextStyle(fontSize: Fs.sm, height: 1.2, fontWeight: FontWeight.w600, color: C.text, decoration: TextDecoration.none)),
+          Text(parts.first, style: TextStyle(fontSize: Fs.sm, height: 1.2, fontWeight: FontWeight.w600, color: Dk.text, decoration: TextDecoration.none)),
           if (parts.length > 1) ...[
             const SizedBox(width: 8),
-            Text(parts.last, style: const TextStyle(fontSize: Fs.xs, height: 1.2, fontWeight: FontWeight.w500, color: C.text2, decoration: TextDecoration.none)),
+            Text(parts.last, style: TextStyle(fontSize: Fs.xs, height: 1.2, fontWeight: FontWeight.w500, color: Dk.text2, decoration: TextDecoration.none)),
           ],
         ]),
       ),
@@ -466,7 +466,7 @@ class _ListsPanelState extends State<ListsPanel> {
             decoration: BoxDecoration(
               borderRadius: reorder ? null : BorderRadius.circular(9),
               border: reorder
-                  ? const Border(top: BorderSide(color: C.lineStrong, width: 2))
+                  ? Border(top: BorderSide(color: C.lineStrong, width: 2))
                   : Border.all(color: c.isNotEmpty ? C.lineStrong : Colors.transparent),
             ),
             child: w,
@@ -491,12 +491,12 @@ class _ListsPanelState extends State<ListsPanel> {
                 child: MouseRegion(
                 cursor: SystemMouseCursors.click,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(title, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                  Text(title, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
                   const SizedBox(width: 3),
                   AnimatedRotation(
                     turns: _closed.contains(key) ? -.25 : 0,
                     duration: const Duration(milliseconds: 180),
-                    child: const Icon(Ic.mExpandMoreRounded, size: 14, color: C.faint),
+                    child: Icon(Ic.mExpandMoreRounded, size: 14, color: C.faint),
                   ),
                 ]),
               ),
@@ -521,12 +521,12 @@ class _ListsPanelState extends State<ListsPanel> {
           );
 
     Widget dot(Color c) => Center(child: Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)));
-    Widget listLead(TaskList l) => l.emoji.isEmpty ? dot(l.colorValue) : Glyph(l.emoji, color: l.colorValue, size: PanelRow.iconW);
+    Widget listLead(TaskList l) => l.emoji.isEmpty ? dot(l.colorValue) : Glyph(l.emoji, color: C.tone(l.colorValue), size: PanelRow.iconW);
 
     final rows = <Widget>[];
     if (_tab == 'lists') {
       rows.add(row(
-        lead: const Icon(Ic.inbox, size: PanelRow.iconW, color: kMuted),
+        lead: Icon(Ic.inbox, size: PanelRow.iconW, color: kMuted),
         label: tr('Inbox', 'Bandeja de entrada'),
         count: cn.inbox,
         on: nav.dest == Dest.tasks && nav.sel == const Sel.smart(SmartList.inbox),
@@ -606,7 +606,7 @@ class _ListsPanelState extends State<ListsPanel> {
       if (!_closed.contains('filters')) {
         for (final f in s.filterList) {
           rows.add(row(
-            lead: const Icon(Ic.funnel, size: PanelRow.iconW, color: kMuted),
+            lead: Icon(Ic.funnel, size: PanelRow.iconW, color: kMuted),
             label: f.name,
             count: s.countFor(Sel.filter(f.id)),
             on: nav.dest == Dest.tasks && nav.sel == Sel.filter(f.id),
@@ -689,7 +689,7 @@ class _ListsPanelState extends State<ListsPanel> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: PanelRow.gutter),
           child: _PanelRow(
-            lead: const Icon(Ic.circleCheck, size: PanelRow.iconW, color: kMuted),
+            lead: Icon(Ic.circleCheck, size: PanelRow.iconW, color: kMuted),
             label: tr('Done', 'Hechas'),
             on: nav.dest == Dest.tasks && nav.sel == const Sel.smart(SmartList.completed),
             onTap: () => pick(() => nav.select(const Sel.smart(SmartList.completed))),
@@ -702,7 +702,6 @@ class _ListsPanelState extends State<ListsPanel> {
   }
 }
 
-/// Cabecera de los paneles de la izquierda (Tareas y Bóveda): título, buscar, crear y pestañas en la misma rejilla.
 class PanelTop extends StatelessWidget {
   const PanelTop({super.key, required this.title, required this.create, required this.onCreate, required this.tabs, required this.tab, required this.onTab, this.actions = const [], this.hint});
   final String title;
@@ -724,7 +723,7 @@ class PanelTop extends StatelessWidget {
                 child: Text(title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: Fs.lg + 1, fontWeight: FontWeight.w700, color: C.text, height: 1.3, letterSpacing: -.4, leadingDistribution: TextLeadingDistribution.even)),
+                    style: TextStyle(fontSize: Fs.lg + 1, fontWeight: FontWeight.w700, color: C.text, height: 1.3, letterSpacing: -.4, leadingDistribution: TextLeadingDistribution.even)),
               ),
               ...actions,
             ]),
@@ -733,8 +732,8 @@ class PanelTop extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: PanelRow.gutter),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            _PanelRow(lead: const Icon(Ic.search, size: PanelRow.iconW, color: kMuted), label: tr('Search', 'Buscar'), on: false, onTap: () => showCommandPalette(context), hint: 'Ctrl K'),
-            _PanelRow(lead: const Icon(Ic.plus, size: PanelRow.iconW, color: C.text), label: create, on: false, onTap: onCreate, hint: hint),
+            _PanelRow(lead: Icon(Ic.search, size: PanelRow.iconW, color: kMuted), label: tr('Search', 'Buscar'), on: false, onTap: () => showCommandPalette(context), hint: 'Ctrl K'),
+            _PanelRow(lead: Icon(Ic.plus, size: PanelRow.iconW, color: C.text), label: create, on: false, onTap: onCreate, hint: hint),
             const SizedBox(height: Sp.sm),
             SegTabs<String>(dense: true, items: tabs, value: tab, onChanged: onTab),
             const SizedBox(height: Sp.sm),
@@ -743,7 +742,6 @@ class PanelTop extends StatelessWidget {
       ]);
 }
 
-/// Medidas de una fila de panel: el icono empieza bajo el título y el texto siempre en la misma columna.
 abstract final class PanelRow {
   static const double gutter = 10;
   static const double padL = 6;
@@ -853,13 +851,13 @@ class _PanelRowState extends State<_PanelRow> {
                               turns: widget.open! ? 0 : -.25,
                               duration: Mo.base,
                               curve: Mo.ease,
-                              child: const Icon(Ic.mExpandMoreRounded, size: 14, color: C.faint),
+                              child: Icon(Ic.mExpandMoreRounded, size: 14, color: C.faint),
                             ),
                           ),
                         ),
                     ]),
                   ),
-                  if (widget.hint != null) ...[const SizedBox(width: Sp.sm), Text(widget.hint!, style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]))],
+                  if (widget.hint != null) ...[const SizedBox(width: Sp.sm), Text(widget.hint!, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]))],
                   if (widget.count != null && widget.count! > 0)
                     SizedBox(
                       width: 24,
@@ -890,7 +888,7 @@ class _ElbowPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final base = Paint()
-      ..color = const Color(0x24FFFFFF)
+      ..color = C.guide
       ..strokeWidth = 1.2
       ..style = PaintingStyle.stroke;
     final mid = size.height / 2;
@@ -902,7 +900,7 @@ class _ElbowPainter extends CustomPainter {
     if (!last) canvas.drawLine(Offset(lx, mid - r), Offset(lx, size.height), base);
     final elbow = lit
         ? (Paint()
-          ..color = const Color(0x66FFFFFF)
+          ..color = C.veil(.4)
           ..strokeWidth = 1.4
           ..style = PaintingStyle.stroke)
         : base;
@@ -937,7 +935,7 @@ class _StatusLine extends StatelessWidget {
           width: 4,
           height: started ? 22 : 12,
           decoration: BoxDecoration(
-            color: f.running ? C.green : Colors.white.withValues(alpha: .2),
+            color: f.running ? C.green : C.veil(.2),
             borderRadius: BorderRadius.circular(2),
           ),
         ),

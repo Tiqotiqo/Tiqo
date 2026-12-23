@@ -8,14 +8,11 @@ class KeyGroup {
   final String id;
   final String title;
 
-  /// Teclas (separadas por espacios) y qué hacen.
   final List<(String, String)> rows;
 
-  /// Pantallas donde estas teclas funcionan. Vacío: en todas.
   final Set<Dest> dests;
 }
 
-/// G y una letra lleva a cualquier sección, también a las que no caben en Ctrl 1-9.
 const goKeys = <Dest, LogicalKeyboardKey>{
   Dest.home: LogicalKeyboardKey.keyH,
   Dest.today: LogicalKeyboardKey.keyT,
@@ -39,7 +36,6 @@ const goKeys = <Dest, LogicalKeyboardKey>{
 
 String goLetter(Dest d) => goKeys[d]?.keyLabel ?? '';
 
-/// Atajo corto de una sección, para rótulos y menús.
 String? destKeys(Dest d) => switch (d) {
       Dest.today => 'Ctrl 1',
       Dest.calendar => 'Ctrl 4',
@@ -82,6 +78,7 @@ final keyGroups = <KeyGroup>[
     ('Ctrl I', tr('Italic', 'Cursiva')),
     ('Ctrl E', tr('Inline code', 'Código en línea')),
     ('Ctrl $_shift X', tr('Strikethrough', 'Tachado')),
+    ('Ctrl $_shift H', tr('Highlight', 'Subrayar')),
     ('```', tr('Code block', 'Bloque de código')),
   ], dests: {Dest.notes}),
   KeyGroup('focus', 'Focus', [
@@ -139,6 +136,7 @@ final keyGroups = <KeyGroup>[
     ('Ctrl +', tr('Bigger text', 'Texto más grande')),
     ('Ctrl −', tr('Smaller text', 'Texto más pequeño')),
     ('Ctrl 0', tr('Normal text', 'Texto normal')),
+    ('Ctrl $_shift L', tr('Light or dark mode', 'Modo claro u oscuro')),
   ]),
   KeyGroup('split', tr('Split view', 'Vista dividida'), [
     ('Ctrl Alt D', tr('Open or close', 'Abrir o cerrar')),
@@ -153,7 +151,6 @@ final keyGroups = <KeyGroup>[
   ]),
 ];
 
-/// Los de la pantalla donde estás van primero.
 List<KeyGroup> keysFor(Dest d) => [
       for (final g in keyGroups) if (g.dests.contains(d)) g,
       for (final g in keyGroups) if (!g.dests.contains(d)) g,

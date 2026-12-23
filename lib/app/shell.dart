@@ -64,6 +64,7 @@ import '../ui/library/library_view.dart';
 import '../ui/database/db_view.dart';
 import 'split_view.dart';
 import 'go_strip.dart';
+import 'look.dart';
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -184,6 +185,10 @@ class _ShellState extends State<Shell> {
     }
     if (ctrl && k == LogicalKeyboardKey.keyW) {
       nav.closeTab(nav.tab);
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.keyL && HardwareKeyboard.instance.isShiftPressed) {
+      Look.flip();
       return KeyEventResult.handled;
     }
     if (ctrl && k == LogicalKeyboardKey.keyL && AppLock.instance.enabled) {
@@ -492,9 +497,9 @@ class _ShellState extends State<Shell> {
             final panelW = ai
                 ? (c.maxWidth > 1500 ? 420.0 : 380.0)
                 : (c.maxWidth > 1400 ? 360.0 : 330.0);
-            final panelOn = (detail || nav.rightShown) && c.maxWidth >= 1000;
+            final panelOn = detail || (ai && nav.dest != Dest.ai) || (nav.rightShown && c.maxWidth >= 1000);
             final listW = (c.maxWidth > 1300 ? 260.0 : 240.0) * (c.maxWidth >= 1300 ? textScale.clamp(1.0, 1.2) : 1.0);
-            final sideOn = nav.sidebar && nav.hasSidebar;
+            final sideOn = nav.sidebar && nav.hasSidebar && !(panelOn && c.maxWidth < 1100);
             final wp = context.watch<Wallpaper>();
             final glassy = wp.active;
             final flat = context.select<AppState, dynamic>((s) => s.setting('frame', 'cards')) == 'flat';
@@ -606,7 +611,7 @@ class _ShellState extends State<Shell> {
                                   ),
                                 ),
                               ),
-                              if (!flat) const SizedBox(width: 8, height: double.infinity, child: ColoredBox(color: kBackdrop)),
+                              if (!flat) SizedBox(width: 8, height: double.infinity, child: ColoredBox(color: kBackdrop)),
                             ],
                           ),
                         ),
@@ -620,7 +625,8 @@ class _ShellState extends State<Shell> {
           if (wide) {
             final panelW = c.maxWidth > 1400 ? 400.0 : 360.0;
             final detail = nav.openTask != null;
-            final panelOn = (detail || (nav.sidePanel && nav.rightShown)) && c.maxWidth >= 1100;
+            final panelOn = detail || (nav.sidePanel && nav.rightShown && c.maxWidth >= 1100);
+            final bar = nav.sidebar && !(panelOn && c.maxWidth < 1100);
             final sideW = context.select<AppState, dynamic>((s) => s.setting('sideWidth', 264.0));
             final right =
                 context.select<AppState, dynamic>((s) => s.setting('sideSide', 'left')) ==
@@ -692,13 +698,13 @@ class _ShellState extends State<Shell> {
                                 AnimatedContainer(
                                   duration: springMs,
                                   curve: spring,
-                                  width: nav.sidebar ? sideW : 64,
+                                  width: bar ? sideW : 64,
                                   child: ClipRect(
                                     child: AnimatedSwitcher(
                                       duration: const Duration(
                                         milliseconds: 260,
                                       ),
-                                      child: nav.sidebar
+                                      child: bar
                                           ? OverflowBox(
                                               key: const ValueKey('full'),
                                               alignment: right
@@ -719,13 +725,13 @@ class _ShellState extends State<Shell> {
                                 AnimatedContainer(
                                   duration: springMs,
                                   curve: spring,
-                                  width: nav.sidebar ? sideW : 64,
+                                  width: bar ? sideW : 64,
                                   child: ClipRect(
                                     child: AnimatedSwitcher(
                                       duration: const Duration(
                                         milliseconds: 260,
                                       ),
-                                      child: nav.sidebar
+                                      child: bar
                                           ? OverflowBox(
                                               key: const ValueKey('full'),
                                               alignment: right
@@ -885,9 +891,9 @@ class Paper extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Colors.black.withValues(alpha: max(.5, wp.panelDim * .9)),
-                Colors.black.withValues(alpha: max(.56, wp.panelDim)),
-                Colors.black.withValues(alpha: min(.95, max(.64, wp.panelDim * 1.25))),
+                wpVeil(max(.5, wp.panelDim * .9)),
+                wpVeil(max(.56, wp.panelDim)),
+                wpVeil(min(.95, max(.64, wp.panelDim * 1.25))),
               ],
             ),
           ),
@@ -897,7 +903,7 @@ class Paper extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: radius,
-              border: Border.all(color: Colors.white.withValues(alpha: .16)),
+              border: Border.all(color: C.light ? C.line : Colors.white.withValues(alpha: .16)),
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.center,
@@ -914,13 +920,7 @@ class Paper extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x55000000),
-            blurRadius: 30,
-            offset: Offset(0, 10),
-          ),
-        ],
+        boxShadow: Sh.lifted,
       ),
       child: ClipRRect(borderRadius: radius, child: shell),
     );
@@ -971,12 +971,10 @@ class _WindowControlsState extends State<WindowControls> {
                 margin: const EdgeInsets.fromLTRB(0, 8, 10, 0),
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
-                  color: const Color(0xE61B1B1B),
+                  color: C.s5.withValues(alpha: .94),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.white.withValues(alpha: .1)),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x88000000), blurRadius: 18),
-                  ],
+                  border: Border.all(color: C.line),
+                  boxShadow: Sh.float,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1021,14 +1019,14 @@ class _WinBtnState extends State<_WinBtn> {
           color: _h
               ? (widget.danger
                     ? C.red
-                    : Colors.white.withValues(alpha: .1))
+                    : C.veil(.1))
               : Colors.transparent,
           borderRadius: BorderRadius.circular(9),
         ),
         child: Icon(
           widget.icon,
           size: 14,
-          color: Colors.white.withValues(alpha: _h ? 1 : .7),
+          color: _h ? (widget.danger ? Colors.white : C.text) : C.muted,
         ),
       ),
     ),
@@ -1099,8 +1097,8 @@ class TopBar extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Colors.black.withValues(alpha: .5),
-                  Colors.black.withValues(alpha: .25),
+                  wpVeil(.5),
+                  wpVeil(.25),
                 ],
               ),
             )
@@ -1135,12 +1133,12 @@ class TopBar extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     decoration: BoxDecoration(
                       color: tq.glass && !tq.sysGlass
-                          ? Colors.black.withValues(alpha: .32)
+                          ? wpVeil(.32)
                           : tq.chromeItem,
                       borderRadius: BorderRadius.circular(20),
                       border: tq.glass && !tq.sysGlass
                           ? Border.all(
-                              color: Colors.white.withValues(alpha: .12),
+                              color: C.veil(.12),
                             )
                           : null,
                     ),
@@ -1163,7 +1161,7 @@ class TopBar extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .08),
+                            color: C.veil(.08),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -1240,9 +1238,7 @@ class _DockAddState extends State<_DockAdd> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: a,
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x80000000), blurRadius: 20, offset: Offset(0, 8), spreadRadius: -4),
-                  ],
+                  boxShadow: Sh.float,
                 ),
                 child: Icon(Ic.mAddRounded, size: 26, color: onAccent(a)),
               );
@@ -1255,7 +1251,7 @@ class _DockAddState extends State<_DockAdd> {
 Widget glassPanel(Wallpaper wp, Widget child) {
   if (!wp.active) return ColoredBox(color: kPanel, child: child);
   final a = (.62 + wp.panelDim * .4).clamp(.78, .95);
-  final veil = ColoredBox(color: C.bg.withValues(alpha: wp.system ? a - .12 : a), child: child);
+  final veil = ColoredBox(color: C.light ? Lt.s1.withValues(alpha: wp.system ? .72 : max(a, .86)) : C.bg.withValues(alpha: wp.system ? a - .12 : a), child: child);
   if (!wp.hasImage) return veil;
   return BackdropFilter(filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28), child: veil);
 }
@@ -1264,14 +1260,14 @@ Widget cardFill(Wallpaper wp, Widget child) {
   if (!wp.active) return child;
   if (!wp.hasImage) return glassPanel(wp, child);
   return Stack(fit: StackFit.expand, children: [
-    const ColoredBox(color: C.bg),
+    ColoredBox(color: C.bg),
     RepaintBoundary(
       child: ImageFiltered(
         imageFilter: ImageFilter.blur(sigmaX: max(wp.blur, 14), sigmaY: max(wp.blur, 14), tileMode: TileMode.mirror),
         child: const Backdrop(contentFrame: true),
       ),
     ),
-    IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: (wp.panelDim * .9 + .08).clamp(.2, .92)))),
+    IgnorePointer(child: ColoredBox(color: wpVeil((wp.panelDim * .9 + .08).clamp(.2, .92)))),
     child,
   ]);
 }

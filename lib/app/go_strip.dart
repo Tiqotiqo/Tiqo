@@ -9,7 +9,6 @@ import '../data/app_state.dart';
 import 'nav.dart';
 import 'sidebar.dart' show destIcons;
 
-/// Tras pulsar G: espera una letra y, si tarda, enseña a dónde lleva cada una.
 class GoStrip {
   GoStrip._();
   static final instance = GoStrip._();
@@ -43,7 +42,6 @@ class GoStrip {
     d == Dest.tasks ? nav.select(const Sel.smart(SmartList.all)) : nav.go(d);
   }
 
-  /// Verdadero si la tecla era para esto.
   bool key(KeyEvent e) {
     if (!armed || e is! KeyDownEvent) return false;
     final d = goKeys.entries.where((x) => x.value == e.logicalKey && destOn(x.key)).firstOrNull?.key;
