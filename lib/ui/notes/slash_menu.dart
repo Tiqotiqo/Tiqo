@@ -50,6 +50,7 @@ final slashItems = <SlashItem>[
   const SlashItem(Ic.board, 'Canvas', 'Tablero', '', keys: 'canvas board tablero whiteboard pizarra embed incrustar', block: true, stage: 'board'),
   const SlashItem(Ic.pencilLine, 'Sketch', 'Lienzo', '', keys: 'sketch drawing canvas lienzo dibujo embed incrustar', block: true, stage: 'sketch'),
   const SlashItem(Ic.notebook, 'Embed a note', 'Incrustar nota', '', keys: 'embed incrustar insertar nota note', block: true, stage: 'note'),
+  const SlashItem(Ic.bookmark, 'Template', 'Plantilla', '', keys: 'template plantilla snippet modelo', block: true, stage: 'template'),
   const SlashItem(Ic.link, 'Link to a note', 'Enlace a nota', '[[‸', keys: 'link enlace wiki', inline: true),
   SlashItem(Ic.calendar, 'Today\'s date', 'Fecha de hoy', '', keys: 'date fecha today hoy', inline: true),
 ];

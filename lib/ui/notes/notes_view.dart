@@ -27,22 +27,25 @@ import 'md_extras.dart';
 import 'package:share_plus/share_plus.dart';
 import '../masonry.dart';
 import '../kit.dart';
+import '../postits/postits.dart';
 import 'graph_view.dart';
 import 'caret_taps.dart';
 import 'slash_menu.dart';
 import 'note_embeds.dart';
 import 'note_flow.dart';
 import 'note_outline.dart';
+import '../../logic/note_templates.dart';
 import '../../logic/note_gaps.dart';
 import 'marker_layer.dart';
 import 'note_md.dart';
+import 'note_move.dart';
 import 'note_face.dart';
 import '../../logic/note_blocks.dart';
 import '../dots.dart';
 import '../library/library_view.dart' show bookLine, editBook;
 import '../library/book_blocks.dart' show shelfBooks;
 import '../database/db_view.dart' show newDatabase;
-import '../tasks/task_tile.dart' show StepDots, TagPill;
+import '../tasks/task_tile.dart' show StepDots;
 import '../../logic/tiqo_context.dart';
 import '../../logic/plain.dart';
 import '../ai/ask_tiqo.dart';
@@ -780,7 +783,7 @@ class NoteCard extends StatelessWidget {
             if (flow) face else Expanded(child: IgnorePointer(child: EdgeFade(top: 0, bottom: 28, child: ListView(padding: EdgeInsets.zero, physics: const NeverScrollableScrollPhysics(), children: [face])))),
             if (tags.isNotEmpty && flow) ...[
               const SizedBox(height: Sp.md),
-              Wrap(spacing: 6, runSpacing: 6, children: [for (final t in tags) TagPill(t)]),
+              Text(tags.map((t) => '#$t').join('  '), maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
             ],
             const SizedBox(height: Sp.md),
             Row(children: [
@@ -816,6 +819,8 @@ class NoteCard extends StatelessWidget {
       MenuOpt('ask', tr('Ask Tiqo', 'Pregúntale a Tiqo'), icon: Ic.chatAi),
       MenuOpt('pin', note.pinned ? tr('Unpin', 'Desfijar') : tr('Pin', 'Fijar'), icon: Ic.pin, divider: true),
       MenuOpt('cover', tr('Change cover…', 'Cambiar portada…'), icon: Ic.imagePlus),
+      MenuOpt('dup', tr('Duplicate', 'Duplicar'), icon: Ic.copy),
+      MenuOpt('move', tr('Move to folder…', 'Mover a carpeta…'), icon: Ic.folderInput),
       MenuOpt('export', tr('Export .md', 'Exportar .md'), icon: Ic.download),
       MenuOpt('delete', tr('Delete note', 'Borrar nota'), icon: Ic.trash2, danger: true, divider: true),
     ]);
@@ -829,6 +834,10 @@ class NoteCard extends StatelessWidget {
         v.updateNote(note, (n) => n.pinned = !n.pinned);
       case 'cover':
         await pickCover(context, note);
+      case 'dup':
+        duplicateNote(context, note);
+      case 'move':
+        await moveNote(context, note);
       case 'export':
         await exportNoteMd(context, note);
       case 'delete':
@@ -1009,9 +1018,12 @@ class _TopBar extends StatelessWidget {
       MenuOpt('remind', n.remindAt == null ? tr('Remind me', 'Recordármelo') : tr('Change reminder', 'Cambiar aviso'), icon: Ic.bell),
       MenuOpt('task', tr('Create task', 'Crear tarea'), icon: Ic.squareCheck),
       MenuOpt('cover', tr('Cover', 'Portada'), icon: Ic.imagePlus),
+      MenuOpt('dup', tr('Duplicate', 'Duplicar'), icon: Ic.copy),
+      MenuOpt('move', tr('Move to folder…', 'Mover a carpeta…'), icon: Ic.folderInput),
       MenuOpt('share', tr('Share', 'Compartir'), icon: Ic.upload),
       MenuOpt('export', tr('Export .md', 'Exportar .md'), icon: Ic.download),
       MenuOpt('html', tr('Publish as HTML…', 'Publicar como HTML…'), icon: Ic.globe),
+      if (!isTemplateFolder(n.folder)) MenuOpt('template', tr('Save as template', 'Guardar como plantilla'), icon: Ic.bookmark),
       MenuOpt('delete', tr('Delete note', 'Borrar nota'), icon: Ic.trash2, danger: true, divider: true),
     ]);
     if (r == null || !context.mounted) return;
@@ -1033,10 +1045,16 @@ class _TopBar extends StatelessWidget {
         await noteToTask(context, n);
       case 'cover':
         await pickCover(context, n);
+      case 'dup':
+        duplicateNote(context, n);
+      case 'move':
+        await moveNote(context, n);
       case 'export':
         await exportNoteMd(context, n);
       case 'html':
         await publishNoteHtml(context, n);
+      case 'template':
+        saveNoteTemplate(context, n);
       case 'delete':
         deleteNoteUndo(context, n);
     }
@@ -1181,6 +1199,13 @@ class _NoteBodyState extends State<_NoteBody> {
           const SlashItem(Ic.plus, 'New sketch', 'Nuevo lienzo', '', stage: 'newsketch'),
           for (final k in recentSketches()) SlashItem(Ic.pencilLine, k.title, k.title, '${drawingFence(k.id, sketch: true)}‸', block: true, sub: k.folder.isEmpty ? null : k.folder),
         ], _slash!);
+      case 'template':
+        return pickMatches([
+          for (final n in noteTemplates())
+            if (n.id != widget.note.id) SlashItem(Ic.bookmark, n.title, n.title, fillTemplate(n.body, title: widget.note.title), block: true),
+          for (final b in noteBlocks.skip(8)) SlashItem(Ic.notebook, b.$2.split(': ').last, b.$2.split(': ').last, fillTemplate(b.$3, title: widget.note.title), block: true),
+          SlashItem(Ic.plus, 'Save this note as a template', 'Guardar esta nota como plantilla', '', stage: 'newtemplate'),
+        ], _slash!);
       case 'note' || 'link':
         final embed = _stage == 'note', q = _slash!.trim();
         return [
@@ -1266,6 +1291,17 @@ class _NoteBodyState extends State<_NoteBody> {
         final title = _slash!.trim(), embed = _stage == 'note';
         v.newNote(title: title, folder: widget.note.folder);
         return _applySlash(SlashItem(Ic.notebook, '', '', embed ? '![[$title]]\n‸' : '[[$title]]‸', block: embed, inline: !embed));
+      case 'newtemplate':
+        final from = _slashAt, to = _body.selection.baseOffset;
+        _closeSlash();
+        if (from >= 0 && to >= from) {
+          _body.value = TextEditingValue(text: _body.text.replaceRange(from, to, ''), selection: TextSelection.collapsed(offset: from));
+          _lastText = _body.text;
+          _save();
+        }
+        flushSaves('n:${widget.note.id}');
+        saveNoteTemplate(context, widget.note);
+        return;
       case 'newboard' || 'newsketch':
         final sketch = it.stage == 'newsketch';
         final id = sketch ? v.newSketch().id : v.newBoard().id;
@@ -1629,6 +1665,7 @@ class _NoteBodyState extends State<_NoteBody> {
         ),
         const SizedBox(height: 6),
         meta,
+        PostItStrip(place: 'n:${widget.note.id}', row: true),
         const SizedBox(height: 20),
         Expanded(
           child: Shortcuts(
@@ -1776,6 +1813,7 @@ class _NoteBodyState extends State<_NoteBody> {
                     Text(_title.text.trim().isEmpty ? tr('Untitled', 'Sin título') : _title.text.trim(), style: _titleStyle),
                     const SizedBox(height: 6),
                     meta,
+                    PostItStrip(place: 'n:${n.id}', row: true),
                   ]),
                 ),
           footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -2501,6 +2539,8 @@ extension on _VaultPanelState {
     final r = await menuAt(context, at, [
       MenuOpt('open', tr('Open', 'Abrir'), icon: Ic.maximize2),
       MenuOpt('sibling', tr('New note in this folder', 'Nueva nota en esta carpeta'), icon: Ic.squarePen),
+      MenuOpt('dup', tr('Duplicate', 'Duplicar'), icon: Ic.copy),
+      MenuOpt('move', tr('Move to folder…', 'Mover a carpeta…'), icon: Ic.folderInput),
       MenuOpt('export', tr('Export .md', 'Exportar .md'), icon: Ic.download),
       MenuOpt('delete', tr('Delete note', 'Borrar nota'), icon: Ic.trash2, danger: true, divider: true),
     ]);
@@ -2511,6 +2551,10 @@ extension on _VaultPanelState {
         Nav.instance.go(Dest.notes);
       case 'sibling':
         _openNew(n.folder);
+      case 'dup':
+        duplicateNote(context, n);
+      case 'move':
+        await moveNote(context, n);
       case 'export':
         await exportNoteMd(context, n);
       case 'delete':
@@ -2929,11 +2973,16 @@ final noteBlocks = <(String, String, String)>[
   ('table', tr('Table', 'Tabla'), tr('| Column | Column |\n| --- | --- |\n| ‸ |  |\n|  |  |', '| Columna | Columna |\n| --- | --- |\n| ‸ |  |\n|  |  |')),
   ('todo', tr('Task list', 'Lista de tareas'), '- [ ] ‸\n- [ ] '),
   ('rule', tr('Divider', 'Separador'), '---\n‸'),
-  ('class', tr('Template: class notes', 'Plantilla: apuntes de clase'), tr('## Topic: ‸\n\n**Date:** \n\n### Key ideas\n- \n\n### Questions to ask\n- [ ] \n\n> [!SUMMARY] Summary in 3 lines\n> ', '## Tema: ‸\n\n**Fecha:** \n\n### Ideas clave\n- \n\n### Dudas para preguntar\n- [ ] \n\n> [!SUMMARY] Resumen en 3 líneas\n> ')),
+  ('class', tr('Template: class notes', 'Plantilla: apuntes de clase'), tr('## Topic: ‸\n\n**Date:** {{date}}\n\n### Key ideas\n- \n\n### Questions to ask\n- [ ] \n\n> [!SUMMARY] Summary in 3 lines\n> ', '## Tema: ‸\n\n**Fecha:** {{fecha}}\n\n### Ideas clave\n- \n\n### Dudas para preguntar\n- [ ] \n\n> [!SUMMARY] Resumen en 3 líneas\n> ')),
   ('meeting', tr('Template: meeting', 'Plantilla: reunión'), tr('## Meeting: ‸\n\n**With:** \n\n### Topics\n- \n\n### Decisions\n- \n\n### Tasks\n- [ ] ', '## Reunión: ‸\n\n**Con:** \n\n### Temas\n- \n\n### Acuerdos\n- \n\n### Tareas\n- [ ] ')),
   ('lesson', tr('Template: plan a class', 'Plantilla: preparar una clase'), tr('## Class: ‸\n\n**Group:** \n**Goal:** \n\n### Plan\n1. \n\n### Materials\n- \n\n### After class\n- [ ] Grade \n- [ ] Note who was absent', '## Clase: ‸\n\n**Grupo:** \n**Objetivo:** \n\n### Plan\n1. \n\n### Material\n- \n\n### Después de clase\n- [ ] Corregir \n- [ ] Apuntar quién faltó')),
   ('journal', tr('Template: journal', 'Plantilla: diario'), tr('## Today ‸\n\n**How I feel:** \n\n### Best part of the day\n- \n\n### Tomorrow I want to\n- [ ] ', '## Hoy ‸\n\n**Cómo estoy:** \n\n### Lo mejor del día\n- \n\n### Mañana quiero\n- [ ] ')),
 ];
+
+void saveNoteTemplate(BuildContext context, Note n) {
+  final t = saveAsNoteTemplate(n);
+  toast(context, tr('Template saved in ${t.folder}. {{date}}, {{time}} and {{title}} fill themselves in.', 'Plantilla guardada en ${t.folder}. {{fecha}}, {{hora}} y {{título}} se rellenan solos.'));
+}
 
 Future<String?> recordVoiceBlock(BuildContext context) async {
   final r = await recordVoice(context, transcribeFirst: true);
@@ -2983,13 +3032,17 @@ Future<void> insertBlockMenu(BuildContext context) async {
     'todo': Ic.listChecks, 'rule': SolarIconsOutline.minusSquare, 'class': SolarIconsOutline.squareAcademicCap, 'meeting': SolarIconsOutline.usersGroupRounded,
     'lesson': SolarIconsOutline.notebook, 'journal': SolarIconsOutline.notebookMinimalistic,
   };
+  final own = noteTemplates();
   final r = await menuAt<String>(context, at, [
     for (final (i, b) in noteBlocks.indexed) MenuOpt(b.$1, b.$2, icon: icons[b.$1], divider: i == 8),
+    for (final (i, n) in own.indexed) MenuOpt('own:${n.id}', n.title, icon: Ic.bookmark, divider: i == 0),
   ]);
   if (r == null) return;
-  final nn = NoteNav.instance;
+  final nn = NoteNav.instance, v = Vault.instance;
+  final mine = r.startsWith('own:') ? v.notes[r.substring(4)] : null;
+  if (r.startsWith('own:') && mine == null) return;
   if (nn.mode == 'read' || nn.mode == 'graph') nn.setMode('split');
-  WidgetsBinding.instance.addPostFrameCallback((_) => nn.insert.value = noteBlocks.firstWhere((b) => b.$1 == r).$3);
+  WidgetsBinding.instance.addPostFrameCallback((_) => nn.insert.value = mine != null ? fillTemplate(mine.body, title: v.notes[nn.open]?.title ?? '') : fillTemplate(noteBlocks.firstWhere((b) => b.$1 == r).$3, title: ''));
 }
 
 class _FmtBtn extends StatelessWidget {

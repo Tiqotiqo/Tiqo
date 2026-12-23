@@ -71,6 +71,8 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
 
   static const _line = 56.0;
 
+  static const _aside = Offset(14, 16);
+
   void _reading() {
     _Row? seen;
     for (final r in _rows) {
@@ -162,7 +164,7 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
       _drag = r;
       _moved = false;
       _at = s.globalToLocal(global);
-      _grab = _at - rect.topLeft;
+      _grab = Offset(_at.dx - rect.left, min(_at.dy - rect.top, 190));
       _size = rect.size;
       _slot = _rows.indexOf(r);
       _next = null;
@@ -234,11 +236,11 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
     _next = null;
   }
 
-  void _end({bool drop = true}) {
+  void _end({bool drop = true, bool menu = false}) {
     final r = _drag;
     if (r == null) return;
     final from = _rows.indexOf(r), slot = _slot, next = drop ? _next : null;
-    final lifted = _at - _grab;
+    final lifted = _at - _grab + (menu ? Offset.zero : _aside * _lift.value);
     final rect = _rectOf(r);
     if (next == null) {
       setState(() {
@@ -324,7 +326,7 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
     _at = rect.topLeft;
     _slot = slot;
     _next = next;
-    _end();
+    _end(menu: true);
   }
 
   Widget _childOf(_Row r) {
@@ -392,6 +394,27 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
         ),
       ),
       if (drag != null) ...[
+        Positioned(
+          left: _at.dx - _grab.dx,
+          top: _at.dy - _grab.dy,
+          width: _size.width,
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _lift,
+              builder: (_, child) => Transform.translate(offset: _aside * _lift.value, child: Transform.scale(scale: 1 + .015 * _lift.value, alignment: Alignment.centerLeft, child: Opacity(opacity: _lift.value.clamp(0, 1), child: child))),
+              child: Padding(
+                padding: EdgeInsets.only(left: max(0, widget.left - 12), right: max(0, widget.right - 12)),
+                child: Container(
+                  constraints: const BoxConstraints(maxHeight: 220),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(color: (C.light ? C.s4 : C.s6).withValues(alpha: .9), border: Border.all(color: C.line), borderRadius: BorderRadius.circular(R.md), boxShadow: Sh.lifted),
+                  child: SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), child: widget.block(drag.block, () => -1)),
+                ),
+              ),
+            ),
+          ),
+        ),
         AnimatedPositioned(
           duration: reduceMotion ? Duration.zero : Mo.fast,
           curve: Mo.settle,
@@ -400,27 +423,6 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
           top: (mark ?? _at.dy) - 3,
           height: 7,
           child: AnimatedOpacity(opacity: mark == null ? 0 : 1, duration: Mo.fast, child: const CustomPaint(painter: _MarkPainter())),
-        ),
-        Positioned(
-          left: _at.dx - _grab.dx,
-          top: _at.dy - _grab.dy,
-          width: _size.width,
-          child: IgnorePointer(
-            child: AnimatedBuilder(
-              animation: _lift,
-              builder: (_, child) => Transform.scale(scale: 1 + .015 * _lift.value, alignment: Alignment.centerLeft, child: Opacity(opacity: _lift.value.clamp(0, 1), child: child)),
-              child: Padding(
-                padding: EdgeInsets.only(left: max(0, widget.left - 12), right: max(0, widget.right - 12)),
-                child: Container(
-                  constraints: const BoxConstraints(maxHeight: 220),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(R.md), boxShadow: Sh.lifted),
-                  child: SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), child: widget.block(drag.block, () => -1)),
-                ),
-              ),
-            ),
-          ),
         ),
       ],
     ]);

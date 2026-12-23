@@ -6,6 +6,7 @@ import '../../data/vault.dart';
 import '../../logic/flashcards.dart' show plainGaps;
 import '../../logic/note_blocks.dart';
 import '../../logic/note_gaps.dart' show MarkSyntax;
+import '../dots.dart' show pigment;
 import '../kit.dart';
 import 'note_md.dart' show CheckMark;
 
@@ -36,13 +37,13 @@ String plainLine(String l) => plainGaps(l)
 
 final _onlyLinks = RegExp(r'^(?:!?\[\[[^\]]+\]\]|[\s,·.;:]|(?<![\w#/&])#[\p{L}\d_/-]+)+$', unicode: true);
 
-const _folderHues = [0xFF3D8BFF, 0xFFA48BFF, 0xFFFF5E8E, 0xFFFF9F0A, 0xFF30D158, 0xFF2ED3C6, 0xFFFFCF33, 0xFFFF5A4E];
+const _folderHues = [0xFF4F90EC, 0xFFA693F2, 0xFFEC7096, 0xFFEFA03E, 0xFF4DBD72, 0xFF45BFB4, 0xFFF0C64C, 0xFFF2675A];
 
 Color folderColor(String folder) {
   if (folder.isEmpty) return C.slate;
   final roots = {for (final f in Vault.instance.folders) f.split('/').first}.toList();
   final i = roots.indexOf(folder.split('/').first);
-  return Color(_folderHues[(i < 0 ? 0 : i) % _folderHues.length]);
+  return pigment(Color(_folderHues[(i < 0 ? 0 : i) % _folderHues.length]));
 }
 
 String noteGist(Note n) {
@@ -111,6 +112,10 @@ List<FaceLine> faceLines(String id, String body) {
         if (src.contains('[[') && _onlyLinks.hasMatch(src)) {
           for (final m in Note.linkRe.allMatches(src)) {
             add(FaceKind.link, (m[2] == null || m[2]!.length < 2 ? m[1]! : m[2]!.substring(1)).trim());
+          }
+        } else if (src.contains('::') && src.split('\n').every((l) => l.contains('::'))) {
+          for (final l in src.split('\n')) {
+            add(FaceKind.bullet, plainLine(l.split('::').first));
           }
         } else {
           add(FaceKind.text, plainLine(src));

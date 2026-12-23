@@ -18,6 +18,7 @@ import '../../app/theme.dart' show Tq, appFont;
 import '../../logic/note_gaps.dart';
 import 'marker_layer.dart';
 import '../../app/icons.dart';
+import '../dots.dart' show pigment;
 import '../common.dart' show toast;
 import '../kit.dart';
 import 'md_extras.dart';
@@ -111,7 +112,7 @@ class InlineMath extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MediaQuery.withNoTextScaling(
-        child: _DryBaseline(child: Math.tex(tex, mathStyle: MathStyle.text, textStyle: style, onErrorFallback: (_) => Text(fallback, style: style))),
+        child: _DryBaseline(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Math.tex(tex, mathStyle: MathStyle.text, textStyle: style, onErrorFallback: (_) => Text(fallback, style: style)))),
       );
 }
 
@@ -348,14 +349,15 @@ class Callout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, color, name) = look(kind);
+    final (icon, raw, name) = look(kind);
+    final color = pigment(raw);
     final nl = source.indexOf('\n');
     final title = (nl < 0 ? source : source.substring(0, nl)).trim();
     final body = nl < 0 ? '' : source.substring(nl + 1).trim();
     return Container(
       margin: const EdgeInsets.symmetric(vertical: Sp.sm),
       padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.md, Sp.md + 2, Sp.md),
-      decoration: BoxDecoration(color: C.light ? Color.alphaBlend(color.withValues(alpha: .07), C.s2) : C.s4, borderRadius: BorderRadius.circular(R.md)),
+      decoration: BoxDecoration(color: Color.alphaBlend(color.withValues(alpha: C.light ? .1 : .09), C.light ? C.s2 : C.s3), borderRadius: BorderRadius.circular(R.md)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Icon(icon, size: 16, color: color),

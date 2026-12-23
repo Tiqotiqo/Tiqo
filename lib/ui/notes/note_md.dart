@@ -6,6 +6,7 @@ import '../../app/icons.dart';
 import '../../app/native/win_native.dart' show openExternal;
 import '../../data/vault.dart';
 import '../../logic/note_gaps.dart';
+import 'link_peek.dart';
 import 'marker_layer.dart';
 import '../../logic/note_blocks.dart';
 import '../kit.dart';
@@ -34,6 +35,10 @@ class TagSyntax extends md.InlineSyntax {
 }
 
 void openNoteLink(BuildContext context, String? href, {String folder = ''}) {
+  if (LinkPeek.asking) {
+    LinkPeek.answer = href;
+    return;
+  }
   if (href == null || openBlobLink(context, href)) return;
   final nn = NoteNav.instance, v = Vault.instance;
   if (href.startsWith('tiqo-file:')) {
@@ -83,7 +88,7 @@ class NoteMd extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = mdStyle(context);
     var n = 0;
-    return MarkerLayer(child: MarkdownBody(
+    final text = MarkerLayer(child: MarkdownBody(
       data: prepRich(raw ? data : linkify(prepEmbeds(data))),
       softLineBreak: true,
       styleSheet: style,
@@ -101,6 +106,7 @@ class NoteMd extends StatelessWidget {
         );
       },
     ));
+    return depth == 0 && !raw && data.contains('[[') ? LinkPeek(child: text) : text;
   }
 }
 

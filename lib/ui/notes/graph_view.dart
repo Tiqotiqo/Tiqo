@@ -14,6 +14,7 @@ import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../../logic/graph_model.dart';
 import '../common.dart';
+import '../dots.dart' show pigment;
 import '../kit.dart';
 import 'note_face.dart' show folderColor;
 import 'notes_view.dart';
@@ -24,7 +25,7 @@ abstract final class _G {
   static Color get line => C.light ? const Color(0xFFD0D0D7) : const Color(0xFF333333);
   static Color get node => C.muted;
   static Color get ghost => C.dim;
-  static Color get tag => C.green;
+  static Color get tag => pigment(C.green);
   static Color get text => C.text2;
   static Color get panel => C.s5;
   static Color get field => C.s4;
@@ -33,7 +34,7 @@ abstract final class _G {
   static Color get faint => C.faint;
 }
 
-const _groupColors = [0xFF3D8BFF, 0xFF98A2B3, 0xFFFF5E8E, 0xFFFF5A4E, 0xFFFF9F0A, 0xFFFFCF33, 0xFF30D158, 0xFF2ED3C6];
+const _groupColors = [0xFF4F90EC, 0xFF98A2B3, 0xFFEC7096, 0xFFF2675A, 0xFFEFA03E, 0xFFF0C64C, 0xFF4DBD72, 0xFF45BFB4];
 const _palette = [
   ..._groupColors,
   0xFFA3A3A3,
@@ -187,10 +188,45 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
     _wake();
   }
 
-  void _onTick(Duration _) {
+  ({Offset from, double zoom, double to, GraphNode node, bool open})? _trip;
+  Duration? _tripAt;
+  String? _lastFocus;
+
+  void _travel(GraphNode n, {bool open = true}) {
+    if (reduceMotion || _size == Size.zero) {
+      if (open) _openNode(n);
+      return;
+    }
+    _tripAt = null;
+    _trip = (from: _toWorld(_size.center(Offset.zero)), zoom: _scale, to: open ? (_scale * 1.7).clamp(1.5, 4.0) : _scale, node: n, open: open);
+    _wake();
+    setState(() {});
+  }
+
+  void _stepTrip(Duration at) {
+    final trip = _trip!;
+    final start = _tripAt ??= at;
+    final t = ((at - start).inMilliseconds / 420).clamp(0.0, 1.0);
+    final e = Mo.move.transform(t);
+    _scale = trip.zoom * pow(trip.to / trip.zoom, e);
+    _pan = _size.center(Offset.zero) - Offset.lerp(trip.from, trip.node.pos, e)! * _scale;
+    if (t < 1) return;
+    _trip = _tripAt = null;
+    if (trip.open) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openNode(trip.node);
+      });
+    }
+  }
+
+  void _onTick(Duration at) {
     final sim = _sim;
     if (sim == null || !mounted) return;
     var changed = false;
+    if (_trip != null) {
+      _stepTrip(at);
+      changed = true;
+    }
     if (sim.active) {
       sim.tick();
       changed = true;
@@ -392,7 +428,17 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
     final accent = _s.colors['accent'] != null ? Color(_s.colors['accent']!) : Tq.of(context).accent;
     _rebuild(v);
     final sim = _sim!;
-    final hovered = _hover ?? _dragNode;
+    final here = _s.local ? _focusNote : null;
+    if (here != _lastFocus) {
+      final to = _lastFocus == null ? null : _byId(here);
+      _lastFocus = here;
+      if (to != null && _fitted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _travel(to, open: false);
+        });
+      }
+    }
+    final hovered = (_trip?.open ?? false) ? _trip!.node.id : _hover ?? _dragNode;
     final neighbors = <String>{if (hovered != null) hovered};
     if (hovered != null) {
       for (final e in sim.edges) {
@@ -422,10 +468,12 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                     onExit: (_) => setState(() => _hover = null),
                     child: Listener(
                       onPointerSignal: (e) {
-                        if (e is PointerScrollEvent) _zoomAt(e.localPosition, e.scrollDelta.dy > 0 ? 1 / 1.12 : 1.12);
+                        if (e is PointerScrollEvent && _trip == null) _zoomAt(e.localPosition, e.scrollDelta.dy > 0 ? 1 / 1.12 : 1.12);
                       },
                       onPointerDown: (e) {
                         _focus.requestFocus();
+                        if (_trip?.open ?? false) return;
+                        _trip = null;
                         final n = _hit(e.localPosition);
                         if (e.buttons == kSecondaryMouseButton) {
                           if (n != null) _menu(n, e.position);
@@ -489,7 +537,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                         final n = _byId(_dragNode);
                         final tap = n != null && !_moved && _downAt != null;
                         _endDrag();
-                        if (tap) _openNode(n);
+                        if (tap) _travel(n);
                       },
                       onPointerCancel: (e) {
                         _pointers.remove(e.pointer);
@@ -524,16 +572,12 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
               right: 12,
               child: _panel
                   ? _settingsPanel(sim, accent)
-                  : Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(color: _G.panel, borderRadius: BorderRadius.circular(R.sm + 3), border: Border.all(color: _G.panelLine)),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconBtn(Ic.maximize2, tip: tr('Fit', 'Encuadrar'), size: 40, iconSize: 17, onTap: () => setState(_fit)),
-                          IconBtn(Ic.settings, tip: tr('Graph settings', 'Ajustes del grafo'), size: 40, iconSize: 17, onTap: () => setState(() => _panel = true)),
-                        ],
-                      ),
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconBtn(Ic.maximize2, tip: tr('Fit', 'Encuadrar'), size: 40, iconSize: 17, onTap: () => setState(_fit)),
+                        IconBtn(Ic.settings, tip: tr('Graph settings', 'Ajustes del grafo'), size: 40, iconSize: 17, onTap: () => setState(() => _panel = true)),
+                      ],
                     ),
             ),
             if (_s.local)
@@ -988,8 +1032,9 @@ class _GraphPainter extends CustomPainter {
 
   Color _c(String k, Color d) => s.colors[k] != null ? Color(s.colors[k]!) : d;
 
-  TextPainter _label(String text) {
-    final color = _c('text', _G.text);
+  TextPainter _label(String text, double alpha) {
+    final base = _c('text', _G.text);
+    final color = base.withValues(alpha: base.a * (alpha * 8).ceil() / 8);
     if (_labels.length > 3000) _labels.clear();
     return _labels.putIfAbsent(
     '${color.toARGB32()}|$text',
@@ -1060,11 +1105,13 @@ class _GraphPainter extends CustomPainter {
         );
       }
     }
+    final seen = (_seenRect(size)).inflate(40 / scale);
+    final names = <(GraphNode, double, double, bool)>[];
     final textOpacity = ((scale - .3 + s.textFade * .12) / .25).clamp(0.0, 1.0);
     final fill = Paint();
     for (final n in nodes) {
       final gn = grow[n.id] ?? 1;
-      if (gn <= 0) continue;
+      if (gn <= 0 || !seen.contains(n.pos)) continue;
       final r = radius(n) * (gn < 1 ? .4 + .6 * gn : 1);
       final isHover = n.id == hovered;
       final near = neighbors.contains(n.id);
@@ -1089,18 +1136,48 @@ class _GraphPainter extends CustomPainter {
       }
       final alpha = (isHover || (highlight && near) ? 1.0 : (dim ? textOpacity * .15 : textOpacity)) * gn;
       if (alpha <= .02) continue;
-      final tp = _label(n.label);
-      final inv = 1 / scale.clamp(.65, 10);
+      names.add((n, r, alpha, isHover || n.id == focus || (highlight && near)));
+    }
+    _names(canvas, names);
+    canvas.restore();
+  }
+
+  Rect _seenRect(Size size) => Rect.fromPoints(-pan / scale, (size.bottomRight(Offset.zero) - pan) / scale);
+
+  void _names(Canvas canvas, List<(GraphNode, double, double, bool)> names) {
+    final inv = 1 / scale.clamp(.65, 10);
+    names.sort((a, b) {
+      if (a.$4 != b.$4) return a.$4 ? -1 : 1;
+      final d = b.$1.degree.compareTo(a.$1.degree);
+      return d != 0 ? d : a.$1.id.compareTo(b.$1.id);
+    });
+    final taken = [for (final n in names) Rect.fromCircle(center: n.$1.pos, radius: n.$2)];
+    final own = taken.length;
+    for (final (i, (n, r, alpha, must)) in names.indexed) {
+      final tp = _label(n.label, alpha);
+      final w = tp.width * inv, h = tp.height * inv;
+      final spots = [
+        Offset(n.pos.dx - w / 2, n.pos.dy + r + 4) & Size(w, h),
+        Offset(n.pos.dx - w / 2, n.pos.dy - r - 4 - h) & Size(w, h),
+        Offset(n.pos.dx + r + 5, n.pos.dy - h / 2) & Size(w, h),
+        Offset(n.pos.dx - r - 5 - w, n.pos.dy - h / 2) & Size(w, h),
+      ];
+      bool free(Rect s) {
+        for (var k = 0; k < taken.length; k++) {
+          if (k != i && taken[k].overlaps(s.deflate(k < own ? 0 : -2 * inv))) return false;
+        }
+        return true;
+      }
+
+      final spot = spots.where(free).firstOrNull ?? (must ? spots.first : null);
+      if (spot == null) continue;
+      taken.add(spot);
       canvas.save();
-      canvas.translate(n.pos.dx, n.pos.dy + r + 4);
+      canvas.translate(spot.left, spot.top);
       canvas.scale(inv);
-      final rect = Offset(-tp.width / 2, 0) & tp.size;
-      canvas.saveLayer(rect.inflate(2), Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
-      tp.paint(canvas, rect.topLeft);
-      canvas.restore();
+      tp.paint(canvas, Offset.zero);
       canvas.restore();
     }
-    canvas.restore();
   }
 
   @override
