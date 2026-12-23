@@ -81,7 +81,7 @@ class MUpcoming extends StatelessWidget {
                     const SizedBox(height: 2),
                     MCount(
                       weekCount == 0 ? tr('Free week', 'Semana libre') : (weekCount == 1 ? tr('1 task this week', '1 tarea esta semana') : tr('$weekCount tasks this week', '$weekCount tareas esta semana')),
-                      style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500),
+                      style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500),
                     ),
                   ],
                 ),
@@ -119,7 +119,6 @@ class MUpcoming extends StatelessWidget {
 
 GlobalObjectKey _dayKey(DateTime d) => GlobalObjectKey('upcoming${d.toIso8601String()}');
 
-/// La semana en una frase; tocar un día baja hasta él.
 class _Talk extends StatelessWidget {
   const _Talk({required this.week, required this.by});
   final List<DateTime> week;
@@ -181,7 +180,9 @@ class _Day extends StatelessWidget {
 
   static const _rail = 22.0;
   static const _gap = 12.0;
-  static const _head = 30.0;
+
+  static const _pull = 12.0;
+  static const _head = M.tap;
 
   @override
   Widget build(BuildContext context) {
@@ -225,37 +226,39 @@ class _Day extends StatelessWidget {
               date,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500),
+              style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500),
             ),
           ),
-          MPress(
+          Semantics(label: tr('Add on $name', 'Añadir el $name'), child: MPress(
             onTap: () {
               HapticFeedback.selectionClick();
               add();
             },
             radius: 10,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: Container(
+              constraints: const BoxConstraints(minWidth: M.tap, minHeight: M.tap),
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (free)
-                    Text(tr('Free', 'Libre'), maxLines: 1, style: const TextStyle(fontSize: Fs.sm, color: C.dim, fontWeight: FontWeight.w500))
+                    Text(tr('Free', 'Libre'), maxLines: 1, style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500))
                   else
                     Semantics(
                       label: tr('${tasks.length} tasks', '${tasks.length} tareas'),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         for (var i = 0; i < tasks.length && i < 6; i++)
                           Container(width: 5, height: 5, margin: const EdgeInsets.only(left: 4), decoration: BoxDecoration(shape: BoxShape.circle, color: AppState.instance.listOf(tasks[i])?.colorValue ?? C.muted)),
-                        if (tasks.length > 6) Padding(padding: const EdgeInsets.only(left: 5), child: Text('+${tasks.length - 6}', style: const TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w600))),
+                        if (tasks.length > 6) Padding(padding: const EdgeInsets.only(left: 5), child: Text('+${tasks.length - 6}', style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w600))),
                       ]),
                     ),
                   const SizedBox(width: 8),
-                  const Icon(Ic.plus, size: 16, color: C.faint),
+                  Icon(Ic.plus, size: 16, color: C.faint),
                 ],
               ),
             ),
-          ),
+          )),
         ],
       ),
     );
@@ -268,10 +271,10 @@ class _Day extends StatelessWidget {
           bottom: last ? null : 0,
           height: last ? _head / 2 : null,
           // Raíl de 2 px, el mismo grosor que la agenda de Hoy.
-          child: Container(width: 2, color: const Color(0x24FFFFFF)),
+          child: Container(width: 2, color: C.light ? const Color(0x1F000000) : const Color(0x24FFFFFF)),
         ),
         Padding(
-          padding: EdgeInsets.only(bottom: free ? 6 : 14),
+          padding: EdgeInsets.only(bottom: free ? 0 : Sp.sm),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -288,8 +291,8 @@ class _Day extends StatelessWidget {
               ),
               if (!free)
                 Padding(
-                  padding: const EdgeInsets.only(left: _rail + _gap, top: 6),
-                  child: _Group(tasks: tasks, onAdd: add),
+                  padding: const EdgeInsets.only(left: _rail + _gap - _pull),
+                  child: _Group(tasks: tasks, bare: true),
                 ),
             ],
           ),
@@ -300,20 +303,21 @@ class _Day extends StatelessWidget {
 }
 
 class _Group extends StatelessWidget {
-  const _Group({required this.tasks, this.onAdd});
+  const _Group({required this.tasks, this.bare = false});
   final List<Task> tasks;
-  final VoidCallback? onAdd;
+
+  final bool bare;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(M.radius - 4),
     child: ColoredBox(
-      color: M.card,
+      color: bare ? Colors.transparent : M.card,
       child: Padding(
         padding: EdgeInsets.zero,
         child: Column(
           children: [
-            for (final t in tasks) TaskTile(key: ValueKey(t.id), task: t, showDate: onAdd == null),
+            for (final t in tasks) TaskTile(key: ValueKey(t.id), task: t, showDate: !bare),
           ],
         ),
       ),

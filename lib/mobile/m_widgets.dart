@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../app/icons.dart';
+import '../app/look.dart';
 import '../app/nav.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
@@ -21,7 +22,13 @@ import '../app/lang.dart';
 class HomeWidgets {
   HomeWidgets._();
 
-  static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get supported => _android || onIphone;
+  static bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static bool get onIphone => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  static const _group = 'group.app.inlitx.tiqo';
+
+  static bool _has(String kind) => !onIphone || kind != 'habits';
 
   static const _kinds = {
     'today': ('TodayWidget', Size(340, 176)),
@@ -39,6 +46,14 @@ class HomeWidgets {
 
   static Future<void> init() async {
     if (!supported) return;
+    if (onIphone) {
+      try {
+        await HomeWidget.setAppGroupId(_group);
+      } catch (e) {
+        debugPrint('HomeWidgets: $e');
+        return;
+      }
+    }
     AppState.instance.addListener(_mark);
     _life = AppLifecycleListener(onPause: () {
       if (_dirty) refresh();
@@ -93,14 +108,15 @@ class HomeWidgets {
       final now = DateTime.now();
       final today = dateOnly(now);
       final days = [today, addDays(today, 1)];
-      for (final e in _kinds.entries) {
+      for (final e in _kinds.entries.where((e) => _has(e.key))) {
         for (final d in days) {
           final w = _build(e.key, d, d == today ? now : d);
           if (w == null) continue;
           await HomeWidget.renderFlutterWidget(_Frame(size: e.value.$2, style: WStyle.of(e.key), child: w), key: 'w_${e.key}_${DateFormat('yyyyMMdd').format(d)}', logicalSize: e.value.$2, pixelRatio: 3);
         }
-        await HomeWidget.updateWidget(androidName: e.value.$1);
+        await HomeWidget.updateWidget(androidName: e.value.$1, iOSName: e.value.$1);
       }
+      if (!_android) return;
       try {
         for (final info in await HomeWidget.getInstalledWidgets()) {
           final id = info.androidWidgetId;
@@ -127,7 +143,9 @@ class HomeWidgets {
     }
   }
 
-  static final gallery = [
+  static List<(String, String, String)> get gallery => [for (final g in _gallery) if (_has(g.$1)) g];
+
+  static final _gallery = [
     ('today', tr('Today', 'Hoy'), tr('Today\'s tasks and a button to add more.', 'Tus tareas de hoy y un botón para apuntar.')),
     ('week', tr('Week', 'Semana'), tr('The next 7 days at a glance.', 'Los próximos 7 días de un vistazo.')),
     ('habits', tr('Habits', 'Hábitos'), tr('How your habits are going today.', 'Cómo vas con tus hábitos hoy.')),
@@ -139,11 +157,11 @@ class HomeWidgets {
 
   static Widget preview(String kind, {WStyle? style}) {
     final now = DateTime.now();
-    return _Frame(size: _kinds[kind]!.$2, style: style ?? WStyle.of(kind), child: _build(kind, dateOnly(now), now) ?? const SizedBox());
+    return _Frame(size: _kinds[kind]!.$2, style: (style ?? WStyle.of(kind)).on(C.light), child: _build(kind, dateOnly(now), now) ?? const SizedBox());
   }
 
   static Future<int?> configureId() async {
-    if (!supported) return null;
+    if (!_android) return null;
     try {
       final raw = await HomeWidget.initiallyLaunchedFromHomeWidgetConfigure();
       return raw == null ? null : int.tryParse(raw);
@@ -186,7 +204,12 @@ class HomeWidgets {
       final w = _build(kind, d, d == today ? now : d);
       if (w == null) continue;
       final size = _kinds[kind]!.$2;
-      await HomeWidget.renderFlutterWidget(_Frame(size: size, style: style, child: w), key: 'w_${id}_${DateFormat('yyyyMMdd').format(d)}', logicalSize: size, pixelRatio: 3);
+      final key = 'w_${id}_${DateFormat('yyyyMMdd').format(d)}';
+      final faces = style.faces(Look.mode);
+      for (final (end, st) in faces) {
+        await HomeWidget.renderFlutterWidget(_Frame(size: size, style: st, child: w), key: '$key$end', logicalSize: size, pixelRatio: 3);
+      }
+      if (faces.length == 1) await HomeWidget.saveWidgetData<String>('${key}_n', null);
     }
   }
 
@@ -201,7 +224,7 @@ class HomeWidgets {
   }
 
   static Future<bool> pin(String kind) async {
-    if (!supported) return false;
+    if (!_android) return false;
     await refresh();
     final ok = await HomeWidget.isRequestPinWidgetSupported() ?? false;
     if (!ok) return false;
@@ -219,8 +242,8 @@ class HomeWidgets {
       };
 }
 
-TextStyle _t(double size, {FontWeight w = FontWeight.w600, Color c = C.text, double? ls, double h = 1.2}) =>
-    TextStyle(fontFamily: appFont, fontSize: size, fontWeight: w, color: c, letterSpacing: ls, height: h, decoration: TextDecoration.none);
+TextStyle _t(double size, {FontWeight w = FontWeight.w600, Color? c, double? ls, double h = 1.2}) =>
+    TextStyle(fontFamily: appFont, fontSize: size, fontWeight: w, color: (c ?? C.text), letterSpacing: ls, height: h, decoration: TextDecoration.none);
 
 class _Frame extends StatelessWidget {
   const _Frame({required this.size, required this.child, this.style = WStyle.base});
@@ -239,7 +262,7 @@ class _Frame extends StatelessWidget {
 }
 
 class _RingP extends CustomPainter {
-  const _RingP(this.v, this.color, this.w, [this.track = C.active]);
+  _RingP(this.v, this.color, this.w, [Color? track]) : track = track ?? C.active;
   final double v;
   final Color color;
   final double w;
@@ -284,6 +307,7 @@ class _Pal {
 }
 
 final _pals = <String, _Pal>{
+  'auto': _Pal(tr('Light or dark', 'Claro u oscuro'), Color(0xFFFFFFFF), Color(0xFFE6E6EA), dark: false),
   'uva': _Pal(tr('Grape', 'Uva'), Color(0xFF7B61FF), Color(0xFF5E45E0)),
   'lavanda': _Pal(tr('Lavender', 'Lavanda'), Color(0xFFDCD5FB), Color(0xFFC3B8F3), dark: false),
   'medianoche': _Pal(tr('Midnight', 'Medianoche'), Color(0xFF221D45), Color(0xFF15112E)),
@@ -295,7 +319,7 @@ final _pals = <String, _Pal>{
   'salvia': _Pal(tr('Sage', 'Salvia'), Color(0xFFD4E2CF), Color(0xFFBCCFB5), dark: false),
   'arena': _Pal(tr('Sand', 'Arena'), Color(0xFFEFE8DC), Color(0xFFDDD3C3), dark: false),
   'rosa': _Pal(tr('Pink', 'Rosa'), Color(0xFFF6DCE6), Color(0xFFE8C4D2), dark: false),
-  'nube': _Pal(tr('Cloud', 'Nube'), C.text, Color(0xFFDEDDE5), dark: false),
+  'nube': _Pal(tr('Cloud', 'Nube'), Dk.text, Color(0xFFDEDDE5), dark: false),
 };
 
 class WStyle {
@@ -304,6 +328,18 @@ class WStyle {
   final int op;
 
   static const base = WStyle('uva', 100);
+
+  bool get auto => bg == 'auto';
+
+  WStyle on(bool light) => auto ? WStyle(light ? 'papel' : 'grafito', op) : this;
+
+  List<(String, WStyle)> faces(LookMode m) => !auto
+      ? [('', this)]
+      : switch (m) {
+          LookMode.light => [('', on(true))],
+          LookMode.dark => [('', on(false))],
+          LookMode.system => [('', on(true)), ('_n', on(false))],
+        };
 
   static WStyle of(String kind) => WStyle(const {'today': 'uva', 'week': 'oceano', 'habits': 'bosque', 'focus': 'medianoche', 'countdown': 'lavanda'}[kind] ?? 'uva', 100);
 
@@ -327,7 +363,7 @@ class _StyleScope extends InheritedWidget {
 class _WT {
   _WT(WStyle s)
       : key = s.bg,
-        pal = _pals[s.bg]!,
+        pal = s.bg == 'papel' ? _pals['auto']! : _pals[s.bg]!,
         op = s.op;
   final String key;
   final _Pal pal;
@@ -345,8 +381,14 @@ class _WT {
   Color get cardFg => fg;
   Color get cardSoft => soft;
   Color get cardLip => Colors.transparent;
-  Color get accent => inv ? _ink : (const {'grafito', 'medianoche', 'pizarra', 'nube'}.contains(key) ? _violet : (pal.dark ? pal.bg : _ink));
+  Color get accent => inv ? _ink : (const {'grafito', 'medianoche', 'pizarra', 'nube', 'papel'}.contains(key) ? _violet : (pal.dark ? pal.bg : _ink));
   Color get glow => dark ? Colors.white : _violet;
+  Color prio(Priority p) => switch (p) {
+        Priority.high => dark ? Dk.red : Lt.red,
+        Priority.medium => dark ? Dk.amber : Lt.amber,
+        Priority.low => dark ? Dk.blue : Lt.blue,
+        Priority.none => inv ? Colors.white70 : const Color(0xFFC2BFCE),
+      };
   List<Shadow>? get shadows => inv ? const [Shadow(color: Color(0x99000000), blurRadius: 6, offset: Offset(0, 1))] : null;
 
   TextStyle t(double size, {FontWeight w = FontWeight.w800, Color? c, double h = 1.2, double? ls}) =>
@@ -524,7 +566,10 @@ class _TodayW extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(day)), maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(11.5, c: w.soft)),
             const SizedBox(height: 2),
-            Text(head, maxLines: 2, overflow: TextOverflow.ellipsis, style: w.big(22)),
+            if (shown.isEmpty)
+              Text(head, maxLines: 2, overflow: TextOverflow.ellipsis, style: w.big(22))
+            else
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(head, maxLines: 1, style: w.big(22))),
             const SizedBox(height: 6),
             if (all.isNotEmpty && !allDone && late.isEmpty)
               Row(children: [
@@ -551,13 +596,14 @@ class _TodayW extends StatelessWidget {
                             border: Border.all(
                               color: late.contains(t)
                                   ? (w.dark ? const Color(0xFFFFB3B0) : const Color(0xFFD93A40))
-                                  : (t.priority == Priority.none ? (w.inv ? Colors.white70 : const Color(0xFFC2BFCE)) : priorityColor(t.priority, C.dim)),
+                                  : w.prio(t.priority),
                               width: 2.2,
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(12.5, c: w.cardFg))),
+                        const SizedBox(width: 6),
                         if (late.contains(t))
                           Text(
                             calDays(dateOnly(t.due!), day) == 1 ? tr('yesterday', 'ayer') : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.due!).replaceAll('.', ''),
@@ -735,9 +781,10 @@ class _WeekW extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 2),
                           child: Row(children: [
-                            Container(width: 4, height: 15, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2))),
+                            Container(width: 4, height: 15, decoration: BoxDecoration(color: HSVColor.fromColor(c).saturation < .15 ? w.cardSoft : c, borderRadius: BorderRadius.circular(2))),
                             const SizedBox(width: 8),
                             Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(12.5, c: w.cardFg))),
+                            const SizedBox(width: 6),
                             Text(dateOnly(at) == day ? _hm(at) : '${DateFormat('EEE', Lang.code).format(at).replaceAll('.', '')} ${_hm(at)}', style: w.t(11, c: w.cardSoft)),
                           ]),
                         ),
@@ -848,7 +895,7 @@ class WidgetGallery extends StatelessWidget {
         _GalleryItem(kind: kind, name: name, about: about),
         const SizedBox(height: 24),
       ],
-      Text(tr('When you add it you pick the color and opacity. To change it later, long-press the widget.', 'Al añadirlo eliges el color y la opacidad. Para cambiarlo luego, mantén pulsado el widget.'), style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.35)),
+      Text(HomeWidgets.onIphone ? tr('To add one, long-press your home screen, tap Edit and look for Tiqotiqo.', 'Para añadir uno, mantén pulsada la pantalla de inicio, toca Editar y busca Tiqotiqo.') : tr('When you add it you pick the color and opacity. To change it later, long-press the widget.', 'Al añadirlo eliges el color y la opacidad. Para cambiarlo luego, mantén pulsado el widget.'), style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.35)),
     ]);
   }
 }
@@ -875,13 +922,13 @@ class _GalleryItem extends StatelessWidget {
       Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(name, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
+            Text(name, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
             const SizedBox(height: 2),
-            Text(about, style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.35)),
+            Text(about, style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.35)),
           ]),
         ),
-        const SizedBox(width: 12),
-        MPress(
+        if (!HomeWidgets.onIphone) const SizedBox(width: 12),
+        if (!HomeWidgets.onIphone) MPress(
           radius: 999,
           onTap: () async {
             final ok = await HomeWidgets.pin(kind);
@@ -907,11 +954,11 @@ class WidgetSetupApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    Look.instance.start();
     return MaterialApp(
       title: 'Tiqotiqo',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.dark, s.accent, s.style),
-      themeMode: ThemeMode.dark,
+      theme: buildTheme(C.light ? Brightness.light : Brightness.dark, s.accent, s.style),
       home: _SetupPage(id: id),
     );
   }
@@ -968,7 +1015,7 @@ class _SetupPageState extends State<_SetupPage> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(tr('Your widget', 'Tu widget'), style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.6)),
                     const SizedBox(height: 2),
-                    Text(name, style: const TextStyle(fontSize: Fs.base, color: C.faint)),
+                    Text(name, style: TextStyle(fontSize: Fs.base, color: C.faint)),
                   ]),
                 ),
                 const SizedBox(height: 18),
@@ -990,12 +1037,12 @@ class _SetupPageState extends State<_SetupPage> {
                     Row(children: [
                       Text(tr('Background', 'Fondo'), style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
                       const Spacer(),
-                      Text(_pals[_style.bg]!.name, style: const TextStyle(fontSize: Fs.md, color: C.faint)),
+                      Text(_pals[_style.bg]!.name, style: TextStyle(fontSize: Fs.md, color: C.faint)),
                     ]),
                     const SizedBox(height: 12),
                     Wrap(spacing: 12, runSpacing: 12, children: [
                       for (final e in _pals.entries)
-                        MPress(
+                        Semantics(label: e.value.name, selected: e.key == _style.bg, child: MPress(
                           radius: 999,
                           onTap: () => setState(() => _style = WStyle(e.key, _style.op)),
                           child: Container(
@@ -1004,22 +1051,27 @@ class _SetupPageState extends State<_SetupPage> {
                             padding: const EdgeInsets.all(3),
                             decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: e.key == _style.bg ? C.text : Colors.transparent, width: 2)),
                             child: Container(
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: e.value.bg, border: Border.all(color: const Color(0x1FFFFFFF))),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: e.key == 'auto' ? null : e.value.bg,
+                                gradient: e.key != 'auto' ? null : LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [e.value.bg, e.value.bg, _pals['grafito']!.bg, _pals['grafito']!.bg], stops: const [0, .5, .5, 1]),
+                                border: Border.all(color: C.line),
+                              ),
                             ),
                           ),
-                        ),
+                        )),
                     ]),
                     const SizedBox(height: 26),
                     Row(children: [
                       Text(tr('Opacity', 'Opacidad'), style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
                       const Spacer(),
-                      Text(_style.op <= 35 ? 'Invisible' : '${_style.op} %', style: const TextStyle(fontSize: Fs.md, color: C.faint)),
+                      Text(_style.op <= 35 ? 'Invisible' : '${_style.op} %', style: TextStyle(fontSize: Fs.md, color: C.faint)),
                     ]),
                     SliderTheme(
                       data: SliderTheme.of(context).copyWith(
                         trackHeight: 6,
                         activeTrackColor: C.text,
-                        inactiveTrackColor: const Color(0x24FFFFFF),
+                        inactiveTrackColor: M.track,
                         thumbColor: C.text,
                         overlayColor: C.active,
                         showValueIndicator: ShowValueIndicator.never,

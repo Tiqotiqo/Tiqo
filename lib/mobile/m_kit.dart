@@ -15,33 +15,40 @@ bool debugPhone = false;
 bool get onPhone => debugPhone || (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS));
 
 abstract final class M {
-  static const bg = Color(0xFF0E0E0E);
-  static const card = Color(0xFF191919);
-  static const card2 = Color(0xFF222222);
-  static const sep = C.hover;
-  static const press = C.active;
+  static Color get bg => C.light ? const Color(0xFFF2F2F5) : const Color(0xFF0E0E0E);
+  static Color get card => C.light ? const Color(0xFFFFFFFF) : const Color(0xFF191919);
+  static Color get card2 => C.light ? const Color(0xFFEFEFF3) : const Color(0xFF222222);
+
+  static Color get sheet => C.light ? const Color(0xFFF4F4F7) : card;
+  static Color get tile => C.light ? const Color(0xFFFFFFFF) : card2;
+
+  static Color get track => C.light ? const Color(0x17000000) : const Color(0x17FFFFFF);
+  static Color get grabber => C.light ? const Color(0x2E000000) : const Color(0x33FFFFFF);
+  static Color get sep => C.hover;
+  static Color get press => C.active;
   static const radius = 22.0;
 
-  /// Baja el título grande lo justo para que su línea quede centrada con los botones redondos de 40 px
   /// de la cabecera; el subtítulo cuelga debajo sin mover el título.
-  static const titleNudge = (40 - Fs.x3 * 1.1) / 2;
+  static const titleNudge = (tap - Fs.x3 * 1.1) / 2;
   static const side = 16.0;
 
-  static const amber = C.amber;
-  static const teal = C.teal;
-  static const blue = C.blue;
-  static const red = C.red;
-  static const lime = Color(0xFFA3E635);
-  static const sky = Color(0xFF38BDF8);
-  static const orange = C.sand;
-  static const green = C.green;
-  static const rose = C.rose;
-  static const violet = C.violet;
-  static const pink = Color(0xFFF472D0);
-  static const slate = C.slate;
+  static const tap = 44.0;
+
+  static Color get amber => C.amber;
+  static Color get teal => C.teal;
+  static Color get blue => C.blue;
+  static Color get red => C.red;
+  static Color get lime => C.light ? const Color(0xFF4D7C0F) : const Color(0xFFA3E635);
+  static Color get sky => C.light ? const Color(0xFF0369A1) : const Color(0xFF38BDF8);
+  static Color get orange => C.sand;
+  static Color get green => C.green;
+  static Color get rose => C.rose;
+  static Color get violet => C.violet;
+  static Color get pink => C.light ? const Color(0xFFB4278B) : const Color(0xFFF472D0);
+  static Color get slate => C.slate;
 }
 
-const mIcon = Color(0xFFE4E4E4);
+Color get mIcon => C.light ? C.text2 : const Color(0xFFE4E4E4);
 Color destColor(Dest d) => mIcon;
 
 String destShort(Dest d) => switch (d) {
@@ -152,7 +159,7 @@ class _Wash extends CustomPainter {
     final inset = radius == 0;
     final r = inset ? (Offset.zero & size).deflate(size.height < 56 ? 2 : 4) : Offset.zero & size;
     final rr = inset ? min(14.0, r.shortestSide / 2) : radius;
-    canvas.drawRRect(RRect.fromRectAndRadius(r, Radius.circular(rr)), Paint()..color = Color.fromRGBO(255, 255, 255, .06 * v));
+    canvas.drawRRect(RRect.fromRectAndRadius(r, Radius.circular(rr)), Paint()..color = C.veil(.06 * v));
   }
 
   @override
@@ -197,7 +204,7 @@ class MIcon extends StatelessWidget {
           shape: BoxShape.circle,
           color: solid ? color : color.withValues(alpha: .16),
         ),
-        child: Icon(icon, size: size * .52, color: solid ? onAccent(color) : color),
+        child: Icon(icon, size: size * .52, color: solid ? onAccent(color) : C.ink(color)),
       );
 }
 
@@ -210,7 +217,7 @@ class MGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {
-      if (i > 0) rows.add(Padding(padding: EdgeInsets.only(left: inset), child: const SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))));
+      if (i > 0) rows.add(Padding(padding: EdgeInsets.only(left: inset), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))));
       rows.add(children[i]);
     }
     return ClipRRect(
@@ -238,19 +245,19 @@ class MBubble extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 18),
           decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(M.radius)),
           child: Row(children: [
-            Icon(icon, size: 22, color: color),
+            Icon(icon, size: 22, color: C.ink(color)),
             const SizedBox(width: 14),
-            Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2))),
-            if (value != null) Text(value!, maxLines: 1, style: const TextStyle(fontSize: Fs.md, color: C.faint)),
+            Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2))),
+            if (value != null) Text(value!, maxLines: 1, style: TextStyle(fontSize: Fs.md, color: C.faint)),
             const SizedBox(width: 6),
-            const Icon(SolarIconsOutline.altArrowRight, size: 17, color: C.dim),
+            Icon(SolarIconsOutline.altArrowRight, size: 17, color: C.dim),
           ]),
         ),
       );
 }
 
 class MRow extends StatelessWidget {
-  const MRow({super.key, this.icon, this.color = M.slate, required this.title, this.sub, this.trailing, this.onTap, this.onLongPress, this.chevron, this.value, this.titleColor, this.leading});
+  MRow({super.key, this.icon, Color? color, required this.title, this.sub, this.trailing, this.onTap, this.onLongPress, this.chevron, this.value, this.titleColor, this.leading}) : color = color ?? M.slate;
   final IconData? icon;
   final Color color;
   final String title;
@@ -276,23 +283,23 @@ class MRow extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(Sp.lg, 10, Sp.md + 2, 10),
           child: Row(children: [
-            if (leading != null) ...[leading!, const SizedBox(width: 14)] else if (icon != null) ...[SizedBox(width: 26, child: Icon(icon, size: 22, color: color)), const SizedBox(width: 14)],
+            if (leading != null) ...[leading!, const SizedBox(width: 14)] else if (icon != null) ...[SizedBox(width: 26, child: Icon(icon, size: 22, color: C.ink(color))), const SizedBox(width: 14)],
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: titleColor ?? C.text, height: 1.25)),
                 if (sub != null && sub!.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.3)),
+                    child: Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.3)),
                   ),
               ]),
             ),
             if (value != null) ...[
               const SizedBox(width: Sp.sm),
-              Text(value!, maxLines: 1, style: const TextStyle(fontSize: Fs.md, color: C.faint, fontWeight: FontWeight.w500)),
+              Text(value!, maxLines: 1, style: TextStyle(fontSize: Fs.md, color: C.faint, fontWeight: FontWeight.w500)),
             ],
             if (trailing != null) ...[const SizedBox(width: Sp.sm), trailing!],
-            if (arrow) ...[const SizedBox(width: 6), const Icon(SolarIconsOutline.altArrowRight, size: 17, color: C.dim)],
+            if (arrow) ...[const SizedBox(width: 6), Icon(SolarIconsOutline.altArrowRight, size: 17, color: C.dim)],
           ]),
         ),
       ),
@@ -301,7 +308,7 @@ class MRow extends StatelessWidget {
 }
 
 class MRound extends StatelessWidget {
-  const MRound(this.icon, {super.key, this.onTap, this.tip, this.color, this.fill, this.size = 40, this.menu = false});
+  const MRound(this.icon, {super.key, this.onTap, this.tip, this.color, this.fill, this.size = M.tap, this.menu = false});
   final IconData icon;
   final bool menu;
   final VoidCallback? onTap;
@@ -332,7 +339,7 @@ class MRound extends StatelessWidget {
 }
 
 class MenuDots extends StatelessWidget {
-  const MenuDots({super.key, required this.onTap, this.size = 40, this.fill});
+  const MenuDots({super.key, required this.onTap, this.size = M.tap, this.fill});
   final VoidCallback? onTap;
   final double size;
   final Color? fill;
@@ -357,7 +364,7 @@ class MTitle extends StatelessWidget {
         if (sub != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.faint, fontWeight: FontWeight.w500, height: 1.3)),
+            child: Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, color: C.faint, fontWeight: FontWeight.w500, height: 1.3)),
           ),
       ]);
 }
@@ -371,14 +378,14 @@ class MLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(0, Sp.xl, 0, Sp.sm),
+        padding: trailing is MLink ? const EdgeInsets.only(top: Sp.lg + 1, bottom: 1) : const EdgeInsets.fromLTRB(0, Sp.xl, 0, Sp.sm),
         child: Row(children: [
           Expanded(
             child: Row(children: [
               Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: color ?? C.muted))),
               if (count != null) ...[
                 const SizedBox(width: 6),
-                Text('$count', style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.dim)),
+                Text('$count', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint)),
               ],
             ]),
           ),
@@ -388,7 +395,7 @@ class MLabel extends StatelessWidget {
 }
 
 class MLink extends StatelessWidget {
-  const MLink(this.label, {super.key, required this.onTap, this.color = C.text2});
+  MLink(this.label, {super.key, required this.onTap, Color? color}) : color = color ?? C.text2;
   final String label;
   final VoidCallback onTap;
   final Color color;
@@ -397,13 +404,19 @@ class MLink extends StatelessWidget {
   Widget build(BuildContext context) => MPress(
         onTap: onTap,
         haptic: true,
-        radius: 14,
-        child: Container(
-          height: 30,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(15)),
-          child: Text(label, maxLines: 1, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: color)),
+        wash: false,
+        child: SizedBox(
+          height: M.tap,
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              height: 32,
+              padding: const EdgeInsets.symmetric(horizontal: 13),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: color.withValues(alpha: C.light ? .08 : .13), borderRadius: BorderRadius.circular(16)),
+              child: Text(label, maxLines: 1, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.ink(color))),
+            ),
+          ),
         ),
       );
 }
@@ -478,7 +491,7 @@ class MCount extends StatelessWidget {
 }
 
 class MTick extends StatelessWidget {
-  const MTick({super.key, this.size = 22, this.color = C.text, this.stroke});
+  MTick({super.key, this.size = 22, Color? color, this.stroke}) : color = color ?? C.text;
   final double size;
   final Color color;
   final double? stroke;

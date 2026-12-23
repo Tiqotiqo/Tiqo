@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
@@ -6,10 +8,9 @@ import 'package:flutter/services.dart';
 import '../app/lang.dart';
 import '../app/theme.dart';
 import '../ui/kit.dart' show reduceMotion;
+import '../app/dock.dart' show dockMax;
 import 'm_kit.dart' show M;
 
-/// Hoja que sigue al dedo: se arrastra desde cualquier sitio, también con la lista de dentro arriba del todo,
-/// y lo de detrás retrocede y se aclara con el mismo gesto.
 class MSheetRoute<T> extends PopupRoute<T> {
   MSheetRoute({required this.builder, this.themes, this.recede = .06});
   final WidgetBuilder builder;
@@ -17,7 +18,7 @@ class MSheetRoute<T> extends PopupRoute<T> {
   final double recede;
 
   @override
-  Color? get barrierColor => Colors.black.withValues(alpha: .55);
+  Color? get barrierColor => C.light ? const Color(0x52101014) : Colors.black.withValues(alpha: .55);
   @override
   bool get barrierDismissible => true;
   @override
@@ -36,13 +37,21 @@ class MSheetRoute<T> extends PopupRoute<T> {
 
   double get shown => controller?.value ?? 0;
 
-  /// Mueve la hoja [dy] píxeles (hacia abajo la cierra) sobre un recorrido de [span].
   void pull(double dy, double span) {
     final c = controller;
     if (c == null || span <= 0) return;
     c.stop();
     c.value -= dy / span;
   }
+
+  void peek(double progress) {
+    final c = controller;
+    if (c == null) return;
+    c.stop();
+    c.value = 1 - .16 * Mo.enter.transform(progress.clamp(0.0, 1.0));
+  }
+
+  void unpeek() => controller?.animateWith(SpringSimulation(Spr.back, controller!.value, 1, 0));
 
   void release(double velocity, double span) {
     final c = controller;
@@ -110,19 +119,56 @@ class _Leave extends Simulation {
   bool isDone(double time) => time >= seconds;
 }
 
-/// Hace arrastrable lo que haya dentro de una [MSheetRoute].
 class MSheetDrag extends StatefulWidget {
   const MSheetDrag({super.key, required this.child, this.span});
   final Widget child;
 
-  /// Recorrido del gesto; sin él, el alto de la propia hoja.
   final double? span;
 
   @override
   State<MSheetDrag> createState() => _MSheetDragState();
 }
 
-class _MSheetDragState extends State<MSheetDrag> {
+class _MSheetDragState extends State<MSheetDrag> with WidgetsBindingObserver {
+  bool _back = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  bool handleStartBackGesture(PredictiveBackEvent e) {
+    final r = _route;
+    _back = !e.isButtonEvent && r != null && r.isCurrent && !reduceMotion && r.popDisposition == RoutePopDisposition.pop;
+    if (_back) r!.peek(e.progress);
+    return _back;
+  }
+
+  @override
+  void handleUpdateBackGestureProgress(PredictiveBackEvent e) {
+    if (_back) _route?.peek(e.progress);
+  }
+
+  @override
+  void handleCancelBackGesture() {
+    if (_back) _route?.unpeek();
+    _back = false;
+  }
+
+  @override
+  void handleCommitBackGesture() {
+    if (_back && (_route?.isCurrent ?? false)) Navigator.of(context).pop();
+    _back = false;
+  }
+
   VelocityTracker? _speed;
   late final _physics = _PullPhysics(_consume);
 
@@ -130,7 +176,8 @@ class _MSheetDragState extends State<MSheetDrag> {
         final MSheetRoute<dynamic> r => r,
         _ => null,
       };
-  double get _span => widget.span ?? context.size?.height ?? 400;
+  double _tall = 400;
+  double get _span => widget.span ?? _tall;
 
   double _consume(ScrollMetrics m, double dy) {
     final r = _route;
@@ -161,7 +208,10 @@ class _MSheetDragState extends State<MSheetDrag> {
 
   @override
   Widget build(BuildContext context) => Listener(
-        onPointerDown: (e) => _speed = VelocityTracker.withKind(e.kind)..addPosition(e.timeStamp, e.position),
+        onPointerDown: (e) {
+          _tall = context.size?.height ?? _tall;
+          _speed = VelocityTracker.withKind(e.kind)..addPosition(e.timeStamp, e.position);
+        },
         onPointerMove: (e) {
           _speed?.addPosition(e.timeStamp, e.position);
           if ((_route?.shown ?? 1) < 1) _moved = true;
@@ -206,7 +256,6 @@ class _PullPhysics extends ScrollPhysics {
   }
 }
 
-/// La barra de abajo que se abre en menú: la misma píldora crece hasta ser el panel y vuelve a ella al cerrarse.
 class MDockMenuRoute extends MSheetRoute<void> {
   MDockMenuRoute({required super.builder, super.themes, this.hasAdd = true}) : super(recede: .04);
   final bool hasAdd;
@@ -214,12 +263,14 @@ class MDockMenuRoute extends MSheetRoute<void> {
   static Rect panelOf(BuildContext context) {
     final mq = MediaQuery.of(context);
     final h = (mq.size.height - mq.viewPadding.top - mq.viewPadding.bottom - 6) * .86;
-    return Rect.fromLTWH(8, mq.size.height - mq.viewPadding.bottom - 6 - h, mq.size.width - 16, h);
+    final w = min(mq.size.width - 16, 600.0);
+    return Rect.fromLTWH((mq.size.width - w) / 2, mq.size.height - mq.viewPadding.bottom - 6 - h, w, h);
   }
 
   Rect _bar(BuildContext context) {
     final mq = MediaQuery.of(context);
-    return Rect.fromLTWH(16, mq.size.height - mq.viewPadding.bottom - 64, mq.size.width - 32 - (hasAdd ? 58 : 0), 58);
+    final w = min(mq.size.width - 32, dockMax);
+    return Rect.fromLTWH((mq.size.width - w) / 2, mq.size.height - mq.viewPadding.bottom - 64, w - (hasAdd ? 68 : 0), 58);
   }
 
   @override
@@ -242,7 +293,7 @@ class MDockMenuRoute extends MSheetRoute<void> {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(radius),
                     child: ColoredBox(
-                      color: M.card,
+                      color: M.sheet,
                       child: OverflowBox(
                         alignment: Alignment.bottomCenter,
                         minWidth: end.width,

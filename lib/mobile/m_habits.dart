@@ -42,7 +42,7 @@ class MHabits extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(tr('Habits', 'Hábitos'), maxLines: 1, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.1, color: C.text)),
                 const SizedBox(height: 2),
-                MCount(todays.isEmpty ? tr('All resting today', 'Hoy todos descansan') : tr('$done of ${todays.length} today', '$done de ${todays.length} hoy'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
+                MCount(todays.isEmpty ? tr('All resting today', 'Hoy todos descansan') : tr('$done of ${todays.length} today', '$done de ${todays.length} hoy'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
               ]),
             ),
             if (habits.isNotEmpty) MRound(Ic.chartColumn, tip: tr('Stats', 'Estadísticas'), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MHabitStats()))),
@@ -102,7 +102,7 @@ class _HabitCard extends StatelessWidget {
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            SizedBox(width: 28, child: Center(child: h.emoji.isNotEmpty ? Glyph(h.emoji, size: 24, color: c) : Icon(Ic.flame, size: 24, color: c))),
+            SizedBox(width: 28, child: Center(child: h.emoji.isNotEmpty ? Glyph(h.emoji, size: 24, color: C.ink(c)) : Icon(Ic.flame, size: 24, color: C.ink(c)))),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -110,12 +110,12 @@ class _HabitCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 Row(children: [
                   if (streak > 0) ...[
-                    Icon(IcF.flame, size: 13, color: c),
+                    Icon(IcF.flame, size: 13, color: C.ink(c)),
                     const SizedBox(width: 3),
-                    Text('$streak', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: c, fontFeatures: const [FontFeature.tabularFigures()])),
+                    Text('$streak', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w700, color: C.ink(c), fontFeatures: const [FontFeature.tabularFigures()])),
                     const SizedBox(width: 8),
                   ],
-                  Flexible(child: Text(meta.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint))),
+                  Flexible(child: Text(meta.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint))),
                 ]),
               ]),
             ),
@@ -169,8 +169,8 @@ class _Check extends StatelessWidget {
                   child: done
                       ? MTick(key: const ValueKey('d'), size: 24, color: onAccent(c))
                       : (h.goal > 1
-                          ? Text('$count', key: ValueKey('n$count'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: c, fontFeatures: const [FontFeature.tabularFigures()]))
-                          : const MTick(key: ValueKey('o'), size: 20, color: C.muted)),
+                          ? Text('$count', key: ValueKey('n$count'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.ink(c), fontFeatures: const [FontFeature.tabularFigures()]))
+                          : MTick(key: ValueKey('o'), size: 20, color: C.muted)),
                 ),
               ),
             ),
@@ -193,7 +193,7 @@ class _Arc extends CustomPainter {
     canvas.drawArc(r, 0, math.pi * 2, false, Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = w
-      ..color = Colors.white.withValues(alpha: .12));
+      ..color = M.track);
     if (v <= 0) return;
     canvas.drawArc(r, -math.pi / 2, math.pi * 2 * v.clamp(0, 1), false, Paint()
       ..style = PaintingStyle.stroke
@@ -240,13 +240,13 @@ class _WeekFlow extends StatelessWidget {
                   curve: MMo.ease,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: on ? c.withValues(alpha: .2) : (future || off ? Colors.transparent : Colors.white.withValues(alpha: .05)),
+                    color: on ? c.withValues(alpha: .2) : (future || off ? Colors.transparent : C.veil(.05)),
                     borderRadius: BorderRadius.horizontal(left: joinL ? Radius.zero : r, right: joinR ? Radius.zero : r),
-                    border: isToday && !on ? Border.all(color: Colors.white.withValues(alpha: .28)) : null,
+                    border: isToday && !on ? Border.all(color: C.veil(.28)) : null,
                   ),
                   child: Text(DateFormat('EEEEE', Lang.code).format(d).toUpperCase(),
                       textScaler: TextScaler.noScaling,
-                      style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w700, color: on ? c : (future || off ? C.ghost : C.dim))),
+                      style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w700, color: on ? C.ink(c) : (future || off ? C.ghost : C.dim))),
                 ),
               );
             }),

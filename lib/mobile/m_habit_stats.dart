@@ -16,7 +16,7 @@ import '../ui/habits/habits_view.dart' show HabitNav;
 import 'm_kit.dart';
 import '../app/lang.dart';
 
-const _fire = C.sand;
+Color get _fire => C.sand;
 
 class MHabitStats extends StatefulWidget {
   const MHabitStats({super.key});
@@ -74,7 +74,7 @@ class _MHabitStatsState extends State<MHabitStats> {
                           one?.name ?? tr('All your habits', 'Todos tus hábitos'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: Fs.sm, color: C.faint),
+                          style: TextStyle(fontSize: Fs.sm, color: C.faint),
                         ),
                       ],
                     ),
@@ -186,19 +186,19 @@ class _MHabitStatsState extends State<MHabitStats> {
                                                     h.name,
                                                     maxLines: 1,
                                                     overflow: TextOverflow.ellipsis,
-                                                    style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text),
+                                                    style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text),
                                                   ),
                                                 ),
                                                 Text(
                                                   '${(h.rate(today) * 100).round()} %',
-                                                  style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: [FontFeature.tabularFigures()]),
+                                                  style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: [FontFeature.tabularFigures()]),
                                                 ),
                                               ],
                                             ),
                                             const SizedBox(height: 8),
                                             _Bar(value: h.rate(today), color: h.colorValue),
                                             const SizedBox(height: 6),
-                                            Text(tr('Streak ${h.currentStreak(today)} · best ${h.bestStreak()}', 'Racha ${h.currentStreak(today)} · mejor ${h.bestStreak()}'), style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                                            Text(tr('Streak ${h.currentStreak(today)} · best ${h.bestStreak()}', 'Racha ${h.currentStreak(today)} · mejor ${h.bestStreak()}'), style: TextStyle(fontSize: Fs.xs, color: C.faint)),
                                           ],
                                         ),
                                       ),
@@ -373,7 +373,7 @@ class _Chip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (emoji.isNotEmpty) ...[Glyph(emoji, size: 17, color: color), const SizedBox(width: 7)] else if (color != null) ...[Icon(Ic.flame, size: 16, color: color), const SizedBox(width: 7)],
+            if (emoji.isNotEmpty) ...[Glyph(emoji, size: 17, color: color == null ? null : C.ink(color!)), const SizedBox(width: 7)] else if (color != null) ...[Icon(Ic.flame, size: 16, color: C.ink(color!)), const SizedBox(width: 7)],
             Text(
               label,
               style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: on ? C.text : C.muted),
@@ -404,7 +404,7 @@ class _Hero extends StatelessWidget {
           tween: Tween(begin: 0, end: goal == 0 ? 0 : (current / goal).clamp(0.0, 1.0)),
           duration: const Duration(milliseconds: 900),
           curve: Mo.enter,
-          builder: (_, v, _) => Ring(value: v, size: 84, stroke: 7, color: color, child: Icon(Ic.flame, size: 32, color: current > 0 ? color : C.faint)),
+          builder: (_, v, _) => Ring(value: v, size: 84, stroke: 7, color: color, child: Icon(Ic.flame, size: 32, color: current > 0 ? C.ink(color) : C.faint)),
         ),
         const SizedBox(width: 18),
         Expanded(
@@ -414,13 +414,13 @@ class _Hero extends StatelessWidget {
                 tween: Tween(begin: 0, end: current.toDouble()),
                 duration: const Duration(milliseconds: 900),
                 curve: Mo.enter,
-                builder: (_, v, _) => Text('${v.round()}', style: const TextStyle(fontSize: 40, height: 1, fontWeight: FontWeight.w800, color: C.text, letterSpacing: -1.2, fontFeatures: [FontFeature.tabularFigures()])),
+                builder: (_, v, _) => Text('${v.round()}', style: TextStyle(fontSize: 40, height: 1, fontWeight: FontWeight.w800, color: C.text, letterSpacing: -1.2, fontFeatures: [FontFeature.tabularFigures()])),
               ),
               const SizedBox(width: 8),
               Flexible(
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(current == 1 ? tr('day streak', 'día de racha') : tr('day streak', 'días de racha'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text2)),
+                  child: Text(current == 1 ? tr('day streak', 'día de racha') : tr('day streak', 'días de racha'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text2)),
                 ),
               ),
             ]),
@@ -431,9 +431,9 @@ class _Hero extends StatelessWidget {
                   : best == 0
                   ? tr('Do all your habits in one day and start your first streak.', 'Cumple todos tus hábitos un día y empieza tu primera racha.')
                   : tr('Your record is $best days. ${math.max(0, best - current)} to go.', 'Tu récord son $best días. Te faltan ${math.max(0, best - current)}.'),
-              style: const TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.35),
+              style: TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.35),
             ),
-            if (perfectRun > 1) ...[const SizedBox(height: 4), Text(tr('$perfectRun days in a row doing it all', '$perfectRun días seguidos cumpliéndolo todo'), style: const TextStyle(fontSize: Fs.sm, color: C.muted))],
+            if (perfectRun > 1) ...[const SizedBox(height: 4), Text(tr('$perfectRun days in a row doing it all', '$perfectRun días seguidos cumpliéndolo todo'), style: TextStyle(fontSize: Fs.sm, color: C.muted))],
           ]),
         ),
       ]),
@@ -460,14 +460,14 @@ class _Mini extends StatelessWidget {
         Text(
           value,
           maxLines: 1,
-          style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w800, letterSpacing: -.6, color: C.text, fontFeatures: [FontFeature.tabularFigures()]),
+          style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w800, letterSpacing: -.6, color: C.text, fontFeatures: [FontFeature.tabularFigures()]),
         ),
         const SizedBox(height: 2),
         Text(
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: Fs.xs, color: C.faint),
+          style: TextStyle(fontSize: Fs.xs, color: C.faint),
         ),
       ],
     ),
@@ -492,10 +492,10 @@ class _Card extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: C.text),
+                style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: C.text),
               ),
             ),
-            if (sub != null) Text(sub!, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+            if (sub != null) Text(sub!, style: TextStyle(fontSize: Fs.xs, color: C.faint)),
           ],
         ),
         const SizedBox(height: 14),
@@ -518,7 +518,7 @@ class _Bar extends StatelessWidget {
       height: height,
       child: Stack(
         children: [
-          Positioned.fill(child: ColoredBox(color: Colors.white.withValues(alpha: .06))),
+          Positioned.fill(child: ColoredBox(color: C.veil(.06))),
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: value.clamp(0.0, 1.0)),
             duration: const Duration(milliseconds: 800),
@@ -572,7 +572,7 @@ class _Heat extends StatelessWidget {
                         Positioned(
                           left: w * (cell + gap),
                           top: 0,
-                          child: Text(m, style: const TextStyle(fontSize: Fs.xxs, color: C.faint)),
+                          child: Text(m, style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
                         ),
                     Positioned(
                       top: 18,
@@ -595,7 +595,7 @@ class _Heat extends StatelessWidget {
                                           height: cell,
                                           margin: const EdgeInsets.only(bottom: gap),
                                           decoration: BoxDecoration(
-                                            color: future ? Colors.transparent : (f == 0 ? Colors.white.withValues(alpha: .06) : color.withValues(alpha: .3 + .7 * f)),
+                                            color: future ? Colors.transparent : (f == 0 ? C.veil(.06) : color.withValues(alpha: .3 + .7 * f)),
                                             borderRadius: BorderRadius.circular(3),
                                             border: day == today ? Border.all(color: C.text2, width: 1.2) : null,
                                           ),
@@ -626,7 +626,7 @@ class _Heat extends StatelessWidget {
                 height: 10,
                 margin: const EdgeInsets.only(right: 3),
                 decoration: BoxDecoration(
-                  color: a == 0 ? Colors.white.withValues(alpha: .06) : color.withValues(alpha: .3 + .7 * a),
+                  color: a == 0 ? C.veil(.06) : color.withValues(alpha: .3 + .7 * a),
                   borderRadius: BorderRadius.circular(2.5),
                 ),
               ),
@@ -677,7 +677,7 @@ class _Weekdays extends StatelessWidget {
                           builder: (_, v, _) => Container(
                             height: math.max(6, 92 * v),
                             decoration: BoxDecoration(
-                              color: values[i] == 0 ? Colors.white.withValues(alpha: .07) : (i == bestI ? color : color.withValues(alpha: .35)),
+                              color: values[i] == 0 ? C.veil(.07) : (i == bestI ? color : color.withValues(alpha: .35)),
                               borderRadius: BorderRadius.circular(6),
                             ),
                           ),
@@ -703,7 +703,7 @@ class _Weekdays extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        Text(top > 0 ? tr('Your best day is ${_names[bestI]}.', 'Tu mejor día es el ${_names[bestI]}.') : tr('Once you do your habits you\'ll see here which days work best for you.', 'Cuando cumplas hábitos verás aquí qué días te van mejor.'), style: const TextStyle(fontSize: Fs.sm, color: C.muted)),
+        Text(top > 0 ? tr('Your best day is ${_names[bestI]}.', 'Tu mejor día es el ${_names[bestI]}.') : tr('Once you do your habits you\'ll see here which days work best for you.', 'Cuando cumplas hábitos verás aquí qué días te van mejor.'), style: TextStyle(fontSize: Fs.sm, color: C.muted)),
       ],
     );
   }
@@ -734,7 +734,7 @@ class _Months extends StatelessWidget {
                       Text(
                         '${values[i]}',
                         maxLines: 1,
-                        style: const TextStyle(fontSize: Fs.micro, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
+                        style: TextStyle(fontSize: Fs.micro, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]),
                       ),
                     const SizedBox(height: 4),
                     TweenAnimationBuilder<double>(
@@ -744,7 +744,7 @@ class _Months extends StatelessWidget {
                       builder: (_, v, _) => Container(
                         height: math.max(4, 86 * v),
                         decoration: BoxDecoration(
-                          color: values[i] == 0 ? Colors.white.withValues(alpha: .07) : (i == 11 ? color : color.withValues(alpha: .4)),
+                          color: values[i] == 0 ? C.veil(.07) : (i == 11 ? color : color.withValues(alpha: .4)),
                           borderRadius: BorderRadius.circular(5),
                         ),
                       ),

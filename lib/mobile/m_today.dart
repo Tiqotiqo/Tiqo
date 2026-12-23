@@ -10,7 +10,6 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:solar_icons/solar_icons.dart';
 
-import '../app/dock.dart' show DockGlass;
 import '../app/icons.dart';
 import '../app/back_layer.dart';
 import '../app/nav.dart';
@@ -81,7 +80,6 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
     if (!reduceMotion) _turn.forward(from: 0);
   }
 
-  /// Lo del día entra desde el lado hacia el que vas.
   Widget _slide(Widget child) => AnimatedBuilder(
         animation: _turn,
         child: child,
@@ -133,7 +131,7 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
     final hDone = habits.where((h) => h.doneOn(_day)).length;
     final total = open.length + done.length + habits.length;
     final got = done.length + hDone;
-    const barH = 60.0;
+    const barH = M.tap;
 
     return ColoredBox(
       color: M.bg,
@@ -142,29 +140,25 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
         ListView(
           key: const ValueKey('today-list'),
           controller: _scroll,
-          padding: EdgeInsets.fromLTRB(M.side, barH + 6 + Sp.xl, M.side, pad.bottom + Sp.xl),
+          padding: EdgeInsets.fromLTRB(M.side, 6 + barH + Sp.md, M.side, pad.bottom + Sp.xl),
           children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Entrance(offset: 14, child: _DayHead(day: _day, isToday: isToday, title: title, onToday: () => _setDay(today)))),
               const SizedBox(width: Sp.sm),
-              Semantics(
-                button: true,
-                label: tr('Ask Tiqo', 'Pídeselo a Tiqo'),
-                child: MPress(
-                  radius: 999,
-                  haptic: true,
-                  onTap: () => askTiqo(context),
-                  onLongPress: () => askTiqo(context, voice: true),
-                  child: mascotOn
-                      ? const SizedBox(width: 48, height: 44, child: OverflowBox(maxWidth: 56, maxHeight: 56, child: LiveMascot(size: 52)))
-                      : const IgnorePointer(child: MRound(Ic.sparkle)),
-                ),
-              ),
-              const SizedBox(width: 4),
-              MRound(Ic.search, tip: tr('Search', 'Buscar'), onTap: () => showCommandPalette(context)),
-              const SizedBox(width: 6),
-              Builder(builder: (bc) => MRound(Ic.ellipsis, tip: tr('Today options', 'Opciones de Hoy'), onTap: () => _options(bc, overdue, today))),
+              _DayScore(day: _day, got: got, total: total, onTap: () => showDayReview(context)),
             ]),
+            const SizedBox(height: Sp.lg),
+            LayoutBuilder(builder: (context, c) {
+              const disc = 44.0;
+              final out = ((c.maxWidth - disc) / 6 - disc) / 2;
+              return SizedBox(
+                height: DayStrip.height,
+                child: OverflowBox(
+                  maxWidth: c.maxWidth + out * 2,
+                  child: DayStrip(day: _day, today: today, load: DayLoad.all(s), disc: disc, roomy: true, onPick: _setDay),
+                ),
+              );
+            }),
             _slide(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             ListenableBuilder(
               listenable: _scroll,
@@ -210,7 +204,7 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
               _rise(1, [
                 MLabel('Agenda', count: timed.length),
                 _Agenda(tasks: timed.take(6).toList(), now: isToday ? now : null),
-                if (timed.length > 6) Padding(padding: const EdgeInsets.only(left: 78), child: MLink(tr('See all ${timed.length} in the calendar', 'Ver las ${timed.length} en el calendario'), onTap: () => Nav.instance.go(Dest.calendar))),
+                if (timed.length > 6) Padding(padding: EdgeInsets.only(left: _Agenda._timeW + _Agenda._railW + Sp.lg), child: MLink(tr('See all ${timed.length} in the calendar', 'Ver las ${timed.length} en el calendario'), onTap: () => Nav.instance.go(Dest.calendar))),
               ]),
             if (loose.isNotEmpty)
               _rise(2, [
@@ -233,18 +227,19 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
                 onTap: () => setState(() => _doneOpen = !_doneOpen),
                 scale: 1,
                 wash: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.lg, Sp.xs, Sp.sm),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: M.tap),
+                  padding: const EdgeInsets.fromLTRB(0, Sp.lg, Sp.xs, Sp.sm),
                   child: Row(children: [
                     Text(tr('Done', 'Hechas'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.muted)),
                     const SizedBox(width: 6),
-                    Text('${done.length}', style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.dim)),
+                    Text('${done.length}', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint)),
                     const SizedBox(width: 4),
                     AnimatedRotation(
                       turns: _doneOpen ? .25 : 0,
                       duration: MMo.base,
                       curve: MMo.ease,
-                      child: const Icon(SolarIconsOutline.altArrowRight, size: 15, color: C.dim),
+                      child: Icon(SolarIconsOutline.altArrowRight, size: 15, color: C.dim),
                     ),
                   ]),
                 ),
@@ -264,33 +259,52 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
           right: 0,
           top: 0,
           height: pad.top + barH + Sp.xl,
-          child: const IgnorePointer(
+          child: IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xE60E0E0E), Color(0x990E0E0E), Color(0x000E0E0E)], stops: [0, .55, 1]),
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [for (final a in const [.9, .6, .0]) M.bg.withValues(alpha: a)], stops: const [0, .55, 1]),
               ),
             ),
           ),
         ),
-        // La tira de la semana usa el mismo margen que la barra de abajo y el contenido.
         Positioned(
           left: M.side,
           right: M.side,
           top: 6,
           height: barH,
-          child: DockGlass(
-            height: barH,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(children: [
-                MenuDots(size: 44, fill: Colors.white.withValues(alpha: .07), onTap: widget.onMenu),
-                const SizedBox(width: 4),
-                Expanded(child: DayStrip(day: _day, today: today, load: DayLoad.all(s), onPick: _setDay)),
-                const SizedBox(width: 4),
-                _DayRing(got: got, total: total, onTap: () => showDayReview(context)),
-              ]),
+          child: Row(children: [
+            MenuDots(onTap: widget.onMenu),
+            Expanded(
+              child: ListenableBuilder(
+                listenable: _scroll,
+                builder: (_, child) {
+                  final v = _scroll.hasClients ? ((_scroll.offset - 28) / 30).clamp(0.0, 1.0) : 0.0;
+                  return Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 8 * (1 - v)), child: child));
+                },
+                child: ExcludeSemantics(child: IgnorePointer(child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.md),
+                  child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text)),
+                ))),
+              ),
             ),
-          ),
+            Semantics(
+              button: true,
+              label: tr('Ask Tiqo', 'Pídeselo a Tiqo'),
+              child: MPress(
+                radius: 999,
+                haptic: true,
+                onTap: () => askTiqo(context),
+                onLongPress: () => askTiqo(context, voice: true),
+                child: mascotOn
+                    ? const SizedBox(width: 48, height: 44, child: OverflowBox(maxWidth: 56, maxHeight: 56, child: LiveMascot(size: 52)))
+                    : const IgnorePointer(child: MRound(Ic.sparkle)),
+              ),
+            ),
+            const SizedBox(width: 4),
+            MRound(Ic.search, tip: tr('Search', 'Buscar'), onTap: () => showCommandPalette(context)),
+            const SizedBox(width: 6),
+            Builder(builder: (bc) => MRound(Ic.ellipsis, tip: tr('Today options', 'Opciones de Hoy'), onTap: () => _options(bc, overdue, today))),
+          ]),
         ),
       ]),
     );
@@ -341,7 +355,7 @@ class _Ring extends CustomPainter {
     canvas.drawArc(r, 0, math.pi * 2, false, Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = w
-      ..color = Colors.white.withValues(alpha: .08));
+      ..color = M.track);
     if (v < .01) return;
     canvas.drawArc(r, -math.pi / 2, math.pi * 2 * v.clamp(0, 1), false, Paint()
       ..style = PaintingStyle.stroke
@@ -409,13 +423,13 @@ class _MoreRow extends StatelessWidget {
         child: Container(
           height: 48,
           padding: const EdgeInsets.symmetric(horizontal: Sp.lg),
-          decoration: const BoxDecoration(border: Border(top: BorderSide(color: M.sep))),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: M.sep))),
           child: Row(children: [
-            Text(label, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
+            Text(label, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2)),
             const SizedBox(width: 6),
-            Text('$count', style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+            Text('$count', style: TextStyle(fontSize: Fs.sm, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
             const Spacer(),
-            const Icon(SolarIconsOutline.altArrowRight, size: 17, color: C.dim),
+            Icon(SolarIconsOutline.altArrowRight, size: 17, color: C.dim),
           ]),
         ),
       );
@@ -436,8 +450,9 @@ class _HabitRing extends StatelessWidget {
         bottom: 36,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
+          padding: EdgeInsets.zero,
           itemCount: habits.length > 6 ? 6 : habits.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          separatorBuilder: (_, __) => const SizedBox(width: 6),
           itemBuilder: (_, i) => i == 5 && habits.length > 6 ? _MoreDot(n: habits.length - 5) : _HabitDot(habit: habits[i], day: day),
         ),
       ),
@@ -470,7 +485,7 @@ class _HabitDot extends StatelessWidget {
         Nav.instance.go(Dest.habits);
       },
       child: SizedBox(
-        width: 70,
+        width: 76,
         child: Column(children: [
           SizedBox(
             width: 62,
@@ -491,8 +506,8 @@ class _HabitDot extends StatelessWidget {
                     alignment: Alignment.center,
                     child: MIconSwap(
                       child: done
-                          ? MTick(key: const ValueKey('done'), size: 26, color: c)
-                          : KeyedSubtree(key: const ValueKey('todo'), child: h.emoji.isNotEmpty ? Glyph(h.emoji, size: 22, color: c) : Icon(Ic.flame, size: 22, color: c)),
+                          ? MTick(key: const ValueKey('done'), size: 26, color: C.ink(c))
+                          : KeyedSubtree(key: const ValueKey('todo'), child: h.emoji.isNotEmpty ? Glyph(h.emoji, size: 22, color: C.ink(c)) : Icon(Ic.flame, size: 22, color: C.ink(c))),
                     ),
                   ),
                 ),
@@ -507,41 +522,29 @@ class _HabitDot extends StatelessWidget {
   }
 }
 
-class _DayRing extends StatelessWidget {
-  const _DayRing({required this.got, required this.total, required this.onTap});
-  final int got;
-  final int total;
+class _DayScore extends StatelessWidget {
+  const _DayScore({required this.day, required this.got, required this.total, required this.onTap});
+  final DateTime day;
+  final int got, total;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final ratio = total == 0 ? 0.0 : got / total;
     final all = total > 0 && got == total;
-    final left = total - got;
+    TextStyle st(Color c) => TextStyle(fontSize: Fs.md, height: 1.35, fontWeight: FontWeight.w600, letterSpacing: -.1, color: c, fontFeatures: const [FontFeature.tabularFigures()]);
     return MPress(
       onTap: onTap,
-      scale: .9,
+      scale: .96,
       wash: false,
       child: Semantics(
         label: total == 0 ? tr('Nothing for this day', 'Nada para este día') : tr('$got of $total done', '$got de $total hechas'),
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: ratio),
-            duration: MMo.draw,
-            curve: MMo.ease,
-            builder: (_, v, __) => CustomPaint(
-              painter: _Ring(v, all ? M.green : C.text, width: 3.5),
-              child: Center(
-                child: MIconSwap(
-                  child: all
-                      ? const MTick(key: ValueKey('ok'), size: 18, color: M.green)
-                      : Text(total == 0 ? '–' : '$got/$total', key: ValueKey(left * 1000 + total), textScaler: TextScaler.noScaling, style: TextStyle(fontSize: total >= 10 ? Fs.micro : Fs.xs, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.3, fontFeatures: const [FontFeature.tabularFigures()])),
-                ),
-              ),
-            ),
-          ),
+        excludeSemantics: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: M.tap, minWidth: M.tap),
+          child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(DateFormat(Lang.es ? "d 'de' MMMM" : 'MMMM d', Lang.code).format(day), maxLines: 1, textScaler: TextScaler.noScaling, style: st(C.muted)),
+            Text(all ? tr('All done', 'Todo hecho') : (total == 0 ? '${day.year}' : tr('$got of $total', '$got de $total')), maxLines: 1, textScaler: TextScaler.noScaling, style: st(all ? C.text2 : C.dim)),
+          ]),
         ),
       ),
     );
@@ -558,13 +561,13 @@ class _Agenda extends StatelessWidget {
   final DateTime? now;
 
   static double get _timeW => AppState.instance.use24h ? 46 : (Lang.es ? 80 : 68);
-  static const _railW = 26.0;
+  static const _railW = 22.0;
 
   /// Altura, desde arriba de la fila, de la primera línea del título de la tarjeta.
   static const _y = 23.0;
 
-  static const _lived = Color(0x47FFFFFF);
-  static const _ahead = Color(0x1AFFFFFF);
+  static Color get _lived => C.light ? const Color(0x47000000) : const Color(0x47FFFFFF);
+  static Color get _ahead => C.light ? const Color(0x1C000000) : const Color(0x1AFFFFFF);
 
   @override
   Widget build(BuildContext context) {
@@ -587,9 +590,9 @@ class _Agenda extends StatelessWidget {
       final first = k == 0, last = k == n - 1;
       k++;
       final node = past
-          ? Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: C.dim))
+          ? Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: C.dim))
           : t == next
-              ? Container(width: 10, height: 10, decoration: const BoxDecoration(shape: BoxShape.circle, color: C.text))
+              ? Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: C.text))
               : Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: M.bg, border: Border.all(color: C.muted, width: 1.5)));
       rows.add(Entrance(
         key: ValueKey('a${t.id}'),
@@ -603,17 +606,17 @@ class _Agenda extends StatelessWidget {
                 child: Align(
                   alignment: Alignment.topRight,
                   child: Text(hm(t.due!), textAlign: TextAlign.right, maxLines: 1, textScaler: TextScaler.noScaling,
-                      style: TextStyle(fontSize: Fs.sm, height: 18 / Fs.sm, fontWeight: FontWeight.w600, color: past ? C.dim : (t == next ? C.text : C.text2), fontFeatures: const [FontFeature.tabularFigures()])),
+                      style: TextStyle(fontSize: Fs.sm, height: 18 / Fs.sm, fontWeight: FontWeight.w600, color: past ? C.faint : (t == next ? C.text : C.text2), fontFeatures: const [FontFeature.tabularFigures()])),
                 ),
               ),
             ),
             _Rail(y: _y, first: first, last: last, above: past ? _lived : _ahead, below: past && !last ? _lived : _ahead, node: node),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.only(bottom: Sp.sm),
+                padding: const EdgeInsets.only(bottom: Sp.xs),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(18),
-                  child: ColoredBox(color: M.card, child: TaskTile(task: t, showDate: false, showTime: false)),
+                  child: TaskTile(task: t, showDate: false, showTime: false),
                 ),
               ),
             ),
@@ -662,7 +665,7 @@ class _NowMark extends StatelessWidget {
             child: Center(
               child: SizedBox(
                 width: double.infinity,
-                child: Text(label, textAlign: TextAlign.right, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w700, color: todayColor, fontFeatures: const [FontFeature.tabularFigures()])),
+                child: Text(label, textAlign: TextAlign.right, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w700, color: nowColor, fontFeatures: const [FontFeature.tabularFigures()])),
               ),
             ),
           ),
@@ -672,9 +675,9 @@ class _NowMark extends StatelessWidget {
             last: last,
             above: _Agenda._lived,
             below: _Agenda._ahead,
-            node: Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: todayColor, border: Border.all(color: M.bg, width: 2))),
+            node: Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: nowColor, border: Border.all(color: M.bg, width: 2))),
           ),
-          Expanded(child: Center(child: Container(height: 1.5, decoration: BoxDecoration(color: todayColor, borderRadius: BorderRadius.circular(1))))),
+          Expanded(child: Center(child: Container(height: 1.5, decoration: BoxDecoration(color: nowColor, borderRadius: BorderRadius.circular(1))))),
         ]),
       );
 }
@@ -689,14 +692,14 @@ class _MoreDot extends StatelessWidget {
         scale: .9,
         wash: false,
         child: SizedBox(
-          width: 70,
+          width: 76,
           child: Column(children: [
             Container(
               width: 62,
               height: 62,
               alignment: Alignment.center,
-              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha: .12), width: 5)),
-              child: Text('+$n', style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, color: C.text2)),
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: M.track, width: 5)),
+              child: Text('+$n', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, color: C.text2)),
             ),
             const SizedBox(height: 6),
             Text(tr('More', 'Más'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
@@ -721,42 +724,39 @@ class _DayHead extends StatelessWidget {
     return Semantics(
       header: true,
       label: isToday ? '${tr('Today', 'Hoy')}, $big, $sub' : '$big, $sub',
+      button: !isToday,
+      onTap: isToday ? null : onToday,
       child: ExcludeSemantics(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [const SizedBox(height: M.titleNudge), 
+        child: MPress(onTap: isToday ? null : onToday, scale: 1, wash: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [const SizedBox(height: M.titleNudge), 
           SizedBox(height: Fs.x3 * 1.1, child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(big, maxLines: 1, softWrap: false, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
+              Text(big, maxLines: 1, softWrap: false, style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
               if (isToday)
                 Container(
                   width: 7,
                   height: 7,
                   margin: const EdgeInsets.only(left: 5, bottom: 8),
-                  decoration: BoxDecoration(color: todayColor, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: nowColor, shape: BoxShape.circle),
                 ),
             ]),
           )),
-          SizedBox(
+          if (!isToday) SizedBox(
             height: 24,
             child: Row(children: [
-              Flexible(child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, color: C.faint, height: 1.3))),
               if (!isToday)
-                MPress(
-                  onTap: onToday,
-                  radius: R.sm,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Ic.rotateCcw, size: 14, color: todayColor),
-                      const SizedBox(width: Sp.xs),
-                      Text(tr('Today', 'Hoy'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, height: 1.3, color: todayColor)),
-                    ]),
-                  ),
+                Padding(
+                  padding: EdgeInsets.zero,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Ic.rotateCcw, size: 14, color: todayColor),
+                    const SizedBox(width: Sp.xs),
+                    Text(tr('Today', 'Hoy'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, height: 1.3, color: todayColor)),
+                  ]),
                 ),
             ]),
           ),
-        ]),
+        ])),
       ),
     );
   }
