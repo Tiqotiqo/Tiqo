@@ -13,10 +13,8 @@ import '../files/file_kind.dart' show fileExt, imgExts, textExts;
 const _maxBytes = 25 << 20;
 const _maxText = 120000;
 
-/// El archivo era más largo de lo que Tiqo guarda.
 bool tiqoClipped(TiqoFile f) => (f.text?.length ?? 0) >= _maxText;
 
-/// Lo que Tiqo sabe comerse: PDF, imágenes y cualquier texto.
 bool tiqoEats(String name) {
   final e = fileExt(name);
   return e == 'pdf' || e == 'md' || e == 'markdown' || imgExts.contains(e) || textExts.contains(e);
@@ -31,7 +29,6 @@ String _mime(String e) => switch (e) {
       _ => 'text/plain',
     };
 
-/// Un archivo leído, o por qué no se ha podido.
 Future<(TiqoFile?, String?)> readForTiqo(String name, Uint8List bytes) async {
   final e = fileExt(name);
   if (!tiqoEats(name)) return (null, tr('I can\'t read "$name". Give me a PDF, an image or a text file.', 'No sé leer «$name». Dame un PDF, una imagen o un archivo de texto.'));
@@ -84,7 +81,13 @@ Future<(List<TiqoFile>, List<String>)> pickForTiqo() async {
   return (out, bad);
 }
 
-/// La imagen que haya en el portapapeles. Flutter solo sabe pegar texto, así que se pide al sistema.
+@visibleForTesting
+Uint8List? clipHex(String said) {
+  final hex = RegExp(r'PNGf([0-9A-Fa-f]+)').firstMatch(said)?[1];
+  if (hex == null || hex.length.isOdd) return null;
+  return Uint8List.fromList([for (var i = 0; i < hex.length; i += 2) int.parse(hex.substring(i, i + 2), radix: 16)]);
+}
+
 Future<TiqoFile?> pastedImage() async {
   if (kIsWeb || Platform.environment.containsKey('FLUTTER_TEST')) return null;
   Future<Uint8List?> run(String cmd, List<String> args) async {
@@ -111,6 +114,9 @@ Future<TiqoFile?> pastedImage() async {
     try {
       if (b != null) png = base64Decode(utf8.decode(b).trim());
     } catch (_) {}
+  } else if (Platform.isMacOS) {
+    final b = await run('/usr/bin/osascript', ['-e', 'the clipboard as «class PNGf»']);
+    if (b != null) png = clipHex(utf8.decode(b, allowMalformed: true));
   }
   if (png == null || png.length < 8 || png[0] != 0x89 || png[1] != 0x50) return null;
   return TiqoFile(name: tr('Pasted image.png', 'Imagen pegada.png'), mime: 'image/png', bytes: png);

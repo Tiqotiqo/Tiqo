@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
@@ -25,7 +26,6 @@ import 'tiqo_know.dart';
 import 'tiqo_mind.dart';
 import 'tiqo_study.dart';
 
-/// Lo que se puede hacer con lo que hay delante.
 enum TiqoDo { summarize, explain, quiz, cards, pending, save, finish, tomorrow, focus }
 
 String doName(TiqoDo d) => switch (d) {
@@ -50,39 +50,31 @@ class TiqoTurn {
   String reply = '';
   List<String> done = const [];
 
-  /// Lo que no ha podido leer entero.
   List<String> notes = const [];
   TiqoAnswer? said;
   bool busy = false;
   bool failed = false;
   String? noteId;
 
-  /// Tarjetas propuestas, aún sin guardar, y las que se han descartado.
   List<CardDraft> drafts = const [];
   final skip = <int>{};
 
-  /// Pide permiso para usar el dictado del móvil.
   bool askDictation = false;
 
-  /// Falta la transcripción para poder conversar.
   bool needsStt = false;
   VoidCallback? undoOwn;
 
   bool get empty => reply.isEmpty && done.isEmpty && drafts.isEmpty && said == null;
 }
 
-/// La conversación con Tiqo. Sigue ahí si cierras el panel y vuelves en un rato.
 class TiqoTalk extends ChangeNotifier {
   TiqoTalk._();
   static final instance = TiqoTalk._();
 
-  /// Mientras el panel está abierto, Tiqo está dentro y no paseando.
   static final open = ValueNotifier<bool>(false);
 
-  /// Un archivo va a caer sobre Tiqo: el resto de la app no debe recogerlo.
   static bool catching = false;
 
-  /// Lo que se suelte ahora es para él: cae encima suyo o tiene el panel abierto.
   static bool get takes => catching || open.value;
 
   final turns = <TiqoTurn>[];
@@ -175,7 +167,6 @@ class TiqoTalk extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Lo que hay delante ------------------------------------------------------
 
   Subject? get subject => view == null ? null : Vault.instance.subjects.values.where((s) => s.name == view!.title).firstOrNull;
 
@@ -208,7 +199,6 @@ class TiqoTalk extends ChangeNotifier {
     (RegExp(r'^(guard\w+|save)( (esto|this|it))?( (como|en|as|in) (una |a )?(nota|note))?$'), TiqoDo.save),
   ];
 
-  // Hablar ------------------------------------------------------------------
 
   TiqoTurn _turn(String asked) {
     final t = TiqoTurn(asked: asked, files: [...files], view: view);
@@ -252,7 +242,6 @@ class TiqoTalk extends ChangeNotifier {
     }
   }
 
-  /// Habla lo que dura la frase y luego pone la cara que toca.
   void _answered(TiqoTurn t, TiqoMood m) {
     final n = t.reply.length;
     if (n > 12) {
@@ -309,6 +298,7 @@ class TiqoTalk extends ChangeNotifier {
       v.chat,
       view: t.view,
       files: t.files,
+      project: v.projectOf(v.thread),
       cancel: cancel,
       trace: trace,
       onDelta: (x) {
@@ -338,8 +328,9 @@ class TiqoTalk extends ChangeNotifier {
     if (made.length >= (cards ? 1 : 2)) {
       t.drafts = [for (final c in made) (front: c.front, back: c.back)];
       final lines = reply.split('\n');
-      for (final c in made.reversed) {
-        lines.removeRange(c.line, c.line + c.lines);
+      final used = {for (final c in made) for (var i = 0; i < c.lines; i++) c.line + i};
+      for (final i in used.toList()..sort((a, b) => b.compareTo(a))) {
+        lines.removeAt(i);
       }
       t.reply = lines.join('\n').trim();
       if (t.reply.isEmpty) t.reply = tr('Here they are. Remove the ones you don\'t need.', 'Aquí están. Quita las que no te sirvan.');
@@ -365,7 +356,6 @@ class TiqoTalk extends ChangeNotifier {
     feel(TiqoMood.idle, 10);
   }
 
-  // Con lo que hay delante --------------------------------------------------
 
   Future<void> run(TiqoDo d, {String? asked}) async {
     if (busy) return;
@@ -527,7 +517,6 @@ class TiqoTalk extends ChangeNotifier {
     _tell(t, TiqoAnswer('', done: [for (final n in made) tr('Saved as a note: ${n.title}', 'Guardado como nota: ${n.title}')], noteId: made.first.id, mood: TiqoMood.write));
   }
 
-  // Estudiar ----------------------------------------------------------------
 
   void study(TiqoPile p) {
     stopHands();
@@ -559,7 +548,6 @@ class TiqoTalk extends ChangeNotifier {
     feel(TiqoMood.focus, 3000);
   }
 
-  // Escuchar ----------------------------------------------------------------
 
   void stopHands() {
     if (!hands) return;
@@ -584,7 +572,7 @@ class TiqoTalk extends ChangeNotifier {
   void _askDictation() {
     turns.add(TiqoTurn()
       ..askDictation = true
-      ..reply = tr('Shall I use your phone\'s dictation to understand you? It is made by your phone\'s maker or Google and may send the audio over the internet. If not, I just record a voice note here.', '¿Uso el dictado de tu móvil para entenderte? Es del fabricante o de Google y puede enviar el audio por internet. Si no, grabo una nota de voz y se queda aquí.'));
+      ..reply = !kIsWeb && (Platform.isIOS || Platform.isMacOS) ? tr('Shall I use Apple\'s dictation to understand you? It may send the audio over the internet. If not, I just record a voice note here.', '¿Uso el dictado de Apple para entenderte? Puede enviar el audio por internet. Si no, grabo una nota de voz y se queda aquí.') : tr('Shall I use your phone\'s dictation to understand you? It is made by your phone\'s maker or Google and may send the audio over the internet. If not, I just record a voice note here.', '¿Uso el dictado de tu móvil para entenderte? Es del fabricante o de Google y puede enviar el audio por internet. Si no, grabo una nota de voz y se queda aquí.'));
     feel(TiqoMood.talk, 2000);
   }
 

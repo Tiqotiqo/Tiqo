@@ -2,7 +2,6 @@ import '../../app/lang.dart';
 import '../../logic/csv.dart';
 import '../../logic/flashcards.dart';
 
-/// Lo que Tiqo puede sacar de un texto sin IA: tarjetas, definiciones y el índice. Nunca inventa nada.
 typedef CardDraft = ({String front, String back});
 
 final _bullet = RegExp(r'^\s*(?:>\s?)*(?:[-*+•]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)?');
@@ -12,11 +11,14 @@ final _is = RegExp(r'^(?:(?:el|la|los|las|un|una|the|a|an)\s+)?(.{3,48}?)\s+(?:e
 final _pronoun = RegExp(r'^(?:est[aeo]s?|es[aeo]s?|aquell\w+|que|lo|ell[ao]s?|él|it|this|that|these|those|there|they|he|she|we|i|you|what|which|who|here|aquí|hay|no|si|if|when|cuando|donde|where|como|how|and|but|y|pero)\b', caseSensitive: false);
 final _notTerm = RegExp(r'(https?|www\.|^\d+$|^(nota|note|ojo|ejemplo|example|p\. ?ej|importante|important|resumen|summary|deberes|homework|fecha|date|hora|time|autor|author)$)', caseSensitive: false);
 
-String _clean(String s) => s.replaceAll(RegExp(r'\*\*|__|`|==|\[\[|\]\]'), '').replaceAll(RegExp(r'^[*_]+|[*_]+$'), '').trim();
+String _clean(String s) => plainGaps(s).replaceAll(RegExp(r'\*\*|__|`|==|\[\[|\]\]'), '').replaceAll(RegExp(r'^[*_]+|[*_]+$'), '').trim();
+
+final _asIs = RegExp(r'```[\s\S]*?(?:```|$)|`[^`\n]*`|\$\$[\s\S]*?\$\$|\$[^$\n]*\$');
+
+String withoutGaps(String md) => !md.contains('{{') ? md : md.splitMapJoin(_asIs, onMatch: (m) => m[0]!, onNonMatch: plainGaps);
 
 String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-/// Definiciones escritas como «término: explicación», «término — explicación» o «X es un/la…».
 List<CardDraft> draftCards(String text, {int max = 24}) {
   final out = <String, CardDraft>{};
   var fenced = false;
@@ -48,7 +50,6 @@ List<CardDraft> draftCards(String text, {int max = 24}) {
   return out.values.take(max).toList();
 }
 
-/// Las que ya están escritas como tarjeta y, si no hay, las definiciones.
 List<CardDraft> cardsIn(String text) {
   final ready = parseCards('tiqo', text).where((c) => !c.reversed);
   if (ready.isNotEmpty) return [for (final c in ready) (front: c.front, back: c.back)];
@@ -82,7 +83,6 @@ TextBrief briefOf(String text) {
   return TextBrief(RegExp(r'[\p{L}\p{N}]+', unicode: true).allMatches(text).length, heads, lead);
 }
 
-/// Índice en Markdown, con los niveles tal como están.
 String outlineOf(TextBrief b, {int max = 14}) {
   if (b.heads.isEmpty) return b.lead;
   final top = b.heads.map((h) => h.$1).reduce((a, c) => a < c ? a : c);
@@ -92,7 +92,6 @@ String outlineOf(TextBrief b, {int max = 14}) {
   ].join('\n');
 }
 
-/// Filas y columnas de una tabla, o nulo si no lo es.
 (int, List<String>)? tableOf(String text) {
   final rows = parseCsv(text).where((r) => r.any((c) => c.trim().isNotEmpty)).toList();
   if (rows.length < 2 || rows.first.length < 2) return null;

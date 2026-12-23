@@ -14,15 +14,18 @@ import '../../data/app_state.dart';
 import '../ai/ask_tiqo.dart' show askTiqo;
 import '../common.dart' show Entrance, toast;
 import '../focus/focus_view.dart';
-import '../kit.dart' show reduceMotion;
+import '../kit.dart' show reduceMotion, touchUI;
 import '../mascot.dart';
+import '../../logic/reminders.dart' show Reminders;
 import '../../logic/tiqo_context.dart';
 import '../../data/models.dart' show Task;
+import '../../app/tokens.dart' show Mo;
+import '../../mobile/m_sheet_route.dart' show MSheetRoute;
 import 'tiqo_files.dart';
+import 'tiqo_ground.dart';
 import 'tiqo_mind.dart';
 import 'tiqo_talk.dart';
 
-/// Tiqo suelto por el escritorio: pasea, se deja coger, vuela si lo lanzas y a veces tiene algo que decirte.
 class MascotPet extends StatefulWidget {
   const MascotPet({super.key});
 
@@ -46,6 +49,28 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
   TiqoMood _mood = TiqoMood.walk;
   TiqoMood _rest = TiqoMood.idle;
   double _minX = 0, _maxX = 0, _floor = 0;
+
+  (double, double)? _gap;
+  bool _duck = false;
+  double _seek = 0;
+  static const _hide = 38.0;
+
+  double _off = 0, _offV = 0;
+
+  Rect? _perch;
+
+  bool _buried = false;
+  bool _crowd = false;
+
+  Offset? _away;
+  Offset _home = Offset.zero;
+  Size _screen = Size.zero;
+  bool _gone = false;
+
+  double _stir = 0;
+  int _layers = 0;
+  bool _picking = false;
+  Timer? _later;
   Dest? _dest;
   bool _side = Nav.instance.sidebar && Nav.instance.hasSidebar;
 
@@ -79,17 +104,21 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     TiqoGaze.join();
     _ticker = createTicker(_tick);
     if (MascotMotion.on) _ticker.start();
+    _watch();
     MascotCheer.cue.addListener(_cheer);
     MascotPoke.cue.addListener(_poke);
     Nav.instance.addListener(_onNav);
     FocusController.instance.addListener(_onFocus);
     TiqoTalk.open.addListener(_onPanel);
+    Reminders.instance.addListener(_stirred);
     HardwareKeyboard.instance.addHandler(_onKey);
   }
 
   @override
   void dispose() {
     _letGo?.cancel();
+    _later?.cancel();
+    Reminders.instance.removeListener(_stirred);
     TiqoTalk.catching = false;
     TiqoGaze.leave();
     MascotCheer.cue.removeListener(_cheer);
@@ -169,7 +198,6 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     _act(m, m == TiqoMood.dance ? 2.1 : 1.6);
   }
 
-  /// Pasarle el ratón por encima de un lado a otro es acariciarlo.
   void _stroke(double dx) {
     if (_held || _air != null || dx == 0) return;
     final now = DateTime.now();
@@ -183,7 +211,6 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     }
   }
 
-  /// Mientras el panel está abierto está dentro; al cerrarlo vuelve a su sitio de un salto.
   void _onPanel() {
     if (!mounted) return;
     _sayGen++;
@@ -195,7 +222,6 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     _act(TiqoMood.wave, 1.1);
   }
 
-  /// Solo cuenta a qué ritmo se escribe, nunca qué.
   bool _onKey(KeyEvent e) {
     if (e is! KeyDownEvent || (e.character ?? '').trim().isEmpty) return false;
     final now = DateTime.now();
@@ -227,7 +253,6 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     if (ask != null) unawaited(TiqoTalk.instance.send(ask));
   }
 
-  /// Un archivo se acerca: abre la boca. Se avisa para que nadie más lo recoja si cae sobre él.
   void _smell(Offset at) {
     final near = (at - _rect.center).distance < 96;
     _letGo?.cancel();
@@ -242,7 +267,6 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
 
   Timer? _letGo;
 
-  // En Linux el aviso de salida llega antes que el de soltar: se espera un poco para que nadie más lo recoja.
   void _lost() {
     _letGo?.cancel();
     _letGo = Timer(const Duration(milliseconds: 600), () => TiqoTalk.catching = false);
@@ -269,7 +293,16 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
 
   static bool _hidden(Dest? d) => d == Dest.canvas || d == Dest.board;
 
+  void _stirred() {
+    _stir = 1.2;
+    _seek = math.min(_seek, .05);
+  }
+
   void _onNav() {
+    if (Nav.instance.selecting != _picking) {
+      _picking = !_picking;
+      _stirred();
+    }
     final d = Nav.instance.dest;
     final side = Nav.instance.sidebar && Nav.instance.hasSidebar;
     if (side != _side && mounted) setState(() => _side = side);
@@ -282,6 +315,134 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
       _pause = 2.5 + _rnd.nextDouble() * 2;
       _set(_rest);
     }
+  }
+
+  bool _under = false;
+  Duration _looked = Duration.zero;
+
+  void _watch() => WidgetsBinding.instance.addPostFrameCallback((at) {
+        if (!mounted) return;
+        if (!_ticker.isTicking && !_gone) {
+          if ((at - _looked).inMilliseconds.abs() > 300) {
+            _looked = at;
+            _ground(now: true);
+          } else {
+            _later ??= Timer(const Duration(milliseconds: 320), () {
+              _later = null;
+              _ground(now: true);
+            });
+          }
+        }
+        var layers = 0;
+        Nav.instance.navigatorKey.currentState?.overlay?.context.findRenderObject()?.visitChildren((_) => layers++);
+        if (layers != _layers) {
+          _layers = layers;
+          _stirred();
+        }
+        Route<dynamic>? top;
+        Nav.instance.navigatorKey.currentState?.popUntil((r) {
+          top = r;
+          return true;
+        });
+        final under = top is RawDialogRoute || top is MSheetRoute;
+        if (under != _under) setState(() => _under = under);
+        _watch();
+      });
+
+  void _ground({bool now = false}) {
+    _seek = _stir > 0 ? .1 : .4;
+    if (!mounted || _gone || _held || _air != null || _maxX <= _minX) return;
+    final me = context.findRenderObject(), root = WidgetsBinding.instance.rootElement?.findRenderObject();
+    if (me == null || root == null || !me.attached || me is! RenderBox || !me.hasSize) return;
+    final at = me.localToGlobal(Offset.zero);
+    final floats = <Rect>[];
+    List<(double, double)> scan(double top, double bottom, [List<Rect>? into]) => [
+          for (final (a, b) in TiqoGround.free(root, Rect.fromLTRB(_minX, top, _maxX + size, bottom).shift(at), size, skip: me, floats: into)) (a - at.dx, b - at.dx),
+        ];
+    final was = (_gap, _perch, _duck, _buried, _away);
+    if (_pin != null) {
+      _aside(scan, at);
+    } else {
+      final x = _x < 0 ? _minX + (_maxX - _minX) * .3 : _x;
+      var g = TiqoGround.near(scan(_floor + 8, _floor + size, floats), x);
+      final far = g == null ? double.infinity : (x - x.clamp(g.$1, g.$2)).abs();
+      final up = far > (_perch == null ? 40 : 0) ? _climb(scan, [for (final f in floats) f.shift(-at)], x, far.isInfinite) : null;
+      if (up == null) {
+        _duck = g == null;
+        if (_duck) g = TiqoGround.near(scan(_floor + _hide + 2, _floor + size), x);
+        _buried = g == null;
+      } else {
+        g = up.$2;
+        _duck = _buried = false;
+      }
+      if (up?.$1 != _perch && (up == null || _perch == null)) _squashV += up == null ? 3 : -6;
+      _perch = up?.$1;
+      _gap = g;
+    }
+    _crowd = floats.isNotEmpty;
+    if (!now) {
+      if (was != (_gap, _perch, _duck, _buried, _away)) _frame.value++;
+      return;
+    }
+    final Offset to;
+    if (_pin != null) {
+      to = _away ?? _home;
+    } else {
+      final x = _x < 0 ? _minX + (_maxX - _minX) * .3 : _x, g = _gap;
+      _off = _aim;
+      _offV = 0;
+      to = Offset(g == null ? x : x.clamp(g.$1, g.$2), _floor + _off);
+    }
+    if (to == Offset(_x, _y) && was == (_gap, _perch, _duck, _buried, _away)) return;
+    _x = to.dx;
+    _y = to.dy;
+    _frame.value++;
+  }
+
+  double get _aim => _perch != null ? _perch!.top - size + _foot - _floor : (_buried ? size + 6 : (_duck ? _hide : 0));
+
+  static const _foot = 3.0;
+
+  (Rect, (double, double))? _climb(List<(double, double)> Function(double, double) scan, List<Rect> floats, double x, bool any) {
+    for (final f in floats) {
+      final lo = math.max(f.left + 14, _minX), hi = math.min(f.right - 14 - size, _maxX), top = f.top - size + _foot;
+      if (hi < lo || top < 8 || !any && (x + size < f.left || x > f.right)) continue;
+      final g = TiqoGround.near([
+        for (final (a, b) in scan(top + 8, f.top - 1))
+          if (math.min(b, hi) >= math.max(a, lo)) (math.max(a, lo), math.min(b, hi)),
+      ], x);
+      if (g != null) return (f, g);
+    }
+    return null;
+  }
+
+  void _aside(List<(double, double)> Function(double, double, [List<Rect>?]) scan, Offset at) {
+    _perch = null;
+    _gap = null;
+    _duck = _buried = false;
+    final found = <Rect>[];
+    scan(_home.dy, _home.dy + size, found);
+    final box = (_home & const Size(size, size)).deflate(6);
+    final f = [for (final r in found) r.shift(-at)].where((r) => r.overlaps(box)).firstOrNull;
+    if (f == null) {
+      _away = null;
+      return;
+    }
+    final spots = [
+      Offset(_home.dx, f.top - size + _foot),
+      Offset(f.left - size - 4, _home.dy),
+      Offset(f.right + 4, _home.dy),
+      Offset(_home.dx, f.bottom + 4),
+    ].where((o) => o.dx >= 0 && o.dy >= 0 && o.dx + size <= _screen.width && o.dy + size <= _screen.height).toList()
+      ..sort((a, b) => (a - _home).distance.compareTo((b - _home).distance));
+    _away = spots.where((o) => scan(o.dy + 8, o.dy + size - _foot - 1).any((g) => o.dx >= g.$1 && o.dx <= g.$2)).firstOrNull ?? spots.firstOrNull;
+  }
+
+  bool get _ghost {
+    if (_held || _air != null) return false;
+    if (_pin != null) return _away != null;
+    final g = _gap;
+    return _perch != null || _buried || g != null && _x >= 0 && (_x < g.$1 - 1 || _x > g.$2 + 1);
   }
 
   void _springs(double dt) {
@@ -318,6 +479,8 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
         v = Offset(v.dx * .7, -v.dy * .42);
       } else {
         _air = null;
+        _off = _offV = 0;
+        _stirred();
         _pause = 1;
         _act(TiqoMood.dizzy, 1.9);
         if (_high) _talk([tr('Again! Again!', '¡Otra vez! ¡Otra vez!'), tr('I saw my whole life go by. It was all ticks.', 'He visto pasar mi vida. Eran todo tics.'), tr('The ground is very hard here.', 'Qué duro está el suelo aquí.')][_rnd.nextInt(3)], 2600);
@@ -329,15 +492,18 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
   }
 
   void _tick(Duration e) {
-    // Paseando le bastan 30 cuadros por segundo; solo volando o en la mano va al ritmo de la pantalla.
     if (_air == null && !_held && (e - _last).inMilliseconds < 32) return;
     final dt = ((e - _last).inMicroseconds / 1e6).clamp(0.0, .034);
     _last = e;
     if (_maxX <= _minX) return;
     if (_x < 0) _x = _minX + (_maxX - _minX) * .3;
+    _seek -= dt;
+    _stir -= dt;
+    if (_seek <= 0) _ground(now: reduceMotion);
     if (reduceMotion) {
       if (_air != null) {
         _air = null;
+        _off = _offV = 0;
         _y = _floor;
         _frame.value++;
       }
@@ -353,7 +519,38 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     if (before != (_x, _y, _tilt, _squash)) _frame.value++;
   }
 
+  bool _makeRoom(double dt) {
+    if (_pin != null) {
+      final to = _away ?? _home, d = to - Offset(_x, _y);
+      if (d == Offset.zero) return false;
+      final k = d.distance < .4 ? 1.0 : math.min(1.0, dt * 10);
+      _x += d.dx * k;
+      _y += d.dy * k;
+      return false;
+    }
+    final aim = _aim;
+    if (_off != aim || _offV != 0) {
+      _offV += ((aim - _off) * 240 - _offV * 26) * dt;
+      _off += _offV * dt;
+      if ((_off - aim).abs() < .3 && _offV.abs() < 6) {
+        _off = aim;
+        _offV = 0;
+      }
+      _y = _floor + _off;
+    }
+    final g = _gap;
+    if (g == null || (_x >= g.$1 - 1 && _x <= g.$2 + 1)) return false;
+    final to = _x < g.$1 ? g.$1 : g.$2, step = 260 * dt;
+    _dir = (to - _x).sign;
+    _x = (to - _x).abs() <= step ? to : _x + _dir * step;
+    _set(TiqoMood.walk);
+    _react = 0;
+    _pause = 0;
+    return true;
+  }
+
   void _live(double dt) {
+    if (_makeRoom(dt)) return;
     if (_react > 0) {
       _react -= dt;
       if (_react <= 0) {
@@ -386,14 +583,13 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     if (_quiet <= 0) {
       _quiet = 60;
       final nav = Navigator.maybeOf(Nav.instance.navigatorKey.currentContext ?? context);
-      final tip = _say == null && still < 60 && !(nav?.canPop() ?? false) ? tiqoTip() : null;
+      final tip = _say == null && !_crowd && still < 60 && !(nav?.canPop() ?? false) ? tiqoTip() : null;
       if (tip != null) {
         _quiet = 25 * 60;
         return _offer(tip);
       }
     }
 
-    // Si te acercas, se para y te mira.
     final at = TiqoGaze.at;
     final near = at != null && still < 4 && (at - Offset(_x + size / 2, _y + size / 2)).distance < 110;
     if (_pin != null || near) {
@@ -415,8 +611,9 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     }
     _set(TiqoMood.walk);
     var x = _x + _dir * 44 * dt;
-    if (x <= _minX || x >= _maxX) {
-      x = x.clamp(_minX, _maxX);
+    final lo = _gap?.$1 ?? _minX, hi = _gap?.$2 ?? _maxX;
+    if (x <= lo || x >= hi) {
+      x = x.clamp(lo, hi);
       _dir = -_dir;
     }
     _x = x;
@@ -429,7 +626,6 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
 
   void _release(Offset v, Size screen) {
     final had = _pin != null;
-    // Con impulso sale volando; soltado con cuidado, se sienta ahí.
     if (v.distance > 700 && _ticker.isActive && !reduceMotion) {
       if (had) AppState.instance.setSetting('mascotPin', const []);
       setState(() {
@@ -440,6 +636,8 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
       });
       return;
     }
+    _away = null;
+    _home = Offset(_x, _y);
     AppState.instance.setSetting('mascotPin', [_x / screen.width, _y / screen.height]);
     setState(() {
       _held = false;
@@ -454,23 +652,21 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
   Widget build(BuildContext context) {
     final on = context.select<AppState, bool>((s) => s.setting('mascot', true) && s.setting('mascotWalk', true));
     if (!on) {
-      _ticker.muted = true;
+      _ticker.muted = _gone = true;
       return const SizedBox.shrink();
     }
     final screen = MediaQuery.sizeOf(context);
     return ListenableBuilder(
         listenable: Listenable.merge([MascotStage.zen, TiqoTalk.open]),
         builder: (context, _) {
-          // Si no se le ve, tampoco gasta.
-          final gone = screen.width < 700 || _hidden(Nav.instance.dest) || MascotStage.zen.value || TiqoTalk.open.value;
-          _ticker.muted = gone;
+          final gone = touchUI(context) || screen.width < 700 || _hidden(Nav.instance.dest) || MascotStage.zen.value || TiqoTalk.open.value;
+          _ticker.muted = _gone = gone;
           return gone ? const SizedBox.shrink() : _stage(context, screen);
         });
   }
 
   Widget _stage(BuildContext context, Size screen) {
     final railed = context.select<AppState, bool>((s) => s.setting('layout', 'studio') == 'studio');
-    // Con el panel de listas abierto pasea a su derecha: su pie se toca.
     final panel = context.select<AppState, double>((s) => s.setting('sideSide', 'left') == 'left' ? (s.setting<num>('sideWidth', 264.0)).toDouble() + 8 : 0);
     _minX = (railed ? 70 : 12) + (railed && _side && screen.width > 760 ? panel : 0);
     _maxX = screen.width - size - 12;
@@ -478,14 +674,22 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     final pin = _pin;
     if (!_held && _air == null) {
       if (pin != null) {
-        _x = (pin.dx * screen.width).clamp(0.0, screen.width - size);
-        _y = (pin.dy * screen.height).clamp(0.0, screen.height - size - 4);
+        _home = Offset((pin.dx * screen.width).clamp(0.0, screen.width - size), (pin.dy * screen.height).clamp(0.0, screen.height - size - 4));
+        if (screen != _screen) _away = null;
+        if (_x < 0 || screen != _screen || !_ticker.isTicking) {
+          final to = _away ?? _home;
+          _x = to.dx;
+          _y = to.dy;
+        }
       } else {
-        _y = _floor;
+        _away = null;
+        _y = _floor + _off;
         if (_x > _maxX) _x = _maxX;
         if (_x >= 0 && _x < _minX) _x = _minX;
       }
     }
+    _screen = screen;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ground(now: !_ticker.isTicking || _x < 0));
     final body = MouseRegion(
       cursor: _held ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
       onHover: (e) => _stroke(e.delta.dx),
@@ -521,7 +725,6 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
         child: Semantics(button: true, label: tr('Tiqo: ask him anything', 'Tiqo: pídele lo que quieras'), child: Mascot(mood: _food ? TiqoMood.hungry : _mood, size: size, flip: _dir < 0 && pin == null && !_held)),
       ),
     );
-    // Una tarea soltada encima abre el panel con ella delante.
     final mouth = DragTarget<String>(
       onWillAcceptWithDetails: (d) {
         final ok = AppState.instance.tasks.containsKey(d.data);
@@ -554,7 +757,7 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
               transform: Matrix4.identity()
                 ..rotateZ(_tilt)
                 ..scaleByDouble(1 + _squash * .8, 1 - _squash, 1, 1),
-              child: child,
+              child: IgnorePointer(ignoring: _ghost, child: child),
             ),
           ),
           if (say != null)
@@ -582,13 +785,22 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
         ]);
       },
     );
-    if (!isDesktop) return stage;
+    final out = reduceMotion ? Duration.zero : Mo.fast;
+    final shown = IgnorePointer(
+      ignoring: _under,
+      child: AnimatedOpacity(
+        opacity: _under ? 0 : 1,
+        duration: out,
+        child: AnimatedSlide(offset: Offset(0, _under ? .06 : 0), duration: out, curve: Mo.ease, child: stage),
+      ),
+    );
+    if (!isDesktop) return shown;
     return DropTarget(
       onDragEntered: (d) => _smell(d.localPosition),
       onDragUpdated: (d) => _smell(d.localPosition),
       onDragExited: (_) => _lost(),
       onDragDone: _eat,
-      child: stage,
+      child: shown,
     );
   }
 }

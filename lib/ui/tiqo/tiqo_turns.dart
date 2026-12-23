@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../dots.dart' show pigment;
 import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../app/nav.dart';
@@ -35,9 +36,8 @@ class TiqoBubble extends StatelessWidget {
       );
 }
 
-/// Algo que Tiqo tiene delante, con su cruz para que deje de mirarlo.
 class TiqoChip extends StatelessWidget {
-  const TiqoChip({super.key, required this.icon, required this.label, this.onRemove, this.color = C.muted, this.image, this.tip});
+  TiqoChip({super.key, required this.icon, required this.label, this.onRemove, Color? color, this.image, this.tip}) : color = color ?? C.muted;
   factory TiqoChip.file(TiqoFile f, {VoidCallback? onRemove}) {
     final (icon, color) = fileKind(f.isImage && fileExt(f.name).isEmpty ? '${f.name}.png' : (fileExt(f.name).isEmpty ? '${f.name}.txt' : f.name));
     return TiqoChip(icon: icon, color: color, label: f.name, image: f.isImage ? f : null, onRemove: onRemove);
@@ -62,7 +62,7 @@ class TiqoChip extends StatelessWidget {
         else
           Icon(icon, size: 16, color: color),
         const SizedBox(width: Sp.sm),
-        Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text))),
+        Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text))),
         if (onRemove != null)
           Semantics(
             button: true,
@@ -92,15 +92,15 @@ class TiqoTurnView extends StatelessWidget {
         Entrance(
           offset: 6,
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (t.failed) const Padding(padding: EdgeInsets.only(right: Sp.sm, top: 2), child: Icon(Ic.triangleAlert, size: 16, color: C.late)),
-            Expanded(child: TiqoRich(t.reply, selectable: !t.busy, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w500, color: C.text, height: 1.45))),
+            if (t.failed) Padding(padding: EdgeInsets.only(right: Sp.sm, top: 2), child: Icon(Ic.triangleAlert, size: 16, color: C.late)),
+            Expanded(child: TiqoRich(t.reply, selectable: !t.busy, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w500, color: C.text, height: 1.45))),
           ]),
         ),
       if (t.done.isNotEmpty) _Done(t.done),
       if (a != null && a.tasks.isNotEmpty) _Tasks(a.tasks),
       if (a != null && a.picks.isNotEmpty && !a.start && !(a.picks.length == 1 && t.noteId == null)) _Piles(a.picks),
       if (t.drafts.isNotEmpty) _Drafts(t),
-      for (final n in t.notes) Text(n, style: const TextStyle(fontSize: Fs.sm, height: 1.4, color: C.dim)),
+      for (final n in t.notes) Text(n, style: TextStyle(fontSize: Fs.sm, height: 1.4, color: C.dim)),
     ];
     final acts = _acts(context, talk);
     if (acts.isNotEmpty) parts.add(Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: acts));
@@ -109,7 +109,6 @@ class TiqoTurnView extends StatelessWidget {
     ]);
   }
 
-  /// Lo que se puede hacer con esta respuesta. El primero es el que casi siempre quieres.
   List<Widget> _acts(BuildContext context, TiqoTalk talk) {
     final t = turn, a = t.said;
     if (t.busy) return const [];
@@ -140,7 +139,6 @@ class TiqoTurnView extends StatelessWidget {
   }
 }
 
-/// Lo que ha hecho, una línea por cosa.
 class _Done extends StatelessWidget {
   const _Done(this.done);
   final List<String> done;
@@ -159,7 +157,7 @@ class _Done extends StatelessWidget {
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   SizedBox(height: 20, child: Icon(d.startsWith('✗ ') ? Ic.x : Ic.check, size: 16, color: d.startsWith('✗ ') ? C.late : C.green)),
                   const SizedBox(width: Sp.sm + 2),
-                  Expanded(child: Text(d.startsWith('✗ ') ? d.substring(2) : d, style: const TextStyle(fontSize: Fs.md, color: C.text, height: 20 / Fs.md, fontWeight: FontWeight.w500))),
+                  Expanded(child: Text(d.startsWith('✗ ') ? d.substring(2) : d, style: TextStyle(fontSize: Fs.md, color: C.text, height: 20 / Fs.md, fontWeight: FontWeight.w500))),
                 ]),
               ),
             ),
@@ -169,7 +167,6 @@ class _Done extends StatelessWidget {
 
 Color _boxColor(BuildContext context) => MediaQuery.sizeOf(context).width < 600 ? C.s6 : C.s3;
 
-/// Las tareas de una respuesta, para tacharlas o abrirlas sin salir de aquí.
 class _Tasks extends StatefulWidget {
   const _Tasks(this.tasks);
   final List<Task> tasks;
@@ -220,7 +217,7 @@ class _TasksState extends State<_Tasks> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: t.isOpen ? C.text : C.faint, decoration: t.isOpen ? null : TextDecoration.lineThrough)),
                     ),
-                    if (t.due != null) Padding(padding: const EdgeInsets.only(left: Sp.sm), child: Text(fmtDue(t, now), style: const TextStyle(fontSize: Fs.xs, color: C.faint))),
+                    if (t.due != null) Padding(padding: const EdgeInsets.only(left: Sp.sm), child: Text(fmtDue(t, now), style: TextStyle(fontSize: Fs.xs, color: C.faint))),
                   ]),
                 ),
               ),
@@ -237,7 +234,6 @@ class _TasksState extends State<_Tasks> {
   }
 }
 
-/// Montones entre los que elegir qué repasar.
 class _Piles extends StatelessWidget {
   const _Piles(this.piles);
   final List<TiqoPile> piles;
@@ -257,14 +253,14 @@ class _Piles extends StatelessWidget {
             builder: (h) {
               final exam = p.cards.map((c) => c.examDay(now)).nonNulls.fold<DateTime?>(null, (a, b) => a == null || b.isBefore(a) ? b : a);
               return Row(children: [
-                Container(width: 12, height: 12, decoration: BoxDecoration(color: p.subject == null ? C.violet : Color(p.subject!.color), borderRadius: BorderRadius.circular(4))),
+                Container(width: 12, height: 12, decoration: BoxDecoration(color: p.subject == null ? C.violet : pigment(Color(p.subject!.color)), borderRadius: BorderRadius.circular(4))),
                 const SizedBox(width: Sp.md),
-                Expanded(child: Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text))),
+                Expanded(child: Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text))),
                 const SizedBox(width: Sp.sm),
                 Text([
                   p.cards.length == 1 ? tr('1 card', '1 tarjeta') : tr('${p.cards.length} cards', '${p.cards.length} tarjetas'),
                   if (exam != null) tr('exam ${inDays(calDays(now, exam))}', 'examen ${inDays(calDays(now, exam))}'),
-                ].join(' · '), style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                ].join(' · '), style: TextStyle(fontSize: Fs.xs, color: C.faint)),
                 const SizedBox(width: Sp.sm),
                 Icon(Ic.chevronRight, size: 16, color: h ? C.text : C.dim),
               ]);
@@ -275,7 +271,6 @@ class _Piles extends StatelessWidget {
   }
 }
 
-/// Tarjetas propuestas: se quitan las que sobran y se guardan de una vez.
 class _Drafts extends StatelessWidget {
   const _Drafts(this.t);
   final TiqoTurn t;
@@ -303,7 +298,7 @@ class _Drafts extends StatelessWidget {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(d.front, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text, height: 1.35, decoration: t.skip.contains(i) ? TextDecoration.lineThrough : null)),
-                        Text(d.back, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.4)),
+                        Text(d.back, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.4)),
                       ]),
                     ),
                     const SizedBox(width: Sp.sm),
@@ -320,7 +315,6 @@ class _Drafts extends StatelessWidget {
   }
 }
 
-/// Tres puntos que respiran mientras piensa.
 class TiqoDots extends StatefulWidget {
   const TiqoDots({super.key});
   @override

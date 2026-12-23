@@ -13,7 +13,6 @@ import '../../logic/nlp.dart';
 import '../focus/focus_view.dart';
 import '../mascot.dart' show TiqoMood;
 
-/// Lo que Tiqo contesta con lo que hay en el dispositivo, sin IA.
 class TiqoAnswer {
   const TiqoAnswer(this.text, {this.tasks = const [], this.done = const [], this.go, this.addInstead = false, this.mood = TiqoMood.idle, this.noteId, this.picks = const [], this.start = false, this.focus = false, this.connect = false});
   final String text;
@@ -21,23 +20,18 @@ class TiqoAnswer {
   final List<String> done;
   final Dest? go;
 
-  /// La frase también podría ser una tarea: se ofrece apuntarla.
   final bool addInstead;
   final TiqoMood mood;
   final String? noteId;
 
-  /// Montones de tarjetas entre los que elegir. Con [start] se empieza el primero sin preguntar.
   final List<TiqoPile> picks;
   final bool start;
 
-  /// Ofrece un rato de foco.
   final bool focus;
 
-  /// Para esto hace falta una IA y no la hay.
   final bool connect;
 }
 
-/// Un montón de tarjetas listo para repasar. Sin [keep] es solo práctica: no toca lo que se recuerda de ellas.
 class TiqoPile {
   const TiqoPile(this.title, this.cards, {this.subject, this.keep = true});
   final String title;
@@ -46,7 +40,6 @@ class TiqoPile {
   final bool keep;
 }
 
-/// Algo que merece la pena decir ahora, con un botón que lo resuelve.
 class TiqoTip {
   const TiqoTip(this.id, this.text, this.action, this.run);
   final String id;
@@ -85,7 +78,6 @@ void moveTo(List<Task> list, DateTime day, String label) => AppState.instance.ba
       t.due = DateTime(day.year, day.month, day.day, d.hour, d.minute);
     });
 
-/// Huecos de al menos media hora entre lo que tiene hora, desde ahora hasta las 22.
 List<(DateTime, DateTime)> freeSlots(DateTime now) {
   final day = dateOnly(now);
   final end = DateTime(day.year, day.month, day.day, 22);
@@ -114,7 +106,6 @@ String inDays(int d) => d == 0 ? tr('today', 'hoy') : (d == 1 ? tr('tomorrow', '
 
 int cardsToday(DateTime now) => Deck.all(Vault.instance).where((c) => c.due(now)).length;
 
-/// «Hay que…», «Tengo que…» o «Cuando llegue…» no preguntan nada: son cosas que apuntar.
 bool _asks(String raw, String q) =>
     raw.contains('?') ||
     RegExp(r"^(que (tengo|hay|toca|me|queda\w*|hago|he|hice|estudio|repaso|deberia|examen\w*|vence|esta)|cuando (es|son|tengo|estoy|toca|empieza|hay|me)|cuant\w+|cual\w*|hay (algo|algun\w*|tarea\w*|examen\w*|hueco\w*)|tengo (algo|algun\w*|hueco\w*|tarea\w*|libre)|what|what's|when('s| is| are| am i| do i)|how (long|many|much|am|is|did)|which|do i|am i|is there|show me|muestrame|ensename|dime|tell me)\b").hasMatch(q);
@@ -136,7 +127,6 @@ Subject? subjectNamed(String raw) {
   return hits.length == 1 ? hits.first : null;
 }
 
-/// Lo que toca repasar, asignatura por asignatura: primero la del examen más cercano.
 List<TiqoPile> tiqoPiles(DateTime now) {
   final all = Deck.all(Vault.instance);
   final out = <TiqoPile>[
@@ -186,7 +176,6 @@ TiqoAnswer _studyAnswer(Subject? s, DateTime now, {bool ask = false}) {
   return TiqoAnswer(picks.length == 1 ? tr('Here we go.', 'Vamos allá.') : tr('What shall we review?', '¿Qué repasamos?'), picks: picks, start: picks.length == 1, mood: TiqoMood.point);
 }
 
-/// El día del que se habla en «a mañana», «el lunes» o «al 3 de enero».
 DateTime? _dayIn(String words, DateTime now) {
   final p = parseQuick('x $words', now);
   return p.title.trim() == 'x' && p.due != null ? dateOnly(p.due!) : null;
@@ -245,7 +234,6 @@ String _quip(int i) => switch (i) {
       _ => tr('Why do I never lose? Because I am always checked.', '¿Por qué nunca suspendo? Porque siempre me ponen un tic.'),
     };
 
-/// Nulo cuando la frase no es una pregunta ni una orden que conozca: entonces es una tarea.
 TiqoAnswer? tiqoAnswer(String raw, {DateTime? at}) {
   final now = at ?? DateTime.now();
   final today = dateOnly(now), tomorrow = addDays(today, 1);
@@ -266,7 +254,6 @@ TiqoAnswer? tiqoAnswer(String raw, {DateTime? at}) {
     );
   }
 
-  // Estudiar: «ayúdame con física» empieza ya; «repasar física» también podría ser una tarea, así que pregunta.
   final study = tiqoStudy(raw, at: now);
   if (study != null) return study;
 
@@ -297,7 +284,6 @@ TiqoAnswer? tiqoAnswer(String raw, {DateTime? at}) {
     return TiqoAnswer('', done: [n.title.isEmpty ? tr('New note', 'Nota nueva') : tr('Note created: ${n.title}', 'Nota creada: ${n.title}')], noteId: n.id, mood: TiqoMood.write);
   }
 
-  // Aplazar solo si la tarea existe tal cual y lo que sigue es un día.
   final put = RegExp(r'^(?:pospon|aplaza|retrasa|mueve|pasa|cambia|postpone|delay|snooze|move|push|reschedule) (?:la tarea |lo de |the task )?(.+?) (?:a|al|para|hasta|to|until|for) (.+)$').firstMatch(q);
   if (put != null) {
     final day = _dayIn(put[2]!, now);
@@ -409,14 +395,12 @@ TiqoAnswer? tiqoAnswer(String raw, {DateTime? at}) {
     if (list.isEmpty) return TiqoAnswer(tr('Nothing for $name.', 'Nada para $name.') + extra, mood: late > 0 ? TiqoMood.look : TiqoMood.happy);
     return TiqoAnswer(tr('You have ${_n(list.length, 'task', 'tasks', '', '')} for $name.', 'Tienes ${_n(list.length, '', '', 'tarea', 'tareas')} para $name.') + extra, tasks: list);
   }
-  // Una pregunta de verdad que no sé contestar no se apunta a escondidas como tarea.
   if (raw.trim().endsWith('?')) {
     return TiqoAnswer(tr('I can\'t answer that on my own. With an AI connected, I can.', 'Eso no lo sé responder por mi cuenta. Con una IA conectada, sí.'), connect: true, addInstead: true, mood: TiqoMood.look);
   }
   return null;
 }
 
-/// Las órdenes de estudiar, que funcionan igual con IA o sin ella.
 TiqoAnswer? tiqoStudy(String raw, {DateTime? at}) {
   final now = at ?? DateTime.now();
   final q = _fold(raw);
@@ -434,7 +418,6 @@ TiqoAnswer? tiqoStudy(String raw, {DateTime? at}) {
   return null;
 }
 
-/// Todo lo que se sabe de una asignatura: tareas suyas, examen y tarjetas.
 TiqoAnswer subjectAnswer(Subject s, DateTime now) {
   final slug = subjectSlug(s), words = _words(s.name);
   final tasks = [
@@ -451,7 +434,6 @@ TiqoAnswer subjectAnswer(Subject s, DateTime now) {
   return TiqoAnswer(bits.isEmpty ? tr('Nothing pending in ${s.name}.', 'No hay nada pendiente de ${s.name}.') : bits.join(' '), tasks: tasks, picks: [?p], mood: bits.isEmpty ? TiqoMood.happy : TiqoMood.think);
 }
 
-/// Frases que ahora mismo tienen sentido. Las que acaban en puntos suspensivos se escriben, no se envían.
 List<String> tiqoStarters(DateTime now) {
   final late = lateTasks(now).length;
   return [
@@ -472,7 +454,6 @@ void tipSeen(String id) {
   AppState.instance.setSetting('tiqoSeen', [dayKey(now), ..._seen(now), id]);
 }
 
-/// Como mucho un aviso de cada tipo al día, y solo si hay algo que hacer con él.
 TiqoTip? tiqoTip({DateTime? at, Set<String> skip = const {}}) {
   final s = AppState.instance;
   if (!s.setting('mascot', true) || !s.setting('mascotTips', true)) return null;

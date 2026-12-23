@@ -29,7 +29,6 @@ import 'tiqo_study.dart';
 import 'tiqo_talk.dart';
 import 'tiqo_turns.dart';
 
-/// Donde se habla con Tiqo: él arriba, la conversación en medio y la caja abajo.
 class TiqoPanel extends StatefulWidget {
   const TiqoPanel({super.key, this.voice = false, this.prompt, this.ate = false});
   final bool voice;
@@ -134,7 +133,6 @@ class _TiqoPanelState extends State<TiqoPanel> {
     });
   }
 
-  // Tocarlo -----------------------------------------------------------------
 
   void _poke() {
     final now = DateTime.now();
@@ -162,7 +160,6 @@ class _TiqoPanelState extends State<TiqoPanel> {
     _say(tr('That tickles!', '¡Que me haces cosquillas!'));
   }
 
-  // Escribir ----------------------------------------------------------------
 
   void _typed() {
     final t = _input.text;
@@ -170,7 +167,6 @@ class _TiqoPanelState extends State<TiqoPanel> {
     final added = t.length - _len;
     _wake();
     if (added > 900) {
-      // Un texto largo pegado estorba en la caja: pasa a ser un adjunto.
       final at = _input.selection.baseOffset.clamp(added, t.length);
       final long = t.substring(at - added, at), rest = t.replaceRange(at - added, at, '');
       _len = rest.length;
@@ -229,7 +225,6 @@ class _TiqoPanelState extends State<TiqoPanel> {
     Nav.instance.go(d);
   }
 
-  // Cara y voz --------------------------------------------------------------
 
   TiqoMood get _mood {
     final ear = talk.ear;
@@ -333,7 +328,6 @@ class _TiqoPanelState extends State<TiqoPanel> {
             ),
             if (talk.turns.isNotEmpty && talk.hasFront && talk.ear == null && !talk.busy && talk.turns.last.drafts.isEmpty) _again(),
             _composer(ai),
-            // Con la conversación en marcha, esto mismo está arriba, junto a él.
             if (!small || talk.turns.isEmpty) _foot(s, ai),
           ],
         ]),
@@ -369,7 +363,6 @@ class _TiqoPanelState extends State<TiqoPanel> {
           }),
       ];
 
-  // Sin nada dicho todavía --------------------------------------------------
 
   static IconData _icon(TiqoDo d) => switch (d) {
         TiqoDo.summarize => Ic.alignLeft,
@@ -426,7 +419,6 @@ class _TiqoPanelState extends State<TiqoPanel> {
         ),
       );
 
-  /// Lo mismo que al principio, en una fila, para seguir con lo que hay delante.
   Widget _again() {
     final list = [for (final d in talk.canDo) if (doName(d) != talk.turns.last.asked) d];
     return Padding(
@@ -448,7 +440,6 @@ class _TiqoPanelState extends State<TiqoPanel> {
       );
   }
 
-  // Caja --------------------------------------------------------------------
 
   Widget _composer(bool ai) {
     final ear = talk.ear;
@@ -461,7 +452,7 @@ class _TiqoPanelState extends State<TiqoPanel> {
     return AnimatedContainer(
       duration: Mo.base,
       curve: Mo.ease,
-      decoration: BoxDecoration(color: _drag ? C.picked : C.s7, borderRadius: BorderRadius.circular(R.x2 + 2)),
+      decoration: BoxDecoration(color: _drag ? C.picked : (C.light ? C.fill : C.s7), borderRadius: BorderRadius.circular(R.x2 + 2)),
       padding: const EdgeInsets.all(6),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AnimatedSize(
@@ -499,7 +490,7 @@ class _TiqoPanelState extends State<TiqoPanel> {
                 contentInsertionConfiguration: ContentInsertionConfiguration(onContentInserted: (c) {
                   if (c.data != null) talk.attach([TiqoFile(name: tr('Pasted image.png', 'Imagen pegada.png'), mime: c.mimeType, bytes: c.data)]);
                 }),
-                style: const TextStyle(fontSize: Fs.base, color: C.text, height: 1.35),
+                style: TextStyle(fontSize: Fs.base, color: C.text, height: 1.35),
                 decoration: InputDecoration(
                   isDense: true,
                   filled: false,
@@ -516,7 +507,7 @@ class _TiqoPanelState extends State<TiqoPanel> {
                               ? tr('Tell me however you like…', 'Cuéntamelo como quieras…')
                               : tr('Dentist tomorrow at 10…', 'Mañana a las 10 dentista…'),
                   hintMaxLines: 1,
-                  hintStyle: const TextStyle(color: C.faint),
+                  hintStyle: TextStyle(color: C.faint),
                 ),
               )),
             ),
@@ -527,13 +518,11 @@ class _TiqoPanelState extends State<TiqoPanel> {
       ]);
 
   Widget _foot(AppState s, bool ai) {
-    // Escuchando, a dónde va la voz ya se dice arriba.
     final text = talk.ear != null ? '' : _where(s, ai);
     return Padding(
-      // El texto empieza donde el botón de adjuntar y el enlace acaba donde el de enviar.
       padding: const EdgeInsets.only(left: 17, top: Sp.sm, right: Sp.sm),
       child: Row(children: [
-        Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xxs, color: C.faint, height: 1.3))),
+        Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xxs, color: C.faint, height: 1.3))),
         if (destOn(Dest.ai))
           Hover(
             onTap: () => _go(Dest.ai),
@@ -560,7 +549,6 @@ IconData viewIcon(String kind) {
   return Ic.eye;
 }
 
-/// Pegar funciona como siempre; si lo que hay es una imagen, además se la queda Tiqo.
 class _Paste extends Action<PasteTextIntent> {
   _Paste(this.also);
   final VoidCallback also;
@@ -572,7 +560,6 @@ class _Paste extends Action<PasteTextIntent> {
   }
 }
 
-/// La primera línea queda centrada con los botones de 40 y la caja crece hacia arriba.
 class _Tall extends StatelessWidget {
   const _Tall({required this.child});
   final Widget child;
@@ -600,14 +587,13 @@ class _Idea extends StatelessWidget {
               Icon(icon, size: 18, color: h ? C.text : C.muted),
               const SizedBox(width: 15),
               Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w500, color: h ? C.text : C.text2))),
-              AnimatedOpacity(duration: Mo.fast, opacity: h ? 1 : 0, child: const Icon(Ic.arrowUp, size: 15, color: C.muted)),
+              AnimatedOpacity(duration: Mo.fast, opacity: h ? 1 : 0, child: Icon(Ic.arrowUp, size: 15, color: C.muted)),
             ]),
           ),
         ),
       );
 }
 
-/// Tiqo grande cuando no hay nada dicho; a un lado, más pequeño, cuando hay conversación.
 class _Stage extends StatelessWidget {
   const _Stage({required this.small, required this.phone, required this.mood, required this.glance, required this.level, required this.title, required this.sub, required this.busy, required this.onPoke, required this.onRub, required this.tools});
   final bool small, phone, busy;
@@ -622,7 +608,6 @@ class _Stage extends StatelessWidget {
   Widget _words(double scale) {
     final style = TextStyle(fontSize: small ? Fs.lg : Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: small ? -.2 : -.4, height: 1.25);
     final lines = sub.isEmpty ? 2 : 1;
-    // Las palabras sueltas crecen dos veces con la letra grande: ahí va el texto normal.
     if (scale > 1) return Text(title, maxLines: lines, overflow: TextOverflow.ellipsis, textAlign: small ? TextAlign.start : TextAlign.center, style: style);
     return BlurIn(title, key: ValueKey(title), maxLines: lines, style: style);
   }
@@ -687,18 +672,16 @@ class _Stage extends StatelessWidget {
                 ),
               ),
               if (sub.isNotEmpty) const SizedBox(height: 2),
-              if (sub.isNotEmpty) Text(sub, maxLines: small && tools.length > 2 || small && scale > 1.15 ? 2 : 1, overflow: TextOverflow.ellipsis, textAlign: small ? TextAlign.start : TextAlign.center, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, height: 1.3)),
+              if (sub.isNotEmpty) Text(sub, maxLines: small && tools.length > 2 || small && scale > 1.15 ? 2 : 1, overflow: TextOverflow.ellipsis, textAlign: small ? TextAlign.start : TextAlign.center, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, height: 1.3)),
             ]),
           ),
         ),
-        // El dibujo de cada botón, no su hueco, acaba en el borde de lo de abajo.
         AnimatedPositioned(duration: d, curve: Mo.enter, right: -(btn - 18) / 2 + 6, top: small ? 34 - btn / 2 : 0, child: Row(mainAxisSize: MainAxisSize.min, children: tools)),
       ]),
     );
   }
 }
 
-/// El botón redondo de la derecha: micrófono, enviar o parar, según toque.
 class _Main extends StatelessWidget {
   const _Main({required this.state, required this.sendTip, required this.onTap});
   final int state;
@@ -709,8 +692,8 @@ class _Main extends StatelessWidget {
   Widget build(BuildContext context) {
     final tip = switch (state) { 0 => tr('Say it out loud', 'Decírmelo en voz'), 1 => sendTip, _ => tr('Stop', 'Parar') };
     final Widget face = switch (state) {
-      0 => const Icon(SolarIconsOutline.microphone, size: 20, color: C.text),
-      1 => const Icon(IcF.arrowUp, size: 20, color: C.onPrimary),
+      0 => Icon(SolarIconsOutline.microphone, size: 20, color: C.text),
+      1 => Icon(IcF.arrowUp, size: 20, color: C.onPrimary),
       _ => Container(width: 12, height: 12, decoration: BoxDecoration(color: C.text, borderRadius: BorderRadius.circular(3))),
     };
     return Tooltip(
@@ -740,7 +723,6 @@ class _Main extends StatelessWidget {
   }
 }
 
-/// La caja mientras escucha: la onda de tu voz entre cancelar y terminar.
 class _Hearing extends StatelessWidget {
   const _Hearing({super.key, required this.ear, required this.hands, required this.onDrop});
   final TiqoEar ear;
@@ -757,12 +739,12 @@ class _Hearing extends StatelessWidget {
             child: SizedBox(
               height: 40,
               child: ear.working
-                  ? Align(alignment: Alignment.centerLeft, child: Shimmer(child: Text(tr('Turning it into text…', 'Pasándolo a texto…'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted))))
+                  ? Align(alignment: Alignment.centerLeft, child: Shimmer(child: Text(tr('Turning it into text…', 'Pasándolo a texto…'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted))))
                   : Semantics(label: tr('Listening', 'Escuchando'), child: RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: VoiceWave(ear.levels, ear.levels.length)))),
             ),
           ),
           const SizedBox(width: Sp.md),
-          if (ear.way == EarWay.record && !ear.working) Text(fmtClock(ear.elapsed), style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
+          if (ear.way == EarWay.record && !ear.working) Text(fmtClock(ear.elapsed), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
           const SizedBox(width: Sp.sm),
           Tooltip(
             message: tr('Done talking', 'Ya está'),
@@ -783,7 +765,6 @@ class _Hearing extends StatelessWidget {
       );
 }
 
-/// La voz de verdad, barra a barra: entra por la derecha y se va por la izquierda.
 class VoiceWave extends CustomPainter {
   VoiceWave(this.levels, this.at);
   final List<double> levels;

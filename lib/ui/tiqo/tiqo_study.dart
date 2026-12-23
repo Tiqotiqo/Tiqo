@@ -9,19 +9,20 @@ import '../../app/lang.dart';
 import '../../data/models.dart';
 import '../../data/vault.dart';
 import '../../logic/flashcards.dart';
+import 'tiqo_know.dart';
 import '../common.dart';
 import '../dots.dart';
 import '../focus/focus_view.dart' show FocusController;
 import '../kit.dart';
 import '../mascot.dart';
+import '../../logic/note_gaps.dart';
 import '../notes/md_blocks.dart';
 import '../notes/md_extras.dart' show noteImage;
 import '../notes/notes_view.dart' show mdStyle;
-import '../study/cards_session.dart' show gapText, gradeNames;
+import '../study/cards_session.dart' show cardQuestion, gapText, gradeNames;
 import '../voice/speech.dart';
 import 'tiqo_mind.dart' show TiqoPile;
 
-/// Una vuelta de tarjetas con Tiqo: él pregunta, tú enseñas la respuesta y dices qué tal.
 class TiqoRound extends ChangeNotifier {
   TiqoRound(this.pile, {this.onMood}) : _queue = [...pile.cards] {
     total = _queue.length;
@@ -59,7 +60,7 @@ class TiqoRound extends ChangeNotifier {
   String get summary => tr('$done ${done == 1 ? 'card' : 'cards'} of ${pile.title}, $firstTry at the first try', '$done ${done == 1 ? 'tarjeta' : 'tarjetas'} de ${pile.title}, $firstTry a la primera');
 
   void sayQuestion() {
-    if (!finished) unawaited(TiqoVoice.say(card.card.question));
+    if (!finished) unawaited(TiqoVoice.say(cardQuestion(card.card)));
   }
 
   void show() {
@@ -130,7 +131,6 @@ class TiqoRound extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// El rato cuenta como estudio de su asignatura, salvo que ya lo esté contando el foco.
   void _log() {
     if (_logged) return;
     _logged = true;
@@ -147,7 +147,6 @@ class TiqoRound extends ChangeNotifier {
   }
 }
 
-/// Texto con marcas, fórmulas e imágenes, del tamaño que haga falta.
 class TiqoRich extends StatelessWidget {
   const TiqoRich(this.text, {super.key, this.style, this.selectable = false});
   final String text;
@@ -158,12 +157,12 @@ class TiqoRich extends StatelessWidget {
   Widget build(BuildContext context) {
     final st = mdStyle(context);
     return MarkdownBody(
-      data: prepRich(text),
+      data: prepRich(withoutGaps(text)),
       selectable: selectable,
       softLineBreak: true,
       styleSheet: style == null ? st : st.copyWith(p: style),
-      builders: {'pre': RichBlockBuilder(styleSheet: st), 'math': InlineMathBuilder()},
-      inlineSyntaxes: [InlineMathSyntax()],
+      builders: {'pre': RichBlockBuilder(styleSheet: st), 'math': InlineMathBuilder(), ...InkBuilder.both()},
+      inlineSyntaxes: [InlineMathSyntax(), MarkSyntax()],
       imageBuilder: (uri, title, alt) => noteImage(context, uri, title, alt),
     );
   }
@@ -250,16 +249,16 @@ class _TiqoStudyViewState extends State<TiqoStudyView> {
       );
 
   Widget _head() {
-    final color = r.pile.subject == null ? C.violet : Color(r.pile.subject!.color);
+    final color = r.pile.subject == null ? C.violet : pigment(Color(r.pile.subject!.color));
     return Row(children: [
       Container(width: 10, height: 10, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
       const SizedBox(width: Sp.sm),
-      ConstrainedBox(constraints: const BoxConstraints(maxWidth: 150), child: Text(r.pile.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2))),
-      if (!r.pile.keep) ...[const SizedBox(width: Sp.sm), Text(tr('Practice', 'Práctica'), style: const TextStyle(fontSize: Fs.xs, color: C.faint))],
+      ConstrainedBox(constraints: const BoxConstraints(maxWidth: 150), child: Text(r.pile.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2))),
+      if (!r.pile.keep) ...[const SizedBox(width: Sp.sm), Text(tr('Practice', 'Práctica'), style: TextStyle(fontSize: Fs.xs, color: C.faint))],
       const SizedBox(width: Sp.md),
       Expanded(child: DotTrack.count(r.done, r.total, color: color)),
       const SizedBox(width: Sp.md),
-      Text('${r.done}/${r.total}', style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
+      Text('${r.done}/${r.total}', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: [FontFeature.tabularFigures()])),
     ]);
   }
 
@@ -286,8 +285,8 @@ class _TiqoStudyViewState extends State<TiqoStudyView> {
           child: Entrance(
             offset: 10,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              if (r.cheer.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: Sp.sm), child: Text(r.cheer, style: const TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.amber))),
-              TiqoRich(c.question, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, height: 1.4)),
+              if (r.cheer.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: Sp.sm), child: Text(r.cheer, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.amber))),
+              TiqoRich(cardQuestion(c), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, height: 1.4)),
               if (r.shown)
                 Entrance(
                   offset: 8,
@@ -295,7 +294,7 @@ class _TiqoStudyViewState extends State<TiqoStudyView> {
                     padding: const EdgeInsets.only(top: Sp.md),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       Container(height: 1, margin: const EdgeInsets.only(bottom: Sp.md), color: C.line),
-                      TiqoRich(c.answer, style: const TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w500, color: C.text2, height: 1.45)),
+                      TiqoRich(c.answer, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w500, color: C.text2, height: 1.45)),
                     ]),
                   ),
                 ),
@@ -310,14 +309,14 @@ class _TiqoStudyViewState extends State<TiqoStudyView> {
         child: Padding(
           padding: const EdgeInsets.all(Sp.lg),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(tr('Stand up and stretch with me', 'Levántate y estírate conmigo'), style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
+            Text(tr('Stand up and stretch with me', 'Levántate y estírate conmigo'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
             const SizedBox(height: Sp.xs),
-            Text(tr('Look at something far away. The cards will wait.', 'Mira algo que esté lejos. Las tarjetas esperan.'), style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.4)),
+            Text(tr('Look at something far away. The cards will wait.', 'Mira algo que esté lejos. Las tarjetas esperan.'), style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.4)),
             const SizedBox(height: Sp.lg),
             Row(children: [
               Expanded(child: DotTrack(1 - r.rest / 60, color: C.teal)),
               const SizedBox(width: Sp.md),
-              Text('${r.rest} s', style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
+              Text('${r.rest} s', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2, fontFeatures: [FontFeature.tabularFigures()])),
             ]),
           ]),
         ),
@@ -329,7 +328,7 @@ class _TiqoStudyViewState extends State<TiqoStudyView> {
       child: Padding(
         padding: const EdgeInsets.all(Sp.lg),
         child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(all ? tr('All of them, first try', 'Todas a la primera') : tr('That\'s the lot', 'Ya están todas'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
+          Text(all ? tr('All of them, first try', 'Todas a la primera') : tr('That\'s the lot', 'Ya están todas'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
           const SizedBox(height: Sp.md),
           Wrap(spacing: Sp.xl, runSpacing: Sp.sm, children: [
             for (final (n, label) in [
@@ -338,8 +337,8 @@ class _TiqoStudyViewState extends State<TiqoStudyView> {
               (r.best, tr('in a row', 'seguidas')),
             ])
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                CountUp(n, style: const TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.5)),
-                Text(label, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                CountUp(n, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.5)),
+                Text(label, style: TextStyle(fontSize: Fs.xs, color: C.faint)),
               ]),
           ]),
         ]),
@@ -377,7 +376,7 @@ class _TiqoStudyViewState extends State<TiqoStudyView> {
           child: _Grade(
             label: gradeNames[g.index],
             sub: g == Grade.again ? tr('in a bit', 'en un rato') : gapText(Srs.capDays(days[g.index], DateTime.now(), exam)),
-            color: const [C.late, C.sand, C.green, C.blue][g.index],
+            color: [C.late, C.sand, C.green, C.blue][g.index],
             onTap: () => _rate(g),
           ),
         ),
@@ -402,7 +401,7 @@ class _Grade extends StatelessWidget {
         child: Hover(
           onTap: onTap,
           r: R.md,
-          color: main ? C.primary : C.s7,
+          color: main ? C.primary : (C.light ? C.fill : C.s7),
           hoverColor: main ? C.lineSoft : kHover,
           scale: .97,
           builder: (h) => SizedBox(
@@ -412,7 +411,7 @@ class _Grade extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: Sp.xs),
                 child: FitText(label, minScale: .8, align: Alignment.center, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: main ? C.onPrimary : (color ?? C.text))),
               ),
-              if (sub != null) Text(sub!, maxLines: 1, style: const TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, color: C.faint, height: 1.3)),
+              if (sub != null) Text(sub!, maxLines: 1, style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w500, color: C.faint, height: 1.3)),
             ]),
           ),
         ),
