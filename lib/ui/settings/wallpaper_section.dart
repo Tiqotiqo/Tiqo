@@ -127,17 +127,17 @@ class PersonalizeSection extends StatelessWidget {
       SizedBox(
         height: 106,
         child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-          tile('solid', tr('Dark', 'Oscuro'), Container(
-            color: const Color(0xFF1C1C1C),
+          tile('solid', tr('Solid', 'Liso'), Container(
+            color: C.s2,
             child: Row(children: [
-              Container(width: 18, color: Colors.black),
+              Container(width: 18, color: C.bg),
               const SizedBox(width: 6),
               Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Container(width: 40, height: 5, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(3))),
+                Container(width: 40, height: 5, decoration: BoxDecoration(color: C.veil(.24), borderRadius: BorderRadius.circular(3))),
                 const SizedBox(height: 6),
-                Container(width: 60, height: 4, decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(3))),
+                Container(width: 60, height: 4, decoration: BoxDecoration(color: C.veil(.12), borderRadius: BorderRadius.circular(3))),
                 const SizedBox(height: 4),
-                Container(width: 50, height: 4, decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(3))),
+                Container(width: 50, height: 4, decoration: BoxDecoration(color: C.veil(.12), borderRadius: BorderRadius.circular(3))),
               ])),
             ]),
           ), () => w.setKind('solid')),

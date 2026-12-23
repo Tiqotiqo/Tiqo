@@ -40,6 +40,7 @@ import 'ui/board/board_view.dart' show BoardNav;
 import 'ui/canvas/draw_board.dart';
 import 'ui/lock.dart';
 import 'logic/backups.dart';
+import 'logic/live_cards.dart';
 import 'logic/system_notifications.dart';
 import 'app/native/drag_zone.dart' show NativeWindow;
 import 'app/native/win_native.dart' show isLinuxDesktop;
@@ -50,6 +51,8 @@ import 'ui/stats/stats_view.dart' show StatsView;
 import 'ui/focus/focus_view.dart';
 import 'ui/mascot.dart';
 import 'app/lang.dart';
+import 'app/look.dart';
+import 'app/look_curtain.dart';
 
 Future<void> main([List<String> args = const []]) async {
   TiqoBinding.ensureInitialized();
@@ -98,6 +101,10 @@ Future<void> main([List<String> args = const []]) async {
   });
   WidgetsBinding.instance.addPostFrameCallback((_) {
     NativeWindow.sendLabels();
+    NativeWindow.onCapture = () {
+      Nav.instance.go(Dest.today);
+      Nav.instance.requestQuickAdd();
+    };
     NativeWindow.keepInTray(state.setting('keepTray', true));
   });
   if (dataArg == null) Future.delayed(const Duration(seconds: 20), AutoBackup.runIfDue);
@@ -105,6 +112,7 @@ Future<void> main([List<String> args = const []]) async {
   if (dataArg == null) Sync.start();
   WidgetsBinding.instance.addPostFrameCallback((_) => SystemNotifications.init());
   WidgetsBinding.instance.addPostFrameCallback((_) => HomeWidgets.init());
+  WidgetsBinding.instance.addPostFrameCallback((_) => LiveCards.init());
   for (final a in args) {
     if (a.startsWith('--calmode=') && kDebugMode) CalendarView.debugMode = CalMode.values.byName(a.substring(10));
     if (a.startsWith('--scroll=') && kDebugMode) HomeView.debugScroll = StatsView.debugScroll = double.tryParse(a.substring(9)) ?? 0;
@@ -220,7 +228,7 @@ Future<void> main([List<String> args = const []]) async {
       if (l != null) Nav.instance.select(Sel.list(l.id));
     }
   }
-  FocusController.instance.restore();
+  await LiveCards.restoreFocus();
   await Wallpaper.instance.init();
   await Wallpaper.instance.prepareWindow();
   if (state.setting('mcpOn', false)) startMcp();
@@ -288,8 +296,9 @@ class TiqoApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    context.select<AppState, (Color, AppStyle, String, String, double, double, double)>(
-        (s) => (s.accent, s.style, s.setting<String>('layout', 'studio'), s.setting<String>('font', 'Inter'), s.setting<double>('textScale', 1.0), accentStrength, UiScale.read(s)));
+    context.select<AppState, (Color, AppStyle, String, String, String, double, double, double)>(
+        (s) => (s.accent, s.style, s.setting<String>('look', 'dark'), s.setting<String>('layout', 'studio'), s.setting<String>('font', 'Inter'), s.setting<double>('textScale', 1.0), accentStrength, UiScale.read(s)));
+    Look.instance.start();
     final s = context.read<AppState>();
     final wp = context.watch<Wallpaper>();
     final glass = wp.active;
@@ -300,25 +309,26 @@ class TiqoApp extends StatelessWidget {
       title: 'Tiqotiqo',
       debugShowCheckedModeBanner: false,
       navigatorKey: Nav.instance.navigatorKey,
-      themeMode: ThemeMode.dark,
+      themeMode: C.light ? ThemeMode.light : ThemeMode.dark,
       theme: buildTheme(Brightness.light, accent, s.style, glass: glass, sysGlass: sys),
       darkTheme: buildTheme(Brightness.dark, accent, s.style, glass: glass, sysGlass: sys),
       builder: (context, child) {
         Wallpaper.instance.applyWindow(Theme.of(context).brightness == Brightness.dark);
+        NativeWindow.look(light: C.light, color: studio && !C.light ? Colors.black : C.bg);
         final media = UiScale.media(MediaQuery.of(context));
         return MediaQuery(data: media, child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: const SystemUiOverlayStyle(
+        value: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
+          statusBarIconBrightness: C.light ? Brightness.dark : Brightness.light,
+          statusBarBrightness: C.light ? Brightness.light : Brightness.dark,
           systemNavigationBarColor: Colors.transparent,
           systemNavigationBarDividerColor: Colors.transparent,
-          systemNavigationBarIconBrightness: Brightness.light,
+          systemNavigationBarIconBrightness: C.light ? Brightness.dark : Brightness.light,
           systemNavigationBarContrastEnforced: false,
           systemStatusBarContrastEnforced: false,
         ),
-        child: Stack(children: [
-        if (isLinuxDesktop) const Positioned.fill(child: ColoredBox(color: Color(0xFF000000))),
+        child: LookCurtain(child: Stack(children: [
+        if (isLinuxDesktop) Positioned.fill(child: ColoredBox(color: C.light ? C.bg : const Color(0xFF000000))),
         Positioned.fill(
             child: wp.active
                 ? (wp.hasImage
@@ -326,7 +336,7 @@ class TiqoApp extends StatelessWidget {
                         ? const Backdrop()
                         : const Stack(fit: StackFit.expand, children: [Backdrop(contentFrame: true), Opacity(opacity: .35, child: Backdrop(textured: true))]))
                     : const SizedBox.expand())
-                : ColoredBox(color: studio ? Colors.black : Tq.of(context).chrome)),
+                : ColoredBox(color: studio && !C.light ? Colors.black : Tq.of(context).chrome)),
         if (wp.hasImage && !studio)
           Positioned.fill(
             child: IgnorePointer(
@@ -346,8 +356,8 @@ class TiqoApp extends StatelessWidget {
             bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => Nav.instance.navigatorKey.currentState?.maybePop()},
             child: ShadTheme(
               data: ShadThemeData(
-                brightness: Brightness.dark,
-                colorScheme: const ShadZincColorScheme.dark(
+                brightness: C.light ? Brightness.light : Brightness.dark,
+                colorScheme: C.light ? ShadZincColorScheme.light(background: C.s5, card: C.s5, popover: C.s5, border: C.line, input: C.line, mutedForeground: C.muted) : const ShadZincColorScheme.dark(
                   background: Color(0xFF171717),
                   card: Color(0xFF1B1B1B),
                   popover: Color(0xFF1B1B1B),
@@ -361,10 +371,10 @@ class TiqoApp extends StatelessWidget {
             ),
           ),
         const Positioned.fill(child: MascotPet()),
-      ])));
+      ]))));
       },
       themeAnimationCurve: Mo.enter,
-      themeAnimationDuration: const Duration(milliseconds: 350),
+      themeAnimationDuration: Look.turning ? Duration.zero : const Duration(milliseconds: 350),
       locale: Locale(Lang.code),
       supportedLocales: const [Locale('es'), Locale('en')],
       localizationsDelegates: const [

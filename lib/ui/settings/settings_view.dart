@@ -28,6 +28,7 @@ import '../../data/vault.dart';
 import '../../app/native/drag_zone.dart' show NativeWindow;
 import '../../app/native/win_native.dart' show desktopName, hasNativeWindow, isDesktop, isLinuxDesktop, openExternal;
 import '../../logic/backups.dart';
+import '../../logic/live_cards.dart';
 import '../../logic/system_notifications.dart';
 import '../../app/desk/host.dart' show DeskIslandHost;
 import '../ai/ai_cover.dart';
@@ -38,12 +39,13 @@ import '../dots.dart';
 import '../mascot.dart';
 import '../shortcuts_help.dart';
 import '../kit.dart';
-import '../today/day_strip.dart' show todayColor, todayInk;
+import '../today/day_strip.dart' show DayNumber;
 import '../lock.dart';
 import '../tasks/task_extras.dart' show pickReminder;
 import '../../logic/updates.dart';
 import '../../app/lang.dart';
 import 'about.dart';
+import 'look_picker.dart';
 import 'managers.dart';
 import 'sync_panel.dart';
 import '../../app/ui_scale.dart';
@@ -80,7 +82,7 @@ class _MSecGroup extends StatelessWidget {
         color: M.card,
         child: Column(children: [
           for (final (i, x) in secs.indexed) ...[
-            if (i > 0) const Padding(padding: EdgeInsets.only(left: 66, right: 16), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))),
+            if (i > 0) Padding(padding: EdgeInsets.only(left: 66, right: 16), child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: M.sep))),
             MPress(
               onTap: () => onOpen(x),
               scale: 1,
@@ -92,19 +94,19 @@ class _MSecGroup extends StatelessWidget {
                     width: 36,
                     height: 36,
                     alignment: Alignment.center,
-                    decoration: const BoxDecoration(color: C.s6, shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: C.s6, shape: BoxShape.circle),
                     child: Icon(x.icon, size: 18, color: C.text2),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
+                      Text(x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
                       const SizedBox(height: 2),
-                      Text(x.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+                      Text(x.sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint)),
                     ]),
                   ),
                   const SizedBox(width: 6),
-                  const Icon(Ic.chevronRight, size: 17, color: C.dim),
+                  Icon(Ic.chevronRight, size: 17, color: C.dim),
                 ]),
               ),
             ),
@@ -116,7 +118,7 @@ class _MSecGroup extends StatelessWidget {
 }
 
 final _secs = [
-  _Sec('apariencia', tr('Appearance', 'Apariencia'), Ic.palette, tr('Font, color, size and motion', 'Letra, color, tamaño y movimiento')),
+  _Sec('apariencia', tr('Appearance', 'Apariencia'), Ic.palette, tr('Light, dark, font, color and motion', 'Claro, oscuro, letra, color y movimiento')),
   _Sec('fondo', tr('Background', 'Fondo'), Ic.appWindow, tr('Solid, invisible or with an image', 'Liso, invisible o con imagen')),
   _Sec('barra', tr('Sidebar', 'Barra lateral'), Ic.panelLeft, tr('Side, width and pinned shortcuts', 'Lado, ancho y accesos fijos')),
   _Sec('secciones', tr('Sections', 'Secciones'), Ic.squaresFour, tr('Turn off what you don\'t use. Your data isn\'t deleted.', 'Apaga lo que no uses. Tus datos no se borran.')),
@@ -142,13 +144,10 @@ class _It {
   final String? group;
   final IconData? icon;
 
-  /// Trozo de la vista previa que cambia esta opción.
   final String? spot;
 
-  /// Solo tiene sentido en el ordenador.
   final bool pc;
 
-  /// Muestra pequeña a la derecha del texto, antes de la flecha.
   final Widget? tail;
 
   String get id => '$sec·$title';
@@ -214,7 +213,6 @@ class _SettingsViewState extends State<SettingsView> {
         }
       });
 
-  /// De un resultado a su sitio: abre el apartado, baja hasta la opción y la enciende un momento.
   void _land(_It it) {
     FocusManager.instance.primaryFocus?.unfocus();
     _go(it.sec);
@@ -286,11 +284,11 @@ class _SettingsViewState extends State<SettingsView> {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(titleText, maxLines: 1, softWrap: false, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
+                  child: Text(titleText, maxLines: 1, softWrap: false, style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text)),
                 ),
                 if (subText != null) ...[
                   const SizedBox(height: 2),
-                  Text(subText, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint)),
+                  Text(subText, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint)),
                 ],
               ],
             ),
@@ -304,7 +302,7 @@ class _SettingsViewState extends State<SettingsView> {
       padding: const EdgeInsets.only(left: 14, right: Sp.xs),
       decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(22)),
       child: Row(children: [
-        const Icon(Ic.search, size: 19, color: C.faint),
+        Icon(Ic.search, size: 19, color: C.faint),
         const SizedBox(width: 10),
         Expanded(
           child: TextField(
@@ -312,8 +310,8 @@ class _SettingsViewState extends State<SettingsView> {
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => shown.isEmpty || !searching ? null : _land(shown.first),
             textInputAction: TextInputAction.search,
-            style: const TextStyle(fontSize: Fs.base, color: C.text),
-            decoration: InputDecoration(isCollapsed: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, hintText: tr('Search settings', 'Buscar ajustes'), hintStyle: const TextStyle(fontSize: Fs.base, color: C.faint)),
+            style: TextStyle(fontSize: Fs.base, color: C.text),
+            decoration: InputDecoration(isCollapsed: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, hintText: tr('Search settings', 'Buscar ajustes'), hintStyle: TextStyle(fontSize: Fs.base, color: C.faint)),
           ),
         ),
         if (_q.text.isNotEmpty) IconBtn(Ic.x, size: 36, iconSize: 16, tip: tr('Clear', 'Borrar'), onTap: () => setState(_q.clear)),
@@ -437,7 +435,7 @@ class _SettingsViewState extends State<SettingsView> {
                 padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.xs, Sp.sm, Sp.md + 2),
                 child: Row(children: [
                   if (widget.onMenu != null) ...[MenuDots(onTap: widget.onMenu), const SizedBox(width: 4)],
-                  Text(tr('Settings', 'Ajustes'), style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
+                  Text(tr('Settings', 'Ajustes'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.2)),
                 ]),
               ),
               CallbackShortcuts(
@@ -493,6 +491,7 @@ class _SettingsViewState extends State<SettingsView> {
     final shownEss = s.setting<List>('essentials', const ['today', 'upcoming', 'calendar', 'inbox', 'habits', 'focus']).cast<String>();
 
     return [
+      _It('apariencia', tr('Theme', 'Aspecto'), group: tr('Light and dark', 'Claro y oscuro'), sub: tr('System follows your device through the day.', 'Sistema cambia con tu dispositivo a lo largo del día.'), block: true, control: const LookPicker()),
       _It('apariencia', tr('Language', 'Idioma'), group: tr('Text and size', 'Letra y tamaño'), sub: tr('Applies the next time you open Tiqotiqo.', 'Se aplica la próxima vez que abras Tiqotiqo.'), control: _Select<String>(
         value: s.setting<String>('lang', ''),
         items: [for (final (code, name) in Lang.options) (code, code.isEmpty ? tr('System', 'Sistema') : name)],
@@ -567,8 +566,8 @@ class _SettingsViewState extends State<SettingsView> {
           control: _Switch(s.setting('todayHabits', true), (v) => s.setSetting('todayHabits', v))),
       _It('secciones', tr('Capture box on Home', 'Caja para apuntar en el Inicio'), pc: true, control: _Switch(s.setting('homeQuickAdd', true), (v) => s.setSetting('homeQuickAdd', v))),
 
-      _It('fondo', tr('Background', 'Fondo'), sub: tr('Solid dark, Invisible (shows your desktop blurred) or an image.', 'Oscuro liso, Invisible (deja ver tu escritorio difuminado) o una imagen.'), block: true, control: _Thumbs(children: [
-        _Thumb(label: tr('Dark', 'Oscuro'), on: w.kind == 'solid', onTap: () => w.setKind('solid'), child: const _MiniApp()),
+      _It('fondo', tr('Background', 'Fondo'), sub: tr('Solid, Invisible (shows your desktop blurred) or an image.', 'Liso, Invisible (deja ver tu escritorio difuminado) o una imagen.'), block: true, control: _Thumbs(children: [
+        _Thumb(label: tr('Solid', 'Liso'), on: w.kind == 'solid', onTap: () => w.setKind('solid'), child: const _MiniApp()),
         if (systemGlassSupported && w.desktopPath != null)
           _Thumb(label: 'Invisible', on: w.kind == 'desktop', onTap: () => w.setKind('desktop'), child: const _MiniApp(glass: true)),
         if (systemGlassSupported)
@@ -580,13 +579,13 @@ class _SettingsViewState extends State<SettingsView> {
           onTap: () => _pickImage(context),
           child: w.kind == 'custom' && w.image != null
               ? RawImage(image: w.image, fit: BoxFit.cover)
-              : const Center(child: Icon(Ic.imagePlus, size: 20, color: C.faint)),
+              : Center(child: Icon(Ic.imagePlus, size: 20, color: C.faint)),
         ),
       ])),
       _It('asistente', tr('Cover', 'Portada'), spot: 'portada', group: tr('In the chat', 'En el chat'), sub: Nav.instance.wide ? tr('Above the empty chat, fading down. "Live ASCII" breathes and follows the mouse.', 'Arriba del chat vacío, fundida hacia abajo. «ASCII vivo» respira y sigue al ratón.') : tr('Above the empty chat, fading down. "Live ASCII" breathes and follows your finger.', 'Arriba del chat vacío, fundida hacia abajo. «ASCII vivo» respira y sigue tu dedo.'), block: true, control: _Thumbs(children: [
-        _Thumb(label: tr('None', 'Ninguna'), on: aiCoverKind(s) == 'none', onTap: () => s.setSetting('aiCover', 'none'), child: const ColoredBox(color: C.s1)),
-        _Thumb(label: tr('Live ASCII', 'ASCII vivo'), on: aiCoverKind(s) == 'ascii', onTap: () => s.setSetting('aiCover', 'ascii'), child: const ColoredBox(color: C.s1, child: AiCover(kind: 'ascii'))),
-        _Thumb(label: tr('Soft', 'Suave'), on: aiCoverKind(s) == 'soft', onTap: () => s.setSetting('aiCover', 'soft'), child: const ColoredBox(color: C.s1, child: AiCover(kind: 'soft'))),
+        _Thumb(label: tr('None', 'Ninguna'), on: aiCoverKind(s) == 'none', onTap: () => s.setSetting('aiCover', 'none'), child: ColoredBox(color: C.s1)),
+        _Thumb(label: tr('Live ASCII', 'ASCII vivo'), on: aiCoverKind(s) == 'ascii', onTap: () => s.setSetting('aiCover', 'ascii'), child: ColoredBox(color: C.s1, child: AiCover(kind: 'ascii'))),
+        _Thumb(label: tr('Soft', 'Suave'), on: aiCoverKind(s) == 'soft', onTap: () => s.setSetting('aiCover', 'soft'), child: ColoredBox(color: C.s1, child: AiCover(kind: 'soft'))),
         _Thumb(
           label: tr('Your photo', 'Tu foto'),
           on: aiCoverKind(s) == 'photo',
@@ -606,8 +605,8 @@ class _SettingsViewState extends State<SettingsView> {
             }
           },
           child: Vault.instance.blob('aiCover') != null
-              ? const ColoredBox(color: C.s1, child: AiCover(kind: 'photo'))
-              : const Center(child: Icon(Ic.imagePlus, size: 20, color: C.faint)),
+              ? ColoredBox(color: C.s1, child: AiCover(kind: 'photo'))
+              : Center(child: Icon(Ic.imagePlus, size: 20, color: C.faint)),
         ),
       ])),
       if (Vault.instance.blob('aiCover') != null)
@@ -695,6 +694,12 @@ class _SettingsViewState extends State<SettingsView> {
               s.setSetting('systemNotify', v);
               SystemNotifications.schedule();
             })),
+      if (LiveCards.supported && s.setting('systemNotify', true)) ...[
+        _It('avisos', tr('Focus outside the app', 'Focus fuera de la app'), sub: tr('While it runs, the time stays on your lock screen, with pause and finish.', 'Mientras corre, el tiempo sigue en la pantalla de bloqueo, con pausa y terminar.'),
+            control: _Switch(s.setting('liveFocus', true), (v) => s.setSetting('liveFocus', v))),
+        _It('avisos', tr('Class outside the app', 'Clase fuera de la app'), sub: tr('The class you\'re in or the next one, with its room and time.', 'La clase que tienes o la siguiente, con su aula y su hora.'),
+            control: _Switch(s.setting('liveClass', true), (v) => s.setSetting('liveClass', v))),
+      ],
       if (hasNativeWindow) ...[
         _It('avisos', tr('$desktopName notifications', 'Avisos de $desktopName'), pc: true, group: tr('On this computer', 'En este ordenador'), sub: tr('If Tiqotiqo is behind, minimized or in the tray, the reminder also shows in $desktopName.', 'Si Tiqotiqo está detrás, minimizado o en la bandeja, el aviso sale también en $desktopName.'),
             control: _Switch(s.setting('systemNotify', true), (v) => s.setSetting('systemNotify', v))),

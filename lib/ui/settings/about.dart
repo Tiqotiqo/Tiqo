@@ -44,7 +44,7 @@ class _AboutHeroState extends State<AboutHero> {
         const SizedBox(width: Sp.lg),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Tiqotiqo', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
+            Text('Tiqotiqo', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
             const SizedBox(height: 4),
             Wrap(spacing: 6, runSpacing: 6, children: [
               _Pill('$appVersion $appChannel'),
@@ -70,7 +70,7 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(999)),
-        child: Text(text, style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: C.text2)),
+        child: Text(text, style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: C.text2)),
       );
 }
 
@@ -132,16 +132,16 @@ Future<void> showUpdateResult(BuildContext context, UpdateInfo? info, {bool fail
           child: Icon(icon, size: 52, color: color),
         ),
         const SizedBox(height: Sp.lg),
-        Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.3)),
+        Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.3)),
         const SizedBox(height: Sp.sm),
-        Text(body, textAlign: TextAlign.center, style: const TextStyle(color: C.muted, fontSize: Fs.md, height: 1.45)),
+        Text(body, textAlign: TextAlign.center, style: TextStyle(color: C.muted, fontSize: Fs.md, height: 1.45)),
         if (fresh && info.notes.trim().isNotEmpty) ...[
           const SizedBox(height: Sp.lg),
           Container(
             constraints: const BoxConstraints(maxHeight: 180),
             padding: const EdgeInsets.all(Sp.md),
             decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(14)),
-            child: SingleChildScrollView(child: Text(info.notes.trim(), style: const TextStyle(color: C.text2, fontSize: Fs.sm, height: 1.45))),
+            child: SingleChildScrollView(child: Text(info.notes.trim(), style: TextStyle(color: C.text2, fontSize: Fs.sm, height: 1.45))),
           ),
         ],
         const SizedBox(height: Sp.xl),
@@ -184,10 +184,10 @@ Future<void> showThirdParty(BuildContext context) => showSqDialog<void>(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
                 child: Row(children: [
-                  Expanded(child: Text(name, style: const TextStyle(fontSize: Fs.md, color: C.text))),
-                  Text(lic, style: const TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: C.faint)),
+                  Expanded(child: Text(name, style: TextStyle(fontSize: Fs.md, color: C.text))),
+                  Text(lic, style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: C.faint)),
                   const SizedBox(width: 8),
-                  const Icon(Ic.chevronRight, size: 14, color: C.dim),
+                  Icon(Ic.chevronRight, size: 14, color: C.dim),
                 ]),
               ),
             ),

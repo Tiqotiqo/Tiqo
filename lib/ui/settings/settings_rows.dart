@@ -9,7 +9,6 @@ class _Page extends StatelessWidget {
   final Widget? preview;
   final VoidCallback? onBack;
 
-  /// La vista previa va al lado cuando cabe; si no, arriba.
   final bool side;
 
   static const _text = 680.0;
@@ -26,9 +25,9 @@ class _Page extends StatelessWidget {
             if (onBack != null) ...[IconBtn(Ic.chevronLeft, tip: tr('Back', 'Atrás'), size: 36, fill: C.s4, onTap: onBack), const SizedBox(width: Sp.md)],
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1.15)),
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1.15)),
                 const SizedBox(height: 3),
-                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
               ]),
             ),
           ]),
@@ -105,7 +104,7 @@ class _SecTab extends StatelessWidget {
                 Icon(sec.icon, size: 16, color: on || h ? C.text : C.faint),
                 const SizedBox(width: 10),
                 Expanded(child: Text(sec.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? C.text : C.text2))),
-                if ((hits ?? 0) > 0) Text('$hits', style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w600)),
+                if ((hits ?? 0) > 0) Text('$hits', style: TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w600)),
               ]),
             ),
           ),
@@ -131,14 +130,13 @@ Widget _card(BuildContext context, List<Widget> children) => ClipRRect(
       ),
     );
 
-Widget _sep({double left = Sp.lg}) => Padding(padding: EdgeInsets.only(left: left, right: Sp.lg), child: const SizedBox(height: 1, child: ColoredBox(color: C.lineSoft)));
+Widget _sep({double left = Sp.lg}) => Padding(padding: EdgeInsets.only(left: left, right: Sp.lg), child: SizedBox(height: 1, child: ColoredBox(color: C.lineSoft)));
 
 class _Groups extends StatelessWidget {
   const _Groups({required this.items, required this.row, required this.first});
   final List<_It> items;
   final Widget Function(_It) row;
 
-  /// Sin nada encima, el primer rótulo no necesita aire.
   final bool first;
 
   @override
@@ -153,7 +151,7 @@ class _Groups extends StatelessWidget {
             if (name != null)
               Padding(
                 padding: EdgeInsets.only(top: gi == 0 && first ? 0 : Sp.xl, bottom: Sp.sm),
-                child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted)),
+                child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted)),
               )
             else if (gi > 0)
               const SizedBox(height: Sp.lg),
@@ -190,7 +188,7 @@ class _Hits extends StatelessWidget {
     if (i < 0) return [TextSpan(text: t)];
     return [
       TextSpan(text: t.substring(0, i)),
-      TextSpan(text: t.substring(i, i + q.length), style: const TextStyle(color: C.text, fontWeight: FontWeight.w700)),
+      TextSpan(text: t.substring(i, i + q.length), style: TextStyle(color: C.text, fontWeight: FontWeight.w700)),
       TextSpan(text: t.substring(i + q.length)),
     ];
   }
@@ -208,9 +206,9 @@ class _Hits extends StatelessWidget {
               const SizedBox(width: Sp.md + 2),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text.rich(TextSpan(children: _mark(it.title.isEmpty ? 'Tiqotiqo' : it.title)), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2)),
+                  Text.rich(TextSpan(children: _mark(it.title.isEmpty ? 'Tiqotiqo' : it.title)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2)),
                   const SizedBox(height: 2),
-                  Text(_secs.firstWhere((x) => x.id == it.sec).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                  Text(_secs.firstWhere((x) => x.id == it.sec).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint)),
                 ]),
               ),
               const SizedBox(width: Sp.md),
@@ -243,10 +241,10 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(it.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text, height: 1.3)),
+      Text(it.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text, height: 1.3)),
       if (it.sub != null) ...[
         const SizedBox(height: 2),
-        Text(it.sub!, maxLines: it.icon != null ? 2 : null, overflow: it.icon != null ? TextOverflow.ellipsis : null, style: const TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.4)),
+        Text(it.sub!, maxLines: it.icon != null ? 2 : null, overflow: it.icon != null ? TextOverflow.ellipsis : null, style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.4)),
       ],
     ]);
     final body = LayoutBuilder(builder: (context, c) {
@@ -299,13 +297,12 @@ class _Row extends StatelessWidget {
         duration: flash ? Mo.fast : Mo.panel * 2,
         curve: Mo.ease,
         color: flash ? C.s7 : C.s7.withValues(alpha: 0),
-        child: tap == null ? body : Hover(onTap: tap, r: 0, hoverColor: C.lineSoft, builder: (_) => body),
+        child: tap == null ? body : MergeSemantics(child: Semantics(button: control is! _Switch, child: Hover(onTap: tap, r: 0, hoverColor: C.lineSoft, builder: (_) => body))),
       ),
     );
   }
 }
 
-/// Escalones contados en puntos: se tocan, se arrastran o se va de uno en uno.
 class _Steps extends StatefulWidget {
   const _Steps({required this.value, required this.values, required this.onChanged, this.fmt, this.enabled = true});
   final double value;
@@ -392,7 +389,7 @@ class _StepsState extends State<_Steps> {
             const SizedBox(width: Sp.xs),
             ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 48),
-              child: Text(label, maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2, fontFeatures: [ui.FontFeature.tabularFigures()])),
+              child: Text(label, maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2, fontFeatures: [ui.FontFeature.tabularFigures()])),
             ),
           ]),
         ),
@@ -431,10 +428,9 @@ class _Tally extends StatelessWidget {
   final int n;
 
   @override
-  Widget build(BuildContext context) => Text('$n', style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: [ui.FontFeature.tabularFigures()]));
+  Widget build(BuildContext context) => Text('$n', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: [ui.FontFeature.tabularFigures()]));
 }
 
-/// Los últimos siete días de copias: un punto por día.
 class BackupStrip extends StatefulWidget {
   const BackupStrip({super.key});
 
@@ -515,7 +511,7 @@ class _BackupStripState extends State<BackupStrip> {
 class _Chevron extends StatelessWidget {
   const _Chevron();
   @override
-  Widget build(BuildContext context) => const Icon(Ic.chevronRight, size: 16, color: C.faint);
+  Widget build(BuildContext context) => Icon(Ic.chevronRight, size: 16, color: C.faint);
 }
 
 class _Switch extends StatelessWidget {
@@ -553,7 +549,7 @@ class _Slide extends StatelessWidget {
           ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 46),
             child: Text(fmt?.call(value) ?? (max <= 1 ? '${(value * 100).round()} %' : value.toStringAsFixed(1)),
-                maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: const TextStyle(fontSize: Fs.xs, color: C.muted, fontFeatures: [ui.FontFeature.tabularFigures()])),
+                maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: TextStyle(fontSize: Fs.xs, color: C.muted, fontFeatures: [ui.FontFeature.tabularFigures()])),
           ),
         ]),
       );
@@ -598,7 +594,7 @@ class _Select<T> extends StatelessWidget {
         builder: (h) => SizedBox(
           height: 30,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(label, style: const TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text)),
+            Text(label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text)),
             const SizedBox(width: 6),
             Icon(Ic.mExpandMoreRounded, size: 16, color: h ? C.text : C.faint),
           ]),
@@ -663,8 +659,8 @@ class _ThumbState extends State<_Thumb> {
                     child: Container(
                       width: 16,
                       height: 16,
-                      decoration: const BoxDecoration(color: C.text, shape: BoxShape.circle),
-                      child: const Icon(Ic.mCheckRounded, size: 11, color: C.onPrimary),
+                      decoration: BoxDecoration(color: C.text, shape: BoxShape.circle),
+                      child: Icon(Ic.mCheckRounded, size: 11, color: C.onPrimary),
                     ),
                   ),
               ]),
@@ -686,7 +682,8 @@ class _MiniApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget bar(double w, [double o = .22]) => Container(width: w, height: 4, decoration: BoxDecoration(color: Colors.white.withValues(alpha: o), borderRadius: BorderRadius.circular(2)));
+    Color tone(double o) => glass ? Colors.white.withValues(alpha: o) : C.veil(o);
+    Widget bar(double w, [double o = .22]) => Container(width: w, height: 4, decoration: BoxDecoration(color: tone(o), borderRadius: BorderRadius.circular(2)));
     return Stack(fit: StackFit.expand, children: [
       if (glass)
         DecoratedBox(
@@ -699,12 +696,12 @@ class _MiniApp extends StatelessWidget {
           ),
         )
       else
-        const ColoredBox(color: C.bg),
+        ColoredBox(color: C.bg),
       if (glass) ColoredBox(color: const Color(0xFF0B0B0D).withValues(alpha: frosted ? .55 : .7)),
       if (!bare) Padding(
         padding: const EdgeInsets.all(6),
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(width: 10, child: Column(children: [for (var i = 0; i < 4; i++) Padding(padding: const EdgeInsets.only(bottom: 5), child: Container(width: 5, height: 5, decoration: BoxDecoration(color: Colors.white.withValues(alpha: i == 0 ? .5 : .18), shape: BoxShape.circle)))])),
+          SizedBox(width: 10, child: Column(children: [for (var i = 0; i < 4; i++) Padding(padding: const EdgeInsets.only(bottom: 5), child: Container(width: 5, height: 5, decoration: BoxDecoration(color: tone(i == 0 ? .5 : .18), shape: BoxShape.circle)))])),
           const SizedBox(width: 4),
           Expanded(
             child: Container(
@@ -738,7 +735,7 @@ class _SkyThumb extends StatelessWidget {
     final f = _thumbs.putIfAbsent(kind, () => Wallpaper.instance.renderSky(kind, const Size(256, 160)));
     return FutureBuilder<ui.Image?>(
       future: f,
-      builder: (_, snap) => snap.data == null ? const ColoredBox(color: C.s3) : RawImage(image: snap.data, fit: BoxFit.cover),
+      builder: (_, snap) => snap.data == null ? ColoredBox(color: C.s3) : RawImage(image: snap.data, fit: BoxFit.cover),
     );
   }
 }
@@ -759,7 +756,7 @@ class _MiniLayout extends StatelessWidget {
                 margin: const EdgeInsets.only(bottom: 4),
                 width: i == 0 ? 22 : 14 + (i * 7) % 18,
                 height: 3,
-                decoration: BoxDecoration(color: Colors.white.withValues(alpha: i == 0 ? .35 : .16), borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(color: C.veil(i == 0 ? .35 : .16), borderRadius: BorderRadius.circular(2)),
               ),
           ]),
         );
@@ -820,9 +817,9 @@ class _KeyGrid extends StatelessWidget {
         Widget cell((String, String) r, bool top) => Container(
               height: 36,
               padding: const EdgeInsets.symmetric(horizontal: Sp.md),
-              decoration: BoxDecoration(border: top ? null : const Border(top: BorderSide(color: C.lineSoft))),
+              decoration: BoxDecoration(border: top ? null : Border(top: BorderSide(color: C.lineSoft))),
               child: Row(children: [
-                Expanded(child: Text(r.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.sm, color: C.text2))),
+                Expanded(child: Text(r.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.text2))),
                 for (final (i, part) in r.$1.split(' ').where((x) => x.isNotEmpty).indexed) ...[if (i > 0) const SizedBox(width: 4), Kbd(part)],
               ]),
             );

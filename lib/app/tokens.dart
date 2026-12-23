@@ -1,8 +1,8 @@
 import 'package:flutter/animation.dart';
-import 'package:flutter/painting.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
-abstract final class C {
+abstract final class Dk {
   static const bg = Color(0xFF0B0B0C);
   static const s1 = Color(0xFF151516);
   static const s2 = Color(0xFF19191A);
@@ -12,25 +12,20 @@ abstract final class C {
   static const s6 = Color(0xFF2A2A2D);
   static const s7 = Color(0xFF2C2C2F);
   static const picked = Color(0xFF3A3A3E);
-
   static const text = Color(0xFFF5F5F7);
   static const text2 = Color(0xFFD1D1D6);
   static const muted = Color(0xFFA1A1A8);
   static const faint = Color(0xFF8E8E95);
   static const dim = Color(0xFF68686F);
   static const ghost = Color(0xFF48484E);
-
   static const lineSoft = Color(0x08FFFFFF);
   static const line = Color(0x0FFFFFFF);
   static const lineStrong = Color(0x2EFFFFFF);
-
   static const hover = Color(0x0DFFFFFF);
   static const active = Color(0x14FFFFFF);
-
   static const primary = Color(0xFFF2F2F4);
   static const onPrimary = Color(0xFF111112);
   static const amber = Color(0xFFFFCF33);
-
   static const green = Color(0xFF30D158);
   static const blue = Color(0xFF3D8BFF);
   static const red = Color(0xFFFF5A4E);
@@ -40,8 +35,116 @@ abstract final class C {
   static const teal = Color(0xFF2ED3C6);
   static const sand = Color(0xFFFF9F0A);
   static const violet = Color(0xFFA48BFF);
+}
+
+abstract final class Lt {
+  static const bg = Color(0xFFE9E9EE);
+  static const s1 = Color(0xFFF6F6F9);
+  static const s2 = Color(0xFFFFFFFF);
+  static const s3 = Color(0xFFF5F5F8);
+  static const s4 = Color(0xFFFFFFFF);
+  static const s5 = Color(0xFFFFFFFF);
+  static const s6 = Color(0xFFEEEEF2);
+  static const s7 = Color(0xFFE5E5EA);
+  static const picked = Color(0xFFD8D8DF);
+  static const text = Color(0xFF141417);
+  static const text2 = Color(0xFF34343A);
+  static const muted = Color(0xFF53535C);
+  static const faint = Color(0xFF67676F);
+  static const dim = Color(0xFF878791);
+  static const ghost = Color(0xFFBDBDC6);
+  static const lineSoft = Color(0x0A000000);
+  static const line = Color(0x14000000);
+  static const lineStrong = Color(0x33000000);
+  static const hover = Color(0x0A000000);
+  static const active = Color(0x12000000);
+  static const primary = Color(0xFF19191C);
+  static const onPrimary = Color(0xFFFFFFFF);
+  static const amber = Color(0xFF8F6000);
+  static const green = Color(0xFF12753A);
+  static const blue = Color(0xFF1A60CC);
+  static const red = Color(0xFFC42A21);
+  static const late = Color(0xFFB23C31);
+  static const slate = Color(0xFF566378);
+  static const rose = Color(0xFFC22758);
+  static const teal = Color(0xFF0A766D);
+  static const sand = Color(0xFFA65200);
+  static const violet = Color(0xFF6548D0);
+}
+
+abstract final class C {
+  static bool light = false;
+
+  static Color get bg => light ? Lt.bg : Dk.bg;
+  static Color get s1 => light ? Lt.s1 : Dk.s1;
+  static Color get s2 => light ? Lt.s2 : Dk.s2;
+  static Color get s3 => light ? Lt.s3 : Dk.s3;
+  static Color get s4 => light ? Lt.s4 : Dk.s4;
+  static Color get s5 => light ? Lt.s5 : Dk.s5;
+  static Color get s6 => light ? Lt.s6 : Dk.s6;
+  static Color get s7 => light ? Lt.s7 : Dk.s7;
+  static Color get picked => light ? Lt.picked : Dk.picked;
+  static Color get text => light ? Lt.text : Dk.text;
+  static Color get text2 => light ? Lt.text2 : Dk.text2;
+  static Color get muted => light ? Lt.muted : Dk.muted;
+  static Color get faint => light ? Lt.faint : Dk.faint;
+  static Color get dim => light ? Lt.dim : Dk.dim;
+  static Color get ghost => light ? Lt.ghost : Dk.ghost;
+  static Color get lineSoft => light ? Lt.lineSoft : Dk.lineSoft;
+  static Color get line => light ? Lt.line : Dk.line;
+  static Color get lineStrong => light ? Lt.lineStrong : Dk.lineStrong;
+  static Color get hover => light ? Lt.hover : Dk.hover;
+  static Color get active => light ? Lt.active : Dk.active;
+  static Color get primary => light ? Lt.primary : Dk.primary;
+  static Color get onPrimary => light ? Lt.onPrimary : Dk.onPrimary;
+  static Color get amber => light ? Lt.amber : Dk.amber;
+  static Color get green => light ? Lt.green : Dk.green;
+  static Color get blue => light ? Lt.blue : Dk.blue;
+  static Color get red => light ? Lt.red : Dk.red;
+  static Color get late => light ? Lt.late : Dk.late;
+  static Color get slate => light ? Lt.slate : Dk.slate;
+  static Color get rose => light ? Lt.rose : Dk.rose;
+  static Color get teal => light ? Lt.teal : Dk.teal;
+  static Color get sand => light ? Lt.sand : Dk.sand;
+  static Color get violet => light ? Lt.violet : Dk.violet;
 
   static const palette = [0xFF3D8BFF, 0xFF98A2B3, 0xFFFF5E8E, 0xFFFF5A4E, 0xFFFF9F0A, 0xFFFFCF33, 0xFF30D158, 0xFF2ED3C6, 0xFFA3A3A3];
+
+  static Color get fill => light ? const Color(0xFFF0F0F4) : Dk.s4;
+  static Color get fillHot => light ? const Color(0xFFE6E6EB) : Dk.s7;
+
+  static Color get track => light ? const Color(0xFFE9E9EE) : const Color(0x40000000);
+  static Color get thumb => light ? Colors.white : Dk.s7;
+
+  static Color get guide => light ? const Color(0x24000000) : const Color(0x24FFFFFF);
+
+  static Color veil(double a) => (light ? Colors.black : Colors.white).withValues(alpha: light ? a * .8 : a);
+
+  static Color ink(Color c) => light ? _inks.putIfAbsent(c.toARGB32(), () => _ink(c, .165)) : c;
+
+  static Color tone(Color c) => light ? _tones.putIfAbsent(c.toARGB32(), () => _ink(c, .29)) : c;
+
+  static final _inks = <int, Color>{};
+  static final _tones = <int, Color>{};
+
+  static const _vivid = {
+    0xFF8F6000: Dk.amber, 0xFF12753A: Dk.green, 0xFF1A60CC: Dk.blue, 0xFFC42A21: Dk.red, 0xFFB23C31: Dk.late, 0xFF566378: Dk.slate,
+    0xFFC22758: Dk.rose, 0xFF0A766D: Dk.teal, 0xFFA65200: Dk.sand, 0xFF6548D0: Dk.violet,
+  };
+
+  static Color vivid(Color c) => light ? _vivid[c.toARGB32()] ?? c : c;
+
+  static Color _ink(Color c, double most) {
+    var h = HSLColor.fromColor(c);
+    if (h.hue > 38 && h.hue < 66 && h.saturation > .3) h = h.withHue(38 + (h.hue - 38) * .25);
+    var l = h.lightness;
+    var out = c;
+    while (l > .1 && out.computeLuminance() > most) {
+      l -= .02;
+      out = h.withLightness(l).toColor();
+    }
+    return out;
+  }
 }
 
 const _oldColors = {
@@ -182,7 +285,15 @@ abstract final class Mo {
 }
 
 abstract final class Sh {
-  static const float = [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10), spreadRadius: -6)];
-  static const lifted = [BoxShadow(color: Color(0x8C000000), blurRadius: 28, offset: Offset(0, 14), spreadRadius: -6)];
-  static const modal = [BoxShadow(color: Color(0x80000000), blurRadius: 48, offset: Offset(0, 24), spreadRadius: -8)];
+  static List<BoxShadow> get thumb => C.light ? const [BoxShadow(color: Color(0x1F111118), blurRadius: 3, offset: Offset(0, 1))] : const [];
+
+  static List<BoxShadow> card(bool hot) => !C.light
+      ? const []
+      : hot
+          ? const [BoxShadow(color: Color(0x14111118), blurRadius: 2, offset: Offset(0, 1)), BoxShadow(color: Color(0x24111118), blurRadius: 16, offset: Offset(0, 6), spreadRadius: -6)]
+          : const [BoxShadow(color: Color(0x12111118), blurRadius: 2, offset: Offset(0, 1)), BoxShadow(color: Color(0x00111118), blurRadius: 16, offset: Offset(0, 6), spreadRadius: -6)];
+
+  static List<BoxShadow> get float => C.light ? const [BoxShadow(color: Color(0x24111118), blurRadius: 24, offset: Offset(0, 8), spreadRadius: -6), BoxShadow(color: Color(0x0F111118), blurRadius: 2, offset: Offset(0, 1))] : const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10), spreadRadius: -6)];
+  static List<BoxShadow> get lifted => C.light ? const [BoxShadow(color: Color(0x33111118), blurRadius: 28, offset: Offset(0, 12), spreadRadius: -6), BoxShadow(color: Color(0x14111118), blurRadius: 3, offset: Offset(0, 1))] : const [BoxShadow(color: Color(0x8C000000), blurRadius: 28, offset: Offset(0, 14), spreadRadius: -6)];
+  static List<BoxShadow> get modal => C.light ? const [BoxShadow(color: Color(0x38111118), blurRadius: 56, offset: Offset(0, 24), spreadRadius: -10), BoxShadow(color: Color(0x14111118), blurRadius: 4, offset: Offset(0, 1))] : const [BoxShadow(color: Color(0x80000000), blurRadius: 48, offset: Offset(0, 24), spreadRadius: -8)];
 }

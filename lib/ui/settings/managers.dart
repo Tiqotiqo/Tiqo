@@ -27,7 +27,7 @@ class _MRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (!first) const Padding(padding: EdgeInsets.symmetric(horizontal: Sp.lg), child: SizedBox(height: 1, child: ColoredBox(color: C.lineSoft))),
+      if (!first) Padding(padding: EdgeInsets.symmetric(horizontal: Sp.lg), child: SizedBox(height: 1, child: ColoredBox(color: C.lineSoft))),
       Hover(
         onTap: onTap,
         r: 0,
@@ -37,10 +37,10 @@ class _MRow extends StatelessWidget {
           const SizedBox(width: Sp.md),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
               if (sub != null) ...[
                 const SizedBox(height: 2),
-                Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xs, color: C.faint)),
+                Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint)),
               ],
             ]),
           ),
@@ -57,7 +57,7 @@ Widget _group(String t, {Widget? trailing}) => Padding(
       child: SizedBox(
         height: 28,
         child: Row(children: [
-          Expanded(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted))),
+          Expanded(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted))),
           ?trailing,
         ]),
       ),
@@ -65,7 +65,7 @@ Widget _group(String t, {Widget? trailing}) => Padding(
 
 Widget _hint(String t) => Padding(
       padding: const EdgeInsets.all(Sp.lg),
-      child: Text(t, style: const TextStyle(color: C.faint, fontSize: Fs.sm, height: 1.45)),
+      child: Text(t, style: TextStyle(color: C.faint, fontSize: Fs.sm, height: 1.45)),
     );
 
 class _Box extends StatelessWidget {
@@ -151,7 +151,7 @@ class TagsManager extends StatelessWidget {
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(Sp.xl),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(tr('Color of #$t', 'Color de #$t'), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
+          Text(tr('Color of #$t', 'Color de #$t'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3)),
           const SizedBox(height: Sp.lg),
           ColorDots(
             value: tagColor(t).toARGB32(),
@@ -182,7 +182,7 @@ class TemplatesManager extends StatelessWidget {
         for (final (i, t) in s.templates.indexed)
           _MRow(
             first: i == 0,
-            lead: const Icon(Ic.bookmark, size: 16, color: C.faint),
+            lead: Icon(Ic.bookmark, size: 16, color: C.faint),
             title: t.title,
             sub: tr('${steps(t.id)} subtasks · ${t.checklist.length} items', '${steps(t.id)} subtareas · ${t.checklist.length} elementos'),
             onTap: () => openTask(context, t),
@@ -207,11 +207,11 @@ class TemplatesManager extends StatelessWidget {
         for (final (i, f) in s.filterList.indexed)
           _MRow(
             first: i == 0,
-            lead: const Icon(Ic.funnel, size: 16, color: C.faint),
+            lead: Icon(Ic.funnel, size: 16, color: C.faint),
             title: f.name,
             sub: tr('${s.countFor(Sel.filter(f.id))} open tasks', '${s.countFor(Sel.filter(f.id))} tareas abiertas'),
             onTap: () => filterDialog(context, f),
-            actions: const [Icon(Ic.chevronRight, size: 16, color: C.faint)],
+            actions: [Icon(Ic.chevronRight, size: 16, color: C.faint)],
           ),
       ]),
     ]);

@@ -12,6 +12,7 @@ import '../data/app_state.dart';
 import 'native/win_native.dart';
 import 'ui_scale.dart';
 import 'lang.dart';
+import 'tokens.dart';
 
 bool get systemGlassSupported => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
@@ -238,7 +239,7 @@ class Wallpaper extends ChangeNotifier {
         'acrylic' => acrylic.WindowEffect.acrylic,
         _ => acrylic.WindowEffect.disabled,
       };
-      await acrylic.Window.setEffect(effect: effect, color: k == 'acrylic' ? const Color(0x881D1D1D) : Colors.transparent, dark: true);
+      await acrylic.Window.setEffect(effect: effect, color: k == 'acrylic' ? (dark ? const Color(0x881D1D1D) : const Color(0x99F4F4F7)) : Colors.transparent, dark: dark);
     } catch (_) {}
   }
 
@@ -300,6 +301,8 @@ Size windowLogicalSize() {
   if (v == null) return Size.zero;
   return v.physicalSize / (v.devicePixelRatio * UiScale.value);
 }
+
+Color wpVeil(double a) => C.light ? Lt.s2.withValues(alpha: (.7 + a * .28).clamp(0.0, .96)) : Colors.black.withValues(alpha: a);
 
 class Backdrop extends LeafRenderObjectWidget {
   const Backdrop({super.key, this.textured = false, this.extraDim = 0, this.contentFrame = false});
@@ -375,7 +378,7 @@ class RenderBackdrop extends RenderBox {
       canvas.save();
       canvas.clipRect(rect);
       paintImage(canvas: canvas, rect: (offset - local - w.origin.value) & scr, image: img, fit: BoxFit.cover);
-      canvas.drawRect(rect, Paint()..color = Colors.black.withValues(alpha: dim));
+      canvas.drawRect(rect, Paint()..color = (C.light ? Lt.s2 : Colors.black).withValues(alpha: dim));
       canvas.restore();
       return;
     }
@@ -391,12 +394,13 @@ class RenderBackdrop extends RenderBox {
       ..setFloat(8, w.cell)
       ..setFloat(9, w.dot)
       ..setFloat(10, tex == 4 ? 0 : w.mix)
-      ..setFloat(11, dim)
+      ..setFloat(11, C.light ? 0 : dim)
       ..setFloat(12, (tex == 4 ? 3 : tex).toDouble())
       ..setImageSampler(0, img);
     canvas.save();
     canvas.translate(offset.dx, offset.dy);
     canvas.drawRect(Offset.zero & size, Paint()..shader = sh);
+    if (C.light) canvas.drawRect(Offset.zero & size, Paint()..color = Lt.s2.withValues(alpha: dim));
     canvas.restore();
   }
 }

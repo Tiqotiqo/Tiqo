@@ -4,8 +4,6 @@ import 'package:flutter/widgets.dart';
 
 import '../data/app_state.dart';
 
-/// Escala de toda la interfaz. Va en la raíz (vista y punteros) y no en un Transform, para que menús,
-/// capas y arrastres sigan hablando las mismas coordenadas.
 mixin UiScaleBinding on GestureBinding, RendererBinding {
   bool _main(int viewId) => viewId == (platformDispatcher.implicitView?.viewId ?? viewId);
 
@@ -66,7 +64,6 @@ abstract final class UiScale {
     s.setSetting('uiScale', v);
   }
 
-  /// El escalón siguiente a [v] en la dirección [dir].
   static double next(double v, int dir) {
     if (dir > 0) return steps.firstWhere((x) => x > v + .001, orElse: () => steps.last);
     return steps.lastWhere((x) => x < v - .001, orElse: () => steps.first);

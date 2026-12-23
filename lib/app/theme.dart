@@ -111,7 +111,6 @@ String get appFont {
   return appFonts.contains(f) ? f : 'Inter';
 }
 
-/// Cuánto color lleva el acento: 1 entero, 0 el gris claro de la app.
 double get accentStrength => AppState.instance.setting<num>('accentStrength', 1.0).toDouble().clamp(0.0, 1.0);
 
 Color strengthen(Color c, double k) => k >= 1 ? c : Color.lerp(const Color(defaultAccent), c, .15 + .85 * k)!;
@@ -130,7 +129,7 @@ Color tagColor(String tag) {
   return Color(custom == null ? tagPalette[h % tagPalette.length] : upColor(custom));
 }
 
-Color onAccent(Color c) => c.computeLuminance() > .45 ? C.onPrimary : Colors.white;
+Color onAccent(Color c) => c.computeLuminance() > .45 ? Dk.onPrimary : Colors.white;
 
 Color tagInk(Color c, bool dark) => dark ? Color.lerp(c, Colors.white, .2)! : Color.lerp(c, Colors.black, .38)!;
 
@@ -142,31 +141,32 @@ final priorityNames = {
 };
 
 ThemeData buildTheme(Brightness b, Color color, AppStyle style, {bool glass = false, bool sysGlass = false}) {
-  final accent = strengthen(color, accentStrength);
+  final strong = strengthen(color, accentStrength);
+  final accent = !C.light ? strong : (HSLColor.fromColor(strong).saturation < .08 ? C.primary : C.ink(strong));
   final lightChrome = sysGlass && b == Brightness.light;
   final dark = b == Brightness.dark;
   const radius = R.md;
   final g = glass && dark;
   final tq = Tq(
-    bg: dark ? C.s2 : const Color(0xFFFBFAF8),
-    surface: dark ? C.lineSoft : const Color(0xFFF2F1EE),
-    surface2: dark ? C.line : const Color(0xFFE9E8E4),
-    line: dark ? C.line : const Color(0xFFE7E5E1),
-    text: dark ? C.text : const Color(0xFF141414),
-    muted: dark ? C.muted : const Color(0xFF8A8A8A),
+    bg: C.s2,
+    surface: C.lineSoft,
+    surface2: C.line,
+    line: C.line,
+    text: C.text,
+    muted: C.muted,
     accent: accent,
     radius: radius,
     style: style,
     dark: dark,
     chrome: glass ? Colors.transparent : C.bg,
-    chromeItem: g ? const Color(0x1FFFFFFF) : (lightChrome ? const Color(0x14000000) : C.s7),
+    chromeItem: g ? const Color(0x1FFFFFFF) : (lightChrome || glass ? const Color(0x14000000) : C.s7),
     glass: glass,
     sysGlass: sysGlass,
     chromeText: lightChrome ? const Color(0xFF202020) : C.text,
     chromeMuted: g ? const Color(0xB3FFFFFF) : (lightChrome ? const Color(0xFF4A4A4A) : C.faint),
-    ink: dark ? C.text : const Color(0xFF141414),
+    ink: C.text,
   );
-  const neutral = C.s7;
+  final neutral = C.s7;
   final scheme = ColorScheme.fromSeed(seedColor: accent, brightness: b).copyWith(
     primary: accent,
     onPrimary: onAccent(accent),
@@ -179,7 +179,7 @@ ThemeData buildTheme(Brightness b, Color color, AppStyle style, {bool glass = fa
     tertiary: accent,
     tertiaryContainer: neutral,
     onTertiaryContainer: tq.text,
-    surface: dark ? C.s2 : tq.bg,
+    surface: C.s2,
     onSurface: tq.text,
     onSurfaceVariant: tq.muted,
     surfaceTint: Colors.transparent,
@@ -208,17 +208,17 @@ ThemeData buildTheme(Brightness b, Color color, AppStyle style, {bool glass = fa
     splashColor: Colors.transparent,
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: C.text,
-      selectionColor: const Color(0x40FFFFFF),
+      selectionColor: C.light ? const Color(0x3D3D8BFF) : const Color(0x40FFFFFF),
       selectionHandleColor: C.text,
     ),
     scrollbarTheme: ScrollbarThemeData(
       thickness: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.hovered) ? 8 : 5),
       radius: const Radius.circular(8),
       thumbColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.dragged)
-          ? const Color(0x4DFFFFFF)
+          ? C.veil(.3)
           : st.contains(WidgetState.hovered)
-              ? const Color(0x33FFFFFF)
-              : const Color(0x1AFFFFFF)),
+              ? C.veil(.2)
+              : C.veil(.1)),
       crossAxisMargin: 2,
       mainAxisMargin: 4,
     ),
@@ -231,7 +231,7 @@ ThemeData buildTheme(Brightness b, Color color, AppStyle style, {bool glass = fa
     ),
     checkboxTheme: CheckboxThemeData(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.xs - 1)),
-      side: const BorderSide(color: C.dim, width: 1.4),
+      side: BorderSide(color: C.dim, width: 1.4),
       fillColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? C.primary : Colors.transparent),
       checkColor: WidgetStateProperty.all(C.onPrimary),
       overlayColor: WidgetStateProperty.all(Colors.transparent),
@@ -249,7 +249,7 @@ ThemeData buildTheme(Brightness b, Color color, AppStyle style, {bool glass = fa
         textStyle: btnText,
         shape: btnShape,
         elevation: 0,
-      ).copyWith(overlayColor: WidgetStateProperty.all(const Color(0x14000000))),
+      ).copyWith(overlayColor: WidgetStateProperty.all(C.light ? const Color(0x1FFFFFFF) : const Color(0x14000000))),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
@@ -260,7 +260,7 @@ ThemeData buildTheme(Brightness b, Color color, AppStyle style, {bool glass = fa
         minimumSize: const Size(0, 34),
         padding: const EdgeInsets.symmetric(horizontal: 14),
         textStyle: btnText,
-        side: const BorderSide(color: C.line),
+        side: BorderSide(color: C.line),
         shape: btnShape,
       ),
     ),
@@ -270,7 +270,7 @@ ThemeData buildTheme(Brightness b, Color color, AppStyle style, {bool glass = fa
         minimumSize: const Size(0, 34),
         padding: const EdgeInsets.symmetric(horizontal: 14),
         textStyle: btnText,
-        side: const BorderSide(color: C.line),
+        side: BorderSide(color: C.line),
         shape: btnShape,
       ).copyWith(overlayColor: WidgetStateProperty.all(C.hover)),
     ),
@@ -287,10 +287,10 @@ ThemeData buildTheme(Brightness b, Color color, AppStyle style, {bool glass = fa
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? neutral : Colors.transparent),
         foregroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? tq.text : tq.muted),
-        side: WidgetStateProperty.all(const BorderSide(color: C.line)),
+        side: WidgetStateProperty.all(BorderSide(color: C.line)),
       ),
     ),
-    sliderTheme: const SliderThemeData(
+    sliderTheme: SliderThemeData(
       activeTrackColor: C.text2,
       inactiveTrackColor: C.s7,
       thumbColor: C.text,
@@ -323,9 +323,9 @@ ThemeData buildTheme(Brightness b, Color color, AppStyle style, {bool glass = fa
         ),
     dialogTheme: DialogThemeData(
       backgroundColor: C.s5,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.xl), side: const BorderSide(color: C.line)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.xl), side: BorderSide(color: C.line)),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
+    bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: C.s5,
       showDragHandle: true,
       dragHandleColor: C.ghost,
@@ -337,28 +337,28 @@ ThemeData buildTheme(Brightness b, Color color, AppStyle style, {bool glass = fa
       menuPadding: const EdgeInsets.all(Sp.xs),
       labelTextStyle: WidgetStatePropertyAll(TextStyle(color: C.text2, fontSize: Fs.sm, fontFamily: appFont, fontWeight: FontWeight.w500)),
       textStyle: TextStyle(color: C.text2, fontSize: Fs.sm, fontFamily: appFont, fontWeight: FontWeight.w500),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm + 2), side: const BorderSide(color: C.line)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm + 2), side: BorderSide(color: C.line)),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: C.s6,
+      backgroundColor: C.light ? C.s5 : C.s6,
       contentTextStyle: TextStyle(color: C.text, fontFamily: appFont, fontWeight: w, fontSize: Fs.sm),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md), side: const BorderSide(color: C.line)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md), side: BorderSide(color: C.line)),
       actionTextColor: C.text,
       elevation: 0,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: C.s4,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(R.sm), borderSide: const BorderSide(color: C.line)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(R.sm), borderSide: const BorderSide(color: C.line)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(R.sm), borderSide: const BorderSide(color: C.lineStrong)),
+      fillColor: C.light ? C.fill : C.s4,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(R.sm), borderSide: BorderSide(color: C.line)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(R.sm), borderSide: BorderSide(color: C.line)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(R.sm), borderSide: BorderSide(color: C.lineStrong)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      hintStyle: const TextStyle(color: C.faint),
+      hintStyle: TextStyle(color: C.faint),
     ),
     chipTheme: base.chipTheme.copyWith(
-      backgroundColor: C.s4,
-      side: const BorderSide(color: C.line),
+      backgroundColor: C.fill,
+      side: BorderSide(color: C.line),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm)),
       labelStyle: TextStyle(color: tq.text, fontFamily: appFont, fontWeight: w),
     ),

@@ -25,8 +25,8 @@ class PersonalizeView extends StatelessWidget {
             sliderTheme: SliderThemeData(
               trackHeight: 4,
               activeTrackColor: Tq.of(context).accent,
-              inactiveTrackColor: Colors.white12,
-              thumbColor: Colors.white,
+              inactiveTrackColor: C.s7,
+              thumbColor: C.text,
               overlayShape: SliderComponentShape.noOverlay,
             ),
           ),
@@ -73,7 +73,7 @@ class _Preview extends StatelessWidget {
             Container(
               width: 20,
               height: 20,
-              decoration: sqBox(color: done ? tq.accent : Colors.transparent, r: 6, border: done ? null : Colors.white38, bw: 1.6),
+              decoration: sqBox(color: done ? tq.accent : Colors.transparent, r: 6, border: done ? null : C.dim, bw: 1.6),
               child: done ? Icon(Ic.check, size: 13, color: onAccent(tq.accent)) : null,
             ),
             const SizedBox(width: 12),
@@ -92,7 +92,7 @@ class _Preview extends StatelessWidget {
         child: SqClip(
           r: r + 4,
           child: Stack(fit: StackFit.expand, children: [
-            const ColoredBox(color: Color(0xFF171717)),
+            ColoredBox(color: C.bg),
             if (w.hasImage) const Backdrop(textured: true, contentFrame: true),
             Padding(
               padding: const EdgeInsets.all(18),
