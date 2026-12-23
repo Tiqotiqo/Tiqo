@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/icons.dart';
 import '../../app/native/win_native.dart' show isDesktop;
+import '../dots.dart' show pigment;
 import '../kit.dart';
 import 'file_stat.dart';
 
@@ -14,6 +15,11 @@ String fileExt(String n) => n.contains('.') ? n.split('.').last.toLowerCase() : 
 String fileName(String path) => path.split(RegExp(r'[\\/]')).last;
 
 (IconData, Color) fileKind(String name) {
+  final (icon, color) = _kind(name);
+  return (icon, pigment(color));
+}
+
+(IconData, Color) _kind(String name) {
   final e = fileExt(name);
   if (e == 'pdf') return (Ic.pdf, C.red);
   if (imgExts.contains(e)) return (Ic.imagePlus, C.green);

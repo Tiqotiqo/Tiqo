@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/native/glass.dart' show WindowGlass;
 import '../../app/nav.dart';
 import '../../app/shell.dart';
 import '../../data/app_state.dart';
@@ -412,7 +413,7 @@ class _Hours extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.all(Sp.md),
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: C.s1, borderRadius: BorderRadius.circular(R.xl - Sp.md / 2)),
+      decoration: BoxDecoration(color: WindowGlass.on ? C.s1.withValues(alpha: .35) : C.s1, borderRadius: BorderRadius.circular(R.xl - Sp.md / 2)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.sm, Sp.sm),

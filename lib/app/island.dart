@@ -261,35 +261,25 @@ class _AppIslandState extends State<AppIsland> with TickerProviderStateMixin {
   Widget _card(_Item x) {
     final n = _r.pending.length;
     return Padding(
-      padding: const EdgeInsets.all(Sp.md),
+      padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.lg, Sp.xl, Sp.sm),
       child: IslSwap(
         child: Column(key: ValueKey(x.id), mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: const BoxDecoration(color: Dk.s4, shape: BoxShape.circle),
-              child: Icon(x.icon, size: 18, color: x.tint ?? Dk.amber),
-            ),
-            const SizedBox(width: Sp.md),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(x.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: islText(Fs.md, h: 1.25)),
-                const SizedBox(height: 2),
-                Text(x.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: islText(Fs.sm, color: Isl.muted, w: FontWeight.w500)),
-              ]),
-            ),
+            Icon(x.icon, size: 15, color: x.tint ?? Dk.amber),
+            const SizedBox(width: 6),
+            Expanded(child: Text(x.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: islText(Fs.sm, color: x.tint ?? Dk.amber))),
             if (n > 1) ...[
               const SizedBox(width: Sp.sm),
-              Text(tr('1 of $n', '1 de $n'), style: islText(Fs.xs, color: Isl.faint)),
+              Text(tr('1 of $n', '1 de $n'), style: islText(Fs.sm, color: Isl.muted)),
             ],
-            const SizedBox(width: Sp.sm),
           ]),
-          const SizedBox(height: Sp.md),
+          const SizedBox(height: 2),
+          Text(x.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: islText(Fs.xl, w: FontWeight.w700, h: 1.2).copyWith(letterSpacing: -.5)),
+          const SizedBox(height: Sp.xs),
           Row(children: [
             for (final (i, (label, icon, run)) in x.acts.indexed) ...[
-              if (i > 0) const SizedBox(width: Sp.sm),
-              Expanded(child: IslBtn(label, icon: icon, filled: i == 0, height: 44, onTap: () => _act(run))),
+              if (i > 0) const SizedBox(width: Sp.xl),
+              Flexible(child: IslWord(label, icon: icon, main: i == 0, height: 48, onTap: () => _act(run))),
             ],
           ]),
         ]),

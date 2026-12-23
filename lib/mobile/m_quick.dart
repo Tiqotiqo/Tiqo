@@ -328,9 +328,9 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
                   bottom: 24,
                   child: ListView(scrollDirection: Axis.horizontal, padding: EdgeInsets.zero, children: [
                   _Opt(icon: Ic.calendar, label: dueLabel(), on: due != null, color: C.blue, onTap: _pickDate),
-                  const SizedBox(width: Sp.lg),
+                  SizedBox(width: due != null ? Sp.lg : 0),
                   Builder(builder: (bc) => _Opt(icon: Ic.flag, label: prio == null ? tr('Priority', 'Prioridad') : priorityNames[prio]!, on: prio != null, color: prio == null ? M.slate : priorityColor(prio, C.muted), onTap: () => _pickPrio(bc))),
-                  const SizedBox(width: Sp.lg),
+                  SizedBox(width: prio != null ? Sp.lg : 0),
                   Builder(builder: (bc) => _Opt(icon: Ic.list, label: list ?? tr('List', 'Lista'), on: list != null, color: C.text, onTap: () => _pickList(bc))),
                   const SizedBox(width: 12),
                 ]),
@@ -496,11 +496,10 @@ class _Example extends StatelessWidget {
     ];
     final (what, day, tag) = all[DateTime.now().day % all.length];
     TextSpan t(String s, Color c) => TextSpan(text: s, style: TextStyle(color: c));
-    return Text.rich(
+    return FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text.rich(
       TextSpan(children: [t(what, C.faint), t(day, C.ink(C.blue).withValues(alpha: .8)), t(tag, C.ink(C.green).withValues(alpha: .8))]),
       maxLines: 1,
-      overflow: TextOverflow.ellipsis,
       style: const TextStyle(fontSize: _size, height: 1.3, fontWeight: FontWeight.w600, letterSpacing: -.3),
-    );
+    ));
   }
 }

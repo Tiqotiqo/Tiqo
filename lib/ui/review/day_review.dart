@@ -9,6 +9,7 @@ import '../../data/models.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../tasks/due_picker.dart';
+import '../today/day_sentence.dart' show SentenceFact, SentenceText;
 import '../../app/lang.dart';
 
 Future<void> showDayReview(BuildContext context) => showSqDialog(context, width: 520, scroll: true, builder: (_) => const _DayReview());
@@ -56,19 +57,19 @@ class _DayReviewState extends State<_DayReview> {
       final t = overdue.first;
       final total = overdue.length + _seen;
       body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Text(tr('${_seen + 1} of $total', '${_seen + 1} de $total'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
-          const SizedBox(width: Sp.md),
-          Expanded(
-            child: DotTrack.count(_seen, total),
-          ),
-        ]),
-        const SizedBox(height: Sp.lg),
+        if (total > 1) ...[
+          Row(children: [
+            Text(tr('${_seen + 1} of $total', '${_seen + 1} de $total'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
+            const SizedBox(width: Sp.md),
+            Expanded(child: DotTrack.count(_seen, total)),
+          ]),
+          const SizedBox(height: Sp.lg),
+        ],
         AnimatedSwitcher(
           duration: Mo.base,
           child: Column(key: ValueKey(t.id), crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.3, color: C.text)),
-            const SizedBox(height: 2),
+            Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.2, color: C.text)),
+            const SizedBox(height: Sp.xs),
             Text(fmtDue(t, now), style: TextStyle(color: C.late, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
           ]),
         ),
@@ -78,8 +79,8 @@ class _DayReviewState extends State<_DayReview> {
           Btn(tr('Tomorrow', 'Mañana'), pill: true, onTap: () => _next(() => _move(t, addDays(today, 1)))),
           Btn(tr('Monday', 'Lunes'), pill: true, onTap: () => _next(() => _move(t, addDays(today, 8 - today.weekday)))),
         ]),
-        row([
-          Btn(tr('Another date', 'Otra fecha'), icon: Ic.calendar, pill: true, onTap: () async {
+        Wrap(alignment: WrapAlignment.center, spacing: Sp.xs, runSpacing: Sp.xs, children: [
+          Btn(tr('Another date', 'Otra fecha'), ghost: true, onTap: () async {
             final d = await pickDue(context, due: t.due, hasTime: t.hasTime, recurrence: t.recurrence, duration: t.duration);
             if (d != null) {
               _next(() => s.update(t, (x) {
@@ -90,22 +91,23 @@ class _DayReviewState extends State<_DayReview> {
                   }, label: tr('Review', 'Repaso')));
             }
           }),
-          Btn(tr('No date', 'Sin fecha'), pill: true, onTap: () => _next(() => s.update(t, (x) => x.due = null, label: tr('Review', 'Repaso')))),
+          Btn(tr('No date', 'Sin fecha'), ghost: true, onTap: () => _next(() => s.update(t, (x) => x.due = null, label: tr('Review', 'Repaso')))),
+          Btn(tr('Already done', 'Ya está hecha'), ghost: true, onTap: () => _next(() => s.complete(t))),
+          Btn(tr('Won\'t do', 'No la haré'), ghost: true, onTap: () => _next(() => s.wontDo(t))),
+          if (total > 1) Btn(tr('Skip the rest', 'Saltar el resto'), ghost: true, onTap: () => setState(() => _step = 1)),
         ]),
-        row([
-          Btn(tr('Already done', 'Ya está hecha'), icon: Ic.check, pill: true, onTap: () => _next(() => s.complete(t))),
-          Btn(tr('Won\'t do', 'No la haré'), icon: Ic.ban, pill: true, onTap: () => _next(() => s.wontDo(t))),
-        ]),
-        Align(alignment: Alignment.centerRight, child: Btn(tr('Skip the rest', 'Saltar el resto'), ghost: true, dense: true, onTap: () => setState(() => _step = 1))),
       ]);
     } else if (_step <= 1) {
       body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Hoy: ${todays.length} ${todays.length == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}${doneToday > 0 ? tr(' · $doneToday done', ' · $doneToday hechas') : ''}',
-            style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text)),
+        SentenceText([
+          TextSpan(text: tr('You have ', 'Tienes '), style: SentenceText.grey),
+          WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: Ic.circleCheck, text: '${todays.length} ${todays.length == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}', tint: C.text2)),
+          TextSpan(text: doneToday > 0 ? tr(' left and $doneToday done.', ' por hacer y $doneToday ${doneToday == 1 ? 'hecha' : 'hechas'}.') : tr(' left today.', ' por hacer hoy.'), style: SentenceText.grey),
+        ]),
         const SizedBox(height: 4),
         Text(
           planned == 0 ? tr('No estimated durations.', 'Sin duraciones estimadas.') : tr('They need ${hm(planned)} and you have ${hm(free)} free.', 'Piden ${hm(planned)} y te quedan ${hm(free)} libres.'),
-          style: TextStyle(fontSize: Fs.sm, color: planned > free && planned > 0 ? C.red : tq.muted),
+          style: TextStyle(fontSize: Fs.sm, color: planned > free && planned > 0 ? C.late : tq.muted),
         ),
         if (planned > free && planned > 0) Text(tr('That\'s more than fits: move something to tomorrow.', 'Es más de lo que cabe: mueve algo a mañana.'), style: TextStyle(color: C.faint, fontSize: Fs.xs)),
         const SizedBox(height: Sp.md),

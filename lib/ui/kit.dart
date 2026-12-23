@@ -23,11 +23,13 @@ import 'glyph.dart';
 import 'menu.dart';
 import '../app/shell.dart' show DragArea;
 import '../app/lang.dart';
+import '../app/native/glass.dart' show WindowGlass;
+import '../app/wallpaper.dart' show Wallpaper;
 
 export '../app/tokens.dart';
 export 'menu.dart' show MenuOpt, menuAt;
 
-Color get kBackdrop => C.bg;
+Color get kBackdrop => WindowGlass.on ? C.bg.withValues(alpha: WindowGlass.frame) : Wallpaper.instance.picture && Wallpaper.instance.hasImage ? Colors.transparent : C.bg;
 
 Color get kPanel => C.s1;
 Color get kContent => C.s2;

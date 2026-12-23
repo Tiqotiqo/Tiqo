@@ -785,38 +785,27 @@ class _CardFace extends StatelessWidget {
       liveRegion: true,
       container: true,
       child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(children: [
-          SizedBox(
-            height: 38,
-            child: Row(children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: const BoxDecoration(color: Dk.s4, shape: BoxShape.circle),
-                child: Icon(n.icon, size: 18, color: n.tint == null ? Isl.text : Isl.ink(n.tint!)),
-              ),
+        padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, 0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: IslHead(over: n.sub, title: n.title, icon: n.icon, color: n.tint == null ? Dk.amber : Isl.paint(n.tint!), size: Fs.xl)),
+            if (more > 0) ...[
               const SizedBox(width: Sp.md),
-              Expanded(
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: islText(Fs.md, h: 1.25)),
-                  if (n.sub.isNotEmpty) Text(n.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: islText(Fs.xs, color: Isl.muted, w: FontWeight.w500, h: 1.3)),
-                ]),
-              ),
-              if (more > 0) ...[
-                const SizedBox(width: Sp.sm),
-                Text(tr('$more more', '$more más'), style: islText(Fs.xs, color: Isl.muted)),
-              ],
-            ]),
-          ),
+              Text(tr('$more more', '$more más'), style: islText(Fs.sm, color: Isl.muted)),
+            ],
+          ]),
           if (n.acts.isNotEmpty) ...[
-            const SizedBox(height: Sp.md),
-            Row(children: [
-              for (final (i, a) in n.acts.indexed) ...[
-                if (i > 0) const SizedBox(width: Sp.sm),
-                Expanded(child: IslBtn(a.$1, icon: a.$2, onTap: a.$3, filled: i == 0)),
-              ],
-            ]),
+            const Spacer(),
+            SizedBox(
+              height: 40,
+              child: Row(children: [
+                for (final (i, a) in n.acts.indexed) ...[
+                  if (i > 0) const SizedBox(width: Sp.xl),
+                  Flexible(child: IslWord(a.$1, icon: a.$2, onTap: a.$3, main: i == 0, height: 40)),
+                ],
+              ]),
+            ),
+            const SizedBox(height: 6),
           ],
         ]),
       ),

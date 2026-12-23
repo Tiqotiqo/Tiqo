@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Rect;
 import 'package:intl/intl.dart';
 
 import '../../app/lang.dart';
@@ -72,6 +73,8 @@ class TiqoTalk extends ChangeNotifier {
   static final instance = TiqoTalk._();
 
   static final open = ValueNotifier<bool>(false);
+
+  static Rect? Function()? seat;
 
   static bool catching = false;
 
@@ -307,13 +310,13 @@ class TiqoTalk extends ChangeNotifier {
       },
     );
     _cancel = null;
-    final cut = reply == 'Cancelado' || cancel.cancelled;
-    final out = [if (reply.isNotEmpty && reply != 'Cancelado') reply, for (final d in done) d.startsWith('✗ ') ? '> $d' : '> ✓ $d'].join('\n\n');
-    if (out.isNotEmpty) v.chat.add(ChatMsg('assistant', out));
+    final cut = reply == 'Cancelado' || cancel.cancelled, said = trace.said;
+    final out = [if (said.isNotEmpty) said, for (final d in done) d.startsWith('✗ ') ? '> $d' : '> ✓ $d'].join('\n\n');
+    if (out.isNotEmpty || trace.error.isNotEmpty) v.chat.add(ChatMsg('assistant', out, error: trace.error));
     v.saveChat();
     t
       ..busy = false
-      ..failed = isAiNotice(reply)
+      ..failed = trace.error.isNotEmpty || isAiNotice(reply)
       ..reply = reply == 'Cancelado' ? '' : reply
       ..done = done
       ..notes = [

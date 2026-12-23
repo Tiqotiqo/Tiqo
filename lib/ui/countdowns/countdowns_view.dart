@@ -15,6 +15,7 @@ import '../kit.dart';
 import '../pickers.dart';
 import '../../mobile/m_kit.dart' show M, MRow, MRound;
 import '../../app/lang.dart';
+import '../today/day_sentence.dart' show SentenceFact, SentenceText;
 
 const _glyphs = ['confetti', 'cake', 'plane', 'ring', 'student', 'beach', 'tree', 'heart', 'flag', 'calendar', 'rocket', 'baby', 'gift'];
 
@@ -33,6 +34,8 @@ class CountdownsView extends StatelessWidget {
         if ((da < 0) != (db < 0)) return da < 0 ? 1 : -1;
         return da.abs().compareTo(db.abs());
       });
+    final next = items.where((c) => c.daysFrom(today) >= 0).firstOrNull;
+    final left = next?.daysFrom(today) ?? 0;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       FabClaim(onTap: () => _edit(context, null)),
       PageHead(
@@ -40,6 +43,17 @@ class CountdownsView extends StatelessWidget {
         sub: items.isEmpty ? tr('The dates that matter', 'Las fechas que importan') : '${items.length} ${items.length == 1 ? tr('date', 'fecha') : tr('dates', 'fechas')}',
         onMenu: onMenu,
       ),
+      if (next != null)
+        Padding(
+          padding: EdgeInsets.fromLTRB(pageSide(context), 0, pageSide(context), Sp.lg),
+          child: SentenceText([
+            TextSpan(text: tr('Next up, ', 'Lo próximo, '), style: SentenceText.grey),
+            WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: Ic.hourglass, text: next.title.isEmpty ? tr('Untitled', 'Sin título') : next.title, tint: C.text2, onTap: () => _edit(context, next))),
+            TextSpan(text: left < 2 ? ', ' : tr(' in ', ' en '), style: SentenceText.grey),
+            TextSpan(text: left == 0 ? tr('today', 'hoy') : (left == 1 ? tr('tomorrow', 'mañana') : tr('$left days', '$left días')), style: TextStyle(color: C.text, fontWeight: FontWeight.w700)),
+            TextSpan(text: '.', style: SentenceText.grey),
+          ]),
+        ),
       Expanded(
         child: items.isEmpty
             ? EmptyHero(
@@ -203,21 +217,21 @@ class _Card extends StatelessWidget {
     final now = DateTime.now();
     final days = c.daysFrom(now);
     final date = c.nextDate(now);
-    final color = Color(c.color);
+    final color = pigment(Color(c.color));
     final n = days.abs();
     final unit = days > 0 ? (n == 1 ? tr('day', 'día') : tr('days', 'días')) : (n == 1 ? tr('day since', 'día desde') : tr('days since', 'días desde'));
     final when = DateFormat(calDays(now, date).abs() < 330 ? (Lang.es ? 'd MMM' : 'MMM d') : (Lang.es ? 'd MMM y' : 'MMM d, y'), Lang.code).format(date).replaceAll('.', '');
     return Hover(
       onTap: onTap,
       r: MediaQuery.sizeOf(context).width < 600 ? M.radius : R.xl,
-      color: Color.alphaBlend(color.withValues(alpha: days < 0 ? .03 : .1), C.light ? C.s4 : C.s3),
+      color: MediaQuery.sizeOf(context).width < 600 ? M.card : (C.light ? C.s3 : C.s1),
       hoverColor: C.hover,
       scale: .98,
       depth: true,
       padding: const EdgeInsets.all(Sp.lg),
       builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Glyph(c.emoji, color: C.ink(color), size: 20),
+          Glyph(c.emoji, color: days < 0 ? C.faint : color, size: 20),
           const SizedBox(width: Sp.sm),
           Expanded(
             child: Text(c.title.isEmpty ? tr('Untitled', 'Sin título') : c.title,
@@ -232,7 +246,7 @@ class _Card extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: Alignment.bottomLeft,
               child: Text(days == 0 ? tr('Today', 'Hoy') : '$n',
-                  maxLines: 1, style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, color: days < 0 ? C.muted : C.text, letterSpacing: -1.5, height: 1, fontFeatures: const [FontFeature.tabularFigures()])),
+                  maxLines: 1, style: TextStyle(fontSize: 56, fontWeight: FontWeight.w700, color: days < 0 ? C.muted : C.text, letterSpacing: -2.4, height: 1, fontFeatures: const [FontFeature.tabularFigures()])),
             ),
           ),
           const SizedBox(width: Sp.sm),

@@ -9,6 +9,7 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../logic/tiqo_context.dart';
 import '../../mobile/m_kit.dart' show destShort;
+import '../ai/ai_parts.dart' show Bleed;
 import '../common.dart';
 import '../files/file_kind.dart';
 import '../kit.dart';
@@ -103,7 +104,7 @@ class TiqoTurnView extends StatelessWidget {
       for (final n in t.notes) Text(n, style: TextStyle(fontSize: Fs.sm, height: 1.4, color: C.dim)),
     ];
     final acts = _acts(context, talk);
-    if (acts.isNotEmpty) parts.add(Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: acts));
+    if (acts.isNotEmpty) parts.add(Transform.translate(offset: Offset((acts.first as Btn).ghost ? -Sp.sm - 2 : 0, 0), child: Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: acts)));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final (i, w) in parts.indexed) ...[if (i > 0) const SizedBox(height: Sp.sm + 2), w],
     ]);
@@ -144,10 +145,7 @@ class _Done extends StatelessWidget {
   final List<String> done;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: Sp.md + 2, vertical: Sp.sm),
-        decoration: BoxDecoration(color: _boxColor(context), borderRadius: BorderRadius.circular(R.lg)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final (i, d) in done.indexed)
             Entrance(
               delay: Duration(milliseconds: 60 * i),
@@ -161,11 +159,19 @@ class _Done extends StatelessWidget {
                 ]),
               ),
             ),
-        ]),
-      );
+        ]);
 }
 
-Color _boxColor(BuildContext context) => MediaQuery.sizeOf(context).width < 600 ? C.s6 : C.s3;
+class _Rows extends StatelessWidget {
+  const _Rows(this.rows, {this.start = 0});
+  final List<Widget> rows;
+  final double start;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final (i, r) in rows.indexed) ...[if (i > 0) Container(height: 1, margin: EdgeInsets.only(left: start), color: C.lineSoft), r],
+      ]);
+}
 
 class _Tasks extends StatefulWidget {
   const _Tasks(this.tasks);
@@ -182,16 +188,14 @@ class _TasksState extends State<_Tasks> {
   Widget build(BuildContext context) {
     final now = DateTime.now(), tasks = widget.tasks;
     final show = _all ? tasks : tasks.take(6).toList();
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: Sp.xs),
-      decoration: BoxDecoration(color: _boxColor(context), borderRadius: BorderRadius.circular(R.lg)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return Transform.translate(
+      offset: const Offset(-6, 0),
+      child: _Rows(start: 38, [
         for (final (i, t) in show.indexed)
           Entrance(
             delay: Duration(milliseconds: 30 * i),
             offset: 6,
             child: Row(children: [
-              const SizedBox(width: Sp.xs),
               CheckBurst(
                 checked: !t.isOpen,
                 color: t.priority == Priority.none ? C.faint : priorityColor(t.priority, C.faint),
@@ -241,15 +245,13 @@ class _Piles extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: _boxColor(context), borderRadius: BorderRadius.circular(R.lg)),
-      child: Column(children: [
+    return Bleed(
+      child: _Rows(start: Sp.x3, [
         for (final p in piles)
           Hover(
             onTap: () => TiqoTalk.instance.study(p),
-            r: 0,
-            padding: const EdgeInsets.symmetric(horizontal: Sp.md + 2, vertical: Sp.md),
+            r: R.md,
+            padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: Sp.md),
             builder: (h) {
               final exam = p.cards.map((c) => c.examDay(now)).nonNulls.fold<DateTime?>(null, (a, b) => a == null || b.isBefore(a) ? b : a);
               return Row(children: [
@@ -280,17 +282,15 @@ class _Drafts extends StatelessWidget {
     final talk = TiqoTalk.instance;
     final n = t.drafts.length - t.skip.length;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: _boxColor(context), borderRadius: BorderRadius.circular(R.lg)),
-        child: Column(children: [
+      Bleed(
+        child: _Rows(start: Sp.sm, [
           for (final (i, d) in t.drafts.indexed)
             Semantics(
               checked: !t.skip.contains(i),
               child: Hover(
                 onTap: () => talk.toggleDraft(t, i),
-                r: 0,
-                padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.sm + 2, Sp.sm + 2, Sp.sm + 2),
+                r: R.md,
+                padding: const EdgeInsets.fromLTRB(Sp.sm, Sp.sm + 2, Sp.sm + 2, Sp.sm + 2),
                 builder: (h) => AnimatedOpacity(
                   duration: Mo.fast,
                   opacity: t.skip.contains(i) ? .4 : 1,
@@ -347,7 +347,7 @@ class _TiqoDotsState extends State<TiqoDots> with SingleTickerProviderStateMixin
                 margin: const EdgeInsets.only(right: 5),
                 width: 7,
                 height: 7,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: C.violet.withValues(alpha: .25 + .75 * (1 - ((_c.value * 3 - i) % 3).clamp(0.0, 1.0)))),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: C.text2.withValues(alpha: .2 + .75 * (1 - ((_c.value * 3 - i) % 3).clamp(0.0, 1.0)))),
               ),
           ]),
         ),

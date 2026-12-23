@@ -43,6 +43,7 @@ import 'logic/backups.dart';
 import 'logic/live_cards.dart';
 import 'logic/system_notifications.dart';
 import 'app/native/drag_zone.dart' show NativeWindow;
+import 'app/native/glass.dart';
 import 'app/native/win_native.dart' show isLinuxDesktop;
 import 'ui/kit.dart' show TapOrigin;
 import 'ui/calendar/calendar_view.dart' show CalendarView, CalMode;
@@ -71,7 +72,7 @@ Future<void> main([List<String> args = const []]) async {
   }
   final dataArg = kDebugMode ? args.where((a) => a.startsWith('--data=')).firstOrNull : null;
   await Lang.apply('');
-  final state = await AppState.load(path: dataArg?.substring(7));
+  final state = await AppState.load(path: dataArg?.substring(7), alongside: Vault.instance.open);
   await Lang.apply(state.setting<String>('lang', ''));
   UiScale.apply(UiScale.read(state));
   if (dataArg != null) logErrorsTo('${dataArg.substring(7)}/errors.log');
@@ -106,13 +107,13 @@ Future<void> main([List<String> args = const []]) async {
       Nav.instance.requestQuickAdd();
     };
     NativeWindow.keepInTray(state.setting('keepTray', true));
+    void still() => NativeWindow.still(state.reduceMotion);
+    state.addListener(still);
+    still();
   });
   if (dataArg == null) Future.delayed(const Duration(seconds: 20), AutoBackup.runIfDue);
   if (dataArg == null) Timer.periodic(const Duration(hours: 1), (_) => AutoBackup.runIfDue());
-  if (dataArg == null) Sync.start();
-  WidgetsBinding.instance.addPostFrameCallback((_) => SystemNotifications.init());
-  WidgetsBinding.instance.addPostFrameCallback((_) => HomeWidgets.init());
-  WidgetsBinding.instance.addPostFrameCallback((_) => LiveCards.init());
+  unawaited(_afterFirstFrame(sync: dataArg == null));
   for (final a in args) {
     if (a.startsWith('--calmode=') && kDebugMode) CalendarView.debugMode = CalMode.values.byName(a.substring(10));
     if (a.startsWith('--scroll=') && kDebugMode) HomeView.debugScroll = StatsView.debugScroll = double.tryParse(a.substring(9)) ?? 0;
@@ -229,6 +230,7 @@ Future<void> main([List<String> args = const []]) async {
     }
   }
   await LiveCards.restoreFocus();
+  await WindowGlass.init();
   await Wallpaper.instance.init();
   await Wallpaper.instance.prepareWindow();
   if (state.setting('mcpOn', false)) startMcp();
@@ -291,6 +293,17 @@ Future<void> main([List<String> args = const []]) async {
   }
 }
 
+Future<void> _afterFirstFrame({required bool sync}) async {
+  await Future.any([WidgetsBinding.instance.waitUntilFirstFrameRasterized, Future<void>.delayed(const Duration(seconds: 4))]);
+  unawaited(SystemNotifications.init());
+  await Future<void>.delayed(const Duration(milliseconds: 400));
+  unawaited(HomeWidgets.init());
+  LiveCards.init();
+  if (!sync) return;
+  await Future<void>.delayed(const Duration(seconds: 2));
+  Sync.start();
+}
+
 class TiqoApp extends StatelessWidget {
   const TiqoApp({super.key});
 
@@ -328,7 +341,7 @@ class TiqoApp extends StatelessWidget {
           systemStatusBarContrastEnforced: false,
         ),
         child: LookCurtain(child: Stack(children: [
-        if (isLinuxDesktop) Positioned.fill(child: ColoredBox(color: C.light ? C.bg : const Color(0xFF000000))),
+        if (isLinuxDesktop && !WindowGlass.on) Positioned.fill(child: ColoredBox(color: C.light ? C.bg : const Color(0xFF000000))),
         Positioned.fill(
             child: wp.active
                 ? (wp.hasImage

@@ -75,9 +75,8 @@ class IslPanel extends StatelessWidget {
             ),
             const SizedBox(height: Sp.md),
             Expanded(
-              child: IslSwap(
-                align: Alignment.topLeft,
-                scale: 1,
+              child: _Slide(
+                at: tab.index,
                 child: KeyedSubtree(
                   key: ValueKey(tab),
                   child: switch (tab) {
@@ -96,37 +95,73 @@ class IslPanel extends StatelessWidget {
   }
 }
 
+class _Slide extends StatefulWidget {
+  const _Slide({required this.at, required this.child});
+  final int at;
+  final Widget child;
+
+  @override
+  State<_Slide> createState() => _SlideState();
+}
+
+class _SlideState extends State<_Slide> {
+  double _way = 0;
+
+  @override
+  void didUpdateWidget(_Slide old) {
+    super.didUpdateWidget(old);
+    if (old.at != widget.at) _way = widget.at > old.at ? 44 : -44;
+  }
+
+  @override
+  Widget build(BuildContext context) => IslSwap(align: Alignment.topLeft, scale: 1, shift: _way, child: widget.child);
+}
+
 class _Tabs extends StatelessWidget {
   const _Tabs({required this.tab, required this.onTab});
   final IslTab tab;
   final ValueChanged<IslTab> onTab;
 
+  static const _gap = Sp.lg + 2;
+
   @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+  Widget build(BuildContext context) {
+    final base = DefaultTextStyle.of(context).style.merge(islText(Fs.base, w: FontWeight.w700));
+    final scaler = MediaQuery.textScalerOf(context);
+    double wide(IslTab t) => (TextPainter(text: TextSpan(text: IslPanel.name(t), style: base), textDirection: Directionality.of(context), textScaler: scaler)..layout()).width;
+    var left = 0.0;
+    for (final t in IslTab.values.take(tab.index)) {
+      left += wide(t) + _gap;
+    }
+    return Stack(clipBehavior: Clip.none, children: [
+      Row(mainAxisSize: MainAxisSize.min, children: [
         for (final t in IslTab.values)
           IslHover(
             onTap: () => onTab(t),
             label: IslPanel.name(t),
             press: .95,
             builder: (over) => Padding(
-              padding: const EdgeInsets.only(right: Sp.lg + 2, top: 5, bottom: 5),
+              padding: const EdgeInsets.only(right: _gap, top: 5, bottom: 5),
               child: AnimatedDefaultTextStyle(
                 duration: Isl.still ? Duration.zero : Mo.base,
                 curve: Mo.enter,
-                style: DefaultTextStyle.of(context).style.merge(islText(Fs.base, color: t == tab ? Isl.text : (over ? Dk.text2 : Isl.faint), w: FontWeight.w700)),
+                style: base.copyWith(color: t == tab ? Isl.text : (over ? Dk.text2 : Isl.faint)),
                 child: Text(IslPanel.name(t)),
               ),
             ),
           ),
-      ]);
-}
-
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: islText(Fs.xs, color: Isl.muted));
+      ]),
+      AnimatedPositioned(
+        duration: Isl.still ? Duration.zero : Mo.panel,
+        curve: Mo.enter,
+        left: left,
+        width: wide(tab),
+        bottom: 0,
+        height: 2,
+        child: const DecoratedBox(decoration: BoxDecoration(color: Isl.text, borderRadius: BorderRadius.all(Radius.circular(1)))),
+      ),
+    ]);
+  }
 }
 
 class _TodayTab extends StatelessWidget {
@@ -200,15 +235,12 @@ class _NextLine extends StatelessWidget {
         : next != null
             ? tr('In ${shortSpan(next.start.difference(now).inMinutes + 1)}', 'En ${shortSpan(next.start.difference(now).inMinutes + 1)}')
             : (loose != null ? tr('Whenever you want', 'Cuando quieras') : tr('Jot down something new', 'Apunta algo nuevo'));
-    return Row(children: [
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(
         child: IslHover(
           onTap: () => next != null ? onItem(next) : (loose != null ? onOpen(loose) : onTab(IslTab.tasks)),
           label: title,
-          builder: (h) => Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(when, maxLines: 1, style: islText(Fs.sm, color: Isl.muted)),
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: islText(Fs.x2, w: FontWeight.w700, h: 1.25).copyWith(letterSpacing: -.6)),
-          ]),
+          builder: (h) => Align(alignment: Alignment.topLeft, child: IslHead(over: when, title: title)),
         ),
       ),
       if (task != null) ...[
@@ -231,18 +263,13 @@ class _AlertLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = alert, r = Reminders.instance;
     final can = a.taskId != null || a.habitId != null || a.noteId != null || a.bookId != null;
-    return Row(children: [
-      Expanded(
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(a.body.isEmpty ? fmtTime(a.at) : a.body, maxLines: 1, overflow: TextOverflow.ellipsis, style: islText(Fs.sm, color: Dk.amber)),
-          Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: islText(Fs.x2, w: FontWeight.w700, h: 1.25).copyWith(letterSpacing: -.6)),
-        ]),
-      ),
-      const SizedBox(width: Sp.md),
-      SizedBox(width: 92, child: IslBtn(can ? tr('Done', 'Hecho') : tr('Got it', 'Vale'), height: 36, filled: true, onTap: () => can ? r.done(a) : r.dismiss(a))),
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(child: IslHead(over: a.body.isEmpty ? fmtTime(a.at) : a.body, title: a.title, color: Dk.amber)),
+      const SizedBox(width: Sp.lg),
+      IslWord(can ? tr('Done', 'Hecho') : tr('Got it', 'Vale'), icon: Ic.check, main: true, height: 40, onTap: () => can ? r.done(a) : r.dismiss(a)),
       if (can) ...[
-        const SizedBox(width: Sp.sm),
-        IslRound(Ic.clock, size: 36, tip: tr('Snooze 10 min', 'Posponer 10 min'), onTap: () => r.snooze(a, const Duration(minutes: 10))),
+        const SizedBox(width: Sp.lg),
+        IslWord('10 min', icon: Ic.clock, height: 40, onTap: () => r.snooze(a, const Duration(minutes: 10))),
       ],
     ]);
   }
@@ -377,19 +404,24 @@ class _TasksTabState extends State<_TasksTab> {
     final late = tasks.where((t) => dateOnly(t.due!).isBefore(today)).length;
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SizedBox(
-        width: 224,
+        width: 240,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          IslHead(
+            over: late > 0 ? tr('$late overdue', late == 1 ? '1 vencida' : '$late vencidas') : tr('For today', 'Para hoy'),
+            color: late > 0 ? Dk.late : Isl.muted,
+            title: tasks.isEmpty ? tr('All clear', 'Todo hecho') : tr('${tasks.length} to do', tasks.length == 1 ? 'Queda 1' : 'Quedan ${tasks.length}'),
+          ),
+          const Spacer(),
           ListenableBuilder(
             listenable: widget.focus,
             builder: (_, child) => AnimatedContainer(
               duration: Mo.fast,
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: Sp.md),
-              decoration: BoxDecoration(color: widget.focus.hasFocus ? Dk.s4 : Isl.tile, borderRadius: BorderRadius.circular(20)),
+              height: 38,
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: widget.focus.hasFocus ? Isl.text : Dk.s7, width: 1.5))),
               child: child,
             ),
             child: Row(children: [
-              const Icon(Ic.plus, size: 16, color: Isl.text),
+              const Icon(Ic.plus, size: 16, color: Isl.muted),
               const SizedBox(width: Sp.sm),
               Expanded(
                 child: TextField(
@@ -399,10 +431,10 @@ class _TasksTabState extends State<_TasksTab> {
                   onChanged: (_) => _just = null,
                   cursorColor: Isl.text,
                   cursorWidth: 1.5,
-                  style: islText(Fs.sm, w: FontWeight.w500),
+                  style: islText(Fs.base),
                   decoration: InputDecoration(
                     hintText: tr('Add for today', 'Apuntar para hoy'),
-                    hintStyle: islText(Fs.sm, color: Isl.muted, w: FontWeight.w500),
+                    hintStyle: islText(Fs.base, color: Isl.muted),
                     contentPadding: EdgeInsets.zero,
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
@@ -415,25 +447,16 @@ class _TasksTabState extends State<_TasksTab> {
             ]),
           ),
           const SizedBox(height: Sp.sm),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Sp.md),
+          SizedBox(
+            height: 18,
             child: ValueListenableBuilder(
               valueListenable: _add,
               builder: (_, v, _) {
                 final typed = v.text.trim().isNotEmpty;
-                final text = typed ? _read(_parse(v.text)) : (_just != null ? tr('Added: $_just', 'Apuntado: $_just') : tr('"call Ana 5pm #work"', '«llamar a Ana 17:00 #trabajo»'));
-                return Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: islText(Fs.xs, color: typed ? Dk.text2 : (_just != null ? Dk.green : Isl.muted), w: FontWeight.w500, h: 1.3));
+                final text = typed ? _read(_parse(v.text)) : (_just != null ? tr('Added: $_just', 'Apuntado: $_just') : tr('Call Ana 5pm #work', 'Llamar a Ana 17:00 #trabajo'));
+                return Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: islText(Fs.xs, color: typed || _just != null ? Dk.text2 : Isl.faint, w: FontWeight.w500));
               },
             ),
-          ),
-          const Spacer(),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Sp.md),
-            child: Row(children: [
-              _Stat(n: tasks.length - late, label: tr('for today', 'para hoy')),
-              const SizedBox(width: Sp.xl),
-              _Stat(n: late, label: tr('overdue', 'vencidas'), color: late > 0 ? Dk.late : null),
-            ]),
           ),
         ]),
       ),
@@ -459,19 +482,6 @@ class _TasksTabState extends State<_TasksTab> {
       ),
     ]);
   }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.n, required this.label, this.color});
-  final int n;
-  final String label;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text('$n', style: islText(Fs.xl, color: color ?? Isl.text, w: FontWeight.w700, h: 1.1)),
-        Text(label, style: islText(Fs.xxs, color: Isl.muted)),
-      ]);
 }
 
 class _TaskRow extends StatelessWidget {
@@ -553,7 +563,7 @@ class _ItemRow extends StatelessWidget {
   final DayItem item;
   final DateTime now;
   final VoidCallback onTap;
-  static const height = 40.0;
+  static const height = 34.0;
 
   @override
   Widget build(BuildContext context) {
@@ -565,12 +575,12 @@ class _ItemRow extends StatelessWidget {
       label: x.title,
       builder: (h) => Container(
         height: height,
-        padding: const EdgeInsets.symmetric(horizontal: Sp.md),
-        decoration: BoxDecoration(color: h ? Isl.tileHover : Isl.tile, borderRadius: BorderRadius.circular(R.md)),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(color: h ? Isl.tile : null, borderRadius: BorderRadius.circular(R.md)),
         child: Row(children: [
-          Icon(x.icon, size: 15, color: over ? Isl.faint : Isl.ink(x.color)),
-          const SizedBox(width: Sp.sm + 2),
-          Expanded(child: Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: islText(Fs.sm, color: over ? Isl.muted : Isl.text))),
+          IslStroke(x.color, dim: over),
+          const SizedBox(width: Sp.md),
+          Expanded(child: Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: islText(Fs.sm, color: over ? Isl.muted : Isl.text, w: on ? FontWeight.w700 : FontWeight.w500))),
           const SizedBox(width: Sp.sm),
           Text(on ? tr('${shortSpan(mins)} left', 'quedan ${shortSpan(mins)}') : fmtTime(x.start), style: islText(Fs.xs, color: on ? Isl.text : Isl.muted)),
         ]),
@@ -595,7 +605,7 @@ class _AgendaTab extends StatelessWidget {
       SizedBox(
         width: 240,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(now)), style: islText(Fs.lg, w: FontWeight.w700)),
+          IslHead(over: tr('Today, ${today.day}', 'Hoy, día ${today.day}'), title: toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(now))),
           const Spacer(),
           Row(children: [
             for (var i = 0; i < 7; i++)
@@ -605,7 +615,7 @@ class _AgendaTab extends StatelessWidget {
                 final busy = s.eventsOn(d).isNotEmpty || s.tasks.values.any((t) => t.isOpen && t.deletedAt == null && t.due != null && dateOnly(t.due!) == d);
                 return Container(
                   margin: const EdgeInsets.symmetric(horizontal: 1),
-                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   decoration: BoxDecoration(color: on ? Dk.s6 : null, borderRadius: BorderRadius.circular(R.md)),
                   child: Column(children: [
                     Text(DateFormat('EEEEE', Lang.code).format(d).toUpperCase(), style: islText(Fs.micro, color: on ? Isl.text : Isl.muted)),
@@ -618,7 +628,7 @@ class _AgendaTab extends StatelessWidget {
               })),
           ]),
           const Spacer(),
-          IslBtn(tr('Open the calendar', 'Abrir el calendario'), height: 30, onTap: () => onOpen(null, Dest.calendar)),
+          IslWord(tr('Open the calendar', 'Abrir el calendario'), icon: Ic.calendar, height: 24, size: Fs.sm, onTap: () => onOpen(null, Dest.calendar)),
         ]),
       ),
       const IslRule(),
@@ -633,7 +643,7 @@ class _AgendaTab extends StatelessWidget {
                 child: ListView.separated(
                   padding: EdgeInsets.zero,
                   itemCount: items.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 4),
+                  separatorBuilder: (_, _) => const SizedBox.shrink(),
                   itemBuilder: (_, i) => _ItemRow(item: items[i], now: now, onTap: () => onItem(items[i])),
                 ),
               ),
@@ -651,82 +661,70 @@ class _FocusTab extends StatelessWidget {
     final f = context.watch<FocusController>();
     final task = AppState.instance.tasks[f.taskId];
     final work = f.phase == FocusPhase.work;
-    final label = f.stopwatch ? tr('Stopwatch', 'Cronómetro') : (work ? tr('Focus', 'Concentración') : tr('Break', 'Descanso'));
-    final round = f.cycle % f.longEvery + 1;
+    final phase = f.stopwatch
+        ? tr('Stopwatch', 'Cronómetro')
+        : (work ? tr('round ${f.cycle % f.longEvery + 1} of ${f.longEvery}', 'ronda ${f.cycle % f.longEvery + 1} de ${f.longEvery}') : tr('Break', 'Descanso'));
     final locked = f.running && f.strict && work && !f.stopwatch;
     final free = !f.running && f.elapsed == 0;
-    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SizedBox(
-        width: 252,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.center, children: [
-          _Label(f.stopwatch ? label : tr('$label · round $round of ${f.longEvery}', '$label · ronda $round de ${f.longEvery}')),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(clockOf(f.stopwatch ? f.elapsed : f.remaining), style: islText(54, w: FontWeight.w500, h: 1.2).copyWith(letterSpacing: -1.5)),
-          ),
-          const SizedBox(height: Sp.sm),
-          IslDots(f.progress, dot: 5, color: work || f.stopwatch ? Isl.text : Dk.green),
-        ]),
-      ),
-      const IslRule(),
+    final name = task?.title ?? tr('Pick what to work on', 'Elige en qué trabajar');
+    void minutes(int m) {
+      if (f.running || f.elapsed > 0) return;
+      AppState.instance.setSetting('pomoWork', m);
+      f.stopwatch ? f.setMode(false) : f.reset();
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          IslHover(
-            onTap: task == null ? () => onOpen(null, Dest.focus) : () => onOpen(task),
-            builder: (h) => Container(
-              height: 38,
-              padding: const EdgeInsets.symmetric(horizontal: Sp.md),
-              decoration: BoxDecoration(color: h ? Isl.tileHover : Isl.tile, borderRadius: BorderRadius.circular(R.md)),
-              child: Row(children: [
-                Icon(task == null ? Ic.plus : IcF.squareCheck, size: 14, color: task == null ? Isl.muted : Isl.ink(AppState.instance.colorOf(task))),
-                const SizedBox(width: Sp.sm),
-                Expanded(child: Text(task?.title ?? tr('Pick what to work on', 'Elige en qué trabajar'), maxLines: 1, overflow: TextOverflow.ellipsis, style: islText(Fs.sm, color: task == null ? Isl.muted : Isl.text))),
-              ]),
-            ),
-          ),
-          const SizedBox(height: Sp.sm),
-          Row(children: [
-            for (final (i, m) in const [15, 25, 50].indexed) ...[
-              if (i > 0) const SizedBox(width: 6),
-              Expanded(
-                child: IslHover(
-                  onTap: !free
-                      ? null
-                      : () {
-                          AppState.instance.setSetting('pomoWork', m);
-                          f.reset();
-                        },
-                  builder: (h) {
-                    final on = f.workMin == m && !f.stopwatch;
-                    return AnimatedContainer(
-                      duration: Mo.fast,
-                      height: 30,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: on ? Dk.s7 : (h ? Isl.tileHover : Isl.tile), borderRadius: BorderRadius.circular(15)),
-                      child: Text('$m min', style: islText(Fs.xs, color: on ? Isl.text : (free ? Dk.text2 : Isl.faint))),
-                    );
-                  },
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              IslHover(
+                onTap: task == null ? () => onOpen(null, Dest.focus) : () => onOpen(task),
+                label: name,
+                builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
+                  Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: islText(Fs.base, color: h || task != null ? Isl.text : Isl.muted))),
+                  const SizedBox(width: Sp.md),
+                  Text(phase, style: islText(Fs.sm, color: !work && !f.stopwatch ? Dk.green : Isl.muted)),
+                ]),
+              ),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(clockOf(f.stopwatch ? f.elapsed : f.remaining), style: islText(76, w: FontWeight.w700, h: 1.12).copyWith(letterSpacing: -2.5)),
                 ),
               ),
-            ],
-          ]),
-          const Spacer(),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            IslRound(f.running || f.elapsed > 0 ? Icons.stop_rounded : Ic.rotateCcw, size: 40, tip: f.elapsed >= 60 ? tr('Finish and save', 'Terminar y guardar') : tr('Reset', 'Reiniciar'), onTap: free ? null : f.stop),
-            const SizedBox(width: Sp.md),
-            IslRound(
-              locked ? IcF.lock : (f.running ? IcF.pause : IcF.play),
-              size: 52,
-              filled: !locked,
-              tip: locked ? tr('Strict mode: no pausing', 'Modo estricto: no se pausa') : (f.running ? tr('Pause', 'Pausar') : tr('Start', 'Empezar')),
-              onTap: locked ? null : () => f.running ? f.pause() : f.start(),
+            ]),
+          ),
+          const SizedBox(width: Sp.lg),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Tooltip(
+              message: free ? '' : tr('Finish this session to change its length', 'Termina esta sesión para cambiar la duración'),
+              excludeFromSemantics: true,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (final m in const [15, 25, 50])
+                  IslPick('$m', label: tr('$m minutes', '$m minutos'), on: f.workMin == m && !f.stopwatch, onTap: free ? () => minutes(m) : null),
+                const SizedBox(width: Sp.xs),
+                Text('min', style: islText(Fs.sm, color: Isl.faint)),
+              ]),
             ),
-            const SizedBox(width: Sp.md),
-            IslRound(IcF.skipForward, size: 40, tip: tr('Skip phase', 'Saltar fase'), onTap: f.stopwatch ? null : f.skip),
+            const SizedBox(height: Sp.sm),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              if (!free && !locked) IslRound(Icons.stop_rounded, size: 32, bare: true, tip: f.elapsed >= 60 ? tr('Finish and save', 'Terminar y guardar') : tr('Reset', 'Reiniciar'), onTap: f.stop),
+              if (!f.stopwatch && !locked) IslRound(IcF.skipForward, size: 32, bare: true, tip: tr('Skip phase', 'Saltar fase'), onTap: f.skip),
+              const SizedBox(width: Sp.md),
+              IslRound(
+                locked ? IcF.lock : (f.running ? IcF.pause : IcF.play),
+                size: 52,
+                filled: !locked,
+                tip: locked ? tr('Strict mode: no pausing', 'Modo estricto: no se pausa') : (f.running ? tr('Pause', 'Pausar') : tr('Start', 'Empezar')),
+                onTap: locked ? null : () => f.running ? f.pause() : f.start(),
+              ),
+            ]),
           ]),
         ]),
       ),
+      IslTicks(f.progress, count: f.stopwatch ? 60 : f.total ~/ 60, color: work || f.stopwatch ? Isl.text : Dk.green),
     ]);
   }
 }

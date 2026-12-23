@@ -14,7 +14,7 @@ class BookScene {
     final ratio = from.shape.ratio, big = tallIn(screen, ratio);
     near = Mo.move.transform(_span(0, .36));
     grow = Mo.move.transform(_span(.46, 1));
-    cover = pi * _swing(_span(.3, .7));
+    cover = pi * _drop(_span(.3, .72));
     final n = 4 + (read * 4).round();
     leaves = [for (var i = 0; i < n; i++) pi * _swing(_span(.36 + i * .15 / n, .68 + i * .17 / n))];
     landed = leaves.where((a) => a > pi * .985).length / n;
@@ -41,7 +41,7 @@ class BookScene {
     } else {
       final spine = first.left + (last.left - first.left) * slide, mid = first.center.dy + (last.center.dy - first.center.dy) * grow;
       final pivot = board / 2 * (1 - slide);
-      eye = Eye(at: Offset(spine + pivot, mid), pivot: pivot, cy: tall / 2, far: tall * 4.4);
+      eye = Eye(at: Offset(spine + pivot, mid + thud), pivot: pivot, cy: tall / 2, far: tall * 4.4);
     }
   }
 
@@ -65,6 +65,17 @@ class BookScene {
   double _span(double a, double z) => ((_t - a) / (z - a)).clamp(0.0, 1.0);
 
   static double _swing(double k) => const Cubic(.5, 0, .3, 1).transform(k);
+
+  static double _drop(double k) {
+    const hit = .8;
+    if (k < hit) return const Cubic(.6, .04, .74, .86).transform(k / hit);
+    return 1 - .035 * sin(pi * (k - hit) / (1 - hit));
+  }
+
+  double get thud {
+    final k = _span(.635, .8);
+    return k <= 0 || k >= 1 ? 0 : tall * .009 * sin(pi * k) * (1 - k * .5) * (1 - grow);
+  }
 
   double get lifted => near * (1 - grow);
   bool get leftOn => two && leaves.last >= pi * .999;

@@ -15,6 +15,7 @@ import '../data/models.dart';
 import 'focus/focus_view.dart';
 import 'common.dart' show Entrance, Pressable;
 import 'kit.dart';
+import 'motion/motion.dart' show BlurIn;
 import '../app/lang.dart';
 import 'tiqo/tiqo_talk.dart' show TiqoTalk;
 
@@ -53,8 +54,39 @@ abstract final class TiqoGaze {
   static Duration get still => DateTime.now().difference(last);
 }
 
+class MascotTouch extends ChangeNotifier {
+  double _push = 0, _side = 0;
+  bool _down = false, _eye = false, _flying = false;
+
+  void press({double side = 0, bool eye = false}) {
+    _down = true;
+    _eye = eye;
+    _side = side;
+    notifyListeners();
+  }
+
+  void lift() {
+    _down = _eye = false;
+    _side = 0;
+    notifyListeners();
+  }
+
+  void bump(double v) {
+    _push += v;
+    notifyListeners();
+  }
+
+  void fly(bool on) => _flying = on;
+
+  double _take() {
+    final v = _push;
+    _push = 0;
+    return v;
+  }
+}
+
 class Mascot extends StatefulWidget {
-  Mascot({super.key, this.mood = TiqoMood.idle, this.size = 120, Color? tint, this.flip = false, this.glance, this.level}) : tint = tint ?? C.violet;
+  Mascot({super.key, this.mood = TiqoMood.idle, this.size = 120, Color? tint, this.flip = false, this.glance, this.level, this.touch}) : tint = tint ?? C.violet;
   final TiqoMood mood;
   final bool flip;
   final double size;
@@ -63,6 +95,7 @@ class Mascot extends StatefulWidget {
   final Offset? glance;
 
   final ValueListenable<double>? level;
+  final MascotTouch? touch;
 
   @override
   State<Mascot> createState() => _MascotState();
@@ -73,6 +106,19 @@ class _Beat {
   TiqoMood from = TiqoMood.idle;
   Offset gaze = Offset.zero;
   double loud = 0;
+
+  double squash = 0, squashV = 0, lean = 0, leanV = 0, rot = 0, wince = 0, air = 0;
+
+  void spring(double dt, double turned, double aim, double side) {
+    for (var left = dt; left > 0; left -= .012) {
+      final h = math.min(left, .012);
+      squashV += ((aim - squash) * 420 - squashV * 15) * h;
+      squash = (squash + squashV * h).clamp(-.3, .34);
+      leanV += ((side - lean) * 150 - leanV * 8.5) * h;
+      lean = (lean + leanV * h).clamp(-.32, .32);
+    }
+    leanV -= turned * .055;
+  }
 }
 
 class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
@@ -82,6 +128,7 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
   double _now = 0;
   double _base = -.8;
   double _shown = -1;
+  final _seed = math.Random().nextInt(1000);
 
   @override
   void initState() {
@@ -98,6 +145,13 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
         ..blend = math.min(1, _beat.blend + dt / .26)
         ..gaze += (_aim() - _beat.gaze) * math.min(1, dt * 9)
         ..loud += ((widget.level?.value ?? 0) - _beat.loud) * math.min(1, dt * 14);
+      final touch = widget.touch, rot = _posed(widget.mood, _beat, _beat.t).rot;
+      if (touch != null) _beat.squashV += touch._take();
+      _beat
+        ..spring(dt, _beat.blend < 1 ? 0 : (rot - _beat.rot).clamp(-6, 6), touch != null && touch._down ? .2 : 0, touch?._side ?? 0)
+        ..rot = rot
+        ..air += ((touch?._flying ?? false ? 1.0 : 0.0) - _beat.air) * math.min(1, dt * 22)
+        ..wince += ((touch?._eye ?? false ? 1.0 : 0.0) - _beat.wince) * math.min(1, dt * 16);
       _time.value++;
     });
     if (MascotMotion.on) _ticker.start();
@@ -107,13 +161,18 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
     final g = widget.glance;
     if (g != null) return widget.flip ? Offset(-g.dx, g.dy) : g;
     final at = TiqoGaze.at;
-    if (at == null || TiqoGaze.still.inMilliseconds > 3500) return Offset.zero;
+    if (at == null || TiqoGaze.still.inMilliseconds > 3500) return _wander();
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return Offset.zero;
     final d = at - box.localToGlobal(Offset(widget.size * .4, widget.size * .65));
     if (d.distance < 2) return Offset.zero;
     final v = d / d.distance * (d.distance / 140).clamp(0.0, 1.0);
     return widget.flip ? Offset(-v.dx, v.dy) : v;
+  }
+
+  Offset _wander() {
+    final n = (_now / 1.7).floor() * 37 + _seed, a = (math.sin(n * 12.9898) * 43758.5453) % 1, b = (math.sin(n * 78.233) * 12543.123) % 1;
+    return a < .45 ? Offset.zero : Offset((a - .72) * 2.4, (b - .5) * .9);
   }
 
   @override
@@ -126,6 +185,7 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
       ..blend = _ticker.isActive ? 0 : 1;
     _base = _now;
     _beat.t = _ticker.isActive ? 0 : .8;
+    if (_ticker.isActive) _beat.squashV += 1.6;
   }
 
   @override
@@ -169,6 +229,148 @@ class _Pose {
   }
 }
 
+_Pose _posed(TiqoMood mood, _Beat beat, double t) {
+  final p = _Pose();
+  switch (mood) {
+    case TiqoMood.idle:
+      final a = math.sin(t * math.pi * 2 / 3.2);
+      p.dy = a * 6;
+      p.sy = 1 + .015 * a;
+      p.sx = 1 - .01 * a;
+    case TiqoMood.wave:
+      final a = math.sin(t * math.pi * 2 / 1.6);
+      p.rot = a * 8;
+      p.dy = -a.abs() * 8;
+    case TiqoMood.walk:
+      final a = math.sin(t * math.pi * 2 / .9);
+      p.rot = a * 6;
+      p.dy = -a.abs() * 16;
+      p.footL = math.max(0, a) * 28;
+      p.footR = math.max(0, -a) * 28;
+      p.footLa = -18 - a * 10;
+      p.footRa = 10 - a * 10;
+    case TiqoMood.happy:
+      final q = (t % 1.1) / 1.1;
+      final h = math.sin(math.pi * q);
+      p.dy = -110 * h;
+      p.sy = 1 + .07 * (h - .35);
+      p.sx = 1 - .05 * (h - .35);
+      p.rot = 4 * math.sin(math.pi * 2 * q);
+      p.shadow = 1 - .35 * h;
+      p.footLa = 24 * h;
+      p.footRa = -24 * h;
+      p.footL = 10 * h;
+      p.footR = 10 * h;
+    case TiqoMood.think:
+      p.rot = -5 + math.sin(t * math.pi * 2 / 3) * 1.5;
+      p.dy = math.sin(t * math.pi * 2 / 3) * 3;
+    case TiqoMood.sleep:
+      final a = math.sin(t * math.pi * 2 / 3.6);
+      p.rot = 7;
+      p.dy = 6;
+      p.sy = 1 + .025 * a;
+      p.sx = 1 - .012 * a;
+    case TiqoMood.focus:
+      p.rot = -3;
+      p.dy = math.sin(t * math.pi * 2 / 2.4) * 3;
+    case TiqoMood.dance:
+      final a = math.sin(t * math.pi * 2 / .7);
+      final hop = math.sin(t * math.pi * 2 / .35).abs();
+      p.rot = a * 12;
+      p.dy = -hop * 34;
+      p.sx = 1 + .03 * hop;
+      p.sy = 1 - .03 * hop;
+      p.footL = math.max(0, a) * 22;
+      p.footR = math.max(0, -a) * 22;
+      p.footLa = -20 * a;
+      p.footRa = -20 * a;
+    case TiqoMood.look:
+      final a = math.sin(t * math.pi * 2 / 3.2);
+      p.rot = a * 3;
+      p.dy = math.sin(t * math.pi * 2 / 1.6) * 2;
+    case TiqoMood.love:
+      final a = math.sin(t * math.pi * 2 / 1.2);
+      p.rot = a * 4;
+      p.dy = -a.abs() * 6;
+      p.sx = 1 + .02 * a.abs();
+    case TiqoMood.stretch:
+      final q = (t % 2.6) / 2.6;
+      final up = math.sin(math.pi * math.min(1, q * 1.6)).clamp(0.0, 1.0);
+      p.sy = 1 + .14 * up;
+      p.sx = 1 - .07 * up;
+      p.rot = math.sin(t * math.pi * 2 / 2.6) * 2;
+    case TiqoMood.read:
+      p.rot = -2 + math.sin(t * math.pi * 2 / 5) * 1.5;
+      p.dy = math.sin(t * math.pi * 2 / 3.4) * 3;
+    case TiqoMood.held:
+      final a = math.sin(t * math.pi * 2 / .5);
+      p.sy = 1.06;
+      p.sx = .96;
+      p.shadow = 0;
+      p.footL = -26 - a * 12;
+      p.footR = -26 + a * 12;
+      p.footLa = 24 * a;
+      p.footRa = -24 * a;
+    case TiqoMood.dizzy:
+      final k = math.exp(-t * 1.4);
+      p.rot = math.sin(t * math.pi * 2 / .8) * 11 * k;
+      p.sy = 1 - .05 * k;
+      p.sx = 1 + .05 * k;
+    case TiqoMood.listen:
+      p.rot = 8 + math.sin(t * math.pi * 2 / 3.4) * 1.5 + beat.loud * 4;
+      p.dy = -beat.loud * 12;
+      p.sy = 1 + .02 * beat.loud;
+    case TiqoMood.talk:
+      p.rot = math.sin(t * math.pi * 2 / 1.7) * 3;
+      p.dy = -_mouth(mood, beat, t).$1 * 10;
+    case TiqoMood.hungry:
+      final a = math.sin(t * math.pi * 2 / .8);
+      p.sy = 1.05 + .015 * a;
+      p.sx = .97;
+      p.rot = -3;
+    case TiqoMood.eat:
+      final a = math.sin(t * math.pi * 2 / .42).abs();
+      p.sy = 1 - .05 * a;
+      p.sx = 1 + .035 * a;
+      p.dy = 4 * a;
+    case TiqoMood.point:
+      final a = math.sin(t * math.pi * 2 / 1.1).abs();
+      p.rot = 15 + 4 * a;
+      p.footLa = -8;
+    case TiqoMood.write:
+      p.rot = -4 + math.sin(t * math.pi * 2 / .56) * 1.2;
+      p.dy = 4;
+    case TiqoMood.proud:
+      final a = math.sin(t * math.pi * 2 / 2.2);
+      p.sy = 1.05 + .012 * a;
+      p.sx = 1.045;
+      p.rot = -5;
+      p.dy = -3;
+    case TiqoMood.scared:
+      p.rot = -7 + math.sin(t * 58) * 1.3;
+      p.sy = 1.08;
+      p.sx = .94;
+      p.footLa = -14;
+      p.footRa = 14;
+    case TiqoMood.laugh:
+      final a = math.sin(t * math.pi * 2 / .3).abs();
+      p.dy = -a * 14;
+      p.rot = math.sin(t * math.pi * 2 / 1.1) * 7;
+      p.sy = 1 - .035 * a;
+      p.sx = 1 + .025 * a;
+  }
+  return p;
+}
+
+(double, double) _mouth(TiqoMood mood, _Beat beat, double t) => switch (mood) {
+      TiqoMood.talk => (math.max(beat.loud, .12 + .75 * (.5 + .5 * math.sin(t * 15.7)) * (.5 + .5 * math.sin(t * 6.1 + 1)).clamp(.15, 1.0)), 62.0),
+      TiqoMood.hungry => (.86 + .1 * math.sin(t * math.pi * 2 / .8), 92.0),
+      TiqoMood.eat => (.1 + .34 * math.sin(t * math.pi * 2 / .42).abs(), 64.0),
+      TiqoMood.scared => (.5, 48.0),
+      TiqoMood.laugh => (.62 + .2 * math.sin(t * math.pi * 2 / .3).abs(), 86.0),
+      _ => (0.0, 48.0),
+    };
+
 class _MascotPainter extends CustomPainter {
   _MascotPainter(this.mood, this.tint, this.beat, Listenable time) : super(repaint: time);
   final TiqoMood mood;
@@ -192,148 +394,6 @@ class _MascotPainter extends CustomPainter {
   static const _eyeL = Offset(350, 676);
   static const _eyeR = Offset(494, 658);
   static const _pivot = Offset(420, 890);
-
-  _Pose _pose(TiqoMood mood, double t) {
-    final p = _Pose();
-    switch (mood) {
-      case TiqoMood.idle:
-        final a = math.sin(t * math.pi * 2 / 3.2);
-        p.dy = a * 6;
-        p.sy = 1 + .015 * a;
-        p.sx = 1 - .01 * a;
-      case TiqoMood.wave:
-        final a = math.sin(t * math.pi * 2 / 1.6);
-        p.rot = a * 8;
-        p.dy = -a.abs() * 8;
-      case TiqoMood.walk:
-        final a = math.sin(t * math.pi * 2 / .9);
-        p.rot = a * 6;
-        p.dy = -a.abs() * 16;
-        p.footL = math.max(0, a) * 28;
-        p.footR = math.max(0, -a) * 28;
-        p.footLa = -18 - a * 10;
-        p.footRa = 10 - a * 10;
-      case TiqoMood.happy:
-        final q = (t % 1.1) / 1.1;
-        final h = math.sin(math.pi * q);
-        p.dy = -110 * h;
-        p.sy = 1 + .07 * (h - .35);
-        p.sx = 1 - .05 * (h - .35);
-        p.rot = 4 * math.sin(math.pi * 2 * q);
-        p.shadow = 1 - .35 * h;
-        p.footLa = 24 * h;
-        p.footRa = -24 * h;
-        p.footL = 10 * h;
-        p.footR = 10 * h;
-      case TiqoMood.think:
-        p.rot = -5 + math.sin(t * math.pi * 2 / 3) * 1.5;
-        p.dy = math.sin(t * math.pi * 2 / 3) * 3;
-      case TiqoMood.sleep:
-        final a = math.sin(t * math.pi * 2 / 3.6);
-        p.rot = 7;
-        p.dy = 6;
-        p.sy = 1 + .025 * a;
-        p.sx = 1 - .012 * a;
-      case TiqoMood.focus:
-        p.rot = -3;
-        p.dy = math.sin(t * math.pi * 2 / 2.4) * 3;
-      case TiqoMood.dance:
-        final a = math.sin(t * math.pi * 2 / .7);
-        final hop = math.sin(t * math.pi * 2 / .35).abs();
-        p.rot = a * 12;
-        p.dy = -hop * 34;
-        p.sx = 1 + .03 * hop;
-        p.sy = 1 - .03 * hop;
-        p.footL = math.max(0, a) * 22;
-        p.footR = math.max(0, -a) * 22;
-        p.footLa = -20 * a;
-        p.footRa = -20 * a;
-      case TiqoMood.look:
-        final a = math.sin(t * math.pi * 2 / 3.2);
-        p.rot = a * 3;
-        p.dy = math.sin(t * math.pi * 2 / 1.6) * 2;
-      case TiqoMood.love:
-        final a = math.sin(t * math.pi * 2 / 1.2);
-        p.rot = a * 4;
-        p.dy = -a.abs() * 6;
-        p.sx = 1 + .02 * a.abs();
-      case TiqoMood.stretch:
-        final q = (t % 2.6) / 2.6;
-        final up = math.sin(math.pi * math.min(1, q * 1.6)).clamp(0.0, 1.0);
-        p.sy = 1 + .14 * up;
-        p.sx = 1 - .07 * up;
-        p.rot = math.sin(t * math.pi * 2 / 2.6) * 2;
-      case TiqoMood.read:
-        p.rot = -2 + math.sin(t * math.pi * 2 / 5) * 1.5;
-        p.dy = math.sin(t * math.pi * 2 / 3.4) * 3;
-      case TiqoMood.held:
-        final a = math.sin(t * math.pi * 2 / .5);
-        p.sy = 1.06;
-        p.sx = .96;
-        p.shadow = 0;
-        p.footL = -26 - a * 12;
-        p.footR = -26 + a * 12;
-        p.footLa = 24 * a;
-        p.footRa = -24 * a;
-      case TiqoMood.dizzy:
-        final k = math.exp(-t * 1.4);
-        p.rot = math.sin(t * math.pi * 2 / .8) * 11 * k;
-        p.sy = 1 - .05 * k;
-        p.sx = 1 + .05 * k;
-      case TiqoMood.listen:
-        p.rot = 8 + math.sin(t * math.pi * 2 / 3.4) * 1.5 + beat.loud * 4;
-        p.dy = -beat.loud * 12;
-        p.sy = 1 + .02 * beat.loud;
-      case TiqoMood.talk:
-        p.rot = math.sin(t * math.pi * 2 / 1.7) * 3;
-        p.dy = -_mouth(mood, t).$1 * 10;
-      case TiqoMood.hungry:
-        final a = math.sin(t * math.pi * 2 / .8);
-        p.sy = 1.05 + .015 * a;
-        p.sx = .97;
-        p.rot = -3;
-      case TiqoMood.eat:
-        final a = math.sin(t * math.pi * 2 / .42).abs();
-        p.sy = 1 - .05 * a;
-        p.sx = 1 + .035 * a;
-        p.dy = 4 * a;
-      case TiqoMood.point:
-        final a = math.sin(t * math.pi * 2 / 1.1).abs();
-        p.rot = 15 + 4 * a;
-        p.footLa = -8;
-      case TiqoMood.write:
-        p.rot = -4 + math.sin(t * math.pi * 2 / .56) * 1.2;
-        p.dy = 4;
-      case TiqoMood.proud:
-        final a = math.sin(t * math.pi * 2 / 2.2);
-        p.sy = 1.05 + .012 * a;
-        p.sx = 1.045;
-        p.rot = -5;
-        p.dy = -3;
-      case TiqoMood.scared:
-        p.rot = -7 + math.sin(t * 58) * 1.3;
-        p.sy = 1.08;
-        p.sx = .94;
-        p.footLa = -14;
-        p.footRa = 14;
-      case TiqoMood.laugh:
-        final a = math.sin(t * math.pi * 2 / .3).abs();
-        p.dy = -a * 14;
-        p.rot = math.sin(t * math.pi * 2 / 1.1) * 7;
-        p.sy = 1 - .035 * a;
-        p.sx = 1 + .025 * a;
-    }
-    return p;
-  }
-
-  (double, double) _mouth(TiqoMood mood, double t) => switch (mood) {
-        TiqoMood.talk => (math.max(beat.loud, .12 + .75 * (.5 + .5 * math.sin(t * 15.7)) * (.5 + .5 * math.sin(t * 6.1 + 1)).clamp(.15, 1.0)), 62.0),
-        TiqoMood.hungry => (.86 + .1 * math.sin(t * math.pi * 2 / .8), 92.0),
-        TiqoMood.eat => (.1 + .34 * math.sin(t * math.pi * 2 / .42).abs(), 64.0),
-        TiqoMood.scared => (.5, 48.0),
-        TiqoMood.laugh => (.62 + .2 * math.sin(t * math.pi * 2 / .3).abs(), 86.0),
-        _ => (0.0, 48.0),
-      };
 
   void _drawMouth(Canvas canvas, double open, double w) {
     if (open < .04) return;
@@ -385,24 +445,26 @@ class _MascotPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final t = beat.t;
     final k = Mo.enter.transform(beat.blend);
-    final now = _pose(mood, t);
-    final pose = k >= 1 ? now : _pose(beat.from, beat.was).mix(now, k);
+    final now = _posed(mood, beat, t);
+    final pose = k >= 1 ? now : _posed(beat.from, beat, beat.was).mix(now, k);
     pose.rot += beat.gaze.dx * 2.5;
     canvas.save();
     canvas.scale(size.width / 1100);
     canvas.translate(0, 60);
 
+    pose.shadow *= 1 - beat.air;
     if (pose.shadow > .02) {
       _oval(canvas, const Offset(420, 935), 250 * pose.shadow, 30, 0,
           Paint()
-            ..color = tint.withValues(alpha: .22)
+            ..color = Color.lerp(_ink, tint, .3)!.withValues(alpha: C.light ? .2 : .5)
             ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 22));
     }
 
     canvas.save();
     canvas.translate(_pivot.dx, _pivot.dy + pose.dy);
     canvas.rotate(pose.rot * math.pi / 180);
-    canvas.scale(pose.sx, pose.sy);
+    canvas.scale(pose.sx * (1 + beat.squash * .72), pose.sy * (1 - beat.squash));
+    canvas.skew(beat.lean, 0);
     canvas.translate(-_pivot.dx, -_pivot.dy);
 
     final feet = Paint()..color = _ink;
@@ -423,9 +485,14 @@ class _MascotPainter extends CustomPainter {
         body,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 56
-          ..color = tint.withValues(alpha: .85)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 22));
+          ..strokeWidth = 54
+          ..shader = LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [Color.lerp(tint, Colors.white, .18)!.withValues(alpha: .9), tint.withValues(alpha: .72), tint.withValues(alpha: .36)],
+            stops: const [0, .5, 1],
+          ).createShader(const Rect.fromLTWH(136, 140, 780, 740))
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 20));
     canvas.drawLine(
         const Offset(760, 190),
         const Offset(520, 430),
@@ -437,11 +504,16 @@ class _MascotPainter extends CustomPainter {
     canvas.restore();
 
     final b = beat.blend;
-    final to = _mouth(mood, t), was = k >= 1 ? to : _mouth(beat.from, beat.was);
+    final to = _mouth(mood, beat, t), was = k >= 1 ? to : _mouth(beat.from, beat, beat.was);
     final gape = was.$1 + (to.$1 - was.$1) * k;
     if (const {TiqoMood.proud, TiqoMood.laugh, TiqoMood.eat, TiqoMood.love}.contains(mood)) _blush(canvas, k);
     canvas.save();
     canvas.translate(0, -34 * math.min(1, gape * 1.6));
+    if (beat.wince > .04) {
+      canvas.translate(422, 667);
+      canvas.scale(1 + .12 * beat.wince, 1 - .84 * beat.wince);
+      canvas.translate(-422, -667);
+    }
     if (b < 1) {
       final open = (b < .45 ? 1 - b / .45 : (b - .45) / .55).clamp(.06, 1.0);
       canvas.save();
@@ -817,6 +889,8 @@ abstract final class MascotCheer {
 
 abstract final class MascotStage {
   static final zen = ValueNotifier<bool>(false);
+
+  static final chat = ValueNotifier<bool>(false);
 }
 
 abstract final class MascotPoke {
@@ -848,13 +922,60 @@ String mascotLine() {
   return lines[_lineRnd.nextInt(lines.length)];
 }
 
+class BubbleTail {
+  double x = 40;
+  bool up = false;
+
+  bool side = false;
+}
+
+class _BubblePainter extends CustomPainter {
+  _BubblePainter(this.tail, {super.repaint});
+  final BubbleTail tail;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(R.xl));
+    final x = tail.x.clamp(R.xl + 8, math.max(R.xl + 8, size.width - R.xl - 8)).toDouble();
+    final y = tail.up ? 0.0 : size.height, d = tail.up ? -1.0 : 1.0, to = (tail.x - x).clamp(-10.0, 10.0);
+    final beak = Path()
+      ..moveTo(x - 10, y - d)
+      ..quadraticBezierTo(x - 3, y + d, x - 3 + to, y + 9 * d)
+      ..quadraticBezierTo(x + 3, y + 3 * d, x + 10, y - d)
+      ..close();
+    final m = size.height / 2;
+    final left = Path()
+      ..moveTo(1, m - 9)
+      ..quadraticBezierTo(-2, m, -9, m + 6)
+      ..quadraticBezierTo(-1, m + 7, 1, m + 9)
+      ..close();
+    final all = Path.combine(PathOperation.union, Path()..addRRect(box), tail.side ? left : beak);
+    for (final s in Sh.float) {
+      canvas.drawPath(all.shift(s.offset), s.toPaint());
+    }
+    canvas.drawPath(all, Paint()..color = C.s7);
+    canvas.drawPath(
+        all,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = C.line);
+  }
+
+  @override
+  bool shouldRepaint(_BubblePainter o) => true;
+}
+
 class MascotBubble extends StatelessWidget {
-  const MascotBubble({super.key, required this.text, this.action, this.onAction, this.onClose, this.width = 250});
+  const MascotBubble({super.key, required this.text, this.action, this.onAction, this.onClose, this.width = 250, this.tail, this.follow});
   final String text;
   final String? action;
   final VoidCallback? onAction;
   final VoidCallback? onClose;
   final double width;
+  final BubbleTail? tail;
+  final Listenable? follow;
+
+  TextStyle get _words => TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text, height: 1.35);
 
   Widget _tap(String label, bool main, VoidCallback? onTap) => Semantics(
         button: true,
@@ -874,17 +995,17 @@ class MascotBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         color: Colors.transparent,
-        child: Container(
+        child: CustomPaint(painter: tail == null ? null : _BubblePainter(tail!, repaint: follow), child: Container(
           constraints: BoxConstraints(maxWidth: width),
           padding: EdgeInsets.fromLTRB(14, 10, action == null ? 14 : 10, action == null ? 10 : 10),
-          decoration: BoxDecoration(
+          decoration: tail != null ? null : BoxDecoration(
             color: C.s7,
             borderRadius: BorderRadius.circular(R.xl),
             border: Border.all(color: C.line),
             boxShadow: Sh.float,
           ),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(text, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text, height: 1.35)),
+            if (tail != null && MascotMotion.on) BlurIn(text, style: _words) else Text(text, style: _words),
             if (action != null) ...[
               const SizedBox(height: Sp.sm + 2),
               Row(mainAxisSize: MainAxisSize.min, children: [
@@ -894,7 +1015,7 @@ class MascotBubble extends StatelessWidget {
               ]),
             ],
           ]),
-        ),
+        )),
       );
 }
 

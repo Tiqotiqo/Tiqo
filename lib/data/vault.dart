@@ -176,7 +176,7 @@ class Subject {
   Subject(
       {required this.id,
       required this.name,
-      this.color = 0xFF3D8BFF,
+      this.color = 0xFF4F90EC,
       this.emoji = '',
       this.icon = 'book',
       this.teacher = '',
@@ -275,7 +275,7 @@ class Subject {
   factory Subject.fromJson(Map m) => Subject(
         id: m['id'],
         name: m['name'],
-        color: upColor(m['color'] ?? 0xFF3D8BFF),
+        color: upColor(m['color'] ?? 0xFF4F90EC),
         emoji: m['emoji'] ?? '',
         icon: m['icon'] ?? 'book',
         teacher: m['teacher'] ?? '',
@@ -674,16 +674,22 @@ class Vault extends ChangeNotifier with QuietNotify {
   List<ChatMsg> get chat => _thread.msgs;
   bool _ready = false;
 
+  Future<void>? _opening;
+
+  Future<void> open() => _opening ??= Future.wait([
+        _open('notes').then((b) => _notes = b),
+        _open('subjects').then((b) => _subjects = b),
+        _open('sketches').then((b) => _sketches = b),
+        _open('boards').then((b) => _boards = b),
+        _open('books').then((b) => _books = b),
+        _open('databases').then((b) => _dbs = b),
+        _open('vaultMisc').then((b) => _misc = b),
+        _open('chats').then((b) => _chats = b),
+      ]);
+
   Future<void> load() async {
     if (_ready) return;
-    _notes = await _open('notes');
-    _subjects = await _open('subjects');
-    _sketches = await _open('sketches');
-    _boards = await _open('boards');
-    _books = await _open('books');
-    _dbs = await _open('databases');
-    _misc = await _open('vaultMisc');
-    _chats = await _open('chats');
+    await open();
     void read<T>(Box<String> box, Map<String, T> into, T Function(Map) f, String Function(T) id) {
       for (final v in box.values) {
         try {
@@ -927,7 +933,7 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     notifyListeners();
   }
 
-  Subject newSubject(String name, {int color = 0xFF3D8BFF, String emoji = '', String icon = 'book'}) {
+  Subject newSubject(String name, {int color = 0xFF4F90EC, String emoji = '', String icon = 'book'}) {
     final s = Subject(id: _uuid.v4(), name: name, color: color, emoji: emoji, icon: icon, cover: 2);
     subjects[s.id] = s;
     saveSubject(s);

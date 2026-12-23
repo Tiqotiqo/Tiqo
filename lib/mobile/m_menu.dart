@@ -14,6 +14,7 @@ import '../ui/common.dart' show toast, EdgeFade;
 import '../ui/glyph.dart';
 import '../ui/kit.dart' show FitText;
 import '../ui/lists/list_dialogs.dart';
+import '../ui/postits/postits.dart';
 import '../ui/search/command_palette.dart';
 import 'm_kit.dart';
 import 'm_sheet.dart';
@@ -128,6 +129,16 @@ class MobileMenu extends StatelessWidget {
                   onLongPress: () => editListDialog(context, l),
                 ),
               if (lists.isEmpty) _Line(lead: Icon(Ic.plus, size: 20, color: C.faint), label: tr('New list', 'Nueva lista'), dim: true, onTap: () => newListDialog(context)),
+              _Line(
+                lead: Icon(Ic.stickyNote, size: 20, color: mIcon),
+                label: tr('Sticky notes', 'Post-its'),
+                count: s.loosePostIts.length,
+                on: false,
+                onTap: () {
+                  final root = Nav.instance.navigatorKey.currentContext ?? context;
+                  go(() => PostItTray.show(root));
+                },
+              ),
               if (rest.isNotEmpty) ...[
                 _Head(tr('More', 'Más')),
                 for (final d in rest)

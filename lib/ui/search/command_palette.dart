@@ -16,6 +16,7 @@ import '../files/files_view.dart' show FilesNav;
 import '../common.dart';
 import '../shortcuts_help.dart';
 import '../kit.dart';
+import '../postits/postits.dart';
 import '../lists/list_dialogs.dart';
 import '../notes/notes_view.dart';
 import '../tasks/task_detail.dart';
@@ -140,6 +141,7 @@ class _PaletteState extends State<_Palette> {
       for (final f in s.filterList) _Cmd(tr('Go to', 'Ir a'), Ic.funnel, tr('Filter: ${f.name}', 'Filtro: ${f.name}'), (_) => nav.select(Sel.filter(f.id))),
       for (final t in s.allTags) _Cmd(tr('Go to', 'Ir a'), Ic.hash, tr('Tag: $t', 'Etiqueta: $t'), (_) => nav.select(Sel.tag(t)), color: tagColor(t)),
       _Cmd(tr('Actions', 'Acciones'), Ic.listPlus, tr('New list', 'Nueva lista'), (c) => newListDialog(c)),
+      _Cmd(tr('Actions', 'Acciones'), Ic.stickyNote, tr('New sticky note', 'Post-it nuevo'), (c) => newPostIt(Nav.instance.navigatorKey.currentContext ?? c), hint: nav.wide ? 'P' : null, also: 'post-it postit sticky'),
       _Cmd(tr('Actions', 'Acciones'), Ic.funnel, tr('New filter', 'Nuevo filtro'), (c) => filterDialog(c)),
       _Cmd(tr('Actions', 'Acciones'), Ic.bookmark, tr('Add from template', 'Añadir desde plantilla'), (c) => insertTemplate(c, nav.sel)),
       _Cmd(tr('Actions', 'Acciones'), Ic.timer, tr('Start Focus', 'Empezar Focus'), (_) {

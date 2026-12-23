@@ -75,11 +75,16 @@ class _HomeNow extends StatelessWidget {
     final examIn = exam == null ? null : calDays(today, exam.date);
     final reading = destOn(Dest.library) ? readingNow() : const <Book>[];
 
-    final line = [
-      if (open.isNotEmpty) open.length == 1 ? tr('1 for today', '1 para hoy') : tr('${open.length} for today', '${open.length} para hoy'),
-      if (open.isEmpty && todays.isNotEmpty) tr('today is done', 'hoy está hecho'),
-      if (overdue.isNotEmpty) overdue.length == 1 ? tr('1 overdue', '1 vencida') : tr('${overdue.length} overdue', '${overdue.length} vencidas'),
-      if (exam != null) examIn == 0 ? tr('${exam.title} today', '${exam.title} hoy') : (examIn == 1 ? tr('${exam.title} tomorrow', '${exam.title} mañana') : tr('${exam.title} in $examIn days', '${exam.title} en $examIn días')),
+    final line = <List<(String, bool)>>[
+      if (open.isNotEmpty) [('${open.length}', true), (tr(' for today', ' para hoy'), false)],
+      if (open.isEmpty && todays.isNotEmpty) [(tr('today is done', 'hoy está hecho'), true)],
+      if (overdue.isNotEmpty) [(overdue.length == 1 ? tr('1 overdue', '1 vencida') : tr('${overdue.length} overdue', '${overdue.length} vencidas'), true)],
+      if (exam != null)
+        [
+          (exam.title, true),
+          (examIn! < 2 ? ' ' : tr(' in ', ' en '), false),
+          (examIn == 0 ? tr('today', 'hoy') : (examIn == 1 ? tr('tomorrow', 'mañana') : tr('$examIn days', '$examIn días')), true),
+        ],
     ];
 
     return LayoutBuilder(builder: (context, c) {
@@ -102,7 +107,9 @@ class _HomeNow extends StatelessWidget {
                 child: _Moment(
                   name: momentName(now, open: open.length + overdue.length, examIn: examIn),
                   date: toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : 'EEEE, MMMM d', Lang.code).format(now)),
-                  line: line.isEmpty ? tr('Nothing pending. A good moment to get ahead.', 'Nada pendiente. Buen momento para adelantar.') : line.join(' · '),
+                  line: line.isEmpty
+                      ? [(tr('Nothing pending. A good moment to get ahead.', 'Nada pendiente. Buen momento para adelantar.'), false)]
+                      : [for (final (i, bits) in line.indexed) ...[if (i > 0) (', ', false), ...bits], ('.', false)],
                   wide: wide,
                   options: onMenu == null,
                 ),
@@ -195,7 +202,9 @@ class _NowBar extends StatelessWidget {
 /// Cabecera del momento: el nombre grande a la izquierda y el cielo de puntos a la derecha, donde no hay texto.
 class _Moment extends StatelessWidget {
   const _Moment({required this.name, required this.date, required this.line, required this.wide, this.options = false});
-  final String name, date, line;
+  final String name, date;
+
+  final List<(String, bool)> line;
   final bool wide;
   final bool options;
 
@@ -239,7 +248,12 @@ class _Moment extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 520),
-                    child: Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w500, color: C.muted, height: 1.35)),
+                    child: Text.rich(
+                      TextSpan(children: [for (final (t, on) in line) TextSpan(text: t, style: on ? TextStyle(color: C.text, fontWeight: FontWeight.w700) : null)]),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.4, color: C.faint, height: 1.3),
+                    ),
                   ),
                 ),
               ),
@@ -457,7 +471,7 @@ class _Shortcuts extends StatelessWidget {
       if (Vault.instance.subjects.isNotEmpty) (Ic.student, tr('Study', 'Estudiar'), () => Nav.instance.go(Dest.study)),
     ];
     return Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
-      for (final (icon, label, onTap) in items) SizedBox(height: height, child: Btn(label, icon: icon, dense: true, pill: true, onTap: onTap)),
+      for (final (icon, label, onTap) in items) SizedBox(height: height, child: Btn(label, icon: icon, ghost: true, onTap: onTap)),
     ]);
   }
 }

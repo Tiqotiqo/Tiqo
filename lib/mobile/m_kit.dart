@@ -15,11 +15,11 @@ bool debugPhone = false;
 bool get onPhone => debugPhone || (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS));
 
 abstract final class M {
-  static Color get bg => C.light ? const Color(0xFFF2F2F5) : const Color(0xFF0E0E0E);
-  static Color get card => C.light ? const Color(0xFFFFFFFF) : const Color(0xFF191919);
-  static Color get card2 => C.light ? const Color(0xFFEFEFF3) : const Color(0xFF222222);
+  static Color get bg => C.light ? const Color(0xFFF3F1EE) : const Color(0xFF0F0E0D);
+  static Color get card => C.light ? const Color(0xFFFFFFFF) : Dk.s2;
+  static Color get card2 => C.light ? const Color(0xFFF0EEEA) : const Color(0xFF242220);
 
-  static Color get sheet => C.light ? const Color(0xFFF4F4F7) : card;
+  static Color get sheet => C.light ? const Color(0xFFF6F4F1) : card;
   static Color get tile => C.light ? const Color(0xFFFFFFFF) : card2;
 
   static Color get track => C.light ? const Color(0x17000000) : const Color(0x17FFFFFF);
@@ -38,17 +38,17 @@ abstract final class M {
   static Color get teal => C.teal;
   static Color get blue => C.blue;
   static Color get red => C.red;
-  static Color get lime => C.light ? const Color(0xFF4D7C0F) : const Color(0xFFA3E635);
-  static Color get sky => C.light ? const Color(0xFF0369A1) : const Color(0xFF38BDF8);
+  static Color get lime => C.light ? const Color(0xFF4D7C0F) : const Color(0xFFA8CB5C);
+  static Color get sky => C.light ? const Color(0xFF0369A1) : const Color(0xFF58B3E0);
   static Color get orange => C.sand;
   static Color get green => C.green;
   static Color get rose => C.rose;
   static Color get violet => C.violet;
-  static Color get pink => C.light ? const Color(0xFFB4278B) : const Color(0xFFF472D0);
+  static Color get pink => C.light ? const Color(0xFFB4278B) : const Color(0xFFDE82C5);
   static Color get slate => C.slate;
 }
 
-Color get mIcon => C.light ? C.text2 : const Color(0xFFE4E4E4);
+Color get mIcon => C.light ? C.text2 : const Color(0xFFE6E3DE);
 Color destColor(Dest d) => mIcon;
 
 String destShort(Dest d) => switch (d) {

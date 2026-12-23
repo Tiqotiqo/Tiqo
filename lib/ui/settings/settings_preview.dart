@@ -205,7 +205,7 @@ class _BackPreview extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: Container(height: 6, margin: const EdgeInsets.only(bottom: Sp.sm), decoration: BoxDecoration(color: tone(o), borderRadius: BorderRadius.circular(3))),
         );
-    final fill = glass || onDark ? tone(.05) : (w.hasImage ? C.s2.withValues(alpha: .4 + .6 * w.rawPanelDim) : C.s2);
+    final fill = glass || onDark ? tone(.05) : (w.hasImage ? C.s2.withValues(alpha: w.picture ? w.panelDim.clamp(.5, .95) : .4 + .6 * w.rawPanelDim) : C.s2);
     return ClipRRect(
       borderRadius: BorderRadius.circular(R.x2),
       child: SizedBox(
@@ -354,16 +354,13 @@ class _RailPreview extends StatelessWidget {
               {d.name},
               r: R.md + 2,
               grow: 2,
-              child: AnimatedContainer(
-                duration: Mo.base,
-                curve: Mo.enter,
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(color: destOn(d) ? C.s6 : C.s1, borderRadius: BorderRadius.circular(R.md)),
+              child: SizedBox(
+                width: 40,
+                height: 36,
                 child: AnimatedScale(
                   duration: Mo.base,
                   scale: destOn(d) ? 1 : .8,
-                  child: Icon(destIcons[d]?.$1, size: 20, color: destOn(d) ? C.text : C.ghost),
+                  child: Icon(destIcons[d]?.$1, size: 22, color: destOn(d) ? C.text2 : C.ghost),
                 ),
               ),
             ),

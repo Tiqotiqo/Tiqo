@@ -212,12 +212,31 @@ class _Hits extends StatelessWidget {
                 ]),
               ),
               const SizedBox(width: Sp.md),
-              if (it.control case final _Switch sw) sw else const _Chevron(),
+              if (it.control case final _Switch sw)
+                sw
+              else ...[
+                if (_valueOf(it.control) case final v?)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 140),
+                    child: Text(v, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
+                  ),
+                const SizedBox(width: Sp.sm),
+                const _Chevron(),
+              ],
             ]),
           ),
         ],
       ]);
 }
+
+String? _valueOf(Widget? c) => switch (c) {
+      final _Select x => x.label,
+      final _Seg x => x.label,
+      final _Steps x => x.fmt == null ? '${(x.value * 100).round()} %' : x.fmt!(x.value),
+      final _Slide x => x.fmt == null ? '${(x.value * 100).round()} %' : x.fmt!(x.value),
+      final _Thumbs x => x.children.whereType<_Thumb>().where((t) => t.on).firstOrNull?.label,
+      _ => null,
+    };
 
 final _spot = ValueNotifier<String?>(null);
 
@@ -252,6 +271,7 @@ class _Row extends StatelessWidget {
       final wide = inner >= 480;
       Widget? control = it.control;
       const pad = EdgeInsets.symmetric(horizontal: Sp.lg, vertical: 14);
+      if (it.bare) return control!;
       if (it.title.isEmpty && control != null) return Padding(padding: const EdgeInsets.all(Sp.lg), child: control);
       if (it.icon != null && control != null) {
         return Padding(
@@ -549,7 +569,7 @@ class _Slide extends StatelessWidget {
           ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 46),
             child: Text(fmt?.call(value) ?? (max <= 1 ? '${(value * 100).round()} %' : value.toStringAsFixed(1)),
-                maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: TextStyle(fontSize: Fs.xs, color: C.muted, fontFeatures: [ui.FontFeature.tabularFigures()])),
+                maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2, fontFeatures: [ui.FontFeature.tabularFigures()])),
           ),
         ]),
       );
@@ -560,6 +580,8 @@ class _Seg<T> extends StatelessWidget {
   final List<(T, String)> items;
   final T value;
   final ValueChanged<T> onChanged;
+
+  String get label => items.firstWhere((e) => e.$1 == value, orElse: () => items.first).$2;
 
   @override
   Widget build(BuildContext context) {
@@ -578,9 +600,10 @@ class _Select<T> extends StatelessWidget {
   final List<(T, String)> items;
   final ValueChanged<T> onChanged;
 
+  String get label => items.firstWhere((e) => e.$1 == value, orElse: () => items.first).$2;
+
   @override
   Widget build(BuildContext context) {
-    final label = items.firstWhere((e) => e.$1 == value, orElse: () => items.first).$2;
     return Builder(builder: (bc) {
       return Hover(
         onTap: () async {

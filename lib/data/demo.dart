@@ -14,7 +14,7 @@ void seedDemo(AppState s) {
     final at = DateTime(day.year, day.month, day.day, 9 + (i * 5) % 11, (i * 17) % 60);
     s.addTask(Task(id: newId(), title: done[i % done.length], status: TaskStatus.done, completedAt: at, due: at, createdAt: addDays(at, -1), updatedAt: at));
   }
-  for (final (name, glyph, color, every) in [('Leer 20 minutos', 'book', 0xFF3D8BFF, 1), ('Ejercicio', 'barbell', 0xFFFF5A4E, 2), ('Meditar', 'leaf', 0xFF30D158, 1)]) {
+  for (final (name, glyph, color, every) in [('Leer 20 minutos', 'book', 0xFF4F90EC, 1), ('Ejercicio', 'barbell', 0xFFF2675A, 2), ('Meditar', 'leaf', 0xFF4DBD72, 1)]) {
     final log = <String, int>{
       for (var i = 1; i < 60; i++)
         if ((i * 7 + name.length) % 10 < (every == 1 ? 7 : 5)) dayKey(addDays(today, -i)): 1,
@@ -25,7 +25,7 @@ void seedDemo(AppState s) {
     id: newId(),
     name: 'Sin azúcar',
     emoji: 'donut',
-    color: 0xFFFF5E8E,
+    color: 0xFFEC7096,
     quit: true,
     why: 'Quiero dormir mejor y no tener bajones por la tarde',
     area: 'Salud',
@@ -36,13 +36,13 @@ void seedDemo(AppState s) {
     order: 2,
   ));
   for (final (t, d, e, c, y) in [
-    ('Viaje a Lisboa', 12, 'plane', 0xFF3D8BFF, false),
-    ('Cumpleaños de Ana', 47, 'cake', 0xFFFF5A4E, true),
-    ('Entrega del proyecto', 3, 'flag', 0xFFFFCF33, false),
+    ('Viaje a Lisboa', 12, 'plane', 0xFF4F90EC, false),
+    ('Cumpleaños de Ana', 47, 'cake', 0xFFF2675A, true),
+    ('Entrega del proyecto', 3, 'flag', 0xFFF0C64C, false),
   ]) {
     s.saveCountdown(Countdown(id: newId(), title: t, date: addDays(dateOnly(today), d), emoji: e, color: c, yearly: y));
   }
-  final l = s.addList('Rediseño web', color: 0xFF3D8BFF, emoji: 'code', folder: 'Proyectos');
+  final l = s.addList('Rediseño web', color: 0xFF4F90EC, emoji: 'code', folder: 'Proyectos');
   final sections = [Section(id: newId(), name: 'Por hacer'), Section(id: newId(), name: 'En curso'), Section(id: newId(), name: 'Revisión')];
   s.updateList(l, (x) {
     x.sections.addAll(sections);
@@ -92,7 +92,7 @@ void seedDemo(AppState s) {
 
 void seedDemoProject(AppState s) {
   if (s.lists.values.any((l) => l.name == 'Lanzamiento de la app')) return;
-  final l = s.addList('Lanzamiento de la app', color: 0xFFA48BFF, emoji: 'rocket', folder: 'Proyectos');
+  final l = s.addList('Lanzamiento de la app', color: 0xFFA693F2, emoji: 'rocket', folder: 'Proyectos');
   final phases = [Section(id: newId(), name: 'Diseño'), Section(id: newId(), name: 'Desarrollo'), Section(id: newId(), name: 'Lanzamiento')];
   s.updateList(l, (x) {
     x.sections.addAll(phases);
@@ -224,9 +224,9 @@ List<String> seedDemoStudy(Vault v, {bool force = false}) {
   if (v.subjects.isNotEmpty && !force) return ids;
   final now = DateTime.now();
   final rows = [
-    ('Física', 'physics', 0xFF3D8BFF, 'Prof. Ruiz', 'Aula 2.1', 1, ['Cinemática', 'Dinámica', 'Trabajo y energía', 'Ondas', 'Óptica'], ('Parcial 1', 'Parcial', 6, 40.0)),
-    ('Historia', 'history', 0xFFFFCF33, 'Prof. Martín', 'Aula 1.4', 2, ['Edad Media', 'Renacimiento', 'Revoluciones', 'Siglo XX'], ('Examen tema 3', 'Examen', 12, 30.0)),
-    ('Inglés', 'lang', 0xFF30D158, 'Ms. Taylor', 'Laboratorio', 3, ['Present perfect', 'Conditionals', 'Reported speech'], ('Oral', 'Oral', 3, 20.0)),
+    ('Física', 'physics', 0xFF4F90EC, 'Prof. Ruiz', 'Aula 2.1', 1, ['Cinemática', 'Dinámica', 'Trabajo y energía', 'Ondas', 'Óptica'], ('Parcial 1', 'Parcial', 6, 40.0)),
+    ('Historia', 'history', 0xFFF0C64C, 'Prof. Martín', 'Aula 1.4', 2, ['Edad Media', 'Renacimiento', 'Revoluciones', 'Siglo XX'], ('Examen tema 3', 'Examen', 12, 30.0)),
+    ('Inglés', 'lang', 0xFF4DBD72, 'Ms. Taylor', 'Laboratorio', 3, ['Present perfect', 'Conditionals', 'Reported speech'], ('Oral', 'Oral', 3, 20.0)),
     ('Programación', 'code', 0xFF98A2B3, 'Prof. Gil', 'Aula 3.2', 4, ['Variables', 'Bucles', 'Funciones', 'Clases', 'Recursión', 'Árboles'], ('Práctica final', 'Práctica', 25, 50.0)),
   ];
   var k = 0;
@@ -347,7 +347,7 @@ void seedDemoAll(Vault v, String dir) {
           'fillStyle': 'solid', 'strokeWidth': 2, 'strokeStyle': 'solid', 'roughness': 1, 'opacity': 100, 'roundness': {'type': 3}, 'seed': x.toInt() + 7,
           'version': 1, 'versionNonce': 1, 'isDeleted': false, 'groupIds': <String>[], 'boundElements': null, 'updated': 1, 'link': null, 'locked': false,
         };
-    v.newSketch(title: 'Mapa de la app', folder: 'Proyectos', scene: scene([rect('a', 0, 0, 220, 120, '#e4e4e4'), rect('b', 300, 0, 220, 120, '#3d8bff'), rect('c', 150, 200, 220, 120, '#30d158')]));
+    v.newSketch(title: 'Mapa de la app', folder: 'Proyectos', scene: scene([rect('a', 0, 0, 220, 120, '#e4e4e4'), rect('b', 300, 0, 220, 120, '#4f90ec'), rect('c', 150, 200, 220, 120, '#4dbd72')]));
     v.newSketch(title: 'Esquema de Física', folder: 'Estudios', scene: scene([rect('a', 0, 0, 300, 80, '#ff9f0a'), rect('b', 0, 120, 140, 80, '#e4e4e4'), rect('c', 160, 120, 140, 80, '#e4e4e4')]));
     v.newSketch(title: 'Ideas sueltas', scene: scene([rect('a', 0, 0, 160, 160, '#ff5e8e')]));
   }
@@ -370,9 +370,9 @@ void seedDemoMore(AppState s) {
   if (s.lists.values.any((l) => l.name == 'Casa')) return;
   final now = DateTime.now();
   final today = dateOnly(now);
-  final casa = s.addList('Casa', color: 0xFF30D158, emoji: 'house');
-  final uni = s.addList('Universidad', color: 0xFFA48BFF, emoji: 'student');
-  final salud = s.addList('Salud', color: 0xFFFF5E8E, emoji: 'heart');
+  final casa = s.addList('Casa', color: 0xFF4DBD72, emoji: 'house');
+  final uni = s.addList('Universidad', color: 0xFFA693F2, emoji: 'student');
+  final salud = s.addList('Salud', color: 0xFFEC7096, emoji: 'heart');
   Task add(String title, TaskList l, int day, {int? h, int m = 0, Priority p = Priority.none, List<String> tags = const [], int? from, Recurrence? rep, String? parent, String notes = ''}) {
     final due = h == null ? addDays(today, day) : DateTime(today.year, today.month, today.day + day, h, m);
     return s.addTask(Task(
@@ -460,7 +460,7 @@ void seedDemoStress(AppState s) {
       id: newId(),
       name: names[i],
       emoji: const ['drop', 'meditate', 'book', 'phone', 'walk', 'pen'][i],
-      color: const [0xFF2E9BFF, 0xFF9B7BFF, 0xFFFFB020, 0xFFFF5E8E, 0xFF30D158, 0xFF00BCD4][i],
+      color: const [0xFF2E9BFF, 0xFF9B7BFF, 0xFFFFB020, 0xFFEC7096, 0xFF4DBD72, 0xFF00BCD4][i],
       goal: i == 0 ? 8 : 1,
       unit: i == 0 ? 'vasos' : '',
       log: {for (var d = 0; d < 400; d++) if ((d * (i + 3)) % 7 < 5) dayKey(addDays(today, -d)): i == 0 ? 8 : 1},
@@ -469,5 +469,5 @@ void seedDemoStress(AppState s) {
     ));
   }
   s.saveCountdown(Countdown(id: newId(), title: 'Viaje de fin de carrera a Japón con todo el grupo de la universidad', date: addDays(today, 412), emoji: 'plane', color: 0xFF2E9BFF));
-  s.saveCountdown(Countdown(id: newId(), title: 'Hoy', date: today, emoji: 'cake', color: 0xFFFF5E8E));
+  s.saveCountdown(Countdown(id: newId(), title: 'Hoy', date: today, emoji: 'cake', color: 0xFFEC7096));
 }

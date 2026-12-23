@@ -18,7 +18,7 @@ class MSheetRoute<T> extends PopupRoute<T> {
   final double recede;
 
   @override
-  Color? get barrierColor => C.light ? const Color(0x52101014) : Colors.black.withValues(alpha: .55);
+  Color? get barrierColor => C.light ? const Color(0x52131110) : Colors.black.withValues(alpha: .55);
   @override
   bool get barrierDismissible => true;
   @override

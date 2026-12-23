@@ -8,6 +8,7 @@ import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../common.dart';
 import '../kit.dart';
+import 'marker.dart' show InkDot;
 import 'read_marks.dart';
 import 'reader_skin.dart';
 
@@ -295,13 +296,7 @@ class PickBar extends StatelessWidget {
                       width: 40,
                       height: 44,
                       child: Center(
-                        child: Container(
-                          width: 24,
-                          height: 24,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: c, border: Border.all(color: C.lineSoft)),
-                          child: m?.ink == i ? Icon(IcF.check, size: 13, color: Dk.onPrimary) : null,
-                        ),
+                        child: InkDot(c, on: m?.ink == i, ring: C.text),
                       ),
                     ),
                   ),

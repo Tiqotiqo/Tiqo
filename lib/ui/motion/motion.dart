@@ -574,6 +574,29 @@ class StrikeText extends StatelessWidget {
   }
 }
 
+Path brushStroke(Path line, double t, double width, {int seed = 0}) {
+  final out = Path();
+  if (t <= 0) return out;
+  for (final m in line.computeMetrics()) {
+    final end = m.length * t.clamp(0.0, 1.0);
+    if (end < .5) continue;
+    final n = (end / 3).ceil().clamp(6, 90);
+    final a = <Offset>[], b = <Offset>[];
+    for (var i = 0; i <= n; i++) {
+      final at = m.getTangentForOffset(end * i / n);
+      if (at == null) continue;
+      final k = i / n;
+      final load = math.min(1.0, .45 + k * 6) * (1 - .55 * k * k);
+      final shake = 1 + .16 * math.sin(k * 9 + seed) + .08 * math.sin(k * 23 + seed * 1.7);
+      final side = Offset(-at.vector.dy, at.vector.dx) * (width / 2 * load * shake);
+      a.add(at.position + side);
+      b.add(at.position - side);
+    }
+    out.addPolygon([...a, ...b.reversed], true);
+  }
+  return out;
+}
+
 class _StrikePainter extends CustomPainter {
   _StrikePainter(this.text, this.style, this.scaler, this.maxLines, this.maxWidth, this.t, this.color, this.thickness);
   final String text;
@@ -594,15 +617,14 @@ class _StrikePainter extends CustomPainter {
     final total = lines.fold<double>(0, (a, l) => a + l.width);
     if (total <= 0) return;
     var left = total * t;
-    final p = Paint()
-      ..color = color
-      ..strokeWidth = thickness
-      ..strokeCap = StrokeCap.butt;
-    for (final l in lines) {
+    final p = Paint()..color = color;
+    for (final (i, l) in lines.indexed) {
       if (left <= 0) break;
-      final w = math.min(left, l.width);
-      final y = (l.baseline - l.ascent * .32).roundToDouble() + (thickness.round().isOdd ? .5 : 0);
-      canvas.drawLine(Offset(l.left + .5, y), Offset(l.left + math.max(.5, w - .5), y), p);
+      final y = l.baseline - l.ascent * .32;
+      final line = Path()
+        ..moveTo(l.left - 1.5, y + .7)
+        ..cubicTo(l.left + l.width * .3, y - .9, l.left + l.width * .62, y + 1, l.left + l.width + 2, y - .5);
+      canvas.drawPath(brushStroke(line, math.min(1, left / l.width), thickness * 1.7, seed: text.length + i), p);
       left -= l.width;
     }
   }

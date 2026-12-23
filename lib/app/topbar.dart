@@ -15,6 +15,7 @@ import 'sidebar.dart' show destIcons, smartIcons;
 import 'theme.dart';
 import '../ui/common.dart' show EdgeFade;
 import '../ui/kit.dart';
+import '../ui/postits/postits.dart';
 import '../ui/mascot.dart';
 import 'native/drag_zone.dart';
 import 'lang.dart';
@@ -70,6 +71,7 @@ class TopBar2 extends StatelessWidget {
                 on: nav.split != null,
               ),
             ),
+          if (nav.wide) ValueListenableBuilder<bool>(valueListenable: PostItTray.open, builder: (c, on, _) => _Bare(on ? IcF.stickyNote : Ic.stickyNote, tr('Sticky notes', 'Post-its'), () => PostItTray.show(c), on: on)),
           _Bare(
             s.setting('topPinned', true) ? IcF.pin : Ic.pin,
             s.setting('topPinned', true) ? tr('Hide bar (shows when the mouse gets close)', 'Ocultar barra (sale al acercar el ratón)') : tr('Pin bar', 'Fijar barra'),
@@ -594,7 +596,7 @@ class _AutoTopBarState extends State<AutoTopBar> {
         duration: shown ? Mo.page : Mo.panel,
         curve: Mo.settle,
         height: shown ? kTopH : Sp.sm,
-        color: flat && !context.select<Wallpaper, bool>((w) => w.active) ? C.s3 : kBackdrop,
+        color: flat && !context.select<Wallpaper, (bool, bool)>((w) => (w.active, w.picture && w.hasImage)).$1 ? C.s3 : kBackdrop,
         child: ClipRect(
           child: OverflowBox(
             alignment: Alignment.bottomCenter,

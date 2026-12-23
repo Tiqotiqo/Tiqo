@@ -25,15 +25,15 @@ import '../../app/lang.dart';
 part 'habit_editor.dart';
 
 final habitPresets = [
-  (tr('Drink water', 'Beber agua'), 'drop', 0xFF3D8BFF, 8, 'vasos'),
-  (tr('Read', 'Leer'), 'book', 0xFFFF9F0A, 20, tr('pages', 'páginas')),
-  (tr('Meditate', 'Meditar'), 'leaf', 0xFF30D158, 1, ''),
-  (tr('Exercise', 'Ejercicio'), 'person', 0xFFFF5A4E, 1, ''),
+  (tr('Drink water', 'Beber agua'), 'drop', 0xFF4F90EC, 8, 'vasos'),
+  (tr('Read', 'Leer'), 'book', 0xFFEFA03E, 20, tr('pages', 'páginas')),
+  (tr('Meditate', 'Meditar'), 'leaf', 0xFF4DBD72, 1, ''),
+  (tr('Exercise', 'Ejercicio'), 'person', 0xFFF2675A, 1, ''),
   (tr('Sleep 8 h', 'Dormir 8 h'), 'moon', 0xFF5E5CE6, 1, ''),
-  (tr('No social media', 'Sin redes'), 'phoneOff', 0xFFFF5A4E, 1, ''),
-  (tr('Study', 'Estudiar'), 'student', 0xFFFFCF33, 2, tr('hours', 'horas')),
-  (tr('Walk', 'Caminar'), 'walk', 0xFF2ED3C6, 10000, tr('steps', 'pasos')),
-  (tr('Fruit', 'Fruta'), 'apple', 0xFFFF5E8E, 3, 'piezas'),
+  (tr('No social media', 'Sin redes'), 'phoneOff', 0xFFF2675A, 1, ''),
+  (tr('Study', 'Estudiar'), 'student', 0xFFF0C64C, 2, tr('hours', 'horas')),
+  (tr('Walk', 'Caminar'), 'walk', 0xFF45BFB4, 10000, tr('steps', 'pasos')),
+  (tr('Fruit', 'Fruta'), 'apple', 0xFFEC7096, 3, 'piezas'),
   (tr('Daily', 'Diario'), 'pen', 0xFFBF5AF2, 1, ''),
 ];
 

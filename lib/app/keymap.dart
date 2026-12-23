@@ -109,6 +109,7 @@ final keyGroups = <KeyGroup>[
     ('N', tr('New task', 'Nueva tarea')),
     ('Ctrl N', tr('New task from a field', 'Nueva tarea desde un campo')),
     ('Ctrl $_shift N', tr('New note', 'Nueva nota')),
+    ('P', tr('New sticky note', 'Post-it nuevo')),
   ]),
   KeyGroup('go', tr('Go to', 'Ir a'), [
     ('G', tr('Then a letter: any section', 'Y luego una letra: cualquier sección')),

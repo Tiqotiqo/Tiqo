@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
@@ -13,6 +14,40 @@ import '../../app/icons.dart';
 import '../../app/lang.dart';
 
 final Map<int, Future<ui.Image?>> _thumbs = {};
+
+class ArtThumb extends StatelessWidget {
+  const ArtThumb(this.art, {super.key});
+  final Painting art;
+
+  @override
+  Widget build(BuildContext context) => Image.asset(art.asset, fit: BoxFit.cover, cacheWidth: 320, filterQuality: FilterQuality.medium, gaplessPlayback: true);
+}
+
+class FileThumb extends StatefulWidget {
+  const FileThumb(this.path, {super.key});
+  final String path;
+
+  @override
+  State<FileThumb> createState() => _FileThumbState();
+}
+
+class _FileThumbState extends State<FileThumb> {
+  late Future<Uint8List?> _bytes = readFileBytes(widget.path);
+
+  @override
+  void didUpdateWidget(FileThumb old) {
+    super.didUpdateWidget(old);
+    if (old.path != widget.path) _bytes = readFileBytes(widget.path);
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
+        future: _bytes,
+        builder: (_, snap) => snap.data == null
+            ? ColoredBox(color: C.s3)
+            : Image.memory(snap.data!, fit: BoxFit.cover, cacheWidth: 320, gaplessPlayback: true, errorBuilder: (_, _, _) => ColoredBox(color: C.s3)),
+      );
+}
 
 class _SkyThumb extends StatelessWidget {
   const _SkyThumb(this.kind);

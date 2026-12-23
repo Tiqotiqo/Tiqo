@@ -14,9 +14,12 @@ import '../logic/nlp.dart';
 import '../logic/recurrence.dart';
 import '../app/theme.dart' show accents, defaultAccent;
 import 'models.dart';
+import 'postit.dart';
 import 'quiet.dart';
 import 'vault.dart';
 import '../app/lang.dart';
+
+export 'postit.dart';
 
 part 'state/query.dart';
 part 'state/tasks.dart';
@@ -24,6 +27,7 @@ part 'state/organize.dart';
 part 'state/habits.dart';
 part 'state/calendar.dart';
 part 'state/io.dart';
+part 'state/postits.dart';
 
 const _uuid = Uuid();
 String newId() => _uuid.v4();
@@ -123,6 +127,7 @@ class AppState extends ChangeNotifier with QuietNotify {
   late Box<String> _filtersBox;
   late Box<String> _sourcesBox;
   late Box<String> _eventsBox;
+  late Box<String> _postItsBox;
   late Box<Uint8List> _filesBox;
   late Box _settings;
 
@@ -134,6 +139,7 @@ class AppState extends ChangeNotifier with QuietNotify {
   final Map<String, SavedFilter> filters = {};
   final Map<String, CalSource> sources = {};
   final Map<String, CalEvent> events = {};
+  final Map<String, PostIt> postIts = {};
 
   final List<_Undo> _undo = [];
 
@@ -144,7 +150,7 @@ class AppState extends ChangeNotifier with QuietNotify {
 
   static String? dataDir;
 
-  static Future<AppState> load({String? path}) async {
+  static Future<AppState> load({String? path, Future<void> Function()? alongside}) async {
     if (path != null) {
       Hive.init(path);
       dataDir = '$path/data';
@@ -156,17 +162,21 @@ class AppState extends ChangeNotifier with QuietNotify {
       dataDir = '${dir.path}/data';
     }
     final s = AppState._();
-    s._tasksBox = await openBoxSafe<String>('tasks');
-    s._listsBox = await openBoxSafe<String>('lists');
-    s._habitsBox = await openBoxSafe<String>('habits');
-    s._focusBox = await openBoxSafe<String>('focus');
-    s._countdownBox = await openBoxSafe<String>('countdowns');
-    s._filtersBox = await openBoxSafe<String>('filters');
-    s._sourcesBox = await openBoxSafe<String>('calsources');
-    s._eventsBox = await openBoxSafe<String>('calevents');
-    s._filesBox = await openBoxSafe<Uint8List>('attachments');
-    s._settings = await openBoxSafe<dynamic>('settings');
-    await SyncClock.open(openBoxSafe<int>);
+    await Future.wait([
+      openBoxSafe<String>('tasks').then((b) => s._tasksBox = b),
+      openBoxSafe<String>('lists').then((b) => s._listsBox = b),
+      openBoxSafe<String>('habits').then((b) => s._habitsBox = b),
+      openBoxSafe<String>('focus').then((b) => s._focusBox = b),
+      openBoxSafe<String>('countdowns').then((b) => s._countdownBox = b),
+      openBoxSafe<String>('filters').then((b) => s._filtersBox = b),
+      openBoxSafe<String>('calsources').then((b) => s._sourcesBox = b),
+      openBoxSafe<String>('calevents').then((b) => s._eventsBox = b),
+      openBoxSafe<String>('postits').then((b) => s._postItsBox = b),
+      openBoxSafe<Uint8List>('attachments').then((b) => s._filesBox = b),
+      openBoxSafe<dynamic>('settings').then((b) => s._settings = b),
+      SyncClock.open(openBoxSafe<int>),
+      if (alongside != null) alongside(),
+    ]);
     s._readAll();
     Habit.weekStart = s.weekStart;
     if (s._settings.get('seeded') != true) s._seed();
@@ -201,15 +211,16 @@ class AppState extends ChangeNotifier with QuietNotify {
     read(_filtersBox, filters, SavedFilter.fromJson, (t) => t.id);
     read(_sourcesBox, sources, CalSource.fromJson, (t) => t.id);
     read(_eventsBox, events, CalEvent.fromJson, (t) => t.id);
+    read(_postItsBox, postIts, PostIt.fromJson, (t) => t.id);
   }
 
   void _seed() {
     final now = DateTime.now();
-    final personal = TaskList(id: newId(), name: 'Personal', color: 0xFF3D8BFF, emoji: 'house', order: 0);
+    final personal = TaskList(id: newId(), name: 'Personal', color: 0xFF4F90EC, emoji: 'house', order: 0);
     final work = TaskList(
       id: newId(),
       name: tr('Work', 'Trabajo'),
-      color: 0xFFFF5A4E,
+      color: 0xFFF2675A,
       emoji: 'briefcase',
       order: 1,
       sections: [Section(id: newId(), name: tr('To do', 'Por hacer')), Section(id: newId(), name: tr('In progress', 'En curso')), Section(id: newId(), name: tr('Review', 'Revisión'))],
@@ -220,7 +231,7 @@ class AppState extends ChangeNotifier with QuietNotify {
     lists[work.id] = work;
     final desktop = !kIsWeb && (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.linux);
     final samples = [
-      tr('Welcome to Tiqotiqo: type "Call Ana tomorrow 5pm #work !high"', 'Bienvenido a Tiqotiqo: escribe "Llamar a Ana mañana a las 17 #trabajo !alta"'),
+      tr('Welcome to Tiqotiqo: type "Call Ana tomorrow 5pm !high #work"', 'Bienvenido a Tiqotiqo: escribe "Llamar a Ana mañana a las 17 !alta #trabajo"'),
       if (desktop) tr('Press N to create a task and Ctrl+K to search or do anything', 'Pulsa N para crear una tarea y Ctrl+K para buscar o hacer cualquier cosa') else tr('Swipe right to complete, left to delete', 'Desliza a la derecha para completar, a la izquierda para borrar'),
       if (desktop) tr('Ctrl+/ shows all keyboard shortcuts', 'Ctrl+/ enseña todos los atajos de teclado') else tr('Long-press a task to move it or select several', 'Mantén pulsada una tarea para moverla o elegir varias'),
     ];
@@ -237,7 +248,7 @@ class AppState extends ChangeNotifier with QuietNotify {
       tasks[t.id] = t;
       _put(_tasksBox, t.id, t.toJson());
     }
-    final h = Habit(id: newId(), name: tr('Drink water', 'Beber agua'), emoji: 'drop', color: 0xFF3D8BFF, goal: 8, unit: 'vasos', createdAt: now);
+    final h = Habit(id: newId(), name: tr('Drink water', 'Beber agua'), emoji: 'drop', color: 0xFF4F90EC, goal: 8, unit: 'vasos', createdAt: now);
     habits[h.id] = h;
     _put(_habitsBox, h.id, h.toJson());
     _settings.put('seeded', true);
@@ -280,6 +291,7 @@ class AppState extends ChangeNotifier with QuietNotify {
         'filters' => _filtersBox,
         'calsources' => _sourcesBox,
         'calevents' => _eventsBox,
+        'postits' => _postItsBox,
         _ => _countdownBox,
       };
 
@@ -408,7 +420,7 @@ class AppState extends ChangeNotifier with QuietNotify {
   }
 
   Future<void> flushDisk() async {
-    for (final b in <Box>[_tasksBox, _listsBox, _habitsBox, _focusBox, _countdownBox, _filtersBox, _sourcesBox, _eventsBox, _filesBox, _settings]) {
+    for (final b in <Box>[_tasksBox, _listsBox, _habitsBox, _focusBox, _countdownBox, _filtersBox, _sourcesBox, _eventsBox, _postItsBox, _filesBox, _settings]) {
       if (b.isOpen) await b.flush();
     }
   }

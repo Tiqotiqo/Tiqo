@@ -10,6 +10,7 @@ import '../data/app_state.dart';
 import '../mobile/m_kit.dart';
 import '../mobile/m_menu.dart' show showMMenu;
 import 'icons.dart';
+import 'lang.dart';
 import 'nav.dart';
 import 'theme.dart';
 
@@ -415,6 +416,53 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
 double _max(double a, double b) => a > b ? a : b;
 double _min(double a, double b) => a < b ? a : b;
 
+class DockAdd extends StatefulWidget {
+  const DockAdd({super.key, required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  State<DockAdd> createState() => _DockAddState();
+}
+
+class _DockAddState extends State<DockAdd> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: tr('New task', 'Nueva tarea'),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => setState(() => _down = true),
+          onTapCancel: () => setState(() => _down = false),
+          onTapUp: (_) {
+            setState(() => _down = false);
+            HapticFeedback.selectionClick();
+            widget.onTap();
+          },
+          child: LayoutBuilder(
+            builder: (context, box) => DockGlass(
+              width: box.maxWidth,
+              height: box.maxHeight,
+              child: Center(
+                child: AnimatedRotation(
+                  turns: _down ? .125 : 0,
+                  duration: Duration(milliseconds: _down ? 120 : 320),
+                  curve: _down ? Mo.enter : Mo.pop,
+                  child: AnimatedScale(
+                    scale: _down ? .86 : 1,
+                    duration: Duration(milliseconds: _down ? 120 : 320),
+                    curve: _down ? Mo.enter : Mo.pop,
+                    child: Icon(Ic.mAddRounded, size: 28, color: Tq.of(context).accent),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
 class DockGlass extends StatelessWidget {
   const DockGlass({super.key, required this.child, this.width, this.height, this.radius, this.bottomRadius});
   final Widget child;
@@ -505,10 +553,10 @@ class _ShadePainter extends BoxPainter {
       ..addRect(rr.outerRect.inflate(60))
       ..addRRect(rr));
     canvas.drawRRect(rr.deflate(4).shift(const Offset(0, 10)), Paint()
-      ..color = const Color(0x2E15151F)
+      ..color = const Color(0x2E1C1812)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 13));
     canvas.drawRRect(rr.shift(const Offset(0, 1)), Paint()
-      ..color = const Color(0x1F15151F)
+      ..color = const Color(0x1F1C1812)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.4));
     canvas.restore();
   }

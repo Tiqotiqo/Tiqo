@@ -142,7 +142,7 @@ class LookMini extends StatelessWidget {
   Color get _text => _(Lt.text, Dk.text);
   Color get _faint => _(Lt.faint, Dk.faint);
   Color get _dim => _(Lt.dim, Dk.dim);
-  Color get _card => phone ? _(Colors.white, const Color(0xFF191919)) : _(Lt.s2, Dk.s2);
+  Color get _card => phone ? _(Colors.white, Dk.s2) : _(Lt.s2, Dk.s2);
 
   Color get _today {
     final a = AppState.instance.accent;
@@ -176,12 +176,13 @@ class LookMini extends StatelessWidget {
             child: () {
               final d = addDays(from, i);
               final on = d == today;
-              return Container(
-                width: 16,
+              return SizedBox(
                 height: 16,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: on ? _today : null),
-                child: Text('${d.day}', style: TextStyle(fontSize: 8, height: 1, fontWeight: FontWeight.w600, color: on ? (_today.computeLuminance() > .2 ? Dk.onPrimary : Colors.white) : (d.isBefore(today) ? _dim : _text), fontFeatures: const [FontFeature.tabularFigures()])),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text('${d.day}', style: TextStyle(fontSize: 8, height: 1, fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? _text : _dim, fontFeatures: const [FontFeature.tabularFigures()])),
+                  const SizedBox(height: 2),
+                  Container(width: 3, height: 3, decoration: BoxDecoration(shape: BoxShape.circle, color: on ? _today : null)),
+                ]),
               );
             }(),
           ),
@@ -234,7 +235,7 @@ class LookMini extends StatelessWidget {
       );
     }
     return ColoredBox(
-      color: _(const Color(0xFFF2F2F5), const Color(0xFF0E0E0E)),
+      color: _(const Color(0xFFF3F1EE), const Color(0xFF0F0E0D)),
       child: Stack(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(11, 14, 11, 0),
@@ -258,7 +259,7 @@ class LookMini extends StatelessWidget {
           child: Row(children: [
             Expanded(
               child: Container(
-                decoration: BoxDecoration(color: _(const Color(0xFFFAFAFC), const Color(0xFF242427)), borderRadius: BorderRadius.circular(13), border: Border.all(color: _(const Color(0x1A000000), const Color(0x24FFFFFF)), width: .8)),
+                decoration: BoxDecoration(color: _(const Color(0xFFFBFAF8), const Color(0xFF242220)), borderRadius: BorderRadius.circular(13), border: Border.all(color: _(const Color(0x1A000000), const Color(0x24FFFFFF)), width: .8)),
                 child: Row(children: [
                   for (final (i, d) in dockTabs(s).indexed) Expanded(child: Icon(i == 0 ? destBold(d) : destLine(d), size: 11, color: i == 0 ? _text : _faint)),
                 ]),

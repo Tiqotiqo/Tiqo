@@ -19,6 +19,7 @@ import '../app/icons.dart';
 import 'empty.dart';
 import '../app/nav.dart';
 import 'kit.dart';
+import 'motion/motion.dart' show brushStroke;
 import 'color_picker.dart';
 import 'glyph.dart' show Glyph;
 import '../app/lang.dart';
@@ -461,11 +462,8 @@ class CheckBurst extends StatefulWidget {
   State<CheckBurst> createState() => _CheckBurstState();
 }
 
-class _CheckBurstState extends State<CheckBurst> with TickerProviderStateMixin {
+class _CheckBurstState extends State<CheckBurst> with SingleTickerProviderStateMixin {
   late final _press = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
-  late final _burst = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
-  final _rand = Random();
-  List<_Particle> _parts = [];
 
   @override
   void didUpdateWidget(CheckBurst old) {
@@ -475,18 +473,12 @@ class _CheckBurstState extends State<CheckBurst> with TickerProviderStateMixin {
 
   void _fire() {
     if (AppState.instance.reduceMotion) return;
-    _parts = List.generate(14, (i) {
-      final a = (i / 14) * pi * 2 + _rand.nextDouble() * .4;
-      return _Particle(a, 0.6 + _rand.nextDouble() * .6, 1.5 + _rand.nextDouble() * 2.2, _rand.nextBool());
-    });
     _press.forward(from: 0);
-    _burst.forward(from: 0);
   }
 
   @override
   void dispose() {
     _press.dispose();
-    _burst.dispose();
     super.dispose();
   }
 
@@ -512,10 +504,6 @@ class _CheckBurstState extends State<CheckBurst> with TickerProviderStateMixin {
             alignment: Alignment.center,
             children: [
               AnimatedBuilder(
-                animation: _burst,
-                builder: (_, __) => _burst.isAnimating ? CustomPaint(size: Size(s * 3, s * 3), painter: _BurstPainter(_parts, _burst.value, c)) : const SizedBox.shrink(),
-              ),
-              AnimatedBuilder(
                 animation: _press,
                 builder: (_, child) {
                   final v = _press.value;
@@ -533,9 +521,7 @@ class _CheckBurstState extends State<CheckBurst> with TickerProviderStateMixin {
                     border: Border.all(color: widget.checked ? Colors.transparent : c, width: 1.8),
                   ),
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 260),
-                    switchInCurve: springBouncy,
-                    transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+                    duration: Mo.fast,
                     child: widget.checked
                         ? TweenAnimationBuilder<double>(
                             key: const ValueKey(1),
@@ -581,79 +567,26 @@ class _TickPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
-    final p = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..strokeWidth = max(1.6, w * .13);
-    final strokes = cross
-        ? [
-            (Offset(w * .32, w * .32), Offset(w * .68, w * .68)),
-            (Offset(w * .68, w * .32), Offset(w * .32, w * .68)),
-          ]
-        : null;
-    if (strokes != null) {
-      for (final (i, (a, b)) in strokes.indexed) {
-        final k = ((t - i * .35) / .65).clamp(0.0, 1.0);
-        if (k > 0) canvas.drawLine(a, Offset.lerp(a, b, k)!, p);
+    final p = Paint()..color = color;
+    final wide = max(2.2, w * .19);
+    if (cross) {
+      for (final (i, (a, b)) in [(Offset(w * .31, w * .31), Offset(w * .69, w * .69)), (Offset(w * .69, w * .31), Offset(w * .31, w * .69))].indexed) {
+        final line = Path()
+          ..moveTo(a.dx, a.dy)
+          ..lineTo(b.dx, b.dy);
+        canvas.drawPath(brushStroke(line, (t - i * .35) / .65, wide, seed: i), p);
       }
       return;
     }
-    final path = Path()
-      ..moveTo(w * .29, w * .51)
-      ..lineTo(w * .44, w * .65)
-      ..lineTo(w * .72, w * .36);
-    for (final m in path.computeMetrics()) {
-      canvas.drawPath(m.extractPath(0, m.length * t), p);
-    }
+    final line = Path()
+      ..moveTo(w * .25, w * .5)
+      ..quadraticBezierTo(w * .37, w * .57, w * .43, w * .69)
+      ..quadraticBezierTo(w * .54, w * .45, w * .77, w * .3);
+    canvas.drawPath(brushStroke(line, t, wide, seed: 3), p);
   }
 
   @override
   bool shouldRepaint(_TickPainter o) => o.t != t || o.color != color || o.cross != cross;
-}
-
-class _Particle {
-  _Particle(this.angle, this.speed, this.size, this.ring);
-  final double angle;
-  final double speed;
-  final double size;
-  final bool ring;
-}
-
-class _BurstPainter extends CustomPainter {
-  _BurstPainter(this.parts, this.t, this.color);
-  final List<_Particle> parts;
-  final double t;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final ease = Mo.enter.transform(t);
-    final ring = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2 * (1 - t)
-      ..color = color.withValues(alpha: (1 - t) * .6);
-    canvas.drawCircle(c, size.width * .18 + size.width * .2 * ease, ring);
-    for (final p in parts) {
-      final d = size.width * .16 + size.width * .26 * ease * p.speed;
-      final o = c + Offset(cos(p.angle), sin(p.angle)) * d;
-      final paint = Paint()..color = color.withValues(alpha: (1 - t).clamp(0, 1));
-      if (p.ring) {
-        canvas.drawCircle(o, p.size * (1 - t * .5), paint);
-      } else {
-        canvas.save();
-        canvas.translate(o.dx, o.dy);
-        canvas.rotate(p.angle + t * 3);
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: p.size * 2.4, height: p.size), const Radius.circular(1)), paint);
-        canvas.restore();
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_BurstPainter old) => old.t != t;
 }
 
 class Entrance extends StatefulWidget {

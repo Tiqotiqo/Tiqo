@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:uuid/uuid.dart';
 
 import '../app/lang.dart';
+import '../app/tokens.dart' show upColor;
 
 const _uuid = Uuid();
 String dbId() => _uuid.v4().substring(0, 8);
@@ -29,7 +30,7 @@ class DbOption {
   int color;
 
   Map<String, dynamic> toJson() => {'id': id, 'name': name, 'color': color};
-  factory DbOption.fromJson(Map m) => DbOption(id: m['id'] as String, name: (m['name'] ?? '') as String, color: (m['color'] as num?)?.toInt() ?? 0xFF98A2B3);
+  factory DbOption.fromJson(Map m) => DbOption(id: m['id'] as String, name: (m['name'] ?? '') as String, color: upColor((m['color'] as num?)?.toInt() ?? 0xFF98A2B3));
 }
 
 class DbProp {
@@ -69,7 +70,7 @@ class DbRow {
       );
 }
 
-enum ViewKind { table, board, gallery, calendar }
+enum ViewKind { table, list, board, gallery, calendar, timeline }
 
 enum FilterOp { contains, notContains, isEmpty, notEmpty, equals, notEquals, greater, less, checked, unchecked }
 
@@ -107,7 +108,7 @@ class DbFilter {
 }
 
 class DbView {
-  DbView({required this.id, required this.name, this.kind = ViewKind.table, List<DbFilter>? filters, this.sortProp, this.asc = true, this.groupProp, this.dateProp, List<String>? hidden, Map<String, double>? widths, Map<String, String>? calcs})
+  DbView({required this.id, required this.name, this.kind = ViewKind.table, List<DbFilter>? filters, this.sortProp, this.asc = true, this.groupProp, this.dateProp, this.endProp, this.zoom, List<String>? hidden, Map<String, double>? widths, Map<String, String>? calcs})
       : filters = filters ?? [],
         hidden = hidden ?? [],
         widths = widths ?? {},
@@ -120,6 +121,8 @@ class DbView {
   bool asc;
   String? groupProp;
   String? dateProp;
+  String? endProp;
+  String? zoom;
   final List<String> hidden;
   final Map<String, double> widths;
   final Map<String, String> calcs;
@@ -133,6 +136,8 @@ class DbView {
         'asc': asc,
         if (groupProp != null) 'group': groupProp,
         if (dateProp != null) 'date': dateProp,
+        if (endProp != null) 'end': endProp,
+        if (zoom != null) 'zoom': zoom,
         if (hidden.isNotEmpty) 'hidden': hidden,
         if (widths.isNotEmpty) 'widths': widths,
         if (calcs.isNotEmpty) 'calcs': calcs,
@@ -146,13 +151,15 @@ class DbView {
         asc: m['asc'] != false,
         groupProp: m['group'] as String?,
         dateProp: m['date'] as String?,
+        endProp: m['end'] as String?,
+        zoom: m['zoom'] as String?,
         hidden: [for (final h in (m['hidden'] as List? ?? const [])) '$h'],
         widths: {for (final e in (m['widths'] as Map? ?? const {}).entries) '${e.key}': (e.value as num).toDouble()},
         calcs: {for (final e in (m['calcs'] as Map? ?? const {}).entries) '${e.key}': '${e.value}'},
       );
 }
 
-const optionColors = [0xFF3D8BFF, 0xFFFF5E8E, 0xFF30D158, 0xFFFF9F0A, 0xFFA48BFF, 0xFF2ED3C6, 0xFFFFCF33, 0xFFFF5A4E, 0xFF98A2B3];
+const optionColors = [0xFF4F90EC, 0xFFEC7096, 0xFF4DBD72, 0xFFEFA03E, 0xFFA693F2, 0xFF45BFB4, 0xFFF0C64C, 0xFFF2675A, 0xFF98A2B3];
 
 class Database {
   Database({required this.id, this.name = '', this.icon = '', List<DbProp>? props, List<DbRow>? rows, List<DbView>? views, DateTime? created, DateTime? updated})
@@ -230,6 +237,7 @@ class Database {
       if (v.sortProp == p.id) v.sortProp = null;
       if (v.groupProp == p.id) v.groupProp = null;
       if (v.dateProp == p.id) v.dateProp = null;
+      if (v.endProp == p.id) v.endProp = null;
       v.hidden.remove(p.id);
       v.widths.remove(p.id);
       v.calcs.remove(p.id);
@@ -250,6 +258,7 @@ class Database {
       v.filters.removeWhere((f) => f.prop == p.id);
       if (v.groupProp == p.id && !groupable(p)) v.groupProp = null;
       if (v.dateProp == p.id && to != PropType.date) v.dateProp = null;
+      if (v.endProp == p.id && to != PropType.date) v.endProp = null;
       if (!calcsFor(to).contains(v.calcs[p.id])) v.calcs.remove(p.id);
     }
   }
@@ -274,6 +283,12 @@ class Database {
     if (from <= 0) return;
     if (to > from) to--;
     props.insert(to.clamp(1, props.length - 1), props.removeAt(from));
+  }
+
+  void moveRow(DbRow r, {DbRow? next, DbRow? prev}) {
+    if (r == next || r == prev || !rows.remove(r)) return;
+    final at = next != null ? rows.indexOf(next) : (prev != null ? rows.indexOf(prev) + 1 : rows.length);
+    rows.insert(at < 0 ? rows.length : at, r);
   }
 
   DbRow copyRow(DbRow r) {
@@ -426,7 +441,7 @@ List<DbRow> viewRows(Database db, DbView v, {String query = ''}) {
 List<(String? key, String label, int color, List<DbRow> rows)> groupRows(DbProp p, List<DbRow> rows) {
   if (p.type == PropType.check) {
     return [
-      ('true', tr('Checked', 'Marcadas'), 0xFF30D158, rows.where((r) => r.cells[p.id] == true).toList()),
+      ('true', tr('Checked', 'Marcadas'), 0xFF4DBD72, rows.where((r) => r.cells[p.id] == true).toList()),
       (null, tr('Not checked', 'Sin marcar'), 0xFF98A2B3, rows.where((r) => r.cells[p.id] != true).toList()),
     ];
   }
@@ -493,6 +508,26 @@ Map<String, List<DbRow>> rowsByDay(DbProp p, List<DbRow> rows) {
     (out[v.substring(0, 10)] ??= []).add(r);
   }
   return out;
+}
+
+DateTime? cellDay(Object? v) {
+  final d = v is String && v.length >= 10 ? DateTime.tryParse(v.substring(0, 10)) : null;
+  return d == null ? null : DateTime(d.year, d.month, d.day);
+}
+
+int daysFrom(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
+
+(DateTime, DateTime)? rowSpan(DbRow r, DbProp start, DbProp? end) {
+  final a = cellDay(r.cells[start.id]);
+  if (a == null) return null;
+  final b = end == null ? null : cellDay(r.cells[end.id]);
+  return (a, b == null || b.isBefore(a) ? a : b);
+}
+
+void putDay(DbRow r, DbProp p, DateTime d) {
+  final v = r.cells[p.id];
+  final day = '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  r.cells[p.id] = '$day${v is String && v.length > 10 ? v.substring(10) : ''}';
 }
 
 String dbMarkdown(Database db, DbView v) {
@@ -574,6 +609,7 @@ Database dbFromTemplate(String key) {
   if (status != null) d.views.add(DbView(id: dbId(), name: tr('Board', 'Tablero'), kind: ViewKind.board, groupProp: status.id));
   final date = d.props.where((p) => p.type == PropType.date).firstOrNull;
   if (date != null) d.views.add(DbView(id: dbId(), name: tr('Calendar', 'Calendario'), kind: ViewKind.calendar, dateProp: date.id));
+  if (key == 'projects' && date != null) d.views.add(DbView(id: dbId(), name: tr('Timeline', 'Cronograma'), kind: ViewKind.timeline, dateProp: date.id));
   if (d.props.any((p) => p.type == PropType.file)) d.views.add(DbView(id: dbId(), name: tr('Gallery', 'Galería'), kind: ViewKind.gallery));
   for (var i = 0; i < 3; i++) {
     d.addRow();

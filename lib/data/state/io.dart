@@ -18,6 +18,7 @@ extension ImportExport on AppState {
       'filters': [for (final f in filters.values) f.toJson()],
       'calsources': [for (final c in sources.values) c.toJson()],
       'calevents': [for (final e in events.values) e.toJson()],
+      'postits': [for (final p in postIts.values) p.toJson()],
       if (full && vault.ready) 'vault': vault.exportMap(),
       if (full)
         'settings': {
@@ -53,6 +54,7 @@ extension ImportExport on AppState {
       each('filters', (m) => SavedFilter.fromJson(m).toJson());
       each('calsources', (m) => CalSource.fromJson(m).toJson());
       each('calevents', (m) => CalEvent.fromJson(m).toJson());
+      each('postits', (m) => PostIt.fromJson(m).toJson());
       _readAll();
     });
     final files = j['files'];

@@ -262,7 +262,7 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
           child: IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [for (final a in const [.9, .6, .0]) M.bg.withValues(alpha: a)], stops: const [0, .55, 1]),
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [for (final a in const [1.0, .94, .0]) M.bg.withValues(alpha: a)], stops: const [0, .62, 1]),
               ),
             ),
           ),

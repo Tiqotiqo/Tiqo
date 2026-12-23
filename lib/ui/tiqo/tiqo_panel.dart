@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
@@ -12,11 +13,13 @@ import '../../app/native/win_native.dart' show isDesktop;
 import '../../app/nav.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
+import '../../data/models.dart' show calDays, dateOnly;
 import '../../data/vault.dart';
 import '../../logic/assistant.dart';
 import '../../logic/flashcards.dart' show Deck;
 import '../../logic/tiqo_context.dart';
 import '../../logic/voice.dart';
+import '../ai/ai_parts.dart' show Bleed;
 import '../common.dart';
 import '../kit.dart';
 import '../mascot.dart';
@@ -30,8 +33,14 @@ import 'tiqo_talk.dart';
 import 'tiqo_turns.dart';
 
 class TiqoPanel extends StatefulWidget {
-  const TiqoPanel({super.key, this.voice = false, this.prompt, this.ate = false});
+  const TiqoPanel({super.key, this.voice = false, this.prompt, this.ate = false, this.from});
   final bool voice;
+
+  final Rect? from;
+
+  static double get lift => mascotOn ? perch - 14 : 0;
+  static const perch = 108.0;
+
   final String? prompt;
   final bool ate;
 
@@ -44,11 +53,14 @@ class _TiqoPanelState extends State<TiqoPanel> {
   final _input = QuickAddController();
   final _focus = FocusNode();
   final _scroll = ScrollController();
+  final _touch = MascotTouch();
+  final _seat = GlobalKey();
   Timer? _nap, _face, _hush;
   TiqoMood? _own;
   String? _quip;
   bool _drag = false, _asleep = false;
-  int _len = 0, _pokes = 0, _rubs = 0;
+  int _len = 0, _pokes = 0, _rubs = 0, _erased = 0;
+  DateTime _downAt = DateTime(0);
   double _rub = 0;
   DateTime _poked = DateTime(0);
   int _seen = 0;
@@ -56,6 +68,7 @@ class _TiqoPanelState extends State<TiqoPanel> {
   @override
   void initState() {
     super.initState();
+    TiqoTalk.seat = _seatNow;
     talk.addListener(_changed);
     TiqoVoice.speaking.addListener(_changed);
     _input.addListener(_typed);
@@ -77,8 +90,15 @@ class _TiqoPanelState extends State<TiqoPanel> {
     _wake();
   }
 
+  Rect? _seatNow() {
+    final b = _seat.currentContext?.findRenderObject();
+    return b is RenderBox && b.attached && b.hasSize ? b.localToGlobal(Offset.zero) & b.size : null;
+  }
+
   @override
   void dispose() {
+    if (TiqoTalk.seat == _seatNow) TiqoTalk.seat = null;
+    _touch.dispose();
     for (final t in [_nap, _face, _hush]) {
       t?.cancel();
     }
@@ -134,8 +154,19 @@ class _TiqoPanelState extends State<TiqoPanel> {
   }
 
 
-  void _poke() {
-    final now = DateTime.now();
+  static ({bool eye, bool tip}) _spot(Offset at) => (eye: (at.dx - .385).abs() < .13 && (at.dy - .66).abs() < .1, tip: at.dx > .55 && at.dy < .5);
+
+  void _press(Offset at) {
+    _downAt = DateTime.now();
+    _touch.press(side: _spot(at).tip ? -.16 : (.4 - at.dx) * .3, eye: _spot(at).eye);
+    _wake();
+  }
+
+  void _lift() => _touch.lift();
+
+  void _poke(Offset at) {
+    final now = DateTime.now(), long = now.difference(_downAt).inMilliseconds > 550 && _downAt.year > 1;
+    _lift();
     _pokes = now.difference(_poked).inMilliseconds < 900 ? _pokes + 1 : 1;
     _poked = now;
     haptic();
@@ -145,6 +176,22 @@ class _TiqoPanelState extends State<TiqoPanel> {
       _react(TiqoMood.dizzy, 2200);
       return _say(tr('Everything is spinning…', 'Me da vueltas todo…'));
     }
+    final spot = _spot(at);
+    if (long) {
+      _touch.bump(-9);
+      _react(TiqoMood.happy, 1100);
+      return _say(tr('Boing!', '¡Boing!'));
+    }
+    if (spot.eye) {
+      _touch.bump(-3);
+      _react(TiqoMood.scared, 1100);
+      return _say(tr('Ow, my eye!', '¡Ay, mi ojo!'));
+    }
+    if (spot.tip) {
+      _react(TiqoMood.laugh, 1500);
+      return _say(tr('Not the tip, I\'m ticklish there!', '¡La punta no, que ahí tengo cosquillas!'));
+    }
+    _touch.bump(-4);
     _react(const [TiqoMood.happy, TiqoMood.love, TiqoMood.proud, TiqoMood.dance, TiqoMood.scared][(_pokes - 1) % 5], 1500);
     if (_pokes == 1 && !reduceMotion && talk.turns.isEmpty) _say(mascotLine());
   }
@@ -175,7 +222,15 @@ class _TiqoPanelState extends State<TiqoPanel> {
     }
     _len = t.length;
     if (!talk.ai) _input.reparse();
-    if (added > 0 && t.endsWith('!')) {
+    if (added > 0) {
+      _erased = 0;
+      _touch.bump(.8);
+    } else {
+      _erased++;
+    }
+    if (_erased == 8) {
+      _react(TiqoMood.look, 1700);
+    } else if (added > 0 && t.endsWith('!')) {
       _react(TiqoMood.scared, 650);
     } else if (added > 0 && t.endsWith('?')) {
       _react(TiqoMood.think, 1100);
@@ -191,6 +246,7 @@ class _TiqoPanelState extends State<TiqoPanel> {
     haptic();
     _len = 0;
     _input.clear();
+    _touch.bump(6);
     talk.send(t);
     if (!touchUI(context)) _focus.requestFocus();
   }
@@ -269,17 +325,28 @@ class _TiqoPanelState extends State<TiqoPanel> {
     return tr('What you tell me goes to ${p.local ? 'your own ${p.name}' : p.name}.', 'Lo que me cuentes va a ${p.local ? 'tu propio ${p.name}' : p.name}.');
   }
 
-  String _sub(AppState s, bool ai) {
+  List<(String, bool)> _sub(AppState s, bool ai) {
+    if (talk.ear != null || talk.round != null) return [(_line1(), false)];
+    if (talk.turns.isNotEmpty) return [(_where(s, ai), false)];
+    final now = DateTime.now();
+    if (talk.files.length > 1) return [(tr('I have ', 'Tengo '), false), (tr('${talk.files.length} files', '${talk.files.length} archivos'), true), (tr(' in front of me.', ' delante.'), false)];
+    final front = talk.files.firstOrNull?.name ?? talk.task?.title ?? talk.view?.title;
+    if (front != null && front.isNotEmpty) return [(tr('I am looking at ', 'Estoy viendo '), false), (front, true)];
+    final open = openOn(dateOnly(now)).length, late = lateTasks(now).length, exam = nextExam(now);
+    return [
+      if (open == 0) (tr('Today is all clear', 'Hoy está todo limpio'), true) else ...[(tr('You have ', 'Tienes '), false), (open == 1 ? tr('1 task', '1 tarea') : tr('$open tasks', '$open tareas'), true), (tr(' today', ' hoy'), false)],
+      if (late > 0) ...[(tr(' and ', ' y '), false), (late == 1 ? tr('1 overdue', '1 vencida') : tr('$late overdue', '$late vencidas'), true)],
+      ('. ', false),
+      if (exam != null) ...[(exam.$1.name, true), (tr(' exam ', ', examen '), false), (inDays(calDays(now, exam.$2.date)), true), ('.', false)],
+    ];
+  }
+
+  String _line1() {
     if (talk.ear != null) return TiqoEar.whereItGoes(talk.ear!.way);
-    if (talk.round case final r?) {
-      if (r.finished) return tr('See you next time.', 'Hasta la próxima.');
-      if (r.shown) return touchUI(context) ? tr('Be honest, only you see it', 'Sé sincero, solo lo ves tú') : tr('Keys 1 to 4 also work', 'También con las teclas del 1 al 4');
-      return touchUI(context) ? tr('Think it over, then tap the card', 'Piénsala y toca la tarjeta') : tr('Think it over, then press space', 'Piénsala y pulsa espacio');
-    }
-    if (talk.turns.isNotEmpty) return _where(s, ai);
-    if (!ai) return tr('Ask me about your day or tell me what to jot down', 'Pregúntame por tu día o dime qué apunto');
-    final p = providerById(s.setting('aiProvider', 'anthropic'));
-    return tr('I create, move, search and summarize · ${modelName(s.setting<String>('aiModel:${p.id}', p.model))}', 'Creo, muevo, busco y resumo · ${modelName(s.setting<String>('aiModel:${p.id}', p.model))}');
+    final r = talk.round!;
+    if (r.finished) return tr('See you next time.', 'Hasta la próxima.');
+    if (r.shown) return touchUI(context) ? tr('Be honest, only you see it', 'Sé sincero, solo lo ves tú') : tr('Keys 1 to 4 also work', 'También con las teclas del 1 al 4');
+    return touchUI(context) ? tr('Think it over, then tap the card', 'Piénsala y toca la tarjeta') : tr('Think it over, then press space', 'Piénsala y pulsa espacio');
   }
 
   @override
@@ -289,9 +356,10 @@ class _TiqoPanelState extends State<TiqoPanel> {
     final mq = MediaQuery.of(context);
     final low = mq.size.height - mq.viewInsets.bottom < 560;
     final small = talk.turns.isNotEmpty || talk.round != null || low;
+    final up = widget.from != null && mascotOn;
     final side = phone ? Sp.lg : Sp.xl;
 
-    final body = CallbackShortcuts(
+    Widget body = CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): () => talk.ear != null ? talk.ear!.drop() : (talk.round != null ? talk.leaveStudy() : Navigator.pop(context)),
       },
@@ -300,15 +368,10 @@ class _TiqoPanelState extends State<TiqoPanel> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _Stage(
             small: small,
-            phone: phone,
-            mood: _mood,
-            glance: _glance,
-            level: talk.ear?.level,
+            him: up || !mascotOn ? null : _him(small ? 64 : 92),
             title: _title,
             busy: talk.busy,
-            sub: _quip != null && !_drag ? '' : _sub(s, ai),
-            onPoke: _poke,
-            onRub: _tickle,
+            sub: _sub(s, ai),
             tools: _tools(),
           ),
           const SizedBox(height: Sp.md),
@@ -333,6 +396,15 @@ class _TiqoPanelState extends State<TiqoPanel> {
         ]),
       ),
     );
+    if (widget.from != null) {
+      body = Stack(children: [
+        Padding(
+          padding: EdgeInsets.only(top: TiqoPanel.lift),
+          child: Container(decoration: sqBox(color: C.s5, r: R.x2, border: C.line, shadow: Sh.modal), child: body),
+        ),
+        if (up) Positioned(left: Sp.sm, top: 0, child: _him(TiqoPanel.perch)),
+      ]);
+    }
     if (!isDesktop) return body;
     return DropTarget(
       onDragEntered: (_) => setState(() => _drag = true),
@@ -341,6 +413,20 @@ class _TiqoPanelState extends State<TiqoPanel> {
       child: body,
     );
   }
+
+  Widget _him(double size) => _Him(
+        key: _seat,
+        size: size,
+        from: widget.from,
+        mood: _mood,
+        glance: _glance,
+        level: talk.ear?.level,
+        touch: _touch,
+        onPress: _press,
+        onLift: _lift,
+        onPoke: _poke,
+        onRub: _tickle,
+      );
 
   List<Widget> _tools() => [
         if (talk.round != null)
@@ -577,107 +663,172 @@ class _Idea extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
-        child: Hover(
+        child: Bleed(child: Hover(
           onTap: onTap,
           r: R.md,
-          padding: const EdgeInsets.symmetric(horizontal: 17),
+          padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
           builder: (h) => SizedBox(
             height: touchUI(context) ? 44 : 38,
             child: Row(children: [
               Icon(icon, size: 18, color: h ? C.text : C.muted),
-              const SizedBox(width: 15),
+              const SizedBox(width: Sp.md),
               Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w500, color: h ? C.text : C.text2))),
               AnimatedOpacity(duration: Mo.fast, opacity: h ? 1 : 0, child: Icon(Ic.arrowUp, size: 15, color: C.muted)),
             ]),
           ),
-        ),
+        )),
       );
 }
 
 class _Stage extends StatelessWidget {
-  const _Stage({required this.small, required this.phone, required this.mood, required this.glance, required this.level, required this.title, required this.sub, required this.busy, required this.onPoke, required this.onRub, required this.tools});
-  final bool small, phone, busy;
-  final TiqoMood mood;
-  final Offset? glance;
-  final ValueNotifier<double>? level;
-  final String title, sub;
-  final VoidCallback onPoke;
-  final ValueChanged<double> onRub;
+  const _Stage({required this.small, required this.him, required this.title, required this.sub, required this.busy, required this.tools});
+  final bool small, busy;
+  final Widget? him;
+  final String title;
+  final List<(String, bool)> sub;
   final List<Widget> tools;
-
-  Widget _words(double scale) {
-    final style = TextStyle(fontSize: small ? Fs.lg : Fs.xl, fontWeight: FontWeight.w700, color: C.text, letterSpacing: small ? -.2 : -.4, height: 1.25);
-    final lines = sub.isEmpty ? 2 : 1;
-    if (scale > 1) return Text(title, maxLines: lines, overflow: TextOverflow.ellipsis, textAlign: small ? TextAlign.start : TextAlign.center, style: style);
-    return BlurIn(title, key: ValueKey(title), maxLines: lines, style: style);
-  }
 
   @override
   Widget build(BuildContext context) {
     final d = reduceMotion ? Duration.zero : Mo.panel;
     final btn = touchUI(context) ? 40.0 : 32.0;
-    final wide = tools.length * btn;
-    final on = mascotOn;
-    final big = on ? 128.0 : 0.0, little = on ? 64.0 : 0.0;
-    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4);
-    return AnimatedContainer(
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final style = TextStyle(fontSize: small ? Fs.lg : Fs.x2, fontWeight: FontWeight.w700, color: C.text, letterSpacing: small ? -.2 : -.6, height: 1.2);
+    final said = scale > 1 ? Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: style) : BlurIn(title, key: ValueKey(title), maxLines: 2, style: style);
+    final filler = TextStyle(fontSize: small ? Fs.xs : Fs.base, fontWeight: FontWeight.w500, color: C.faint, height: 1.35);
+    return AnimatedSize(
       duration: d,
       curve: Mo.enter,
-      height: small ? 68 * (scale > 1.15 ? 1.12 : 1) : big + 58 * scale + (on ? 0 : 24),
-      child: Stack(clipBehavior: Clip.none, children: [
-        if (on)
-          AnimatedAlign(
-            duration: d,
-            curve: Mo.enter,
-            alignment: small ? Alignment.centerLeft : Alignment.topCenter,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: small ? little : big),
-              duration: d,
-              curve: Mo.enter,
-              builder: (_, size, _) => MouseRegion(
-                cursor: SystemMouseCursors.click,
-                onHover: (e) => onRub(e.delta.dx),
-                child: Semantics(
-                  button: true,
-                  label: 'Tiqo',
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onPoke,
-                    onHorizontalDragUpdate: (e) => onRub(e.delta.dx),
-                    child: Mascot(mood: mood, size: size, glance: glance, level: level),
-                  ),
+      alignment: Alignment.topLeft,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (him != null) ...[him!, SizedBox(width: small ? Sp.md : Sp.lg)],
+        Expanded(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: him == null ? btn : (small ? 64 : 92)),
+            child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Semantics(container: true, liveRegion: true, label: title, excludeSemantics: true, child: Shimmer(active: busy, base: C.muted, child: said)),
+              if (sub.isNotEmpty) ...[
+                const SizedBox(height: Sp.xs),
+                Text.rich(TextSpan(children: [for (final (t, fact) in sub) TextSpan(text: t, style: fact ? TextStyle(color: C.text, fontWeight: FontWeight.w700) : null)]), maxLines: small ? 2 : 3, overflow: TextOverflow.ellipsis, style: filler),
+              ],
+            ]),
+          ),
+        ),
+        Transform.translate(
+          offset: Offset((btn - 18) / 2 - 6, him == null ? 0 : (small ? 32 - btn / 2 : 0)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: tools),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Him extends StatefulWidget {
+  const _Him({super.key, required this.size, required this.from, required this.mood, required this.glance, required this.level, required this.touch, required this.onPress, required this.onLift, required this.onPoke, required this.onRub});
+  final double size;
+  final Rect? from;
+  final TiqoMood mood;
+  final Offset? glance;
+  final ValueNotifier<double>? level;
+  final MascotTouch touch;
+  final ValueChanged<Offset> onPress, onPoke;
+  final VoidCallback onLift;
+  final ValueChanged<double> onRub;
+
+  @override
+  State<_Him> createState() => _HimState();
+}
+
+class _HimState extends State<_Him> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 640));
+  final _spot = GlobalKey();
+  bool _landed = true;
+  static const _crouch = .16, _land = .84;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!MascotMotion.on) {
+      _c.value = 1;
+      return;
+    }
+    _landed = false;
+    widget.touch.fly(true);
+    _c
+      ..addListener(() {
+        if (_landed || _c.value < _land) return;
+        _landed = true;
+        widget.touch.fly(false);
+        widget.touch.bump(widget.from == null ? 5 : 8);
+      })
+      ..forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Widget _jump(BuildContext context, Widget? child) {
+    final v = _c.value, from = widget.from;
+    if (v >= 1) return child!;
+    if (from == null) {
+      final k = Mo.enter.transform((v / _land).clamp(0, 1));
+      return Opacity(opacity: (v * 5).clamp(0, 1), child: Transform.translate(offset: Offset(0, widget.size * .5 * (1 - k) - 22 * math.sin(math.pi * k)), child: Transform.scale(scale: .7 + .3 * k, alignment: Alignment.bottomCenter, child: child)));
+    }
+    final b = _spot.currentContext?.findRenderObject();
+    if (b is! RenderBox || !b.attached || !b.hasSize) return Opacity(opacity: 0, child: child);
+    final d = from.bottomCenter - (b.localToGlobal(Offset.zero) & b.size).bottomCenter;
+    final p = ((v - _crouch) / (_land - _crouch)).clamp(0.0, 1.0), go = Mo.ease.transform(p);
+    final up = 4 * p * (1 - p), gather = v < _crouch ? math.sin(math.pi / 2 * v / _crouch) : math.max(0.0, 1 - p * 5);
+    final at = Offset(d.dx * (1 - go), d.dy * (1 - go) - (70 + d.dy.abs() * .16) * up);
+    final s = from.width / widget.size, z = s + (1 - s) * go;
+    return Transform.translate(
+      offset: at,
+      child: Transform.rotate(
+        angle: -d.dx.sign * .16 * math.sin(2 * math.pi * p) * (d.dx.abs() / 200).clamp(.3, 1),
+        alignment: const Alignment(-.24, .4),
+        child: Transform.scale(alignment: Alignment.bottomCenter, scaleX: z * (1 + .16 * gather - .08 * up), scaleY: z * (1 - .22 * gather + .1 * up), child: child),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.size;
+    Offset part(Offset o) => Offset(o.dx / n, o.dy / n);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: n),
+      duration: reduceMotion ? Duration.zero : Mo.panel,
+      curve: Mo.enter,
+      builder: (_, size, _) => SizedBox.square(
+        key: _spot,
+        dimension: size,
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: _jump,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            onHover: (e) => widget.onRub(e.delta.dx),
+            child: Listener(
+              onPointerDown: (e) => widget.onPress(part(e.localPosition)),
+              onPointerCancel: (_) => widget.onLift(),
+              onPointerUp: (_) => widget.onLift(),
+              child: Semantics(
+                button: true,
+                label: 'Tiqo',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (e) => widget.onPoke(part(e.localPosition)),
+                  onHorizontalDragUpdate: (e) => widget.onRub(e.delta.dx),
+                  child: Mascot(mood: widget.mood, size: size, glance: widget.glance, level: widget.level, touch: widget.touch),
                 ),
               ),
             ),
           ),
-        AnimatedPositioned(
-          duration: d,
-          curve: Mo.enter,
-          left: small ? little + (on ? 14 : 0) : 0,
-          right: small ? wide + Sp.xs : 0,
-          top: small ? 0 : big,
-          bottom: 0,
-          child: Align(
-            alignment: small ? Alignment.centerLeft : Alignment.bottomCenter,
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: small ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
-              Semantics(
-                container: true,
-                liveRegion: true,
-                label: title,
-                excludeSemantics: true,
-                child: Shimmer(
-                  active: busy,
-                  base: C.muted,
-                  child: _words(scale),
-                ),
-              ),
-              if (sub.isNotEmpty) const SizedBox(height: 2),
-              if (sub.isNotEmpty) Text(sub, maxLines: small && tools.length > 2 || small && scale > 1.15 ? 2 : 1, overflow: TextOverflow.ellipsis, textAlign: small ? TextAlign.start : TextAlign.center, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, height: 1.3)),
-            ]),
-          ),
         ),
-        AnimatedPositioned(duration: d, curve: Mo.enter, right: -(btn - 18) / 2 + 6, top: small ? 34 - btn / 2 : 0, child: Row(mainAxisSize: MainAxisSize.min, children: tools)),
-      ]),
+      ),
     );
   }
 }

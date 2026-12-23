@@ -126,7 +126,7 @@ class Rail extends StatelessWidget {
 
     Widget sep() => const SizedBox(height: Sp.md);
 
-    final flat = frame == 'flat' && !context.select<Wallpaper, bool>((w) => w.active);
+    final flat = frame == 'flat' && !context.select<Wallpaper, (bool, bool)>((w) => (w.active, w.picture && w.hasImage)).$1;
     List<Widget> middle(double h) => [
       for (final (g, items) in [for (final grp in _groups) [for (final it in grp) if (destOn(it.dest)) it]].where((x) => x.isNotEmpty).indexed) ...[
         if (g > 0) sep(),

@@ -1,17 +1,17 @@
 part of 'habits_view.dart';
 
 final _templates = [
-  (tr('Drink water', 'Beber agua'), 'drop', 0xFF3D8BFF, 8, 'vasos', false, 0),
-  (tr('Read', 'Leer'), 'book', 0xFFFF9F0A, 20, 'min', false, 0),
-  (tr('Meditate', 'Meditar'), 'leaf', 0xFF30D158, 10, 'min', false, 0),
-  (tr('Exercise', 'Ejercicio'), 'barbell', 0xFFFF5A4E, 1, '', false, 3),
+  (tr('Drink water', 'Beber agua'), 'drop', 0xFF4F90EC, 8, 'vasos', false, 0),
+  (tr('Read', 'Leer'), 'book', 0xFFEFA03E, 20, 'min', false, 0),
+  (tr('Meditate', 'Meditar'), 'leaf', 0xFF4DBD72, 10, 'min', false, 0),
+  (tr('Exercise', 'Ejercicio'), 'barbell', 0xFFF2675A, 1, '', false, 3),
   (tr('Sleep 8 h', 'Dormir 8 h'), 'moon', 0xFF5E5CE6, 1, '', false, 0),
-  (tr('Study', 'Estudiar'), 'student', 0xFFFFCF33, 60, 'min', false, 0),
-  (tr('Walk', 'Caminar'), 'walk', 0xFF2ED3C6, 30, 'min', false, 0),
+  (tr('Study', 'Estudiar'), 'student', 0xFFF0C64C, 60, 'min', false, 0),
+  (tr('Walk', 'Caminar'), 'walk', 0xFF45BFB4, 30, 'min', false, 0),
   (tr('Daily', 'Diario'), 'pen', 0xFFBF5AF2, 1, '', false, 0),
-  (tr('No sugar', 'Sin azúcar'), 'apple', 0xFFFF5E8E, 1, '', true, 0),
-  (tr('Less phone', 'Menos móvil'), 'phoneOff', 0xFFFF9F0A, 1, '', true, 0),
-  (tr('Quit smoking', 'Dejar de fumar'), 'fire', 0xFFFF5A4E, 1, 'cigarros', true, 0),
+  (tr('No sugar', 'Sin azúcar'), 'apple', 0xFFEC7096, 1, '', true, 0),
+  (tr('Less phone', 'Menos móvil'), 'phoneOff', 0xFFEFA03E, 1, '', true, 0),
+  (tr('Quit smoking', 'Dejar de fumar'), 'fire', 0xFFF2675A, 1, 'cigarros', true, 0),
 ];
 
 final _units = [tr('times', 'veces'), tr('glasses', 'vasos'), 'min', tr('pages', 'páginas'), 'km', tr('steps', 'pasos')];

@@ -48,12 +48,14 @@ import 'icons.dart';
 import 'topbar.dart';
 import '../ui/home/home_view.dart';
 import '../ui/kit.dart';
+import '../ui/postits/postits.dart';
 import '../ui/notes/notes_view.dart';
 import '../ui/canvas/canvas_view.dart';
 import '../ui/study/study_view.dart';
 import '../ui/files/files_view.dart';
 import '../ui/ai/ai_view.dart';
 import 'native/drag_zone.dart';
+import 'native/glass.dart';
 import '../mobile/m_kit.dart';
 import '../mobile/m_menu.dart';
 import '../mobile/m_today.dart';
@@ -304,6 +306,10 @@ class _ShellState extends State<Shell> {
       showShortcuts(context);
       return KeyEventResult.handled;
     }
+    if (!ctrl && !alt && k == LogicalKeyboardKey.keyP) {
+      newPostIt(context);
+      return KeyEventResult.handled;
+    }
     if (!ctrl && k == LogicalKeyboardKey.keyN) {
       _newTask();
       return KeyEventResult.handled;
@@ -425,7 +431,7 @@ class _ShellState extends State<Shell> {
       focusNode: _rootFocus,
       autofocus: true,
       onKeyEvent: _onKey,
-      child: LayoutBuilder(
+      child: PostItLayer(child: LayoutBuilder(
         builder: (context, c) {
           final wide = c.maxWidth >= 900;
           nav.wide = wide;
@@ -832,7 +838,7 @@ class _ShellState extends State<Shell> {
             backgroundColor: M.bg,
             body: Dock(
               selection: const SelectionBar(),
-              fab: const {Dest.settings, Dest.personalize}.contains(nav.dest) && nav.fab == null ? null : _DockAdd(
+              fab: const {Dest.settings, Dest.personalize}.contains(nav.dest) && nav.fab == null ? null : DockAdd(
                 onTap: () => nav.fab != null ? nav.fab!() : showMQuickAdd(
                   context,
                   nav.dest == Dest.today ? const Sel.smart(SmartList.today) : (nav.dest == Dest.tasks ? nav.sel : const Sel.smart(SmartList.inbox)),
@@ -845,7 +851,7 @@ class _ShellState extends State<Shell> {
             ),
           );
         },
-      ),
+      )),
       ),
     );
   }
@@ -1205,51 +1211,9 @@ class TopBar extends StatelessWidget {
   }
 }
 
-class _DockAdd extends StatefulWidget {
-  const _DockAdd({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  State<_DockAdd> createState() => _DockAddState();
-}
-
-class _DockAddState extends State<_DockAdd> {
-  bool _down = false;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: tr('New task', 'Nueva tarea'),
-        child: GestureDetector(
-          onTapDown: (_) => setState(() => _down = true),
-          onTapCancel: () => setState(() => _down = false),
-          onTapUp: (_) {
-            setState(() => _down = false);
-            HapticFeedback.selectionClick();
-            widget.onTap();
-          },
-          child: AnimatedScale(
-            scale: _down ? .94 : 1,
-            duration: const Duration(milliseconds: 140),
-            curve: const Cubic(0.23, 1, 0.32, 1),
-            child: Builder(builder: (context) {
-              final a = Tq.of(context).accent;
-              return DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: a,
-                  boxShadow: Sh.float,
-                ),
-                child: Icon(Ic.mAddRounded, size: 26, color: onAccent(a)),
-              );
-            }),
-          ),
-        ),
-      );
-}
-
 Widget glassPanel(Wallpaper wp, Widget child) {
   if (!wp.active) return ColoredBox(color: kPanel, child: child);
+  if (WindowGlass.on) return ColoredBox(color: C.s1.withValues(alpha: WindowGlass.card), child: child);
   final a = (.62 + wp.panelDim * .4).clamp(.78, .95);
   final veil = ColoredBox(color: C.light ? Lt.s1.withValues(alpha: wp.system ? .72 : max(a, .86)) : C.bg.withValues(alpha: wp.system ? a - .12 : a), child: child);
   if (!wp.hasImage) return veil;
@@ -1259,6 +1223,13 @@ Widget glassPanel(Wallpaper wp, Widget child) {
 Widget cardFill(Wallpaper wp, Widget child) {
   if (!wp.active) return child;
   if (!wp.hasImage) return glassPanel(wp, child);
+  if (wp.picture) {
+    return Stack(fit: StackFit.expand, children: [
+      const Backdrop(contentFrame: true),
+      IgnorePointer(child: ColoredBox(color: wpVeil(wp.panelDim))),
+      child,
+    ]);
+  }
   return Stack(fit: StackFit.expand, children: [
     ColoredBox(color: C.bg),
     RepaintBoundary(
@@ -1279,10 +1250,19 @@ class FrameSlot extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-        painter: _FrameHolePainter(padding, r),
-        child: Padding(padding: padding, child: child),
+  Widget build(BuildContext context) {
+    final wp = Wallpaper.instance;
+    if (wp.picture && wp.hasImage && !WindowGlass.on) {
+      return Padding(
+        padding: padding,
+        child: ClipPath(clipper: ShapeBorderClipper(shape: SmoothRectangleBorder(borderRadius: sq(r))), child: child),
       );
+    }
+    return CustomPaint(
+      painter: _FrameHolePainter(padding, r),
+      child: Padding(padding: padding, child: child),
+    );
+  }
 }
 
 class _FrameHolePainter extends CustomPainter {

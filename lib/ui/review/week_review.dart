@@ -6,6 +6,7 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
 import '../kit.dart';
+import '../today/day_sentence.dart' show SentenceFact, SentenceText;
 import '../../app/lang.dart';
 
 Future<void> showWeekReview(BuildContext context) => showSqDialog(context, width: 540, scroll: true, builder: (_) => const _WeekReview());
@@ -46,17 +47,9 @@ class _WeekReviewState extends State<_WeekReview> {
     final perDay = {for (final d in next) d: s.tasks.values.where((t) => t.isOpen && !t.isNote && !t.inTrash && t.due != null && dateOnly(t.due!) == d).length};
     final maxN = perDay.values.fold<int>(1, (a, b) => b > a ? b : a);
 
-    Widget stat(String v, String label) => Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: Sp.md),
-            decoration: sqBox(color: C.s4, r: R.md, border: C.lineSoft),
-            child: Column(children: [
-              FitText(v, align: Alignment.center, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
-              const SizedBox(height: 2),
-              FitText(label, align: Alignment.center, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
-            ]),
-          ),
-        );
+    InlineSpan grey(String t) => TextSpan(text: t, style: SentenceText.grey);
+    InlineSpan fact(IconData icon, String t, int order) => WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: icon, text: t, order: order, tint: C.text2));
+    final hours = focus >= 60 ? '${focus ~/ 60} h${focus % 60 > 0 ? ' ${focus % 60} min' : ''}' : '$focus min';
 
     void moveTo(Task t, DateTime d) => s.update(t, (x) => x.due = x.hasTime ? DateTime(d.year, d.month, d.day, x.due!.hour, x.due!.minute) : d, label: tr('Review', 'Repaso'));
 
@@ -64,14 +57,18 @@ class _WeekReviewState extends State<_WeekReview> {
     switch (_step) {
       case 0:
         body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            stat('$done', done == 1 ? tr('task done', 'tarea hecha') : tr('tasks done', 'tareas hechas')),
-            const SizedBox(width: Sp.sm),
-            stat(focus >= 60 ? '${focus ~/ 60} h ${focus % 60}' : '$focus min', tr('of focus', 'de enfoque')),
-            const SizedBox(width: Sp.sm),
-            stat(hDue == 0 ? '–' : '${(hDone * 100 / hDue).round()} %', tr('of habits', 'de hábitos')),
+          SentenceText([
+            grey(tr('This week you finished ', 'Esta semana has hecho ')),
+            fact(Ic.circleCheck, '$done ${done == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}', 0),
+            grey(hDue == 0 ? tr(' and focused for ', ' y te has concentrado ') : tr(', focused for ', ', te has concentrado ')),
+            fact(Ic.timer, hours, 1),
+            if (hDue > 0) ...[
+              grey(tr(' and kept ', ' y has cumplido el ')),
+              fact(Ic.flame, tr('${(hDone * 100 / hDue).round()}% of your habits', '${(hDone * 100 / hDue).round()} % de tus hábitos'), 2),
+            ],
+            grey('.'),
           ]),
-          const SizedBox(height: Sp.lg),
+          const SizedBox(height: Sp.xl),
           Btn(tr('Next: what\'s dragging on', 'Seguir: lo que se arrastra'), pill: true, primary: true, onTap: () => setState(() => _step = 1)),
         ]);
       case 1:
@@ -89,7 +86,7 @@ class _WeekReviewState extends State<_WeekReview> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                         Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2)),
-                        Text(fmtDue(t, now), style: TextStyle(fontSize: Fs.xs, color: C.red)),
+                        Text(fmtDue(t, now), style: TextStyle(fontSize: Fs.xs, color: C.late)),
                       ]),
                     ),
                     Btn(tr('Monday', 'Lunes'), dense: true, ghost: true, onTap: () => moveTo(t, nextStart)),
@@ -117,7 +114,7 @@ class _WeekReviewState extends State<_WeekReview> {
                     Container(
                       height: 6 + 66 * (perDay[d]! / maxN),
                       margin: const EdgeInsets.symmetric(horizontal: 5),
-                      decoration: BoxDecoration(color: perDay[d]! > 6 ? C.red.withValues(alpha: .7) : C.s7, borderRadius: BorderRadius.circular(5)),
+                      decoration: BoxDecoration(color: perDay[d]! > 6 ? C.late : C.s7, borderRadius: BorderRadius.circular(R.xs)),
                     ),
                     const SizedBox(height: 4),
                     Text(weekdayShort[d.weekday - 1], style: TextStyle(fontSize: Fs.xs, color: C.muted, fontWeight: FontWeight.w600)),

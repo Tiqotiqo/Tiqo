@@ -1,5 +1,5 @@
 class KnowFile {
-  KnowFile({required this.id, required this.name, this.mime = '', this.size = 0, this.chars = 0, this.noteId = '', this.info = ''});
+  KnowFile({required this.id, required this.name, this.mime = '', this.size = 0, this.chars = 0, this.noteId = '', this.info = '', this.pinned = false});
   final String id;
   final String name;
   final String mime;
@@ -8,11 +8,12 @@ class KnowFile {
   final String noteId;
 
   final String info;
+  bool pinned;
 
   bool get isImage => mime.startsWith('image/');
   bool get isNote => noteId.isNotEmpty;
 
-  Map<String, dynamic> toJson() => {'id': id, 'n': name, if (mime.isNotEmpty) 'm': mime, 's': size, 'c': chars, if (isNote) 'note': noteId, if (info.isNotEmpty) 'o': info};
+  Map<String, dynamic> toJson() => {'id': id, 'n': name, if (mime.isNotEmpty) 'm': mime, 's': size, 'c': chars, if (isNote) 'note': noteId, if (info.isNotEmpty) 'o': info, if (pinned) 'p': true};
   factory KnowFile.fromJson(Map m) => KnowFile(
         id: m['id'] as String,
         name: '${m['n'] ?? ''}',
@@ -21,6 +22,7 @@ class KnowFile {
         chars: (m['c'] as num?)?.toInt() ?? 0,
         noteId: '${m['note'] ?? ''}',
         info: '${m['o'] ?? ''}',
+        pinned: m['p'] == true,
       );
 }
 
@@ -29,7 +31,7 @@ class Project {
     required this.id,
     required this.name,
     this.about = '',
-    this.color = 0xFF3D8BFF,
+    this.color = 0xFF4F90EC,
     this.icon = 'sol:folder2',
     this.category = '',
     this.subjectId = '',
@@ -91,7 +93,7 @@ class Project {
         id: m['id'] as String,
         name: '${m['name'] ?? ''}',
         about: '${m['about'] ?? ''}',
-        color: (m['color'] as num?)?.toInt() ?? 0xFF3D8BFF,
+        color: (m['color'] as num?)?.toInt() ?? 0xFF4F90EC,
         icon: '${m['icon'] ?? 'sol:folder2'}',
         category: '${m['cat'] ?? ''}',
         subjectId: '${m['subject'] ?? ''}',

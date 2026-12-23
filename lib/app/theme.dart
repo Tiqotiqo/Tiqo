@@ -85,13 +85,13 @@ class Tq extends ThemeExtension<Tq> {
 
 const accents = [
   0xFFECECEC,
-  0xFFFFCF33,
-  0xFF3D8BFF,
-  0xFF30D158,
-  0xFFFF5A4E,
-  0xFF2ED3C6,
+  0xFFF0C64C,
+  0xFF4F90EC,
+  0xFF4DBD72,
+  0xFFF2675A,
+  0xFF45BFB4,
   0xFF98A2B3,
-  0xFFFF5E8E,
+  0xFFEC7096,
 ];
 
 const defaultAccent = 0xFFECECEC;
@@ -105,6 +105,8 @@ Color priorityColor(Priority p, Color muted) => switch (p) {
 
 const appFonts = ['Inter', 'Geist', 'NunitoHeavy'];
 
+final _typography = Typography.material2021(black: Typography.blackMountainView, white: Typography.whiteMountainView);
+
 String get appFont {
   final f = AppState.instance.setting('font', 'Inter');
   if (f == 'Nunito') return 'NunitoHeavy';
@@ -117,7 +119,7 @@ Color strengthen(Color c, double k) => k >= 1 ? c : Color.lerp(const Color(defau
 
 double get textScale => AppState.instance.setting('textScale', 1.0);
 
-const tagPalette = [0xFF3D8BFF, 0xFF30D158, 0xFFFFCF33, 0xFFFF5A4E, 0xFF2ED3C6, 0xFF98A2B3, 0xFFFF5E8E, 0xFFA48BFF];
+const tagPalette = [0xFF4F90EC, 0xFF4DBD72, 0xFFF0C64C, 0xFFF2675A, 0xFF45BFB4, 0xFF98A2B3, 0xFFEC7096, 0xFFA693F2];
 
 Color tagColor(String tag) {
   final root = tag.split('/').first.toLowerCase();
@@ -194,7 +196,7 @@ ThemeData buildTheme(Brightness b, Color color, AppStyle style, {bool glass = fa
   );
   const w = FontWeight.w500;
   const wStrong = FontWeight.w600;
-  final base = ThemeData(useMaterial3: true, brightness: b, colorScheme: scheme, fontFamily: appFont);
+  final base = ThemeData(useMaterial3: true, brightness: b, colorScheme: scheme, fontFamily: appFont, typography: _typography);
   final btnText = TextStyle(fontFamily: appFont, fontWeight: wStrong, fontSize: Fs.sm, letterSpacing: Fs.track);
   const btnShape = StadiumBorder();
   return base.copyWith(
@@ -208,7 +210,7 @@ ThemeData buildTheme(Brightness b, Color color, AppStyle style, {bool glass = fa
     splashColor: Colors.transparent,
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: C.text,
-      selectionColor: C.light ? const Color(0x3D3D8BFF) : const Color(0x40FFFFFF),
+      selectionColor: C.light ? const Color(0x3D4F90EC) : const Color(0x40FFFFFF),
       selectionHandleColor: C.text,
     ),
     scrollbarTheme: ScrollbarThemeData(

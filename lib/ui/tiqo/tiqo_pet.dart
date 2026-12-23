@@ -43,6 +43,12 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
   double _x = -1, _y = 0;
   Offset? _air;
   bool _held = false;
+
+  bool _press = false;
+  final _touch = MascotTouch();
+  final _tail = BubbleTail();
+
+  bool _hop = false;
   double _tilt = 0, _tiltV = 0, _squash = 0, _squashV = 0, _pull = 0;
 
   double _dir = 1, _walk = 6, _pause = 0, _react = 0, _quiet = 14;
@@ -128,6 +134,7 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     TiqoTalk.open.removeListener(_onPanel);
     HardwareKeyboard.instance.removeHandler(_onKey);
     _ticker.dispose();
+    _touch.dispose();
     _frame.dispose();
     super.dispose();
   }
@@ -147,6 +154,7 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
       _say = text;
       _tip = null;
     });
+    _pause = math.max(_pause, math.min(ms / 1000, 4));
     Future.delayed(Duration(milliseconds: ms), () {
       if (mounted && g == _sayGen) setState(() => _say = null);
     });
@@ -217,6 +225,14 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     _food = false;
     setState(() => _say = _tip = null);
     if (TiqoTalk.open.value) return;
+    final seat = TiqoTalk.seat?.call();
+    if (seat != null && _pin == null && _ticker.isActive && !reduceMotion && _maxX > _minX) {
+      _x = (seat.center.dx - size / 2).clamp(_minX, _maxX);
+      _y = (seat.bottom - size).clamp(0.0, _floor);
+      _air = const Offset(0, -340);
+      _hop = true;
+      return _act(TiqoMood.happy, 1.6);
+    }
     _squashV += 5;
     _pause = 2.5;
     _act(TiqoMood.wave, 1.1);
@@ -228,6 +244,7 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     _keys.add(now);
     if (_keys.length > 8) _keys.removeAt(0);
     _typed = now.difference(_keys.first).inSeconds > 6 ? 1 : _typed + 1;
+    if (_mood == TiqoMood.write) _touch.bump(.7);
     return false;
   }
 
@@ -446,10 +463,10 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
   }
 
   void _springs(double dt) {
-    final aim = _held ? (_pull * .0009).clamp(-.6, .6) : 0.0;
+    final aim = _held ? (_pull * .0009).clamp(-.6, .6) : 0.0, flat = _press && !_held ? .2 : 0.0;
     _tiltV += ((aim - _tilt) * 170 - _tiltV * 9) * dt;
     _tilt += _tiltV * dt;
-    _squashV += (-_squash * 340 - _squashV * 13) * dt;
+    _squashV += ((flat - _squash) * 340 - _squashV * 13) * dt;
     _squash = (_squash + _squashV * dt).clamp(-.35, .35);
     _pull *= math.exp(-dt * 9);
   }
@@ -468,13 +485,22 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
       v = Offset(v.dx, v.dy.abs() * .4);
     }
     _top = math.min(_top, _y);
-    if (!_high && v.dy > 0 && _y - _top > _floor * .45) {
+    if (!_high && !_hop && v.dy > 0 && _y - _top > _floor * .45) {
       _high = true;
       _set(TiqoMood.scared);
     }
     if (_y >= _floor) {
       _y = _floor;
       _squashV += (v.dy / 260).clamp(0.0, 8.0);
+      if (_hop) {
+        _hop = false;
+        _air = null;
+        _off = _offV = 0;
+        _squashV = math.min(_squashV, 6);
+        _stirred();
+        _pause = 2.2;
+        return _act(TiqoMood.wave, 1.2);
+      }
       if (v.dy > 420) {
         v = Offset(v.dx * .7, -v.dy * .42);
       } else {
@@ -509,6 +535,7 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
       }
       return;
     }
+    _touch.fly(_air != null);
     final before = (_x, _y, _tilt, _squash);
     _springs(dt);
     if (_air != null) {
@@ -657,9 +684,9 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     }
     final screen = MediaQuery.sizeOf(context);
     return ListenableBuilder(
-        listenable: Listenable.merge([MascotStage.zen, TiqoTalk.open]),
+        listenable: Listenable.merge([MascotStage.zen, MascotStage.chat, TiqoTalk.open]),
         builder: (context, _) {
-          final gone = touchUI(context) || screen.width < 700 || _hidden(Nav.instance.dest) || MascotStage.zen.value || TiqoTalk.open.value;
+          final gone = touchUI(context) || screen.width < 700 || _hidden(Nav.instance.dest) || MascotStage.zen.value || MascotStage.chat.value || TiqoTalk.open.value;
           _ticker.muted = _gone = gone;
           return gone ? const SizedBox.shrink() : _stage(context, screen);
         });
@@ -691,9 +718,13 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     _screen = screen;
     WidgetsBinding.instance.addPostFrameCallback((_) => _ground(now: !_ticker.isTicking || _x < 0));
     final body = MouseRegion(
-      cursor: _held ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
+      cursor: _held ? SystemMouseCursors.grabbing : SystemMouseCursors.click,
       onHover: (e) => _stroke(e.delta.dx),
-      child: GestureDetector(
+      child: Listener(
+        onPointerDown: (_) => _press = true,
+        onPointerUp: (_) => _press = false,
+        onPointerCancel: (_) => _press = false,
+        child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
           _poke();
@@ -708,6 +739,7 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
               },
         onPanStart: (_) => setState(() {
           _held = true;
+          _press = _hop = false;
           _air = null;
           _mood = TiqoMood.held;
           _say = _tip = null;
@@ -722,9 +754,9 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
         onPanCancel: () {
           if (_held) _release(Offset.zero, screen);
         },
-        child: Semantics(button: true, label: tr('Tiqo: ask him anything', 'Tiqo: pídele lo que quieras'), child: Mascot(mood: _food ? TiqoMood.hungry : _mood, size: size, flip: _dir < 0 && pin == null && !_held)),
+        child: Semantics(button: true, label: tr('Tiqo: ask him anything', 'Tiqo: pídele lo que quieras'), child: Mascot(mood: _food ? TiqoMood.hungry : _mood, size: size, touch: _touch, flip: _dir < 0 && pin == null && !_held)),
       ),
-    );
+    ));
     final mouth = DragTarget<String>(
       onWillAcceptWithDetails: (d) {
         final ok = AppState.instance.tasks.containsKey(d.data);
@@ -763,14 +795,16 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
           if (say != null)
             Positioned.fill(
               child: CustomSingleChildLayout(
-                delegate: _Above(Rect.fromLTWH(x, _y, size, size)),
+                delegate: _Above(Rect.fromLTWH(x, _y, size, size), _tail),
                 child: Entrance(
                   key: ValueKey(say),
                   offset: 6,
                   child: _tip == null
-                      ? IgnorePointer(child: MascotBubble(text: say))
+                      ? IgnorePointer(child: MascotBubble(text: say, tail: _tail, follow: _frame))
                       : MascotBubble(
                           text: say,
+                          tail: _tail,
+                          follow: _frame,
                           action: _tip!.action,
                           onAction: () => _take(_tip!),
                           onClose: () {
@@ -806,8 +840,9 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
 }
 
 class _Above extends SingleChildLayoutDelegate {
-  _Above(this.pet);
+  _Above(this.pet, this.tail);
   final Rect pet;
+  final BubbleTail tail;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints c) => c.loosen();
@@ -815,8 +850,11 @@ class _Above extends SingleChildLayoutDelegate {
   @override
   Offset getPositionForChild(Size size, Size child) {
     final x = (pet.center.dx - child.width / 2 - 8).clamp(12.0, math.max(12.0, size.width - child.width - 12)).toDouble();
-    final up = pet.top - child.height - 6;
-    return Offset(x, up < 8 ? pet.bottom + 6 : up);
+    final up = pet.top - child.height - 9;
+    tail
+      ..x = pet.left + pet.width * .44 - x
+      ..up = up < 8;
+    return Offset(x, tail.up ? pet.bottom + 11 : up);
   }
 
   @override

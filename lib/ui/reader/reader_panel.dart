@@ -395,8 +395,9 @@ class _Sheet extends StatelessWidget {
             duration: Mo.base,
             height: 58,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: s.page, borderRadius: BorderRadius.circular(R.md), border: Border.all(color: on ? C.text : C.lineStrong, width: on ? 2 : 1)),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            decoration: BoxDecoration(color: s.page, borderRadius: BorderRadius.circular(R.md)),
+            foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(R.md), border: Border.all(color: on ? C.text : C.lineStrong, width: on ? 2 : 1)),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
               for (final (w, a) in const [(20.0, 1.0), (30.0, .55), (26.0, .55)]) Container(width: w, height: 3, margin: const EdgeInsets.symmetric(vertical: 2.5), decoration: BoxDecoration(color: s.ink.withValues(alpha: a), borderRadius: BorderRadius.circular(2))),
             ]),
           ),

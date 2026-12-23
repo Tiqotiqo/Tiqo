@@ -11,12 +11,15 @@ import '../../app/lang.dart';
 import '../../app/nav.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
+import '../../data/models.dart' show dayKey;
 import '../../data/vault.dart';
 import '../common.dart';
+import '../dots.dart' show DotChart;
 import '../kit.dart';
 import '../reader/book_files.dart';
 import '../reader/book_open.dart' show readBook;
 import '../reader/paper.dart' show PaperStock;
+import '../reader/read_marks.dart' show marksOf;
 import 'book_art.dart';
 import 'book_editor.dart';
 import 'book_intake.dart';
@@ -569,14 +572,17 @@ class BookProgress extends StatelessWidget {
           height: height,
           child: Stack(children: [
             Positioned.fill(child: ColoredBox(color: C.s6)),
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: value),
-              duration: Mo.panel,
-              curve: Mo.settle,
-              builder: (_, v, _) => FractionallySizedBox(
-                widthFactor: v,
-                heightFactor: 1,
-                child: DecoratedBox(decoration: BoxDecoration(color: Tq.of(context).accent, borderRadius: BorderRadius.circular(height))),
+            Positioned.fill(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: value),
+                duration: Mo.panel,
+                curve: Mo.settle,
+                builder: (_, v, _) => FractionallySizedBox(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: v,
+                  heightFactor: 1,
+                  child: DecoratedBox(decoration: BoxDecoration(color: Tq.of(context).accent, borderRadius: BorderRadius.circular(height))),
+                ),
               ),
             ),
           ]),
@@ -677,14 +683,14 @@ class _ReadingNowState extends State<_ReadingNow> {
           switchOutCurve: Mo.exit,
           child: _Hero(key: ValueKey(b.id), book: b, big: c.maxWidth >= 620),
         );
-        if (rest.isEmpty) return main;
+        if (c.maxWidth < 980 && rest.isEmpty) return main;
         final fold = rest.length > _few + 1;
         final others = AnimatedSize(
           duration: Mo.panel,
           curve: Mo.settle,
           alignment: Alignment.topCenter,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
+          if (rest.isNotEmpty) Padding(
             padding: EdgeInsets.fromLTRB(c.maxWidth < 620 ? 0 : Sp.sm, 0, Sp.sm, Sp.xs),
             child: Text(tr('Also reading', 'También leyendo'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
           ),
@@ -699,8 +705,90 @@ class _ReadingNowState extends State<_ReadingNow> {
             ),
         ]));
         if (c.maxWidth < 980) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [main, const SizedBox(height: Sp.xl), others]);
-        return Row(crossAxisAlignment: _open ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [Expanded(child: main), const SizedBox(width: Sp.xl), SizedBox(width: 320, child: others)]);
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: main),
+          const SizedBox(width: Sp.xl),
+          SizedBox(
+            width: 340,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Padding(padding: EdgeInsets.symmetric(horizontal: Sp.sm), child: _WeekPages()),
+              if (rest.isNotEmpty) ...[const SizedBox(height: Sp.xl), others],
+              if (rest.length < 2) const _LastLine(),
+            ]),
+          ),
+        ]);
       });
+}
+
+class _WeekPages extends StatelessWidget {
+  const _WeekPages();
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final days = [for (var i = 6; i >= 0; i--) DateTime(now.year, now.month, now.day - i)];
+    final read = [
+      for (final d in days) Vault.instance.books.values.fold<int>(0, (n, b) => n + (b.log[dayKey(d)] ?? 0)),
+    ];
+    final sum = read.fold<int>(0, (a, b) => a + b);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text.rich(
+        TextSpan(
+          text: '$sum',
+          style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.6, height: 1.15, fontFeatures: const [FontFeature.tabularFigures()]),
+          children: [
+            TextSpan(
+              text: sum == 1 ? tr('  page in the last 7 days', '  página en los últimos 7 días') : tr('  pages in the last 7 days', '  páginas en los últimos 7 días'),
+              style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint, letterSpacing: 0),
+            ),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      const SizedBox(height: Sp.md),
+      DotChart(
+        series: [read],
+        highlight: 6,
+        height: 72,
+        colors: [C.text],
+        labels: [for (final d in days) tr('MTWTFSS', 'LMXJVSD')[d.weekday - 1]],
+      ),
+    ]);
+  }
+}
+
+class _LastLine extends StatelessWidget {
+  const _LastLine();
+
+  @override
+  Widget build(BuildContext context) {
+    final all = [
+      for (final b in Vault.instance.books.values)
+        for (final m in marksOf(b))
+          if (!m.flag && m.text.trim().length > 12) (b, m),
+    ];
+    if (all.isEmpty) return const SizedBox.shrink();
+    final (b, m) = all.reduce((x, y) => y.$2.at.isAfter(x.$2.at) ? y : x);
+    return Padding(
+      padding: const EdgeInsets.only(top: Sp.lg),
+      child: Hover(
+        onTap: () => tapBook(context, b),
+        r: R.md,
+        padding: const EdgeInsets.all(Sp.sm),
+        builder: (_) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(
+            m.text.replaceAll(RegExp(r'\s+'), ' ').trim(),
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontFamily: 'Noto Serif', fontFamilyFallback: const ['Georgia', 'Cambria', 'Liberation Serif', 'DejaVu Serif', 'serif'], fontSize: Fs.md, height: 1.6, color: C.text, backgroundColor: m.color.withValues(alpha: C.light ? .32 : .24)),
+          ),
+          const SizedBox(height: 6),
+          Text(bookName(b), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+        ]),
+      ),
+    );
+  }
 }
 
 class _Hero extends StatelessWidget {
@@ -722,10 +810,10 @@ class _Hero extends StatelessWidget {
     final cover = Pressable(
       onTap: () => tapBook(context, b),
       onLongPress: () => _bookMenu(context, b),
-      child: SizedBox(width: big ? 216 : 128, height: big ? 292 : 176, child: BookCover(book: b, align: Alignment.centerLeft)),
+      child: SizedBox(width: big ? 164 : 128, height: big ? 222 : 176, child: BookCover(book: b, align: Alignment.centerLeft)),
     );
     final head = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(bookName(b), maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: big ? Fs.x3 : Fs.xl, fontWeight: FontWeight.w700, color: C.text, height: 1.12, letterSpacing: big ? -.9 : -.4)),
+      Text(bookName(b), maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: big ? Fs.x2 : Fs.xl, fontWeight: FontWeight.w700, color: C.text, height: 1.15, letterSpacing: big ? -.6 : -.4)),
       if (b.author.isNotEmpty) ...[
         const SizedBox(height: 6),
         Text(b.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: big ? Fs.base : Fs.sm, fontWeight: FontWeight.w500, color: C.muted)),
@@ -734,7 +822,7 @@ class _Hero extends StatelessWidget {
     final number = Text.rich(
       TextSpan(
         text: '${b.page}',
-        style: TextStyle(fontSize: big ? 44 : Fs.x3, fontWeight: FontWeight.w600, color: C.text, height: 1, letterSpacing: -1.2, fontFeatures: const [FontFeature.tabularFigures()]),
+        style: TextStyle(fontSize: big ? 36 : Fs.x3, fontWeight: FontWeight.w600, color: C.text, height: 1, letterSpacing: -1.2, fontFeatures: const [FontFeature.tabularFigures()]),
         children: [
           TextSpan(
             text: b.pages > 0 ? tr('  of ${b.pages}', '  de ${b.pages}') : tr('  pages', '  páginas'),
@@ -790,7 +878,7 @@ class _Hero extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 460),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             head,
-            const SizedBox(height: Sp.xl),
+            const SizedBox(height: Sp.lg),
             number,
             const SizedBox(height: Sp.md),
             ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460), child: foot),

@@ -209,7 +209,7 @@ class _ColorPickerState extends State<_ColorPicker> {
         }),
         const SizedBox(height: Sp.lg),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          for (final q in const [0xFFFF5A4E, 0xFFFF9F0A, 0xFFFFCF33, 0xFF30D158, 0xFF2ED3C6, 0xFF3D8BFF, 0xFFA48BFF, 0xFFF472D0, 0xFF98A2B3, 0xFFECECEC])
+          for (final q in const [0xFFF2675A, 0xFFEFA03E, 0xFFF0C64C, 0xFF4DBD72, 0xFF45BFB4, 0xFF4F90EC, 0xFFA693F2, 0xFFDE82C5, 0xFF98A2B3, 0xFFECECEC])
             Hover(
               onTap: () => _set(HSVColor.fromColor(Color(q))),
               r: 999,

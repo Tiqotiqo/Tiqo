@@ -17,6 +17,7 @@ import '../../data/vault.dart';
 import '../common.dart';
 import '../../app/shell.dart';
 import '../kit.dart';
+import '../stats/brush.dart';
 import 'dot_matrix.dart';
 import 'focus_faces.dart';
 import 'focus_tasks.dart';
@@ -572,6 +573,10 @@ class FocusView extends StatelessWidget {
                 Btn(tr('${last.minutes} min session saved · Add note', 'Sesión de ${last.minutes} min guardada · Añadir nota'), icon: Ic.pencilLine, ghost: true, dense: true, onTap: () => _noteLast(context)),
               ],
               const SizedBox(height: Sp.xl),
+              if (!flat && todaySessions.isNotEmpty) ...[
+                SizedBox(width: min(c.maxWidth - 48 - (panel ? 340 : 0), 420), child: _DaySessions(todaySessions, ink: ink)),
+                const SizedBox(height: Sp.xs),
+              ],
               Hover(
                 onTap: () => _settingsSheet(context),
                 r: R.md,
@@ -887,6 +892,62 @@ class FocusView extends StatelessWidget {
       f.setTask(r);
     }
   }
+}
+
+class _DaySessions extends StatelessWidget {
+  const _DaySessions(this.list, {required this.ink});
+  final List<FocusSession> list;
+  final FocusInk ink;
+
+  static double _h(DateTime d) => d.hour + d.minute / 60;
+
+  static Color _tone(FocusSession x) {
+    final s = AppState.instance;
+    final sub = x.subjectId == null ? null : Vault.instance.subjects[x.subjectId];
+    final t = x.taskId == null ? null : s.tasks[x.taskId];
+    return pigment(sub != null ? Color(sub.color) : (t == null ? C.blue : s.colorOf(t)));
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final now = _h(DateTime.now());
+        final from = min(8.0, [now, for (final x in list) _h(x.start)].reduce(min).floorToDouble());
+        final to = max(22.0, now.ceilToDouble());
+        final u = c.maxWidth / (to - from);
+        double x(double h) => (h - from) * u;
+        return SizedBox(
+          height: 44,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned(left: 0, right: 0, top: 9, height: 2, child: DecoratedBox(decoration: BoxDecoration(color: ink.ghost, borderRadius: BorderRadius.circular(1)))),
+            for (final (i, e) in list.indexed)
+              Positioned(
+                left: x(_h(e.start)),
+                width: max(8, e.minutes / 60 * u),
+                top: 1,
+                height: 18,
+                child: Tooltip(
+                  message: '${sessionTitle(e) ?? tr('Free session', 'Sesión libre')} · ${fmtTime(e.start)} · ${e.minutes} min',
+                  child: CustomPaint(painter: _DabPainter(_tone(e), i)),
+                ),
+              ),
+            Positioned(left: x(now) - 1, top: -3, width: 2, height: 26, child: const DecoratedBox(decoration: BoxDecoration(color: Dk.red, borderRadius: BorderRadius.all(Radius.circular(1))))),
+            for (var h = from.ceil(); h < to; h++)
+              if (h % 2 == 0) Positioned(left: x(h.toDouble()), top: 27, child: Text('$h', style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w600, color: ink.faint, fontFeatures: const [FontFeature.tabularFigures()]))),
+          ]),
+        );
+      });
+}
+
+class _DabPainter extends CustomPainter {
+  const _DabPainter(this.color, this.seed);
+  final Color color;
+  final int seed;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintDab(canvas, Offset.zero & size, color, seed, across: true, radius: 5);
+
+  @override
+  bool shouldRepaint(_DabPainter o) => o.color != color;
 }
 
 class _SessionIcon extends StatelessWidget {
