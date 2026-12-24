@@ -287,7 +287,7 @@ class SelectionRenderer {
   }) {
     final fillPaint = Paint()
       ..color =
-          const Color(0x664A90D9) // ~40% opacity blue
+          const Color(0x664A90D9)
       ..style = PaintingStyle.fill;
     final strokePaint = Paint()
       ..color = _selectionColor

@@ -10,7 +10,7 @@ class FractionalIndex {
       '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 
   /// Default midpoint character used when generating initial keys.
-  static const String _mid = 'V'; // roughly middle of base-62
+  static const String _mid = 'V';
 
   /// Generate a key that sorts after [after].
   ///
@@ -33,7 +33,7 @@ class FractionalIndex {
     for (var i = chars.length - 1; i >= 0; i--) {
       final idx = _chars.indexOf(chars[i]);
       if (idx > 0) {
-        chars[i] = _chars[idx ~/ 2]; // halfway between '0' and current
+        chars[i] = _chars[idx ~/ 2];
         return chars.sublist(0, i + 1).join();
       }
     }

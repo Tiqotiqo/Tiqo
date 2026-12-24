@@ -11,27 +11,27 @@ Color parseColor(String hex) {
 
 /// Excalidraw canvas background presets (from packages/common/src/colors.ts).
 const canvasBackgroundPresets = [
-  '#ffffff', // white
-  '#f8f9fa', // radix slate2
-  '#f5faff', // radix blue2
-  '#fffce8', // radix yellow2
-  '#fdf8f6', // radix bronze2
+  '#ffffff',
+  '#f8f9fa',
+  '#f5faff',
+  '#fffce8',
+  '#fdf8f6',
 ];
 
 /// Excalidraw Open Color palette — stroke uses saturated colors.
 const strokeQuickPicks = [
-  '#1e1e1e', // black
-  '#e03131', // red
-  '#2f9e44', // green
-  '#1971c2', // blue
-  '#f08c00', // orange
+  '#1e1e1e',
+  '#e03131',
+  '#2f9e44',
+  '#1971c2',
+  '#f08c00',
 ];
 
 /// Excalidraw Open Color palette — background uses pastel colors.
 const backgroundQuickPicks = [
   'transparent',
-  '#ffc9c9', // red light
-  '#b2f2bb', // green light
-  '#a5d8ff', // blue light
-  '#ffec99', // yellow light
+  '#ffc9c9',
+  '#b2f2bb',
+  '#a5d8ff',
+  '#ffec99',
 ];

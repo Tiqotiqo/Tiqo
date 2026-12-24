@@ -93,14 +93,14 @@ class RoughCanvasAdapter implements RoughAdapter {
     // Build polygon points: straight edges + discretized quadratic Bezier corners.
     // Matches Excalidraw's SVG path: M r,0 L w-r,0 Q w,0 w,r ...
     final points = <PointD>[
-      PointD(x + r, y), // start of top edge
-      PointD(x + w - r, y), // end of top edge
+      PointD(x + r, y),
+      PointD(x + w - r, y),
       ..._quadBezier(x + w - r, y, x + w, y, x + w, y + r),
-      PointD(x + w, y + h - r), // end of right edge
+      PointD(x + w, y + h - r),
       ..._quadBezier(x + w, y + h - r, x + w, y + h, x + w - r, y + h),
-      PointD(x + r, y + h), // end of bottom edge
+      PointD(x + r, y + h),
       ..._quadBezier(x + r, y + h, x, y + h, x, y + h - r),
-      PointD(x, y + r), // end of left edge
+      PointD(x, y + r),
       ..._quadBezier(x, y + r, x, y, x + r, y),
     ];
 
@@ -202,8 +202,8 @@ class RoughCanvasAdapter implements RoughAdapter {
     // Build polygon: straight edges + discretized cubic Bezier at each vertex.
     // Matches Excalidraw's SVG path with C commands at diamond corners.
     final points = <PointD>[
-      PointD(topX + vr, topY + hr), // start after top corner
-      PointD(rightX - vr, rightY - hr), // end before right corner
+      PointD(topX + vr, topY + hr),
+      PointD(rightX - vr, rightY - hr),
       ..._cubicBezier(
         rightX - vr,
         rightY - hr,
@@ -214,7 +214,7 @@ class RoughCanvasAdapter implements RoughAdapter {
         rightX - vr,
         rightY + hr,
       ),
-      PointD(bottomX + vr, bottomY - hr), // end before bottom corner
+      PointD(bottomX + vr, bottomY - hr),
       ..._cubicBezier(
         bottomX + vr,
         bottomY - hr,
@@ -225,7 +225,7 @@ class RoughCanvasAdapter implements RoughAdapter {
         bottomX - vr,
         bottomY - hr,
       ),
-      PointD(leftX + vr, leftY + hr), // end before left corner
+      PointD(leftX + vr, leftY + hr),
       ..._cubicBezier(
         leftX + vr,
         leftY + hr,
@@ -236,7 +236,7 @@ class RoughCanvasAdapter implements RoughAdapter {
         leftX + vr,
         leftY - hr,
       ),
-      PointD(topX - vr, topY + hr), // end before top corner
+      PointD(topX - vr, topY + hr),
       ..._cubicBezier(
         topX - vr,
         topY + hr,

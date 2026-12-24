@@ -233,7 +233,7 @@ class InteractiveCanvasPainter extends CustomPainter {
   void _drawLinkIcon(Canvas canvas, LinkIconInfo info) {
     const iconSize = 16.0;
     final cx = info.x + info.width - iconSize / 2;
-    final cy = info.y - iconSize - 2; // offset above shape
+    final cy = info.y - iconSize - 2;
 
     // Draw background circle
     final bgPaint = Paint()
@@ -256,15 +256,15 @@ class InteractiveCanvasPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
-    const s = 4.5; // half-size of the icon drawing area
+    const s = 4.5;
 
     // Open box (missing top-right corner)
     final boxPath = Path()
-      ..moveTo(cx + s, cy + s * 0.2) // right side, slightly below top
-      ..lineTo(cx + s, cy + s) // bottom-right
-      ..lineTo(cx - s, cy + s) // bottom-left
-      ..lineTo(cx - s, cy - s) // top-left
-      ..lineTo(cx - s * 0.2, cy - s); // top side, slightly past left
+      ..moveTo(cx + s, cy + s * 0.2)
+      ..lineTo(cx + s, cy + s)
+      ..lineTo(cx - s, cy + s)
+      ..lineTo(cx - s, cy - s)
+      ..lineTo(cx - s * 0.2, cy - s);
     canvas.drawPath(boxPath, iconPaint);
 
     // Arrow from center to top-right

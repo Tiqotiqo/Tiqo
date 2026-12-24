@@ -107,7 +107,7 @@ class LibraryCodec {
           headerLines.add(lines[i]);
           i++;
         }
-        if (i < lines.length) i++; // skip closing ---
+        if (i < lines.length) i++;
 
         // Check if this looks like a library-item header
         final headerText = headerLines.join('\n');

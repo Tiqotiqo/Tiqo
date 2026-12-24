@@ -345,6 +345,14 @@ class SvgElementRenderer {
 
   static void _renderFreedraw(StringBuffer buf, FreedrawElement element) {
     final absPoints = _absolutePoints(element.points, element.x, element.y);
+    final ink = element.strokeStyle == StrokeStyle.solid
+        ? FreedrawRenderer.outline(absPoints, element.strokeWidth)
+        : null;
+    if (ink != null) {
+      final d = [for (final (i, p) in ink.indexed) '${i == 0 ? 'M' : 'L'}${_n(p.x)} ${_n(p.y)}'].join();
+      buf.write('<path d="${d}Z" fill="${element.strokeColor}" stroke="none"/>');
+      return;
+    }
     final d = SvgPathConverter.freedrawToPathData(
       absPoints,
       element.strokeWidth,

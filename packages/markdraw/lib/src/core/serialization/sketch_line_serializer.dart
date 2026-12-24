@@ -289,7 +289,7 @@ class SketchLineSerializer {
     // Emit arrow type (omit for default 'sharp')
     switch (element.arrowType) {
       case ArrowType.sharp:
-        break; // Default — omit
+        break;
       case ArrowType.round:
         parts.add('arrow-type=round');
       case ArrowType.sharpElbow:

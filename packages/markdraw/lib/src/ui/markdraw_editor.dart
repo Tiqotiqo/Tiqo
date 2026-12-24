@@ -356,7 +356,7 @@ class _MarkdrawEditorState extends State<MarkdrawEditor> {
       Offset(element.x + element.width, element.y + element.height),
     );
     final centerX = (topLeft.dx + bottomRight.dx) / 2;
-    final top = topLeft.dy - 54; // above the element
+    final top = topLeft.dy - 54;
 
     return Positioned(
       left: (centerX - 170).clamp(8.0, double.infinity),

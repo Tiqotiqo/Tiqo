@@ -14,6 +14,8 @@ import 'text_renderer.dart';
 /// handles canvas rotation for elements with a non-zero angle, and
 /// delegates text to [TextRenderer] (not rough_flutter).
 class ElementRenderer {
+  static final _freedrawPoints = Expando<List<Point>>();
+
   /// Renders a single [element] onto [canvas] using [adapter].
   ///
   /// Applies rotation if [element.angle] is non-zero.
@@ -151,7 +153,7 @@ class ElementRenderer {
         }
       case 'freedraw':
         if (element is FreedrawElement) {
-          final absPoints = _absolutePoints(
+          final absPoints = _freedrawPoints[element] ??= _absolutePoints(
             element.points,
             element.x,
             element.y,
@@ -169,7 +171,7 @@ class ElementRenderer {
           TextRenderer.draw(canvas, element);
         }
       default:
-        break; // Unknown type — silently skip
+        break;
     }
   }
 
@@ -270,7 +272,7 @@ class ElementRenderer {
         return int.parse(hex, radix: 16);
       }
     }
-    return 0xFF000000; // Default to black
+    return 0xFF000000;
   }
 
   /// Converts relative points to absolute by adding the element's origin.

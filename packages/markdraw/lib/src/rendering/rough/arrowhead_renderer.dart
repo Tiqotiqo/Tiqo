@@ -24,7 +24,7 @@ class ArrowheadRenderer {
       Arrowhead.crowfootOne ||
       Arrowhead.crowfootMany ||
       Arrowhead.crowfootOneOrMany => 20.0,
-      _ => 15.0, // bar, triangle, triangleOutline, dot, circle, circleOutline
+      _ => 15.0,
     };
   }
 

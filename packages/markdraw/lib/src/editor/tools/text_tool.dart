@@ -62,7 +62,7 @@ class TextTool implements Tool {
         id: ElementId.generate(),
         x: start.x,
         y: start.y,
-        width: minH, // ~one character width
+        width: minH,
         height: minH,
         text: '',
       );

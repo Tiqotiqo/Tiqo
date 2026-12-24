@@ -844,7 +844,7 @@ class MarkdrawController extends ChangeNotifier {
 
   /// Hit-tests whether a scene point is within a frame's label area.
   FrameElement? hitTestFrameLabel(Point scenePoint) {
-    const labelHeight = 18.0; // 14px font + padding
+    const labelHeight = 18.0;
     const labelPadding = 4.0;
     for (final element in _editorState.scene.activeElements.reversed) {
       if (element is! FrameElement) continue;
@@ -1877,7 +1877,7 @@ class MarkdrawController extends ChangeNotifier {
 
   /// Prepends a protocol scheme if the link doesn't already have one.
   static String _normalizeUrl(String url) {
-    if (url.contains('://')) return url; // already has scheme
+    if (url.contains('://')) return url;
     if (url.startsWith('/')) return 'file:///$url';
     return 'https://$url';
   }
@@ -1912,14 +1912,14 @@ class MarkdrawController extends ChangeNotifier {
 
   /// Hit-tests whether a point is on a link icon (above top-right corner).
   Element? hitTestLinkIcon(Point scenePoint) {
-    const iconRadius = 10.0; // iconSize/2 + padding
+    const iconRadius = 10.0;
     for (final element in _editorState.scene.activeElements.reversed) {
       if (element.link == null || element.link!.isEmpty) continue;
       // Skip selected elements — they show the overlay instead
       if (_editorState.selectedIds.contains(element.id)) continue;
       // Icon center matches _drawLinkIcon positioning
-      final cx = element.x + element.width - 8; // iconSize/2
-      final cy = element.y - 18; // iconSize + 2
+      final cx = element.x + element.width - 8;
+      final cy = element.y - 18;
       if (scenePoint.x >= cx - iconRadius &&
           scenePoint.x <= cx + iconRadius &&
           scenePoint.y >= cy - iconRadius &&

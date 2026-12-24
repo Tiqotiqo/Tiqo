@@ -125,7 +125,7 @@ class FlowchartUtils {
         if (!collides) return candidate;
       }
     }
-    return baseOffset; // fallback
+    return baseOffset;
   }
 
   /// Create a single new node + binding arrow. Returns list of 2 elements

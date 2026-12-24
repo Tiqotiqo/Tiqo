@@ -125,7 +125,7 @@ class LayerUtils {
       while (j < ordered.length && ids.contains(ordered[j].id)) {
         j++;
       }
-      if (j >= ordered.length) continue; // already at top
+      if (j >= ordered.length) continue;
 
       // Swap indices between ordered[i] and ordered[j]
       final above = ordered[j];
@@ -168,7 +168,7 @@ class LayerUtils {
       while (j >= 0 && ids.contains(ordered[j].id)) {
         j--;
       }
-      if (j < 0) continue; // already at bottom
+      if (j < 0) continue;
 
       final below = ordered[j];
       final current = ordered[i];

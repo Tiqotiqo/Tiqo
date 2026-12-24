@@ -40,7 +40,7 @@ class PngMetadata {
     final valBytes = latin1.encode(value);
     final chunkData = Uint8List(keyBytes.length + 1 + valBytes.length);
     chunkData.setAll(0, keyBytes);
-    chunkData[keyBytes.length] = 0; // NUL separator
+    chunkData[keyBytes.length] = 0;
     chunkData.setAll(keyBytes.length + 1, valBytes);
 
     // Build full chunk: length + type + data + CRC
@@ -60,7 +60,7 @@ class PngMetadata {
   static String? extractTextChunk(Uint8List pngBytes, String keyword) {
     if (!_isPng(pngBytes)) return null;
 
-    int offset = 8; // skip signature
+    int offset = 8;
 
     while (offset + 8 <= pngBytes.length) {
       final length = _readUint32(pngBytes, offset);
@@ -180,7 +180,7 @@ class PngMetadata {
 
   /// Finds the byte offset of a chunk with the given [type].
   static int? _findChunkOffset(Uint8List bytes, String type) {
-    int offset = 8; // skip signature
+    int offset = 8;
     while (offset + 8 <= bytes.length) {
       final length = _readUint32(bytes, offset);
       final chunkType = String.fromCharCodes(bytes, offset + 4, offset + 8);

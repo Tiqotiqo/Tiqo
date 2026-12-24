@@ -29,6 +29,8 @@ class FreedrawTool implements Tool {
     Offset? screenDelta,
   }) {
     if (!_isDrawing) return null;
+    final last = _points.last;
+    if ((point.x - last.x).abs() + (point.y - last.y).abs() < .3) return null;
     _points.add(point);
     return null;
   }
@@ -60,11 +62,7 @@ class FreedrawTool implements Tool {
     );
 
     reset();
-    return CompoundResult([
-      AddElementResult(element),
-      SetSelectionResult({element.id}),
-      SwitchToolResult(ToolType.select),
-    ]);
+    return AddElementResult(element);
   }
 
   @override
