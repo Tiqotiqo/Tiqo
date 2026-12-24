@@ -18,7 +18,6 @@ out vec4 fragColor;
 
 vec2 cover(vec2 p) {
   vec2 uv = p / uScreen;
-  // Si la ventana sale de la pantalla, el fondo se refleja en vez de estirar el borde en rayas.
   uv = 1.0 - abs(mod(uv, 2.0) - 1.0);
   float sa = uScreen.x / uScreen.y;
   float ia = uImg.x / uImg.y;

@@ -61,6 +61,7 @@ flutter:
     - assets/brand/
     - assets/focus/
     - assets/focus/desk/
+    - assets/art/
   shaders:
     - shaders/dither.frag
     - shaders/sky.frag
