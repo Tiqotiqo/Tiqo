@@ -139,7 +139,7 @@ class _HomeNow extends StatelessWidget {
                       flex: 5,
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         _Section(title: tr('Now', 'Ahora'), meta: todays.isEmpty ? null : tr('${todays.length - open.length} of ${todays.length} done today', '${todays.length - open.length} de ${todays.length} hechas hoy'), action: (tr('Today', 'Hoy'), () => Nav.instance.go(Dest.today))),
-                        _Next(tasks: [...overdue, ...open]),
+                        _Next(tasks: [...overdue, ...open], rested: todays.isNotEmpty),
                       ]),
                     ),
                     const SizedBox(width: Sp.xl),
@@ -153,7 +153,7 @@ class _HomeNow extends StatelessWidget {
                   ]),
                 )
               else if (s.setting('homeNow', true)) ...[_Section(title: tr('Now', 'Ahora'), meta: todays.isEmpty ? null : tr('${todays.length - open.length} of ${todays.length} done today', '${todays.length - open.length} de ${todays.length} hechas hoy'), action: (tr('Today', 'Hoy'), () => Nav.instance.go(Dest.today))),
-              Entrance(delay: const Duration(milliseconds: 120), offset: 16, child: _Next(tasks: [...overdue, ...open]))],
+              Entrance(delay: const Duration(milliseconds: 120), offset: 16, child: _Next(tasks: [...overdue, ...open], rested: todays.isNotEmpty))],
               if (s.setting('homeReading', true) && reading.isNotEmpty) ...[
                 const SizedBox(height: Sp.x3),
                 _Section(title: tr('Reading', 'Leyendo'), meta: reading.length == 1 ? null : tr('${reading.length} books on the go', '${reading.length} libros a medias'), action: (tr('Library', 'Biblioteca'), () => Nav.instance.go(Dest.library))),
@@ -467,7 +467,7 @@ class _Shortcuts extends StatelessWidget {
         Nav.instance.go(Dest.notes);
         NoteNav.instance.openNote(Vault.instance.newNote().id);
       }),
-      (Ic.sparkle, tr('Ask Tiqo', 'Pídeselo a Tiqo'), () => askTiqo(context)),
+      (Ic.chatAi, tr('Ask Tiqo', 'Pídeselo a Tiqo'), () => askTiqo(context)),
       if (Vault.instance.subjects.isNotEmpty) (Ic.student, tr('Study', 'Estudiar'), () => Nav.instance.go(Dest.study)),
     ];
     return Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
@@ -501,34 +501,14 @@ class _Section extends StatelessWidget {
       );
 }
 
-/// Lo siguiente que toca: una sola fila grande con la única acción blanca de la pantalla, y debajo las dos
-/// que vienen después, en pequeño. Si no queda nada, lo dice Tiqo.
-class _Next extends StatefulWidget {
-  const _Next({required this.tasks});
+class _Next extends StatelessWidget {
+  const _Next({required this.tasks, required this.rested});
   final List<Task> tasks;
 
-  @override
-  State<_Next> createState() => _NextState();
-}
-
-class _NextState extends State<_Next> {
-  String? _doneId;
-
-  void _done(Task t) {
-    if (_doneId != null) return;
-    haptic(true);
-    final reduce = AppState.instance.reduceMotion;
-    setState(() => _doneId = t.id);
-    Future.delayed(Duration(milliseconds: reduce ? 0 : 520), () {
-      if (!mounted) return;
-      _completeFromHome(context, t);
-      setState(() => _doneId = null);
-    });
-  }
+  final bool rested;
 
   @override
   Widget build(BuildContext context) {
-    final tasks = widget.tasks;
     final list = [...tasks]..sort((a, b) {
         final at = a.due!, bt = b.due!;
         final d = dateOnly(at).compareTo(dateOnly(bt));
@@ -537,7 +517,7 @@ class _NextState extends State<_Next> {
         final c = at.compareTo(bt);
         return c != 0 ? c : b.priority.index.compareTo(a.priority.index);
       });
-    if (list.isEmpty) {
+    if (list.isEmpty && (rested || startPicksNow().isEmpty)) {
       return Panel(
         r: R.xl,
         color: C.s2,
@@ -548,91 +528,29 @@ class _NextState extends State<_Next> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tr('Nothing left for today', 'No queda nada para hoy'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, color: C.text)),
               const SizedBox(height: 2),
-              Text(tr('Write above whatever comes next, or rest: you earned it.', 'Apunta arriba lo siguiente, o descansa: te lo has ganado.'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted)),
+              Text(rested ? tr('Close it and go live a little. Tomorrow is another day.', 'Ciérralo y vive un poco. Mañana será otro día.') : tr('Write above whatever is on your mind and I\'ll tell you where to start.', 'Apunta arriba lo que te ronde y te digo por dónde empezar.'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted)),
             ]),
           ),
         ]),
       );
     }
-    final t = list.first;
-    final done = _doneId == t.id;
     final today = dateOnly(DateTime.now());
-    // El panel deja 8 px menos de margen y cada fila los recupera con su relleno: así el texto queda en su sitio
-    // y el gris al pasar el ratón tiene aire alrededor en vez de pegarse a la primera letra.
-    const pad = Sp.xl - Sp.sm;
-    return Panel(
-      r: R.xl,
-      color: C.s2,
-      padding: const EdgeInsets.fromLTRB(pad, pad, pad, Sp.md),
-      child: AnimatedSize(
-        duration: Mo.panel,
-        curve: Mo.move,
-        alignment: Alignment.topCenter,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AnimatedSwitcher(
-          duration: Mo.panel,
-          switchInCurve: Mo.enter,
-          switchOutCurve: Mo.exit,
-          layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, if (cur != null) cur]),
-          transitionBuilder: (child, a) {
-            final incoming = child.key == ValueKey(t.id);
-            final fade = CurvedAnimation(parent: a, curve: incoming ? const Interval(.45, 1) : const Interval(.5, 1));
-            return ClipRect(
-              child: FadeTransition(
-                opacity: fade,
-                child: SlideTransition(position: Tween(begin: Offset(0, incoming ? .22 : -.22), end: Offset.zero).animate(fade), child: child),
-              ),
-            );
-          },
-          child: KeyedSubtree(
-            key: ValueKey(t.id),
-            child: LayoutBuilder(builder: (context, c) {
-          final title = Hover(
-            onTap: () => openTask(context, t),
-            r: R.md,
-            padding: const EdgeInsets.all(Sp.sm),
-            builder: (_) => AnimatedOpacity(
-              duration: Mo.slow,
-              curve: Mo.enter,
-              opacity: done ? .45 : 1,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.2, color: C.text)),
-                const SizedBox(height: Sp.sm),
-                _TaskMeta(task: t, today: today, big: true),
-              ]),
-            ),
-          );
-          final actions = Row(mainAxisSize: MainAxisSize.min, children: [
-            Btn(done ? tr('Done!', '¡Hecha!') : tr('Done', 'Hecha'), icon: Ic.check, pill: true, onTap: () => _done(t)),
-            const SizedBox(width: Sp.sm),
-            Btn(tr('Focus on it', 'Concentrarme'), icon: Ic.play, primary: true, pill: true, onTap: () {
-              context.read<FocusController>().setTask(t.id);
-              Nav.instance.go(Dest.focus);
-            }),
-          ]);
-          if (c.maxWidth < 560) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, const SizedBox(height: Sp.sm), Padding(padding: const EdgeInsets.only(left: Sp.sm), child: actions)]);
-          }
-          return Row(children: [Expanded(child: title), const SizedBox(width: Sp.lg), Padding(padding: const EdgeInsets.only(right: Sp.sm), child: actions)]);
-            }),
+    final first = startPicksNow().firstOrNull?.task;
+    list.removeWhere((t) => t.id == first?.id);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const StartCard(),
+      if (list.isNotEmpty) ...[
+        const SizedBox(height: Sp.md),
+        for (final n in list.take(5)) _NowRow(key: ValueKey(n.id), task: n, today: today),
+        if (list.length > 5)
+          Hover(
+            onTap: () => Nav.instance.go(Dest.today),
+            r: R.sm,
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: Sp.sm),
+            builder: (_) => Text(tr('and ${list.length - 5} more in Today', 'y ${list.length - 5} más en Hoy'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
           ),
-        ),
-        if (list.length > 1) ...[
-          const SizedBox(height: Sp.md),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: Sp.sm), child: Container(height: 1, color: C.line)),
-          const SizedBox(height: Sp.sm),
-          for (final n in list.skip(1).take(4)) _NowRow(key: ValueKey(n.id), task: n, today: today),
-          if (list.length > 5)
-            Hover(
-              onTap: () => Nav.instance.go(Dest.today),
-              r: R.sm,
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: Sp.sm),
-              builder: (_) => Text(tr('and ${list.length - 5} more in Today', 'y ${list.length - 5} más en Hoy'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
-            ),
-        ],
-      ]),
-      ),
-    );
+      ],
+    ]);
   }
 }
 
@@ -658,6 +576,10 @@ class _NowRowState extends State<_NowRow> {
     if (_pending) return;
     haptic(true);
     final task = widget.task;
+    if (task.recurrence == null && AppState.instance.subtasksOf(task.id).any((x) => x.isOpen)) {
+      finishTask(context, task);
+      return;
+    }
     final reduce = AppState.instance.reduceMotion;
     setState(() => _pending = true);
     if (!reduce) {
@@ -748,10 +670,9 @@ class _NowRowState extends State<_NowRow> {
 /// Lo que dice una tarea sin abrirla, siempre en el mismo orden: lista, subtareas o checklist, notas, si se
 /// repite, y cuándo. Iconos en gris; el color solo en el punto de la lista y en lo vencido.
 class _TaskMeta extends StatelessWidget {
-  const _TaskMeta({required this.task, required this.today, this.big = false});
+  const _TaskMeta({required this.task, required this.today});
   final Task task;
   final DateTime today;
-  final bool big;
 
   @override
   Widget build(BuildContext context) {
@@ -762,28 +683,21 @@ class _TaskMeta extends StatelessWidget {
     final total = subs.length + checks.length;
     final done = subs.where((x) => x.isDone).length + checks.where((x) => x.done).length;
     final late = t.due != null && dateOnly(t.due!).isBefore(today);
-    final list = s.listOf(t);
     final when = t.due == null
         ? null
         : late
-            ? (big ? tr('overdue since ${_short(t.due!)}', 'vencida desde el ${_short(t.due!)}') : _short(t.due!))
-            : (t.hasTime ? (big ? tr('today at ${fmtTime(t.due!)}', 'hoy a las ${fmtTime(t.due!)}') : fmtTime(t.due!)) : tr('today', 'hoy'));
-    final st = TextStyle(fontSize: big ? Fs.sm : Fs.xs, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: const [ui.FontFeature.tabularFigures()]);
-    final size = big ? 15.0 : 13.0;
+            ? _short(t.due!)
+            : (t.hasTime ? fmtTime(t.due!) : tr('today', 'hoy'));
+    final st = TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: const [ui.FontFeature.tabularFigures()]);
+    final size = 13.0;
     final bits = <Widget>[
-      if (big && list != null)
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: list.colorValue, shape: BoxShape.circle)),
-          const SizedBox(width: 6),
-          ConstrainedBox(constraints: const BoxConstraints(maxWidth: 180), child: Text(list.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: st.copyWith(color: C.muted))),
-        ]),
       if (total > 0) StepDots(done, total),
       if (t.notes.trim().isNotEmpty) Tooltip(message: tr('Has notes', 'Tiene notas'), child: Icon(Ic.alignLeft, size: size, color: C.faint)),
       if (t.recurrence != null) Tooltip(message: tr('Repeats', 'Se repite'), child: Icon(Ic.repeat, size: size, color: C.faint)),
-      if (when != null) Text(when, style: st.copyWith(color: late ? C.late : (big ? C.muted : C.faint))),
+      if (when != null) Text(when, style: st.copyWith(color: late ? C.late : C.faint)),
     ];
     // En estrecho baja de línea en vez de salirse.
-    return Wrap(spacing: big ? Sp.md : Sp.sm + 2, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, alignment: big ? WrapAlignment.start : WrapAlignment.end, children: bits);
+    return Wrap(spacing: Sp.sm + 2, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.end, children: bits);
   }
 }
 
