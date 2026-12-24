@@ -107,7 +107,8 @@ class InkIcon extends StatelessWidget {
 }
 
 class InkBtn extends StatelessWidget {
-  const InkBtn(this.label, {super.key, required this.skin, required this.onTap, this.icon});
+  const InkBtn(this.label, {super.key, required this.skin, required this.onTap, this.icon, this.strong = false});
+  final bool strong;
   final String label;
   final ReaderSkin skin;
   final IconData? icon;
@@ -118,12 +119,12 @@ class InkBtn extends StatelessWidget {
         onTap: onTap,
         r: R.pill,
         scale: .97,
-        color: skin.bar,
-        hoverColor: skin.hover,
-        padding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: 11),
+        color: strong ? skin.title : skin.bar,
+        hoverColor: strong ? Color.lerp(skin.title, skin.page, .14) : skin.hover,
+        padding: EdgeInsets.symmetric(horizontal: Sp.lg, vertical: touchUI(context) ? 14 : 11),
         builder: (_) => Row(mainAxisSize: MainAxisSize.min, children: [
-          if (icon != null) ...[Icon(icon, size: 15, color: skin.soft), const SizedBox(width: Sp.sm)],
-          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: skin.title, height: 1.25))),
+          if (icon != null) ...[Icon(icon, size: 15, color: strong ? skin.page : skin.soft), const SizedBox(width: Sp.sm)],
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: strong ? skin.page : skin.title, height: 1.25))),
         ]),
       );
 }
@@ -289,6 +290,7 @@ class PickBar extends StatelessWidget {
                   button: true,
                   selected: m?.ink == i,
                   label: tr('Highlight', 'Subrayar'),
+                  value: [tr('Yellow', 'Amarillo'), tr('Green', 'Verde'), tr('Blue', 'Azul'), tr('Pink', 'Rosa')][i],
                   child: Pressable(
                     onTap: () => onInk(i),
                     scale: .86,

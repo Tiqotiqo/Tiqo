@@ -37,6 +37,7 @@ class _ReaderPanelState extends State<ReaderPanel> {
   final _here = GlobalKey();
   Timer? _wait;
   List<FindHit>? _hits;
+  bool _jump = false;
   bool _busy = false;
   int _ask = 0;
   int? _ink;
@@ -63,6 +64,7 @@ class _ReaderPanelState extends State<ReaderPanel> {
 
   void _typed(String t) {
     widget.onQuery?.call(t);
+    _jump = false;
     _wait?.cancel();
     if (t.trim().length < 2) {
       _ask++;
@@ -75,6 +77,10 @@ class _ReaderPanelState extends State<ReaderPanel> {
     _wait = Timer(const Duration(milliseconds: 260), () => _search(t));
   }
 
+  void _first() {
+    if (_hits case [final h, ...]) widget.onGo(h.place, length: h.length);
+  }
+
   Future<void> _search(String t) async {
     final mine = ++_ask;
     final r = await widget.ctl.find?.call(t) ?? const <FindHit>[];
@@ -83,6 +89,8 @@ class _ReaderPanelState extends State<ReaderPanel> {
       _hits = r;
       _busy = false;
     });
+    if (_jump) _first();
+    _jump = false;
   }
 
   Widget _say(String t) => Padding(
@@ -208,7 +216,7 @@ class _ReaderPanelState extends State<ReaderPanel> {
   Widget _finder() {
     final l = _hits;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(padding: const EdgeInsets.fromLTRB(Sp.lg, 0, Sp.lg, Sp.sm), child: Field(controller: _q, autofocus: true, icon: Ic.search, hint: tr('A word or a phrase', 'Una palabra o una frase'), onChanged: _typed)),
+      Padding(padding: const EdgeInsets.fromLTRB(Sp.lg, 0, Sp.lg, Sp.sm), child: Field(controller: _q, autofocus: true, icon: Ic.search, hint: tr('A word or a phrase', 'Una palabra o una frase'), onChanged: _typed, onSubmit: (_) => _busy ? _jump = true : _first())),
       if (_busy && l == null)
         const Padding(padding: EdgeInsets.all(Sp.xl), child: Center(child: BlockLoader()))
       else if (l == null)

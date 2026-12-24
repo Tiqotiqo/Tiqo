@@ -10,7 +10,7 @@ import 'paper.dart';
 import 'reader_skin.dart';
 
 class BookScene {
-  BookScene({required double t, required this.from, required this.screen, required this.two, required this.read, required this.skin}) : _t = t {
+  BookScene({required double t, required this.from, required this.screen, required this.two, required this.read, required this.skin, this.blank = false}) : _t = t {
     final ratio = from.shape.ratio, big = tallIn(screen, ratio);
     near = Mo.move.transform(_span(0, .36));
     grow = Mo.move.transform(_span(.46, 1));
@@ -57,6 +57,8 @@ class BookScene {
   final double read;
   final ReaderSkin skin;
 
+
+  final bool blank;
   late final double near, grow, cover, landed, settled, ink, cool, tall, lip, edge, board;
   late final List<double> leaves;
   late final Size page;
@@ -255,7 +257,7 @@ class SceneOver extends CustomPainter {
     for (final front in const [true, false]) {
       final cells = sheet.cells(front: front);
       sheet.draw(canvas, cells, p, tex: tex, colors: colors);
-      _print(canvas, sheet, i, front, a);
+      if (!s.blank) _print(canvas, sheet, i, front, a);
     }
     canvas.drawPath(sheet.tip, Paint()
       ..style = PaintingStyle.stroke

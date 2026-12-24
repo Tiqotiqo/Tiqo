@@ -12,6 +12,7 @@ import '../../app/lang.dart';
 import '../../app/nav.dart';
 import '../../app/native/win_native.dart';
 import '../../data/vault.dart';
+import '../../logic/book_stats.dart';
 import '../../logic/book_lookup.dart';
 import '../../logic/net/net.dart' show netSupported;
 import '../common.dart';
@@ -301,7 +302,7 @@ class _BookEditorState extends State<_BookEditor> {
       ..nudge = _draft.nudge
       ..notes = _notes.text.trim();
     final at = page.clamp(0, pages > 0 ? pages : 99999);
-    if (!_isNew && b.status == BookStatus.reading && want != BookStatus.toRead) b.readTo(want == BookStatus.finished && pages > 0 ? pages : at);
+    if (!_isNew && b.status == BookStatus.reading && want != BookStatus.toRead) want == BookStatus.finished && pages > 0 ? b.noteEnd() : b.noteAt(at);
     b.moveTo(want);
     b.page = want == BookStatus.finished && pages > 0 ? pages : (want == BookStatus.toRead ? 0 : at);
     if (_draft.started != null) b.started = _draft.started;

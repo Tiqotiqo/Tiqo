@@ -10,6 +10,7 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../ascii/ascii_field.dart' show AsciiMotion;
+import 'cover_paint.dart';
 
 const bookTurn = .46;
 const _camera = 4.4;
@@ -379,7 +380,7 @@ class BookLight extends CustomPainter {
   bool shouldRepaint(BookLight old) => old.printed != printed;
 }
 
-enum _Face { sun, plate, tide, frame }
+enum _Face { sky, plate, foot, frame }
 
 class _Cloth {
   const _Cloth(this.base, this.foil, this.face, this.ratio, this.seed);
@@ -388,6 +389,11 @@ class _Cloth {
   final _Face face;
   final double ratio;
   final int seed;
+
+  CoverScene get scene => CoverScene.values[(seed ~/ 53) % CoverScene.values.length];
+  bool get _paleCloth => base.computeLuminance() > foil.computeLuminance();
+  Color get deep => _paleCloth ? const Color(0xFF4B5A5E) : base;
+  Color get pale => _paleCloth ? base : foil;
 
   static const _cloths = [
     (Color(0xFF1F3A34), Color(0xFFE3CF9F)),
@@ -405,6 +411,32 @@ class _Cloth {
     final seed = (b.title.isEmpty ? b.id : b.title.toLowerCase()).codeUnits.fold(7, (a, c) => (a * 31 + c) & 0x7fffffff);
     final (base, foil) = _cloths[seed % _cloths.length];
     return _Cloth(base, foil, _Face.values[(seed ~/ 11) % _Face.values.length], .64 + (seed ~/ 97) % 5 * .014, seed);
+  }
+}
+
+Color bookPigment(Book b, {required bool dark}) {
+  final c = _Cloth.of(b), h = HSLColor.fromColor(c._paleCloth ? const Color(0xFF4B6A72) : c.base);
+  return h.withSaturation(h.saturation.clamp(.18, .34)).withLightness(dark ? .58 : .42).toColor();
+}
+
+class BookPlate extends StatelessWidget {
+  const BookPlate(this.book, {super.key, this.wide = 1.35});
+  final Book book;
+  final double wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final img = _BookCoverState._bytes(book.coverKey, Vault.instance.blob(book.coverKey)), cloth = _Cloth.of(book);
+    final paint = AspectRatio(
+      aspectRatio: wide,
+      child: LayoutBuilder(builder: (_, c) => RepaintBoundary(child: CustomPaint(painter: CoverPainting(scene: cloth.scene, deep: cloth.deep, pale: cloth.pale, seed: cloth.seed, unit: min(c.maxWidth, c.maxHeight) * .9), size: Size.infinite))),
+    );
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(2),
+        child: img == null || img.isEmpty ? paint : Image.memory(img, fit: BoxFit.contain, filterQuality: FilterQuality.medium, errorBuilder: (_, _, _) => paint),
+      ),
+    );
   }
 }
 
@@ -491,31 +523,34 @@ class _ClothFace extends StatelessWidget {
             textScaler: TextScaler.noScaling,
             style: TextStyle(fontSize: (wide / (book.author.length * .6)).clamp(w * .05, w * .066), height: 1.2, fontWeight: FontWeight.w500, color: color));
 
-    final pad = EdgeInsets.fromLTRB(w * .17, w * .12, w * .09, w * .11);
+    final painting = CustomPaint(painter: CoverPainting(scene: cloth.scene, deep: cloth.deep, pale: cloth.pale, seed: cloth.seed, unit: w));
     final body = switch (cloth.face) {
-      _Face.sun => Padding(
-          padding: pad,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            name(w * .74, .135, ink, lines: 4),
-            SizedBox(height: w * .06),
-            Expanded(child: SizedBox(width: double.infinity, child: CustomPaint(painter: _Dots(ink, sun: true, step: w * .042)))),
-            SizedBox(height: w * .06),
-            author(w * .74, ink.withValues(alpha: .8)),
-          ]),
-        ),
-      _Face.tide => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(child: CustomPaint(painter: _Dots(ink, sun: false, step: w * .045))),
+      _Face.sky => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(w * .17, w * .07, w * .09, w * .11),
+            padding: EdgeInsets.fromLTRB(w * .17, w * .12, w * .09, w * .08),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              name(w * .74, .135, ink, lines: 4),
+              if (!tiny && book.author.isNotEmpty) SizedBox(height: w * .04),
+              author(w * .74, ink.withValues(alpha: .8)),
+            ]),
+          ),
+          Expanded(child: painting),
+        ]),
+      _Face.foot => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(child: painting),
+          Padding(
+            padding: EdgeInsets.fromLTRB(w * .17, w * .08, w * .09, w * .11),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               name(w * .74, .14, ink, lines: 4),
-              SizedBox(height: w * .05),
+              if (!tiny && book.author.isNotEmpty) SizedBox(height: w * .04),
               author(w * .74, ink.withValues(alpha: .8)),
             ]),
           ),
         ]),
-      _Face.plate => Padding(
-          padding: EdgeInsets.fromLTRB(w * .19, h * .15, w * .11, 0),
+      _Face.plate => Stack(fit: StackFit.expand, children: [
+          painting,
+          Padding(
+          padding: EdgeInsets.fromLTRB(w * .19, h * .13, w * .11, 0),
           child: Align(
             alignment: Alignment.topCenter,
             child: Container(
@@ -533,7 +568,8 @@ class _ClothFace extends StatelessWidget {
               ),
             ),
           ),
-        ),
+          ),
+        ]),
       _Face.frame => Padding(
           padding: EdgeInsets.fromLTRB(w * .165, w * .075, w * .075, w * .075),
           child: Container(
@@ -543,8 +579,9 @@ class _ClothFace extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: w * .05, vertical: w * .07),
               decoration: BoxDecoration(border: Border.all(color: ink.withValues(alpha: .45), width: max(.4, w * .005))),
               child: Column(children: [
-                Expanded(child: Center(child: name(w * .58, .12, ink, align: TextAlign.center))),
-                Transform.rotate(angle: pi / 4, child: Container(width: w * .035, height: w * .035, color: ink.withValues(alpha: .8))),
+                Expanded(child: Center(child: name(w * .58, .12, ink, align: TextAlign.center, lines: 4))),
+                SizedBox(height: w * .05),
+                SizedBox(width: w * .44, height: w * .44, child: ClipOval(child: painting)),
                 SizedBox(height: w * .06),
                 SizedBox(width: double.infinity, child: author(w * .58, ink.withValues(alpha: .8), align: TextAlign.center)),
               ]),
@@ -579,37 +616,4 @@ class _Weave extends CustomPainter {
 
   @override
   bool shouldRepaint(_Weave old) => old.base != base || old.seed != seed;
-}
-
-class _Dots extends CustomPainter {
-  const _Dots(this.ink, {required this.sun, required this.step});
-  final Color ink;
-  final bool sun;
-  final double step;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (step < 1 || size.isEmpty) return;
-    canvas.clipRect(Offset.zero & size);
-    final p = Paint()..color = ink.withValues(alpha: .88);
-    final rad = min(size.width, size.height) / 2;
-    final c = Offset(size.width - rad, size.height - rad);
-    for (var y = step / 2; y < size.height; y += step) {
-      for (var x = step / 2; x < size.width; x += step) {
-        double v;
-        if (sun) {
-          final d = (Offset(x, y) - c).distance / rad;
-          v = d > 1 ? 0 : .35 + .65 * ((y - c.dy) / rad * .5 + .5);
-        } else {
-          final wave = sin(x / size.width * 5 + .6) * .09;
-          v = 1 - y / size.height * 1.12 + wave;
-        }
-        if (v <= .06) continue;
-        canvas.drawCircle(Offset(x, y), step * .46 * sqrt(v.clamp(0, 1)), p);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Dots old) => old.ink != ink || old.sun != sun || old.step != step;
 }

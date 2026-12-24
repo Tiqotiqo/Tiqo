@@ -5,7 +5,11 @@ import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../data/vault.dart';
 import '../common.dart' show Pressable;
+import '../../logic/note_refs.dart' show RefForm;
 import '../kit.dart';
+import '../notes/note_refs.dart' show refMenu;
+import '../notes/ref_things.dart' show refThing;
+import 'book_links.dart' show openBook;
 import 'library_view.dart';
 
 List<Book> shelfBooks(Vault v, String filter) {
@@ -49,7 +53,8 @@ class BookBlock extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: bare ? double.infinity : 460),
         child: Hover(
-          onTap: () => editBook(context, b),
+          onTap: () => openBook(b.id),
+          onSecondary: bare ? null : (at) => refMenu(context, at, refThing('book', b.id)!, now: RefForm.block),
           r: R.lg,
           color: bare ? Colors.transparent : C.s3,
           hoverColor: C.hover,
@@ -114,7 +119,7 @@ class ShelfBlock extends StatelessWidget {
                 return SizedBox(
                   width: 96,
                   child: Pressable(
-                    onTap: () => editBook(context, b),
+                    onTap: () => openBook(b.id),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       SizedBox(width: 96, height: 126, child: BookCover(book: b, align: Alignment.bottomLeft)),
                       const SizedBox(height: 6),

@@ -10,6 +10,7 @@ import '../common.dart' show haptic;
 import '../kit.dart';
 import '../library/book_art.dart';
 import '../library/book_intake.dart';
+import 'blank_book.dart';
 import 'book_files.dart';
 import 'book_scene.dart';
 import 'paper.dart';
@@ -38,6 +39,12 @@ Future<void> readBook(BuildContext context, Book b) async {
   await Navigator.of(context, rootNavigator: true).push<void>(BookRoute(book: b, page: ReaderPage(book: b, path: path)));
 }
 
+Future<void> openBlank(BuildContext context, Book b) {
+  haptic();
+  PaperStock.load();
+  return Navigator.of(context, rootNavigator: true).push<void>(BookRoute(book: b, page: BlankBook(book: b)));
+}
+
 class BookRoute extends PageRoute<void> {
   BookRoute({required this.book, required this.page});
   final Book book;
@@ -60,11 +67,13 @@ class BookRoute extends PageRoute<void> {
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) => page;
 
   @override
-  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => reduceMotion ? FadeTransition(opacity: animation, child: child) : BookFlight(book: book, animation: animation, child: child);
+  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => reduceMotion ? FadeTransition(opacity: animation, child: child) : BookFlight(book: book, animation: animation, sheet: page is BlankBook ? page as BlankBook : null, child: child);
 }
 
 class BookFlight extends StatefulWidget {
-  const BookFlight({super.key, required this.book, required this.animation, required this.child});
+  const BookFlight({super.key, required this.book, required this.animation, required this.child, this.sheet});
+
+  final BlankBook? sheet;
   final Book book;
   final Animation<double> animation;
   final Widget child;
@@ -87,7 +96,8 @@ class _BookFlightState extends State<BookFlight> {
     return b.status == BookStatus.finished && b.place.isEmpty ? 0 : b.progress.clamp(0, 1).toDouble();
   }
 
-  bool get _two => !widget.book.isPdf && _prefs.opensInTwo(_size);
+  bool get _blank => widget.sheet != null && !widget.sheet!.reading.value;
+  bool get _two => (_blank || !widget.book.isPdf) && _prefs.opensInTwo(_size);
 
   @override
   void initState() {
@@ -159,7 +169,7 @@ class _BookFlightState extends State<BookFlight> {
             final k = Mo.settle.transform(t);
             return _stage([_page(child!, t >= 1 ? Matrix4.identity() : (Matrix4.identity()..scaleByDouble(.94 + .06 * k, .94 + .06 * k, 1, 1)), Offset.zero & _size, fade: k, align: Alignment.center)]);
           }
-          final s = BookScene(t: t, from: from, screen: _size, two: _two, read: _read, skin: _prefs.skin);
+          final s = BookScene(t: t, from: from, screen: _size, two: _two, read: _read, skin: _prefs.skin, blank: _blank);
           final big = BookScene.tallIn(_size, from.shape.ratio), wide = from.shape.ratio * big;
           return _stage([
             Positioned.fill(key: const ValueKey('under'), child: IgnorePointer(child: CustomPaint(painter: SceneUnder(s)))),

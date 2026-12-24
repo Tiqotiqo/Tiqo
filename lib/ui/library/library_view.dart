@@ -13,11 +13,13 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart' show dayKey;
 import '../../data/vault.dart';
+import '../../logic/book_stats.dart';
+import '../../logic/epub.dart' show foldText;
 import '../common.dart';
 import '../dots.dart' show DotChart;
 import '../kit.dart';
 import '../reader/book_files.dart';
-import '../reader/book_open.dart' show readBook;
+import '../reader/book_open.dart' show openBlank, readBook;
 import '../reader/paper.dart' show PaperStock;
 import '../reader/read_marks.dart' show marksOf;
 import 'book_art.dart';
@@ -87,10 +89,33 @@ void removeBook(BuildContext context, Book b) {
   }
 }
 
-void tapBook(BuildContext context, Book b) => b.hasFile && BookFiles.ready ? readBook(context, b) : editBook(context, b);
+void tapBook(BuildContext context, Book b) {
+  if (b.hasFile && BookFiles.ready) {
+    readBook(context, b);
+  } else if (b.log.isEmpty && (b.status == BookStatus.finished || b.status == BookStatus.dropped || b.format == 'audio')) {
+    editBook(context, b);
+  } else {
+    seeReading(context, b);
+  }
+}
+
+void seeReading(BuildContext context, Book b) {
+  final was = b.status;
+  openBlank(context, b).then((_) {
+    if (b.status == BookStatus.finished && was != b.status && context.mounted) bookMoved(context, b);
+  });
+}
+
+String bookPlace(Book b) => b.hasFile
+    ? (b.isPdf ? 'PDF' : 'EPUB')
+    : switch (b.format) {
+        'paper' => tr('On paper', 'En papel'),
+        'audio' => tr('Audiobook', 'Audiolibro'),
+        _ => '',
+      };
 
 void _move(BuildContext context, Book b, BookStatus s) {
-  if (s == BookStatus.finished && b.status == BookStatus.reading && b.pages > 0) b.readTo(b.pages);
+  if (s == BookStatus.finished && b.status == BookStatus.reading) b.noteEnd();
   b.moveTo(s);
   Vault.instance.saveBook(b);
   bookMoved(context, b);
@@ -148,7 +173,10 @@ Future<void> _bookMenu(BuildContext context, Book b) async {
   final can = b.hasFile && BookFiles.ready;
   final r = await menuAt<Object>(context, TapOrigin.last ?? box.localToGlobal(box.size.center(Offset.zero)), [
     if (can) MenuOpt('read', b.place.isEmpty ? tr('Read', 'Leer') : tr('Keep reading', 'Seguir leyendo'), icon: Ic.book),
-    for (final (i, s) in BookStatus.values.indexed) MenuOpt(s, bookStatusLabel(s), icon: s == b.status ? Ic.check : Ic.book2, selected: s == b.status, divider: can && i == 0),
+    if (!can && b.status == BookStatus.reading) MenuOpt('page', tr('Update page', 'Actualizar página'), icon: Ic.bookmark),
+    if (b.log.isNotEmpty) MenuOpt('stats', tr('How it\'s going', 'Cómo va la lectura'), icon: Ic.chartColumn),
+    if (!b.hasFile && BookFiles.ready) MenuOpt('file', tr('Add its file', 'Añadir su archivo'), icon: Ic.upload),
+    for (final (i, s) in BookStatus.values.indexed) MenuOpt(s, bookStatusLabel(s), icon: s == b.status ? Ic.check : Ic.book2, selected: s == b.status, divider: (can || BookFiles.ready || b.log.isNotEmpty || b.status == BookStatus.reading) && i == 0),
     MenuOpt('edit', tr('Edit', 'Editar'), icon: Ic.pencil, divider: true),
     if (b.status == BookStatus.toRead || b.status == BookStatus.reading) MenuOpt('plan', readingPlan(b) == null ? tr('Plan time to read', 'Reservar un rato') : tr('Change its reading time', 'Cambiar su rato'), icon: Ic.calendarPlus),
     MenuOpt('note', tr('Its note in the vault', 'Su nota en la bóveda'), icon: Ic.notebook),
@@ -157,6 +185,10 @@ Future<void> _bookMenu(BuildContext context, Book b) async {
   if (!context.mounted) return;
   if (r is BookStatus) _move(context, b, r);
   if (r == 'read') readBook(context, b);
+  if (r == 'page') logPage(context, b);
+  if (r == 'stats') seeReading(context, b);
+  if (r == 'file' && await giveFile(context, b) && context.mounted) toast(context, tr('Ready to read here', 'Ya se puede leer aquí'));
+  if (!context.mounted) return;
   if (r == 'edit') editBook(context, b);
   if (r == 'plan') planReading(context, b);
   if (r == 'note') openBookNote(b);
@@ -234,10 +266,10 @@ class _LibraryViewState extends State<LibraryView> {
     final v = context.watch<Vault>();
     final wide = Nav.instance.wide;
     final all = v.books.values.toList();
-    final q = _q.trim().toLowerCase();
+    final q = foldText(_q.trim());
     final tags = bookTags(all);
     if (!tags.contains(_tag)) _tag = null;
-    final found = all.where((b) => (_tag == null || b.tags.contains(_tag)) && (q.isEmpty || '${b.title} ${b.author} ${b.series} ${b.tags.join(' ')}'.toLowerCase().contains(q))).toList();
+    final found = all.where((b) => (_tag == null || b.tags.contains(_tag)) && (q.isEmpty || foldText('${b.title} ${b.author} ${b.series} ${b.tags.join(' ')}').contains(q))).toList();
     List<Book> of(BookStatus s) => found.where((b) => b.status == s).toList();
     final reading = of(BookStatus.reading)..sort((a, b) => (b.started ?? b.added).compareTo(a.started ?? a.added));
     final toRead = of(BookStatus.toRead)..sort((a, b) => a.added.compareTo(b.added));
@@ -257,6 +289,7 @@ class _LibraryViewState extends State<LibraryView> {
         s.books.sort((a, b) => compareBooks(a, b, _sort));
       }
     }
+    final next = _filter == _Filter.reading && q.isEmpty && _tag == null ? toRead.firstOrNull : null;
     final showReading = (everything || _filter == _Filter.reading) && reading.isNotEmpty;
 
     return BookDrop(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -334,7 +367,7 @@ class _LibraryViewState extends State<LibraryView> {
                       child: EdgeFade(
                         key: ValueKey(_filter),
                         top: 20,
-                        bottom: 0,
+                        bottom: wide ? 40 : 0,
                         child: LayoutBuilder(builder: (context, box) => CustomScrollView(slivers: [
                   if (showReading)
                     SliverToBoxAdapter(
@@ -347,20 +380,29 @@ class _LibraryViewState extends State<LibraryView> {
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: EdgeInsets.fromLTRB(side, Sp.x2, side, 0),
-                        child: Text(
+                        child: Column(children: [
+                          Text(
                           _tag != null && q.isEmpty
                               ? tr('Nothing tagged “$_tag” here.', 'Aquí no hay nada con la etiqueta «$_tag».')
                               : q.isNotEmpty
                               ? tr('No book matches “${_q.trim()}”.', 'Ningún libro coincide con «${_q.trim()}».')
                               : switch (_filter) {
-                                  _Filter.reading => tr('Nothing on the go. Open a book and mark it as Reading.', 'Nada a medias. Abre un libro y márcalo como Leyendo.'),
+                                  _Filter.reading => next == null ? tr('Nothing on the go. Open a book and mark it as Reading.', 'Nada a medias. Abre un libro y márcalo como Leyendo.') : tr('Nothing on the go. This one is waiting for you:', 'Nada a medias. Este te está esperando:'),
                                   _Filter.toRead => tr('Your reading list is empty.', 'Tu lista de lectura está vacía.'),
                                   _Filter.finished => tr('Books you finish show up here.', 'Aquí salen los libros que terminas.'),
                                   _Filter.all => '',
                                 },
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500),
+                          style: TextStyle(fontSize: Fs.md, color: C.muted, fontWeight: FontWeight.w500),
                         ),
+                          if (next != null || _tag != null) ...[
+                            const SizedBox(height: Sp.lg),
+                            if (next != null)
+                              Btn(tr('Start “${bookName(next)}”', 'Empezar «${bookName(next)}»'), icon: Ic.book, onTap: () => tapBook(context, next))
+                            else if (_tag != null)
+                              Btn(tr('See all', 'Ver todos'), onTap: () => setState(() => _tag = null)),
+                          ],
+                        ]),
                       ),
                     ),
                   for (final band in packShelves(shelves, wide ? shelfColumns(box.maxWidth - side * 2, wide) : 0))
@@ -725,12 +767,19 @@ class _WeekPages extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<Vault>();
     final now = DateTime.now();
     final days = [for (var i = 6; i >= 0; i--) DateTime(now.year, now.month, now.day - i)];
     final read = [
       for (final d in days) Vault.instance.books.values.fold<int>(0, (n, b) => n + (b.log[dayKey(d)] ?? 0)),
     ];
     final sum = read.fold<int>(0, (a, b) => a + b);
+    if (sum == 0) {
+      return Text(
+        tr('No pages this week yet. One is enough to start.', 'Esta semana aún no hay páginas. Con una ya empiezas.'),
+        style: TextStyle(fontSize: Fs.sm, height: 1.45, fontWeight: FontWeight.w500, color: C.muted),
+      );
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text.rich(
         TextSpan(
@@ -799,7 +848,7 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = book;
-    final days = b.daysLeft();
+    final days = BookStats.of(b).daysToFinish;
     context.watch<AppState>();
     final plan = readingPlan(b);
     final left = b.left == 1 ? tr('1 page to go', 'Te queda 1 página') : tr('${b.left} pages to go', 'Te quedan ${b.left} páginas');
@@ -816,7 +865,7 @@ class _Hero extends StatelessWidget {
       Text(bookName(b), maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: big ? Fs.x2 : Fs.xl, fontWeight: FontWeight.w700, color: C.text, height: 1.15, letterSpacing: big ? -.6 : -.4)),
       if (b.author.isNotEmpty) ...[
         const SizedBox(height: 6),
-        Text(b.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: big ? Fs.base : Fs.sm, fontWeight: FontWeight.w500, color: C.muted)),
+        Text([b.author, if (bookPlace(b).isNotEmpty) bookPlace(b)].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: big ? Fs.base : Fs.sm, fontWeight: FontWeight.w500, color: C.muted)),
       ],
     ]);
     final number = Text.rich(
@@ -837,10 +886,19 @@ class _Hero extends StatelessWidget {
       if (b.pages > 0) ...[BookProgress(b.progress, height: 5), const SizedBox(height: Sp.sm + 2)],
       Text(pace, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted)),
       const SizedBox(height: Sp.md),
-      Wrap(spacing: Sp.sm, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        ReadingDots(b),
-        Text(readingLine(b), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
-      ]),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Hover(
+          onTap: b.log.isEmpty ? null : () => seeReading(context, b),
+          r: R.sm,
+          padding: const EdgeInsets.symmetric(vertical: Sp.xs),
+          builder: (h) => Wrap(spacing: Sp.sm, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            ReadingDots(b),
+            Text(readingLine(b), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: h ? C.text : C.faint)),
+            if (b.log.isNotEmpty) Icon(Ic.chevronRight, size: 13, color: h ? C.text : C.faint, semanticLabel: tr('How it\'s going', 'Cómo va la lectura')),
+          ]),
+        ),
+      ),
       if (plan != null) ...[
         const SizedBox(height: Sp.sm),
         Row(children: [
@@ -973,9 +1031,15 @@ class _BookTileState extends State<_BookTile> {
           padding: const EdgeInsets.only(top: ShelfPlank.top + ShelfPlank.face - ShelfPlank.stand + Sp.lg, right: Sp.lg),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(bookName(b), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text, height: 1.25)),
-            if (b.author.isNotEmpty) ...[
+            if (b.author.isNotEmpty || b.hasFile) ...[
               const SizedBox(height: 2),
-              Text(b.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+              Row(children: [
+                if (b.hasFile && BookFiles.ready) ...[
+                  Tooltip(message: tr('Opens right here (${bookPlace(b)})', 'Se lee aquí mismo (${bookPlace(b)})'), child: Icon(Ic.book, size: 12, color: C.muted, semanticLabel: bookPlace(b))),
+                  const SizedBox(width: Sp.xs),
+                ],
+                Flexible(child: Text(b.author.isEmpty ? bookPlace(b) : b.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint))),
+              ]),
             ],
             if (b.status == BookStatus.finished && b.rating > 0) ...[const SizedBox(height: 6), BookStars(b.rating)],
             if (b.status == BookStatus.dropped && b.page > 0) ...[
@@ -999,22 +1063,43 @@ Future<void> logPage(BuildContext context, Book b) async {
   var done = false;
   void save(BuildContext ctx) {
     final p = int.tryParse(c.text.trim());
-    if (p == null) return Navigator.pop(ctx);
-    if (p == b.page) return Navigator.pop(ctx);
-    b.readTo(p);
+    if (p == null || p == b.page) return Navigator.pop(ctx);
+    b.noteAt(p);
     done = b.pages > 0 && b.page >= b.pages;
-    if (done) b.moveTo(BookStatus.finished);
+    if (done) {
+      b.moveTo(BookStatus.finished);
+    } else if (b.status == BookStatus.toRead) {
+      b.moveTo(BookStatus.reading);
+      b.page = p;
+    }
     Vault.instance.saveBook(b);
     Navigator.pop(ctx);
   }
 
+  void add(int n) {
+    final now = int.tryParse(c.text.trim()) ?? b.page, to = b.pages > 0 ? min(now + n, b.pages) : now + n;
+    c.value = TextEditingValue(text: '$to', selection: TextSelection.collapsed(offset: '$to'.length));
+  }
+
   await showSqDialog<void>(
     context,
-    width: 380,
+    width: 400,
     builder: (ctx) => SqAlert(
       title: tr('Page you\'re on', 'Página por la que vas'),
       actions: dialogActions(ctx, ok: tr('Save', 'Guardar'), onOk: () => save(ctx)),
-      child: Field(controller: c, autofocus: true, keyboard: TextInputType.number, hint: b.pages > 0 ? tr('Out of ${b.pages}', 'De ${b.pages}') : tr('Page', 'Página'), onSubmit: (_) => save(ctx)),
+      child: Row(children: [
+        SizedBox(width: 72, height: 98, child: BookCover(book: b)),
+        const SizedBox(width: Sp.lg),
+        Expanded(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(bookName(b), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted)),
+            const SizedBox(height: Sp.sm),
+            Field(controller: c, autofocus: true, keyboard: TextInputType.number, hint: b.pages > 0 ? tr('Out of ${b.pages}', 'De ${b.pages}') : tr('Page', 'Página'), onSubmit: (_) => save(ctx)),
+            const SizedBox(height: Sp.sm),
+            Wrap(spacing: 6, runSpacing: 6, children: [for (final n in const [5, 10, 25]) Chip2('+$n', raised: true, tall: touchUI(ctx), onTap: () => add(n))]),
+          ]),
+        ),
+      ]),
     ),
   );
   if (done && context.mounted) bookMoved(context, b);
