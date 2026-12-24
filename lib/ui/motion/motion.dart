@@ -4,11 +4,16 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart' show BoxHitTestResult, RenderProxyBox;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/services.dart';
 
 import '../../app/tokens.dart';
 import '../ascii/ascii_field.dart' show AsciiMotion;
+import '../../mobile/m_kit.dart' show M;
 import '../kit.dart' show reduceMotion;
+import '../stats/brush.dart' show paintDab;
 
 abstract final class Springs {
   static const lively = Spr.lively;
@@ -631,4 +636,650 @@ class _StrikePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StrikePainter o) => o.t != t || o.text != text || o.color != color || o.maxWidth != maxWidth;
+}
+
+
+Rect? _origin;
+
+Rect? spotOf(BuildContext context) {
+  if (!context.mounted) return null;
+  final box = context.findRenderObject();
+  return box is RenderBox && box.attached && box.hasSize ? box.localToGlobal(Offset.zero) & box.size : null;
+}
+
+void markOrigin(Rect? r) {
+  _origin = r;
+  WidgetsBinding.instance.addPostFrameCallback((_) => _origin = null);
+  WidgetsBinding.instance.ensureVisualUpdate();
+}
+
+Rect? takeOrigin() {
+  final r = _origin;
+  _origin = null;
+  return r;
+}
+
+class _Grown extends StatelessWidget {
+  const _Grown({required this.v, required this.from, required this.child});
+  final double v;
+  final Rect? from;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final full = Offset.zero & box.biggest;
+        final k = v.clamp(0.0, 1.0);
+        final r = from == null ? full.shift(Offset(0, Sp.xl * (1 - k))) : Rect.lerp(from, full, k)!;
+        return Stack(clipBehavior: Clip.none, children: [
+          Positioned.fromRect(
+            rect: r,
+            child: Opacity(
+              opacity: from == null ? k : (k * 6).clamp(0.0, 1.0),
+              child: ClipRRect(
+                clipBehavior: k >= 1 ? Clip.none : Clip.antiAlias,
+                borderRadius: BorderRadius.circular(R.xl * (1 - k)),
+                child: ColoredBox(
+                  color: k >= 1 ? Colors.transparent : Color.lerp(C.s2, M.bg, k)!,
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minWidth: full.width,
+                    maxWidth: full.width,
+                    minHeight: full.height,
+                    maxHeight: full.height,
+                    child: Opacity(opacity: from == null ? 1 : const Interval(.12, .6).transform(k), child: RepaintBoundary(child: child)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ]);
+      });
+}
+
+class _CurveSim extends Simulation {
+  _CurveSim(this.from, this.to, this.seconds);
+  final double from, to, seconds;
+
+  @override
+  double x(double time) => from + (to - from) * Mo.enter.transform((time / seconds).clamp(0.0, 1.0));
+  @override
+  double dx(double time) => 0;
+  @override
+  bool isDone(double time) => time >= seconds;
+}
+
+class OriginRoute<T> extends PageRoute<T> {
+  OriginRoute({required this.builder, required this.spot});
+  final WidgetBuilder builder;
+  final Rect? Function() spot;
+  Rect? _from;
+
+  static Rect? _fit(Rect? r) => r == null || r.isEmpty || r.height > 320 ? null : r;
+
+  @override
+  void install() {
+    super.install();
+    _from = _fit(spot());
+  }
+
+  @override
+  bool didPop(T? result) {
+    _from = _fit(spot());
+    return super.didPop(result);
+  }
+
+  @override
+  Color? get barrierColor => null;
+  @override
+  String? get barrierLabel => null;
+  @override
+  bool get maintainState => true;
+  @override
+  Duration get transitionDuration => reduceMotion ? Duration.zero : Mo.panel;
+
+  @override
+  Simulation? createSimulation({required bool forward}) {
+    if (reduceMotion) return null;
+    final at = controller?.value ?? 0;
+    return forward ? SpringSimulation(Spr.glide, at, 1, 0, snapToEnd: true) : _CurveSim(at, 0, .24);
+  }
+
+  void peek(double progress) {
+    controller?.stop();
+    controller?.value = 1 - .14 * Mo.enter.transform(progress.clamp(0.0, 1.0));
+  }
+
+  void unpeek() => controller?.animateWith(SpringSimulation(Spr.back, controller!.value, 1, 0, snapToEnd: true));
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) => _BackPeek(this, child: Builder(builder: builder));
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => AnimatedBuilder(
+        animation: animation,
+        child: child,
+        builder: (_, child) => _Grown(v: animation.value, from: _from, child: child!),
+      );
+}
+
+class _BackPeek extends StatefulWidget {
+  const _BackPeek(this.route, {required this.child});
+  final OriginRoute<dynamic> route;
+  final Widget child;
+
+  @override
+  State<_BackPeek> createState() => _BackPeekState();
+}
+
+class _BackPeekState extends State<_BackPeek> with WidgetsBindingObserver {
+  bool _on = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  bool handleStartBackGesture(PredictiveBackEvent e) {
+    final r = widget.route;
+    _on = !e.isButtonEvent && r.isCurrent && !reduceMotion && r.popDisposition == RoutePopDisposition.pop;
+    if (_on) r.peek(e.progress);
+    return _on;
+  }
+
+  @override
+  void handleUpdateBackGestureProgress(PredictiveBackEvent e) {
+    if (_on) widget.route.peek(e.progress);
+  }
+
+  @override
+  void handleCancelBackGesture() {
+    if (_on) widget.route.unpeek();
+    _on = false;
+  }
+
+  @override
+  void handleCommitBackGesture() {
+    if (_on && widget.route.isCurrent) Navigator.of(context).pop();
+    _on = false;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+class GrowIn extends StatefulWidget {
+  const GrowIn({super.key, required this.child, this.under});
+  final Widget child;
+
+  final Widget? under;
+
+  @override
+  State<GrowIn> createState() => _GrowInState();
+}
+
+class _GrowInState extends State<GrowIn> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, value: 1);
+  Rect? _from;
+
+  @override
+  void initState() {
+    super.initState();
+    final r = OriginRoute._fit(takeOrigin());
+    if (r == null || reduceMotion) return;
+    _from = r;
+    _c.value = 0;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = context.findRenderObject() as RenderBox;
+      setState(() => _from = r.shift(-box.localToGlobal(Offset.zero)));
+      _c.animateWith(SpringSimulation(Spr.glide, 0, 1, 0, snapToEnd: true));
+    });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (_, child) {
+          final v = _from == null ? 1.0 : _c.value;
+          return Stack(fit: StackFit.expand, children: [
+            if (v < 1 && widget.under != null) IgnorePointer(child: ExcludeSemantics(child: widget.under!)),
+            KeyedSubtree(key: const ValueKey('grown'), child: _Grown(v: v, from: _from, child: child!)),
+          ]);
+        },
+      );
+}
+
+class Born extends StatefulWidget {
+  const Born({super.key, required this.at, required this.child});
+  final DateTime at;
+  final Widget child;
+
+  @override
+  State<Born> createState() => _BornState();
+}
+
+class _BornState extends State<Born> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: Mo.panel, value: 1);
+
+  @override
+  void initState() {
+    super.initState();
+    if (!reduceMotion && DateTime.now().difference(widget.at).inMilliseconds.abs() < 1200) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizeTransition(
+        sizeFactor: _c.drive(CurveTween(curve: Mo.enter)),
+        axisAlignment: -1,
+        child: FadeTransition(opacity: _c.drive(CurveTween(curve: const Interval(.3, 1))), child: widget.child),
+      );
+}
+
+
+double _heavy(double raw, double far, double extra) => raw.abs() <= far ? raw : raw.sign * (far + extra * (1 - math.exp(-(raw.abs() - far) / 110)));
+
+class SwipeAct extends StatefulWidget {
+  const SwipeAct({super.key, required this.child, required this.right, required this.left});
+  final Widget child;
+  final SwipeDo right, left;
+
+  @override
+  State<SwipeAct> createState() => _SwipeActState();
+}
+
+class SwipeDo {
+  const SwipeDo(this.label, this.icon, this.color, this.run);
+  final String label;
+  final IconData icon;
+  final Color color;
+  final Future<void> Function() run;
+}
+
+class _SwipeActState extends State<SwipeAct> with TickerProviderStateMixin {
+  static const _far = 84.0;
+  late final _x = AnimationController.unbounded(vsync: this, value: 0);
+  late final _set = AnimationController(vsync: this, duration: Mo.fast);
+  double _raw = 0;
+  bool _past = false, _busy = false;
+
+  SwipeDo? _did;
+
+  @override
+  void dispose() {
+    _x.dispose();
+    _set.dispose();
+    super.dispose();
+  }
+
+  void _arm(bool on) {
+    if (on == _past) return;
+    _past = on;
+    HapticFeedback.selectionClick();
+    on ? _set.forward() : _set.reverse();
+  }
+
+  void _start(DragStartDetails _) {
+    if (_busy) return;
+    _did = null;
+    _x.stop();
+    _raw = _x.value;
+  }
+
+  void _move(DragUpdateDetails d) {
+    if (_busy) return;
+    _raw += d.delta.dx;
+    _x.value = _heavy(_raw, _far, 64);
+    _arm(_raw.abs() > _far);
+  }
+
+  Future<void> _end(double v) async {
+    if (_busy) return;
+    final flung = v.abs() > 900 && v.sign == _raw.sign && _raw.abs() > 36;
+    final act = flung || (_past && v * _raw.sign > -300);
+    final to = _raw > 0 ? widget.right : widget.left;
+    _raw = 0;
+    if (act) {
+      HapticFeedback.mediumImpact();
+      _did = to;
+      _busy = true;
+      try {
+        await to.run();
+      } finally {
+        _busy = false;
+      }
+      if (!mounted) return;
+    }
+    _past = false;
+    _set.reverse();
+    if (reduceMotion) {
+      _x.value = 0;
+    } else {
+      _x.animateWith(SpringSimulation(Spr.glide, _x.value, 0, 0, snapToEnd: true));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        customSemanticsActions: {
+          for (final a in [widget.right, widget.left]) CustomSemanticsAction(label: a.label): () => a.run(),
+        },
+        child: GestureDetector(
+          onHorizontalDragStart: _start,
+          onHorizontalDragUpdate: _move,
+          onHorizontalDragEnd: (d) => _end(d.primaryVelocity ?? 0),
+          onHorizontalDragCancel: () => _end(0),
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_x, _set]),
+            child: widget.child,
+            builder: (_, child) {
+              final x = _x.value, a = _did ?? (x >= 0 ? widget.right : widget.left), k = (x.abs() / _far).clamp(0.0, 1.0), set = Mo.enter.transform(_set.value);
+              return Stack(children: [
+                if (x.abs() > .5)
+                  Positioned(
+                    left: x > 0 ? 0 : null,
+                    right: x > 0 ? null : 0,
+                    top: 0,
+                    bottom: 0,
+                    width: x.abs(),
+                    child: CustomPaint(
+                      painter: _SwipePaint(Color.lerp(C.s4, a.color, .16 + .1 * k + .22 * set)!, a.label.length),
+                      child: Center(
+                        child: OverflowBox(
+                          maxWidth: 40,
+                          maxHeight: 40,
+                          child: Opacity(
+                            opacity: const Interval(.3, .8).transform(k),
+                            child: Transform.scale(scale: .7 + .2 * k + .2 * set, child: Icon(a.icon, size: 20, color: Color.lerp(a.color, C.text, set))),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                Transform.translate(offset: Offset(x, 0), child: child),
+              ]);
+            },
+          ),
+        ),
+      );
+}
+
+class _SwipePaint extends CustomPainter {
+  const _SwipePaint(this.color, this.seed);
+  final Color color;
+  final int seed;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintDab(canvas, (Offset.zero & size).deflate(size.width > 8 ? 2 : 0), color, seed, across: true, radius: R.md);
+
+  @override
+  bool shouldRepaint(_SwipePaint o) => o.color != color;
+}
+
+class PullPhysics extends ScrollPhysics {
+  const PullPhysics(this.consume, {super.parent});
+  final double Function(ScrollMetrics, double) consume;
+
+  @override
+  PullPhysics applyTo(ScrollPhysics? ancestor) => PullPhysics(consume, parent: buildParent(ancestor));
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    final left = consume(position, offset);
+    return left == 0 ? 0 : super.applyPhysicsToUserOffset(position, left);
+  }
+}
+
+class PullAct extends StatefulWidget {
+  const PullAct({super.key, required this.builder, required this.onAct, required this.label, required this.ready, this.top = 0, this.side = Sp.lg});
+  final Widget Function(ScrollPhysics physics) builder;
+  final VoidCallback onAct;
+  final String label, ready;
+  final double top, side;
+
+  @override
+  State<PullAct> createState() => _PullActState();
+}
+
+class _PullActState extends State<PullAct> with SingleTickerProviderStateMixin {
+  static const _far = 108.0, _tall = 48.0;
+  late final _y = AnimationController.unbounded(vsync: this, value: 0);
+  late final _physics = PullPhysics(_consume, parent: const AlwaysScrollableScrollPhysics());
+  double _raw = 0;
+  final _past = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _y.dispose();
+    _past.dispose();
+    super.dispose();
+  }
+
+  double _consume(ScrollMetrics m, double dy) {
+    if (m.axis != Axis.vertical) return dy;
+    if (_raw <= 0 && (dy <= 0 || m.pixels > m.minScrollExtent)) return dy;
+    _y.stop();
+    final next = _raw + dy, left = next < 0 ? next : 0.0;
+    _raw = math.max(0, next);
+    _y.value = 112 * (1 - math.exp(-_raw / 130));
+    final past = _raw > _far;
+    if (past != _past.value) {
+      _past.value = past;
+      HapticFeedback.selectionClick();
+    }
+    return left;
+  }
+
+  void _up(bool act) {
+    if (_raw <= 0) return;
+    final go = act && _past.value;
+    _raw = 0;
+    if (go) {
+      widget.onAct();
+    } else {
+      _past.value = false;
+    }
+    if (reduceMotion) {
+      _y.value = 0;
+    } else {
+      _y.animateWith(SpringSimulation(Spr.glide, _y.value, 0, 0, snapToEnd: true));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerUp: (_) => _up(true),
+        onPointerCancel: (_) => _up(false),
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_y, _past]),
+          child: widget.builder(_physics),
+          builder: (_, child) {
+            final y = _y.value, k = _past.value ? 1.0 : (_raw > 0 ? _raw / _far : y / 63).clamp(0.0, 1.0);
+            return Stack(fit: StackFit.expand, children: [
+              Transform.translate(offset: Offset(0, y), child: child),
+              if (y > 1)
+                Positioned(
+                  left: widget.side,
+                  right: widget.side,
+                  top: widget.top + (y - _tall) / 2,
+                  height: _tall,
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: ((y - 20) / 34).clamp(0.0, 1.0),
+                      child: Row(children: [
+                        CustomPaint(size: const Size.square(20), painter: _RingDraw(k, _past.value ? C.text : C.muted)),
+                        const SizedBox(width: Sp.md),
+                        Expanded(child: Text(_past.value ? widget.ready : widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w500, color: _past.value ? C.text : C.muted))),
+                      ]),
+                    ),
+                  ),
+                ),
+            ]);
+          },
+        ),
+      );
+}
+
+class _RingDraw extends CustomPainter {
+  const _RingDraw(this.v, this.color);
+  final double v;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawArc((Offset.zero & size).deflate(1), -math.pi / 2, math.pi * 2 * v, false, Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.8
+    ..strokeCap = StrokeCap.round
+    ..color = color);
+
+  @override
+  bool shouldRepaint(_RingDraw o) => o.v != v || o.color != color;
+}
+
+class SidePull extends StatefulWidget {
+  const SidePull({super.key, required this.onShift, required this.builder});
+  final ValueChanged<int> onShift;
+  final Widget Function(Animation<double> x) builder;
+
+  @override
+  State<SidePull> createState() => _SidePullState();
+}
+
+class _SidePullState extends State<SidePull> with SingleTickerProviderStateMixin {
+  static const _far = 60.0;
+  late final _x = AnimationController.unbounded(vsync: this, value: 0);
+  double _raw = 0;
+  bool _past = false;
+
+  @override
+  void dispose() {
+    _x.dispose();
+    super.dispose();
+  }
+
+  void _drop(double v) {
+    final flung = v.abs() > 400 && v.sign == _raw.sign;
+    final go = flung || (_past && v * _raw.sign > -250), dir = _raw < 0 ? 1 : -1;
+    _raw = 0;
+    _past = false;
+    if (go || reduceMotion) {
+      _x.value = 0;
+      if (go) widget.onShift(dir);
+    } else {
+      _x.animateWith(SpringSimulation(Spr.back, _x.value, 0, v * .4, snapToEnd: true));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragStart: (_) {
+          _x.stop();
+          _raw = _x.value;
+        },
+        onHorizontalDragUpdate: (d) {
+          _raw += d.delta.dx;
+          _x.value = reduceMotion ? 0 : _raw.sign * 90 * (1 - math.exp(-_raw.abs() / 110));
+          final past = _raw.abs() > _far;
+          if (past != _past) {
+            _past = past;
+            HapticFeedback.selectionClick();
+          }
+        },
+        onHorizontalDragEnd: (d) => _drop(d.primaryVelocity ?? 0),
+        onHorizontalDragCancel: () => _drop(0),
+        child: widget.builder(_x),
+      );
+}
+
+class KeyboardPad extends StatefulWidget {
+  const KeyboardPad({super.key, this.rest = 0, required this.child});
+
+  final double rest;
+  final Widget child;
+
+  @override
+  State<KeyboardPad> createState() => _KeyboardPadState();
+}
+
+class _KeyboardPadState extends State<KeyboardPad> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController.unbounded(vsync: this, value: 0);
+  double? _to;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _follow();
+  }
+
+  @override
+  void didUpdateWidget(KeyboardPad old) {
+    super.didUpdateWidget(old);
+    _follow();
+  }
+
+  void _follow() {
+    final to = math.max(widget.rest, MediaQuery.viewInsetsOf(context).bottom);
+    if (to == _to) return;
+    final jump = _to != null && (to - _to!).abs() > 90 && !reduceMotion;
+    _to = to;
+    if (jump) {
+      _c.animateTo(to, duration: Mo.slow, curve: Mo.enter);
+    } else {
+      _c.value = to;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(animation: _c, child: widget.child, builder: (_, child) => Padding(padding: EdgeInsets.only(bottom: math.max(0, _c.value)), child: child));
+}
+
+class TouchRoom extends SingleChildRenderObjectWidget {
+  const TouchRoom({super.key, this.on = true, required super.child});
+  final bool on;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _TouchRoom(on);
+
+  @override
+  void updateRenderObject(BuildContext context, covariant RenderObject renderObject) => (renderObject as _TouchRoom).on = on;
+}
+
+class _TouchRoom extends RenderProxyBox {
+  _TouchRoom(this.on);
+  bool on;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!on || size.isEmpty || size.contains(position)) return super.hitTest(result, position: position);
+    final room = Rect.fromCenter(center: size.center(Offset.zero), width: math.max(size.width, Sp.x3), height: math.max(size.height, Sp.x3));
+    if (!room.contains(position)) return false;
+    return super.hitTest(result, position: Offset(position.dx.clamp(0, size.width - .01), position.dy.clamp(0, size.height - .01)));
+  }
 }
