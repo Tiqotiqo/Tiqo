@@ -154,6 +154,7 @@ void main() {
     });
 
     test('queda apuntado quién ha hecho qué, sin argumentos, y se deshace', () async {
+      await send(rpc('initialize', {'protocolVersion': '2025-11-25', 'clientInfo': {'name': 'Probador'}}));
       expect((await call('add_task', {'text': 'Secreto de Laura'}))['result']['isError'], isFalse);
       final c = mcp.calls.first;
       expect(c.tool, 'add_task');
@@ -224,6 +225,53 @@ void main() {
       expect(days, [1, 2, 3, 4]);
       expect(u.run(), isTrue);
       expect(s.tasks.values.where((t) => RegExp(r'^p\d$').hasMatch(t.title)).every((t) => t.due == null), isTrue);
+    });
+  });
+
+  group('la versión sin saludo', () {
+    const v = '2026-07-28', k = 'io.modelcontextprotocol';
+    Map<String, dynamic> now(String m, [Map p = const {}, String version = v]) => rpc(m, {...p, '_meta': {'$k/protocolVersion': version, '$k/clientInfo': {'name': 'Moderna', 'version': '1'}, '$k/clientCapabilities': {}}});
+    Map<String, String> heads(String m, [String? name, String version = v]) => {'mcp-protocol-version': version, 'mcp-method': m, 'mcp-name': ?name};
+
+    test('todo el recorrido, sin initialize', () async {
+      var (code, r, _) = await send(now('server/discover'), headers: heads('server/discover'));
+      expect(code, 200);
+      expect(r['result']['supportedVersions'], [Mcp.modern, ...Mcp.versions]);
+      expect(r['result']['_meta']['$k/serverInfo']['name'], 'tiqo');
+      for (final m in ['tools/list', 'resources/list', 'resources/templates/list', 'prompts/list']) {
+        (code, r, _) = await send(now(m), headers: heads(m));
+        expect((code, r['result']['resultType'], r['result']['cacheScope'], r['result']['ttlMs']), (200, 'complete', 'private', 0), reason: m);
+      }
+      (code, r, _) = await send(now('tools/call', {'name': 'overview', 'arguments': {}}), headers: heads('tools/call', 'overview'));
+      expect((code, r['result']['isError'], r['result']['resultType']), (200, false, 'complete'));
+      expect(mcp.calls.first.client, 'Moderna');
+      expect(mcp.guests.first.name, 'Moderna');
+      final uri = 'tiqo://note/nada';
+      (code, r, _) = await send(now('resources/read', {'uri': uri}), headers: heads('resources/read', '=?base64?${base64Encode(utf8.encode(uri))}?='));
+      expect(r['error']['code'], -32602);
+    });
+
+    test('versión rara, cabeceras que no cuadran y método que no existe', () async {
+      var (code, r, _) = await send(now('tools/list', {}, '1900-01-01'), headers: heads('tools/list', null, '1900-01-01'));
+      expect((code, r['error']['code'], r['error']['data']['requested']), (400, -32022, '1900-01-01'));
+      for (final h in [heads('tools/call', 'otra'), heads('tools/call'), heads('tools/list', 'overview'), {'mcp-protocol-version': v}, heads('tools/call', 'overview', '2025-11-25')]) {
+        (code, r, _) = await send(now('tools/call', {'name': 'overview'}), headers: h);
+        expect((code, r['error']['code']), (400, -32020), reason: '$h');
+      }
+      for (final m in ['ping', 'nada']) {
+        (code, r, _) = await send(now(m), headers: heads(m));
+        expect((code, r['error']['code']), (404, -32601));
+      }
+    });
+
+    test('dos apps a la vez no se confunden, y una clave mala se ve', () async {
+      await send(rpc('initialize', {'protocolVersion': '2025-11-25', 'clientInfo': {'name': 'Una'}}), headers: {'user-agent': 'una/1'});
+      await send(rpc('initialize', {'protocolVersion': '2025-11-25', 'clientInfo': {'name': 'Otra'}}), headers: {'user-agent': 'otra/1'});
+      await send(rpc('tools/call', {'name': 'overview'}), headers: {'user-agent': 'una/1', 'mcp-protocol-version': '2025-11-25'});
+      expect(mcp.calls.first.client, 'Una');
+      expect(mcp.guests.map((g) => g.name), containsAll(['Una', 'Otra']));
+      expect((await send(rpc('tools/list'), auth: 'Bearer mala')).$1, 401);
+      expect(mcp.refused, isNotNull);
     });
   });
 }

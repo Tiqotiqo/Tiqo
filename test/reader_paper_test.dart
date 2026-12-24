@@ -10,10 +10,13 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:tiqo/app/theme.dart';
 import 'package:tiqo/data/app_state.dart';
+import 'package:tiqo/data/models.dart' show dayKey;
 import 'package:tiqo/data/vault.dart';
 import 'package:tiqo/logic/epub.dart';
 import 'package:tiqo/ui/library/book_art.dart';
 import 'package:tiqo/ui/library/library_view.dart' show tapBook;
+import 'package:tiqo/ui/reader/blank_book.dart';
+import 'package:tiqo/ui/reader/book_open.dart' show openBlank;
 import 'package:tiqo/ui/reader/book_scene.dart';
 import 'package:tiqo/ui/reader/marker.dart' show markerOn;
 import 'package:tiqo/ui/reader/marker.dart';
@@ -428,16 +431,76 @@ void main() {
     await close(t);
   });
 
-  testWidgets('un libro sin archivo abre su ficha y ofrece añadirlo', (t) async {
+  testWidgets('un libro sin archivo se abre en blanco, y en papel va directo a la página', (t) async {
     t.view.physicalSize = const Size(1200, 1000);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    final b = Vault.instance.newBook()..title = 'En papel';
+    final b = Vault.instance.newBook()
+      ..title = 'En papel'
+      ..pages = 200;
     await t.pumpWidget(app(const Scaffold(body: SizedBox.expand())));
-    tapBook(t.element(find.byType(SizedBox).first), b);
+    final at = t.element(find.byType(SizedBox).first);
+    tapBook(at, b);
     await t.pumpAndSettle();
     expect(find.byType(ReaderPage), findsNothing);
-    expect(find.text('Añade su archivo y léelo aquí'), findsOneWidget);
+    expect(find.text('Este libro aún no tiene páginas aquí'), findsOneWidget);
+    expect(find.text('Añadir el archivo para leerlo aquí'), findsOneWidget);
+    await t.tap(find.text('Lo leo en papel'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('desde ahí empiezo a contar'), findsOneWidget);
+    await t.enterText(find.byType(TextField), '42');
+    await t.tap(find.text('Apuntar página'));
+    await t.pumpAndSettle();
+    expect((b.page, b.format, b.status, b.log.isEmpty), (42, 'paper', BookStatus.reading, true));
+    expect(find.textContaining('Cuento desde la página 42'), findsOneWidget);
+    await t.tap(find.byTooltip('Cerrar el libro'));
+    await t.pumpAndSettle();
+
+    b.log[dayKey(DateTime.now().subtract(const Duration(days: 1)))] = 12;
+    tapBook(at, b);
+    await t.pumpAndSettle();
+    expect(find.text('Lo leo en papel'), findsNothing);
+    await t.enterText(find.byType(TextField), '60');
+    await t.tap(find.text('Apuntar página'));
+    await t.pumpAndSettle();
+    expect((b.page, b.log[dayKey(DateTime.now())]), (60, 18));
+    expect(find.text('15 páginas'), findsOneWidget);
+    expect(find.text('Últimos 7 días'), findsNothing);
+    expect(find.text('Leer'), findsNothing);
+
+    await t.enterText(find.byType(TextField), '200');
+    await t.tap(find.text('Apuntar página'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 2));
+    expect(b.status, BookStatus.finished);
+    await close(t);
+  });
+
+  testWidgets('la hoja en blanco cabe en un móvil estrecho con letra grande', (t) async {
+    t.view.physicalSize = const Size(320, 568);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final b = Vault.instance.newBook()..title = 'Un título larguísimo que no cabe en una sola línea de la hoja';
+    await t.pumpWidget(app(const Scaffold(body: SizedBox.expand())));
+    openBlank(t.element(find.byType(SizedBox).first), b);
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Lo leo en papel'));
+    await t.tap(find.text('Lo leo en papel'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    final now = DateTime.now();
+    b
+      ..pages = 1200
+      ..page = 640
+      ..log.addAll({for (var i = 0; i < 20; i++) dayKey(now.subtract(Duration(days: i))): 90 + i * 3});
+    Navigator.pop(t.element(find.byType(BlankBook)));
+    await t.pumpAndSettle();
+    openBlank(t.element(find.byType(SizedBox).first), b);
+    await t.pumpAndSettle();
+    expect(find.text('Tu mejor día'), findsOneWidget);
+    expect(t.takeException(), isNull);
     await close(t);
   });
 }

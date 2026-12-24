@@ -16,6 +16,8 @@ import 'package:tiqo/data/vault.dart';
 import 'package:tiqo/ui/ai/ai_view.dart';
 import 'package:tiqo/ui/ai/project_folder.dart';
 import 'package:tiqo/ui/ai/ai_parts.dart';
+import 'package:tiqo/ui/ai/chat_composer.dart';
+import 'package:tiqo/ui/ai/chat_wait.dart';
 import 'package:tiqo/app/icons.dart';
 import 'package:tiqo/ui/ascii/ascii_field.dart';
 
@@ -101,6 +103,96 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     await tap(t, find.text('Dejar de fijar'));
     expect(find.text('Fijados'), findsNothing);
+    await bye(t);
+  });
+
+  Future<TestGesture> hover(WidgetTester t, Finder f) async {
+    FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(t.getCenter(f));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    return mouse;
+  }
+
+  void talk(String title, {Duration ago = Duration.zero}) {
+    v.newChat();
+    v.chat.addAll([ChatMsg('user', title), ChatMsg('assistant', 'vale')]);
+    v.saveChat();
+    v.thread.updated = DateTime.now().subtract(ago);
+  }
+
+  testWidgets('un solo «Recientes» que se pliega y se recuerda; se fija con un clic', (t) async {
+    v.threads.clear();
+    talk('Viejo', ago: const Duration(days: 60));
+    talk('Nuevo');
+    await show(t);
+    expect(find.text('Recientes'), findsOneWidget);
+    expect(find.text('Hoy'), findsOneWidget);
+    expect(find.text('Antes'), findsOneWidget);
+    expect(find.text('Fijados'), findsNothing);
+    final mouse = await hover(t, find.text('Viejo'));
+    await tap(t, find.byTooltip('Fijar'));
+    expect(v.threads.values.singleWhere((x) => x.pinned).title, 'Viejo');
+    expect(find.text('Fijados'), findsOneWidget);
+    expect(find.text('Antes'), findsNothing, reason: 'los fijados no llevan fecha');
+    await mouse.removePointer();
+    await tap(t, find.text('Recientes'));
+    expect(find.text('Hoy'), findsNothing);
+    await show(t);
+    expect(find.text('Hoy'), findsNothing, reason: 'se recuerda');
+    expect(find.text('Viejo'), findsOneWidget);
+    v.threads.clear();
+    await bye(t);
+  });
+
+  testWidgets('con muchos chats solo se montan los que se ven', (t) async {
+    v.threads.clear();
+    for (var i = 0; i < 80; i++) {
+      talk('Duda $i', ago: Duration(hours: i));
+    }
+    await show(t);
+    final up = find.textContaining(RegExp(r'^Duda \d+$')).evaluate().length;
+    expect(up, inInclusiveRange(10, 60));
+    v.threads.clear();
+    await bye(t);
+  });
+
+  testWidgets('la espera dice en qué anda y deja su sitio al texto', (t) async {
+    expect(waitLine(const []), 'Déjame pensar…');
+    expect(waitLine(const [], ask: ChatMsg('user', 'x', files: [ChatFile(name: 'a.pdf', text: 'x')])), 'Leyendo a.pdf…');
+    expect(waitLine(const [ChatStep('read', 'list_calendar', ''), ChatStep('note', 'files', '')]), 'Mirando tu calendario…');
+    expect(waitLine(const [ChatStep('read', 'search_project', '')], project: mk('Física')), 'Leyendo lo que hay en Física…');
+    expect(waitLine(const [], slow: true), contains('Sigo en ello'));
+
+    Future<void> put(Widget? text) => t.pumpWidget(MaterialApp(
+          theme: buildTheme(Brightness.dark, s.accent, s.style),
+          home: Align(alignment: Alignment.topLeft, child: Column(mainAxisSize: MainAxisSize.min, children: [WaitThenText(text: text), const Text('debajo')])),
+        ));
+    await put(null);
+    await t.pump(const Duration(milliseconds: 500));
+    final from = t.getTopLeft(find.text('debajo')).dy;
+    expect(from, WaitPaint.height);
+    await put(const Text('Hola'));
+    await t.pump();
+    expect(t.getTopLeft(find.text('Hola')).dy, 0);
+    expect(t.getTopLeft(find.text('debajo')).dy, moreOrLessEquals(from, epsilon: 1), reason: 'sin salto');
+    await t.pump(const Duration(milliseconds: 400));
+    expect(t.getTopLeft(find.text('debajo')).dy, lessThan(from));
+    expect(find.byType(WaitPaint), findsNothing);
+    await bye(t);
+  });
+
+  testWidgets('a 900 px el botón del panel acaba donde la columna', (t) async {
+    final p = mk('Física');
+    v.newChat();
+    v.chat.addAll([ChatMsg('user', 'hola'), ChatMsg('assistant', 'vale')]);
+    v.saveChat();
+    v.moveChat(v.thread, p.id);
+    await show(t, size: const Size(900, 700));
+    expect(t.getCenter(find.byIcon(Ic.panelRight)).dx + 8, moreOrLessEquals(t.getRect(find.byType(ChatComposer)).right, epsilon: 1));
     await bye(t);
   });
 

@@ -84,6 +84,7 @@ Future<AppState> _boot(WidgetTester tester, Size size) async {
 }
 
 void main() {
+  setUpAll(_load);
   testWidgets('escritorio: crear tarea con lenguaje natural y recorrer todo', (tester) async {
     final s = await _boot(tester, const Size(1400, 900));
     expect(find.text('Hoy'), findsWidgets);

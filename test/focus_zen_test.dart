@@ -129,6 +129,29 @@ void main() {
     await _close(t);
   });
 
+  testWidgets('la sugerencia elige y pone el reloj en marcha en un toque; en el descanso no se pregunta nada', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    await _boot(t);
+    final f = FocusController.instance..setTask(null)..setStudy(null);
+    await _calm(t);
+    await t.tap(find.byKey(const ValueKey('focus-hint')));
+    await _calm(t);
+    expect(f.running, isTrue);
+    expect(f.taskId ?? f.subjectId, isNotNull);
+    expect(find.byKey(const ValueKey('focus-hint')), findsNothing);
+    f.skip();
+    await _calm(t);
+    expect(f.phase, FocusPhase.shortBreak);
+    expect(find.text('¿En qué vas a trabajar?'), findsNothing);
+    expect(find.byKey(const ValueKey('focus-hint')), findsNothing);
+    f
+      ..phase = FocusPhase.work
+      ..setTask(null)
+      ..setStudy(null)
+      ..reset();
+    await _close(t);
+  });
+
   testWidgets('a 900x700 el reloj deja a la vista en qué vas a trabajar', (t) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     final s = await _boot(t);

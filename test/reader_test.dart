@@ -21,6 +21,7 @@ import 'package:tiqo/ui/reader/book_files.dart';
 import 'package:tiqo/ui/reader/page_layout.dart';
 import 'package:tiqo/ui/reader/read_marks.dart';
 import 'package:tiqo/ui/reader/reader_page.dart';
+import 'package:tiqo/ui/reader/reader_panel.dart';
 import 'package:tiqo/ui/reader/reader_skin.dart';
 import 'package:tiqo/ui/tiqo/tiqo_talk.dart';
 
@@ -178,6 +179,23 @@ void main() {
     expect(m.text.trim(), isNotEmpty);
     expect(e.offsetOf(m.endBlock, m.endChar), greaterThan(e.offsetOf(m.block, m.char)));
     expect(find.text('Copiar'), findsNothing);
+    await close(t);
+  });
+
+  testWidgets('Intro en la búsqueda lleva al primer sitio', (t) async {
+    const hit = (place: '3:7', length: 4, before: 'un ', found: 'mapa', after: ' sin nombre', where: 'Capítulo 1');
+    final ctl = ReaderCtl()..find = (_) async => [hit];
+    String? went;
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.dark, AppState.instance.accent, AppState.instance.style),
+      home: Scaffold(body: ReaderPanel(ctl: ctl, tab: PanelTab.find, marks: () => const [], pageAt: (_) => 1, onGo: (p, {length}) => went = p, onErase: (_) {}, onExport: () {})),
+    ));
+    await t.enterText(find.byType(EditableText), 'mapa');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    expect(went, isNull);
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump();
+    expect(went, '3:7');
     await close(t);
   });
 

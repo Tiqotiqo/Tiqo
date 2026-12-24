@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -124,6 +125,54 @@ void main() {
     expect(side.top, box.top);
     expect(side.left - box.right, Sp.xl);
     expect(first.left, box.left, reason: 'la rejilla y la página empiezan en el mismo sitio');
+    await bye(t);
+  });
+
+  testWidgets('«Nuevo chat aquí» deja el cuadro listo y el chat nace dentro', (t) async {
+    final p = one(), had = projectChats(v, p).length;
+    await show(t);
+    await tap(t, find.text('Proyectos').first);
+    await t.tapAt(t.getCenter(find.byType(ProjectFolder).first), buttons: 2);
+    await t.pump(const Duration(seconds: 1));
+    await tap(t, find.text('Nuevo chat aquí'));
+    final field = find.descendant(of: find.byType(ChatComposer), matching: find.byType(TextField));
+    expect(find.byType(InsideFolder), findsOneWidget);
+    expect(t.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+    await t.enterText(field, '¿Qué tengo hoy?');
+    await t.pump();
+    await tap(t, find.byIcon(Icons.arrow_upward_rounded).last);
+    expect(v.thread.project, p.id);
+    expect(projectChats(v, p), hasLength(had + 1));
+    await bye(t);
+  });
+
+  testWidgets('un chat se arrastra de la lista a una carpeta y se deshace', (t) async {
+    final p = one();
+    v.newChat();
+    v.chat.add(ChatMsg('user', 'chat suelto'));
+    v.saveChat();
+    final loose = v.thread;
+    await show(t);
+    final hand = await t.startGesture(t.getCenter(find.text('chat suelto').first), kind: PointerDeviceKind.mouse);
+    await hand.moveBy(const Offset(12, -12));
+    await t.pump(const Duration(milliseconds: 50));
+    await hand.moveTo(t.getCenter(find.text('Proyectos').first));
+    await t.pump(const Duration(milliseconds: 50));
+    expect(find.byType(ProjectFolder), findsNothing);
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.byType(ProjectFolder), findsOneWidget, reason: 'esperar encima enseña las carpetas');
+    await hand.moveTo(t.getCenter(find.byType(ProjectFolder)));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Suelta el chat aquí'), findsOneWidget);
+    await t.runAsync(() async => hand.up());
+    await t.pump();
+    for (var i = 0; i < 3; i++) {
+      await t.pump(const Duration(milliseconds: 500));
+    }
+    expect(loose.project, p.id);
+    await tap(t, find.text('Deshacer').last);
+    expect(loose.project, '');
     await bye(t);
   });
 

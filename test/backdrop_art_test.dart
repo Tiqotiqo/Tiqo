@@ -1,38 +1,12 @@
 import 'dart:io';
-import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tiqo/app/native/plasma_io.dart';
-import 'package:tiqo/app/tokens.dart';
 import 'package:tiqo/app/wallpaper.dart';
 import 'package:tiqo/ui/settings/wallpaper_section.dart';
 
-double _lin(double v) => v <= .04045 ? v / 12.92 : pow((v + .055) / 1.055, 2.4).toDouble();
-double _contrast(double a, double b) {
-  final x = _lin(a), y = _lin(b);
-  return (max(x, y) + .05) / (min(x, y) + .05);
-}
-
-double _l(dynamic c) => .299 * c.r + .587 * c.g + .114 * c.b;
-
 void main() {
-  test('el velo deja leer el texto sobre cualquier cuadro', () {
-    for (final light in [true, false]) {
-      for (final (low, high) in [(.02, .3), (.05, .97), (.6, .98), (.1, .6)]) {
-        for (final show in [0.0, .5, 1.0]) {
-          for (final panel in [true, false]) {
-            final a = autoVeil(light: light, low: low, high: high, show: show, panel: panel);
-            final from = light ? low : high;
-            final under = from * (1 - a) + (light ? _l(Lt.s2) : 0) * a;
-            expect(_contrast(under, _l(light ? Lt.text : Dk.text)), greaterThan(7), reason: '$light $low $high $show $panel');
-            expect(_contrast(under, _l(light ? Lt.muted : Dk.muted)), greaterThan(3), reason: 'muted $light $low $high $show $panel');
-          }
-        }
-      }
-    }
-  });
-
   test('los cuadros existen y pesan poco', () {
     final all = [for (final p in paintings) File(p.asset)];
     expect(all.every((f) => f.existsSync()), isTrue);

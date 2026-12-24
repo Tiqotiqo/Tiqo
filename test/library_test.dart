@@ -306,6 +306,14 @@ void main() {
       });
     }
 
+    testWidgets('only the books that open here carry the mark', (t) async {
+      v.newBook(title: 'Con archivo', author: 'Uno').fileName = 'a.epub';
+      v.newBook(title: 'Sin archivo', author: 'Dos');
+      await open(t, size: const Size(1440, 900));
+      expect(find.bySemanticsLabel(RegExp('EPUB')), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets('removing the cover removes it', (t) async {
       final b = v.newBook(title: 'Dune');
       v.setBlob(b.coverKey, base64Encode(File('assets/icon.png').existsSync() ? File('assets/icon.png').readAsBytesSync() : List.filled(500, 1)));

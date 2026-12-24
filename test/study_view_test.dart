@@ -208,7 +208,7 @@ void main() {
     for (final q in r.questions.skip(1)) {
       expect(Deck.all(v).firstWhere((c) => c.card.id == q.card.card.id).isNew, isTrue, reason: 'acertar en un test no cuenta como repaso');
     }
-    await t.tap(find.text('Repasar la fallada'));
+    await t.tap(find.text('Repasar ahora'));
     await wait(t);
     expect(StudyNav.mock.value, isNull);
     expect(StudyNav.round.value!.cards.single.card.id, missed.card.id);

@@ -115,7 +115,7 @@ void main() {
       await show(t, size: z, compact: compact);
       expect(find.byType(ProjectSide), findsNothing);
       final b = t.getRect(find.byTooltip('Lo que sabe el proyecto')), c = t.getRect(find.byType(ChatComposer));
-      expect((b.right - c.right).abs(), lessThan(12), reason: 'el botón acaba donde el cuadro, $z');
+      expect(b.center.dx + 8, moreOrLessEquals(c.right - (compact ? 8 : 0), epsilon: 1.5), reason: 'el botón acaba donde el cuadro, $z');
       await tap(t, find.byTooltip('Lo que sabe el proyecto'));
       expect(find.byType(ProjectBrief), findsOneWidget, reason: '$z');
       expect(t.takeException(), isNull, reason: '$z');

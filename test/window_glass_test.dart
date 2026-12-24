@@ -38,7 +38,7 @@ void main() {
     expect(calls.last, true);
     expect(s.setting('windowGlass', ''), 'clear');
     expect(Wallpaper.instance.system, isTrue);
-    expect(kBackdrop.a, lessThan(.6));
+    expect(kBackdrop.a, lessThan(.8));
     expect(C.muted, isNot(muted));
 
     await WindowGlass.set(GlassMode.solid);

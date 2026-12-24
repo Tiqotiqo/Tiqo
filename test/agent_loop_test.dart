@@ -88,11 +88,19 @@ void main() {
     expect(h, contains('prioridad alta'));
   });
 
-  test('no da vueltas sin fin', () async {
-    final (srv, seen) = await fake(List.filled(20, '<tiqo>{"tool":"overview","args":{}}</tiqo>'));
+  test('no da vueltas sin fin, aunque cada vez pida algo distinto', () async {
+    final (srv, seen) = await fake([for (var i = 0; i < 20; i++) '<tiqo>{"tool":"search","args":{"query":"cosa $i"}}</tiqo>']);
     addTearDown(() => srv.close(force: true));
     s.setSetting('aiBase:custom', 'http://127.0.0.1:${srv.port}/v1');
     await askAssistant([ChatMsg('user', 'hola')]);
     expect(seen, hasLength(maxAgentRounds));
+  });
+
+  test('si el modelo contesta siempre lo mismo se para antes', () async {
+    final (srv, seen) = await fake(List.filled(20, '<tiqo>{"tool":"overview","args":{}}</tiqo>'));
+    addTearDown(() => srv.close(force: true));
+    s.setSetting('aiBase:custom', 'http://127.0.0.1:${srv.port}/v1');
+    await askAssistant([ChatMsg('user', 'hola')]);
+    expect(seen.length, lessThan(4));
   });
 }
