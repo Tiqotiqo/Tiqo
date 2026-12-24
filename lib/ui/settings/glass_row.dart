@@ -18,7 +18,7 @@ class GlassRow extends StatelessWidget {
           final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(tr('Window', 'Ventana'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text, height: 1.3)),
             const SizedBox(height: 2),
-            Text(tr('Let your desktop show through.', 'Deja ver el escritorio que hay detrás.'), style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.4)),
+            Text(tr('Let your desktop show through, as much as reading allows.', 'Deja ver el escritorio que hay detrás, hasta donde se lee bien.'), style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.4)),
           ]);
           final pick = SegTabs<GlassMode>(
             items: [

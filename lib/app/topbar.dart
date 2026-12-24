@@ -78,7 +78,7 @@ class TopBar2 extends StatelessWidget {
             () => s.setSetting('topPinned', !s.setting('topPinned', true)),
           ),
           if (nav.dest != Dest.ai && destOn(Dest.ai)) _Bare(
-            nav.right == 'ai' ? IcF.sparkle : Ic.sparkle,
+            nav.right == 'ai' ? IcF.chatAi : Ic.chatAi,
             'Tiqo  Ctrl J',
             () => nav.setRight('ai'),
             on: nav.right == 'ai',

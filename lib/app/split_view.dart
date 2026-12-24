@@ -328,7 +328,7 @@ Future<void> splitMenu(BuildContext context, {Offset? at}) async {
   final f = await menuAt<SplitAct>(context, at ?? box?.center ?? Offset.zero, [
     MenuOpt((_) => nav.swapSplit(), tr('Swap sides', 'Cambiar de lado'), icon: Ic.transfer, keys: 'Ctrl Alt S'),
     MenuOpt((_) {}, tr('Size', 'Tamaño'), icon: Ic.split, children: _sizeOpts()),
-    MenuOpt((_) {}, tr('Show on the side', 'Mostrar al lado'), icon: Ic.layoutGrid, children: _destOpts()),
+    MenuOpt((_) {}, tr('Show on the side', 'Mostrar al lado'), icon: Ic.split, children: _destOpts()),
     ..._layoutOpts(divider: true),
     if (nav.currentLayout == null) MenuOpt(saveSplitLayout, tr('Save this view…', 'Guardar esta vista…'), icon: Ic.bookmark, divider: nav.layouts.isEmpty),
     MenuOpt((_) => nav.closeSplit(), tr('Close the side view', 'Cerrar la vista de al lado'), icon: Ic.x, divider: true, keys: 'Ctrl Alt D'),

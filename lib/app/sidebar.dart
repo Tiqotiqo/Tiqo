@@ -39,14 +39,14 @@ final destIcons = {
   Dest.focus: (Ic.timer, 'Focus'),
   Dest.matrix: (Ic.layoutGrid, tr('Matrix', 'Matriz')),
   Dest.countdowns: (Ic.hourglass, tr('Countdowns', 'Cuentas atrás')),
-  Dest.stats: (Ic.chartColumn, tr('Overview', 'Resumen')),
+  Dest.stats: (Ic.chartColumn, tr('Stats', 'Estadísticas')),
   Dest.settings: (Ic.settings, tr('Settings', 'Ajustes')),
   Dest.personalize: (Ic.palette, tr('Customize', 'Personalizar')),
   Dest.notes: (Ic.notebook, tr('Vault', 'Bóveda')),
-  Dest.canvas: (Ic.pencilLine, tr('Sketch', 'Lienzo')),
+  Dest.canvas: (Ic.sketch, tr('Sketch', 'Lienzo')),
   Dest.study: (Ic.student, tr('Studies', 'Estudios')),
-  Dest.files: (Ic.file, tr('Files', 'Archivos')),
-  Dest.ai: (Ic.sparkle, 'Tiqo'),
+  Dest.files: (Ic.files, tr('Files', 'Archivos')),
+  Dest.ai: (Ic.chatAi, 'Tiqo'),
   Dest.library: (Ic.book2, tr('Library', 'Biblioteca')),
   Dest.data: (Ic.database, tr('Databases', 'Bases de datos')),
 };
@@ -70,7 +70,7 @@ final allEssentials = [
   Essential('all', Ic.squareCheck, tr('All', 'Todas'), Dest.tasks, sel: Sel.smart(SmartList.all)),
   Essential('matrix', Ic.layoutGrid, tr('Matrix', 'Matriz'), Dest.matrix),
   Essential('countdowns', Ic.hourglass, tr('Countdowns', 'Cuentas'), Dest.countdowns),
-  Essential('stats', Ic.chartColumn, tr('Overview', 'Resumen'), Dest.stats),
+  Essential('stats', Ic.chartColumn, tr('Stats', 'Estadísticas'), Dest.stats),
 ];
 
 List<Essential> get _essentials {
@@ -81,6 +81,16 @@ List<Essential> get _essentials {
 bool _isOn(Nav nav, Essential e) => nav.dest == e.dest && (e.sel == null || nav.sel == e.sel);
 
 void _go(Nav nav, Essential e) => e.sel != null ? nav.select(e.sel!) : nav.go(e.dest);
+
+List<SmartList> panelViews(AppState s) => [
+      SmartList.tomorrow,
+      SmartList.week,
+      SmartList.all,
+      SmartList.notes,
+      if (s.setting('layout', 'studio') != 'studio') SmartList.completed,
+      SmartList.wontDo,
+      SmartList.trash,
+    ];
 
 int? _count(AppState s, Essential e, PanelCounts c) => !s.setting('sideCounts', true) ? null : switch (e.dest) {
       Dest.today => s.countFor(const Sel.smart(SmartList.today)),
@@ -520,7 +530,7 @@ class _SidebarState extends State<Sidebar> {
                                 : null,
                             label: l.name,
                             on: nav.dest == Dest.tasks && nav.sel == Sel.list(l.id),
-                            count: cn.list(l.id),
+                            count: s.setting('sideCounts', true) ? cn.list(l.id) : null,
                             onTap: () => nav.select(Sel.list(l.id)),
                             onDrop: (id) => dropToList(l.id, id),
                             onMenu: () => editListDialog(context, l),
@@ -538,7 +548,7 @@ class _SidebarState extends State<Sidebar> {
                       icon: smartIcons[sm],
                       label: smartNames[sm]!,
                       on: nav.dest == Dest.tasks && nav.sel == Sel.smart(sm),
-                      count: sm == SmartList.tomorrow || sm == SmartList.week || sm == SmartList.all ? s.countFor(Sel.smart(sm)) : null,
+                      count: !s.setting('sideCounts', true) ? null : sm == SmartList.tomorrow || sm == SmartList.week || sm == SmartList.all ? s.countFor(Sel.smart(sm)) : null,
                       onTap: () => nav.select(Sel.smart(sm)),
                       onDrop: sm == SmartList.tomorrow
                           ? (id) => dropToDay(1, id)
@@ -566,7 +576,7 @@ class _SidebarState extends State<Sidebar> {
                         lead: Center(child: Container(width: 8, height: 8, decoration: BoxDecoration(color: tagColor(tag), shape: BoxShape.circle))),
                         label: tag,
                         on: nav.dest == Dest.tasks && nav.sel == Sel.tag(tag),
-                        count: cn.tag(tag),
+                        count: s.setting('sideCounts', true) ? cn.tag(tag) : null,
                         onTap: () => nav.select(Sel.tag(tag)),
                         onMenu: () => _tagColor(context, tag),
                       ),
@@ -730,7 +740,7 @@ class _Footer extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       child: Row(children: [
         btn(Ic.settings, tr('Settings', 'Ajustes'), () => nav.go(Dest.settings), on: nav.dest == Dest.settings),
-        btn(Ic.chartColumn, tr('Overview', 'Resumen'), () => nav.go(Dest.stats), on: nav.dest == Dest.stats),
+        btn(Ic.chartColumn, tr('Stats', 'Estadísticas'), () => nav.go(Dest.stats), on: nav.dest == Dest.stats),
         const SizedBox(width: 8),
         if (extra != null) Expanded(child: Align(alignment: Alignment.centerRight, child: extra)) else const Spacer(),
         AnimatedSwitcher(

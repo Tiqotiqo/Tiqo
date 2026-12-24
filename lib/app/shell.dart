@@ -439,8 +439,8 @@ class _ShellState extends State<Shell> {
           final sideways = _sideways;
           final dir = _forward ? 1.0 : -1.0;
           final content = AnimatedSwitcher(
-            duration: wide ? Mo.page : const Duration(milliseconds: 380),
-            reverseDuration: wide ? Mo.page : const Duration(milliseconds: 380),
+            duration: wide ? Mo.page : (reduceMotion ? Duration.zero : Mo.panel),
+            reverseDuration: wide ? Mo.page : (reduceMotion ? Duration.zero : Mo.panel),
             switchInCurve: wide ? Curves.linear : const Interval(.3, 1, curve: Mo.enter),
             switchOutCurve: wide ? Curves.linear : const Interval(.7, 1, curve: Mo.exit),
             layoutBuilder: (cur, prev) => Stack(fit: StackFit.expand, children: [...prev, ?cur]),
@@ -504,7 +504,8 @@ class _ShellState extends State<Shell> {
                 ? (c.maxWidth > 1500 ? 420.0 : 380.0)
                 : (c.maxWidth > 1400 ? 360.0 : 330.0);
             final panelOn = detail || (ai && nav.dest != Dest.ai) || (nav.rightShown && c.maxWidth >= 1000);
-            final listW = (c.maxWidth > 1300 ? 260.0 : 240.0) * (c.maxWidth >= 1300 ? textScale.clamp(1.0, 1.2) : 1.0);
+            final (wish, listRight) = context.select<AppState, (double, bool)>((s) => (s.setting<num>('sideWidth', 264).toDouble(), s.setting('sideSide', 'left') == 'right'));
+            final listW = (c.maxWidth > 1300 ? wish : max(210.0, wish - 20)) * (c.maxWidth >= 1300 ? textScale.clamp(1.0, 1.2) : 1.0);
             final sideOn = nav.sidebar && nav.hasSidebar && !(panelOn && c.maxWidth < 1100);
             final wp = context.watch<Wallpaper>();
             final glassy = wp.active;
@@ -533,10 +534,12 @@ class _ShellState extends State<Shell> {
                         const AutoTopBar(),
                         Expanded(
                           child: Row(
-                            children: [
+                            children: _sides(listRight, [
                               AnimatedContainer(
+                                key: const ValueKey('lists'),
                                 duration: const Duration(milliseconds: 240),
                                 curve: Mo.enter,
+                                foregroundDecoration: flat && listRight && sideOn && panelOn ? BoxDecoration(border: Border(left: BorderSide(color: C.line))) : null,
                                 width: sideOn ? listW : 0,
                                 child: ClipRect(
                                   child: OverflowBox(
@@ -544,7 +547,7 @@ class _ShellState extends State<Shell> {
                                     minWidth: listW,
                                     maxWidth: listW,
                                     child: FrameSlot(
-                                      padding: EdgeInsets.fromLTRB(0, 0, gap, gap),
+                                      padding: listRight ? EdgeInsets.fromLTRB(gap, 0, 0, gap) : EdgeInsets.fromLTRB(0, 0, gap, gap),
                                       r: cardR,
                                       child: CardFrame(
                                         r: cardR,
@@ -557,6 +560,7 @@ class _ShellState extends State<Shell> {
                                 ),
                               ),
                               Expanded(
+                                key: const ValueKey('page'),
                                 child: FrameSlot(
                                   padding: EdgeInsets.only(bottom: gap),
                                   r: cardR,
@@ -569,8 +573,8 @@ class _ShellState extends State<Shell> {
                                             position: DecorationPosition.foreground,
                                             decoration: BoxDecoration(
                                               border: Border(
-                                                left: BorderSide(color: sideOn ? C.line : Colors.transparent),
-                                                right: BorderSide(color: panelOn ? C.line : Colors.transparent),
+                                                left: BorderSide(color: sideOn && !listRight ? C.line : Colors.transparent),
+                                                right: BorderSide(color: panelOn || (sideOn && listRight) ? C.line : Colors.transparent),
                                               ),
                                             ),
                                             child: cardFill(wp, Material(type: MaterialType.transparency, child: body)),
@@ -580,6 +584,7 @@ class _ShellState extends State<Shell> {
                                 ),
                               ),
                               AnimatedContainer(
+                                key: const ValueKey('beside'),
                                 duration: const Duration(milliseconds: 240),
                                 curve: Mo.enter,
                                 width: panelOn ? panelW + gap : 0,
@@ -618,7 +623,7 @@ class _ShellState extends State<Shell> {
                                 ),
                               ),
                               if (!flat) SizedBox(width: 8, height: double.infinity, child: ColoredBox(color: kBackdrop)),
-                            ],
+                            ]),
                           ),
                         ),
                       ],
@@ -1215,7 +1220,7 @@ Widget glassPanel(Wallpaper wp, Widget child) {
   if (!wp.active) return ColoredBox(color: kPanel, child: child);
   if (WindowGlass.on) return ColoredBox(color: C.s1.withValues(alpha: WindowGlass.card), child: child);
   final a = (.62 + wp.panelDim * .4).clamp(.78, .95);
-  final veil = ColoredBox(color: C.light ? Lt.s1.withValues(alpha: wp.system ? .72 : max(a, .86)) : C.bg.withValues(alpha: wp.system ? a - .12 : a), child: child);
+  final veil = ColoredBox(color: C.light ? Lt.s1.withValues(alpha: max(a, .86)) : C.bg.withValues(alpha: a), child: child);
   if (!wp.hasImage) return veil;
   return BackdropFilter(filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28), child: veil);
 }
@@ -1223,13 +1228,7 @@ Widget glassPanel(Wallpaper wp, Widget child) {
 Widget cardFill(Wallpaper wp, Widget child) {
   if (!wp.active) return child;
   if (!wp.hasImage) return glassPanel(wp, child);
-  if (wp.picture) {
-    return Stack(fit: StackFit.expand, children: [
-      const Backdrop(contentFrame: true),
-      IgnorePointer(child: ColoredBox(color: wpVeil(wp.panelDim))),
-      child,
-    ]);
-  }
+  if (wp.picture) return Stack(fit: StackFit.expand, children: [const Backdrop(contentFrame: true), child]);
   return Stack(fit: StackFit.expand, children: [
     ColoredBox(color: C.bg),
     RepaintBoundary(
@@ -1238,7 +1237,6 @@ Widget cardFill(Wallpaper wp, Widget child) {
         child: const Backdrop(contentFrame: true),
       ),
     ),
-    IgnorePointer(child: ColoredBox(color: wpVeil((wp.panelDim * .9 + .08).clamp(.2, .92)))),
     child,
   ]);
 }
@@ -1288,3 +1286,5 @@ class _FrameHolePainter extends CustomPainter {
   @override
   bool shouldRepaint(_FrameHolePainter o) => o.padding != padding || o.r != r;
 }
+
+List<Widget> _sides(bool right, List<Widget> all) => right ? [all[1], all[2], all[0], ...all.skip(3)] : all;

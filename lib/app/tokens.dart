@@ -77,6 +77,8 @@ abstract final class C {
 
   static bool clear = false;
 
+  static bool over = false;
+
   static Color get bg => light ? Lt.bg : Dk.bg;
   static Color get s1 => light ? Lt.s1 : Dk.s1;
   static Color get s2 => light ? Lt.s2 : Dk.s2;
@@ -88,9 +90,9 @@ abstract final class C {
   static Color get picked => light ? Lt.picked : Dk.picked;
   static Color get text => light ? Lt.text : Dk.text;
   static Color get text2 => light ? Lt.text2 : Dk.text2;
-  static Color get muted => clear ? text2 : (light ? Lt.muted : Dk.muted);
-  static Color get faint => clear ? (light ? Lt.muted : _clearFaint) : (light ? Lt.faint : Dk.faint);
-  static Color get dim => clear ? (light ? Lt.faint : Dk.muted) : (light ? Lt.dim : Dk.dim);
+  static Color get muted => clear ? text2 : (light ? Lt.muted : (over ? _overMuted : Dk.muted));
+  static Color get faint => clear ? text2 : (over ? (light ? Lt.muted : _overFaint) : (light ? Lt.faint : Dk.faint));
+  static Color get dim => clear || over ? (light ? Lt.faint : Dk.muted) : (light ? Lt.dim : Dk.dim);
   static Color get ghost => light ? Lt.ghost : Dk.ghost;
   static Color get lineSoft => light ? Lt.lineSoft : Dk.lineSoft;
   static Color get line => light ? Lt.line : Dk.line;
@@ -99,18 +101,18 @@ abstract final class C {
   static Color get active => light ? Lt.active : Dk.active;
   static Color get primary => light ? Lt.primary : Dk.primary;
   static Color get onPrimary => light ? Lt.onPrimary : Dk.onPrimary;
-  static Color get amber => light ? Lt.amber : Dk.amber;
-  static Color get green => light ? Lt.green : Dk.green;
-  static Color get blue => light ? Lt.blue : Dk.blue;
-  static Color get red => light ? Lt.red : Dk.red;
-  static Color get late => light ? Lt.late : Dk.late;
-  static Color get slate => light ? Lt.slate : Dk.slate;
-  static Color get rose => light ? Lt.rose : Dk.rose;
-  static Color get teal => light ? Lt.teal : Dk.teal;
-  static Color get sand => light ? Lt.sand : Dk.sand;
-  static Color get violet => light ? Lt.violet : Dk.violet;
+  static Color get amber => _own(light ? Lt.amber : Dk.amber);
+  static Color get green => _own(light ? Lt.green : Dk.green);
+  static Color get blue => _own(light ? Lt.blue : Dk.blue);
+  static Color get red => _own(light ? Lt.red : Dk.red);
+  static Color get late => _own(light ? Lt.late : Dk.late);
+  static Color get slate => _own(light ? Lt.slate : Dk.slate);
+  static Color get rose => _own(light ? Lt.rose : Dk.rose);
+  static Color get teal => _own(light ? Lt.teal : Dk.teal);
+  static Color get sand => _own(light ? Lt.sand : Dk.sand);
+  static Color get violet => _own(light ? Lt.violet : Dk.violet);
 
-  static const _clearFaint = Color(0xFFBDB9B2);
+  static const _overMuted = Color(0xFFC7C3BC), _overFaint = Color(0xFFBDB9B2);
 
   static const palette = [0xFF4F90EC, 0xFF98A2B3, 0xFFEC7096, 0xFFF2675A, 0xFFEFA03E, 0xFFF0C64C, 0xFF4DBD72, 0xFF45BFB4, 0xFFA3A3A3];
 
@@ -124,19 +126,44 @@ abstract final class C {
 
   static Color veil(double a) => (light ? Colors.black : Colors.white).withValues(alpha: light ? a * .8 : a);
 
-  static Color ink(Color c) => light ? _inks.putIfAbsent(c.toARGB32(), () => _ink(c, .165)) : c;
+  static Color ink(Color c) => _seen(c, clear ? (.052, .61) : over ? (.092, .42) : (.165, 0));
 
-  static Color tone(Color c) => light ? _tones.putIfAbsent(c.toARGB32(), () => _ink(c, .29)) : c;
+  static Color tone(Color c) => _seen(c, clear ? (.1, .39) : over ? (.165, .265) : (.29, 0));
 
-  static final _inks = <int, Color>{};
-  static final _tones = <int, Color>{};
+  static final _inks = <(int, bool, double), Color>{};
+
+  static Color _seen(Color c, (double, double) lum) {
+    final k = light ? lum.$1 : lum.$2;
+    if (k == 0) return c;
+    return _inks.putIfAbsent((c.toARGB32(), light, k), () => light ? _ink(c, k) : _lift(c, k));
+  }
+
+  static Color _lift(Color c, double least) {
+    for (var t = 0.0; t < 1; t += .04) {
+      final out = Color.lerp(c, Colors.white, t)!;
+      if (out.computeLuminance() >= least) return out;
+    }
+    return Colors.white;
+  }
+
+  static Color _own(Color c) {
+    if (!clear && !over) return c;
+    final out = ink(c);
+    _from[out.toARGB32()] = c;
+    return out;
+  }
+
+  static final _from = <int, Color>{};
 
   static const _vivid = {
     0xFF8F6000: Dk.amber, 0xFF12753A: Dk.green, 0xFF1A60CC: Dk.blue, 0xFFC42A21: Dk.red, 0xFFB23C31: Dk.late, 0xFF566378: Dk.slate,
     0xFFC22758: Dk.rose, 0xFF0A766D: Dk.teal, 0xFFA65200: Dk.sand, 0xFF6548D0: Dk.violet,
   };
 
-  static Color vivid(Color c) => light ? _vivid[c.toARGB32()] ?? c : c;
+  static Color vivid(Color c) {
+    final own = _from[c.toARGB32()] ?? c;
+    return light ? _vivid[own.toARGB32()] ?? own : own;
+  }
 
   static Color _ink(Color c, double most) {
     var h = HSLColor.fromColor(c);

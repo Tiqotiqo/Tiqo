@@ -252,7 +252,7 @@ class _SidePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final left = s.setting('sideSide', 'left') == 'left';
-    final cols = s.setting('essCols', 3);
+    final cols = s.setting('essCols', 3), tiles = s.setting('layout', 'studio') != 'studio';
     final counts = s.setting('sideCounts', true);
     final ids = s.setting<List>('essentials', const ['today', 'upcoming', 'calendar', 'inbox', 'habits', 'focus']).cast<String>();
     final ess = [for (final id in ids) ...allEssentials.where((e) => e.id == id)];
@@ -276,7 +276,7 @@ class _SidePreview extends StatelessWidget {
                 alignment: Alignment.topCenter,
                 maxHeight: double.infinity,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  _Spot(
+                  if (tiles) _Spot(
                     const {'accesos'},
                     grow: 2,
                     child: Wrap(spacing: gap, runSpacing: gap, children: [
@@ -292,7 +292,7 @@ class _SidePreview extends StatelessWidget {
                         ),
                     ]),
                   ),
-                  const SizedBox(height: Sp.md),
+                  if (tiles) const SizedBox(height: Sp.md) else Padding(padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.xs, 0, Sp.sm), child: Text(tr('Lists', 'Listas'), style: _label)),
                   for (final l in lists)
                     SizedBox(
                       height: 26,
@@ -538,7 +538,7 @@ class _TiqoPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final face = s.setting('mascotChat', false) && s.setting('mascot', true);
+    final face = s.setting('mascotChat', MediaQuery.sizeOf(context).width < 600) && s.setting('mascot', true);
     return ClipRRect(
       borderRadius: BorderRadius.circular(R.x2),
       child: Container(

@@ -36,12 +36,14 @@ String? plasmaWallpaper({String? config}) {
   return null;
 }
 
+final _readable = RegExp(r'\.(jpe?g|png|webp|bmp|gif)$', caseSensitive: false);
+
 String? _file(String image) {
   final path = image.startsWith('file:') ? Uri.parse(image).toFilePath() : image;
   if (File(path).existsSync()) return path;
   final dir = Directory('$path/contents/images');
   if (!dir.existsSync()) return null;
-  final all = dir.listSync().whereType<File>().toList()..sort((a, b) => b.lengthSync().compareTo(a.lengthSync()));
+  final all = dir.listSync().whereType<File>().where((f) => _readable.hasMatch(f.path)).toList()..sort((a, b) => b.lengthSync().compareTo(a.lengthSync()));
   return all.isEmpty ? null : all.first.path;
 }
 

@@ -42,22 +42,22 @@ final _groups = [
     _RailItem(Dest.home, Ic.house, IcF.house, tr('Home', 'Inicio'), motion: IconMotion.lift),
     _RailItem(Dest.today, Ic.sun, IcF.sun, tr('Today', 'Hoy'), motion: IconMotion.spin),
     _RailItem(Dest.upcoming, Ic.calendarRange, IcF.calendarRange, tr('Upcoming', 'Próximos'), motion: IconMotion.lift),
-    _RailItem(Dest.calendar, Ic.calendar, IcF.calendar, tr('Calendar', 'Calendario'), motion: IconMotion.swing),
-    _RailItem(Dest.tasks, Ic.squareCheckBig, IcF.squareCheckBig, tr('Tasks', 'Tareas'), sel: Sel.smart(SmartList.all)),
+    _RailItem(Dest.calendar, Ic.calendarDays, IcF.calendarDays, tr('Calendar', 'Calendario'), motion: IconMotion.swing),
+    _RailItem(Dest.tasks, Ic.squareCheck, IcF.squareCheck, tr('Tasks', 'Tareas'), sel: Sel.smart(SmartList.all)),
   ],
   [
     _RailItem(Dest.notes, Ic.notebook, IcF.notebook, tr('Vault', 'Bóveda'), motion: IconMotion.tilt),
-    _RailItem(Dest.canvas, Ic.pencilLine, IcF.pencilLine, tr('Sketch', 'Lienzo'), motion: IconMotion.tilt),
+    _RailItem(Dest.canvas, Ic.sketch, IcF.sketch, tr('Sketch', 'Lienzo'), motion: IconMotion.tilt),
     _RailItem(Dest.board, Ic.board, IcF.board, tr('Canvas', 'Tablero'), motion: IconMotion.pop),
     _RailItem(Dest.study, Ic.student, IcF.student, tr('Studies', 'Estudios'), motion: IconMotion.lift),
-    _RailItem(Dest.files, Ic.file, IcF.file, tr('Files', 'Archivos'), motion: IconMotion.lift),
+    _RailItem(Dest.files, Ic.files, IcF.files, tr('Files', 'Archivos'), motion: IconMotion.lift),
     _RailItem(Dest.library, Ic.book2, IcF.book2, tr('Library', 'Biblioteca'), motion: IconMotion.tilt),
     _RailItem(Dest.data, Ic.database, IcF.database, tr('Databases', 'Bases de datos'), motion: IconMotion.tilt),
   ],
   [
     _RailItem(Dest.habits, Ic.flame, IcF.flame, tr('Habits', 'Hábitos'), motion: IconMotion.rise),
     _RailItem(Dest.focus, Ic.timer, IcF.timer, 'Focus', motion: IconMotion.swing),
-    _RailItem(Dest.matrix, Ic.squaresFour, IcF.squaresFour, tr('Matrix', 'Matriz')),
+    _RailItem(Dest.matrix, Ic.layoutGrid, IcF.layoutGrid, tr('Matrix', 'Matriz')),
     _RailItem(Dest.countdowns, Ic.hourglass, IcF.hourglass, tr('Countdowns', 'Cuentas atrás'), motion: IconMotion.spin),
   ],
 ];
@@ -70,8 +70,9 @@ Future<void> _railMenu(BuildContext context, Dest d, Offset at) async {
   final nav = Nav.instance;
   final r = await menuAt<String>(context, at, [
     if (nav.split == d) MenuOpt('close', tr('Close the side view', 'Cerrar la vista de al lado'), icon: Ic.x)
-    else if (nav.dest != d) MenuOpt('side', tr('Open on the side', 'Abrir al lado'), icon: Ic.columns3),
+    else if (nav.dest != d) MenuOpt('side', tr('Open on the side', 'Abrir al lado'), icon: Ic.split),
     MenuOpt('tab', tr('Open in a new tab', 'Abrir en otra pestaña'), icon: Ic.tabs),
+    if (optionalDests.containsKey(d)) MenuOpt('off', tr('Hide this section', 'Ocultar esta sección'), icon: Ic.eyeOff, divider: true),
   ]);
   switch (r) {
     case 'side':
@@ -80,6 +81,10 @@ Future<void> _railMenu(BuildContext context, Dest d, Offset at) async {
       nav.closeSplit();
     case 'tab':
       nav.newTab(d);
+    case 'off':
+      setDestOn(d, false);
+      if (nav.split == d) nav.closeSplit();
+      if (context.mounted) toast(context, tr('Hidden. Your data is still there; turn it on in Settings › Sections', 'Oculta. Tus datos siguen ahí; se enciende en Ajustes › Secciones'), onUndo: () => setDestOn(d, true));
   }
 }
 
@@ -440,7 +445,7 @@ class _ListsPanelState extends State<ListsPanel> {
         depth: depth,
         pass: pass,
         last: last,
-        count: count,
+        count: s.setting('sideCounts', true) ? count : null,
         open: open,
         onChevron: onChevron,
         onTap: () => pick(onTap),
@@ -624,9 +629,10 @@ class _ListsPanelState extends State<ListsPanel> {
           ));
         }
       }
-      rows.add(section(tr('Views', 'Vistas'), 'views'));
+      final views = panelViews(s).where((x) => !s.hiddenSmart.contains(x.name)).toList();
+      if (views.isNotEmpty) rows.add(section(tr('Views', 'Vistas'), 'views'));
       if (!_closed.contains('views')) {
-        for (final sm in [SmartList.tomorrow, SmartList.week, SmartList.all, SmartList.notes, SmartList.wontDo, SmartList.trash].where((x) => !s.hiddenSmart.contains(x.name))) {
+        for (final sm in views) {
           rows.add(row(
             lead: Icon(smartIcons[sm], size: PanelRow.iconW, color: kMuted),
             label: smartNames[sm]!,

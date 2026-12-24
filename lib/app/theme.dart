@@ -144,7 +144,7 @@ final priorityNames = {
 
 ThemeData buildTheme(Brightness b, Color color, AppStyle style, {bool glass = false, bool sysGlass = false}) {
   final strong = strengthen(color, accentStrength);
-  final accent = !C.light ? strong : (HSLColor.fromColor(strong).saturation < .08 ? C.primary : C.ink(strong));
+  final accent = !C.light ? C.ink(strong) : (HSLColor.fromColor(strong).saturation < .08 ? C.primary : C.ink(strong));
   final lightChrome = sysGlass && b == Brightness.light;
   final dark = b == Brightness.dark;
   const radius = R.md;

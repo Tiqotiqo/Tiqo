@@ -17,7 +17,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/icons.dart';
 import '../../app/look.dart';
-import '../../app/sidebar.dart' show allEssentials;
+import '../../app/sidebar.dart' show allEssentials, panelViews;
 import '../../app/theme.dart';
 import '../../app/wallpaper.dart';
 import 'wallpaper_section.dart';
@@ -116,18 +116,18 @@ class _MSecGroup extends StatelessWidget {
 
 final _secs = [
   _Sec('apariencia', tr('Appearance', 'Apariencia'), Ic.palette, tr('Light, dark, font, color and motion', 'Claro, oscuro, letra, color y movimiento')),
-  _Sec('fondo', tr('Background', 'Fondo'), Ic.appWindow, tr('Solid, invisible or with an image', 'Liso, invisible o con imagen')),
-  _Sec('barra', tr('Sidebar', 'Barra lateral'), Ic.panelLeft, tr('Side, width and pinned shortcuts', 'Lado, ancho y accesos fijos')),
+  _Sec('fondo', tr('Background', 'Fondo'), Ic.gallery, tr('Solid, invisible or with an image', 'Liso, invisible o con imagen')),
+  _Sec('barra', tr('Sidebar', 'Barra lateral'), Ic.panelLeft, tr('Side, width and what it shows', 'Lado, ancho y qué enseña')),
   _Sec('general', tr('General', 'General'), Ic.settings2, tr('Language and what happens on open', 'Idioma y qué pasa al abrir')),
   _Sec('secciones', tr('Sections', 'Secciones'), Ic.squaresFour, tr('Turn off what you don\'t use. Your data isn\'t deleted.', 'Apaga lo que no uses. Tus datos no se borran.')),
   _Sec('tareas', tr('Tasks and calendar', 'Tareas y calendario'), Ic.listChecks, tr('How your tasks and week look', 'Cómo se ven tus tareas y tu semana')),
   _Sec('avisos', tr('Reminders', 'Recordatorios'), Ic.bell, tr('When and how Tiqotiqo reminds you', 'Cuándo y cómo te avisa Tiqotiqo')),
-  _Sec('asistente', 'Tiqo', Ic.sparkle, tr('Chat cover and AI accounts', 'Portada del chat y cuentas de IA')),
+  _Sec('asistente', 'Tiqo', Ic.chatAi, tr('Chat cover and AI accounts', 'Portada del chat y cuentas de IA')),
   _Sec('organizar', tr('Organization', 'Organización'), Ic.hash, tr('Tags, templates and calendars', 'Etiquetas, plantillas y calendarios')),
   _Sec('datos', tr('Privacy and data', 'Privacidad y datos'), Ic.lockKey, tr('PIN, sync and backups', 'PIN, sincronizar y copias')),
   _Sec('widgets', 'Widgets', Ic.listPlus, tr('Your day on the home screen', 'Tu día en la pantalla de inicio')),
-  _Sec('atajos', tr('Shortcuts', 'Atajos'), Ic.lightning, tr('Everything works from the keyboard', 'Todo se puede hacer con teclado')),
-  _Sec('acerca', tr('About', 'Acerca de'), Ic.shieldCheck, tr('Tiqotiqo, private and offline', 'Tiqotiqo, privado y sin conexión')),
+  _Sec('atajos', tr('Shortcuts', 'Atajos'), Ic.keyboard, tr('Everything works from the keyboard', 'Todo se puede hacer con teclado')),
+  _Sec('acerca', tr('About', 'Acerca de'), Ic.info, tr('Tiqotiqo, private and offline', 'Tiqotiqo, privado y sin conexión')),
 ];
 
 String? _nowIn(String id) {
@@ -162,22 +162,80 @@ String? _nowIn(String id) {
 }
 
 final _also = <String, String>{
-  tr('Theme', 'Aspecto'): tr('dark light mode night theme', 'tema oscuro claro modo noche'),
-  tr('Font', 'Letra'): tr('typeface text type', 'fuente tipografia texto'),
-  tr('Text size', 'Tamaño de texto'): tr('font bigger zoom', 'letra grande zoom'),
-  tr('Interface size', 'Tamaño de la interfaz'): tr('zoom scale bigger', 'zoom escala grande'),
-  tr('Reduce motion', 'Reducir movimiento'): tr('animations accessibility', 'animaciones accesibilidad'),
-  tr('Background', 'Fondo'): tr('wallpaper image transparent', 'pantalla imagen transparente'),
-  tr('Window', 'Ventana'): tr('transparent glass blur', 'transparente cristal'),
-  tr('Lock with PIN', 'Bloquear con PIN'): tr('password security', 'contraseña seguridad clave'),
-  tr('Sync between devices', 'Sincronizar entre dispositivos'): tr('cloud webdav nextcloud phone', 'nube webdav nextcloud movil'),
-  tr('Accounts', 'Cuentas'): tr('ai api key model', 'ia api clave modelo'),
-  tr('Open at startup', 'Abrir al encender el ordenador'): tr('boot login autostart', 'inicio arranque'),
-  tr('Default reminder', 'Recordatorio por defecto'): tr('notification alert', 'aviso notificacion'),
+  tr('Theme', 'Aspecto'): 'theme dark light mode night tema oscuro claro modo noche',
+  tr('Font', 'Letra'): 'typeface type inter geist nunito fuente tipografia',
+  tr('Text size', 'Tamaño de texto'): 'font bigger smaller letra grande pequeña',
+  tr('Interface size', 'Tamaño de la interfaz'): 'zoom scale bigger escala grande ampliar',
+  tr('Accent color', 'Color de acento'): 'highlight colour resaltar principal',
+  tr('Accent strength', 'Fuerza del acento'): 'intensity colour intensidad color',
+  tr('Corners', 'Esquinas'): 'rounded radius redondeadas bordes',
+  tr('Cards', 'Tarjetas'): 'panels frame flat paneles marco',
+  tr('Reduce motion', 'Reducir movimiento'): 'animations accessibility dizzy animaciones accesibilidad mareo efectos',
+  tr('Animate icons', 'Animar iconos'): 'hover animation animacion',
+  tr('Mascot', 'Mascota'): 'tiqo character pet personaje muñeco',
+  tr('Walking mascot', 'Mascota paseando'): 'tiqo walk pet muñeco andar',
+  tr('Tiqo speaks up', 'Tiqo te avisa'): 'tips suggestions bubble consejos sugerencias bocadillo',
+  tr('Bottom bar', 'Barra de abajo'): 'tabs dock navigation pestañas menu',
+  tr('Language', 'Idioma'): 'english spanish translate ingles español castellano traducir lengua',
+  tr('Open where I left off', 'Abrir donde lo dejé'): 'restore session tabs restaurar sesion pestañas',
+  tr('Open at startup', 'Abrir al encender el ordenador'): 'boot login autostart inicio arranque sesion',
+  tr('Desktop island', 'Isla de escritorio'): 'widget floating bar timer flotante cronometro',
+  tr('Summary in Today', 'Resumen en Hoy'): 'cards stats tarjetas cifras',
+  tr('Where to start', 'Por dónde empezar'): 'next step suggestion siguiente paso sugerencia',
+  tr('Habits in Today', 'Hábitos en Hoy'): 'streak racha rutina',
+  tr('Capture box on Home', 'Caja para apuntar en el Inicio'): 'quick add write añadir rapido escribir',
+  tr('Background', 'Fondo'): 'wallpaper image picture transparent pantalla imagen foto transparente',
+  tr('Paintings', 'Cuadros'): 'art impressionism wallpaper arte pintura impresionismo paisaje',
+  tr('Presence', 'Presencia'): 'opacity veil visible opacidad velo transparencia',
+  tr('Window', 'Ventana'): 'transparent glass blur transparente cristal',
+  tr('Layout', 'Diseño'): 'glass studio transparent cristal transparente disposicion',
+  tr('Color from the background', 'Color sacado del fondo'): 'chameleon accent wallpaper camaleon acento',
+  tr('Side', 'Lado'): 'left right position izquierda derecha posicion',
+  tr('Width', 'Ancho'): 'size bigger tamaño grande',
+  tr('Counters', 'Contadores'): 'numbers count badge numeros cuantas',
+  tr('Views in the panel', 'Vistas del panel'): 'smart lists hide trash tomorrow listas inteligentes ocultar papelera mañana',
+  tr('Pinned shortcuts', 'Accesos fijos'): 'favorites tiles favoritos atajos',
+  tr('Dots on the icons', 'Puntos en los iconos'): 'badge counters notification contadores globo aviso',
+  tr('Show completed', 'Mostrar completadas'): 'done finished hide hechas terminadas ocultar',
+  tr('Show task details', 'Mostrar detalles en las tareas'): 'tags date compact etiquetas fecha compacto',
+  tr('Week starts on', 'La semana empieza en'): 'monday sunday first day lunes domingo primer dia',
+  tr('24-hour format', 'Formato de 24 horas'): 'am pm time clock hora reloj',
+  tr('Week numbers', 'Números de semana'): 'calendar calendario',
+  tr('Exams in the calendar', 'Exámenes en el calendario'): 'tests study subjects estudios asignaturas pruebas',
+  tr('System notifications', 'Avisos del sistema'): 'alerts push notificaciones alertas',
+  tr('Focus outside the app', 'Focus fuera de la app'): 'lock screen pomodoro timer pantalla bloqueo temporizador',
+  tr('Class outside the app', 'Clase fuera de la app'): 'lock screen schedule pantalla bloqueo horario',
+  tr('Keep running in the background when closed', 'Seguir en segundo plano al cerrar'): 'tray quit close bandeja salir minimizar',
+  tr('Default reminder', 'Recordatorio por defecto'): 'notification alert before aviso notificacion antes',
+  tr('All-day tasks', 'Tareas de todo el día'): 'reminder time notification hora aviso notificacion',
+  tr('Daily summary', 'Resumen diario'): 'digest morning notification mañana aviso notificacion',
+  tr('Sound and flash', 'Sonido y parpadeo'): 'mute silent noise silencio ruido silenciar',
+  tr('Cover', 'Portada'): 'chat image header imagen cabecera',
+  tr('Tiqo in the chat', 'Tiqo en el chat'): 'mascot assistant mascota asistente',
+  tr('Accounts', 'Cuentas'): 'ai api key model openai claude gemini chatgpt ia clave modelo proveedor',
+  tr('Tags', 'Etiquetas'): 'labels hashtag categories categorias',
+  tr('Templates and filters', 'Plantillas y filtros'): 'saved views reuse vistas guardadas reutilizar',
+  tr('External calendars', 'Calendarios externos'): 'google outlook icloud ics subscribe suscribir importar',
+  tr('Lock with PIN', 'Bloquear con PIN'): 'password security privacy contraseña seguridad clave privacidad',
+  tr('Lock after', 'Bloquear tras'): 'pin timeout minutes tiempo minutos',
+  tr('Sync between devices', 'Sincronizar entre dispositivos'): 'cloud webdav nextcloud phone nube movil',
+  tr('Daily automatic backup', 'Copia automática cada día'): 'backup save respaldo seguridad guardar',
+  tr('Last days', 'Últimos días'): 'backup restore respaldo restaurar recuperar',
+  tr('Save a copy', 'Guardar una copia'): 'backup export json respaldo exportar seguridad',
+  tr('Recover from a copy', 'Recuperar desde una copia'): 'backup import restore json respaldo importar restaurar',
+  tr('Copy everything as text', 'Copiar todo como texto'): 'export json clipboard exportar portapapeles',
+  tr('Take tasks to a spreadsheet', 'Llevar las tareas a una hoja de cálculo'): 'export csv excel sheets exportar',
+  tr('Bring tasks from another app', 'Traer tareas de otra app'): 'import csv todoist ticktick importar migrar pasar',
+  tr('Weekly summary', 'Resumen de la semana'): 'report review informe revision markdown',
+  tr('Report a bug or suggest an improvement', 'Avisar de un fallo o pedir una mejora'): 'help problem feedback issue ayuda error problema',
+  tr('Write to me', 'Escríbeme'): 'contact email help contacto correo ayuda',
+  tr('Buy me a coffee', 'Invítame a un café'): 'donate support donar apoyar',
+  tr('License', 'Licencia'): 'gpl open source codigo abierto',
+  tr('Private and offline', 'Privado y sin conexión'): 'privacy tracking internet privacidad rastreo datos',
 };
 
 class _It {
-  const _It(this.sec, this.title, {this.sub, this.control, this.block = false, this.onTap, this.group, this.icon, this.spot, this.pc = false, this.tail, this.bare = false});
+  const _It(this.sec, this.title, {this.sub, this.control, this.block = false, this.onTap, this.group, this.icon, this.spot, this.pc = false, this.tail, this.bare = false, this.off = false});
   final String sec;
   final String title;
   final String? sub;
@@ -196,6 +254,8 @@ class _It {
 
   final bool bare;
 
+  final bool off;
+
   String get id => '$sec·$title';
 }
 
@@ -203,6 +263,14 @@ class SettingsView extends StatefulWidget {
   const SettingsView({super.key, this.onMenu, this.initial = ''});
 
   static String? debugSec;
+
+  static final ask = ValueNotifier<String?>(null);
+
+  static bool knows(String q) {
+    final f = _SettingsViewState._fold(q.trim());
+    return f.length > 2 && (_secs.any((x) => _SettingsViewState._fold(x.name).contains(f)) || _also.entries.any((e) => _SettingsViewState._fold('${e.key} ${e.value}').contains(f)));
+  }
+
   final VoidCallback? onMenu;
   final String initial;
 
@@ -228,10 +296,21 @@ class _SettingsViewState extends State<SettingsView> {
     super.initState();
     _sameSec = _keepSec == _sec;
     _keepSec = _sec;
+    SettingsView.ask.addListener(_asked);
+    _q.text = SettingsView.ask.value ?? '';
+    SettingsView.ask.value = null;
+  }
+
+  void _asked() {
+    final q = SettingsView.ask.value;
+    if (q == null || !mounted) return;
+    setState(() => _q.text = q);
+    SettingsView.ask.value = null;
   }
 
   @override
   void dispose() {
+    SettingsView.ask.removeListener(_asked);
     _flashOff?.cancel();
     _spot.value = null;
     _q.dispose();
@@ -388,6 +467,7 @@ class _SettingsViewState extends State<SettingsView> {
       else ...[
         if (preview != null) ...[preview, const SizedBox(height: Sp.sm)],
         _Groups(items: shown, row: _rowOf, first: preview == null),
+        _asNew(AppState.instance, Wallpaper.instance),
       ],
     ];
     return ColoredBox(
@@ -446,7 +526,7 @@ class _SettingsViewState extends State<SettingsView> {
     final name = <_It>[], rest = <_It>[];
     for (final i in items) {
       final title = _fold(i.title);
-      final all = '$title ${_fold('${i.sub ?? ''} ${_also[i.title] ?? ''} ${_secs.firstWhere((x) => x.id == i.sec).name}')}';
+      final all = '$title ${_fold('${i.sub ?? ''} ${i.group ?? ''} ${_also[i.title] ?? ''} ${_secs.firstWhere((x) => x.id == i.sec).name}')}';
       if (words.every(title.contains)) {
         name.add(i);
       } else if (words.every(all.contains)) {
@@ -456,19 +536,64 @@ class _SettingsViewState extends State<SettingsView> {
     return [...name, ...rest];
   }
 
+  static const _factory = {
+    'apariencia': ['font', 'textScale', 'accent', 'accentOwn', 'accentStrength', 'cornerRadius', 'frame', 'reduceMotion', 'iconMotion', 'mascot', 'mascotWalk', 'mascotTips', 'mobileTabs4'],
+    'fondo': ['bdShow', 'bdSoft', 'bdDot', 'bdMix', 'bdRootTexture', 'bdBackDim', 'bdPanelDim', 'bdBlur', 'accentAuto', 'layout'],
+    'barra': ['sideSide', 'sideWidth', 'sideCounts', 'hiddenSmart', 'essCols', 'essentials', 'railBadges'],
+    'secciones': ['offDests', 'todaySummary', 'startCard', 'todayHabits', 'homeQuickAdd'],
+    'tareas': ['showCompleted', 'showDetails', 'weekStart', 'use24h', 'weekNumbers', 'examsInCalendar'],
+    'avisos': ['systemNotify', 'liveFocus', 'liveClass', 'keepTray', 'defaultReminders', 'allDayReminder', 'dailyDigest', 'reminderSound'],
+    'asistente': ['aiCover', 'mascotChat'],
+  };
+
+  List<String> _touched(AppState s, Wallpaper w) => [
+        for (final k in [...?_factory[_sec], if (_sec == 'fondo') ...['bdTexture:${w.kind}', 'bdCell:${w.kind}']])
+          if (s.setting<Object?>(k, null) != null) k,
+      ];
+
+  Widget _asNew(AppState s, Wallpaper w) {
+    final keys = _touched(s, w);
+    final scaled = _sec == 'apariencia' && UiScale.supported && UiScale.read(s) != 1;
+    if (keys.isEmpty && !scaled) return const SizedBox.shrink();
+    void put(Map<String, Object?> to, double k) {
+      for (final e in to.entries) {
+        s.setSetting(e.key, e.value);
+      }
+      if (scaled) UiScale.set(s, k);
+      if (_sec == 'avisos') {
+        if (hasNativeWindow) NativeWindow.keepInTray(s.setting('keepTray', true));
+        if (SystemNotifications.supported) SystemNotifications.schedule();
+      }
+      if (to.keys.any((k) => k.startsWith('bd') || k == 'accentAuto')) w.refreshDesktop();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: Sp.lg),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Btn(tr('Back to how it came', 'Volver a como venía'), icon: Ic.rotateCcw, ghost: true, dense: true, onTap: () {
+          final was = {for (final k in keys) k: s.setting<Object?>(k, null)}, size = UiScale.read(s);
+          put({for (final k in keys) k: null}, 1);
+          toast(context, tr('This section is as it came', 'Este apartado está como venía'), onUndo: () => put(was, size));
+        }),
+      ),
+    );
+  }
+
   static String _fold(String s) => s
       .toLowerCase()
       .replaceAll(RegExp('[áà]'), 'a')
       .replaceAll(RegExp('[éè]'), 'e')
       .replaceAll(RegExp('[íì]'), 'i')
       .replaceAll(RegExp('[óò]'), 'o')
-      .replaceAll(RegExp('[úùü]'), 'u');
+      .replaceAll(RegExp('[úùü]'), 'u')
+      .replaceAll('ñ', 'n');
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final w = context.watch<Wallpaper>();
-    final items = _items(context, s, w);
+    final items = _items(context, s, w)..removeWhere((i) => i.off);
     if (onPhone) {
       items.removeWhere((i) => _pcSecs.contains(i.sec) || i.pc);
       items.add(_dockItem(s));
@@ -540,7 +665,7 @@ class _SettingsViewState extends State<SettingsView> {
                 ? (shown.isEmpty ? const _NoHits() : _Hits(items: shown, q: _q.text.trim(), onOpen: _land))
                 : _sub != null
                     ? _subBody(_sub!)
-                    : _Groups(items: shown, row: _rowOf, first: true),
+                    : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_Groups(items: shown, row: _rowOf, first: true), _asNew(s, w)]),
           ),
         ),
       ]);
@@ -549,6 +674,7 @@ class _SettingsViewState extends State<SettingsView> {
 
   List<_It> _items(BuildContext context, AppState s, Wallpaper w) {
     void setW(String k, Object v) => k.startsWith('bd') || k == 'hideTitle' || k == 'accentAuto' ? w.set(k, v) : s.setSetting(k, v);
+    final studio = s.setting('layout', 'studio') == 'studio', tiqo = s.setting('mascot', true);
     final shownEss = s.setting<List>('essentials', const ['today', 'upcoming', 'calendar', 'inbox', 'habits', 'focus']).cast<String>();
 
     return [
@@ -583,21 +709,21 @@ class _SettingsViewState extends State<SettingsView> {
               ? tr('Pick a color above to use it.', 'Elige un color arriba para usarla.')
               : tr('From a hint of color to the full color.', 'De un toque de color al color entero.'),
           control: _Steps(value: accentStrength, values: const [0, .25, .5, .75, 1], fmt: _strengthName, enabled: s.accent.toARGB32() != defaultAccent || (w.active && w.useAutoAccent), onChanged: (v) => s.setSetting('accentStrength', v))),
-      _It('apariencia', tr('Corners', 'Esquinas'), group: tr('Shape', 'Forma'), spot: 'esquinas', pc: true, sub: tr('How rounded the big cards are.', 'Lo redondeadas que son las tarjetas grandes.'),
-          control: _Slide(value: s.setting('cornerRadius', 20.0), min: 6, max: 30, divisions: 12, fmt: (v) => '${v.round()}', onChanged: (v) => s.setSetting('cornerRadius', v))),
-      _It('apariencia', tr('Cards', 'Tarjetas'), spot: 'esquinas', pc: true, sub: tr('Separate panels with corners, or one continuous surface.', 'Paneles separados con esquinas, o una sola superficie continua.'), block: true, control: _Thumbs(children: [
+      _It('apariencia', tr('Corners', 'Esquinas'), group: tr('Shape', 'Forma'), spot: 'esquinas', pc: true, off: studio && s.setting('frame', 'cards') == 'flat', sub: tr('How rounded the big cards are.', 'Lo redondeadas que son las tarjetas grandes.'),
+          control: _Slide(value: s.setting<num>('cornerRadius', 20.0).toDouble().clamp(R.md, 26.0), min: R.md, max: 26, divisions: 14, fmt: (v) => '${v.round()}', onChanged: (v) => s.setSetting('cornerRadius', v))),
+      _It('apariencia', tr('Cards', 'Tarjetas'), spot: 'esquinas', pc: true, off: !studio, sub: tr('Separate panels with corners, or one continuous surface.', 'Paneles separados con esquinas, o una sola superficie continua.'), block: true, control: _Thumbs(children: [
         _Thumb(label: tr('With cards', 'Con tarjetas'), on: s.setting('frame', 'cards') == 'cards', onTap: () => s.setSetting('frame', 'cards'), child: const _MiniLayout(flat: false)),
         _Thumb(label: tr('Without cards', 'Sin tarjetas'), on: s.setting('frame', 'cards') == 'flat', onTap: () => s.setSetting('frame', 'flat'), child: const _MiniLayout(flat: true)),
       ])),
       _It('apariencia', tr('Reduce motion', 'Reducir movimiento'), group: tr('Motion and mascot', 'Movimiento y mascota'), sub: tr('No particles or sliding; fades are as short as possible.', 'Sin partículas ni desplazamientos; los fundidos duran lo mínimo.'),
           control: _Switch(s.reduceMotion, (v) => s.setSetting('reduceMotion', v))),
-      _It('apariencia', tr('Animate icons', 'Animar iconos'), pc: true, sub: tr('Each rail icon makes a small gesture on hover.', 'Cada icono del riel hace un gesto pequeño al pasar el ratón.'),
+      _It('apariencia', tr('Animate icons', 'Animar iconos'), pc: true, off: s.reduceMotion, sub: tr('Each icon in the bar makes a small gesture on hover.', 'Cada icono de la barra hace un gesto pequeño al pasar el ratón.'),
           control: _Switch(s.setting('iconMotion', true), (v) => s.setSetting('iconMotion', v))),
       _It('apariencia', tr('Mascot', 'Mascota'), spot: 'tiqo', sub: tr('Tiqo lives in the top left and cheers every task you complete.', 'Tiqo vive arriba a la izquierda y celebra cada tarea que completas.'),
           control: _Switch(s.setting('mascot', true), (v) => s.setSetting('mascot', v))),
-      _It('apariencia', tr('Walking mascot', 'Mascota paseando'), spot: 'tiqo', sub: Nav.instance.wide ? tr('Walks along the bottom. Drag it and it sits where you drop it; double-click and it walks again.', 'Camina por abajo. Arrástralo y se sienta donde lo sueltes; doble clic y vuelve a pasear.') : tr('Walks along the bottom. Drag it and it sits where you drop it; double-tap and it walks again.', 'Camina por abajo. Arrástralo y se sienta donde lo sueltes; toca dos veces y vuelve a pasear.'),
+      _It('apariencia', tr('Walking mascot', 'Mascota paseando'), spot: 'tiqo', off: !tiqo, sub: Nav.instance.wide ? tr('Walks along the bottom. Drag it and it sits where you drop it; double-click and it walks again.', 'Camina por abajo. Arrástralo y se sienta donde lo sueltes; doble clic y vuelve a pasear.') : tr('Walks along the bottom. Drag it and it sits where you drop it; double-tap and it walks again.', 'Camina por abajo. Arrástralo y se sienta donde lo sueltes; toca dos veces y vuelve a pasear.'),
           control: _Switch(s.setting('mascotWalk', true), (v) => s.setSetting('mascotWalk', v))),
-      _It('apariencia', tr('Tiqo speaks up', 'Tiqo te avisa'), spot: 'tiqo', sub: tr('Now and then he offers to sort something out: overdue tasks, a close exam or cards to review. Each thing once a day at most.', 'De vez en cuando se ofrece a resolver algo: lo vencido, un examen cercano o tarjetas de repaso. Cada cosa, como mucho una vez al día.'),
+      _It('apariencia', tr('Tiqo speaks up', 'Tiqo te avisa'), spot: 'tiqo', off: !tiqo, sub: tr('Now and then he offers to sort something out: overdue tasks, a close exam or cards to review. Each thing once a day at most.', 'De vez en cuando se ofrece a resolver algo: lo vencido, un examen cercano o tarjetas de repaso. Cada cosa, como mucho una vez al día.'),
           control: _Switch(s.setting('mascotTips', true), (v) => s.setSetting('mascotTips', v))),
 
       _It('general', tr('Language', 'Idioma'), sub: tr('Applies the next time you open Tiqotiqo.', 'Se aplica la próxima vez que abras Tiqotiqo.'), control: _Select<String>(
@@ -623,13 +749,13 @@ class _SettingsViewState extends State<SettingsView> {
             sub: e.value,
             group: i == 0 ? tr('What you use', 'Lo que usas') : null,
             control: _Switch(destOn(e.key), (v) => setDestOn(e.key, v))),
-      _It('secciones', tr('Counters in the bar', 'Contadores en la barra'), pc: true, sub: tr('The little dot on Today, Habits and Focus in the rail.', 'El puntito de Hoy, Hábitos y Focus en el riel.'), group: tr('Details', 'Detalles'),
-          control: _Switch(s.setting('railBadges', true), (v) => s.setSetting('railBadges', v))),
-      _It('secciones', tr('Summary in Today', 'Resumen en Hoy'), pc: true, sub: tr('The four small cards at the top (done, next, habits, Focus).', 'Las cuatro tarjetitas de arriba (hechas, siguiente, hábitos, Focus).'),
+      _It('secciones', tr('Summary in Today', 'Resumen en Hoy'), pc: true, group: tr('In Today and Home', 'En Hoy y en el Inicio'), sub: tr('The four small cards at the top (done, next, habits, Focus).', 'Las cuatro tarjetitas de arriba (hechas, siguiente, hábitos, Focus).'),
           control: _Switch(s.setting('todaySummary', true), (v) => s.setSetting('todaySummary', v))),
-      _It('secciones', tr('Habits in Today', 'Hábitos en Hoy'), sub: tr('The habit list below the day\'s tasks.', 'La lista de hábitos debajo de las tareas del día.'),
+      _It('secciones', tr('Where to start', 'Por dónde empezar'), group: tr('In Today and Home', 'En Hoy y en el Inicio'), sub: tr('A card in Today with the next step, one tap from starting.', 'Una tarjeta en Hoy con el siguiente paso, a un toque de empezar.'),
+          control: _Switch(s.setting('startCard', true), (v) => s.setSetting('startCard', v))),
+      if (destOn(Dest.habits)) _It('secciones', tr('Habits in Today', 'Hábitos en Hoy'), sub: tr('The habit list below the day\'s tasks.', 'La lista de hábitos debajo de las tareas del día.'),
           control: _Switch(s.setting('todayHabits', true), (v) => s.setSetting('todayHabits', v))),
-      _It('secciones', tr('Capture box on Home', 'Caja para apuntar en el Inicio'), pc: true, control: _Switch(s.setting('homeQuickAdd', true), (v) => s.setSetting('homeQuickAdd', v))),
+      _It('secciones', tr('Capture box on Home', 'Caja para apuntar en el Inicio'), pc: true, off: !destOn(Dest.home), sub: tr('Write a task or an idea without leaving Home.', 'Escribe una tarea o una idea sin salir del Inicio.'), control: _Switch(s.setting('homeQuickAdd', true), (v) => s.setSetting('homeQuickAdd', v))),
 
       _It('fondo', tr('Background', 'Fondo'), sub: tr('Solid, your desktop or an image of your own.', 'Liso, tu escritorio o una imagen tuya.'), block: true, control: _Thumbs(children: [
         _Thumb(label: tr('Solid', 'Liso'), on: w.kind == 'solid', onTap: () => w.setKind('solid'), child: const _MiniApp()),
@@ -653,8 +779,8 @@ class _SettingsViewState extends State<SettingsView> {
         for (final p in paintings) _Thumb(label: '${p.name} · ${p.author}', on: w.kind == p.kind, onTap: () => w.setKind(p.kind), child: ArtThumb(p)),
       ])),
       if (w.picture && w.hasImage) ...[
-        _It('fondo', tr('Presence', 'Presencia'), sub: tr('How much of the picture shows through.', 'Cuánto se deja ver la imagen.'), control: _Slide(value: w.show, min: 0, max: 1, onChanged: (v) => setW('bdShow', v))),
-        _It('fondo', tr('Blur', 'Difuminado'), control: _Slide(value: w.soft, min: 0, max: 30, fmt: (v) => '${v.round()}', onChanged: (v) => setW('bdSoft', v))),
+        _It('fondo', tr('Presence', 'Presencia'), sub: tr('How much of the picture shows through. It stops where the text would be hard to read.', 'Cuánto se deja ver la imagen. Se para donde costaría leer el texto.'), control: _Slide(value: w.show, min: 0, max: 1, onChanged: (v) => setW('bdShow', v))),
+        _It('fondo', tr('Blur', 'Difuminado'), sub: tr('A softer picture makes reading easier.', 'Con la imagen más suave se lee mejor.'), control: _Slide(value: w.soft, min: 0, max: 30, fmt: (v) => '${v.round()}', onChanged: (v) => setW('bdSoft', v))),
       ],
       _It('asistente', tr('Cover', 'Portada'), spot: 'portada', group: tr('In the chat', 'En el chat'), sub: Nav.instance.wide ? tr('Above the empty chat, fading down. "Live ASCII" breathes and follows the mouse.', 'Arriba del chat vacío, fundida hacia abajo. «ASCII vivo» respira y sigue al ratón.') : tr('Above the empty chat, fading down. "Live ASCII" breathes and follows your finger.', 'Arriba del chat vacío, fundida hacia abajo. «ASCII vivo» respira y sigue tu dedo.'), block: true, control: _Thumbs(children: [
         _Thumb(label: tr('None', 'Ninguna'), on: aiCoverKind(s) == 'none', onTap: () => s.setSetting('aiCover', 'none'), child: ColoredBox(color: C.s1)),
@@ -693,11 +819,11 @@ class _SettingsViewState extends State<SettingsView> {
             s.setSetting('aiCover', 'photo');
           } catch (_) {}
         })),
-      _It('asistente', tr('Tiqo in the chat', 'Tiqo en el chat'), spot: 'cara', sub: tr('The mascot gives your AI assistant a face: it waves, thinks and answers.', 'La mascota pone cara a tu asistente de IA: saluda, piensa y te responde.'), control: _Switch(s.setting('mascotChat', false), (v) => s.setSetting('mascotChat', v))),
+      _It('asistente', tr('Tiqo in the chat', 'Tiqo en el chat'), spot: 'cara', off: !tiqo, sub: tr('The mascot gives your AI assistant a face: it waves, thinks and answers.', 'La mascota pone cara a tu asistente de IA: saluda, piensa y te responde.'), control: _Switch(s.setting('mascotChat', MediaQuery.sizeOf(context).width < 600), (v) => s.setSetting('mascotChat', v))),
       _It('asistente', tr('Accounts', 'Cuentas'), group: tr('Connection', 'Conexión'), sub: aiAccounts(s).isEmpty
           ? tr('Save several (provider, key and model) and switch between them from the message box.', 'Guarda varias (proveedor, clave y modelo) y cambia entre ellas desde la caja de escribir.')
           : tr('${aiAccounts(s).length} saved${activeAiAccount(s) == null ? '' : ' · in use: ${activeAiAccount(s)}'}', '${aiAccounts(s).length} guardadas${activeAiAccount(s) == null ? '' : ' · en uso: ${activeAiAccount(s)}'}'),
-          control: Btn(tr('Open Tiqo', 'Abrir Tiqo'), icon: Ic.sparkle, dense: true, onTap: () => Nav.instance.go(Dest.ai))),
+          control: Btn(tr('Open Tiqo', 'Abrir Tiqo'), icon: Ic.chatAi, dense: true, onTap: () => Nav.instance.go(Dest.ai))),
 
       if (WindowGlass.supported.value) _It('fondo', tr('Window', 'Ventana'), sub: tr('Let your desktop show through.', 'Deja ver el escritorio que hay detrás.'), bare: true, control: const GlassRow()),
       _It('fondo', tr('Layout', 'Diseño'), sub: tr('Studio: cards over the frame. Invisible: everything over the background.', 'Estudio: tarjetas sobre el marco. Invisible: todo sobre el fondo.'),
@@ -705,7 +831,7 @@ class _SettingsViewState extends State<SettingsView> {
       if (w.kind == 'desktop' && systemGlassSupported)
         _It('fondo', tr('I changed my Windows wallpaper', 'He cambiado el fondo de Windows'), sub: tr('Reads your desktop again.', 'Vuelve a leer tu escritorio.'), control: Btn(tr('Read again', 'Volver a leer'), icon: Ic.refreshCw, dense: true, onTap: () => w.refreshDesktop())),
       if (w.active)
-        _It('fondo', tr('Background color (chameleon)', 'Color del fondo (camaleón)'), sub: tr('The accent comes from your wallpaper.', 'El acento sale de tu fondo.'), control: _Switch(w.useAutoAccent, (v) => w.set('accentAuto', v))),
+        _It('fondo', tr('Color from the background', 'Color sacado del fondo'), sub: tr('The accent color matches your picture on its own.', 'El color de acento se ajusta solo a tu imagen.'), control: _Switch(w.useAutoAccent, (v) => w.set('accentAuto', v))),
       if (w.hasImage) ...[
         _It('fondo', tr('Type', 'Tipo'), group: tr('Texture', 'Textura'), sub: tr('Fine dots or ASCII over the image.', 'Puntos finos o ASCII encima de la imagen.'),
             control: _Seg<int>(items: [for (var i = 0; i < textureNames.length; i++) (i, textureNames[i])], value: w.texture, onChanged: (v) => w.set('bdTexture:${w.kind}', v))),
@@ -724,10 +850,23 @@ class _SettingsViewState extends State<SettingsView> {
 
       _It('barra', tr('Side', 'Lado'), group: tr('Lists panel', 'Panel de listas'), spot: 'lado', sub: tr('Where the lists panel goes.', 'Dónde va el panel de listas.'),
           control: _Seg<String>(items: [('left', tr('Left', 'Izquierda')), ('right', tr('Right', 'Derecha'))], value: s.setting('sideSide', 'left'), onChanged: (v) => s.setSetting('sideSide', v))),
-      _It('barra', tr('Width', 'Ancho'), spot: 'lado', control: _Slide(value: s.setting('sideWidth', 264.0), min: 210, max: 340, divisions: 13, fmt: (v) => '${v.round()}', onChanged: (v) => s.setSetting('sideWidth', v))),
-      _It('barra', tr('Shortcut columns', 'Columnas de accesos'), group: tr('Shortcuts', 'Accesos'), spot: 'accesos', sub: tr('How many pinned shortcuts fit per row.', 'Cuántos accesos fijos caben por fila.'),
+      _It('barra', tr('Width', 'Ancho'), spot: 'lado', sub: tr('More room for long list names.', 'Más sitio para los nombres largos.'), control: _Slide(value: s.setting<num>('sideWidth', 264.0).toDouble(), min: 210, max: 340, divisions: 13, fmt: (v) => '${v.round()}', onChanged: (v) => s.setSetting('sideWidth', v))),
+      _It('barra', tr('Counters', 'Contadores'), spot: 'cuentas', sub: tr('The number of tasks next to each list and tag.', 'El número de tareas junto a cada lista y etiqueta.'), control: _Switch(s.setting('sideCounts', true), (v) => s.setSetting('sideCounts', v))),
+      _It('barra', tr('Views in the panel', 'Vistas del panel'), sub: tr('The ones you turn off stop showing. Nothing is deleted.', 'Las que apagues dejan de salir. No se borra nada.'), block: true, control: Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final sm in panelViews(s))
+          Pill(
+            label: smartNames[sm]!,
+            selected: !s.hiddenSmart.contains(sm.name),
+            onTap: () {
+              final h = [...s.hiddenSmart];
+              h.contains(sm.name) ? h.remove(sm.name) : h.add(sm.name);
+              s.setSetting('hiddenSmart', h);
+            },
+          ),
+      ])),
+      if (!studio) _It('barra', tr('Shortcut columns', 'Columnas de accesos'), group: tr('Shortcuts', 'Accesos'), spot: 'accesos', sub: tr('How many pinned shortcuts fit per row.', 'Cuántos accesos fijos caben por fila.'),
           control: _Seg<int>(items: const [(2, '2'), (3, '3'), (4, '4')], value: s.setting('essCols', 3), onChanged: (v) => s.setSetting('essCols', v))),
-      _It('barra', tr('Pinned shortcuts', 'Accesos fijos'), spot: 'accesos', sub: tr('What you always keep at hand at the top of the panel.', 'Lo que tienes siempre a mano arriba del panel.'), block: true, control: Wrap(spacing: 6, runSpacing: 6, children: [
+      if (!studio) _It('barra', tr('Pinned shortcuts', 'Accesos fijos'), spot: 'accesos', sub: tr('What you always keep at hand at the top of the panel.', 'Lo que tienes siempre a mano arriba del panel.'), block: true, control: Wrap(spacing: 6, runSpacing: 6, children: [
         for (final e in allEssentials)
           Pill(
             icon: e.icon,
@@ -740,7 +879,8 @@ class _SettingsViewState extends State<SettingsView> {
             },
           ),
       ])),
-      _It('barra', tr('Counters', 'Contadores'), spot: 'cuentas', sub: tr('The number of tasks next to each list.', 'El número de tareas junto a cada lista.'), control: _Switch(s.setting('sideCounts', true), (v) => s.setSetting('sideCounts', v))),
+      _It('barra', tr('Dots on the icons', 'Puntos en los iconos'), group: tr('Icon bar', 'Barra de iconos'), sub: tr('A little dot on Today, Habits and Focus when something is waiting there.', 'Un puntito en Hoy, Hábitos y Focus cuando hay algo esperándote.'),
+          control: _Switch(s.setting('railBadges', true), (v) => s.setSetting('railBadges', v))),
       if (systemGlassSupported)
         _It('barra', tr('Hide the Windows title bar', 'Ocultar barra de título de Windows'), sub: tr('Tiqotiqo\'s own window buttons at the top.', 'Botones propios de la ventana arriba.'), control: _Switch(w.hideTitle, (v) => w.set('hideTitle', v))),
 
@@ -748,22 +888,10 @@ class _SettingsViewState extends State<SettingsView> {
       _It('tareas', tr('Show task details', 'Mostrar detalles en las tareas'), spot: 'detalles', sub: tr('Date, tags, subtasks…', 'Fecha, etiquetas, subtareas…'), control: _Switch(s.showDetails, (v) => s.setSetting('showDetails', v))),
       _It('tareas', tr('Week starts on', 'La semana empieza en'), spot: 'semana', group: tr('Calendar', 'Calendario'),
           control: _Select<int>(value: s.weekStart, items: [(1, tr('Monday', 'Lunes')), (6, tr('Saturday', 'Sábado')), (7, tr('Sunday', 'Domingo'))], onChanged: (v) => s.setSetting('weekStart', v))),
-      _It('tareas', tr('24-hour format', 'Formato de 24 horas'), spot: 'hora', control: _Switch(s.use24h, (v) => s.setSetting('use24h', v))),
-      _It('tareas', tr('Week numbers', 'Números de semana'), spot: 'numero', control: _Switch(s.weekNumbers, (v) => s.setSetting('weekNumbers', v))),
+      _It('tareas', tr('24-hour format', 'Formato de 24 horas'), spot: 'hora', sub: tr('17:30 instead of 5:30 PM.', '17:30 en vez de 5:30 PM.'), control: _Switch(s.use24h, (v) => s.setSetting('use24h', v))),
+      _It('tareas', tr('Week numbers', 'Números de semana'), spot: 'numero', sub: tr('Which week of the year each row is, in the month view.', 'Qué semana del año es cada fila, en la vista de mes.'), control: _Switch(s.weekNumbers, (v) => s.setSetting('weekNumbers', v))),
       _It('tareas', tr('Exams in the calendar', 'Exámenes en el calendario'), spot: 'examen', sub: tr('Your subjects\' exams show in the calendar with their color.', 'Los exámenes de tus asignaturas salen en el calendario con su color.'),
           control: _Switch(s.setting('examsInCalendar', true), (v) => s.setSetting('examsInCalendar', v))),
-      _It('tareas', tr('Visible smart lists', 'Listas inteligentes visibles'), group: tr('Lists', 'Listas'), sub: tr('The ones that show in the panel.', 'Las que aparecen en el panel.'), block: true, control: Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final sm in SmartList.values)
-          Pill(
-            label: smartNames[sm]!,
-            selected: !s.hiddenSmart.contains(sm.name),
-            onTap: () {
-              final h = [...s.hiddenSmart];
-              h.contains(sm.name) ? h.remove(sm.name) : h.add(sm.name);
-              s.setSetting('hiddenSmart', h);
-            },
-          ),
-      ])),
 
       if (SystemNotifications.supported)
         _It('avisos', tr('System notifications', 'Avisos del sistema'), group: tr('On this phone', 'En este móvil'), sub: tr('They arrive even when Tiqotiqo is closed. If they fail, remove the battery restriction.', 'Llegan aunque Tiqotiqo esté cerrado. Si fallan, quita la restricción de batería.'),
@@ -800,7 +928,7 @@ class _SettingsViewState extends State<SettingsView> {
         ),
         if (s.defaultReminders.isNotEmpty) ...[const SizedBox(width: 4), IconBtn(Ic.x, size: 28, iconSize: 14, tip: tr('Remove', 'Quitar'), onTap: () => s.setSetting('defaultReminders', <int>[]))],
       ])),
-      _It('avisos', tr('Reminder time', 'Hora del aviso'), spot: 'dia', sub: tr('For all-day tasks without a time.', 'Para las tareas sin hora, de todo el día.'), control: Btn(fmtMinutes(s.setting('allDayReminder', 9 * 60)), dense: true, onTap: () async {
+      _It('avisos', tr('All-day tasks', 'Tareas de todo el día'), spot: 'dia', sub: tr('What time to remind you when a task has no time.', 'A qué hora te aviso si la tarea no tiene hora.'), control: Btn(fmtMinutes(s.setting('allDayReminder', 9 * 60)), dense: true, onTap: () async {
         final v = s.setting('allDayReminder', 9 * 60);
         final t = await pickTimeSq(context: context, initialTime: TimeOfDay(hour: v ~/ 60, minute: v % 60));
         if (t != null) s.setSetting('allDayReminder', t.hour * 60 + t.minute);
@@ -816,11 +944,11 @@ class _SettingsViewState extends State<SettingsView> {
         ],
         _Switch(s.setting('dailyDigest', -1) >= 0, (v) => s.setSetting('dailyDigest', v ? 8 * 60 : -1)),
       ])),
-      _It('avisos', tr('Sound and flash on reminders', 'Sonido y parpadeo al avisar'), control: _Switch(s.setting('reminderSound', true), (v) => s.setSetting('reminderSound', v))),
+      _It('avisos', tr('Sound and flash', 'Sonido y parpadeo'), pc: true, sub: tr('A short sound, and the window calls for you if it\'s behind.', 'Un sonido corto, y la ventana te llama si está detrás.'), control: _Switch(s.setting('reminderSound', true), (v) => s.setSetting('reminderSound', v))),
 
       _It('organizar', tr('Tags', 'Etiquetas'), sub: tr('Rename, colors, merge and delete', 'Renombrar, colores, unir y borrar'), tail: _TagDots(s), control: const _Chevron(), onTap: () => _openSub('tags')),
       _It('organizar', tr('Templates and filters', 'Plantillas y filtros'), sub: tr('Tasks and lists to reuse, and saved views', 'Tareas y listas para reutilizar, y vistas guardadas'), tail: _Tally(s.templates.length + s.listTemplates.length + s.filters.length), control: const _Chevron(), onTap: () => _openSub('templates')),
-      _It('organizar', tr('External calendars', 'Calendarios externos'), sub: tr('Google, Outlook, iCloud via .ics', 'Google, Outlook, iCloud por .ics'), tail: _Tally(s.sources.length), control: const _Chevron(), onTap: () => showCalendars(context)),
+      _It('organizar', tr('External calendars', 'Calendarios externos'), sub: tr('See Google, Outlook or iCloud here, with their link', 'Ver aquí Google, Outlook o iCloud, con su enlace'), tail: _Tally(s.sources.length), control: const _Chevron(), onTap: () => showCalendars(context)),
 
       _It('datos', tr('Lock with PIN', 'Bloquear con PIN'), group: tr('Lock', 'Bloqueo'), sub: tr('On open and after a while away.', 'Al abrir y tras un rato fuera.'), control: _Switch(AppLock.instance.enabled, (v) async {
         if (!v) {
@@ -833,7 +961,7 @@ class _SettingsViewState extends State<SettingsView> {
         if (mounted) setState(() {});
       })),
       if (AppLock.instance.enabled)
-        _It('datos', tr('Lock after', 'Bloquear tras'), control: _Select<int>(
+        _It('datos', tr('Lock after', 'Bloquear tras'), sub: tr('How long you can be away before it asks for the PIN.', 'Cuánto puedes estar fuera antes de que pida el PIN.'), control: _Select<int>(
           value: s.setting('lockAfter', 5),
           items: [(0, tr('On leave', 'Al salir')), (1, '1 min'), (5, '5 min'), (15, '15 min'), (60, tr('1 hour', '1 hora'))],
           onChanged: (v) => s.setSetting('lockAfter', v),
@@ -846,18 +974,18 @@ class _SettingsViewState extends State<SettingsView> {
             control: _Switch(s.setting('autoBackup', true), (v) => s.setSetting('autoBackup', v))),
         _It('datos', tr('Last days', 'Últimos días'), pc: true, sub: tr('Each dot is a day; lit, there is a copy.', 'Cada punto es un día; encendido, hay copia.'), block: true, control: const BackupStrip()),
       ],
-      _It('datos', tr('Export backup', 'Exportar copia'), group: tr('Full backup', 'Copia completa'), sub: tr('Everything in one JSON: tasks, habits, Focus, vault, studies, sketches, attachments and settings.', 'Todo en un JSON: tareas, hábitos, Focus, bóveda, estudios, lienzos, adjuntos y ajustes.'),
-          control: Btn(tr('Export', 'Exportar'), icon: Ic.download, dense: true, onTap: () => _export(context))),
-      _It('datos', tr('Import backup', 'Importar copia'), sub: tr('Merges the backup with what you already have.', 'Une la copia con lo que ya tienes.'), control: Btn(tr('Import', 'Importar'), icon: Ic.upload, dense: true, onTap: () => _import(context))),
-      _It('datos', tr('Copy everything as JSON', 'Copiar todo como JSON'), control: Btn(tr('Copy', 'Copiar'), icon: Ic.clipboardCopy, dense: true, onTap: () {
+      _It('datos', tr('Save a copy', 'Guardar una copia'), group: tr('Full backup', 'Copia completa'), sub: tr('Everything in one file: tasks, habits, notes, studies, sketches, attachments and settings.', 'Todo en un archivo: tareas, hábitos, notas, estudios, lienzos, adjuntos y ajustes.'),
+          control: Btn(tr('Save', 'Guardar'), icon: Ic.download, dense: true, onTap: () => _export(context))),
+      _It('datos', tr('Recover from a copy', 'Recuperar desde una copia'), sub: tr('Joins a saved copy with what you have. It asks first.', 'Une una copia guardada con lo que tienes. Pregunta antes.'), control: Btn(tr('Choose', 'Elegir'), icon: Ic.upload, dense: true, onTap: () => _import(context))),
+      _It('datos', tr('Copy everything as text', 'Copiar todo como texto'), sub: tr('The same copy, in JSON, to paste wherever you want.', 'La misma copia, en JSON, para pegarla donde quieras.'), control: Btn(tr('Copy', 'Copiar'), icon: Ic.clipboardCopy, dense: true, onTap: () {
         Clipboard.setData(ClipboardData(text: s.exportJson()));
         toast(context, tr('Copied', 'Copiado'));
       })),
-      _It('datos', tr('Export tasks (CSV)', 'Exportar tareas (CSV)'), group: tr('Tasks', 'Tareas'), sub: tr('For Excel, Sheets or other apps.', 'Para Excel, Sheets u otras apps.'),
+      _It('datos', tr('Take tasks to a spreadsheet', 'Llevar las tareas a una hoja de cálculo'), group: tr('Tasks', 'Tareas'), sub: tr('A CSV file for Excel, Sheets or other apps.', 'Un archivo CSV para Excel, Sheets u otras apps.'),
           control: Btn(tr('Export', 'Exportar'), icon: Ic.fileSpreadsheet, dense: true, onTap: () => _save(context, 'tiqo-tareas.csv', s.exportCsv(), 'csv'))),
-      _It('datos', tr('Import CSV', 'Importar CSV'), sub: tr('Exports from TickTick, Todoist, Microsoft To Do or any table with a title.', 'Copias de TickTick, Todoist, Microsoft To Do o cualquier tabla con título.'),
+      _It('datos', tr('Bring tasks from another app', 'Traer tareas de otra app'), sub: tr('The CSV file from TickTick, Todoist, Microsoft To Do or any table with a title column.', 'El archivo CSV de TickTick, Todoist, Microsoft To Do o cualquier tabla con una columna de título.'),
           control: Btn(tr('Import', 'Importar'), icon: Ic.upload, dense: true, onTap: () => _importCsv(context))),
-      _It('datos', tr('Weekly summary', 'Resumen de la semana'), sub: tr('What\'s done and what\'s pending, in Markdown.', 'Lo hecho y lo pendiente, en Markdown.'), control: Btn(tr('Copy', 'Copiar'), icon: Ic.calendarDays, dense: true, onTap: () {
+      _It('datos', tr('Weekly summary', 'Resumen de la semana'), sub: tr('What\'s done and what\'s pending, ready to paste.', 'Lo hecho y lo pendiente, listo para pegar.'), control: Btn(tr('Copy', 'Copiar'), icon: Ic.calendarDays, dense: true, onTap: () {
         final today = dateOnly(DateTime.now());
         final from = addDays(today, -((today.weekday - s.weekStart) % 7));
         Clipboard.setData(ClipboardData(text: s.summary(from, addDays(today, 1))));
@@ -932,6 +1060,20 @@ class _SettingsViewState extends State<SettingsView> {
       final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json'], withData: true);
       final bytes = r?.files.single.bytes;
       if (bytes == null) return;
+      if (!context.mounted) return;
+      final ok = await confirmSq(
+        context,
+        tr('Recover from this copy?', '¿Recuperar desde esta copia?'),
+        AutoBackup.folder != null
+            ? tr('It joins what you have now. If something is in both, the copy wins, settings included. A backup of today is saved first.', 'Se une con lo que tienes ahora. Si algo está en los dos sitios, gana lo de la copia, también en los ajustes. Antes se guarda una copia de cómo está hoy.')
+            : tr('It joins what you have now. If something is in both, the copy wins, settings included. Notes can\'t be undone.', 'Se une con lo que tienes ahora. Si algo está en los dos sitios, gana lo de la copia, también en los ajustes. En las notas no se puede deshacer.'),
+        ok: tr('Recover', 'Recuperar'),
+      );
+      if (!ok) return;
+      if (AutoBackup.folder != null && await AutoBackup.beforeImport() == null) {
+        if (context.mounted) toast(context, tr('Couldn\'t save today\'s backup, so nothing was changed', 'No se pudo guardar la copia de hoy, así que no se ha cambiado nada'));
+        return;
+      }
       final n = AppState.instance.importJson(utf8.decode(bytes));
       if (context.mounted) toast(context, tr('$n items imported', '$n elementos importados'), undo: true);
     } catch (e) {

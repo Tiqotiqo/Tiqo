@@ -44,9 +44,18 @@ class _FileThumbState extends State<FileThumb> {
   Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
         future: _bytes,
         builder: (_, snap) => snap.data == null
-            ? ColoredBox(color: C.s3)
-            : Image.memory(snap.data!, fit: BoxFit.cover, cacheWidth: 320, gaplessPlayback: true, errorBuilder: (_, _, _) => ColoredBox(color: C.s3)),
+            ? _blank(snap.connectionState == ConnectionState.done)
+            : Image.memory(
+                snap.data!,
+                fit: BoxFit.cover,
+                cacheWidth: 320,
+                gaplessPlayback: true,
+                frameBuilder: (_, child, frame, now) => frame == null && !now ? _blank(false) : child,
+                errorBuilder: (_, _, _) => _blank(true),
+              ),
       );
+
+  Widget _blank(bool failed) => ColoredBox(color: C.s3, child: failed ? Center(child: Icon(Ic.gallery, size: 20, color: C.faint)) : null);
 }
 
 class _SkyThumb extends StatelessWidget {

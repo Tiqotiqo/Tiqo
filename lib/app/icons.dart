@@ -5,9 +5,10 @@ import 'package:solar_icons/solar_icons.dart';
 abstract final class Ic {
   static const database = SolarIconsOutline.database;
   static const gallery = SolarIconsOutline.galleryWide;
+  static const keyboard = SolarIconsOutline.keyboard;
   static const sortIcon = SolarIconsOutline.sortVertical;
   static const volume2 = SolarIconsOutline.volumeLoud;
-  static const fileSpreadsheet = SolarIconsOutline.fileText;
+  static const fileSpreadsheet = Icons.table_chart_outlined;
   static const cloudRain = SolarIconsOutline.cloudRain;
   static const cloud = SolarIconsOutline.cloud;
   static const cloudSun = SolarIconsOutline.cloudSun;
@@ -34,7 +35,7 @@ abstract final class Ic {
   static const house = SolarIconsOutline.home2;
   static const briefcase = SolarIconsOutline.caseRound;
   static const globe = SolarIconsOutline.global;
-  static const book2 = SolarIconsOutline.bookBookmark;
+  static const book2 = SolarIconsOutline.bookBookmarkMinimalistic;
   static const heart = SolarIconsOutline.heart;
   static const star = SolarIconsOutline.star;
   static const barbell = SolarIconsOutline.dumbbellSmall;
@@ -58,6 +59,9 @@ abstract final class Ic {
   static const arrowDownUp = SolarIconsOutline.sortVertical;
   static const ban = SolarIconsOutline.forbidden;
   static const block = SolarIconsOutline.forbidden;
+  static const files = SolarIconsOutline.folderWithFiles;
+  static const table = Icons.table_chart_outlined;
+  static const sketch = SolarIconsOutline.palette2;
   static const book = SolarIconsOutline.book;
   static const calendar = SolarIconsOutline.calendar;
   static const calendarClock = SolarIconsOutline.calendarDate;
@@ -82,7 +86,7 @@ abstract final class Ic {
   static const clockAlert = SolarIconsOutline.alarm;
   static const clockCheck = SolarIconsOutline.history;
   static const close = Icons.close_rounded;
-  static const columns3 = SolarIconsOutline.widget;
+  static const columns3 = Icons.view_week_outlined;
   static const split = SolarIconsOutline.mirrorLeft;
   static const transfer = SolarIconsOutline.transferHorizontal;
   static const copy = SolarIconsOutline.copy;
@@ -109,7 +113,7 @@ abstract final class Ic {
   static const layoutGrid = SolarIconsOutline.widget;
   static const lightning = SolarIconsOutline.bolt;
   static const link = SolarIconsOutline.link;
-  static const list = SolarIconsOutline.list;
+  static const list = SolarIconsOutline.hamburgerMenu;
   static const listChecks = SolarIconsOutline.checklist;
   static const listPlus = SolarIconsOutline.widgetAdd;
   static const listTodo = SolarIconsOutline.checklistMinimalistic;
@@ -178,7 +182,7 @@ abstract final class Ic {
   static const sunrise = SolarIconsOutline.sunrise;
   static const tag = SolarIconsOutline.tag;
   static const target = SolarIconsOutline.target;
-  static const board = SolarIconsOutline.routing2;
+  static const board = SolarIconsOutline.threeSquares;
   static const timer = SolarIconsOutline.stopwatch;
   static const trash2 = SolarIconsOutline.trashBinMinimalistic;
   static const triangleAlert = SolarIconsOutline.dangerTriangle;
@@ -192,7 +196,7 @@ abstract final class Ic {
 abstract final class IcF {
   static const database = SolarIconsBold.database;
   static const volume2 = SolarIconsBold.volumeLoud;
-  static const fileSpreadsheet = SolarIconsBold.fileText;
+  static const fileSpreadsheet = Icons.table_chart_rounded;
   static const cloudRain = SolarIconsBold.cloudRain;
   static const cloud = SolarIconsBold.cloud;
   static const cloudSun = SolarIconsBold.cloudSun;
@@ -217,7 +221,7 @@ abstract final class IcF {
   static const house = SolarIconsBold.home2;
   static const briefcase = SolarIconsBold.caseRound;
   static const globe = SolarIconsBold.global;
-  static const book2 = SolarIconsBold.bookBookmark;
+  static const book2 = SolarIconsBold.bookBookmarkMinimalistic;
   static const heart = SolarIconsBold.heart;
   static const star = SolarIconsBold.star;
   static const barbell = SolarIconsBold.dumbbellSmall;
@@ -241,6 +245,9 @@ abstract final class IcF {
   static const arrowDownUp = SolarIconsBold.sortVertical;
   static const ban = SolarIconsBold.forbidden;
   static const block = SolarIconsBold.forbidden;
+  static const files = SolarIconsBold.folderWithFiles;
+  static const table = Icons.table_chart_rounded;
+  static const sketch = SolarIconsBold.palette2;
   static const book = SolarIconsBold.book;
   static const calendar = SolarIconsBold.calendar;
   static const calendarClock = SolarIconsBold.calendarDate;
@@ -265,7 +272,7 @@ abstract final class IcF {
   static const clockAlert = SolarIconsBold.alarm;
   static const clockCheck = SolarIconsBold.history;
   static const close = Icons.close_rounded;
-  static const columns3 = SolarIconsBold.widget;
+  static const columns3 = Icons.view_week_rounded;
   static const copy = SolarIconsBold.copy;
   static const copySimple = SolarIconsBold.copy;
   static const cornerLeftUp = SolarIconsBold.undoLeft;
@@ -290,7 +297,7 @@ abstract final class IcF {
   static const layoutGrid = SolarIconsBold.widget;
   static const lightning = SolarIconsBold.bolt;
   static const link = SolarIconsBold.link;
-  static const list = SolarIconsBold.list;
+  static const list = SolarIconsBold.hamburgerMenu;
   static const listChecks = SolarIconsBold.checklist;
   static const listPlus = SolarIconsBold.widgetAdd;
   static const listTodo = SolarIconsBold.checklistMinimalistic;
@@ -359,7 +366,7 @@ abstract final class IcF {
   static const sunrise = SolarIconsBold.sunrise;
   static const tag = SolarIconsBold.tag;
   static const target = SolarIconsBold.target;
-  static const board = SolarIconsBold.routing2;
+  static const board = SolarIconsBold.threeSquares;
   static const timer = SolarIconsBold.stopwatch;
   static const trash2 = SolarIconsBold.trashBinMinimalistic;
   static const triangleAlert = SolarIconsBold.dangerTriangle;

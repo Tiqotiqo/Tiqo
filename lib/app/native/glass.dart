@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../data/app_state.dart';
 import '../tokens.dart';
+import '../veil_map.dart';
 import '../wallpaper.dart';
 import 'win_native.dart' show isLinuxDesktop;
 
@@ -17,8 +18,13 @@ abstract final class WindowGlass {
   static GlassMode get mode => _mode;
   static bool get on => _mode != GlassMode.solid;
 
-  static double get frame => _mode == GlassMode.clear ? (C.light ? .52 : .34) : .68;
-  static double get card => _mode == GlassMode.clear ? (C.light ? .66 : .56) : .82;
+  static double get frame => _least(C.bg);
+  static double get card => _least(C.s1);
+
+  static double _least(Color veil) {
+    final a = veilOver(C.light ? const Color(0xFF000000) : const Color(0xFFFFFFFF), veil, _mode == GlassMode.clear ? (C.light ? .68 : .34) : (C.light ? .8 : .255), light: C.light);
+    return (a + .01).clamp(0.0, .97);
+  }
 
   static GlassMode get _saved => GlassMode.values.asNameMap()[AppState.instance.setting<String>('windowGlass', 'solid')] ?? GlassMode.solid;
 
@@ -46,7 +52,15 @@ abstract final class WindowGlass {
 
   static void _use(GlassMode m) {
     _mode = m;
-    C.clear = m == GlassMode.clear;
+    tones();
+  }
+
+  static void tones() {
+    final clear = _mode == GlassMode.clear, over = _mode == GlassMode.soft || (!clear && Wallpaper.instance.active);
+    if (clear == C.clear && over == C.over) return;
+    C.clear = clear;
+    C.over = over;
+    _repaint();
   }
 
   static Future<bool> _tell(bool on) async {

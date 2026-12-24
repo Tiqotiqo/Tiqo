@@ -155,7 +155,7 @@ Future<String?> connectClaudeDesktop(int port, {required String token}) async {
   } catch (_) {}
   final home = Platform.environment['HOME'] ?? '';
   if (Platform.isMacOS && home.contains('/Library/Containers/')) {
-    return tr('macOS doesn\'t let Tiqotiqo edit that file. Copy the JSON below and paste it in the Claude Desktop settings.', 'macOS no deja que Tiqotiqo toque ese archivo. Copia el JSON de abajo y pégalo en los ajustes de Claude Desktop.');
+    return tr('macOS doesn\'t let Tiqotiqo edit that file. The setup is copied: paste it in Claude Desktop, Settings, Developer, Edit Config.', 'macOS no deja que Tiqotiqo toque ese archivo. La configuración está copiada: pégala en Claude Desktop, Ajustes, Desarrollador, Editar configuración.');
   }
   final xdg = Platform.environment['XDG_CONFIG_HOME'];
   final dir = Platform.isWindows

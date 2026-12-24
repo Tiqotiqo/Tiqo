@@ -16,6 +16,7 @@ import 'native/win_native.dart';
 import 'ui_scale.dart';
 import 'lang.dart';
 import 'tokens.dart';
+import 'veil_map.dart';
 
 bool get systemGlassSupported => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
@@ -61,9 +62,8 @@ class Wallpaper extends ChangeNotifier {
   ui.Image? image;
   Color? autoAccent;
   double lum = .3;
-  double lumLow = .1;
-  double lumHigh = .5;
   ui.Image? _soft;
+  VeilMap? _map, _softMap;
   StreamSubscription<void>? _plasma;
   Timer? _settle;
   Box? _blobs;
@@ -105,10 +105,18 @@ class Wallpaper extends ChangeNotifier {
   double get cell => _s.setting('bdCell:$kind', kind == 'cosmos' ? 3.0 : (kind == 'desktop' ? 4.0 : (kind == 'pastel' ? 10.0 : 7.0)));
   double get dot => _s.setting('bdDot', .9);
   double get mix => _s.setting('bdMix', 1.0);
-  double get backDim => picture ? pictureVeil(panel: false) : (_s.setting('bdBackDim', .12) + max(0.0, lum - .45) * .55).clamp(0.0, .9);
-  double get panelDim => picture ? pictureVeil(panel: true) : (_s.setting('bdPanelDim', .42) + max(0.0, lum - .35) * 1.1).clamp(0.0, .92);
 
-  double pictureVeil({required bool panel}) => autoVeil(light: C.light, low: lumLow, high: lumHigh, show: show, panel: panel);
+  double get panelDim => veilNeed(panel: true)?.reduce(max) ?? (_s.setting('bdPanelDim', .42) + max(0.0, lum - .35) * 1.1).clamp(0.0, .92);
+
+  VeilMap? get map => shown == _soft ? _softMap : _map;
+
+  List<double>? veilNeed({required bool panel, bool texture = false}) => map?.need(
+        veil: C.light ? Lt.s2 : Dk.bg,
+        limit: veilLimit(light: C.light, panel: panel, show: picture ? show : 1),
+        light: C.light,
+        least: picture ? .08 : (C.light ? .7 + (panel ? rawPanelDim : rawBackDim) * .28 : (panel ? rawPanelDim : rawBackDim)),
+        gaps: texture,
+      );
 
   double get rawBackDim => _s.setting('bdBackDim', .12);
   double get rawPanelDim => _s.setting('bdPanelDim', .42);
@@ -175,10 +183,13 @@ class Wallpaper extends ChangeNotifier {
     }
     if (gen != _loadGen) return;
     final accent = img == null ? null : await _dominant(img);
+    final map = img == null ? null : await VeilMap.of(img);
     if (gen != _loadGen) return;
     image = img;
     autoAccent = accent;
+    _map = map;
     _soft = null;
+    WindowGlass.tones();
     if (soft > 0) unawaited(_soften());
     if (!desktop) origin.value = Offset.zero;
     notifyListeners();
@@ -225,8 +236,10 @@ class Wallpaper extends ChangeNotifier {
         final pic = rec.endRecording();
         final out = await pic.toImage(size.width.round(), size.height.round());
         pic.dispose();
+        final map = await VeilMap.of(out);
         if (img != image) continue;
         _soft = out;
+        _softMap = map;
         _softFor = v;
         notifyListeners();
       }
@@ -291,8 +304,7 @@ class Wallpaper extends ChangeNotifier {
       final data = await small.toByteData(format: ui.ImageByteFormat.rawRgba);
       if (data == null) return null;
       var best = 0.0;
-      var lsum = 0.0;
-      final lums = <double>[];
+      var lsum = 0.0, n = 0;
       var r = 0.0, g = 0.0, b = 0.0, wsum = 0.0;
       for (var i = 0; i < data.lengthInBytes; i += 4) {
         final cr = data.getUint8(i) / 255, cg = data.getUint8(i + 1) / 255, cb = data.getUint8(i + 2) / 255;
@@ -300,7 +312,7 @@ class Wallpaper extends ChangeNotifier {
         final sat = mx == 0 ? 0.0 : (mx - mn) / mx;
         final l = .299 * cr + .587 * cg + .114 * cb;
         lsum += l;
-        lums.add(l);
+        n++;
         final w = pow(sat, 2) * (mx > .25 ? 1 : .1);
         if (w > best) best = w.toDouble();
         r += cr * w;
@@ -308,10 +320,7 @@ class Wallpaper extends ChangeNotifier {
         b += cb * w;
         wsum += w;
       }
-      lum = lsum / lums.length;
-      lums.sort();
-      lumLow = lums[(lums.length * .04).floor()];
-      lumHigh = lums[(lums.length * .96).floor()];
+      lum = lsum / n;
       if (wsum < .001) return null;
       final hsl = HSLColor.fromColor(Color.fromARGB(255, (r / wsum * 255).round(), (g / wsum * 255).round(), (b / wsum * 255).round()));
       return hsl.withSaturation(max(.6, hsl.saturation)).withLightness(hsl.lightness.clamp(.55, .68)).toColor();
@@ -406,18 +415,6 @@ class Wallpaper extends ChangeNotifier {
   }
 }
 
-double autoVeil({required bool light, required double low, required double high, required double show, required bool panel}) {
-  final t = (show - .5) * 2;
-  if (light) {
-    final from = low;
-    final to = panel ? .85 - .05 * t : .76 - .08 * t;
-    return ((to - from) / (.99 - from)).clamp(.08, .96);
-  }
-  final from = high;
-  final to = panel ? .19 + .05 * t : .25 + .07 * t;
-  return (1 - to / max(from, .01)).clamp(.08, .94);
-}
-
 Future<Uint8List?> readFileBytes(String path) async {
   if (kIsWeb) return null;
   return readNativeFile(path);
@@ -500,12 +497,18 @@ class RenderBackdrop extends RenderBox {
     final o = local + w.origin.value;
     final scr = w.desktop && w.screen != Size.zero ? w.screen : windowLogicalSize();
     final tex = _textured ? w.texture : (w.rootTexture && _extraDim >= 0 ? w.texture : 4);
-    final dim = _extraDim < 0 ? w.picture ? 0.0 : (w.rawBackDim * .6 + max(0.0, w.lum - .55) * .3).clamp(0.0, .9) : (w.backDim + _extraDim).clamp(0.0, .95);
+    final place = (offset - local - w.origin.value) & scr;
+    final veil = C.light ? Lt.s2 : Dk.bg;
+    void cover() {
+      final need = w.veilNeed(panel: _extraDim < 0, texture: tex != 4);
+      if (need != null) w.map!.paint(canvas, coverBox(place, img.width.toDouble(), img.height.toDouble()), need, veil);
+      if (_extraDim > 0) canvas.drawRect(rect, Paint()..color = veil.withValues(alpha: _extraDim));
+    }
     if (prog == null || (w.picture && tex == 4)) {
       canvas.save();
       canvas.clipRect(rect);
-      paintImage(canvas: canvas, rect: (offset - local - w.origin.value) & scr, image: img, fit: BoxFit.cover, filterQuality: FilterQuality.medium);
-      canvas.drawRect(rect, Paint()..color = (C.light ? Lt.s2 : Colors.black).withValues(alpha: dim));
+      paintImage(canvas: canvas, rect: place, image: img, fit: BoxFit.cover, filterQuality: FilterQuality.medium);
+      cover();
       canvas.restore();
       return;
     }
@@ -521,13 +524,16 @@ class RenderBackdrop extends RenderBox {
       ..setFloat(8, w.cell)
       ..setFloat(9, w.dot)
       ..setFloat(10, tex == 4 ? 0 : w.mix)
-      ..setFloat(11, C.light ? 0 : dim)
+      ..setFloat(11, 0)
       ..setFloat(12, (tex == 4 ? 3 : tex).toDouble())
       ..setImageSampler(0, img);
     canvas.save();
     canvas.translate(offset.dx, offset.dy);
     canvas.drawRect(Offset.zero & size, Paint()..shader = sh);
-    if (C.light) canvas.drawRect(Offset.zero & size, Paint()..color = Lt.s2.withValues(alpha: dim));
+    canvas.restore();
+    canvas.save();
+    canvas.clipRect(rect);
+    cover();
     canvas.restore();
   }
 }

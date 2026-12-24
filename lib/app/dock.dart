@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../data/app_state.dart';
 import '../mobile/m_kit.dart';
 import '../mobile/m_menu.dart' show showMMenu;
+import '../ui/motion/motion.dart' show markOrigin, spotOf;
 import 'icons.dart';
 import 'lang.dart';
 import 'nav.dart';
@@ -68,10 +69,10 @@ IconData destBold(Dest d) => switch (d) {
       Dest.settings => IcF.settings,
       Dest.personalize => IcF.palette,
       Dest.notes => IcF.notebook,
-      Dest.canvas => IcF.pencilLine,
+      Dest.canvas => IcF.sketch,
       Dest.study => IcF.student,
-      Dest.files => IcF.file,
-      Dest.ai => IcF.sparkle,
+      Dest.files => IcF.files,
+      Dest.ai => IcF.chatAi,
       Dest.library => IcF.book2,
       Dest.data => IcF.database,
     };
@@ -91,13 +92,17 @@ IconData destLine(Dest d) => switch (d) {
       Dest.settings => Ic.settings,
       Dest.personalize => Ic.palette,
       Dest.notes => Ic.notebook,
-      Dest.canvas => Ic.pencilLine,
+      Dest.canvas => Ic.sketch,
       Dest.study => Ic.student,
-      Dest.files => Ic.file,
-      Dest.ai => Ic.sparkle,
+      Dest.files => Ic.files,
+      Dest.ai => Ic.chatAi,
       Dest.library => Ic.book2,
       Dest.data => Ic.database,
     };
+
+bool get _scene => Nav.instance.dest == Dest.focus && AppState.instance.setting<String>('focusBgScene', '').isNotEmpty;
+bool get _light => C.light && !_scene;
+Color get _ink => _scene ? Dk.text : C.text;
 
 class Dock extends StatefulWidget {
   const Dock({super.key, required this.child, this.fab, this.selection});
@@ -285,7 +290,7 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
           child: NotificationListener<ScrollUpdateNotification>(onNotification: _onScroll, child: widget.child),
         ),
       ),
-      if (!hide && !(nav.dest == Dest.focus && AppState.instance.setting<String>('focusBgScene', '').isNotEmpty)) Positioned(
+      if (!hide && !_scene) Positioned(
         left: 0,
         right: 0,
         bottom: 0,
@@ -365,7 +370,7 @@ class _DockState extends State<Dock> with TickerProviderStateMixin, WidgetsBindi
                         width: _max(0, _slot * (_to.value - _from.value) + _mark),
                         bottom: lerpDouble(5, 7, c),
                         height: 2.5,
-                        child: Opacity(opacity: _shown.value, child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(2), color: C.text))),
+                        child: Opacity(opacity: _shown.value, child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(2), color: _ink))),
                       ),
                     Positioned.fill(
                       left: _inset,
@@ -438,6 +443,7 @@ class _DockAddState extends State<DockAdd> {
           onTapUp: (_) {
             setState(() => _down = false);
             HapticFeedback.selectionClick();
+            markOrigin(spotOf(context));
             widget.onTap();
           },
           child: LayoutBuilder(
@@ -453,7 +459,7 @@ class _DockAddState extends State<DockAdd> {
                     scale: _down ? .86 : 1,
                     duration: Duration(milliseconds: _down ? 120 : 320),
                     curve: _down ? Mo.enter : Mo.pop,
-                    child: Icon(Ic.mAddRounded, size: 28, color: Tq.of(context).accent),
+                    child: Icon(Ic.mAddRounded, size: 28, color: _scene ? _ink : Tq.of(context).accent),
                   ),
                 ),
               ),
@@ -478,7 +484,7 @@ class DockGlass extends StatelessWidget {
     final r = BorderRadius.vertical(top: top, bottom: bottom);
     // Cristal: desenfoque fuerte que además aviva el color de lo que pasa por debajo, relleno muy translúcido,
     // y un canto que coge luz arriba y se apaga hacia abajo. Nada de halos: la luz está en el borde, no alrededor.
-    final light = C.light;
+    final light = _light;
     return Container(
       width: width,
       height: height,
@@ -617,7 +623,7 @@ class _Item extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = destShort(dest);
-    final tint = Color.lerp(C.text.withValues(alpha: .5), C.text, lit)!;
+    final tint = Color.lerp(_ink.withValues(alpha: _scene ? .66 : .5), _ink, lit)!;
     return Semantics(
       button: true,
       selected: lit > .5,

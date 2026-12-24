@@ -99,7 +99,7 @@ class _SecTab extends StatelessWidget {
             on: on,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             builder: (h) => SizedBox(
-              height: 34,
+              height: MediaQuery.sizeOf(context).width < 600 ? Sp.x3 : 34,
               child: Row(children: [
                 Icon(sec.icon, size: 16, color: on || h ? C.text : C.faint),
                 const SizedBox(width: 10),
@@ -143,7 +143,7 @@ class _Groups extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
         final groups = <(String?, List<_It>)>[];
         for (final it in items) {
-          if (groups.isEmpty || it.group != null) groups.add((it.group, []));
+          if (groups.isEmpty || (it.group != null && it.group != groups.last.$1)) groups.add((it.group, []));
           groups.last.$2.add(it);
         }
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -488,10 +488,11 @@ class _BackupStripState extends State<BackupStrip> {
       for (final (i, b) in _all.indexed) PickOpt(i, '${fmtDay(b.$2, now)} · ${fmtTime(b.$2)}', sub: b.$3 >= 1 << 20 ? '${(b.$3 / (1 << 20)).toStringAsFixed(1)} MB' : '${max(1, b.$3 >> 10)} KB', icon: Ic.archive),
     ]);
     if (pick == null || !mounted) return;
-    final ok = await confirmSq(context, tr('Restore this copy?', '¿Recuperar esta copia?'), tr('It is merged with what you have now. You can undo it.', 'Se une con lo que tienes ahora. Se puede deshacer.'), ok: tr('Restore', 'Recuperar'));
+    final ok = await confirmSq(context, tr('Restore this copy?', '¿Recuperar esta copia?'), tr('It joins what you have now. If something is in both, the copy wins, settings included. How it is right now is saved first.', 'Se une con lo que tienes ahora. Si algo está en los dos sitios, gana lo de la copia, también en los ajustes. Antes se guarda cómo está ahora mismo.'), ok: tr('Restore', 'Recuperar'));
     if (!ok || !mounted) return;
     try {
       final bytes = await readFileBytes(_all[pick].$1);
+      if (await AutoBackup.beforeImport() == null) throw const FormatException();
       final n = AppState.instance.importJson(utf8.decode(bytes!));
       if (mounted) toast(context, tr('$n items restored', '$n elementos recuperados'), undo: true);
     } catch (_) {

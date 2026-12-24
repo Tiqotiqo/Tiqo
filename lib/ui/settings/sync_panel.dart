@@ -64,14 +64,14 @@ class _SyncPanelState extends State<SyncPanel> {
     final last = DateTime.tryParse(_s.setting<String>('syncLast', ''));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SegTabs<String>(
-        items: [('', tr('Off', 'Apagada'), null), if (_desktop) ('folder', tr('Folder', 'Carpeta'), null), ('webdav', 'WebDAV', null)],
+        items: [('', tr('Off', 'Apagada'), null), if (_desktop) ('folder', tr('Folder', 'Carpeta'), null), ('webdav', tr('Your cloud', 'Tu nube'), null)],
         value: _mode == 'folder' && !_desktop ? '' : _mode,
         onChanged: _setMode,
       ),
       const SizedBox(height: Sp.md),
       if (_mode == '')
         Text(
-          tr('Right now everything stays on this device. With a synced folder or WebDAV (Nextcloud, Koofr, your NAS) ', 'Ahora todo se queda en este dispositivo. Con una carpeta sincronizada o WebDAV (Nextcloud, Koofr, tu NAS) ') +
+          tr('Right now everything stays on this device. With ${_desktop ? 'a synced folder or ' : ''}your own cloud (Nextcloud, Koofr, any with WebDAV) ', 'Ahora todo se queda en este dispositivo. Con ${_desktop ? 'una carpeta sincronizada o ' : ''}tu propia nube (Nextcloud, Koofr, cualquiera con WebDAV) ') +
           tr('you have the same on all of them, with no Tiqotiqo servers.', 'lo tienes igual en todos, sin servidores de Tiqotiqo.'),
           style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.45),
         ),
@@ -85,7 +85,7 @@ class _SyncPanelState extends State<SyncPanel> {
           Btn(dir.isEmpty ? tr('Choose folder', 'Elegir carpeta') : tr('Change', 'Cambiar'), icon: Ic.folder, dense: true, onTap: _pickFolder),
         ]),
         const SizedBox(height: Sp.sm),
-        Text(tr('On your phone, use WebDAV (or Syncthing with the same folder).', 'En el móvil usa WebDAV (o Syncthing con la misma carpeta).'), style: TextStyle(fontSize: Fs.xs, color: C.faint)),
+        Text(tr('On your phone, use "Your cloud" (or Syncthing with the same folder).', 'En el móvil usa «Tu nube» (o Syncthing con la misma carpeta).'), style: TextStyle(fontSize: Fs.xs, color: C.faint)),
       ],
       if (_mode == 'webdav') ...[
         Field(controller: _url, hint: 'https://tu-servidor/remote.php/dav/files/usuario/', icon: Ic.link, mono: true, onChanged: (t) => _s.setSetting('syncUrl', t.trim())),
