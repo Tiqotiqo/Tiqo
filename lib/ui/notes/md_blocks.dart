@@ -15,6 +15,7 @@ import 'package:re_highlight/styles/github.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../../app/theme.dart' show Tq, appFont;
+import '../../data/vault.dart' show Vault;
 import '../../logic/note_gaps.dart';
 import 'marker_layer.dart';
 import '../../app/icons.dart';
@@ -23,12 +24,14 @@ import '../common.dart' show toast;
 import '../kit.dart';
 import 'md_extras.dart';
 import 'note_embeds.dart' show DrawingBlock;
+import 'note_face.dart' show plainLine;
 import 'note_md.dart' show openNoteLink;
+import 'note_refs.dart';
 import '../../app/lang.dart';
 import '../database/db_block.dart' show DbBlock;
 import '../library/book_blocks.dart' show BookBlock, ShelfBlock;
 
-final _callout = RegExp(r'^> ?\[!(\w+)\][+-]? ?(.*)$');
+final _callout = RegExp(r'^> ?\[!(\w+)\]([+-]?) ?(.*)$');
 final _mathFence = RegExp(r'^\s*\$\$\s*$');
 final _mathLine = RegExp(r'^\s*\$\$(.+)\$\$\s*$');
 
@@ -54,11 +57,12 @@ String prepRich(String body) {
         i++;
         inner.add(lines[i].replaceFirst(RegExp(r'^> ?'), ''));
       }
+      final tick = '`' * inner.fold(3, (n, l) => max(n, (RegExp(r'^\s*(`{3,})').firstMatch(l)?.group(1)!.length ?? 0) + 1));
       out
-        ..add('```callout-${c.group(1)!.toLowerCase()}')
-        ..add(c.group(2)!.trim())
+        ..add('$tick${switch (c.group(2)) { '-' => 'fold', '+' => 'open', _ => 'callout' }}-${c.group(1)!.toLowerCase()}')
+        ..add(c.group(3)!.trim())
         ..addAll(inner)
-        ..add('```');
+        ..add(tick);
       continue;
     }
     final one = _mathLine.firstMatch(l);
@@ -171,6 +175,10 @@ class InkBuilder extends MarkdownElementBuilder {
       out.add(WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, style: s, child: InlineMath(e.textContent, style: s, fallback: e.textContent)));
       return;
     }
+    if (e.tag == 'ref') {
+      out.add(refSpan(e, s));
+      return;
+    }
     final href = e.attributes['href'];
     if (e.tag == 'a' && href != null) tap = TapGestureRecognizer()..onTap = () => openNoteLink(context, href);
     for (final n in e.children ?? const <md.Node>[]) {
@@ -198,15 +206,24 @@ class RichBlockBuilder extends MarkdownElementBuilder {
     }
     var code = element.textContent;
     if (code.endsWith('\n')) code = code.substring(0, code.length - 1);
-    if (lang == 'embed') return EmbedBlock(source: code, depth: depth, trail: trail);
-    if (DrawingBlock.langs[lang] case final sketch? when !code.contains(' ')) return DrawingBlock(id: code, sketch: sketch);
+    if (lang == 'embed') {
+      final block = EmbedBlock(source: code, depth: depth, trail: trail);
+      final n = depth == 0 ? Vault.instance.byTitle(code.split('|').first.split('#').first.trim()) : null;
+      return n == null ? block : RefBlockMenu(kind: 'note', id: n.id, child: block);
+    }
+    if (DrawingBlock.langs[lang] case final sketch? when !code.contains(' ')) {
+      final id = code.trim().split('\n').first.trim();
+      return RefBlockMenu(kind: Vault.instance.boards.containsKey(id) ? 'board' : 'sketch', id: id, child: DrawingBlock(id: code, sketch: sketch));
+    }
     if (lang == 'mermaid') return FlowDiagram(source: code);
     if (lang == 'book') return BookBlock(id: code);
     if (lang == 'books') return ShelfBlock(filter: code);
-    if (lang == 'db' || lang == 'database') return DbBlock(code: code);
+    if (lang == 'db' || lang == 'database') return RefBlockMenu(kind: 'db', id: code.trim().split('\n').first.trim(), child: DbBlock(code: code));
     if (lang == 'audio') return AudioBlock.fromCode(code) ?? CodeBlock(code: code, lang: lang);
     if (lang == 'math' || lang == 'latex' || lang == 'tex' || lang == 'katex') return MathBlock(code);
-    if (lang.startsWith('callout-')) return Callout(kind: lang.substring(8), source: code, styleSheet: styleSheet, depth: depth, trail: trail);
+    if (RegExp(r'^(callout|fold|open)-(\w+)$').firstMatch(lang) case final m?) {
+      return Callout(kind: m[2]!, fold: switch (m[1]) { 'fold' => true, 'open' => false, _ => null }, source: code, styleSheet: styleSheet, depth: depth, trail: trail);
+    }
     return CodeBlock(code: code, lang: lang);
   }
 }
@@ -325,13 +342,15 @@ class MathBlock extends StatelessWidget {
       );
 }
 
-class Callout extends StatelessWidget {
-  const Callout({super.key, required this.kind, required this.source, this.styleSheet, this.depth = 0, this.trail = const {}});
+class Callout extends StatefulWidget {
+  const Callout({super.key, required this.kind, required this.source, this.fold, this.styleSheet, this.depth = 0, this.trail = const {}});
   final int depth;
   final Set<String> trail;
   final String kind;
   final String source;
   final MarkdownStyleSheet? styleSheet;
+
+  final bool? fold;
 
   static (IconData, Color, String) look(String k) => switch (k) {
         'tip' || 'hint' || 'consejo' || 'truco' => (Ic.sparkle, C.green, tr('Tip', 'Consejo')),
@@ -348,26 +367,85 @@ class Callout extends StatelessWidget {
       };
 
   @override
+  State<Callout> createState() => _CalloutState();
+}
+
+class _CalloutState extends State<Callout> {
+  late bool _open = widget.fold != true;
+
+  Widget _md(String data) => MarkerLayer(
+        child: MarkdownBody(
+          data: prepRich(data),
+          softLineBreak: true,
+          styleSheet: widget.styleSheet,
+          builders: {'pre': RichBlockBuilder(styleSheet: widget.styleSheet, depth: widget.depth, trail: widget.trail), 'math': InlineMathBuilder(), ...InkBuilder.both(layer: true), 'icon': IconBuilder(), 'ref': RefBuilder()},
+          inlineSyntaxes: [RefSyntax(), InlineMathSyntax(), GapSyntax(), MarkSyntax(), IconSyntax()],
+          onTapLink: (_, href, _) => openNoteLink(context, href),
+        ),
+      );
+
+  @override
   Widget build(BuildContext context) {
-    final (icon, raw, name) = look(kind);
-    final color = pigment(raw);
+    final kind = widget.kind, source = widget.source;
     final nl = source.indexOf('\n');
     final title = (nl < 0 ? source : source.substring(0, nl)).trim();
     final body = nl < 0 ? '' : source.substring(nl + 1).trim();
+    if (kind == 'columns' || kind == 'columnas') return _columns(title, body);
+    final toggle = kind == 'toggle' || kind == 'desplegable';
+    final folds = toggle || widget.fold != null;
+    final (icon, raw, name) = Callout.look(kind);
+    final color = pigment(raw);
+    final chevron = AnimatedRotation(turns: _open ? .25 : 0, duration: reduceMotion ? Duration.zero : Mo.base, curve: Mo.settle, child: Icon(Ic.chevronRight, size: 14, color: C.faint));
+    Widget head = Row(children: [
+      toggle ? chevron : Icon(icon, size: 16, color: color),
+      const SizedBox(width: Sp.sm),
+      Expanded(child: Text(title.isEmpty ? (toggle ? tr('Details', 'Detalles') : name) : plainLine(title), style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text))),
+      if (folds && !toggle) chevron,
+    ]);
+    if (folds) {
+      head = Semantics(
+        button: true,
+        expanded: _open,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(padding: EdgeInsets.symmetric(vertical: touchUI(context) ? 10 : 2), child: head),
+          ),
+        ),
+      );
+    }
+    final inside = body.isEmpty || !_open ? const SizedBox(width: double.infinity) : Padding(padding: EdgeInsets.only(top: 6, left: toggle ? 22 : 0), child: _md(body));
+    final content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      head,
+      folds ? AnimatedSize(duration: reduceMotion ? Duration.zero : Mo.slow, curve: Mo.settle, alignment: Alignment.topCenter, child: inside) : inside,
+    ]);
+    if (toggle) return Padding(padding: const EdgeInsets.symmetric(vertical: Sp.xs), child: content);
     return Container(
       margin: const EdgeInsets.symmetric(vertical: Sp.sm),
       padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.md, Sp.md + 2, Sp.md),
       decoration: BoxDecoration(color: Color.alphaBlend(color.withValues(alpha: C.light ? .1 : .09), C.light ? C.s2 : C.s3), borderRadius: BorderRadius.circular(R.md)),
+      child: content,
+    );
+  }
+
+  Widget _columns(String title, String body) {
+    final parts = [for (final p in body.split(RegExp(r'^[ \t]*-{3,}[ \t]*$', multiLine: true))) p.trim()];
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Sp.xs),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 8),
-          Expanded(child: Text(title.isEmpty ? name : title, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text))),
-        ]),
-        if (body.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          MarkerLayer(child: MarkdownBody(data: body, styleSheet: styleSheet, builders: {'pre': RichBlockBuilder(styleSheet: styleSheet, depth: depth, trail: trail), 'math': InlineMathBuilder(), ...InkBuilder.both(layer: true), 'icon': IconBuilder()}, inlineSyntaxes: [InlineMathSyntax(), GapSyntax(), MarkSyntax(), IconSyntax()], onTapLink: (_, href, _) => openNoteLink(context, href))),
-        ],
+        if (title.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: Sp.sm), child: Text(plainLine(title), style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text))),
+        LayoutBuilder(builder: (context, box) {
+          final side = box.maxWidth >= parts.length * 190;
+          return Flex(
+            direction: side ? Axis.horizontal : Axis.vertical,
+            crossAxisAlignment: side ? CrossAxisAlignment.start : CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            spacing: side ? Sp.xl : Sp.lg,
+            children: [for (final p in parts) side ? Expanded(child: _md(p)) : _md(p)],
+          );
+        }),
       ]),
     );
   }
@@ -522,7 +600,7 @@ class FlowDiagram extends StatelessWidget {
     );
   }
 
-  static TextStyle get _font => TextStyle(fontSize: Fs.sm, height: 1.3, fontWeight: FontWeight.w500, color: C.text);
+  static TextStyle get _font => TextStyle(fontFamily: appFont, fontSize: Fs.sm, height: 1.3, fontWeight: FontWeight.w500, color: C.text);
 
   static void _layout(Map<String, _Node> nodes, List<_Edge> edges, bool lr) {
     final out = <String, List<String>>{};

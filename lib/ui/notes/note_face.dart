@@ -4,8 +4,10 @@ import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../data/vault.dart';
 import '../../logic/flashcards.dart' show plainGaps;
+import '../../logic/emojis.dart' show stickersToEmoji;
 import '../../logic/note_blocks.dart';
 import '../../logic/note_gaps.dart' show MarkSyntax;
+import '../../logic/note_inks.dart' show stripInk;
 import '../dots.dart' show pigment;
 import '../kit.dart';
 import 'note_md.dart' show CheckMark;
@@ -23,7 +25,7 @@ final _tag = RegExp(r'(?<![\w#/&])#[\p{L}\d_/-]+', unicode: true);
 
 final _mark = RegExp(MarkSyntax.source);
 
-String plainLine(String l) => plainGaps(l)
+String plainLine(String l) => plainGaps(stickersToEmoji(stripInk(l)))
     .replaceAll(RegExp(r'\]\]\s+\[\['), ']], [[')
     .replaceAll(RegExp(r'!\[[^\]]*\]\([^)]*\)'), '')
     .replaceAllMapped(RegExp(r'!?\[\[([^\]|]+)(?:\|([^\]]*))?\]\]'), (m) => m[2] ?? m[1]!)
@@ -80,7 +82,7 @@ List<FaceLine> faceLines(String id, String body) {
       case BlockKind.quote:
         add(FaceKind.quote, plainLine(src.replaceAll(RegExp(r'^\s*> ?(\[!\w+\][+-]?)?', multiLine: true), '')));
       case BlockKind.table:
-        add(FaceKind.piece, src.split('\n').first.split('|').map(plainLine).where((x) => x.isNotEmpty).join(' · '), icon: Ic.columns3);
+        add(FaceKind.piece, src.split('\n').first.split('|').map(plainLine).where((x) => x.isNotEmpty).join(' · '), icon: Ic.table);
       case BlockKind.math:
         add(FaceKind.piece, tr('Formula', 'Fórmula'), icon: Ic.sigma);
       case BlockKind.embed:
@@ -92,7 +94,7 @@ List<FaceLine> faceLines(String id, String body) {
         switch (lang) {
           case 'board' || 'tablero' || 'sketch' || 'canvas' || 'lienzo':
             final name = v.boards[ref]?.title ?? v.sketches[ref]?.title;
-            if (name != null) add(FaceKind.piece, name, icon: v.boards.containsKey(ref) ? Ic.board : Ic.pencilLine);
+            if (name != null) add(FaceKind.piece, name, icon: v.boards.containsKey(ref) ? Ic.board : Ic.sketch);
           case 'db' || 'database':
             add(FaceKind.piece, v.dbs[ref]?.name ?? '', icon: Ic.database);
           case 'book':

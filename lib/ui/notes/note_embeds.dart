@@ -121,13 +121,13 @@ class DrawingBlock extends StatelessWidget {
     final b = v.boards[key], s = v.sketches[key];
     if (b == null && s == null) {
       return MissingBlock(
-        sketch ? Ic.pencilLine : Ic.board,
+        sketch ? Ic.sketch : Ic.board,
         sketch ? tr('This sketch was deleted', 'Este lienzo se borró') : tr('This canvas was deleted', 'Este tablero se borró'),
       );
     }
     void go() => open(key, sketch: b == null);
     return EmbedFrame(
-      icon: b == null ? Ic.pencilLine : Ic.board,
+      icon: b == null ? Ic.sketch : Ic.board,
       title: b?.title ?? s!.title,
       sub: b == null ? null : tr('${b.nodes.length} ${b.nodes.length == 1 ? 'card' : 'cards'}', '${b.nodes.length} ${b.nodes.length == 1 ? 'tarjeta' : 'tarjetas'}'),
       onOpen: go,
@@ -141,7 +141,7 @@ class DrawingBlock extends StatelessWidget {
               borderRadius: BorderRadius.circular(R.sm),
               child: SizedBox(
                 height: _heightFor(c.maxWidth, b != null ? _boardRatio(b) : (s!.thumb == null ? 4 : 1.9)),
-                child: b != null ? _BoardFace(b) : _SketchFace(s!),
+                child: b != null ? _BoardFace(b) : SketchFace(s!),
               ),
             ),
           ),
@@ -162,9 +162,10 @@ class _BoardFace extends StatelessWidget {
       ]);
 }
 
-class _SketchFace extends StatelessWidget {
-  const _SketchFace(this.s);
+class SketchFace extends StatelessWidget {
+  const SketchFace(this.s, {super.key, this.pad = Sp.md});
   final Sketch s;
+  final double pad;
 
   @override
   Widget build(BuildContext context) {
@@ -177,7 +178,7 @@ class _SketchFace extends StatelessWidget {
     }
     final sheet = ColoredBox(
       color: Colors.white,
-      child: Padding(padding: const EdgeInsets.all(Sp.md), child: Image.memory(b64Bytes(t), fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium)),
+      child: Padding(padding: EdgeInsets.all(pad), child: Image.memory(b64Bytes(t), fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium)),
     );
     return C.light ? sheet : ColorFiltered(colorFilter: ex.exDarkFilter, child: sheet);
   }
@@ -205,7 +206,7 @@ Future<String?> insertDrawing(BuildContext context, {required bool sketch}) asyn
   final pick = await pickOneSq<String>(context, sketch ? tr('Embed a sketch', 'Incrustar un lienzo') : tr('Embed a canvas', 'Incrustar un tablero'), [
     PickOpt('__new', sketch ? tr('New sketch', 'Nuevo lienzo') : tr('New canvas', 'Nuevo tablero'), icon: Ic.plus),
     if (sketch)
-      for (final s in recentSketches().take(60)) PickOpt(s.id, s.title, sub: s.folder.isEmpty ? null : s.folder, icon: Ic.pencilLine)
+      for (final s in recentSketches().take(60)) PickOpt(s.id, s.title, sub: s.folder.isEmpty ? null : s.folder, icon: Ic.sketch)
     else
       for (final b in recentBoards().take(60)) PickOpt(b.id, b.title, sub: tr('${b.nodes.length} cards', '${b.nodes.length} tarjetas'), icon: Ic.board),
   ]);

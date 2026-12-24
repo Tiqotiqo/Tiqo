@@ -6,12 +6,18 @@ import '../../app/icons.dart';
 import '../../app/native/win_native.dart' show openExternal;
 import '../../data/vault.dart';
 import '../../logic/note_gaps.dart';
+import '../../logic/note_refs.dart';
+import '../../logic/note_table.dart';
 import 'link_peek.dart';
 import 'marker_layer.dart';
 import '../../logic/note_blocks.dart';
+import '../../logic/note_inks.dart';
+import 'note_paint.dart';
 import '../kit.dart';
 import 'md_blocks.dart';
 import 'md_extras.dart';
+import 'note_refs.dart';
+import 'note_table.dart';
 import 'notes_view.dart' show NoteNav, mdStyle;
 
 final _codeOrLink = RegExp(r'`[^`\n]*`|\[\[([^\]\|]+)(\|[^\]]*)?\]\]');
@@ -39,7 +45,7 @@ void openNoteLink(BuildContext context, String? href, {String folder = ''}) {
     LinkPeek.answer = href;
     return;
   }
-  if (href == null || openBlobLink(context, href)) return;
+  if (href == null || openBlobLink(context, href) || openRef(context, href)) return;
   final nn = NoteNav.instance, v = Vault.instance;
   if (href.startsWith('tiqo-file:')) {
     openNoteFile(context, Uri.decodeComponent(href.substring(10)));
@@ -74,7 +80,7 @@ class CheckMark extends StatelessWidget {
 }
 
 class NoteMd extends StatelessWidget {
-  const NoteMd(this.data, {super.key, this.folder = '', this.depth = 0, this.trail = const {}, this.raw = false, this.onCheck});
+  const NoteMd(this.data, {super.key, this.folder = '', this.depth = 0, this.trail = const {}, this.raw = false, this.onCheck, this.onSource, this.p, this.align});
   final String data;
   final String folder;
   final int depth;
@@ -84,16 +90,26 @@ class NoteMd extends StatelessWidget {
   final bool raw;
   final void Function(int index)? onCheck;
 
+  final SourceChange? onSource;
+  final TextStyle? p;
+  final TextAlign? align;
+
   @override
   Widget build(BuildContext context) {
-    final style = mdStyle(context);
+    if (onSource != null && depth == 0 && !raw && data.contains('|')) {
+      final t = NoteTableData.parse(data);
+      if (t != null) return NoteTable(source: data, data: t, onSource: onSource!, folder: folder, trail: trail);
+    }
+    var style = mdStyle(context);
+    if (p != null) style = style.copyWith(p: p);
+    if (align != null) style = style.copyWith(textAlign: switch (align!) { TextAlign.center => WrapAlignment.center, TextAlign.right => WrapAlignment.end, _ => WrapAlignment.start });
     var n = 0;
     final text = MarkerLayer(child: MarkdownBody(
-      data: prepRich(raw ? data : linkify(prepEmbeds(data))),
+      data: prepRich(raw ? data : linkify(prepEmbeds(numberRefs(plainFootnotes(data))))),
       softLineBreak: true,
       styleSheet: style,
-      builders: {'pre': RichBlockBuilder(styleSheet: style, depth: depth, trail: trail), 'math': InlineMathBuilder(), ...InkBuilder.both(layer: true), 'icon': IconBuilder()},
-      inlineSyntaxes: [InlineMathSyntax(), GapSyntax(), MarkSyntax(), IconSyntax(), TagSyntax()],
+      builders: {'pre': RichBlockBuilder(styleSheet: style, depth: depth, trail: trail), 'math': InlineMathBuilder(), ...PaintBuilder.all(data), 'icon': IconBuilder(), 'ref': RefBuilder()},
+      inlineSyntaxes: [RefSyntax(), InlineMathSyntax(), GapSyntax(), MarkSyntax(), ColorSyntax(), FootSyntax(), StickerSyntax(), IconSyntax(), TagSyntax()],
       imageBuilder: (uri, title, alt) => noteImage(context, uri, title, alt),
       onTapLink: (text, href, title) => openNoteLink(context, href, folder: folder),
       checkboxBuilder: (on) {
@@ -106,7 +122,8 @@ class NoteMd extends StatelessWidget {
         );
       },
     ));
-    return depth == 0 && !raw && data.contains('[[') ? LinkPeek(child: text) : text;
+    final peek = depth == 0 && !raw && data.contains('[[') ? LinkPeek(child: text) : text;
+    return data.contains('](tiqo-') || (onSource != null && (raw || data.contains('![['))) ? RefScope(source: data, big: !raw && depth == 0 && onlyBooks(data), card: depth == 0, onSource: onSource, child: peek) : peek;
   }
 }
 

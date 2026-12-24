@@ -12,6 +12,7 @@ import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/vault.dart';
+import '../../logic/note_inks.dart' show stripInk;
 import '../../logic/graph_model.dart';
 import '../common.dart';
 import '../dots.dart' show pigment;
@@ -63,6 +64,8 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
   Offset _pan = Offset.zero;
   Size _size = Size.zero;
   bool _fitted = false;
+
+  bool _follow = false;
 
   String? _hover;
   String? _dragNode;
@@ -197,6 +200,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
       if (open) _openNode(n);
       return;
     }
+    _follow = false;
     _tripAt = null;
     _trip = (from: _toWorld(_size.center(Offset.zero)), zoom: _scale, to: open ? (_scale * 1.7).clamp(1.5, 4.0) : _scale, node: n, open: open);
     _wake();
@@ -248,8 +252,14 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
     }
     if (!_fitted && _size != Size.zero && sim.nodes.isNotEmpty) {
       _fit();
-      _fitted = true;
+      _fitted = _follow = true;
       changed = true;
+    } else if (_follow && _trip == null) {
+      if (_fit(reduceMotion ? 1 : .1)) {
+        changed = true;
+      } else if (!changed) {
+        _follow = false;
+      }
     }
     if (changed) {
       _frame++;
@@ -259,16 +269,20 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
     }
   }
 
-  void _fit() {
+  bool _fit([double k = 1]) {
     final ns = _sim?.nodes ?? const <GraphNode>[];
-    if (ns.isEmpty || _size == Size.zero) return;
+    if (ns.isEmpty || _size == Size.zero) return false;
     var r = Rect.fromCircle(center: ns.first.pos, radius: 1);
     for (final n in ns) {
       r = r.expandToInclude(Rect.fromCircle(center: n.pos, radius: 1));
     }
-    r = r.inflate(90);
-    _scale = min(_size.width / r.width, _size.height / r.height).clamp(.15, 1.6);
-    _pan = Offset(_size.width / 2, _size.height / 2) - r.center * _scale;
+    r = r.inflate(_size.width < 600 ? 44 : 90);
+    final to = min(_size.width / r.width, _size.height / r.height).clamp(.15, 1.6);
+    final middle = _size.center(Offset.zero), eye = Offset.lerp(_toWorld(middle), r.center, k)!;
+    final left = (to / _scale - 1).abs() > .004 || (eye - r.center).distance * to > .5;
+    _scale += (to - _scale) * k;
+    _pan = middle - eye * _scale;
+    return left;
   }
 
   Offset _toWorld(Offset p) => (p - _pan) / _scale;
@@ -299,6 +313,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
   GraphNode? _byId(String? id) => id == null ? null : _sim?.nodes.where((x) => x.id == id).firstOrNull;
 
   void _zoomAt(Offset at, double factor) {
+    _follow = false;
     final w = _toWorld(at);
     setState(() {
       _scale = (_scale * factor).clamp(.08, 6.0);
@@ -401,6 +416,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
     final step = HardwareKeyboard.instance.isShiftPressed ? 140.0 : 40.0;
     final c = Offset(_size.width / 2, _size.height / 2);
     final k = e.logicalKey;
+    if (const [LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowDown].contains(k)) _follow = false;
     if (k == LogicalKeyboardKey.equal || k == LogicalKeyboardKey.add || k == LogicalKeyboardKey.numpadAdd) {
       _zoomAt(c, 1.2);
     } else if (k == LogicalKeyboardKey.minus || k == LogicalKeyboardKey.numpadSubtract) {
@@ -472,6 +488,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                       },
                       onPointerDown: (e) {
                         _focus.requestFocus();
+                        _follow = false;
                         if (_trip?.open ?? false) return;
                         _trip = null;
                         final n = _hit(e.localPosition);
@@ -575,7 +592,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                   : Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        IconBtn(Ic.maximize2, tip: tr('Fit', 'Encuadrar'), size: 40, iconSize: 17, onTap: () => setState(_fit)),
+                        IconBtn(Ic.maximize2, tip: tr('Fit', 'Encuadrar'), size: 40, iconSize: 17, onTap: () => setState(() => _fit())),
                         IconBtn(Ic.settings, tip: tr('Graph settings', 'Ajustes del grafo'), size: 40, iconSize: 17, onTap: () => setState(() => _panel = true)),
                       ],
                     ),
@@ -601,7 +618,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
   Widget _preview(GraphNode n) {
     final note = Vault.instance.notes[n.noteId];
     if (note == null) return const SizedBox();
-    final body = note.body.replaceAll(Note.linkRe, '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final body = stripInk(note.body).replaceAll(Note.linkRe, '').replaceAll(RegExp(r'\s+'), ' ').trim();
     return Container(
       width: min(248.0, max(160.0, _size.width - 28)),
       padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md - 2, Sp.md, Sp.md - 2),
@@ -1108,6 +1125,7 @@ class _GraphPainter extends CustomPainter {
     final seen = (_seenRect(size)).inflate(40 / scale);
     final names = <(GraphNode, double, double, bool)>[];
     final textOpacity = ((scale - .3 + s.textFade * .12) / .25).clamp(0.0, 1.0);
+    final hubs = textOpacity >= .9 ? const <GraphNode>{} : ([for (final n in nodes) if (n.degree > 2 && n.kind != GraphKind.ghost) n]..sort((a, b) => b.degree.compareTo(a.degree))).take(8).toSet();
     final fill = Paint();
     for (final n in nodes) {
       final gn = grow[n.id] ?? 1;
@@ -1134,7 +1152,7 @@ class _GraphPainter extends CustomPainter {
         if (isHover) canvas.drawCircle(n.pos, r + 5, fill..color = accent.withValues(alpha: .18));
         canvas.drawCircle(n.pos, r, fill..color = c);
       }
-      final alpha = (isHover || (highlight && near) ? 1.0 : (dim ? textOpacity * .15 : textOpacity)) * gn;
+      final alpha = (isHover || (highlight && near) ? 1.0 : (dim ? textOpacity * .15 : (hubs.contains(n) ? .9 : textOpacity))) * gn;
       if (alpha <= .02) continue;
       names.add((n, r, alpha, isHover || n.id == focus || (highlight && near)));
     }
@@ -1145,7 +1163,7 @@ class _GraphPainter extends CustomPainter {
   Rect _seenRect(Size size) => Rect.fromPoints(-pan / scale, (size.bottomRight(Offset.zero) - pan) / scale);
 
   void _names(Canvas canvas, List<(GraphNode, double, double, bool)> names) {
-    final inv = 1 / scale.clamp(.65, 10);
+    final inv = 1 / scale.clamp(.2, 10);
     names.sort((a, b) {
       if (a.$4 != b.$4) return a.$4 ? -1 : 1;
       final d = b.$1.degree.compareTo(a.$1.degree);
@@ -1153,6 +1171,8 @@ class _GraphPainter extends CustomPainter {
     });
     final taken = [for (final n in names) Rect.fromCircle(center: n.$1.pos, radius: n.$2)];
     final own = taken.length;
+    final named = {for (final n in names) n.$1};
+    final mute = own > 40 ? const <Rect>[] : [for (final n in nodes) if (!named.contains(n)) Rect.fromCircle(center: n.pos, radius: radius(n))];
     for (final (i, (n, r, alpha, must)) in names.indexed) {
       final tp = _label(n.label, alpha);
       final w = tp.width * inv, h = tp.height * inv;
@@ -1169,7 +1189,8 @@ class _GraphPainter extends CustomPainter {
         return true;
       }
 
-      final spot = spots.where(free).firstOrNull ?? (must ? spots.first : null);
+      final fits = spots.where(free).toList();
+      final spot = fits.where((s) => !mute.any(s.overlaps)).firstOrNull ?? fits.firstOrNull ?? (must ? spots.first : null);
       if (spot == null) continue;
       taken.add(spot);
       canvas.save();

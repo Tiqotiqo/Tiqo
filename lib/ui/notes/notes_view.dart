@@ -2,6 +2,7 @@ import '../../logic/voice.dart' show saveVoice, voiceBlock;
 import '../voice/voice_ui.dart' show recordVoice;
 import '../pickers.dart';
 import '../../mobile/m_kit.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -27,10 +28,16 @@ import 'md_extras.dart';
 import 'package:share_plus/share_plus.dart';
 import '../masonry.dart';
 import '../kit.dart';
+import '../motion/motion.dart' show GrowIn, markOrigin, spotOf;
 import '../postits/postits.dart';
 import 'graph_view.dart';
 import 'caret_taps.dart';
 import 'slash_menu.dart';
+import '../../logic/note_refs.dart' show RefForm, RefName, onlyRefs, plainRefs, refBlock, refLink, refRe;
+import 'look_picker.dart';
+import 'note_refs.dart' show formsOf;
+import 'ref_things.dart';
+import '../../logic/note_table.dart' show tableTab;
 import 'note_embeds.dart';
 import 'note_flow.dart';
 import 'note_outline.dart';
@@ -40,9 +47,17 @@ import 'marker_layer.dart';
 import 'note_md.dart';
 import 'note_move.dart';
 import 'note_face.dart';
+import '../../logic/emojis.dart';
+import '../../logic/note_inks.dart';
+import '../voice/read_aloud.dart';
+import '../voice/speech.dart' show TiqoVoice;
+import 'emoji_panel.dart';
+import 'ink_bar.dart';
+import 'note_paint.dart';
+import 'note_pdf.dart';
 import '../../logic/note_blocks.dart';
 import '../dots.dart';
-import '../library/library_view.dart' show bookLine, editBook;
+import '../library/library_view.dart' show editBook;
 import '../library/book_blocks.dart' show shelfBooks;
 import '../database/db_view.dart' show newDatabase;
 import '../tasks/task_tile.dart' show StepDots;
@@ -343,6 +358,7 @@ class NotesView extends StatefulWidget {
 }
 
 class _NotesViewState extends State<NotesView> {
+  final _listKey = GlobalKey();
   String _q = '';
 
   int _sig = -1;
@@ -385,7 +401,7 @@ class _NotesViewState extends State<NotesView> {
       );
     }
     if (note == null && MediaQuery.sizeOf(context).width < 600) {
-      return _MNotes(notes: _sortedNotes(v), onMenu: widget.onMenu);
+      return _MNotes(key: _listKey, notes: _sortedNotes(v), onMenu: widget.onMenu);
     }
     if (note == null) {
       var list = _sortedNotes(v);
@@ -468,6 +484,8 @@ class _NotesViewState extends State<NotesView> {
     }
     return BackLayer(
       onBack: nn.close,
+      child: GrowIn(
+      under: MediaQuery.sizeOf(context).width < 600 ? _MNotes(key: _listKey, notes: _sortedNotes(v), onMenu: widget.onMenu) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -476,13 +494,13 @@ class _NotesViewState extends State<NotesView> {
             child: _NoteBody(key: ValueKey(note.id), note: note),
           ),
         ],
-      ),
+      )),
     );
   }
 }
 
 class _MNotes extends StatefulWidget {
-  const _MNotes({required this.notes, this.onMenu});
+  const _MNotes({super.key, required this.notes, this.onMenu});
   final List<Note> notes;
   final VoidCallback? onMenu;
 
@@ -676,7 +694,10 @@ class _MNoteRow extends StatelessWidget {
     return GestureDetector(
       onLongPressStart: (d) => NoteCard(note: note)._menu(context, d.globalPosition),
       child: MPress(
-        onTap: () => NoteNav.instance.openNote(note.id),
+        onTap: () {
+          markOrigin(spotOf(context));
+          NoteNav.instance.openNote(note.id);
+        },
         scale: 1,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(Sp.lg, 12, Sp.lg, 12),
@@ -716,7 +737,10 @@ class _MPinned extends StatelessWidget {
     return GestureDetector(
       onLongPressStart: (d) => NoteCard(note: note)._menu(context, d.globalPosition),
       child: MCard(
-        onTap: () => NoteNav.instance.openNote(note.id),
+        onTap: () {
+          markOrigin(spotOf(context));
+          NoteNav.instance.openNote(note.id);
+        },
         padding: const EdgeInsets.all(8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           noteCover(note, height: 56, r: 14, placeholder: false),
@@ -987,6 +1011,7 @@ class _TopBar extends StatelessWidget {
                   WidgetsBinding.instance.addPostFrameCallback((_) => nn.insert.value = '$t‸');
                 }),
               ),
+            if (!narrow) ReadNoteBtn(note!),
             if (note!.remindAt != null)
               Builder(
                 builder: (bc) => IconBtn(IcF.bell,
@@ -1012,6 +1037,7 @@ class _TopBar extends StatelessWidget {
     final heads = NoteNav.instance.mode == 'graph' ? const <Heading>[] : noteHeadings(n.body);
     final r = await menuAt<String>(context, box.localToGlobal(Offset(0, box.size.height + 4)), [
       MenuOpt('ask', tr('Ask Tiqo', 'Pregúntale a Tiqo'), icon: Ic.chatAi),
+      if (TiqoVoice.can && n.body.trim().isNotEmpty) MenuOpt('speak', ReadAloud.instance.reads(n.id) ? tr('Stop reading', 'Dejar de leer') : tr('Read aloud', 'Leer en voz alta'), icon: Ic.volume2),
       MenuOpt('insert', tr('Insert block', 'Insertar bloque'), icon: SolarIconsOutline.addSquare, divider: true),
       if (heads.length > 1) MenuOpt('outline', tr('Go to a heading', 'Ir a un título'), icon: Ic.list),
       MenuOpt('pin', n.pinned ? tr('Unpin', 'Desfijar') : tr('Pin', 'Fijar'), icon: Ic.pin),
@@ -1022,6 +1048,7 @@ class _TopBar extends StatelessWidget {
       MenuOpt('move', tr('Move to folder…', 'Mover a carpeta…'), icon: Ic.folderInput),
       MenuOpt('share', tr('Share', 'Compartir'), icon: Ic.upload),
       MenuOpt('export', tr('Export .md', 'Exportar .md'), icon: Ic.download),
+      MenuOpt('pdf', tr('Export PDF', 'Exportar PDF'), icon: Ic.pdf),
       MenuOpt('html', tr('Publish as HTML…', 'Publicar como HTML…'), icon: Ic.globe),
       if (!isTemplateFolder(n.folder)) MenuOpt('template', tr('Save as template', 'Guardar como plantilla'), icon: Ic.bookmark),
       MenuOpt('delete', tr('Delete note', 'Borrar nota'), icon: Ic.trash2, danger: true, divider: true),
@@ -1051,6 +1078,10 @@ class _TopBar extends StatelessWidget {
         await moveNote(context, n);
       case 'export':
         await exportNoteMd(context, n);
+      case 'pdf':
+        await exportNotePdf(context, n);
+      case 'speak':
+        readNote(n);
       case 'html':
         await publishNoteHtml(context, n);
       case 'template':
@@ -1059,6 +1090,33 @@ class _TopBar extends StatelessWidget {
         deleteNoteUndo(context, n);
     }
   }
+}
+
+void readNote(Note n) {
+  final r = ReadAloud.instance;
+  if (r.reads(n.id)) return r.stop();
+  flushSaves('n:${n.id}');
+  if (r.start(n.id, n.body) && NoteNav.instance.mode == 'edit') NoteNav.instance.setMode('read');
+}
+
+class ReadNoteBtn extends StatelessWidget {
+  const ReadNoteBtn(this.note, {super.key});
+  final Note note;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<bool>(
+        future: TiqoVoice.check(),
+        initialData: TiqoVoice.can,
+        builder: (_, s) => s.data != true
+            ? const SizedBox.shrink()
+            : ListenableBuilder(
+                listenable: ReadAloud.instance,
+                builder: (_, _) {
+                  final on = ReadAloud.instance.reads(note.id);
+                  return IconBtn(Ic.volume2, on: on, tip: on ? tr('Stop reading', 'Dejar de leer') : tr('Read aloud', 'Leer en voz alta'), onTap: () => readNote(note));
+                },
+              ),
+      );
 }
 
 Future<void> _noteReminder(BuildContext context, Note n) async {
@@ -1136,6 +1194,10 @@ class _NoteBodyState extends State<_NoteBody> {
   final _slashPortal = OverlayPortalController();
 
   String? _stage;
+
+  int _slashSkip = 0;
+  (String, String)? _picked;
+  RefName _lookName = RefName.live;
   int _tableCols = 3, _tableRows = 3;
   String? _titleBefore;
   late String _lastText = _body.text;
@@ -1153,9 +1215,181 @@ class _NoteBodyState extends State<_NoteBody> {
     TiqoContext.show(this, () => noteView(widget.note, body: _body.text));
     NoteNav.instance.insert.addListener(_onInsert);
     NoteNav.instance.jump.addListener(_onJump);
-    _focus.onKeyEvent = _slashKey;
+    unawaited(TiqoVoice.check());
+    ReadAloud.instance.addListener(_onReading);
+    _focus.onKeyEvent = (n, e) => _emoji != null ? _emojiKey(e) : _slashKey(n, e);
     _focus.addListener(() {
       if (!_focus.hasFocus && _slash != null) _closeSlash();
+      if (!_focus.hasFocus) {
+        _closeEmoji();
+        _aimInk();
+      }
+    });
+  }
+
+
+  String? _emoji;
+  int _emojiAt = -1, _emojiSel = 0, _emojiGone = -1;
+  List<Emoji> _emojiHits = const [];
+  final _emojiPortal = OverlayPortalController();
+
+  void _closeEmoji() {
+    if (_emoji == null) return;
+    if (_emojiPortal.isShowing) _emojiPortal.hide();
+    if (mounted) setState(() => _emoji = null);
+  }
+
+  void _findEmoji(String t, int off) {
+    final q = off < 0 || _slash != null ? null : emojiQuery(t, off);
+    if (q == null) _emojiGone = -1;
+    final hits = q == null || q.$1 == _emojiGone ? const <Emoji>[] : findEmoji(q.$2, es: Lang.es, recent: recentEmojis());
+    if (hits.isEmpty) return _closeEmoji();
+    if (_emoji == q!.$2 && _emojiAt == q.$1) return;
+    setState(() {
+      _emoji = q.$2;
+      _emojiAt = q.$1;
+      _emojiSel = 0;
+      _emojiHits = hits;
+    });
+    if (!_emojiPortal.isShowing) _emojiPortal.show();
+  }
+
+  void _emojiHere() {
+    final sel = _body.selection;
+    if (_emoji != null) return _closeEmoji();
+    setState(() {
+      _emoji = '';
+      _emojiAt = sel.isValid ? sel.end : _body.text.length;
+      _emojiSel = 0;
+      _emojiHits = findEmoji('', es: Lang.es, recent: recentEmojis(), max: 400);
+    });
+    if (!sel.isValid) _body.selection = TextSelection.collapsed(offset: _body.text.length);
+    _emojiPortal.show();
+  }
+
+  void _putEmoji(Emoji e) {
+    final end = _body.selection.isValid ? _body.selection.end : _body.text.length, at = _emojiAt;
+    _closeEmoji();
+    if (at < 0 || at > end) return;
+    usedEmoji(e);
+    _setBody(_body.text.replaceRange(at, end, e.text), at + e.text.length);
+    _focus.requestFocus();
+  }
+
+  KeyEventResult _emojiKey(KeyEvent e) {
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
+    final k = e.logicalKey, n = _emojiHits.length;
+    final by = k == LogicalKeyboardKey.arrowRight
+        ? 1
+        : k == LogicalKeyboardKey.arrowLeft
+            ? -1
+            : k == LogicalKeyboardKey.arrowDown
+                ? EmojiPanel.cols
+                : k == LogicalKeyboardKey.arrowUp
+                    ? -EmojiPanel.cols
+                    : 0;
+    if (by != 0) {
+      setState(() => _emojiSel = by.abs() == 1 ? (_emojiSel + by) % n : (_emojiSel + by).clamp(0, n - 1));
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter || k == LogicalKeyboardKey.tab) {
+      _putEmoji(_emojiHits[_emojiSel]);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.escape) {
+      _emojiGone = _emojiAt;
+      _closeEmoji();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  Widget _emojiOverlay(BuildContext ctx) {
+    final re = _focus.context?.findAncestorStateOfType<EditableTextState>()?.renderEditable;
+    if (_emoji == null || re == null || !re.attached || !_body.selection.isValid) return const SizedBox.shrink();
+    final caret = re.getLocalRectForCaret(TextPosition(offset: _emojiAt.clamp(0, _body.text.length)));
+    final below = re.localToGlobal(caret.bottomLeft) + Offset(0, touchUI(ctx) ? 24 : 0), above = re.localToGlobal(caret.topLeft);
+    final screen = MediaQuery.sizeOf(ctx), h = EmojiPanel.heightFor(_emojiHits.length);
+    final bottom = screen.height - MediaQuery.viewInsetsOf(ctx).bottom - 8 - (touchUI(ctx) ? 60 : 0);
+    final top = below.dy + 6 + h > bottom ? above.dy - h - 6 : below.dy + 6;
+    return Positioned(
+      left: (below.dx - 10).clamp(8.0, max(8.0, screen.width - EmojiPanel.width - 8)),
+      top: top.clamp(8.0, max(8.0, screen.height - h - 8)),
+      child: _MenuGrow(
+        key: ValueKey(_emojiAt),
+        up: top < below.dy,
+        child: EmojiPanel(items: _emojiHits, selected: _emojiSel, onPick: _putEmoji, onHover: (i) => setState(() => _emojiSel = i)),
+      ),
+    );
+  }
+
+
+  final _inkPortal = OverlayPortalController();
+  Timer? _inkSoon;
+  TextSelection? _inked;
+  bool _inkRow = false;
+
+  void _aimInk() {
+    final sel = _body.selection;
+    if (sel == _inked && _focus.hasFocus) return;
+    _inked = sel;
+    _inkSoon?.cancel();
+    if (_inkPortal.isShowing) _inkPortal.hide();
+    if (!mounted || !_focus.hasFocus || !sel.isValid || sel.isCollapsed || touchUI(context) || sel.textInside(_body.text).trim().isEmpty) return;
+    _inkSoon = Timer(Mo.slow, () {
+      if (mounted && _focus.hasFocus && _body.selection == sel) _inkPortal.show();
+    });
+  }
+
+  Widget _inkOverlay(BuildContext ctx) {
+    final re = _focus.context?.findAncestorStateOfType<EditableTextState>()?.renderEditable, sel = _body.selection;
+    if (re == null || !re.attached || !sel.isValid || sel.isCollapsed) return const SizedBox.shrink();
+    final a = re.getLocalRectForCaret(TextPosition(offset: sel.start)), z = re.getLocalRectForCaret(TextPosition(offset: sel.end));
+    final box = re.localToGlobal(Offset.zero) & re.size, screen = MediaQuery.sizeOf(ctx);
+    final from = re.localToGlobal(a.topLeft), to = re.localToGlobal(z.bottomLeft);
+    if (to.dy < box.top || from.dy > box.bottom) return const SizedBox.shrink();
+    final over = from.dy - InkBar.height - 8, up = over >= 8;
+    final x = (a.top - z.top).abs() < 4 ? (from.dx + to.dx) / 2 : from.dx + InkBar.width / 2;
+    return Positioned(
+      left: (x - InkBar.width / 2).clamp(8.0, max(8.0, screen.width - InkBar.width - 8)),
+      top: up ? over : (to.dy + 8).clamp(8.0, max(8.0, screen.height - InkBar.height - 8)),
+      child: _MenuGrow(key: ValueKey(sel), up: up, child: InkBar(onWrap: _wrapInk, onInk: _ink, onSpeak: TiqoVoice.can ? _speakSel : null)),
+    );
+  }
+
+  void _wrapInk(String m) {
+    final sel = _body.selection;
+    if (!sel.isValid) return;
+    _setBody(_body.text.replaceRange(sel.start, sel.end, '$m${sel.textInside(_body.text)}$m'), sel.end + m.length * 2);
+    _focus.requestFocus();
+  }
+
+  void _ink(Color? color, Color? back) {
+    final sel = _body.selection;
+    if (!sel.isValid || sel.isCollapsed) return;
+    final (text, a, z) = paintRange(_body.text, sel.start, sel.end, color: color, back: back);
+    _body.value = TextEditingValue(text: text, selection: TextSelection(baseOffset: a, extentOffset: z));
+    _lastText = text;
+    _save();
+    setState(() {});
+    _focus.requestFocus();
+  }
+
+  void _speakSel() {
+    final sel = _body.selection;
+    if (_inkPortal.isShowing) _inkPortal.hide();
+    if (!ReadAloud.instance.start(widget.note.id, _body.text, from: sel.start, to: sel.end)) toast(context, tr('Nothing to read there', 'Ahí no hay nada que leer'));
+  }
+
+  int _readAt = -1;
+
+  void _onReading() {
+    final r = ReadAloud.instance, at = r.reads(widget.note.id) ? r.now?.start ?? -1 : -1;
+    if (at == _readAt) return;
+    _readAt = at;
+    if (at < 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _readAt == at && _mode != 'edit') _flow.currentState?.goTo(at);
     });
   }
 
@@ -1174,30 +1408,10 @@ class _NoteBodyState extends State<_NoteBody> {
     final v = Vault.instance;
     List<T> recent<T>(Iterable<T> l, DateTime Function(T) at) => l.toList()..sort((a, b) => at(b).compareTo(at(a)));
     switch (_stage) {
-      case 'book':
-        return pickMatches([
-          for (final b in recent(v.books.values, (b) => b.updated)) SlashItem(Ic.book2, bookLine(b), bookLine(b), '```book\n${b.id}\n```\n‸', block: true),
-          const SlashItem(Ic.plus, 'New book…', 'Nuevo libro…', '', stage: 'newbook'),
-        ], _slash!);
       case 'shelf':
         return pickMatches([
           for (final (f, en, es) in [('reading', 'Reading now', 'Leyendo ahora'), ('toread', 'To read', 'Por leer'), ('finished', 'Finished', 'Leídos'), ('all', 'Whole library', 'Toda la biblioteca')])
             SlashItem(Ic.book, en, es, '```books\n$f\n```\n‸', block: true),
-        ], _slash!);
-      case 'db':
-        return pickMatches([
-          const SlashItem(Ic.plus, 'New database…', 'Nueva base de datos…', '', stage: 'newdb'),
-          for (final d in recent(v.dbs.values, (d) => d.updated)) SlashItem(Ic.database, d.name, d.name, '```db\n${d.id}\n```\n‸', block: true),
-        ], _slash!);
-      case 'board':
-        return pickMatches([
-          const SlashItem(Ic.plus, 'New canvas', 'Nuevo tablero', '', stage: 'newboard'),
-          for (final b in recentBoards()) SlashItem(Ic.board, b.title, b.title, '${drawingFence(b.id, sketch: false)}‸', block: true, sub: tr('${b.nodes.length} cards', '${b.nodes.length} tarjetas')),
-        ], _slash!);
-      case 'sketch':
-        return pickMatches([
-          const SlashItem(Ic.plus, 'New sketch', 'Nuevo lienzo', '', stage: 'newsketch'),
-          for (final k in recentSketches()) SlashItem(Ic.pencilLine, k.title, k.title, '${drawingFence(k.id, sketch: true)}‸', block: true, sub: k.folder.isEmpty ? null : k.folder),
         ], _slash!);
       case 'template':
         return pickMatches([
@@ -1206,23 +1420,69 @@ class _NoteBodyState extends State<_NoteBody> {
           for (final b in noteBlocks.skip(8)) SlashItem(Ic.notebook, b.$2.split(': ').last, b.$2.split(': ').last, fillTemplate(b.$3, title: widget.note.title), block: true),
           SlashItem(Ic.plus, 'Save this note as a template', 'Guardar esta nota como plantilla', '', stage: 'newtemplate'),
         ], _slash!);
-      case 'note' || 'link':
-        final embed = _stage == 'note', q = _slash!.trim();
+      case 'lang':
+        return [for (final l in codeChoices(_recent('slashLang'))) if (_slash!.trim().isEmpty || slashMatches(_slash!).contains(l) || pickMatches([l], _slash!).isNotEmpty) l];
+      case 'task':
+        final q = _slash!.trim(), s = AppState.instance, now = DateTime.now();
+        final p = q.isEmpty ? null : parseQuick(q, now, listNames: [for (final l in s.activeLists) l.name]);
+        return [
+          if (p != null) SlashItem(Ic.plus, 'Create "${p.title.isEmpty ? q : p.title}"', 'Crear «${p.title.isEmpty ? q : p.title}»', '', stage: 'newtask'),
+          ...pickMatches([
+            for (final t in recent(s.tasks.values.where((t) => t.isOpen && !t.inTrash && t.title.trim().isNotEmpty), (t) => t.updatedAt))
+              SlashItem(Ic.circleCheck, t.title, t.title, '', ref: ('task', t.id), keys: s.lists[t.listId]?.name ?? '', sub: t.due == null ? null : fmtDue(t, now)),
+          ], q).take(p == null ? 6 : 4),
+        ];
+      case 'timer':
+        final n = int.tryParse(RegExp(r'\d+').stringMatch(_slash!) ?? '');
+        return [for (final m in n == null ? const [5, 10, 15, 25, 45, 60] : [n.clamp(1, 600)]) SlashItem(Ic.timer, '$m min', '$m min', '${refLink('timer', '$m', '$m min')}‸', inline: true)];
+      case 'progress':
+        final n = int.tryParse(RegExp(r'\d+').stringMatch(_slash!) ?? '');
+        return [for (final p in n == null ? const [0, 25, 50, 75, 100] : [n.clamp(0, 100)]) SlashItem(Ic.chartColumn, '$p %', '$p %', '${refLink('progress', '$p', '$p %')}‸', inline: true)];
+      case 'link':
+        final q = _slash!.trim();
         return [
           ...pickMatches([
             for (final n in recent(v.notes.values, (n) => n.updated))
-              if (n.id != widget.note.id && n.title.trim().isNotEmpty)
-                SlashItem(Ic.notebook, n.title, n.title, embed ? '![[${n.title}]]\n‸' : '[[${n.title}]]‸', block: embed, inline: !embed, sub: n.folder.isEmpty ? null : n.folder),
+              if (n.id != widget.note.id && n.title.trim().isNotEmpty) SlashItem(Ic.notebook, n.title, n.title, '[[${n.title}]]‸', inline: true, sub: n.folder.isEmpty ? null : n.folder),
           ], q).take(40),
           if (q.isNotEmpty && v.byTitle(q) == null) SlashItem(Ic.plus, 'Create "$q"', 'Crear «$q»', '', stage: 'newnote'),
         ];
+      case final String kind when refKindOf(kind) != null:
+        final k = refKindOf(kind)!, q = _slash!.trim();
+        return [
+          ...pickMatches([
+            for (final t in refChoices(kind, not: widget.note.id))
+              SlashItem(k.icon, kind == 'exam' ? '${t.name} · ${t.folder}' : t.name, kind == 'exam' ? '${t.name} · ${t.folder}' : t.name, '',
+                  ref: (kind, t.id), keys: '${t.folder} ${t.search} ${t.fact}', sub: kind == 'note' || kind == 'book' ? t.folder : t.fact, lead: () => Center(child: RefFace(t, width: t.pictured ? 24 : 20, height: t.pictured ? 18 : 20))),
+          ], q).take(60),
+          if (kind == 'book') const SlashItem(Ic.plus, 'New book…', 'Nuevo libro…', '', stage: 'newbook'),
+          if (kind == 'db') const SlashItem(Ic.plus, 'New database…', 'Nueva base de datos…', '', stage: 'newdb'),
+          if (kind == 'board') const SlashItem(Ic.plus, 'New canvas', 'Nuevo tablero', '', stage: 'newboard'),
+          if (kind == 'sketch') const SlashItem(Ic.plus, 'New sketch', 'Nuevo lienzo', '', stage: 'newsketch'),
+          if (kind == 'note' && q.isNotEmpty && v.byTitle(q) == null) SlashItem(Ic.plus, 'Create "$q"', 'Crear «$q»', '', stage: 'newnote'),
+        ];
     }
-    return slashMatches(_slash!);
+    if (_dash) return dashMatches(_slash!);
+    return slashMatches(_slash!, recent: _slash!.isEmpty ? slashTop(_recent('slashRecent')) : _recent('slashRecent'));
   }
 
+  bool get _dash => _slashAt >= 0 && _slashAt < _body.text.length && _body.text[_slashAt] == '-';
+
+  List<String> _recent(String key) => AppState.instance.setting<List>(key, const []).cast<String>();
+
+  void _used(String key, String name) => AppState.instance.setSettingQuiet(key, withRecent(_recent(key), name));
+
   KeyEventResult _slashKey(FocusNode node, KeyEvent e) {
-    if (_slash == null || (e is! KeyDownEvent && e is! KeyRepeatEvent)) return KeyEventResult.ignored;
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
     final k = e.logicalKey;
+    if (_slash == null) {
+      final sel = _body.selection;
+      if (k != LogicalKeyboardKey.tab || !sel.isValid || !sel.isCollapsed) return KeyEventResult.ignored;
+      final to = tableTab(_body.text, sel.baseOffset, back: HardwareKeyboard.instance.isShiftPressed);
+      if (to == null) return KeyEventResult.ignored;
+      _setBody(to.text, to.at);
+      return KeyEventResult.handled;
+    }
     if (_stage == 'table') {
       final dc = k == LogicalKeyboardKey.arrowRight ? 1 : (k == LogicalKeyboardKey.arrowLeft ? -1 : 0);
       final dr = k == LogicalKeyboardKey.arrowDown ? 1 : (k == LogicalKeyboardKey.arrowUp ? -1 : 0);
@@ -1238,7 +1498,31 @@ class _NoteBodyState extends State<_NoteBody> {
         return KeyEventResult.handled;
       }
     }
-    if (_stage != null && _stage != 'link' && k == LogicalKeyboardKey.escape) {
+    final picked = _stage == 'look' ? _pickedThing : null;
+    if (picked != null) {
+      final forms = formsOf(picked.kind), names = LookPicker.namesOf(picked);
+      if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowUp) {
+        setState(() => _slashSel = (_slashSel + (k == LogicalKeyboardKey.arrowDown ? 1 : -1)) % forms.length);
+        return KeyEventResult.handled;
+      }
+      if (k == LogicalKeyboardKey.tab) {
+        setState(() => _lookName = names[(names.indexOf(_lookName) + 1) % names.length]);
+        return KeyEventResult.handled;
+      }
+      if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) {
+        _applyLook(forms[_slashSel.clamp(0, forms.length - 1)]);
+        return KeyEventResult.handled;
+      }
+      if (k == LogicalKeyboardKey.escape) {
+        setState(() {
+          _stage = picked.kind;
+          _slashSel = 0;
+        });
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+    if (_stage != null && _stage != 'link' && _slashSkip == 0 && !_dash && k == LogicalKeyboardKey.escape) {
       setState(() {
         _stage = null;
         _slashSel = 0;
@@ -1246,7 +1530,7 @@ class _NoteBodyState extends State<_NoteBody> {
       return KeyEventResult.handled;
     }
     final items = _slashItems();
-    if (items.isEmpty) return KeyEventResult.ignored;
+    if (items.isEmpty && k != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
     if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowUp) {
       setState(() => _slashSel = (_slashSel + (k == LogicalKeyboardKey.arrowDown ? 1 : -1)) % items.length);
       return KeyEventResult.handled;
@@ -1263,7 +1547,7 @@ class _NoteBodyState extends State<_NoteBody> {
     return KeyEventResult.ignored;
   }
 
-  void _insertTable() => _applySlash(SlashItem(Ic.columns3, 'Table', 'Tabla', tableSnippet(_tableCols, _tableRows), block: true));
+  void _insertTable() => _applySlash(SlashItem(Ic.table, 'Table', 'Tabla', tableSnippet(_tableCols, _tableRows), block: true));
 
   Future<void> _newBookFromSlash() async {
     final start = _slashAt, end = _body.selection.baseOffset;
@@ -1273,7 +1557,7 @@ class _NoteBodyState extends State<_NoteBody> {
     if (!mounted) return;
     final added = Vault.instance.books.values.where((b) => !before.contains(b.id)).firstOrNull;
     if (added == null) return;
-    _applySlash(SlashItem(Ic.book2, '', '', '```book\n${added.id}\n```\n‸', block: true), start: start, end: end);
+    _insertRef('book', added.id, lastLook('book'), start: start, end: end);
   }
 
   Future<void> _newDbFromSlash() async {
@@ -1281,16 +1565,64 @@ class _NoteBodyState extends State<_NoteBody> {
     _closeSlash();
     final d = await newDatabase(context);
     if (!mounted || d == null) return;
-    _applySlash(SlashItem(Ic.database, '', '', '```db\n${d.id}\n```\n‸', block: true), start: start, end: end);
+    _insertRef('db', d.id, lastLook('db'), start: start, end: end);
+  }
+
+  RefThing? get _pickedThing => _picked == null ? null : refThing(_picked!.$1, _picked!.$2);
+
+  void _insertRef(String kind, String id, RefForm form, {RefName name = RefName.live, String? label, int? start, int? end}) {
+    final t = refThing(kind, id);
+    if (t == null) return _closeSlash();
+    final shown = label ?? (name == RefName.folder ? t.folder : t.name);
+    final whole = form == RefForm.block ? refBlock(kind, id, t.name) : null;
+    final before = _body.text.substring(0, max(0, start ?? _slashAt));
+    final row = form == RefForm.big && onlyRefs(before.substring(before.lastIndexOf('\n') + 1));
+    final link = refLink(kind, id, shown, form: form == RefForm.block ? RefForm.big : form, name: name);
+    _applySlash(SlashItem(Ic.link, '', '', whole != null ? '$whole\n‸' : '$link‸', block: form == RefForm.block || form == RefForm.big && !row, inline: form != RefForm.block), start: start, end: end);
+  }
+
+  Future<void> _applyLook(RefForm form) async {
+    final t = _pickedThing;
+    if (t == null) return _closeSlash();
+    keepLook(t.kind, form);
+    if (_lookName != RefName.own || form == RefForm.block && refBlock(t.kind, '', '') != null) return _insertRef(t.kind, t.id, form, name: _lookName);
+    final start = _slashAt, end = _body.selection.baseOffset;
+    _closeSlash();
+    final typed = await askText(context, tr('Name shown', 'Nombre a la vista'), initial: t.name, ok: tr('Insert', 'Insertar'));
+    if (!mounted) return;
+    final label = typed?.trim() ?? '';
+    if (typed == null) return _focus.requestFocus();
+    _insertRef(t.kind, t.id, form, name: label.isEmpty ? RefName.live : RefName.own, label: label.isEmpty ? null : label, start: start, end: end);
   }
 
   void _applySlash(SlashItem it, {int? start, int? end}) {
     final v = Vault.instance;
+    if (it.ref case final (String, String) r) {
+      final look = formsOf(r.$1).indexOf(lastLook(r.$1));
+      setState(() {
+        _picked = r;
+        _stage = 'look';
+        _slashSel = max(0, look);
+        _lookName = RefName.live;
+      });
+      return;
+    }
+    if (slashItems.contains(it)) _used('slashRecent', it.en);
+    if (slashLangs.contains(it)) {
+      _used('slashLang', it.en);
+      _used('slashRecent', 'Code');
+    }
     switch (it.stage) {
+      case 'newtask':
+        final s = AppState.instance, q = _slash!.trim(), name = widget.note.title.trim();
+        final p = parseQuick(q, DateTime.now(), listNames: [for (final l in s.activeLists) l.name]);
+        if (p.title.isEmpty) p.title = q;
+        final t = s.addParsed(p, context: const Sel.smart(SmartList.inbox));
+        if (name.isNotEmpty) s.update(t, (x) => x.notes = [if (x.notes.isNotEmpty) x.notes, tr('Note: [[$name]]', 'Nota: [[$name]]')].join('\n\n'), label: tr('Link note', 'Enlazar nota'));
+        return _insertRef('task', t.id, lastLook('task'));
       case 'newnote':
-        final title = _slash!.trim(), embed = _stage == 'note';
-        v.newNote(title: title, folder: widget.note.folder);
-        return _applySlash(SlashItem(Ic.notebook, '', '', embed ? '![[$title]]\n‸' : '[[$title]]‸', block: embed, inline: !embed));
+        final title = _slash!.trim(), n = v.newNote(title: title, folder: widget.note.folder);
+        return _stage == 'note' ? _insertRef('note', n.id, lastLook('note')) : _applySlash(SlashItem(Ic.notebook, '', '', '[[$title]]‸', inline: true));
       case 'newtemplate':
         final from = _slashAt, to = _body.selection.baseOffset;
         _closeSlash();
@@ -1305,7 +1637,7 @@ class _NoteBodyState extends State<_NoteBody> {
       case 'newboard' || 'newsketch':
         final sketch = it.stage == 'newsketch';
         final id = sketch ? v.newSketch().id : v.newBoard().id;
-        return _applySlash(SlashItem(Ic.plus, '', '', '${drawingFence(id, sketch: sketch)}‸', block: true));
+        return _insertRef(sketch ? 'sketch' : 'board', id, lastLook(sketch ? 'sketch' : 'board'));
     }
     if (it.stage == 'newbook') {
       _newBookFromSlash();
@@ -1318,6 +1650,7 @@ class _NoteBodyState extends State<_NoteBody> {
     if (it.stage != null && it.snippet.isEmpty) {
       _stage = it.stage;
       _slashSel = 0;
+      _slashSkip = 0;
       final sel = _body.selection.baseOffset;
       if (sel > _slashAt + 1) {
         _body.value = TextEditingValue(text: _body.text.replaceRange(_slashAt + 1, sel, ''), selection: TextSelection.collapsed(offset: _slashAt + 1));
@@ -1339,7 +1672,7 @@ class _NoteBodyState extends State<_NoteBody> {
     } else if (!it.inline && !lineStart) {
       pre = '\n';
     }
-    final snip = it.snippet.isNotEmpty && it.en != 'Today\'s date' ? it.snippet : slashSnippet(it);
+    final snip = it.snippet.isNotEmpty ? it.snippet : slashSnippet(it);
     final mark = snip.indexOf('‸');
     final clean = snip.replaceFirst('‸', '');
     final text = '$before$pre$clean$post$after';
@@ -1361,19 +1694,30 @@ class _NoteBodyState extends State<_NoteBody> {
     final items = _slashItems();
     final caret = re.getLocalRectForCaret(TextPosition(offset: _body.selection.baseOffset));
     final below = re.localToGlobal(caret.bottomLeft) + Offset(0, touchUI(ctx) ? 24 : 0), above = re.localToGlobal(caret.topLeft);
+    final from = re.localToGlobal(re.getLocalRectForCaret(TextPosition(offset: _slashAt.clamp(0, _body.text.length))).topLeft).dx;
     final screen = MediaQuery.sizeOf(ctx);
     final bottom = screen.height - MediaQuery.viewInsetsOf(ctx).bottom - 8;
-    final table = _stage == 'table';
-    final h = table ? TablePicker.height : SlashPanel.heightFor(items.length, touchUI(ctx));
-    final w = table ? TablePicker.width : SlashPanel.width;
+    final table = _stage == 'table', look = _stage == 'look' ? _pickedThing : null;
+    final recents = _stage == null && q.isEmpty && !_dash ? slashTop(_recent('slashRecent')).length : null;
+    final h = look != null ? LookPicker.heightFor(look.kind) : table ? TablePicker.height : SlashPanel.heightFor(items.length, touchUI(ctx), SlashPanel.groupsIn(items, recents));
+    final w = look != null ? LookPicker.width : table ? TablePicker.width : SlashPanel.width;
     final top = below.dy + 6 + h > bottom ? above.dy - h - 6 : below.dy + 6;
     return Positioned(
-      left: (below.dx - 10).clamp(8.0, screen.width - w - 8),
+      left: (from - 10).clamp(8.0, screen.width - w - 8),
       top: top.clamp(8.0, screen.height - h - 8),
       child: _MenuGrow(
         key: ValueKey('$_slashAt$_stage'),
         up: top < below.dy,
-        child: table
+        child: look != null
+          ? LookPicker(
+              thing: look,
+              selected: _slashSel.clamp(0, formsOf(look.kind).length - 1),
+              name: _lookName,
+              onHover: (i) => setState(() => _slashSel = i),
+              onPick: _applyLook,
+              onName: (n) => setState(() => _lookName = n),
+            )
+          : table
           ? TablePicker(
               cols: _tableCols,
               rows: _tableRows,
@@ -1385,14 +1729,20 @@ class _NoteBodyState extends State<_NoteBody> {
             )
           : SlashPanel(
               items: items,
-              empty: _stage == null ? null : tr('Nothing with that name', 'Nada con ese nombre'),
-              title: switch (_stage) { 'link' => tr('Link to a note', 'Enlazar una nota'), 'note' => tr('Choose a note', 'Elige una nota'), 'board' => tr('Choose a canvas', 'Elige un tablero'), 'sketch' => tr('Choose a sketch', 'Elige un lienzo'), 'book' => tr('Choose a book', 'Elige un libro'), 'shelf' => tr('Which books?', '¿Qué libros?'), 'db' => tr('Choose a database', 'Elige una base de datos'), _ => null },
+              recents: recents,
+              empty: _stage == null ? null : q.trim().isNotEmpty ? tr('Nothing with that name', 'Nada con ese nombre') : switch (_stage) { 'task' => tr('Write it: lab report friday 17:00', 'Escríbela: entregar práctica viernes 17:00'), 'exam' => tr('No exams coming up', 'No hay exámenes a la vista'), _ => tr('Nothing here yet', 'Aún no hay nada aquí') },
+              title: switch (_stage) { 'lang' => tr('Which language?', '¿Qué lenguaje?'), 'task' => q.trim().isEmpty ? tr('Write it: lab report friday 17:00', 'Escríbela: entregar práctica viernes 17:00') : _taskWhen(q), 'link' => tr('Link to a note', 'Enlazar una nota'), 'shelf' => tr('Which books?', '¿Qué libros?'), 'timer' => tr('How long? Or write the minutes', '¿Cuánto? O escribe los minutos'), 'progress' => tr('How far along?', '¿Cuánto llevas?'), _ => refKindOf(_stage)?.label },
               selected: _slashSel.clamp(0, items.isEmpty ? 0 : items.length - 1),
               onHover: (i) => setState(() => _slashSel = i),
               onPick: _applySlash,
             ),
       ),
     );
+  }
+
+  String _taskWhen(String q) {
+    final p = parseQuick(q, DateTime.now()), d = p.due;
+    return d == null ? tr('Task without a date', 'Tarea sin fecha') : '${fmtDay(d, DateTime.now())}${p.hasTime ? ', ${fmtTime(d)}' : ''}';
   }
 
   void _onInsert() {
@@ -1419,11 +1769,12 @@ class _NoteBodyState extends State<_NoteBody> {
     final off = sel.isValid && sel.isCollapsed && sel.baseOffset <= t.length ? sel.baseOffset : -1;
 
     if (_slash != null && _stage != null && _stage != 'link') {
-      final typed = off > _slashAt && _slashAt < t.length && t[_slashAt] == '/' ? t.substring(_slashAt + 1, off) : null;
+      final typed = off > _slashAt && _slashAt < t.length && '/-'.contains(t[_slashAt]) && off > _slashAt + _slashSkip ? t.substring(_slashAt + 1 + _slashSkip, off) : null;
       if (typed == null || typed.contains('\n') || typed.length > 60) return _closeSlash();
       if (typed == _slash) return;
       if (_stage != 'table') {
         setState(() {
+          if (_stage == 'look') _stage = _picked?.$1;
           _slash = typed;
           _slashSel = 0;
         });
@@ -1442,14 +1793,31 @@ class _NoteBodyState extends State<_NoteBody> {
         stage = 'link';
       } else {
         final ls = before.lastIndexOf('\n') + 1;
-        final m = RegExp(r'(^|\s)/([\p{L}\d]{0,20})$', unicode: true).firstMatch(before.substring(ls));
+        final line = before.substring(ls), m = slashQuery.firstMatch(line), dash = m == null ? dashQuery.firstMatch(line) : null;
+        final go = m == null || slashMatches(m[2]!).isEmpty ? slashStaged(line) : null;
+        if (go != null && ls + go.at != _slashDismissed) {
+          if (_slash != null && _slashAt == ls + go.at && _stage == go.stage) return;
+          setState(() {
+            _slashAt = ls + go.at;
+            _slashSkip = go.skip;
+            _stage = go.stage;
+            _slash = go.query;
+            _slashSel = 0;
+          });
+          if (!_slashPortal.isShowing) _slashPortal.show();
+          return;
+        }
+        if (dash != null && dashMatches(dash[2]!).isNotEmpty && '\n```'.allMatches('\n$before').length.isEven) {
+          at = ls + dash.start + dash[1]!.length;
+          sq = dash[2];
+        }
         if (m != null) {
           at = ls + m.start + m.group(1)!.length;
           sq = m.group(2);
         }
       }
     }
-    if (sq != null && (at == _slashDismissed || (stage == null && slashMatches(sq).isEmpty))) sq = null;
+    if (sq != null && (at == _slashDismissed || (stage == null && t[at] == '/' && slashMatches(sq).isEmpty))) sq = null;
     if (sq == null && at != _slashDismissed) _slashDismissed = -1;
     if (sq != _slash || at != _slashAt) {
       setState(() {
@@ -1457,15 +1825,23 @@ class _NoteBodyState extends State<_NoteBody> {
         _stage = sq == null ? null : stage;
         _slash = sq;
         _slashAt = at;
+        _slashSkip = 0;
       });
       if (sq != null && !_slashPortal.isShowing) _slashPortal.show();
       if (sq == null && _slashPortal.isShowing) _slashPortal.hide();
     }
+    if (_emoji != '' || off != _emojiAt) _findEmoji(t, off);
+    _aimInk();
   }
 
   @override
   void dispose() {
     TiqoContext.hide(this);
+    _inkSoon?.cancel();
+    ReadAloud.instance.removeListener(_onReading);
+    if (ReadAloud.instance.reads(widget.note.id)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => ReadAloud.instance.stop());
+    }
     closeSaves('n:${widget.note.id}');
     final before = _titleBefore;
     if (before != null && before != widget.note.title && Vault.instance.notes.containsKey(widget.note.id)) {
@@ -1509,6 +1885,13 @@ class _NoteBodyState extends State<_NoteBody> {
     _setBody(t.replaceRange(at, sel.isValid ? sel.end : at, x), at + x.length);
   }
 
+  List<Widget> _inkButtons() => [
+        _FmtBtn(Ic.chevronLeft, tr('Back', 'Atrás'), () => setState(() => _inkRow = false)),
+        for (final back in [false, true])
+          for (var i = 0; i < textInks.length; i++) Center(child: InkSwatch(i, back: back, size: 44, onTap: () => _ink(back ? null : textInks[i], back ? textInks[i] : null))),
+        _FmtBtn(SolarIconsOutline.eraser, tr('No color', 'Sin color'), () => _ink(null, null)),
+      ];
+
   void _slashHere() {
     final sel = _body.selection, t = _body.text;
     final at = sel.isValid ? sel.start : t.length;
@@ -1541,8 +1924,8 @@ class _NoteBodyState extends State<_NoteBody> {
     if (at < 1 || t[at - 1] != '\n') return;
     final lineStart = t.lastIndexOf('\n', at - 2) + 1;
     final line = t.substring(lineStart, at - 1);
-    final m = RegExp(r'^(\s*)([-*+] \[[ xX]\] |[-*+] |(\d+)\. )').firstMatch(line);
-    if (m == null) return;
+    final m = RegExp(r'^(\s*)([-*+] \[[ xX]\] |[-*+] |(\d+)\. |> )').firstMatch(line);
+    if (m == null || line == '> ' && t.startsWith('>', at)) return;
     if (line.trim() == m.group(0)!.trim()) {
       final text = '${t.substring(0, lineStart)}\n${t.substring(at)}';
       _body.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: lineStart + 1));
@@ -1583,6 +1966,13 @@ class _NoteBodyState extends State<_NoteBody> {
   void _swapText(String text) {
     final at = _body.selection.isValid ? min(_body.selection.baseOffset, text.length) : 0;
     _setBody(text, at);
+  }
+
+  void _sourceChange(int block, String source, String? label) {
+    final bs = splitBlocks(_body.text);
+    if (block < 0 || block >= bs.length) return;
+    final text = _body.text.replaceRange(bs[block].start, bs[block].end, source);
+    label == null ? _swapText(text) : _blockChange(text, label);
   }
 
   void _blockChange(String text, String label) {
@@ -1701,6 +2091,17 @@ class _NoteBodyState extends State<_NoteBody> {
               child: OverlayPortal(
                 controller: _slashPortal,
                 overlayChildBuilder: _slashOverlay,
+                child: OverlayPortal(
+                controller: _emojiPortal,
+                overlayChildBuilder: _emojiOverlay,
+                child: OverlayPortal(
+                controller: _inkPortal,
+                overlayChildBuilder: _inkOverlay,
+                child: NotificationListener<ScrollUpdateNotification>(
+                onNotification: (_) {
+                  if (_inkPortal.isShowing || _emoji != null) setState(() {});
+                  return false;
+                },
                 child: CaretTaps(
                 child: TextField(
                 controller: _body,
@@ -1720,7 +2121,7 @@ class _NoteBodyState extends State<_NoteBody> {
                 cursorHeight: 19,
                 cursorRadius: const Radius.circular(1),
                 decoration: InputDecoration(
-                  hintText: touchUI(context) ? tr('Write here, or / for blocks…', 'Escribe aquí, o / para bloques…') : tr('Write in Markdown. / for blocks, [[ to link, # to tag…', 'Escribe en Markdown. / para bloques, [[ para enlazar, # para etiquetar…'),
+                  hintText: touchUI(context) ? tr('Write here, or / for blocks…', 'Escribe aquí, o / para bloques…') : tr('Write in Markdown. / for blocks, : for emoji, [[ to link, # to tag…', 'Escribe en Markdown. / para bloques, : para emojis, [[ para enlazar, # para etiquetar…'),
                   hintStyle: TextStyle(color: C.dim),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
@@ -1728,6 +2129,9 @@ class _NoteBodyState extends State<_NoteBody> {
                   filled: false,
                   contentPadding: EdgeInsets.zero,
                 ),
+              ),
+              ),
+              ),
               ),
               ),
               ),
@@ -1760,8 +2164,10 @@ class _NoteBodyState extends State<_NoteBody> {
                               child: ListView(
                                 scrollDirection: Axis.horizontal,
                                 padding: const EdgeInsets.symmetric(horizontal: 6),
-                                children: [
+                                children: _inkRow ? _inkButtons() : [
                                   _FmtBtn(Ic.plus, tr('Insert block', 'Insertar bloque'), _slashHere),
+                                  _FmtBtn(Ic.smiley, tr('Emoji and stickers', 'Emojis y pegatinas'), _emojiHere),
+                                  _FmtBtn(Ic.palette, tr('Colour', 'Color'), () => setState(() => _inkRow = true)),
                                   _FmtBtn(SolarIconsOutline.checkSquare, tr('Checkbox', 'Casilla'), () => _linePrefix('- [ ] ')),
                                   _FmtBtn(Icons.format_list_bulleted_rounded, tr('List', 'Lista'), () => _linePrefix('- ')),
                                   _FmtBtn(Icons.format_list_numbered_rounded, tr('Numbered list', 'Lista numerada'), () => _linePrefix('1. ')),
@@ -1823,16 +2229,18 @@ class _NoteBodyState extends State<_NoteBody> {
           ]),
           block: (b, index) => b.kind == BlockKind.front
               ? NoteProps(b.source)
-              : NoteMd(
+              : SpokenBlock(note: n.id, start: () => b.start, child: NoteMd(
                   b.source,
                   folder: n.folder,
                   trail: {n.id},
                   raw: b.kind == BlockKind.math || b.kind == BlockKind.indented || (b.kind == BlockKind.fence),
                   onCheck: (i) => _toggleCheck(index(), i),
-                ),
+                  onSource: (s, label) => _sourceChange(index(), s, label),
+                )),
         );
 
-    return LayoutBuilder(builder: (context, c) {
+    return NoteFeet(notes: footnotesOf(_body.text), child: Stack(fit: StackFit.expand, children: [
+      LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth, h = c.maxHeight;
       if (narrow) {
         return Stack(children: [
@@ -1870,7 +2278,9 @@ class _NoteBodyState extends State<_NoteBody> {
             )),
           ),
       ]);
-    });
+      }),
+      Positioned(left: 0, right: 0, bottom: Sp.lg + (narrow ? MediaQuery.viewPaddingOf(context).bottom : 0), child: Center(child: ReadAloudBar(note: n.id))),
+    ]));
   }
 
   Future<void> _pickFolder(BuildContext context) async {
@@ -2176,7 +2586,7 @@ class _Meta extends StatelessWidget {
 class MdController extends TextEditingController {
   MdController({super.text});
 
-  static final _inline = RegExp('$_marks|(${MarkSyntax.source})|(\\\$(?![\\s\$])[^\$\\n]+\\\$)', unicode: true);
+  static final _inline = RegExp('$_marks|(${MarkSyntax.source})|(\\\$(?![\\s\$])[^\$\\n]+\\\$)|(?:$inkSource)|($stickerSource|\\[\\^[^\\]\\s]+\\])', unicode: true);
   static const _marks = r'(\[\[[^\]]+\]\])|(\*\*[^*\n]+\*\*)|(`[^`\n]+`)|((?<![\w#])#[\p{L}\d_/-]+)|(\*[^*\n]+\*)|(\{\{[^{}\n]+\}\})';
 
   @override
@@ -2255,6 +2665,19 @@ class MdController extends TextEditingController {
   }
 
   void _inlineSpans(String s, TextStyle st, Color a, List<InlineSpan> out) {
+    if (s.contains('](tiqo-')) {
+      final m = refRe.firstMatch(s);
+      if (m != null) {
+        final dim = st.copyWith(color: C.ghost, fontSize: Fs.micro);
+        _inlineSpans(s.substring(0, m.start), st, a, out);
+        out
+          ..add(TextSpan(text: '[', style: dim))
+          ..add(TextSpan(text: m[1], style: st.copyWith(fontWeight: FontWeight.w600)))
+          ..add(TextSpan(text: ']', style: dim))
+          ..add(TextSpan(text: s.substring(m.start + 2 + m[1]!.length, m.end), style: dim.copyWith(fontSize: .1, letterSpacing: 0, color: Colors.transparent)));
+        return _inlineSpans(s.substring(m.end), st, a, out);
+      }
+    }
     var i = 0;
     for (final m in _inline.allMatches(s)) {
       if (m.start > i) out.add(TextSpan(text: s.substring(i, m.start), style: st));
@@ -2269,6 +2692,21 @@ class MdController extends TextEditingController {
       }
       if (m.group(9) != null) {
         out.add(TextSpan(text: t, style: st));
+        i = m.end;
+        continue;
+      }
+      if (m.group(10) != null) {
+        final c = inkColor(m[10]!) ?? C.text, back = m[11] == 'mark';
+        final from = out.fold(0, (n, x) => n + ((x as TextSpan).text?.length ?? 0)), at = selection.isCollapsed ? selection.baseOffset : -1;
+        TextSpan tag(String t, int from) => TextSpan(text: t, style: at > from && at < from + t.length ? st.copyWith(color: C.faint, fontSize: Fs.xs) : st.copyWith(color: C.veil(0), fontSize: .01, letterSpacing: 0));
+        out.add(tag(m[10]!, from));
+        _inlineSpans(m[12]!, back ? st.copyWith(backgroundColor: washOf(c)) : st.copyWith(color: inkOn(c)), a, out);
+        out.add(tag(m[13]!, from + m[10]!.length + m[12]!.length));
+        i = m.end;
+        continue;
+      }
+      if (m.group(14) != null) {
+        out.add(TextSpan(text: t, style: st.copyWith(color: C.faint)));
         i = m.end;
         continue;
       }
@@ -2846,6 +3284,14 @@ String portableMd(Note n) {
     return b == null ? '![$alt]()' : '![$alt](data:image/png;base64,$b)';
   });
   body = body.replaceAllMapped(RegExp(r'\[([^\]]*)\]\(tiqo-blob:[^)]+\)'), (m) => m.group(1)!);
+  body = plainRefs(body, (kind, id, title, form) {
+    if (form != RefForm.big) return null;
+    final t = refThing(kind, id);
+    if (t == null) return null;
+    final v = t.value;
+    if (v is Sketch && v.thumb != null) return '![$title](data:image/png;base64,${v.thumb})';
+    return '**$title**${t.fact.isEmpty ? '' : ' · ${t.fact}'}';
+  });
   return head.isEmpty || body.trimLeft().startsWith('# ') ? body : '# $head\n\n$body';
 }
 
@@ -2864,6 +3310,28 @@ Future<void> shareNote(BuildContext context, Note n) async {
   }
 }
 
+String? noteBlockMd(String lang, String code) {
+  final v = Vault.instance;
+  String line(Book b) => '**${b.title}**${b.author.isEmpty ? '' : ' · ${b.author}'}';
+  if (lang == 'book') {
+    final b = v.books[code.trim()];
+    return b == null ? '' : line(b);
+  }
+  if (DrawingBlock.langs.containsKey(lang) && !code.contains(' ')) {
+    final k = v.sketches[code.trim()], name = v.boards[code.trim()]?.title ?? k?.title;
+    if (k?.thumb case final String png) return '![$name](data:image/png;base64,$png)';
+    return name == null ? '' : '*$name*';
+  }
+  if (lang == 'books') return [for (final b in shelfBooks(v, code)) '- ${line(b)}'].join('\n');
+  if (lang == 'db' || lang == 'database') {
+    final ls = code.trim().split('\n');
+    final d = v.dbs[ls.first.trim()];
+    if (d == null) return '';
+    return '**${d.name}**\n\n${dbMarkdown(d, d.view(ls.length > 1 ? ls[1].trim() : null))}';
+  }
+  return null;
+}
+
 Future<void> publishNoteHtml(BuildContext context, Note n) async {
   flushSaves('n:${n.id}');
   final box = context.findRenderObject() as RenderBox?;
@@ -2875,34 +3343,14 @@ Future<void> publishNoteHtml(BuildContext context, Note n) async {
   if (r == null || !context.mounted) return;
   final md = portableMd(n);
   bool isIcon(String name) => solarAll.containsKey(name);
-  String line(Book b) => '**${b.title}**${b.author.isEmpty ? '' : ' · ${b.author}'}';
-  String? block(String lang, String code) {
-    final v = Vault.instance;
-    if (lang == 'book') {
-      final b = v.books[code.trim()];
-      return b == null ? '' : line(b);
-    }
-    if (DrawingBlock.langs.containsKey(lang) && !code.contains(' ')) {
-      final name = v.boards[code.trim()]?.title ?? v.sketches[code.trim()]?.title;
-      return name == null ? '' : '*$name*';
-    }
-    if (lang == 'books') return [for (final b in shelfBooks(v, code)) '- ${line(b)}'].join('\n');
-    if (lang == 'db' || lang == 'database') {
-      final ls = code.trim().split('\n');
-      final d = v.dbs[ls.first.trim()];
-      if (d == null) return '';
-      return '**${d.name}**\n\n${dbMarkdown(d, d.view(ls.length > 1 ? ls[1].trim() : null))}';
-    }
-    return null;
-  }
   if (r == 'copy') {
     final head = '# ${n.title.trim()}';
     final body = n.title.trim().isNotEmpty && md.startsWith(head) ? md.substring(head.length).trimLeft() : md;
-    await Clipboard.setData(ClipboardData(text: noteBodyHtml(body, isIcon: isIcon, block: block)));
+    await Clipboard.setData(ClipboardData(text: noteBodyHtml(body, isIcon: isIcon, block: noteBlockMd)));
     if (context.mounted) toast(context, tr('HTML copied', 'HTML copiado'));
     return;
   }
-  final page = noteHtmlPage(n.title, md, lang: Lang.code, isIcon: isIcon, block: block);
+  final page = noteHtmlPage(n.title, md, lang: Lang.code, isIcon: isIcon, block: noteBlockMd);
   final name = _fileName(n).replaceFirst(RegExp(r'\.md$'), '.html');
   try {
     final path = await FilePicker.platform.saveFile(fileName: name, bytes: utf8.encode(page));
@@ -2999,7 +3447,7 @@ Future<void> insertBlockMenu(BuildContext context) async {
     MenuOpt('file', tr('Link a file or PDF', 'Enlazar un archivo o PDF'), icon: Ic.pdf),
     MenuOpt('embed', tr('Embed another note', 'Incrustar otra nota'), icon: Ic.notebook),
     MenuOpt('board', tr('Embed a canvas', 'Incrustar un tablero'), icon: Ic.board),
-    MenuOpt('sketch', tr('Embed a sketch', 'Incrustar un lienzo'), icon: Ic.pencilLine),
+    MenuOpt('sketch', tr('Embed a sketch', 'Incrustar un lienzo'), icon: Ic.sketch),
     MenuOpt('icon', tr('Icon', 'Icono'), icon: Ic.sparkle),
     MenuOpt('blocks', tr('Blocks and templates…', 'Bloques y plantillas…'), icon: Ic.squaresFour, divider: true),
   ], title: tr('Insert', 'Insertar'));
