@@ -76,7 +76,6 @@ class TiqoVoice(private val activity: Activity, messenger: BinaryMessenger) : Me
         waitingForTts.add(then)
         if (tts != null) return
         tts = TextToSpeech(activity.applicationContext) { status ->
-            // Puede avisar antes de que el constructor devuelva el objeto: se deja para la vuelta siguiente.
             activity.window.decorView.post {
                 ttsReady = status == TextToSpeech.SUCCESS && tts != null
                 if (ttsReady) {
@@ -102,7 +101,6 @@ class TiqoVoice(private val activity: Activity, messenger: BinaryMessenger) : Me
     private fun speak(text: String, lang: String) {
         val t = tts ?: return
         t.language = locale(lang)
-        // Entre las voces del idioma, una que no necesite internet.
         try {
             if (t.voice?.isNetworkConnectionRequired == true) {
                 t.voices?.firstOrNull { it.locale.language == lang && !it.isNetworkConnectionRequired }?.let { t.voice = it }

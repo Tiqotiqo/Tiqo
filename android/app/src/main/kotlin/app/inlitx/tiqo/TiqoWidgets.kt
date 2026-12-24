@@ -3,8 +3,11 @@ package app.inlitx.tiqo
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.graphics.BitmapFactory
+import android.graphics.drawable.Icon
 import android.net.Uri
+import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
@@ -22,13 +25,17 @@ abstract class TiqoWidget(private val kind: String, private val open: String, pr
             val views = RemoteViews(context.packageName, R.layout.tiqo_widget)
             val own = widgetData.getString("w_${id}_$day", null)?.let { File(it) }?.takeIf { it.exists() }
             val file = own ?: fallback?.let { File(it) }
-            if (file != null && file.exists()) {
-                val bmp = BitmapFactory.decodeFile(file.absolutePath)
-                if (bmp != null) {
-                    views.setImageViewBitmap(R.id.widget_image, bmp)
-                    views.setViewVisibility(R.id.widget_empty, View.GONE)
-                    views.setViewVisibility(R.id.widget_image, View.VISIBLE)
+            val bmp = file?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.absolutePath) }
+            if (bmp != null) {
+                val night = file.takeIf { it === own }?.let { widgetData.getString("w_${id}_${day}_n", null) }?.let { File(it) }?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.absolutePath) }
+                if (night != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    views.setIcon(R.id.widget_image, "setImageIcon", Icon.createWithBitmap(bmp), Icon.createWithBitmap(night))
+                } else {
+                    val dark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+                    views.setImageViewBitmap(R.id.widget_image, if (dark && night != null) night else bmp)
                 }
+                views.setViewVisibility(R.id.widget_empty, View.GONE)
+                views.setViewVisibility(R.id.widget_image, View.VISIBLE)
             } else {
                 views.setViewVisibility(R.id.widget_image, View.GONE)
                 views.setViewVisibility(R.id.widget_empty, View.VISIBLE)

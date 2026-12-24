@@ -2,9 +2,11 @@
     <!-- Red: IA y suscripciones de calendario (ICS). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Avisos con la app cerrada (como Streak): notificaciones, alarmas exactas y volver a programarlas
+    <!-- Avisos con la app cerrada: notificaciones, alarmas exactas y volver a programarlas
          tras reiniciar el móvil. Nunca USE_EXACT_ALARM (Google Play solo la deja a alarmas y relojes). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Android 16: que el Focus en marcha pueda subir a la barra de estado y a la pantalla de bloqueo. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
@@ -63,6 +65,14 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".TiqoLiveReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
         <receiver android:name=".TodayWidget" android:exported="true" android:label="@string/widget_today">

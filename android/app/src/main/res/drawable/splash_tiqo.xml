@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tiqo en la pantalla de arranque, negro de día y blanco de noche. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1640"
+    android:viewportHeight="1640">
+    <group
+        android:translateX="298"
+        android:translateY="308">
+        <path
+            android:fillColor="@color/splash_ink"
+            android:fillType="evenOdd"
+            android:pathData="M136,512C122,420 214,352 294,392C336,413 372,446 396,462C410,471 424,470 436,458C530,368 642,252 718,178C786,112 924,150 906,258C898,312 756,556 636,724C566,822 470,890 370,874C270,858 206,790 178,702C156,632 140,576 136,512ZM363,585A44,80 10 1,0 336,742A44,80 10 1,0 363,585ZM508,592A44,80 10 1,0 481,749A44,80 10 1,0 508,592Z" />
+    </group>
+</vector>
