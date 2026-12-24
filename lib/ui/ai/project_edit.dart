@@ -193,8 +193,8 @@ Future<void> editMemory(BuildContext context, Project p) async {
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(tr('Tiqo can add things', 'Tiqo puede añadir cosas'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
-            Text(tr('You see it in the chat and can undo it', 'Lo ves en el chat y lo puedes deshacer'), style: TextStyle(fontSize: Fs.sm, height: 1.4, color: C.faint, fontWeight: FontWeight.w500)),
+            Text(tr('Chats share what they know', 'Los chats comparten lo que saben'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
+            Text(tr('Tiqo saves what is useful and knows what the other chats are about. You can undo it', 'Tiqo guarda lo útil y sabe de qué van los otros chats. Lo puedes deshacer'), style: TextStyle(fontSize: Fs.sm, height: 1.4, color: C.faint, fontWeight: FontWeight.w500)),
           ]),
         ),
         const SizedBox(width: Sp.md),
@@ -209,16 +209,20 @@ Future<void> editMemory(BuildContext context, Project p) async {
   Vault.instance.saveProject(p);
 }
 
-Future<bool> projectMenu(BuildContext context, Project p, Offset at) async {
+Future<bool> projectMenu(BuildContext context, Project p, Offset at, {VoidCallback? onNew}) async {
   final v = Vault.instance;
   final r = await menuAt<String>(context, at, [
-    MenuOpt('edit', tr('Edit', 'Editar'), icon: Ic.pencil),
+    if (onNew != null) MenuOpt('chat', tr('New chat here', 'Nuevo chat aquí'), icon: Ic.squarePen),
+    MenuOpt('edit', tr('Edit', 'Editar'), icon: Ic.pencil, divider: onNew != null),
     MenuOpt('pin', p.pinned ? tr('Unpin', 'Dejar de fijar') : tr('Pin', 'Fijar'), icon: Ic.pin),
     MenuOpt('archive', p.archived ? tr('Take out of the archive', 'Sacar del archivo') : tr('Archive', 'Archivar'), icon: Ic.archive),
     MenuOpt('delete', tr('Delete', 'Borrar'), icon: Ic.trash2, danger: true, divider: true),
   ], title: p.name);
   if (r == null || !context.mounted) return false;
   switch (r) {
+    case 'chat':
+      onNew!();
+      return false;
     case 'edit':
       return projectSettings(context, p);
     case 'pin':

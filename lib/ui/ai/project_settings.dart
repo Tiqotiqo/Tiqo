@@ -383,8 +383,8 @@ class _MemoryState extends State<_Memory> {
       Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(tr('Tiqo can add things', 'Tiqo puede añadir cosas'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
-            Text(tr('You see it in the chat and can undo it', 'Lo ves en el chat y lo puedes deshacer'), style: TextStyle(fontSize: Fs.sm, height: 1.4, color: C.faint, fontWeight: FontWeight.w500)),
+            Text(tr('Chats share what they know', 'Los chats comparten lo que saben'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
+            Text(tr('Tiqo saves what is useful and knows what the other chats are about. You can undo it', 'Tiqo guarda lo útil y sabe de qué van los otros chats. Lo puedes deshacer'), style: TextStyle(fontSize: Fs.sm, height: 1.4, color: C.faint, fontWeight: FontWeight.w500)),
           ]),
         ),
         const SizedBox(width: Sp.md),

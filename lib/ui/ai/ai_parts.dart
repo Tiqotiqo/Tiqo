@@ -244,7 +244,8 @@ class ViewTag extends StatelessWidget {
 }
 
 class ChatQuestion extends StatefulWidget {
-  const ChatQuestion(this.m, {super.key, this.onEdit});
+  const ChatQuestion(this.m, {super.key, this.onEdit, this.first = false});
+  final bool first;
   final ChatMsg m;
   final VoidCallback? onEdit;
 
@@ -262,7 +263,7 @@ class _ChatQuestionState extends State<ChatQuestion> {
       onEnter: (_) => setState(() => _over = true),
       onExit: (_) => setState(() => _over = false),
       child: Padding(
-        padding: const EdgeInsets.only(top: Sp.lg),
+        padding: EdgeInsets.only(top: widget.first ? Sp.md : Sp.xl),
         child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           if (m.files.isNotEmpty)
             Padding(

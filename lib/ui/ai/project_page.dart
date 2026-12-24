@@ -15,7 +15,7 @@ import 'ai_parts.dart' show Bleed;
 import 'chat_list.dart';
 import 'chat_run.dart';
 import 'project_edit.dart';
-import 'project_folder.dart' show countOf, subjectGlyph;
+import 'project_folder.dart' show InsideFolder, countOf, subjectGlyph;
 import 'project_know.dart';
 
 class ProjectPage extends StatelessWidget {
@@ -34,7 +34,7 @@ class ProjectPage extends StatelessWidget {
           composer,
           const SizedBox(height: Sp.xl),
           if (!two) ...[ProjectBrief(p), const SizedBox(height: Sp.xl)],
-          _Label(tr('Chats', 'Chats'), count: chats.length),
+          _Label(tr('Chats', 'Chats'), count: chats.length, note: p.remembers && chats.length > 1 ? tr('Tiqo knows what each one is about', 'Tiqo sabe de qué va cada uno') : ''),
           const SizedBox(height: Sp.xs),
           if (chats.isEmpty)
             Text(
@@ -45,34 +45,35 @@ class ProjectPage extends StatelessWidget {
             for (final t in chats) _ChatRow(t, key: ValueKey(t.id), onTap: () => onChat(t)),
         ]);
         if (!two) {
-          return EdgeFade(top: 12, bottom: 32, child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(side, Sp.xs, side, Sp.x2 + bottom), child: main));
+          return InsideFolder(p, out: side - Sp.md, child: EdgeFade(top: 12, bottom: 32, child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(side, Sp.sm, side, Sp.x2 + bottom), child: main)));
         }
         final about = box.maxWidth >= 1000 ? 336.0 : 288.0;
         return Align(
           alignment: Alignment.topLeft,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: 1560),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: EdgeFade(top: 12, bottom: 32, child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(side, Sp.xs, Sp.xl, Sp.x2), child: main))),
+            child: InsideFolder(p, out: side - Sp.lg, child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: EdgeFade(top: 12, bottom: 32, child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(side, Sp.sm, Sp.xl, Sp.x2), child: main))),
               SizedBox(
                 width: about + side,
-                child: EdgeFade(top: 12, bottom: 32, child: SingleChildScrollView(primary: false, padding: EdgeInsets.fromLTRB(0, Sp.xs, side, Sp.x2), child: ProjectSide(p))),
+                child: EdgeFade(top: 12, bottom: 32, child: SingleChildScrollView(primary: false, padding: EdgeInsets.fromLTRB(0, Sp.sm, side, Sp.x2), child: ProjectSide(p, bare: true))),
               ),
-            ]),
+            ])),
           ),
         );
       });
 }
 
 class _Label extends StatelessWidget {
-  const _Label(this.text, {this.count});
-  final String text;
+  const _Label(this.text, {this.count, this.note = ''});
+  final String text, note;
   final int? count;
 
   @override
   Widget build(BuildContext context) => Row(children: [
         Text(text, style: TextStyle(fontSize: Fs.base, height: 1.3, fontWeight: FontWeight.w600, color: C.text)),
         if ((count ?? 0) > 0) ...[const SizedBox(width: Sp.sm), Text('$count', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint))],
+        if (note.isNotEmpty) ...[const SizedBox(width: Sp.md), Expanded(child: Text(note, maxLines: 1, textAlign: TextAlign.right, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)))],
       ]);
 }
 
@@ -83,10 +84,9 @@ class _ChatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final touch = touchUI(context), last = t.msgs.where((m) => m.role == 'assistant' && m.text.isNotEmpty).lastOrNull?.text ?? '';
-    final said = visibleReply(last).replaceAll(RegExp(r'[#*_`>$|]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final touch = touchUI(context), said = chatLast(t);
     return Bleed(
-      child: Builder(
+      child: ChatDrag(t, child: Builder(
         builder: (bc) => Hover(
           onTap: onTap,
           onSecondary: (at) => chatMenu(bc, t, at),
@@ -97,22 +97,25 @@ class _ChatRow extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  if (t.pinned) ...[Icon(Ic.pin, size: 13, color: C.faint), const SizedBox(width: Sp.xs + 2)],
+                  if (t.pinned) ...[Icon(IcF.pin, size: 13, color: C.faint), const SizedBox(width: Sp.xs + 2)],
                   Flexible(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, height: 1.4, fontWeight: FontWeight.w500, color: C.text))),
                 ]),
-                if (said.isNotEmpty) Text(said.length > 160 ? said.substring(0, 160) : said, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, height: 1.4, color: C.faint, fontWeight: FontWeight.w500)),
+                if (said.isNotEmpty) Text(said, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, height: 1.4, color: C.faint, fontWeight: FontWeight.w500)),
               ]),
             ),
             const SizedBox(width: Sp.md),
             if (ChatRun.instance.busyIn(t))
               BlockLoader(color: C.muted)
-            else if (h && !touch)
-              Builder(builder: (ic) => IconBtn(Ic.ellipsis, size: 24, iconSize: 15, color: C.muted, tip: tr('More', 'Más'), onTap: () => chatMenu(bc, t, rectOf(ic)!.bottomLeft)))
-            else
+            else ...[
+              if (h && !touch) IconBtn(t.pinned ? IcF.pin : Ic.pin, size: 26, iconSize: 14, color: C.muted, tip: t.pinned ? tr('Unpin', 'Dejar de fijar') : tr('Pin', 'Fijar'), onTap: () => Vault.instance.pinChat(t, !t.pinned)),
+              if (h && !touch) Builder(builder: (ic) => IconBtn(Ic.ellipsis, size: 26, iconSize: 15, color: C.muted, tip: tr('More', 'Más'), onTap: () => chatMenu(bc, t, rectOf(ic)!.bottomLeft))),
+              if (h && !touch) const SizedBox(width: Sp.xs),
               Text(fmtShortDay(t.updated, DateTime.now()), style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
+              if (touch) Builder(builder: (ic) => IconBtn(Ic.ellipsis, iconSize: 15, color: C.faint, tip: tr('More', 'Más'), onTap: () => chatMenu(bc, t, rectOf(ic)!.bottomLeft))),
+            ],
           ]),
         ),
-      ),
+      )),
     );
   }
 }
@@ -142,8 +145,10 @@ class KnowMeter extends StatelessWidget {
 }
 
 class ProjectSide extends StatelessWidget {
-  const ProjectSide(this.p, {super.key, this.chat, this.onChat});
+  const ProjectSide(this.p, {super.key, this.chat, this.onChat, this.bare = false});
   final Project p;
+
+  final bool bare;
 
   final ChatThread? chat;
   final ValueChanged<ChatThread>? onChat;
@@ -152,8 +157,8 @@ class ProjectSide extends StatelessWidget {
   Widget build(BuildContext context) {
     final line = Padding(padding: const EdgeInsets.symmetric(vertical: Sp.lg), child: SizedBox(height: 1, child: ColoredBox(color: C.line)));
     return Container(
-      padding: const EdgeInsets.all(Sp.lg),
-      decoration: sqBox(color: C.light ? C.s3 : C.s4, r: R.xl),
+      padding: bare ? const EdgeInsets.only(left: Sp.xl) : const EdgeInsets.all(Sp.lg),
+      decoration: bare ? BoxDecoration(border: Border(left: BorderSide(color: C.line))) : sqBox(color: C.light ? C.s3 : C.s4, r: R.xl),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _Files(p),
         line,
@@ -282,7 +287,7 @@ class _Memory extends StatelessWidget {
       onTap: () => editMemory(context, p),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (list.isEmpty)
-          Text(p.remembers ? tr('What you tell Tiqo and is worth keeping will show up here', 'Aquí saldrá lo que le cuentes a Tiqo y convenga guardar') : tr('Off: Tiqo won\'t add anything', 'Apagada: Tiqo no añade nada'), style: TextStyle(fontSize: Fs.sm, height: 1.5, fontWeight: FontWeight.w500, color: C.faint))
+          Text(p.remembers ? tr('What you tell Tiqo and is worth keeping will show up here', 'Aquí saldrá lo que le cuentes a Tiqo y convenga guardar') : tr('Off: chats don\'t share what you tell them', 'Apagada: los chats no comparten lo que les cuentas'), style: TextStyle(fontSize: Fs.sm, height: 1.5, fontWeight: FontWeight.w500, color: C.faint))
         else
           for (final m in list.take(6))
             Hover(

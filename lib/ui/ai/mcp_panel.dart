@@ -48,6 +48,7 @@ class _McpPanelState extends State<McpPanel> {
   Future<void> _claude() async {
     if (!m.running && !await _turn(true)) return;
     final err = await connectClaudeDesktop(m.port, token: m.token);
+    if (err != null) Clipboard.setData(ClipboardData(text: m.desktopConfig));
     if (mounted) toast(context, err ?? tr('Done: close and reopen Claude Desktop', 'Listo: cierra y vuelve a abrir Claude Desktop'));
   }
 
@@ -92,6 +93,20 @@ class _McpPanelState extends State<McpPanel> {
         ]),
       );
 
+  static String _hour(DateTime t) => DateFormat(AppState.instance.use24h ? 'HH:mm' : 'h:mm a', Lang.code).format(t);
+
+  Widget _guest(McpGuest g) => SizedBox(
+        height: 32,
+        child: Row(children: [
+          Expanded(child: Text(g.name.isEmpty ? tr('An app that doesn\'t say its name', 'Una app que no dice su nombre') : g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text))),
+          const SizedBox(width: Sp.md),
+          Text(
+            [if (!g.keyed) tr('no key', 'sin clave'), DateTime.now().difference(g.last).inMinutes < 2 ? tr('just now', 'ahora mismo') : tr('last at ${_hour(g.last)}', 'última vez a las ${_hour(g.last)}')].join(' · '),
+            style: TextStyle(fontSize: Fs.xs, color: C.faint, fontFeatures: const [FontFeature.tabularFigures()]),
+          ),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     context.watch<AppState>();
@@ -122,10 +137,23 @@ class _McpPanelState extends State<McpPanel> {
             const SizedBox(height: Sp.sm),
             Align(alignment: Alignment.centerLeft, child: Btn(tr('Require the key', 'Exigir la clave'), icon: Ic.lock, dense: true, onTap: m.requireKey)),
           ],
+          if (m.running) ...[
+            _head(tr('Who has come in', 'Quién ha entrado')),
+            if (m.guests.isEmpty)
+              Text(tr('No one since you opened Tiqotiqo. Connect an app below and ask it "What do I have today?".', 'Nadie desde que abriste Tiqotiqo. Conecta una app aquí abajo y pregúntale «¿Qué tengo hoy?».'), style: _body)
+            else
+              for (final g in m.guests.take(6)) _guest(g),
+            if (m.refused case final DateTime t)
+              Padding(
+                padding: const EdgeInsets.only(top: Sp.xs),
+                child: Text(tr('At ${_hour(t)} an app tried to get in without the right key. If it\'s yours, copy its setup again.', 'A las ${_hour(t)} una app intentó entrar sin la clave buena. Si es tuya, copia otra vez su configuración.'), style: TextStyle(fontSize: Fs.sm, height: 1.45, color: C.late)),
+              ),
+          ],
           _head(tr('Connect', 'Conectar')),
           _way('Claude Desktop', tr('With your plan, no API key', 'Con tu plan, sin clave de API'), tr('Connect', 'Conectar'), Ic.link, _claude),
           _way('Claude Code', tr('A command for the terminal', 'Un comando para la terminal'), tr('Copy', 'Copiar'), Ic.copy, () => _copy(m.claudeCode, tr('Command copied: paste it in the terminal', 'Comando copiado: pégalo en la terminal'))),
-          _way(tr('Cursor and others', 'Cursor y otras'), tr('JSON for its MCP settings', 'JSON para sus ajustes de MCP'), tr('Copy', 'Copiar'), Ic.copy, () => _copy(m.jsonConfig, tr('Setup copied', 'Configuración copiada'))),
+          _way('VS Code', tr('A command for the terminal', 'Un comando para la terminal'), tr('Copy', 'Copiar'), Ic.copy, () => _copy(m.vsCode, tr('Command copied: paste it in the terminal', 'Comando copiado: pégalo en la terminal'))),
+          _way(tr('Cursor and others', 'Cursor y otras'), tr('Paste it in its MCP settings', 'Se pega en sus ajustes de MCP'), tr('Copy', 'Copiar'), Ic.copy, () => _copy(m.jsonConfig, tr('Setup copied', 'Configuración copiada'))),
           const SizedBox(height: Sp.xs),
           Text(tr('What you copy includes your key: treat it like a password.', 'Lo que copias lleva tu clave: trátala como una contraseña.'), style: TextStyle(fontSize: Fs.xs, height: 1.45, color: C.faint)),
           const SizedBox(height: Sp.sm),

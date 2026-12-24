@@ -10,6 +10,7 @@ import '../../data/vault.dart';
 import '../../logic/epub.dart' show foldText;
 import '../../logic/projects.dart';
 import '../common.dart';
+import '../dots.dart' show pigment;
 import '../glyph.dart';
 import '../kit.dart';
 import 'ai_parts.dart' show Bleed;
@@ -17,9 +18,11 @@ import 'project_edit.dart';
 import 'project_folder.dart';
 
 class ProjectsGrid extends StatefulWidget {
-  const ProjectsGrid({super.key, required this.side, required this.onOpen, this.bottom = 0});
+  const ProjectsGrid({super.key, required this.side, required this.onOpen, required this.onNew, this.bottom = 0});
   final double side, bottom;
   final ValueChanged<Project> onOpen;
+
+  final ValueChanged<Project> onNew;
 
   @override
   State<ProjectsGrid> createState() => _ProjectsGridState();
@@ -123,8 +126,7 @@ class _ProjectsGridState extends State<ProjectsGrid> {
     return LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth - side * 2, gap = w < 480 ? Sp.md : Sp.lg;
       final n = max(2, ((w + gap) / (250 + gap)).floor()).clamp(2, 5), cell = (w - gap * (n - 1)) / n, tight = cell < 210;
-      final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
-      Widget grid(List<Project> items) => Wrap(spacing: gap, runSpacing: gap, children: [
+      Widget grid(List<Project> items) => Wrap(spacing: gap, runSpacing: Sp.xl, children: [
             for (final (i, p) in items.indexed)
               Entrance(
                 key: ValueKey(p.id),
@@ -132,8 +134,7 @@ class _ProjectsGridState extends State<ProjectsGrid> {
                 offset: 8,
                 child: SizedBox(
                   width: cell - .01,
-                  height: (tight ? 118 : 126) * (1 + (scale - 1) * .7) + ProjectFolder.lip,
-                  child: Builder(builder: (bc) => ProjectFolder(p, tight: tight, onTap: () => widget.onOpen(p), onMenu: (at) => projectMenu(bc, p, at))),
+                  child: Builder(builder: (bc) => ProjectFolder(p, tight: tight, onTap: () => widget.onOpen(p), onNew: () => widget.onNew(p), onMenu: (at) => projectMenu(bc, p, at, onNew: () => widget.onNew(p)))),
                 ),
               ),
           ]);
@@ -182,7 +183,7 @@ class _Empty extends StatelessWidget {
               child: SizedBox(
                 width: 460,
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Align(alignment: Alignment.centerLeft, child: SizedBox(width: 132, height: 96, child: CustomPaint(painter: FolderPainter(Color(subs.firstOrNull?.color ?? C.palette.first), 3, .6, C.light)))),
+                  Align(alignment: Alignment.centerLeft, child: SizedBox(width: 156, height: 96, child: CustomPaint(painter: FolderPainter(pigment(Color(subs.firstOrNull?.color ?? C.palette.first)), const [Sheet.chat, Sheet.note, Sheet.picture], .6, C.light)))),
                   const SizedBox(height: Sp.xl),
                   Text(tr('One place per subject', 'Un sitio para cada tema'), style: TextStyle(fontSize: Fs.x2, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -.6, color: C.text)),
                   const SizedBox(height: Sp.sm),

@@ -7,9 +7,11 @@ import '../../data/vault.dart';
 import '../common.dart' show Entrance, haptic;
 import '../kit.dart';
 import '../mascot.dart';
+import 'chat_wait.dart';
 
 class ChatTiqo extends StatefulWidget {
-  const ChatTiqo({super.key, required this.busy, required this.writing, required this.steps, this.last, this.small = false});
+  const ChatTiqo({super.key, required this.busy, required this.writing, required this.steps, this.last, this.project, this.small = false});
+  final Project? project;
   final bool busy, writing, small;
 
   final List<ChatStep> steps;
@@ -19,7 +21,7 @@ class ChatTiqo extends StatefulWidget {
   State<ChatTiqo> createState() => _ChatTiqoState();
 }
 
-class _ChatTiqoState extends State<ChatTiqo> {
+class _ChatTiqoState extends State<ChatTiqo> with SlowWait {
   final _touch = MascotTouch();
   final _tail = BubbleTail()..side = true;
   Timer? _face, _nap;
@@ -31,12 +33,14 @@ class _ChatTiqoState extends State<ChatTiqo> {
   @override
   void initState() {
     super.initState();
+    waitAgain(on: widget.busy);
     _rest();
   }
 
   @override
   void didUpdateWidget(ChatTiqo old) {
     super.didUpdateWidget(old);
+    if (old.busy != widget.busy || old.writing != widget.writing || old.steps.length != widget.steps.length) waitAgain(on: widget.busy && !widget.writing);
     if (old.busy && !widget.busy) {
       _touch.bump(-5);
       _react(_failed ? TiqoMood.scared : (_did ? TiqoMood.proud : TiqoMood.happy), 2200);
@@ -104,8 +108,7 @@ class _ChatTiqoState extends State<ChatTiqo> {
     if (_quip != null) return _quip!;
     if (widget.busy) {
       if (widget.writing) return tr('Here it comes…', 'Ahí va…');
-      final s = widget.steps.lastOrNull;
-      return s == null ? tr('Let me think…', 'Déjame pensar…') : (s.kind == 'act' ? tr('One thing done…', 'Una cosa hecha…') : tr('Having a look around…', 'Estoy mirando tus cosas…'));
+      return waitLine(widget.steps, ask: widget.last, project: widget.project, slow: slow);
     }
     if (_failed) return tr('That one got stuck.', 'Se me ha atascado.');
     if (_did) return tr('Done! It is in its place.', '¡Hecho! Ya está en su sitio.');

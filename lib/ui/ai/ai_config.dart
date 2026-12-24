@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/icons.dart';
@@ -47,6 +48,7 @@ class _AiConfigState extends State<AiConfig> {
 
   @override
   void dispose() {
+    _asking?.cancel();
     _key.dispose();
     _model.dispose();
     _base.dispose();
@@ -56,8 +58,11 @@ class _AiConfigState extends State<AiConfig> {
   bool _signing = false;
 
   void _pick(AppState s, String id) {
+    _asking?.cancel();
+    _asking = null;
     s.setSetting('aiProvider', id);
     setState(() {
+      _testing = false;
       _status = null;
       _models = const [];
     });
@@ -68,13 +73,29 @@ class _AiConfigState extends State<AiConfig> {
       _testing = true;
       _status = null;
     });
-    final (models, err) = await listModels();
-    if (!mounted) return;
+    _asking?.cancel();
+    final mine = _asking = NetCancel();
+    final r = await checkAi(cancel: mine);
+    if (!mounted || mine != _asking) return;
+    final secs = NumberFormat('0.0', Lang.code).format(r.took.inMilliseconds / 1000);
     setState(() {
       _testing = false;
-      _ok = err == null;
-      _models = models;
-      _status = err ?? (models.isEmpty ? tr('Connected', 'Conectado') : tr('Connected · ${models.length} models', 'Conectado · ${models.length} modelos'));
+      _ok = r.ok;
+      if (r.models.isNotEmpty) _models = r.models;
+      final e = r.error ?? '';
+      _status = r.ok ? tr('It works: ${modelName(r.model)} answered in $secs s.', 'Funciona: ${modelName(r.model)} ha contestado en $secs s.') : (e.isEmpty ? e : '${e[0].toUpperCase()}${e.substring(1)}');
+    });
+  }
+
+  NetCancel? _asking;
+
+  void _forget() {
+    _asking?.cancel();
+    _asking = null;
+    if (_status == null && !_testing) return;
+    setState(() {
+      _status = null;
+      _testing = false;
     });
   }
 
@@ -92,6 +113,7 @@ class _AiConfigState extends State<AiConfig> {
       ),
     );
     final phone = MediaQuery.sizeOf(context).width < 600;
+    final ready = p.needsKey ? s.setting<String>('aiKey:${p.id}', '').isNotEmpty : (p.kind != 'chatgpt' || ChatgptAuth.signedIn);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (desktop)
         Padding(
@@ -117,7 +139,7 @@ class _AiConfigState extends State<AiConfig> {
                   children: [for (final x in availableProviders.where((x) => x.kind == 'chatgpt')) Pill(label: x.name, selected: x.id == p.id, onTap: () => _pick(s, x.id))],
                 ),
               ],
-              label(tr('In the cloud · with your API key', 'En la nube · con tu clave de API')),
+              label(tr('On the internet · with a key', 'En internet · con una clave')),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
@@ -140,12 +162,16 @@ class _AiConfigState extends State<AiConfig> {
                     Expanded(
                       child: Text(
                         p.kind == 'chatgpt'
-                            ? tr('Sign in with your ChatGPT account (Go, Plus or Pro) on OpenAI\'s official site. Tiqotiqo uses your plan with no keys or extra payments, ', 'Entra con tu cuenta de ChatGPT (Go, Plus o Pro) en la web oficial de OpenAI. Tiqotiqo usa tu plan sin claves ni pagos aparte, ') +
-                                  tr('doesn\'t see your chats or memory, and the session is only saved on this computer. Claude doesn\'t allow this: with Claude you need a key.', 'no ve tus chats ni tu memoria y la sesión se guarda solo en este equipo. Claude no permite esto: con Claude hace falta una clave.')
+                            ? tr('Sign in with your ChatGPT account on OpenAI\'s site and Tiqo uses your plan. It doesn\'t see your chats.', 'Entras con tu cuenta de ChatGPT en la web de OpenAI y Tiqo usa tu plan. No ve tus chats.')
+                            : p.id == 'custom'
+                            ? tr('For any service that works like OpenAI\'s. Put its address in Advanced.', 'Para cualquier servicio que funcione como el de OpenAI. Pon su dirección en Avanzado.')
                             : p.local
-                            ? tr('${p.name} runs on your computer: nothing leaves it. Install it, download a model and press "Test".', '${p.name} corre en tu ordenador: nada sale de él. Instálalo, descarga un modelo y pulsa «Probar».')
-                            : tr('Tiqotiqo doesn\'t sign in to your Claude.ai or ChatGPT account. It uses a ${p.name} API key: you only pay for what you use, ', 'Tiqotiqo no entra en tu cuenta de Claude.ai o ChatGPT. Usa una clave de API de ${p.name}: pagas solo lo que uses, ') +
-                                  tr('it\'s only saved on this computer, and the assistant can work with your tasks and notes. To pay nothing: a local model (Ollama, LM Studio).', 'se guarda solo en este equipo y el asistente puede tocar tus tareas y notas. Sin pagar nada: un modelo local (Ollama, LM Studio).'),
+                            ? phone
+                                  ? tr('${p.name} runs on your computer. From the phone, put your computer\'s address in Advanced, on the same Wi-Fi.', '${p.name} corre en tu ordenador. Desde el móvil, pon la dirección de tu ordenador en Avanzado, en la misma wifi.')
+                                  : tr('${p.name} runs on your computer: nothing leaves it. Install it, download a model there and press "Test".', '${p.name} corre en tu ordenador: nada sale de él. Instálalo, descarga ahí un modelo y pulsa «Probar».')
+                            : p.id == 'anthropic' || p.id == 'openai'
+                            ? tr('It works with a key: a password ${p.name} gives you so Tiqo can talk to its AI. It\'s paid separately from your ${p.id == 'openai' ? 'ChatGPT' : 'Claude'} subscription.', 'Va con una clave: una contraseña que te da ${p.name} para que Tiqo hable con su IA. Se paga aparte de tu suscripción de ${p.id == 'openai' ? 'ChatGPT' : 'Claude'}.')
+                            : tr('It works with a key: a password ${p.name} gives you so Tiqo can talk to its AI.', 'Va con una clave: una contraseña que te da ${p.name} para que Tiqo hable con su IA.'),
                         style: TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.45),
                       ),
                     ),
@@ -204,32 +230,47 @@ class _AiConfigState extends State<AiConfig> {
                   ),
               ],
               if (p.needsKey || p.id == 'custom') ...[
-                label(tr('API key', 'Clave de API')),
+                label(p.keyUrl == null ? tr('Key, if it asks for one', 'Clave, si la pide') : tr('1. Get the key  2. Paste it here  3. Test', '1. Consigue la clave  2. Pégala aquí  3. Prueba')),
+                if (p.keyUrl != null) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Btn(tr('Get the key', 'Conseguir la clave'), icon: Ic.link, dense: true, onTap: () => openExternal(p.keyUrl!)),
+                  ),
+                  const SizedBox(height: Sp.sm),
+                ],
                 Field(
                   key: ValueKey('k${p.id}'),
                   controller: _key,
-                  hint: tr('Only saved on this computer', 'Se guarda solo en este equipo'),
+                  hint: tr('Only saved on this device', 'Se guarda solo en este dispositivo'),
                   icon: Ic.lock,
                   obscure: true,
                   mono: true,
-                  onChanged: (t) => s.setSetting('aiKey:${p.id}', t.trim()),
+                  onChanged: (t) {
+                    s.setSetting('aiKey:${p.id}', t.trim());
+                    _forget();
+                  },
                 ),
               ],
               const SizedBox(height: Sp.md),
               Wrap(spacing: Sp.xs + 2, runSpacing: Sp.xs + 2, children: [
-                Btn(_testing ? tr('Testing…', 'Probando…') : tr('Test connection', 'Probar conexión'), icon: Ic.refreshCw, dense: true, onTap: _testing ? null : () => _test()),
-                if (p.keyUrl != null)
+                if (p.keyUrl != null && !p.needsKey)
                   Btn(
-                    p.kind == 'chatgpt' ? tr('See how much usage I have left', 'Ver cuánto uso me queda') : (p.local ? tr('Download ${p.name}', 'Descargar ${p.name}') : tr('Get my ${p.name} key', 'Conseguir mi clave de ${p.name}')),
+                    p.kind == 'chatgpt' ? tr('See my usage', 'Ver mi uso') : (p.local ? tr('Download ${p.name}', 'Descargar ${p.name}') : tr('Get the key', 'Conseguir la clave')),
                     icon: Ic.link,
                     dense: true,
                     onTap: () => openExternal(p.keyUrl!),
                   ),
+                Btn(_testing ? tr('Asking…', 'Preguntando…') : tr('Test', 'Probar'), dense: true, primary: ready, onTap: _testing ? null : _test),
               ]),
               if (_status != null)
                 Padding(
                   padding: const EdgeInsets.only(top: Sp.sm),
-                  child: Text(_status!, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, height: 1.4, color: _ok ? C.green : C.late, fontWeight: FontWeight.w500)),
+                  child: Text(_status!, maxLines: 6, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, height: 1.4, color: _ok ? C.green : C.late, fontWeight: FontWeight.w500)),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.only(top: Sp.sm),
+                  child: Text(p.needsKey ? tr('Testing asks one tiny question. It costs next to nothing.', 'Probar hace una pregunta mínima. No cuesta casi nada.') : tr('Testing asks one tiny question.', 'Probar hace una pregunta mínima.'), style: TextStyle(fontSize: Fs.xs, height: 1.45, color: C.faint)),
                 ),
             ]),
             _cfgCard(tr('Model', 'Modelo'), [
@@ -240,22 +281,26 @@ class _AiConfigState extends State<AiConfig> {
                   return Row(
                     children: [
                       Expanded(
-                        child: Hover(
+                        child: Container(
+                          foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
+                          child: Hover(
                           onTap: () async {
                             final box = bc.findRenderObject() as RenderBox;
                             final r = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height + 4)), [
-                              for (final m in options.take(30)) MenuOpt(m, modelName(m), icon: Ic.sparkle, selected: m == cur),
+                              for (final m in options.take(60)) MenuOpt(m, modelName(m), icon: Ic.sparkle, selected: m == cur),
                               MenuOpt('', tr('Type another…', 'Escribir otro…'), icon: Ic.pencil, divider: true),
-                            ], title: options.isEmpty ? tr('Press "Test connection" to see the models', 'Pulsa «Probar conexión» para ver los modelos') : null);
+                            ], title: options.isEmpty ? tr('Press "Test" to see the models', 'Pulsa «Probar» para ver los modelos') : null);
                             if (r == null || !mounted) return;
                             if (r.isEmpty) {
                               final t = await askText(this.context, tr('Model', 'Modelo'), initial: cur, hint: tr('The exact name ${p.name} uses', 'El nombre exacto que da ${p.name}'), ok: tr('Use', 'Usar'));
                               if (t != null && t.trim().isNotEmpty) s.setSetting('aiModel:${p.id}', t.trim());
+                              if (mounted) _forget();
                             } else {
                               s.setSetting('aiModel:${p.id}', r);
+                              _forget();
                             }
                           },
-                          r: R.sm,
+                          r: R.md,
                           color: C.s4,
                           padding: const EdgeInsets.symmetric(horizontal: Sp.md),
                           builder: (h) => SizedBox(
@@ -277,22 +322,25 @@ class _AiConfigState extends State<AiConfig> {
                               ],
                             ),
                           ),
-                        ),
+                        )),
                       ),
                     ],
                   );
                 },
               ),
+              Padding(
+                padding: const EdgeInsets.only(top: Sp.sm),
+                child: Text(costText(p, s.setting<String>('aiModel:${p.id}', p.model)), style: TextStyle(fontSize: Fs.sm, height: 1.45, fontWeight: FontWeight.w500, color: C.muted)),
+              ),
               if (_models.isEmpty && (knownModels[p.id] == null))
                 Padding(
                   padding: EdgeInsets.only(top: Sp.sm),
                   child: Text(
-                    tr('Press "Test connection" and the models you actually have will show up here.', 'Pulsa «Probar conexión» y aquí saldrán los modelos que tienes de verdad.'),
+                    tr('Press "Test" and the models you actually have will show up here.', 'Pulsa «Probar» y aquí saldrán los modelos que tienes de verdad.'),
                     style: TextStyle(fontSize: Fs.xs, color: C.faint),
                   ),
                 ),
             ]),
-            _cfgCard(tr('How much it can read', 'Cuánto puede leer'), [_Room(p, key: ValueKey('r${p.id}${s.setting<String>('aiModel:${p.id}', p.model)}'))]),
             _cfgCard(tr('Speech to text', 'Voz a texto'), const [SttSettings()]),
             _cfgCard(tr('Saved accounts', 'Cuentas guardadas'), [
               for (final a in aiAccounts(s))
@@ -367,13 +415,14 @@ class _AiConfigState extends State<AiConfig> {
             ),
             if (_adv)
               _cfgCard(null, [
-                label(tr('Address', 'Dirección')),
-                Field(key: ValueKey('b${p.id}'), controller: _base, mono: true, icon: Ic.link, onChanged: (t) => s.setSetting('aiBase:${p.id}', t.trim())),
-                const SizedBox(height: Sp.sm),
-                Text(
-                  tr('Tiqo can create and complete tasks, read and create notes and see your studies.', 'Tiqo puede crear y completar tareas, leer y crear notas y ver tus estudios.'),
-                  style: TextStyle(color: C.faint, fontSize: Fs.xs, height: 1.45),
-                ),
+                label(tr('How much it can read at once', 'Cuánto puede leer de una vez')),
+                _Room(p, key: ValueKey('r${p.id}${s.setting<String>('aiModel:${p.id}', p.model)}')),
+                if (p.kind != 'chatgpt') label(tr('Address', 'Dirección')),
+                if (p.kind != 'chatgpt')
+                Field(key: ValueKey('b${p.id}'), controller: _base, mono: true, icon: Ic.link, onChanged: (t) {
+                  s.setSetting('aiBase:${p.id}', t.trim().isEmpty || t.trim() == p.base ? null : t.trim());
+                  _forget();
+                }),
               ]),
           ],
         ),
@@ -451,7 +500,7 @@ class _RoomState extends State<_Room> {
     final why = switch (room.from) {
       RoomFrom.user => tr('You set it', 'Lo has puesto tú'),
       RoomFrom.service => tr('${p.name} says so', 'Lo dice ${p.name}'),
-      RoomFrom.guess => p.local ? tr('A guess. Set the context size you gave it in ${p.name}', 'A ojo. Pon el contexto que le has dado en ${p.name}') : tr('A cautious guess. "Test connection" may find out', 'A ojo y por lo bajo. «Probar conexión» puede averiguarlo'),
+      RoomFrom.guess => p.local ? tr('A guess. Set the context size you gave it in ${p.name}', 'A ojo. Pon el contexto que le has dado en ${p.name}') : tr('A cautious guess. "Test" may find out', 'A ojo y por lo bajo. «Probar» puede averiguarlo'),
     };
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Field(

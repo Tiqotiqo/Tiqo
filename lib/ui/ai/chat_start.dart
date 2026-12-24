@@ -54,7 +54,7 @@ class ChatStart extends StatelessWidget {
       final wide = box.maxWidth >= 560;
       final study = [for (final (i, (m, a)) in modes.indexed) Entrance(delay: Duration(milliseconds: 40 * i), offset: 6, child: _Mode(m, a, onTap: () => onMode(m, a)))];
       return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (mascotOn && (s.setting('mascotChat', false) || MediaQuery.sizeOf(context).width < 600)) Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(bottom: Sp.sm), child: Mascot(mood: TiqoMood.wave, size: 64))),
+        if (mascotOn && s.setting('mascotChat', MediaQuery.sizeOf(context).width < 600)) Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(bottom: Sp.sm), child: Mascot(mood: TiqoMood.wave, size: 64))),
         Text(greeting(now), style: TextStyle(fontSize: compact ? Fs.x2 : Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1.15)),
         const SizedBox(height: Sp.xs + 2),
         Text.rich(TextSpan(children: day), style: TextStyle(fontSize: compact ? Fs.base : Fs.lg, height: 1.35, letterSpacing: -.2, color: C.faint, fontWeight: FontWeight.w600)),
