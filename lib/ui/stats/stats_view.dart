@@ -12,10 +12,13 @@ import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../data/vault.dart';
 import '../../logic/stats.dart';
+import '../../logic/study_now.dart';
+import '../../mobile/m_kit.dart' show M;
 import '../common.dart';
 import '../dots.dart';
 import '../glyph.dart';
 import '../kit.dart';
+import '../study/study_view.dart' show openStudy;
 import '../today/day_sentence.dart';
 import 'stats_flow.dart';
 import '../../app/lang.dart';
@@ -73,7 +76,7 @@ class _StatsViewState extends State<StatsView> {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHead(
-        title: tr('Overview', 'Resumen'),
+        title: tr('Stats', 'Estadísticas'),
         phoneSub: '',
         onMenu: widget.onMenu,
         maxWidth: 1080,
@@ -129,11 +132,15 @@ class _StatsViewState extends State<StatsView> {
                         empty: _focus
                             ? Column(mainAxisSize: MainAxisSize.min, children: [
                                 Text(tr('No sessions in this period', 'Sin sesiones en este periodo'), style: TextStyle(color: C.faint, fontSize: Fs.md, fontWeight: FontWeight.w500)),
-                                const SizedBox(height: Sp.md),
-                                Btn(tr('Start a session', 'Empezar una sesión'), icon: IcF.play, dense: true, onTap: () => Nav.instance.go(Dest.focus)),
+                                if (memo.next == null) ...[
+                                  const SizedBox(height: Sp.md),
+                                  Btn(tr('Start a session', 'Empezar una sesión'), icon: IcF.play, dense: true, fill: _onPage(context), onTap: () => Nav.instance.go(Dest.focus)),
+                                ],
                               ])
                             : null,
                       ),
+                      if (_focus && memo.next != null)
+                        _Ask(memo.next!.why, tr('Study ${memo.next!.topic?.name ?? memo.next!.subject!.name}', 'Estudiar ${memo.next!.topic?.name ?? memo.next!.subject!.name}'), IcF.play, () => openStudy(memo.next!.subject!, topic: memo.next!.topic)),
                       const SizedBox(height: gap),
                       _Figures(wide: wide, items: [
                         (tr('Focus', 'Concentración'), statTime(st.focusTotal), st.focusTotal == 0 ? tr('No sessions yet', 'Aún sin sesiones') : tr('${statTime((st.focusTotal / _days).round())} a day', '${statTime((st.focusTotal / _days).round())} al día')),
@@ -144,11 +151,16 @@ class _StatsViewState extends State<StatsView> {
                       const SizedBox(height: gap),
                       two(
                         _Part(
-                          title: tr('When you do it', 'Cuándo lo haces'),
+                          title: tr('When do you get things done?', '¿Cuándo te cunde más?'),
+                          action: st.done.isEmpty ? null : (tr('Start a session', 'Empezar una sesión'), IcF.play, () => Nav.instance.go(Dest.focus)),
                           child: RhythmChart(done: st.done, rest: st.done.isEmpty ? tr('Complete tasks to see your rhythm.', 'Completa tareas para ver tu ritmo.') : tr('Mostly on ${_weekdays[st.bestWeekday]}s, around ${st.bestHour}:00.', 'Sobre todo los ${_weekdays[st.bestWeekday]}, hacia las ${st.bestHour}:00.')),
                         ),
                         _Part(
-                          title: tr('Last 12 weeks', 'Últimas 12 semanas'),
+                          title: tr('Is your list shrinking?', '¿Se vacía tu lista?'),
+                          meta: tr('12 weeks', '12 semanas'),
+                          action: st.overdue > 0
+                              ? (tr('Sort out what is overdue', 'Resolver lo vencido'), Ic.clockAlert, () => Nav.instance.select(const Sel.smart(SmartList.today)))
+                              : (memo.totalMade > memo.totalDone ? (tr('Go through the inbox', 'Repasar la bandeja'), Ic.inbox, () => Nav.instance.select(const Sel.smart(SmartList.inbox))) : null),
                           child: BalanceChart(
                             done: memo.done12,
                             made: memo.made,
@@ -161,8 +173,8 @@ class _StatsViewState extends State<StatsView> {
                       ),
                       const SizedBox(height: gap),
                       _Part(
-                        title: tr('Last year', 'Último año'),
-                        meta: tr('${memo.yearTotal} completed', '${memo.yearTotal} completadas'),
+                        title: tr('How has your year gone?', '¿Cómo ha ido tu año?'),
+                        meta: [tr('${memo.yearTotal} completed', '${memo.yearTotal} completadas'), if (memo.bestMonth != null) tr('best in ${memo.bestMonth}', 'lo mejor, ${memo.bestMonth}')].join(' · '),
                         child: _YearHeat(data: st.year, today: st.today, color: pigment(C.blue)),
                       ),
                       const SizedBox(height: gap),
@@ -171,8 +183,8 @@ class _StatsViewState extends State<StatsView> {
                         final tags = st.byTag.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
                         final hs = memo.habits;
                         final left = <Widget>[
-                          if (prio.length > 1) ShareLine(title: tr('By priority', 'Por prioridad'), parts: prio),
-                          if (tags.length > 1) ShareLine(title: tr('By tag', 'Por etiqueta'), parts: [for (final e in tags) ('#${e.key}', e.value, tagColor(e.key))]),
+                          if (prio.length > 1) ShareLine(title: tr('Does your time go to what matters?', '¿Haces lo importante?'), parts: prio),
+                          if (tags.length > 1) ShareLine(title: tr('What is it about?', '¿De qué va lo que haces?'), parts: [for (final e in tags) ('#${e.key}', e.value, tagColor(e.key))]),
                           if (st.estimateMin > 0 && st.realMin > 0)
                             Text(
                               tr('You estimated ${statTime(st.estimateMin)} and logged ${statTime(st.realMin)} of Focus. ', 'Estimaste ${statTime(st.estimateMin)} y registraste ${statTime(st.realMin)} de Focus. ') +
@@ -230,6 +242,11 @@ class _Memo {
     totalDone = done12.fold<double>(0, (a, b) => a + b);
     totalMade = made.fold<double>(0, (a, b) => a + b);
     yearTotal = st.year.values.fold<int>(0, (a, b) => a + b);
+    final months = <(int, int), int>{};
+    st.year.forEach((d, n) => months[(d.year, d.month)] = (months[(d.year, d.month)] ?? 0) + n);
+    final top = months.entries.where((e) => e.value > 0).fold<MapEntry<(int, int), int>?>(null, (a, b) => a == null || b.value > a.value ? b : a);
+    bestMonth = top == null ? null : DateFormat('MMMM', Lang.code).format(DateTime(top.key.$1, top.key.$2));
+    next = studyPicks(Vault.instance.subjects.values, const [], DateTime.now()).where((p) => p.subject != null).firstOrNull;
     habits = [for (final h in s.activeHabits.take(7)) (h, h.rate(st.today, days: days), h.currentStreak(st.today))];
     for (final t in s.tasks.values) {
       if (!t.isDone || t.completedAt == null || t.isNote || t.template || t.deletedAt != null) continue;
@@ -248,6 +265,8 @@ class _Memo {
   final made = List.filled(12, 0.0), done12 = List.filled(12, 0.0);
   late final double totalDone, totalMade;
   late final int yearTotal;
+  late final String? bestMonth;
+  late final StudyPick? next;
   late final List<(Habit, double, int)> habits;
   late final tasks = FlowData(st.days, st.today, minutes: false), focus = FlowData(st.days, st.today, minutes: true);
 }
@@ -314,8 +333,11 @@ class _Figures extends StatelessWidget {
       });
 }
 
+Color? _onPage(BuildContext context) => C.light && MediaQuery.sizeOf(context).width < 600 ? M.card : null;
+
 class _Part extends StatelessWidget {
-  const _Part({required this.title, required this.child, this.meta});
+  const _Part({required this.title, required this.child, this.meta, this.action});
+  final (String, IconData, VoidCallback)? action;
   final String title;
   final String? meta;
   final Widget child;
@@ -328,7 +350,27 @@ class _Part extends StatelessWidget {
         ]),
         const SizedBox(height: Sp.sm),
         child,
+        if (action != null) ...[
+          const SizedBox(height: Sp.md),
+          Align(alignment: Alignment.centerLeft, child: Btn(action!.$1, icon: action!.$2, dense: true, fill: _onPage(context), onTap: action!.$3)),
+        ],
       ]);
+}
+
+class _Ask extends StatelessWidget {
+  const _Ask(this.why, this.label, this.icon, this.onTap);
+  final String why, label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: Sp.lg),
+        child: Wrap(spacing: Sp.md, runSpacing: Sp.sm, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text(why, style: TextStyle(fontSize: Fs.md, height: 1.45, fontWeight: FontWeight.w500, color: C.muted)),
+          Btn(label, icon: icon, dense: true, fill: _onPage(context), onTap: onTap),
+        ]),
+      );
 }
 
 /// Un hábito: su icono dentro de un anillo que se llena con lo cumplido.
@@ -401,31 +443,33 @@ class _Ring extends CustomPainter {
   bool shouldRepaint(_Ring old) => old.segments != segments || old.stroke != stroke;
 }
 
-class _YearHeat extends StatelessWidget {
+class _YearHeat extends StatefulWidget {
   const _YearHeat({required this.data, required this.today, required this.color});
   final Map<DateTime, int> data;
   final DateTime today;
   final Color color;
 
   @override
+  State<_YearHeat> createState() => _YearHeatState();
+}
+
+class _YearHeatState extends State<_YearHeat> {
+  DateTime? _at;
+
+  @override
   Widget build(BuildContext context) {
-    final peak = data.values.fold<int>(1, max);
-    final start = addDays(today, -(52 * 7 + today.weekday - 1));
-    Widget dot(double f, double cell, {bool ring = false}) => Container(
-          width: cell,
-          height: cell,
-          margin: const EdgeInsets.all(1.5),
-          alignment: Alignment.center,
-          decoration: ring ? BoxDecoration(shape: BoxShape.circle, border: Border.all(color: C.text, width: 1)) : null,
-          child: Container(
-            width: max(1.5, cell * (f == 0 ? .3 : .45 + .5 * f) - (ring ? 3 : 0)),
-            height: max(1.5, cell * (f == 0 ? .3 : .45 + .5 * f) - (ring ? 3 : 0)),
-            decoration: BoxDecoration(color: f == 0 ? C.s7 : Color.lerp(dotRest, dotInk(color), f), shape: BoxShape.circle),
-          ),
-        );
+    final start = addDays(widget.today, -(52 * 7 + widget.today.weekday - 1));
+    final peak = widget.data.values.fold<int>(1, max);
     return LayoutBuilder(builder: (context, c) {
-      final cell = ((c.maxWidth - 53 * 3) / 53).clamp(6.0, 18.0);
-      final col = cell + 3;
+      final col = ((c.maxWidth - 53 * 3) / 53).clamp(6.0, 18.0) + 3;
+      void look(Offset o) {
+        final w = (o.dx / col).floor(), d = (o.dy / col).floor();
+        final day = w < 0 || w > 52 || d < 0 || d > 6 ? null : addDays(start, w * 7 + d);
+        final v = day == null || day.isAfter(widget.today) ? null : day;
+        if (v != _at) setState(() => _at = v);
+      }
+
+      final n = _at == null ? 0 : widget.data[_at] ?? 0;
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -439,40 +483,90 @@ class _YearHeat extends StatelessWidget {
                   if (addDays(start, w * 7).day <= 7)
                     Positioned(
                       left: w * col,
-                      child: Text(DateFormat('MMM', Lang.code).format(addDays(start, w * 7)).replaceAll('.', ''),
-                          style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
+                      child: Text(DateFormat('MMM', Lang.code).format(addDays(start, w * 7)).replaceAll('.', ''), style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
                     ),
               ]),
             ),
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (var w = 0; w < 53; w++)
-                Column(children: [
-                  for (var d = 0; d < 7; d++)
-                    Builder(builder: (_) {
-                      final day = addDays(start, w * 7 + d);
-                      if (day.isAfter(today)) return SizedBox(width: col, height: col);
-                      final n = data[day] ?? 0;
-                      return Tooltip(
-                        message: '${DateFormat(Lang.es ? 'd MMM y' : 'MMM d, y', Lang.code).format(day)} · $n ${n == 1 ? tr('completed', 'completada') : tr('completed', 'completadas')}',
-                        child: dot(n / peak, cell, ring: day == today),
-                      );
-                    }),
-                ]),
-            ]),
+            MouseRegion(
+              onHover: (e) => look(e.localPosition),
+              onExit: (_) => setState(() => _at = null),
+              child: GestureDetector(
+                onTapDown: (e) => look(e.localPosition),
+                child: RepaintBoundary(
+                  child: CustomPaint(key: const ValueKey('year-heat'), size: Size(col * 53, col * 7), painter: _HeatPainter(widget.data, start, widget.today, _at, widget.color, peak, C.light)),
+                ),
+              ),
+            ),
           ]),
         ),
         const SizedBox(height: Sp.md),
-        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        Row(children: [
+          Expanded(
+            child: Text(
+              _at == null ? '' : '${DateFormat(Lang.es ? 'd MMM y' : 'MMM d, y', Lang.code).format(_at!)} · $n ${n == 1 ? tr('completed', 'completada') : tr('completed', 'completadas')}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2, fontFeatures: _tab),
+            ),
+          ),
           Text(tr('Less', 'Menos'), style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
           const SizedBox(width: 6),
-          for (final f in [0, 1, 2, 3, 4])
-            dot(f / 4, 11),
+          CustomPaint(size: const Size(70, 14), painter: _HeatKey(widget.color, C.light)),
           const SizedBox(width: 6),
           Text(tr('More', 'Más'), style: TextStyle(fontSize: Fs.xxs, color: C.faint)),
         ]),
       ]);
     });
   }
+}
+
+void _heatDot(Canvas canvas, Offset at, double cell, double f, Color color) =>
+    canvas.drawCircle(at, max(.75, cell * (f == 0 ? .3 : .45 + .5 * f) / 2), Paint()..color = f == 0 ? C.s7 : Color.lerp(dotRest, dotInk(color), f)!);
+
+class _HeatPainter extends CustomPainter {
+  _HeatPainter(this.data, this.start, this.today, this.at, this.color, this.peak, this.light);
+  final Map<DateTime, int> data;
+  final DateTime start, today;
+  final DateTime? at;
+  final Color color;
+  final int peak;
+  final bool light;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final col = size.width / 53, cell = col - 3;
+    for (var i = 0; i < 371; i++) {
+      final day = addDays(start, i);
+      if (day.isAfter(today)) return;
+      final p = Offset((i ~/ 7 + .5) * col, (i % 7 + .5) * col);
+      _heatDot(canvas, p, cell - (day == today ? 3 : 0), (data[day] ?? 0) / peak, color);
+      if (day == today || day == at) {
+        canvas.drawCircle(p, cell / 2, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = day == today ? C.text : C.muted);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HeatPainter o) => o.data != data || o.start != start || o.at != at || o.light != light || o.color != color;
+}
+
+class _HeatKey extends CustomPainter {
+  const _HeatKey(this.color, this.light);
+  final Color color;
+  final bool light;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (var i = 0; i < 5; i++) {
+      _heatDot(canvas, Offset(i * 14 + 7, 7), 11, i / 4, color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HeatKey o) => o.light != light || o.color != color;
 }
 
 /// Lo hecho, agrupado por día y corto: las seis últimas y un botón para ver el resto, en vez de una lista de 80 filas.

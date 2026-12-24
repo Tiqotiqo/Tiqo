@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:markdown/markdown.dart' as md;
 
+import 'emojis.dart' show stickersToEmoji;
 import 'note_gaps.dart';
+import 'note_inks.dart';
 
 final _callout = RegExp(r'^> ?\[!(\w+)\][+-]? ?(.*)$');
 
@@ -40,7 +42,7 @@ String noteBodyHtml(String markdown, {bool Function(String name)? isIcon, String
       while (i + 1 < lines.length && lines[i + 1].startsWith('>')) {
         body.add(lines[++i].replaceFirst(RegExp(r'^> ?'), ''));
       }
-      final inner = md.markdownToHtml(inline(body.join('\n')), extensionSet: md.ExtensionSet.gitHubFlavored, inlineSyntaxes: [KeepMathSyntax(), GapSyntax(tag: 'mark'), MarkSyntax()]).trim();
+      final inner = md.markdownToHtml(inline(body.join('\n')), extensionSet: md.ExtensionSet.gitHubFlavored, inlineSyntaxes: [KeepMathSyntax(), GapSyntax(tag: 'mark'), MarkSyntax(), _InkHtml()]).trim();
       out..add('')..add('<aside class="callout callout-$kind">$inner</aside>')..add('');
       continue;
     }
@@ -51,13 +53,23 @@ String noteBodyHtml(String markdown, {bool Function(String name)? isIcon, String
     }
     out.add(inline(l));
   }
-  return md.markdownToHtml(out.join('\n'), extensionSet: md.ExtensionSet.gitHubFlavored, inlineSyntaxes: [KeepMathSyntax(), GapSyntax(tag: 'mark'), MarkSyntax()]).trim();
+  return md.markdownToHtml(out.join('\n'), extensionSet: md.ExtensionSet.gitHubFlavored, inlineSyntaxes: [KeepMathSyntax(), GapSyntax(tag: 'mark'), MarkSyntax(), _InkHtml()]).trim();
+}
+
+class _InkHtml extends ColorSyntax {
+  @override
+  bool onMatch(md.InlineParser parser, Match match) {
+    final c = inkColor(match[1]!)!, back = match[2] == 'mark';
+    parser.addNode(md.Element(back ? 'mark' : 'span', parser.document.parseInline(match[3]!))..attributes['style'] = back ? 'background:${hexOf(c)}55' : 'color:${hexOf(c)}');
+    return true;
+  }
 }
 
 String _inline(String l, bool Function(String)? isIcon) {
   var s = l
       .replaceAllMapped(RegExp(r'\[\[([^\]\|]+)\|([^\]]+)\]\]'), (m) => m.group(2)!)
       .replaceAllMapped(RegExp(r'\[\[([^\]]+)\]\]'), (m) => m.group(1)!);
+  s = stickersToEmoji(s);
   if (isIcon != null) s = s.replaceAllMapped(RegExp(r' ?:([a-zA-Z][a-zA-Z0-9]{1,40}): ?'), (m) => isIcon(m.group(1)!) ? (m.group(0)!.startsWith(' ') && m.group(0)!.endsWith(' ') ? ' ' : '') : m.group(0)!);
   return s;
 }

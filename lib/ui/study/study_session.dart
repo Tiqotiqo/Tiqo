@@ -481,7 +481,7 @@ class _ItemFace extends StatelessWidget {
       if (topic != null) topic.name,
     ].join(' · ');
     return Row(children: [
-      Container(width: 32, height: 32, decoration: BoxDecoration(color: _tint(c, .16), borderRadius: BorderRadius.circular(R.sm)), child: Icon(icon, size: 16, color: _label(c, .25))),
+      SizedBox(width: 24, height: 32, child: Icon(icon, size: 18, color: _label(c, .25))),
       const SizedBox(width: Sp.md),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

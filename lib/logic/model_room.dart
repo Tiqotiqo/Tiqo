@@ -30,10 +30,12 @@ class ModelRoom {
   static ModelRoom of(AppState s, AiProvider p, String model) {
     final mine = s.setting<num>('aiContext:${p.id}', 0).toInt();
     if (mine > 0) return ModelRoom(mine, RoomFrom.user);
-    if (_known(s)['${p.id}/$model'] case final num n when n >= 1000) return ModelRoom(n.toInt(), RoomFrom.service);
+    if (p.id == 'groq' ? null : _known(s)['${p.id}/$model'] case final num n when n >= 1000) return ModelRoom(n.toInt(), RoomFrom.service);
     return ModelRoom(
       switch (p.id) {
-        'ollama' || 'lmstudio' => 8192,
+        'ollama' => 4096,
+        'lmstudio' => 8192,
+        'groq' => 8000,
         'custom' => 16384,
         'anthropic' => 200000,
         _ => 100000,

@@ -389,13 +389,13 @@ class _Quiet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 34,
+        height: MediaQuery.sizeOf(context).width < 600 ? Sp.x3 : 34,
         child: Row(children: [
           Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted))),
           Hover(
             onTap: onAction,
             r: R.sm,
-            padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 5),
+            padding: EdgeInsets.symmetric(horizontal: Sp.sm, vertical: MediaQuery.sizeOf(context).width < 600 ? 15 : 5),
             builder: (h) => Text(action, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: h ? C.text2 : C.dim)),
           ),
         ]),

@@ -25,6 +25,8 @@ import '../kit.dart';
 import '../mascot.dart';
 import '../motion/motion.dart';
 import '../tasks/quick_add.dart' show QuickAddController;
+import '../notes/notes_view.dart' show NoteNav, readNote;
+import '../voice/read_aloud.dart';
 import '../voice/speech.dart';
 import 'tiqo_files.dart';
 import 'tiqo_mind.dart';
@@ -449,6 +451,13 @@ class _TiqoPanelState extends State<TiqoPanel> {
           }),
       ];
 
+  Note? get _open => TiqoVoice.can && talk.view?.kind == tr('note', 'nota') ? switch (Vault.instance.notes[NoteNav.instance.open]) { final n? when n.body.trim().isNotEmpty => n, _ => null } : null;
+
+  void _readNote(Note n) {
+    readNote(n);
+    setState(() {});
+  }
+
 
   static IconData _icon(TiqoDo d) => switch (d) {
         TiqoDo.summarize => Ic.alignLeft,
@@ -466,6 +475,7 @@ class _TiqoPanelState extends State<TiqoPanel> {
     final now = DateTime.now();
     final front = talk.canDo;
     final rows = <(IconData, String, VoidCallback)>[
+      if (_open case final n?) (Ic.volume2, ReadAloud.instance.reads(n.id) ? tr('Stop reading', 'Dejar de leer') : tr('Read me this note', 'Léeme esta nota'), () => _readNote(n)),
       for (final d in front) (_icon(d), doName(d), () => talk.run(d)),
       if (front.length < 4) ...[
         if (destOn(Dest.study) && (cardsToday(now) > 0 || Deck.all(Vault.instance).isNotEmpty) || nextExam(now) != null) (Ic.student, tr('Help me study', 'Ayúdame a estudiar'), () => talk.send(tr('Help me study', 'Ayúdame a estudiar'))),
@@ -480,7 +490,7 @@ class _TiqoPanelState extends State<TiqoPanel> {
         child: Padding(
           padding: const EdgeInsets.only(bottom: Sp.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final (i, r) in rows.take(front.isEmpty ? 4 : 5).indexed) Entrance(delay: Duration(milliseconds: 40 * i), offset: 6, child: _Idea(icon: r.$1, text: r.$2, onTap: r.$3)),
+            for (final (i, r) in rows.take((front.isEmpty ? 4 : 5) + (_open == null ? 0 : 1)).indexed) Entrance(delay: Duration(milliseconds: 40 * i), offset: 6, child: _Idea(icon: r.$1, text: r.$2, onTap: r.$3)),
           ]),
         ),
       ),
@@ -507,6 +517,7 @@ class _TiqoPanelState extends State<TiqoPanel> {
 
   Widget _again() {
     final list = [for (final d in talk.canDo) if (doName(d) != talk.turns.last.asked) d];
+    final note = _open;
     return Padding(
         padding: const EdgeInsets.only(bottom: Sp.sm),
         child: SizedBox(
@@ -517,9 +528,9 @@ class _TiqoPanelState extends State<TiqoPanel> {
             bottom: 24,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: list.length,
+              itemCount: list.length + (note == null ? 0 : 1),
               separatorBuilder: (_, _) => const SizedBox(width: Sp.sm),
-              itemBuilder: (_, i) => Btn(doName(list[i]), icon: _icon(list[i]), onTap: () => talk.run(list[i])),
+              itemBuilder: (_, i) => i == list.length ? Btn(tr('Read me this note', 'Léeme esta nota'), icon: Ic.volume2, onTap: () => _readNote(note!)) : Btn(doName(list[i]), icon: _icon(list[i]), onTap: () => talk.run(list[i])),
             ),
           ),
         ),

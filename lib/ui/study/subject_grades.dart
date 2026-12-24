@@ -119,7 +119,7 @@ class _GradesTabState extends State<_GradesTab> {
       return ListView(padding: p._pad, children: [
         _Blank(
           color: c,
-          icon: Ic.calendarDays,
+          icon: Ic.chartColumn,
           title: tr('Your grades, one by one', 'Tus notas, una a una'),
           text: tr('Add exams, labs and assignments with their weight. Tiqo works out your average and what you need in the next one.', 'Apunta exámenes, prácticas y trabajos con su peso. Tiqo saca tu media y lo que necesitas en la siguiente.'),
           action: tr('New assessment', 'Nueva prueba'),

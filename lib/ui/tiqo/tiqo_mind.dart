@@ -10,7 +10,9 @@ import '../../data/models.dart';
 import '../../data/vault.dart';
 import '../../logic/flashcards.dart';
 import '../../logic/nlp.dart';
+import '../../logic/study_now.dart' show onlyTidying;
 import '../focus/focus_view.dart';
+import '../home/start_card.dart' show StartRun, replan, startPicksNow;
 import '../mascot.dart' show TiqoMood;
 
 class TiqoAnswer {
@@ -461,8 +463,15 @@ TiqoTip? tiqoTip({DateTime? at, Set<String> skip = const {}}) {
   final today = dateOnly(now);
   final seen = {..._seen(now), ...skip};
 
+  if (!seen.contains('start') && onlyTidying(s, now, focusing: FocusController.instance.running)) {
+    final p = startPicksNow().firstOrNull;
+    if (p != null) return TiqoTip('start', tr('It\'s nicely sorted by now. Five minutes of "${p.title}"?', 'Ya está bien ordenado. ¿Cinco minutos con «${p.title}»?'), tr('Start', 'Empezar'), () => StartRun.go(p));
+  }
   if (!seen.contains('late')) {
     final late = lateTasks(now);
+    if (late.length > 3) {
+      return TiqoTip('late', tr('${late.length} tasks were left behind. Shall I spread them over the week?', 'Se quedaron ${late.length} tareas atrás. ¿Las reparto por la semana?'), tr('Spread them', 'Repartir'), () => replan(lateTasks(DateTime.now()), spread: true));
+    }
     if (late.isNotEmpty) {
       return TiqoTip('late', late.length == 1 ? tr('"${late.first.title}" is overdue. Shall we do it today?', '«${late.first.title}» está vencida. ¿La hacemos hoy?') : tr('${late.length} tasks are overdue. Shall I bring them to today?', 'Hay ${late.length} tareas vencidas. ¿Las traigo a hoy?'),
           tr('To today', 'A hoy'), () => moveTo(lateTasks(DateTime.now()), dateOnly(DateTime.now()), tr('Move to today', 'Pasar a hoy')));

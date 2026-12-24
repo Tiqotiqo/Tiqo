@@ -18,6 +18,7 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
+import '../dots.dart' show pigment;
 import 'blocks.dart';
 import '../kit.dart';
 import '../tasks/quick_add.dart';
@@ -53,8 +54,12 @@ class CalendarView extends StatefulWidget {
 class _CalendarViewState extends State<CalendarView> {
   DateTime _focus = dateOnly(DateTime.now());
   DateTime _selected = dateOnly(DateTime.now());
-  late CalMode _mode = CalendarView.debugMode ?? CalMode.month;
+  late CalMode _mode = CalendarView.debugMode ?? CalMode.values.elementAtOrNull(AppState.instance.setting<int>('calMode', 0)) ?? CalMode.month;
   bool _side = false;
+
+  @visibleForTesting
+  CalMode get mode => _mode;
+
   void _setMode(CalMode m) {
     _mode = m;
     AppState.instance.setSetting('calMode', m.index);
@@ -182,7 +187,7 @@ class _CalendarViewState extends State<CalendarView> {
         final v = await menuAt<String>(bc, box.localToGlobal(Offset(0, box.size.height)), [
           MenuOpt('event', tr('New event', 'Nuevo evento'), icon: Ic.plus),
           MenuOpt('plan', tr('Plan the day in free slots', 'Planificar el día en los huecos'), icon: Ic.magic),
-          MenuOpt('cals', tr('Calendars', 'Calendarios'), icon: Ic.calendarStar),
+          MenuOpt('cals', tr('Calendars', 'Calendarios'), icon: Ic.layers),
         ]);
         if (!context.mounted) return;
         if (v == 'event') newEvent();
@@ -193,7 +198,7 @@ class _CalendarViewState extends State<CalendarView> {
     final tools = Row(mainAxisSize: MainAxisSize.min, children: [
       IconBtn(Ic.plus, tip: tr('New event', 'Nuevo evento'), onTap: newEvent),
       IconBtn(Ic.magic, tip: tr('Plan the day in free slots', 'Planificar el día en los huecos libres'), onTap: plan),
-      IconBtn(Ic.calendarStar, tip: tr('Calendars', 'Calendarios'), onTap: () => showCalendars(context)),
+      IconBtn(Ic.layers, tip: tr('Calendars', 'Calendarios'), onTap: () => showCalendars(context)),
       if (wide && (_mode == CalMode.week || _mode == CalMode.day || _mode == CalMode.threeDays || _mode == CalMode.month))
         IconBtn(_side ? Ic.panelRightClose : Ic.panelRight, tip: _mode == CalMode.month ? tr('Day panel', 'Panel del día') : tr('Pending without a time', 'Pendientes sin hora'), on: _side, onTap: () => setState(() => _side = !_side)),
     ]);
@@ -280,7 +285,7 @@ class _CalendarViewState extends State<CalendarView> {
                         MenuOpt('plan', tr('Plan the day in free slots', 'Planificar el día en los huecos'), icon: Ic.magic),
                         MenuOpt('three', _mode == CalMode.threeDays ? tr('View week', 'Ver la semana') : tr('View 3 days', 'Ver 3 días'), icon: Ic.columns3, divider: true),
                         MenuOpt('year', _mode == CalMode.year ? tr('View month', 'Ver el mes') : tr('View year', 'Ver el año'), icon: Ic.calendarStar),
-                        MenuOpt('cals', tr('Calendars', 'Calendarios'), icon: Ic.calendarStar, divider: true),
+                        MenuOpt('cals', tr('Calendars', 'Calendarios'), icon: Ic.layers, divider: true),
                       ]);
                       if (!context.mounted) return;
                       if (v == 'event') newEvent();
@@ -365,9 +370,11 @@ class _CalendarViewState extends State<CalendarView> {
           final start = addDays(first, -((first.weekday - ws) % 7));
           final k = calDays(start, d);
           if (k < 0 || k >= 42) return null;
+          final weeks = s.weekNumbers ? 26.0 : 0.0;
+          final panel = side && size.width - _edge * 2 - 300 - Sp.md >= 640 ? 300 + Sp.md : 0.0;
           final box = wide
-              ? Rect.fromLTRB(_edge, 35, size.width - _edge, size.height - Sp.lg)
-              : Rect.fromLTWH(M.side, 34, size.width - M.side * 2, min(348.0, max(288.0, size.height * .52)) - 34 - Sp.sm);
+              ? Rect.fromLTRB(_edge + weeks, 35, size.width - _edge - panel, size.height - Sp.lg)
+              : Rect.fromLTWH(M.side + weeks, 34, size.width - M.side * 2 - weeks, min(348.0, max(288.0, size.height * .52)) - 34 - Sp.sm);
           return Rect.fromLTWH(box.left + (k % 7) * box.width / 7, box.top + (k ~/ 7) * box.height / 6, box.width / 7, box.height / 6);
         case CalMode.week:
         case CalMode.threeDays:
@@ -407,15 +414,16 @@ class _CalendarViewState extends State<CalendarView> {
       final evs = s.eventsOn(d);
       final ts = _agendaOn(s, d, start);
       final isToday = d == today;
-      rows.add(Entrance(
-        key: ValueKey('ag$d'),
-        delay: MMo.stagger(i),
-        child: Padding(
+      rows.add(Padding(
+          key: ValueKey('ag$d'),
           padding: const EdgeInsets.only(bottom: 10),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(
-              width: 48,
-              child: Padding(
+            MPress(
+              onTap: () => _to(CalMode.day, day: d),
+              child: Container(
+                width: 48,
+                constraints: const BoxConstraints(minHeight: 52),
+                color: Colors.transparent,
                 padding: const EdgeInsets.only(top: 10),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${d.day}',
@@ -446,7 +454,6 @@ class _CalendarViewState extends State<CalendarView> {
                     ),
             ),
           ]),
-        ),
       ));
     }
     return ListView(padding: EdgeInsets.fromLTRB(M.side, 0, M.side, pad.bottom + 100), children: rows);
@@ -606,7 +613,7 @@ class _CalendarViewState extends State<CalendarView> {
                               if (!wide)
                                 Builder(builder: (_) {
                                   final colors = [
-                                    for (final e in evs) Color(e.color),
+                                    for (final e in evs) pigment(Color(e.color)),
                                     for (final t in items) t.isOpen ? _tint(s, t) : C.ghost,
                                   ];
                                   return Flexible(child: ClipRect(child: SizedBox(
@@ -963,7 +970,7 @@ class _EventRow extends StatelessWidget {
         onTap: () => showEvent(context, event),
         padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: Sp.sm),
         builder: (_) => Row(children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(event.color), shape: BoxShape.circle)),
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: pigment(Color(event.color)), shape: BoxShape.circle)),
           const SizedBox(width: Sp.md),
           Expanded(child: Text(event.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text))),
           const SizedBox(width: Sp.sm),
@@ -986,7 +993,7 @@ class _MEventRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(Sp.lg, 8, Sp.lg, 8),
             child: Row(children: [
-              SizedBox(width: 20, child: Center(child: Container(width: 10, height: 10, decoration: BoxDecoration(color: Color(event.color), shape: BoxShape.circle)))),
+              SizedBox(width: 20, child: Center(child: Container(width: 10, height: 10, decoration: BoxDecoration(color: pigment(Color(event.color)), shape: BoxShape.circle)))),
               const SizedBox(width: Sp.md),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -1155,7 +1162,7 @@ Future<void> showDayCard(BuildContext context, {required DateTime day, required 
     barrierDismissible: true,
     barrierLabel: tr('Close', 'Cerrar'),
     barrierColor: Colors.transparent,
-    transitionDuration: calm ? Duration.zero : const Duration(milliseconds: 420),
+    transitionDuration: calm ? Duration.zero : Mo.panel,
     pageBuilder: (ctx, _, _) => _DayCard(day: day, tasks: tasks, onOpenDay: onOpenDay),
     transitionBuilder: (ctx, a, _, child) {
       final grow = CurvedAnimation(parent: a, curve: Mo.pop, reverseCurve: Mo.exit);
@@ -1174,7 +1181,7 @@ Future<void> showDayCard(BuildContext context, {required DateTime day, required 
         ),
         FadeTransition(
           opacity: fade,
-          child: ScaleTransition(scale: Tween(begin: .35, end: 1.0).animate(grow), alignment: origin, child: child),
+          child: ScaleTransition(scale: Tween(begin: .5, end: 1.0).animate(grow), alignment: origin, child: child),
         ),
       ]);
     },
@@ -1223,7 +1230,7 @@ class _DayCard extends StatelessWidget {
                   final open = ts.where((t) => t.isOpen).length;
                   final parts = [
                     if (open > 0) open == 1 ? tr('1 task', '1 tarea') : tr('$open tasks', '$open tareas'),
-                    if (ts.length > open) tr('${ts.length - open} done', '${ts.length - open} hechas'),
+                    if (ts.length > open) tr('${ts.length - open} done', ts.length - open == 1 ? '1 hecha' : '${ts.length - open} hechas'),
                     if (evs.isNotEmpty) evs.length == 1 ? tr('1 event', '1 evento') : tr('${evs.length} events', '${evs.length} eventos'),
                   ];
                   final rows = <Widget>[
@@ -1260,7 +1267,7 @@ class _DayCard extends StatelessWidget {
                         child: ListView(
                           shrinkWrap: true,
                           padding: const EdgeInsets.symmetric(horizontal: 4),
-                          children: [for (final (i, r) in rows.indexed) Entrance(delay: Duration(milliseconds: 120 + min(i, 8) * 45), offset: 16, child: r)],
+                          children: rows,
                         ),
                       ),
                     if (Nav.instance.wide)

@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -17,9 +18,36 @@ Color _near(Color c, double hue, double light) {
   return h.withHue((h.hue + hue) % 360).withLightness((h.lightness + light).clamp(.05, .95)).toColor();
 }
 
+final _dabs = <Object, ui.Picture>{};
+final _cloths = <Object, ui.Image>{};
+
+@visibleForTesting
+(int, int) get brushKept => (_dabs.length, _cloths.length);
+
+T _kept<T>(Map<Object, T> box, Object key, int most, T Function() make, void Function(T) drop) {
+  final old = box.remove(key);
+  if (old != null) return box[key] = old;
+  if (box.length >= most) drop(box.remove(box.keys.first) as T);
+  return box[key] = make();
+}
+
 void paintDab(Canvas canvas, Rect r, Color tone, int seed, {bool across = false, double radius = 4}) {
-  final c = C.light ? Color.lerp(tone, Colors.white, .3)! : tone;
   if (r.width <= 0 || r.height <= 0) return;
+  final size = Size((r.width * 2).ceil() / 2, (r.height * 2).ceil() / 2);
+  final pic = _kept(_dabs, (size, tone.toARGB32(), seed, across, radius, C.light), 600, () {
+    final rec = ui.PictureRecorder();
+    _dab(Canvas(rec), Offset.zero & size, tone, seed, across, radius);
+    return rec.endRecording();
+  }, (p) => p.dispose());
+  canvas
+    ..save()
+    ..translate(r.left, r.top)
+    ..drawPicture(pic)
+    ..restore();
+}
+
+void _dab(Canvas canvas, Rect r, Color tone, int seed, bool across, double radius) {
+  final c = C.light ? Color.lerp(tone, Colors.white, .3)! : tone;
   canvas.save();
   canvas.clipRRect(RRect.fromRectAndRadius(r, Radius.circular(min(radius, r.shortestSide / 2))));
   canvas.drawRect(r, Paint()..color = c);
@@ -41,7 +69,21 @@ void paintDab(Canvas canvas, Rect r, Color tone, int seed, {bool across = false,
 }
 
 void paintStrokes(Canvas canvas, Size s, Color tone, int style, int seed, {bool ground = true}) {
-  if (s.isEmpty) return;
+  if (s.isEmpty || !s.isFinite) return;
+  final dpr = (ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 1).clamp(1.0, 3.0);
+  final w = (s.width * dpr).ceil(), h = (s.height * dpr).ceil();
+  if (w * h > 3000000) return _cloth(canvas, s, tone, style, seed, ground);
+  final img = _kept(_cloths, (w, h, tone.toARGB32(), style, seed, ground, C.light), 24, () {
+    final rec = ui.PictureRecorder();
+    _cloth(Canvas(rec)..scale(dpr), s, tone, style, seed, ground);
+    final pic = rec.endRecording(), out = pic.toImageSync(w, h);
+    pic.dispose();
+    return out;
+  }, (i) => i.dispose());
+  canvas.drawImageRect(img, Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()), Offset.zero & s, Paint()..filterQuality = FilterQuality.low);
+}
+
+void _cloth(Canvas canvas, Size s, Color tone, int style, int seed, bool ground) {
   final rect = Offset.zero & s;
   final deep = Color.lerp(tone, C.light ? Colors.white : const Color(0xFF17171B), C.light ? .5 : .62)!;
   final pale = C.light ? Color.lerp(tone, Colors.white, .86)! : _near(tone, 12, .06);
@@ -85,4 +127,54 @@ void paintStrokes(Canvas canvas, Size s, Color tone, int style, int seed, {bool 
     }
   }
   canvas.restore();
+}
+
+class BrushBand extends StatelessWidget {
+  const BrushBand({super.key, required this.tones, this.height = 28, this.still = false});
+
+  final List<Color?> tones;
+  final double height;
+  final bool still;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: height,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: still ? Duration.zero : const Duration(milliseconds: 700),
+          curve: Mo.settle,
+          builder: (_, t, _) => CustomPaint(size: Size.infinite, painter: _BandPainter(tones, t, C.light)),
+        ),
+      );
+}
+
+class _BandPainter extends CustomPainter {
+  _BandPainter(this.tones, this.t, this.light);
+  final List<Color?> tones;
+  final double t;
+  final bool light;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (tones.isEmpty) return;
+    final n = tones.length, gap = n > 40 ? 1.0 : 3.0, w = min((size.width - gap * (n - 1)) / n, 64.0);
+    canvas
+      ..save()
+      ..clipRect(Rect.fromLTWH(0, 0, (w + gap) * n * t, size.height));
+    for (final (i, c) in tones.indexed) {
+      final x = i * (w + gap);
+      if (c == null) {
+        canvas.drawLine(Offset(x + 1, size.height - 2), Offset(x + w - 1, size.height - 2), Paint()
+          ..color = C.dim
+          ..strokeWidth = 2
+          ..strokeCap = StrokeCap.round);
+      } else {
+        paintDab(canvas, Rect.fromLTWH(x, 0, w, size.height), c, 900 + i, radius: 5);
+      }
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_BandPainter o) => o.t != t || o.light != light || o.tones.length != tones.length || o.tones.indexed.any((e) => e.$2 != tones[e.$1]);
 }

@@ -14,6 +14,7 @@ import '../ai/ask_tiqo.dart';
 import '../files/file_kind.dart' show fileKind;
 import '../files/files_view.dart' show FilesNav;
 import '../common.dart';
+import '../settings/settings_view.dart' show SettingsView;
 import '../shortcuts_help.dart';
 import '../kit.dart';
 import '../postits/postits.dart';
@@ -155,7 +156,7 @@ class _PaletteState extends State<_Palette> {
       for (final m in LookMode.values)
         if (m != Look.mode) _Cmd(tr('Actions', 'Acciones'), switch (m) { LookMode.light => Ic.sun, LookMode.dark => Ic.moon, _ => Ic.monitor }, _lookName(m), (_) => Look.set(m), hint: nav.wide && m == (C.light ? LookMode.dark : LookMode.light) ? tr('Ctrl Shift L', 'Ctrl Mayús L') : null, also: 'modo tema theme look color'),
       if (nav.wide)
-        _Cmd(tr('Actions', 'Acciones'), Ic.columns3, nav.split == null ? tr('Split view: open a section on the side', 'Vista dividida: abrir una sección al lado') : tr('Close the side view', 'Cerrar la vista de al lado'),
+        _Cmd(tr('Actions', 'Acciones'), Ic.split, nav.split == null ? tr('Split view: open a section on the side', 'Vista dividida: abrir una sección al lado') : tr('Close the side view', 'Cerrar la vista de al lado'),
             (c) => toggleSplit(c), hint: tr('Ctrl Shift \\', 'Ctrl Mayús \\')),
       if (nav.wide && nav.split != null) _Cmd(tr('Actions', 'Acciones'), Ic.arrowDownUp, tr('Swap sides', 'Cambiar de lado'), (_) => nav.swapSplit()),
       if (destOn(Dest.notes)) _Cmd(tr('Actions', 'Acciones'), Ic.sunrise, tr('Today\'s note', 'Nota de hoy'), (_) => openDailyNote()),
@@ -172,6 +173,12 @@ class _PaletteState extends State<_Palette> {
       if (nav.wide) _Cmd(tr('Actions', 'Acciones'), Ic.panelLeft, tr('Show or hide the side panel', 'Mostrar u ocultar el panel lateral'), (_) => nav.toggleSidebar()),
     ];
     out.addAll(base.where(hit).take(q.isEmpty ? 10 : 7));
+    if (SettingsView.knows(q)) {
+      out.add(_Cmd(tr('Go to', 'Ir a'), Ic.settings, tr('"$q" in Settings', '«$q» en Ajustes'), (_) {
+        SettingsView.ask.value = q;
+        nav.go(Dest.settings);
+      }));
+    }
     if (q.isNotEmpty) {
       for (final t in s.search(q).take(10)) {
         out.add(_Cmd(tr('Tasks', 'Tareas'), t.isOpen ? Ic.mRadioButtonUnchecked : IcF.circleCheck, t.title, (c) {
@@ -180,7 +187,7 @@ class _PaletteState extends State<_Palette> {
         }, hint: s.listOf(t)?.name ?? tr('Inbox', 'Bandeja'), color: s.colorOf(t)));
       }
       for (final k in v.sketches.values.where((k) => plain(k.title).contains(ql)).take(5)) {
-        out.add(_Cmd(tr('Sketches', 'Lienzos'), Ic.pencilLine, k.title, (_) {
+        out.add(_Cmd(tr('Sketches', 'Lienzos'), Ic.sketch, k.title, (_) {
           CanvasNav.open = k.id;
           nav.go(Dest.home);
           nav.go(Dest.canvas);

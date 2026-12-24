@@ -2,7 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../motion/motion.dart' show StrikeText;
+import '../motion/motion.dart' show StrikeText, SwipeAct, SwipeDo;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 
@@ -290,7 +290,7 @@ class _TaskTileState extends State<TaskTile> {
             },
             onSecondaryTapUp: (d) => showTaskMenu(context, t, d.globalPosition),
             child: Stack(children: [
-              if (phone && !nav.selecting && !t.isNote) Positioned(left: 0, top: 0, width: 44, height: 46, child: GestureDetector(behavior: HitTestBehavior.opaque, excludeFromSemantics: true, onTap: () => finishTask(context, t))),
+              if (phone && !nav.selecting && !t.isNote) Positioned(left: 0, top: 0, width: 48, height: 48, child: GestureDetector(behavior: HitTestBehavior.opaque, excludeFromSemantics: true, onTap: () => finishTask(context, t))),
               Padding(
               padding: EdgeInsets.fromLTRB(phone ? (selected ? 2 : 8) : 4, widget.dense ? 1 : (phone ? 5 : 3), phone ? 14 : 10, widget.dense ? 1 : (phone ? 5 : 3)),
               child: Row(crossAxisAlignment: cols ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
@@ -396,20 +396,10 @@ class _TaskTileState extends State<TaskTile> {
               )
             : ClipRRect(
           borderRadius: BorderRadius.circular(14),
-          child: Dismissible(
+          child: SwipeAct(
             key: ValueKey('d-${t.id}'),
-            background: _SwipeBg(color: C.green, icon: Ic.mCheckRounded, left: true),
-            secondaryBackground: _SwipeBg(color: C.red, icon: Ic.trash2, left: false),
-            dismissThresholds: const {DismissDirection.startToEnd: .3, DismissDirection.endToStart: .4},
-            confirmDismiss: (dir) async {
-              haptic(true);
-              if (dir == DismissDirection.startToEnd) {
-                finishTask(context, t);
-                return false;
-              }
-              await trash();
-              return false;
-            },
+            right: SwipeDo(done ? tr('Mark as not done', 'Marcar sin hacer') : tr('Complete', 'Completar'), done ? Ic.rotateCcw : Ic.mCheckRounded, C.green, () async => finishTask(context, t)),
+            left: SwipeDo(tr('Move to trash', 'Mover a la papelera'), Ic.trash2, C.red, trash),
             child: body,
           ),
         );
@@ -523,25 +513,6 @@ class _DragFeedbackState extends State<_DragFeedback> with SingleTickerProviderS
           child: widget.child,
         ),
       ),
-    );
-  }
-}
-
-class _SwipeBg extends StatelessWidget {
-  const _SwipeBg({required this.color, required this.icon, required this.left});
-  final Color color;
-  final IconData icon;
-  final bool left;
-
-  @override
-  Widget build(BuildContext context) {
-    final phone = MediaQuery.sizeOf(context).width < 600;
-    return Container(
-      margin: EdgeInsets.only(bottom: phone ? 0 : 2),
-      decoration: BoxDecoration(color: color.withValues(alpha: phone ? .18 : .14), borderRadius: BorderRadius.circular(phone ? 14 : R.sm)),
-      alignment: left ? Alignment.centerLeft : Alignment.centerRight,
-      padding: const EdgeInsets.symmetric(horizontal: Sp.xl),
-      child: Icon(icon, size: 18, color: color),
     );
   }
 }

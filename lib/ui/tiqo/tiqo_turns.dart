@@ -133,7 +133,7 @@ class TiqoTurnView extends StatelessWidget {
         onGo(Dest.notes);
       }),
       if (a?.go case final d?) Btn(tr('Open ${destShort(d)}', 'Abrir ${destShort(d)}'), dense: true, onTap: () => onGo(d)),
-      if (a != null && a.connect && last && destOn(Dest.ai)) Btn(tr('Connect an AI', 'Conectar una IA'), dense: true, icon: Ic.sparkle, onTap: () => onGo(Dest.ai)),
+      if (a != null && a.connect && last && destOn(Dest.ai)) Btn(tr('Connect an AI', 'Conectar una IA'), dense: true, icon: Ic.chatAi, onTap: () => onGo(Dest.ai)),
       if (a != null && a.addInstead && last) Btn(tr('Add it as a task', 'Apuntarlo como tarea'), dense: true, ghost: true, icon: Ic.plus, onTap: () => talk.addAsTask(t)),
       if (talk.canUndo(t) && (t.done.isNotEmpty || t.undoOwn != null)) Btn(tr('Undo', 'Deshacer'), dense: true, ghost: true, icon: Ic.rotateCcw, onTap: () => talk.undo(t)),
     ];

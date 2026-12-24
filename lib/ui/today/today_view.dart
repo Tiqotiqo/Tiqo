@@ -15,6 +15,7 @@ import '../../data/models.dart';
 import '../common.dart';
 import '../calendar/calendar_view.dart' show DayHours;
 import '../habits/habits_view.dart';
+import '../home/start_card.dart';
 import '../kit.dart';
 import '../../app/theme.dart' show priorityColor;
 import '../tasks/quick_add.dart';
@@ -250,13 +251,20 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
           _Summary(day: _day, open: open, overdue: overdue, done: done, habits: habits),
           const SizedBox(height: Sp.md),
         ],
+        if (isToday && s.setting('startCard', true) && (open.isNotEmpty || overdue.isNotEmpty || done.isEmpty)) ...[
+          StartCard(pad: Sp.lg, onHide: () {
+            s.setSetting('startCard', false);
+            toast(context, tr('Hidden. It comes back from Today options', 'Oculta. Vuelve desde las opciones de Hoy'), onUndo: () => s.setSetting('startCard', true));
+          }),
+          const SizedBox(height: Sp.md),
+        ],
         QuickAdd(sel: const Sel.smart(SmartList.inbox), day: _day, focusNode: nav.quickAddFocus),
         if (overdue.isNotEmpty) ...[
           const SizedBox(height: Sp.sm),
           SectionHeader(
             title: tr('Overdue', 'Vencidas'),
             count: overdue.length,
-            trailing: Btn(tr('Move to today', 'Pasar a hoy'), ghost: true, dense: true, onTap: () => _moveOverdue(overdue, today)),
+            trailing: Btn(overdue.length > 3 ? tr('Spread over the week', 'Repartir en la semana') : tr('Move to today', 'Pasar a hoy'), ghost: true, dense: true, onTap: () => replanLate(context, overdue)),
           ),
           for (final t in overdue) TaskTile(key: ValueKey('o${t.id}'), task: t, calm: true, draggable: nav.wide),
         ],
@@ -276,8 +284,8 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
             padding: const EdgeInsets.symmetric(vertical: Sp.xl),
             child: EmptyState(
               icon: Ic.sun,
-              title: isToday ? tr('Clear day', 'Día despejado') : tr('Nothing for this day', 'Nada para este día'),
-              subtitle: touchUI(context) ? tr('Tap + to add a task to this day.', 'Pulsa + para añadir una tarea a este día.') : tr('Type a task above or drag one onto this date in the day strip.', 'Escribe arriba una tarea o arrastra una a esta fecha en la tira de días.'),
+              title: isToday ? done.isEmpty ? tr('Clear day', 'Día despejado') : tr('That was everything', 'Eso era todo') : tr('Nothing for this day', 'Nada para este día'),
+              subtitle: isToday && done.isNotEmpty ? tr('You can close this and go outside.', 'Ya puedes cerrar esto y salir un rato.') : touchUI(context) ? tr('Tap + to add a task to this day.', 'Pulsa + para añadir una tarea a este día.') : tr('Type a task above or drag one onto this date in the day strip.', 'Escribe arriba una tarea o arrastra una a esta fecha en la tira de días.'),
             ),
           ),
         if (habits.isNotEmpty && showHabits && destOn(Dest.habits)) ...[
@@ -321,15 +329,6 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
     });
   }
 
-  void _moveOverdue(List<Task> overdue, DateTime today) {
-    final s = AppState.instance;
-    s.batch(tr('Move to today', 'Pasar a hoy'), overdue, (t) {
-      final d = t.due!;
-      t.due = DateTime(today.year, today.month, today.day, d.hour, d.minute);
-    });
-    toast(context, tr('${overdue.length} moved to today', '${overdue.length} pasadas a hoy'), undo: true);
-  }
-
   Future<void> _options(BuildContext bc, List<Task> overdue, DateTime today) async {
     final s = AppState.instance;
     final box = bc.findRenderObject() as RenderBox;
@@ -340,10 +339,12 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
       MenuOpt('g:part', tr('By time of day${mark(g == 'part')}', 'Por momento del día${mark(g == 'part')}'), icon: Ic.sun),
       MenuOpt('g:list', tr('By list${mark(g == 'list')}', 'Por lista${mark(g == 'list')}'), icon: Ic.list),
       MenuOpt('g:priority', tr('By priority${mark(g == 'priority')}', 'Por prioridad${mark(g == 'priority')}'), icon: Ic.flag),
-      MenuOpt('habits', tr('${s.setting('todayHabits', true) ? 'Hide' : 'Show'} habits', '${s.setting('todayHabits', true) ? 'Ocultar' : 'Mostrar'} hábitos'), icon: Ic.flame, divider: true),
-      MenuOpt('done', tr('${s.showCompleted ? 'Hide' : 'Show'} completed', '${s.showCompleted ? tr('Hide', 'Ocultar') : tr('Show', 'Mostrar')} hechas'), icon: Ic.circleCheck),
+      MenuOpt('start', tr('${s.setting('startCard', true) ? 'Hide' : 'Show'} where to start', '${s.setting('startCard', true) ? 'Ocultar' : 'Mostrar'} por dónde empezar'), icon: Ic.play, divider: true),
+      MenuOpt('habits', tr('${s.setting('todayHabits', true) ? 'Hide' : 'Show'} habits', '${s.setting('todayHabits', true) ? 'Ocultar' : 'Mostrar'} hábitos'), icon: Ic.flame),
+      MenuOpt('done', s.showCompleted ? tr('Hide completed', 'Ocultar hechas') : tr('Show completed', 'Mostrar hechas'), icon: Ic.circleCheck),
       MenuOpt('plan', tr('Fit tasks into free slots', 'Colocar tareas en huecos libres'), icon: Ic.magic, divider: true),
       if (overdue.isNotEmpty) MenuOpt('overdue', tr('Move overdue to today', 'Pasar vencidas a hoy'), icon: Ic.rotateCcw),
+      if (overdue.length > 1) MenuOpt('spread', tr('Spread overdue over the week', 'Repartir vencidas en la semana'), icon: Ic.calendarDays),
       MenuOpt('review', tr('Daily review', 'Repaso del día'), icon: Ic.listChecks),
       MenuOpt('week', tr('Weekly review', 'Repaso de la semana'), icon: Ic.calendarDays),
     ]);
@@ -355,7 +356,9 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
       final n = s.autoSchedule(_day);
       toast(context, n == 0 ? tr('Nothing to fit that day', 'Nada que colocar ese día') : '$n ${n == 1 ? tr('task placed', 'tarea colocada') : tr('tasks placed', 'tareas colocadas')}', undo: n > 0);
     }
-    if (v == 'overdue') _moveOverdue(overdue, today);
+    if (v == 'overdue') replanLate(context, overdue, spread: false);
+    if (v == 'spread') replanLate(context, overdue, spread: true);
+    if (v == 'start') s.setSetting('startCard', !s.setting('startCard', true));
     if (v == 'review') showDayReview(context);
     if (v == 'week') showWeekReview(context);
   }

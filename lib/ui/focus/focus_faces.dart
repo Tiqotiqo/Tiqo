@@ -8,6 +8,7 @@ import 'package:flip_board/flip_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/veil_map.dart';
 import '../../app/icons.dart';
 import '../../app/nav.dart';
 import '../../app/theme.dart';
@@ -56,7 +57,7 @@ class FocusInk {
 
   Color get text => scene ? Dk.text : C.text;
   Color get muted => scene ? Dk.text2 : C.muted;
-  Color get faint => scene ? Dk.muted : C.faint;
+  Color get faint => scene ? const Color(0xFFBDB9B2) : C.faint;
   Color get ghost => scene ? Dk.text.withValues(alpha: .3) : C.ghost.withValues(alpha: .6);
 
   Color live(Color c) {
@@ -82,18 +83,72 @@ class FocusBackdrop extends StatelessWidget {
           ? const SizedBox.expand(key: ValueKey('none'))
           : Stack(key: ValueKey(focusBg(s)), fit: StackFit.expand, children: [
               Image(image: ResizeImage(img, width: 1920, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, gaplessPlayback: true),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.black.withValues(alpha: dim * .8), Colors.black.withValues(alpha: dim), Colors.black.withValues(alpha: min(1, dim * 1.3))],
-                  ),
-                ),
-              ),
+              _SceneVeil(image: ResizeImage(img, width: 1920, policy: ResizeImagePolicy.fit), dim: dim),
             ]),
     );
   }
+}
+
+class _SceneVeil extends StatefulWidget {
+  const _SceneVeil({required this.image, required this.dim});
+  final ImageProvider image;
+  final double dim;
+
+  @override
+  State<_SceneVeil> createState() => _SceneVeilState();
+}
+
+class _SceneVeilState extends State<_SceneVeil> {
+  VeilMap? _map;
+  double _w = 1, _h = 1;
+  ImageStream? _stream;
+  late final _on = ImageStreamListener((i, _) async {
+    final w = i.image.width * 1.0, h = i.image.height * 1.0;
+    final map = await VeilMap.of(i.image);
+    i.dispose();
+    if (mounted) {
+      setState(() {
+        _map = map;
+        _w = w;
+        _h = h;
+      });
+    }
+  }, onError: (_, _) {});
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _stream ??= widget.image.resolve(createLocalImageConfiguration(context))..addListener(_on);
+  }
+
+  @override
+  void dispose() {
+    _stream?.removeListener(_on);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.infinite, painter: _SceneVeilPainter(_map, _w, _h, widget.dim));
+}
+
+class _SceneVeilPainter extends CustomPainter {
+  _SceneVeilPainter(this.map, this.w, this.h, this.dim);
+  final VeilMap? map;
+  final double w, h, dim;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final m = map, limit = .25 - .19 * ((dim - .1) / .8).clamp(0.0, 1.0);
+    if (m == null) return canvas.drawRect(Offset.zero & size, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - limit));
+    canvas
+      ..save()
+      ..clipRect(Offset.zero & size);
+    m.paint(canvas, coverBox(Offset.zero & size, w, h), m.need(veil: Colors.black, limit: limit, light: false, least: dim * .4), Colors.black);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SceneVeilPainter o) => o.map != map || o.dim != dim;
 }
 
 class RingFace extends StatelessWidget {

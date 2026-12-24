@@ -4,6 +4,7 @@ import 'package:solar_icons/solar_icons.dart';
 
 import '../app/theme.dart';
 import '../ui/common.dart' show EdgeFade;
+import '../ui/motion/motion.dart' show KeyboardPad;
 import 'm_kit.dart';
 import 'm_sheet_route.dart';
 import '../app/lang.dart';
@@ -15,9 +16,10 @@ Future<T?> showMSheet<T>(BuildContext context, {required WidgetBuilder builder, 
   return pushMSheet<T>(context, (ctx) => _Sheet(scroll: scroll, grouped: grouped, child: Builder(builder: builder)));
 }
 
-Future<T?> pushMSheet<T>(BuildContext context, WidgetBuilder builder) {
+Future<T?> pushMSheet<T>(BuildContext context, WidgetBuilder builder, {Rect? from}) {
   final nav = Navigator.of(context);
   return nav.push<T>(MSheetRoute<T>(
+    from: from,
     themes: InheritedTheme.capture(from: context, to: nav.context),
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(top: MediaQuery.paddingOf(ctx).top),
@@ -48,10 +50,7 @@ class _Sheet extends StatelessWidget {
     final mq = MediaQuery.of(context);
     final kb = mq.viewInsets.bottom;
     final max = (mq.size.height - kb) * .9;
-    return AnimatedPadding(
-      duration: MMo.base,
-      curve: MMo.ease,
-      padding: EdgeInsets.only(bottom: kb),
+    return KeyboardPad(
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.only(bottom: 8),

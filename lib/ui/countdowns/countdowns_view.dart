@@ -13,6 +13,7 @@ import '../glyph.dart';
 import '../empty.dart';
 import '../kit.dart';
 import '../pickers.dart';
+import '../stats/brush.dart' show paintStrokes;
 import '../../mobile/m_kit.dart' show M, MRow, MRound;
 import '../../app/lang.dart';
 import '../today/day_sentence.dart' show SentenceFact, SentenceText;
@@ -71,12 +72,12 @@ class CountdownsView extends StatelessWidget {
                 bottom: 0,
                 child: GridView.builder(
                 padding: EdgeInsets.fromLTRB(wide ? Sp.xl + 2 : M.side, Sp.xs, wide ? Sp.xl + 2 : M.side, 120),
-                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisSpacing: Sp.md, crossAxisSpacing: Sp.md, childAspectRatio: 1.15, mainAxisExtent: (wide ? 210 : 184) * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.4)),
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisSpacing: Sp.md, crossAxisSpacing: Sp.md, childAspectRatio: 1.15, mainAxisExtent: (wide ? 252 : 228) * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.4)),
                 itemCount: items.length + (wide || items.length.isOdd ? 1 : 0),
                 itemBuilder: (_, j) {
                   final k = j;
                   if (k >= items.length) return NewTile(label: tr('New', 'Nueva'), onTap: () => _edit(context, null));
-                  return Entrance(delay: Duration(milliseconds: (j > 12 ? 12 : j) * 40), child: _Card(c: items[k], onTap: () => _edit(context, items[k])));
+                  return _Card(key: ValueKey(items[k].id), c: items[k], onTap: () => _edit(context, items[k]));
                 },
               ),
               ),
@@ -208,7 +209,7 @@ class CountdownsView extends StatelessWidget {
 }
 
 class _Card extends StatelessWidget {
-  const _Card({required this.c, required this.onTap});
+  const _Card({super.key, required this.c, required this.onTap});
   final Countdown c;
   final VoidCallback onTap;
 
@@ -228,8 +229,9 @@ class _Card extends StatelessWidget {
       hoverColor: C.hover,
       scale: .98,
       depth: true,
-      padding: const EdgeInsets.all(Sp.lg),
-      builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        CountCover(c: c, past: days < 0),
+        Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, Sp.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Glyph(c.emoji, color: days < 0 ? C.faint : color, size: 20),
           const SizedBox(width: Sp.sm),
@@ -260,9 +262,52 @@ class _Card extends StatelessWidget {
         ]),
         const SizedBox(height: Sp.md),
         DotCount(days, color: days < 0 ? Color.lerp(color, C.s3, .55)! : color),
+        ]))),
       ]),
     );
   }
+}
+
+class CountCover extends StatelessWidget {
+  const CountCover({super.key, required this.c, this.past = false});
+  final Countdown c;
+  final bool past;
+
+  static int styleOf(String glyph) => switch (glyph) {
+        'plane' || 'rocket' || 'flag' || 'tree' || 'student' => 0,
+        'beach' || 'ring' || 'heart' || 'baby' => 2,
+        _ => 1,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final r = Radius.circular(MediaQuery.sizeOf(context).width < 600 ? M.radius : R.xl);
+    final tone = pigment(Color(c.color));
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.vertical(top: r),
+        child: RepaintBoundary(
+          child: CustomPaint(
+            size: const Size(double.infinity, 44),
+            painter: _CoverPainter(past ? Color.lerp(tone, C.slate, .7)! : tone, styleOf(c.emoji), c.id.codeUnits.fold(7, (a, b) => (a * 31 + b) & 0xffffff), C.light),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CoverPainter extends CustomPainter {
+  const _CoverPainter(this.tone, this.style, this.seed, this.light);
+  final Color tone;
+  final int style, seed;
+  final bool light;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintStrokes(canvas, size, tone, style, seed);
+
+  @override
+  bool shouldRepaint(_CoverPainter o) => o.tone != tone || o.style != style || o.seed != seed || o.light != light;
 }
 
 bool c0HasTime(DateTime d) => d.hour != 0 || d.minute != 0;

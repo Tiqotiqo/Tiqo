@@ -26,7 +26,7 @@ Future<(int, String)> getText(String url, {Map<String, String> headers = const {
 
 enum McpDoor { key, noKey, closed }
 
-typedef McpHandle = Future<Map<String, dynamic>?> Function(Object? message, {McpDoor door});
+typedef McpHandle = Future<Map<String, dynamic>?> Function(Object? message, {McpDoor door, Map<String, String>? headers});
 
 class McpHost {
   static bool get running => false;

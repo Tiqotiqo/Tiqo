@@ -25,6 +25,7 @@ import '../../app/icons.dart';
 import '../pickers.dart';
 import '../mascot.dart';
 import '../../logic/flashcards.dart' show subjectSlug;
+import '../../logic/focus_hint.dart';
 import '../study/study_view.dart' show subjectIcon;
 import '../../app/lang.dart';
 
@@ -416,9 +417,12 @@ class FocusView extends StatelessWidget {
     final topic = sub?.topics.where((t) => t.id == f.topicId).firstOrNull;
     final habit = f.habitId == null ? null : s.habits[f.habitId];
     final last = f.lastSession == null ? null : s.sessions[f.lastSession];
-    final askNote = last != null && last.note.isEmpty && DateTime.now().difference(last.start.add(Duration(minutes: last.minutes))).inMinutes < 15;
+    final justDone = last != null && DateTime.now().difference(last.start.add(Duration(minutes: last.minutes))).inMinutes < 15;
+    final askNote = justDone && last.note.isEmpty;
+    final resting = !f.stopwatch && f.phase != FocusPhase.work;
     final started = f.elapsed > 0 || f.running;
     final cycles = f.longEvery;
+    final hint = started || resting || task != null || sub != null ? null : focusHint(s, context.watch<Vault>(), DateTime.now());
 
     return LayoutBuilder(builder: (context, c) {
       final dots = ((c.maxWidth - 60) / 12).floor().clamp(12, 56);
@@ -517,7 +521,7 @@ class FocusView extends StatelessWidget {
                   haptic(true);
                   f.running ? f.pause() : f.start();
                 },
-                child: RepaintBoundary(child: FocusClock(maxWidth: min(c.maxWidth - 48 - (panel ? 340 : 0), 620), maxHeight: flat ? (focusFace(s) == 'ring' ? 120 : 96) : max(200, c.maxHeight - (focusFace(s) == 'ring' ? 500 : 530)), dots: dots, face: focusFace(s), ink: ink, tint: sub != null && f.phase == FocusPhase.work ? pigment(Color(sub.color)) : null)),
+                child: RepaintBoundary(child: FocusClock(maxWidth: min(c.maxWidth - 48 - (panel ? 340 : 0), 620), maxHeight: flat ? (focusFace(s) == 'ring' ? 120 : 96) : max(hint == null ? 200 : 170, c.maxHeight - (focusFace(s) == 'ring' ? 500 : 530) - (hint == null ? 0 : 52)), dots: dots, face: focusFace(s), ink: ink, tint: sub != null && f.phase == FocusPhase.work ? pigment(Color(sub.color)) : null)),
               ),
               SizedBox(height: flat ? Sp.sm : Sp.x2),
               Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -528,7 +532,10 @@ class FocusView extends StatelessWidget {
                 RoundGlass(icon: Ic.skipForward, tip: tr('Skip', 'Saltar'), visible: !f.stopwatch && !(f.strict && f.running), onTap: f.skip),
               ]),
               const SizedBox(height: Sp.x2),
-              Pressable(
+              if (resting && justDone) ...[_Finished(last, key: ValueKey(last.id), ink: ink), const SizedBox(height: Sp.lg)],
+              if (resting) _Rest(cycle: f.cycle, long: f.phase == FocusPhase.longBreak, ink: ink),
+              if (hint != null) ...[_HintPill(hint, onTap: () => _startHint(hint)), const SizedBox(height: Sp.sm)],
+              if (!resting) Pressable(
                 onTap: () => _pickTask(context),
                 child: AnimatedContainer(
                   duration: Mo.base,
@@ -552,8 +559,8 @@ class FocusView extends StatelessWidget {
                   ]),
                 ),
               ),
-              const SizedBox(height: Sp.sm),
-              Pressable(
+              if (!resting) const SizedBox(height: Sp.sm),
+              if (!resting) Pressable(
                 onTap: () => _pickHabit(context),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -570,7 +577,7 @@ class FocusView extends StatelessWidget {
               ),
               if (askNote) ...[
                 const SizedBox(height: Sp.sm),
-                Btn(tr('${last.minutes} min session saved · Add note', 'Sesión de ${last.minutes} min guardada · Añadir nota'), icon: Ic.pencilLine, ghost: true, dense: true, onTap: () => _noteLast(context)),
+                Btn(resting ? tr('Add a note', 'Añadir una nota') : tr('${last.minutes} min session saved · Add note', 'Sesión de ${last.minutes} min guardada · Añadir nota'), icon: Ic.pencilLine, ghost: true, dense: true, onTap: () => _noteLast(context)),
               ],
               const SizedBox(height: Sp.xl),
               if (!flat && todaySessions.isNotEmpty) ...[
@@ -873,6 +880,13 @@ class FocusView extends StatelessWidget {
     }
   }
 
+  static void _startHint(FocusHint h) {
+    final f = FocusController.instance;
+    haptic(true);
+    h.task != null ? f.setTask(h.task!.id) : f.setStudy(h.subject!.id, topic: h.topic?.id);
+    f.start();
+  }
+
   Future<void> _pickTask(BuildContext context) async {
     final s = AppState.instance;
     final tasks = s.tasksFor(const Sel.smart(SmartList.all)).where((t) => t.isOpen).toList();
@@ -891,6 +905,80 @@ class FocusView extends StatelessWidget {
     } else {
       f.setTask(r);
     }
+  }
+}
+
+class _HintPill extends StatelessWidget {
+  const _HintPill(this.hint, {required this.onTap});
+  final FocusHint hint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, c) => Tooltip(
+          message: hint.why,
+          child: Pressable(
+            onTap: onTap,
+            child: Container(
+              key: const ValueKey('focus-hint'),
+              height: 44,
+              constraints: BoxConstraints(maxWidth: min(420, c.maxWidth)),
+              padding: const EdgeInsets.symmetric(horizontal: Sp.lg),
+              decoration: BoxDecoration(color: C.s7, borderRadius: BorderRadius.circular(R.pill)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(IcF.play, size: 14, color: C.text),
+                const SizedBox(width: Sp.sm),
+                Flexible(
+                  child: Text(tr('Start with ${hint.title}', 'Empieza con ${hint.title}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+class _Finished extends StatelessWidget {
+  const _Finished(this.x, {super.key, required this.ink});
+  final FocusSession x;
+  final FocusInk ink;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = (x.minutes / 5).ceil().clamp(1, 24);
+    final what = sessionTitle(x);
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      LayoutBuilder(builder: (context, c) => SizedBox(width: min(n * 31.0 - 3, min(300, c.maxWidth)), child: BrushBand(tones: List.filled(n, _DaySessions._tone(x)), height: 26, still: reduceMotion))),
+      const SizedBox(height: Sp.md),
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: Text(
+          what == null ? tr('${x.minutes} min done', '${x.minutes} min hechos') : tr('${x.minutes} min of $what done', '${x.minutes} min de $what hechos'),
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, letterSpacing: -.2, color: ink.text),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _Rest extends StatelessWidget {
+  const _Rest({required this.cycle, required this.long, required this.ink});
+  final int cycle;
+  final bool long;
+  final FocusInk ink;
+
+  @override
+  Widget build(BuildContext context) {
+    final ideas = long
+        ? [tr('Go for a short walk, without your phone.', 'Date un paseo corto, sin el móvil.'), tr('Eat something and get some air.', 'Come algo y toma el aire.')]
+        : [tr('Look at something far away for a while.', 'Mira un rato algo que esté lejos.'), tr('Get up and fill your glass of water.', 'Levántate y llena el vaso de agua.'), tr('Stretch your back and your hands.', 'Estira la espalda y las manos.')];
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 380),
+      child: Text(ideas[cycle % ideas.length], textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.md, height: 1.45, fontWeight: FontWeight.w500, color: ink.muted)),
+    );
   }
 }
 

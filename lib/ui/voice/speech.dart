@@ -21,6 +21,7 @@ bool get _inTests => !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')
 
 String speakable(String md, {int max = 1200}) {
   var t = md
+      .replaceAll(RegExp(r'</?(?:span|mark)\b[^>\n]*>|:tiqo-[a-z]+:|\[\^[^\]\s]+\]:?|\[![A-Za-z]+\][+-]?'), '')
       .replaceAll(RegExp(r'```.*?(```|$)', dotAll: true), ' ')
       .replaceAll(RegExp(r'\$\$?[^$]*\$\$?'), ' ')
       .replaceAllMapped(RegExp(r'!?\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!)
@@ -93,9 +94,9 @@ abstract final class TiqoVoice {
       ? (tool, ['--wait', '--language', lang == 'es' ? 'es' : 'en', '--', text], false)
       : (tool, ['-v', lang == 'es' ? 'es' : 'en', '--stdin'], true);
 
-  static Future<void> say(String md) async {
-    final text = speakable(md);
-    if (text.isEmpty || !can) return;
+  static Future<bool> say(String md, {String? lang}) async {
+    final text = speakable(md), voice = lang ?? Lang.code;
+    if (text.isEmpty || !can) return false;
     await hush();
     final me = ++_turn;
     speaking.value = true;
@@ -104,11 +105,11 @@ abstract final class TiqoVoice {
         await fake!(text);
       } else if (_byChannel) {
         final w = _wait = Completer<void>();
-        await _channel.invokeMethod('speak', {'text': text, 'lang': Lang.code});
+        await _channel.invokeMethod('speak', {'text': text, 'lang': voice});
         await w.future.timeout(Duration(seconds: 10 + text.length ~/ 6), onTimeout: () {});
       } else {
-        final (cmd, args, pipe) = Platform.isWindows ? ('powershell.exe', windowsArgs(Lang.code), true) : linuxCall((await _linux())!, Lang.code, text);
-        if (me != _turn) return;
+        final (cmd, args, pipe) = Platform.isWindows ? ('powershell.exe', windowsArgs(voice), true) : linuxCall((await _linux())!, voice, text);
+        if (me != _turn) return false;
         final p = _p = await Process.start(cmd, args);
         unawaited(p.stdout.drain<void>());
         unawaited(p.stderr.drain<void>());
@@ -118,10 +119,13 @@ abstract final class TiqoVoice {
             await p.stdin.close();
           } catch (_) {}
         }
-        await p.exitCode;
+        final code = await p.exitCode;
         if (identical(_p, p)) _p = null;
+        if (code != 0) return false;
       }
+      return me == _turn;
     } catch (_) {
+      return false;
     } finally {
       if (me == _turn) speaking.value = false;
     }

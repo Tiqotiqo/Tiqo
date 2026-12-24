@@ -246,7 +246,7 @@ class _CanvasViewState extends State<CanvasView> {
         Expanded(
           child: all.isEmpty
               ? EmptyHero(
-                  icon: Ic.pencilLine,
+                  icon: Ic.sketch,
                   title: tr('Draw to understand', 'Dibuja para entender'),
                   body: tr('Freehand diagrams and sketches.', 'Esquemas y bocetos a mano alzada.'),
                   action: tr('New sketch', 'Nuevo lienzo'),
@@ -343,7 +343,7 @@ class _Thumb extends StatelessWidget {
       color: C.s1,
       child: CustomPaint(
         painter: _Dots(),
-        child: Center(child: Icon(Ic.pencilLine, size: 20, color: C.dim)),
+        child: Center(child: Icon(Ic.sketch, size: 20, color: C.dim)),
       ),
     );
   }

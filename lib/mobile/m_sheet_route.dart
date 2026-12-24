@@ -1,4 +1,4 @@
-import 'dart:math' show min;
+import 'dart:math' show max, min;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -8,14 +8,18 @@ import 'package:flutter/services.dart';
 import '../app/lang.dart';
 import '../app/theme.dart';
 import '../ui/kit.dart' show reduceMotion;
+import '../ui/motion/motion.dart' show PullPhysics;
 import '../app/dock.dart' show dockMax;
 import 'm_kit.dart' show M;
 
 class MSheetRoute<T> extends PopupRoute<T> {
-  MSheetRoute({required this.builder, this.themes, this.recede = .06});
+  MSheetRoute({required this.builder, this.themes, this.recede = .06, this.from});
   final WidgetBuilder builder;
   final CapturedThemes? themes;
   final double recede;
+
+  final Rect? from;
+  bool _pulled = false;
 
   @override
   Color? get barrierColor => C.light ? const Color(0x52131110) : Colors.black.withValues(alpha: .55);
@@ -41,6 +45,7 @@ class MSheetRoute<T> extends PopupRoute<T> {
     final c = controller;
     if (c == null || span <= 0) return;
     c.stop();
+    _pulled = true;
     c.value -= dy / span;
   }
 
@@ -75,19 +80,24 @@ class MSheetRoute<T> extends PopupRoute<T> {
         animation: Listenable.merge([animation, secondaryAnimation]),
         child: child,
         builder: (_, child) {
-          final under = secondaryAnimation.value;
+          final under = secondaryAnimation.value, v = animation.value;
+          if (v >= 1 && animation.status == AnimationStatus.completed) _pulled = false;
+          final grow = from != null && !_pulled && !reduceMotion;
           return Align(
             alignment: Alignment.bottomCenter,
             child: FractionalTranslation(
-              translation: Offset(0, 1 - animation.value),
-              child: Transform.translate(
+              translation: Offset(0, grow ? 0 : 1 - v),
+              child: ClipRRect(
+              clipBehavior: grow && v < 1 ? Clip.antiAlias : Clip.none,
+              clipper: grow ? _Grow(from!, v, MediaQuery.sizeOf(context), max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.viewPaddingOf(context).bottom)) : null,
+              child: Opacity(opacity: grow ? (v * 5).clamp(0.0, 1.0) : 1, child: Transform.translate(
                 offset: Offset(0, -14 * under),
                 child: Transform.scale(
                   scale: 1 - .06 * under,
                   alignment: Alignment.topCenter,
                   child: Opacity(opacity: 1 - .35 * under, child: child),
                 ),
-              ),
+              ))),
             ),
           );
         },
@@ -105,6 +115,25 @@ class MSheetRoute<T> extends PopupRoute<T> {
           );
         },
       );
+}
+
+class _Grow extends CustomClipper<RRect> {
+  const _Grow(this.from, this.v, this.screen, this.low);
+  final Rect from;
+  final double v;
+  final Size screen;
+
+  final double low;
+
+  @override
+  RRect getClip(Size size) {
+    final start = from.shift(Offset((size.width - screen.width) / 2, size.height - screen.height));
+    final r = Rect.lerp(start, Rect.fromLTRB(Sp.sm, 0, size.width - Sp.sm, max(Sp.x3, size.height - low - Sp.sm)), v.clamp(0.0, 1.0))!;
+    return RRect.fromRectAndRadius(r, Radius.circular(min(R.x2, r.shortestSide / 2)));
+  }
+
+  @override
+  bool shouldReclip(_Grow o) => o.v != v || o.from != from || o.screen != screen || o.low != low;
 }
 
 class _Leave extends Simulation {
@@ -170,7 +199,7 @@ class _MSheetDragState extends State<MSheetDrag> with WidgetsBindingObserver {
   }
 
   VelocityTracker? _speed;
-  late final _physics = _PullPhysics(_consume);
+  late final _physics = PullPhysics(_consume);
 
   MSheetRoute<dynamic>? get _route => switch (ModalRoute.of(context)) {
         final MSheetRoute<dynamic> r => r,
@@ -230,7 +259,7 @@ class _MSheetDragState extends State<MSheetDrag> with WidgetsBindingObserver {
 
 class _PullBehavior extends MaterialScrollBehavior {
   const _PullBehavior(this.physics);
-  final _PullPhysics physics;
+  final PullPhysics physics;
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) => physics.applyTo(const ClampingScrollPhysics());
@@ -240,20 +269,6 @@ class _PullBehavior extends MaterialScrollBehavior {
 
   @override
   bool shouldNotify(_PullBehavior old) => old.physics != physics;
-}
-
-class _PullPhysics extends ScrollPhysics {
-  const _PullPhysics(this.consume, {super.parent});
-  final double Function(ScrollMetrics, double) consume;
-
-  @override
-  _PullPhysics applyTo(ScrollPhysics? ancestor) => _PullPhysics(consume, parent: buildParent(ancestor));
-
-  @override
-  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
-    final left = consume(position, offset);
-    return left == 0 ? 0 : super.applyPhysicsToUserOffset(position, left);
-  }
 }
 
 class MDockMenuRoute extends MSheetRoute<void> {

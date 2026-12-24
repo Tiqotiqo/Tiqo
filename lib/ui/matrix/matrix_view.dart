@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,9 +7,10 @@ import '../../app/theme.dart' show priorityColor;
 import '../../app/nav.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
-import '../common.dart' show CheckBurst, EdgeFade, Entrance, haptic;
+import '../common.dart' show CheckBurst, EdgeFade, haptic;
 import 'package:intl/intl.dart';
 import '../../mobile/m_kit.dart' show M, MRound;
+import '../focus/focus_view.dart' show FocusController;
 import '../kit.dart';
 import '../tasks/task_tile.dart';
 import '../tasks/task_actions.dart';
@@ -58,19 +60,26 @@ class MatrixView extends StatelessWidget {
       ..sort(s.compareFor(SortBy.smart));
     List<Task> items(_Quad q) => open.where((t) => important(t) == q.imp && urgent(t, today) == q.urg).toList();
     final total = open.length;
-    InlineSpan grey(String t) => TextSpan(text: t, style: SentenceText.grey);
-    InlineSpan fact(IconData icon, String t, int order) => WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: icon, text: t, order: order, tint: C.text2, onTap: () => _configure(context)));
-    final rule = SentenceText([
-      grey(tr('Urgent is ', 'Urgente es ')),
-      fact(Ic.calendar, _days == 0 ? tr('due today', 'lo que vence hoy') : (_days == 1 ? tr('due by tomorrow', 'lo que vence de aquí a mañana') : tr('due within $_days days', 'lo que vence en $_days días')), 0),
-      grey(tr('. Important means priority ', '. Importante, prioridad ')),
-      fact(Ic.flag, const [('any', 'cualquiera'), ('low or higher', 'baja o más'), ('medium or higher', 'media o más'), ('high', 'alta')].map((e) => tr(e.$1, e.$2)).elementAt(_minPrio), 1),
-      if (scope.isNotEmpty) ...[
-        grey(tr('. Looking at ', '. Mirando ')),
-        fact(Ic.list, scope.length == 1 ? (s.lists[scope.first]?.name ?? tr('1 list', '1 lista')) : tr('${scope.length} lists', '${scope.length} listas'), 2),
-      ],
-      grey('.'),
-    ]);
+    TextSpan fact(String t) => TextSpan(text: t, style: TextStyle(color: C.text2, fontWeight: FontWeight.w600));
+    final rule = Hover(
+      onTap: () => _configure(context),
+      r: R.sm,
+      hoverColor: Colors.transparent,
+      builder: (h) => Text.rich(
+        TextSpan(children: [
+          TextSpan(text: tr('Urgent is ', 'Urgente es ')),
+          fact(_days == 0 ? tr('due today', 'lo que vence hoy') : (_days == 1 ? tr('due by tomorrow', 'lo que vence de aquí a mañana') : tr('due within $_days days', 'lo que vence en $_days días'))),
+          TextSpan(text: tr('. Important means priority ', '. Importante, prioridad ')),
+          fact(const [('any', 'cualquiera'), ('low or higher', 'baja o más'), ('medium or higher', 'media o más'), ('high', 'alta')].map((e) => tr(e.$1, e.$2)).elementAt(_minPrio)),
+          if (scope.isNotEmpty) ...[
+            TextSpan(text: tr('. Looking at ', '. Mirando ')),
+            fact(scope.length == 1 ? (s.lists[scope.first]?.name ?? tr('1 list', '1 lista')) : tr('${scope.length} lists', '${scope.length} listas')),
+          ],
+          const TextSpan(text: '.'),
+        ]),
+        style: TextStyle(fontSize: Fs.sm, height: 1.45, fontWeight: FontWeight.w500, color: h ? C.muted : C.faint),
+      ),
+    );
 
     return TaskKeys(columns: () => [for (final q in _quads) items(q)], child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHead(
@@ -84,7 +93,14 @@ class MatrixView extends StatelessWidget {
             MRound(Ic.slidersHorizontal, tip: tr('Set up', 'Configurar'), onTap: () => _configure(context)),
         ],
       ),
-      Padding(padding: EdgeInsets.fromLTRB(pageSide(context), 0, pageSide(context), Sp.lg), child: rule),
+      Padding(
+        padding: EdgeInsets.fromLTRB(pageSide(context), 0, pageSide(context), Sp.lg),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          MatrixStart(tasks: MatrixView.queue([for (final q in _quads) items(q)])),
+          const SizedBox(height: Sp.sm),
+          rule,
+        ]),
+      ),
       Expanded(
         child: LayoutBuilder(builder: (context, c) {
           final grid = wide && c.maxWidth >= 640 && c.maxHeight >= 440;
@@ -115,12 +131,92 @@ class MatrixView extends StatelessWidget {
     ]));
   }
 
+  static List<Task> queue(List<List<Task>> quads) {
+    final s = AppState.instance;
+    return [
+      for (final q in quads) ...[
+        ...q.where((t) => !s.isBlocked(t) && s.inProgress(t)),
+        ...q.where((t) => !s.isBlocked(t) && !s.inProgress(t)),
+      ],
+    ];
+  }
+
   static void apply(Task t, bool imp, bool urg, DateTime today) {
     final minP = _minPrio;
     if (imp && !important(t)) t.priority = Priority.values[minP.clamp(1, 3)];
     if (!imp && important(t)) t.priority = Priority.values[(minP - 1).clamp(0, 3)];
     if (urg && !urgent(t, today)) t.due = today;
     if (!urg && urgent(t, today)) t.due = addDays(today, _days + 6);
+  }
+}
+
+class MatrixStart extends StatefulWidget {
+  const MatrixStart({super.key, required this.tasks});
+  final List<Task> tasks;
+
+  @override
+  State<MatrixStart> createState() => _MatrixStartState();
+}
+
+class _MatrixStartState extends State<MatrixStart> {
+  final _open = TapGestureRecognizer();
+  final _passed = <String>{};
+
+  @override
+  void dispose() {
+    _open.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = context.watch<FocusController>();
+    final now = f.running ? AppState.instance.tasks[f.taskId] : null;
+    final on = now != null && now.isOpen;
+    final left = widget.tasks.where((t) => !_passed.contains(t.id)).toList();
+    final t = on ? now : (left.firstOrNull ?? widget.tasks.firstOrNull);
+    TextSpan grey(String x) => TextSpan(text: x, style: SentenceText.grey);
+    const style = TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, height: 1.4, letterSpacing: -.6);
+    if (t == null) return Text.rich(grey(tr('Nothing to decide. Enjoy it.', 'Nada que decidir. Disfrútalo.')), style: style);
+    _open.onTap = () => openTask(context, t);
+    final title = t.title.length > 64 ? '${t.title.substring(0, 62).trimRight()}…' : t.title;
+    final words = Text.rich(
+      TextSpan(children: [
+        grey(on ? tr("You're on ", 'Estás con ') : tr('Start with ', 'Empieza por ')),
+        TextSpan(text: title, recognizer: _open, mouseCursor: SystemMouseCursors.click, style: TextStyle(color: C.text, fontWeight: FontWeight.w700)),
+        grey(on ? '.' : tr('. The rest can wait.', '. Lo demás puede esperar.')),
+      ]),
+      style: style,
+    );
+    final buttons = Row(mainAxisSize: MainAxisSize.min, children: [
+      if (destOn(Dest.focus))
+        on
+            ? Btn(tr('Open Focus', 'Ver Focus'), icon: Ic.timer, onTap: () => Nav.instance.go(Dest.focus))
+            : Btn(tr('Start', 'Empezar'), icon: Ic.play, primary: true, onTap: () {
+                haptic(true);
+                f.setTask(t.id);
+                f.start();
+              }),
+      if (!on && widget.tasks.length > 1) ...[
+        const SizedBox(width: Sp.sm),
+        Btn(tr('Another', 'Otra'), ghost: true, onTap: () => setState(() {
+              _passed.add(t.id);
+              if (widget.tasks.every((x) => _passed.contains(x.id))) _passed.clear();
+            })),
+      ],
+    ]);
+    final swap = AnimatedSwitcher(
+      duration: reduceMotion ? Duration.zero : Mo.base,
+      switchInCurve: Mo.enter,
+      switchOutCurve: Mo.exit,
+      layoutBuilder: (now, old) => Stack(alignment: Alignment.topLeft, children: [...old, ?now]),
+      child: KeyedSubtree(key: ValueKey('${t.id}$on'), child: words),
+    );
+    return LayoutBuilder(
+      builder: (_, c) => c.maxWidth >= 640
+          ? Row(children: [Expanded(child: swap), const SizedBox(width: Sp.lg), buttons])
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [swap, const SizedBox(height: Sp.md), buttons]),
+    );
   }
 }
 
@@ -176,7 +272,7 @@ class _QuadCardState extends State<_QuadCard> {
         final hot = cand.isNotEmpty;
         final phone = MediaQuery.sizeOf(ctx).width < 600;
         return AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: Mo.fast,
           decoration: BoxDecoration(
             color: phone ? (hot ? M.card2 : M.card) : (hot ? (C.light ? C.s6 : C.s4) : C.s2),
             borderRadius: BorderRadius.circular(phone ? M.radius : R.md),
@@ -412,7 +508,7 @@ class _ZoneState extends State<_Zone> {
                       bottom: 36,
                       child: ListView(
                         padding: const EdgeInsets.only(bottom: Sp.xl),
-                        children: [for (final (i, t) in widget.items.indexed) Entrance(key: ValueKey(t.id), delay: Duration(milliseconds: (i < 10 ? i : 10) * 30), offset: 10, child: _MxRow(task: t, lead: lead))],
+                        children: [for (final t in widget.items) _MxRow(key: ValueKey(t.id), task: t, lead: lead)],
                       ),
                     ),
             ),
@@ -425,7 +521,7 @@ class _ZoneState extends State<_Zone> {
 
 /// Una tarea en el plano: círculo, título y fecha. Se arrastra a otra zona.
 class _MxRow extends StatefulWidget {
-  const _MxRow({required this.task, required this.lead});
+  const _MxRow({super.key, required this.task, required this.lead});
   final Task task;
   final bool lead;
 

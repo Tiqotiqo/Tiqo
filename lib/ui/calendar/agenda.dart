@@ -16,7 +16,6 @@ class _Agenda extends StatelessWidget {
     final rows = <Widget>[];
     var free = <DateTime>[];
     String? month;
-    var k = 0;
     void flush() {
       if (free.isEmpty) return;
       rows.add(_FreeDays(days: free, onTap: onDay));
@@ -39,10 +38,8 @@ class _Agenda extends StatelessWidget {
         ));
       }
       month = m;
-      rows.add(Entrance(
-        key: ValueKey('ag$d'),
-        delay: Duration(milliseconds: min(k++, 8) * 30),
-        child: Padding(
+      rows.add(Padding(
+          key: ValueKey('ag$d'),
           padding: const EdgeInsets.only(bottom: Sp.lg),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Hover(
@@ -76,7 +73,6 @@ class _Agenda extends StatelessWidget {
               ),
             ),
           ]),
-        ),
       ));
     }
     flush();

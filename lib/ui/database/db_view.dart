@@ -51,10 +51,10 @@ String viewKindLabel(ViewKind k) => switch (k) {
     };
 
 IconData viewKindIcon(ViewKind k) => switch (k) {
-      ViewKind.table => Ic.columns3,
+      ViewKind.table => Ic.table,
       ViewKind.list => Ic.list,
       ViewKind.timeline => Ic.alignLeft,
-      ViewKind.board => Ic.daysCols,
+      ViewKind.board => Ic.columns3,
       ViewKind.gallery => Ic.gallery,
       ViewKind.calendar => Ic.calendar,
     };
@@ -190,6 +190,7 @@ class _DatabasesViewState extends State<DatabasesView> {
       PageHead(
         title: tr('Databases', 'Bases de datos'),
         sub: all.isEmpty ? tr('Tables of anything, with your own columns', 'Tablas de lo que quieras, con tus propias columnas') : count,
+        phoneSub: all.isEmpty ? tr('Tables with your own columns', 'Tablas con tus columnas') : null,
         onMenu: widget.onMenu,
         actions: [if (all.isNotEmpty) Btn(tr('New database', 'Nueva base de datos'), icon: Ic.plus, primary: true, onTap: _new)],
       ),
@@ -198,8 +199,8 @@ class _DatabasesViewState extends State<DatabasesView> {
             ? EmptyHero(
                 icon: Ic.database,
                 title: tr('Your own databases', 'Tus propias bases de datos'),
-                body: tr('Courses, recipes, trips, words to learn… Pick the columns, then see it as a table, a list, a board, a calendar or a timeline. You can also put one inside a note with /database.',
-                    'Cursos, recetas, viajes, palabras por aprender… Elige las columnas y míralo como tabla, lista, tablero, calendario o cronograma. También puedes meterla en una nota con /base.'),
+                body: tr('Courses, recipes, trips, words to learn… Your own columns, seen as a table, a board or a calendar.',
+                    'Cursos, recetas, viajes, palabras por aprender… Con tus columnas, y vista como tabla, tablero o calendario.'),
                 action: tr('New database', 'Nueva base de datos'),
                 onAction: _new,
                 examples: [for (final t in dbTemplates) EmptyExample(templateName(t), () => _new(template: t))],
@@ -563,7 +564,7 @@ class DbToolbar extends StatelessWidget {
       ),
       if (view.kind == ViewKind.board) ...[
         const SizedBox(width: 4),
-        Builder(builder: (bc) => Btn(db.prop(view.groupProp)?.name ?? tr('Group', 'Agrupar'), icon: Ic.daysCols, ghost: true, dense: true, onTap: () => _group(context, _below(bc)))),
+        Builder(builder: (bc) => Btn(db.prop(view.groupProp)?.name ?? tr('Group', 'Agrupar'), icon: Ic.columns3, ghost: true, dense: true, onTap: () => _group(context, _below(bc)))),
       ],
       if (_dated(view.kind)) ...[
         const SizedBox(width: 4),

@@ -227,12 +227,19 @@ class _FlowPainter extends CustomPainter {
       for (final k in d.order) {
         final v = d.values[i][k] ?? 0;
         if (v == 0) continue;
-        final h = room * v / top * own;
+        final whole = room * v / top, h = whole * own;
         final off = dim || only >= 0 && only != k;
         final r = Rect.fromLTRB(x, y - h, x + w, y - (y == base ? 0 : 1.5));
         if (r.height > 0) {
           if (off) canvas.saveLayer(r, Paint()..color = Colors.white.withValues(alpha: only >= 0 ? .2 : .42));
-          paintDab(canvas, r, pigment(d.tones[k]), i * 31 + k * 7, radius: min(5, w * .2));
+          final grow = own < 1;
+          if (grow) {
+            canvas
+              ..save()
+              ..clipRect(r);
+          }
+          paintDab(canvas, Rect.fromLTWH(r.left, r.top, w, whole - (y == base ? 0 : 1.5)), pigment(d.tones[k]), i * 31 + k * 7, radius: min(5, w * .2));
+          if (grow) canvas.restore();
           if (off) canvas.restore();
         }
         y -= h;
@@ -447,15 +454,16 @@ class ShareLine extends StatelessWidget {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(title, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
         const SizedBox(height: Sp.md),
-        SizedBox(height: 18, child: CustomPaint(painter: _SharePainter([for (final p in parts) (p.$2, pigment(p.$3))]))),
+        SizedBox(height: 18, child: CustomPaint(painter: _SharePainter([for (final p in parts) (p.$2, pigment(p.$3))], C.light))),
         const SizedBox(height: Sp.md),
         Wrap(spacing: Sp.lg, runSpacing: Sp.sm, children: [for (final p in parts.take(6)) _Key(color: pigment(p.$3), name: p.$1, value: '${p.$2}')]),
       ]);
 }
 
 class _SharePainter extends CustomPainter {
-  _SharePainter(this.parts);
+  _SharePainter(this.parts, this.light);
   final List<(int, Color)> parts;
+  final bool light;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -470,5 +478,5 @@ class _SharePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SharePainter o) => true;
+  bool shouldRepaint(_SharePainter o) => o.light != light || o.parts.length != parts.length || o.parts.indexed.any((e) => e.$2 != parts[e.$1]);
 }

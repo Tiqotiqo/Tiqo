@@ -134,7 +134,7 @@ Future<(int, String)> getText(String url, {Map<String, String> headers = const {
 
 enum McpDoor { key, noKey, closed }
 
-typedef McpHandle = Future<Map<String, dynamic>?> Function(Object? message, {McpDoor door});
+typedef McpHandle = Future<Map<String, dynamic>?> Function(Object? message, {McpDoor door, Map<String, String>? headers});
 
 class McpHost {
   static HttpServer? _s;
@@ -222,11 +222,12 @@ class McpHost {
         }
         return;
       }
-      final r = await handle(msg, door: door);
+      final r = await handle(msg, door: door, headers: {for (final k in const ['mcp-protocol-version', 'mcp-method', 'mcp-name', 'user-agent']) k: ?req.headers.value(k)});
       if (r == null) {
         res.statusCode = 202;
       } else {
-        json(r['id'] == null && r['error'] != null ? 400 : 200, r);
+        final code = r['error'] is Map ? r['error']['code'] : null;
+        json(code != null && (r['id'] == null || code == -32020 || code == -32022) ? 400 : (code == -32601 && req.headers.value('mcp-method') != null ? 404 : 200), r);
       }
     }
 

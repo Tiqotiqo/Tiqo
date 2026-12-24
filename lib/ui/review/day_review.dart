@@ -6,7 +6,9 @@ import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
+import '../../logic/study_now.dart' show moveKeepingTime;
 import '../common.dart';
+import '../home/start_card.dart';
 import '../kit.dart';
 import '../tasks/due_picker.dart';
 import '../today/day_sentence.dart' show SentenceFact, SentenceText;
@@ -52,6 +54,8 @@ class _DayReviewState extends State<_DayReview> {
             for (var i = 0; i < xs.length; i++) ...[if (i > 0) const SizedBox(width: Sp.sm), Expanded(child: xs[i])],
           ]),
         );
+    final first = startPicksNow().where((p) => p.task != null).firstOrNull;
+    String short(String x) => x.characters.length > 28 ? '${x.characters.take(27)}…' : x;
     Widget body;
     if (_step == 0 && overdue.isNotEmpty) {
       final t = overdue.first;
@@ -66,7 +70,8 @@ class _DayReviewState extends State<_DayReview> {
           const SizedBox(height: Sp.lg),
         ],
         AnimatedSwitcher(
-          duration: Mo.base,
+          duration: reduceMotion ? Duration.zero : Mo.base,
+          layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, ?cur]),
           child: Column(key: ValueKey(t.id), crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.2, color: C.text)),
             const SizedBox(height: Sp.xs),
@@ -94,6 +99,11 @@ class _DayReviewState extends State<_DayReview> {
           Btn(tr('No date', 'Sin fecha'), ghost: true, onTap: () => _next(() => s.update(t, (x) => x.due = null, label: tr('Review', 'Repaso')))),
           Btn(tr('Already done', 'Ya está hecha'), ghost: true, onTap: () => _next(() => s.complete(t))),
           Btn(tr('Won\'t do', 'No la haré'), ghost: true, onTap: () => _next(() => s.wontDo(t))),
+          if (overdue.length > 1)
+            Btn(tr('Spread the rest', 'Repartir el resto'), ghost: true, onTap: () {
+              replanLate(context, overdue, spread: true);
+              setState(() => _step = 1);
+            }),
           if (total > 1) Btn(tr('Skip the rest', 'Saltar el resto'), ghost: true, onTap: () => setState(() => _step = 1)),
         ]),
       ]);
@@ -132,8 +142,18 @@ class _DayReviewState extends State<_DayReview> {
           ]),
         ),
         const SizedBox(height: Sp.md),
+        if (first != null) ...[
+          Text(tr('That is enough planning. The rest falls into place once you begin.', 'Con esto ya está planeado. Lo demás se coloca al empezar.'), style: TextStyle(fontSize: Fs.sm, height: 1.4, fontWeight: FontWeight.w500, color: C.muted)),
+          const SizedBox(height: Sp.sm),
+          row([
+            Btn(tr('Start with "${short(first.title)}"', 'Empezar con «${short(first.title)}»'), icon: IcF.play, pill: true, primary: true, onTap: () {
+              Navigator.pop(context);
+              StartRun.go(first);
+            }),
+          ]),
+        ],
         row([
-          Btn(tr('Fit into free slots', 'Colocar en huecos libres'), icon: Ic.magic, pill: true, primary: true, onTap: () {
+          Btn(tr('Fit into free slots', 'Colocar en huecos libres'), icon: Ic.magic, pill: true, onTap: () {
             final n = s.autoSchedule(today);
             toast(context, n == 0 ? tr('Nothing to fit', 'Nada que colocar') : tr('$n fitted into your free slots', '$n colocadas en tus huecos libres'), undo: n > 0);
           }),
@@ -159,10 +179,5 @@ class _DayReviewState extends State<_DayReview> {
     );
   }
 
-  void _move(Task t, DateTime day) {
-    AppState.instance.update(t, (x) {
-      final d = x.due;
-      x.due = d != null && x.hasTime ? DateTime(day.year, day.month, day.day, d.hour, d.minute) : day;
-    }, label: tr('Review', 'Repaso'));
-  }
+  void _move(Task t, DateTime day) => AppState.instance.update(t, (x) => moveKeepingTime(x, day, DateTime.now()), label: tr('Review', 'Repaso'));
 }

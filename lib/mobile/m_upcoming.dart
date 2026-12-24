@@ -14,6 +14,7 @@ import '../ui/tasks/task_tile.dart';
 import '../ui/today/day_sentence.dart' show SentenceFact, SentenceText;
 import 'm_kit.dart';
 import 'm_quick.dart';
+import '../ui/motion/motion.dart' show PullAct;
 import '../app/lang.dart';
 
 class MUpcoming extends StatelessWidget {
@@ -61,7 +62,13 @@ class MUpcoming extends StatelessWidget {
     final pad = MediaQuery.paddingOf(context);
     return ColoredBox(
       color: M.bg,
-      child: EdgeFade(child: ListView(
+      child: EdgeFade(child: PullAct(
+        side: M.side,
+        label: tr('Pull to add for tomorrow', 'Tira para apuntar para mañana'),
+        ready: tr('Let go to write it', 'Suelta y escribe'),
+        onAct: () => showMQuickAdd(context, const Sel.smart(SmartList.tomorrow)),
+        builder: (physics) => ListView(
+        physics: physics,
         padding: EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, pad.bottom + Sp.xl),
         children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, 
@@ -95,9 +102,8 @@ class MUpcoming extends StatelessWidget {
             child: _Talk(week: week, by: by),
           ),
           for (final (i, d) in week.indexed)
-            Entrance(
+            KeyedSubtree(
               key: _dayKey(d),
-              delay: MMo.stagger(i),
               child: _Day(day: d, today: today, tasks: by[d] ?? const [], first: i == 0, last: i == week.length - 1),
             ),
           for (final k in laterKeys) ...[MLabel(k, count: later[k]!.length), _Group(tasks: later[k]!)],
@@ -112,7 +118,7 @@ class MUpcoming extends StatelessWidget {
             ),
           ],
         ],
-      )),
+      ))),
     );
   }
 }

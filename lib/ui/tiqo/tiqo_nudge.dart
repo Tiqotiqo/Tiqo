@@ -55,7 +55,7 @@ class _TiqoNudgeState extends State<TiqoNudge> {
                   MPress(
                     radius: 999,
                     onTap: _close,
-                    child: Semantics(button: true, label: tr('Not now', 'Ahora no'), child: SizedBox(width: 40, height: 44, child: Icon(Ic.x, size: 16, color: C.faint))),
+                    child: Semantics(button: true, label: tr('Not now', 'Ahora no'), child: SizedBox(width: Sp.x3, height: Sp.x3, child: Icon(Ic.x, size: 16, color: C.faint))),
                   ),
                 ]),
               ),

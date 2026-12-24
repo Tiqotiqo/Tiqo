@@ -12,13 +12,14 @@ import '../logic/paste_lines.dart';
 import '../logic/recurrence.dart';
 import '../ui/common.dart';
 import '../ui/kit.dart';
+import '../ui/motion/motion.dart' show KeyboardPad, takeOrigin;
 import '../ui/tasks/due_picker.dart';
 import '../ui/tasks/quick_add.dart' show QuickAddController;
 import 'm_kit.dart';
 import 'm_sheet.dart';
 import '../app/lang.dart';
 
-Future<void> showMQuickAdd(BuildContext context, Sel sel, {DateTime? day}) => pushMSheet<void>(context, (_) => _Sheet(sel: sel, day: day));
+Future<void> showMQuickAdd(BuildContext context, Sel sel, {DateTime? day}) => pushMSheet<void>(context, (_) => _Sheet(sel: sel, day: day), from: takeOrigin());
 
 const _size = 20.0;
 
@@ -257,11 +258,12 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
       if (p?.duration != null) '${p!.duration} min',
     ].join(' · ');
     final empty = pasted == null && _c.text.trim().isEmpty;
-    final inset = MediaQuery.viewInsetsOf(context).bottom;
     final safe = MediaQuery.paddingOf(context).bottom;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(8, 0, 8, 8 + (inset > 0 ? inset : safe)),
+    return KeyboardPad(
+      rest: safe,
+      child: Padding(
+      padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm),
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
         decoration: BoxDecoration(
@@ -359,6 +361,7 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
             ),
           ]),
         ]),
+      ),
       ),
     );
   }

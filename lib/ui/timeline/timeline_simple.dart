@@ -186,7 +186,14 @@ class _TimelineSimpleState extends State<TimelineSimple> {
                               final day = _plus(first, (d.localPosition.dx / _dw).floor());
                               AppState.instance.update(rows[i], (t) => t.due = day, label: tr('Schedule', 'Programar'));
                             },
-                            child: Center(child: Text(tr('Tap a day to schedule it', 'Toca un día para programarla'), style: TextStyle(color: C.faint, fontSize: Fs.xs))),
+                            child: AnimatedBuilder(
+                              animation: _h,
+                              builder: (_, child) => Padding(padding: EdgeInsets.only(left: (_h.hasClients ? _h.offset : 0.0).clamp(0.0, days * _dw) + Sp.md), child: child),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(tr('Tap a day to schedule it', 'Toca un día para programarla'), maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: TextStyle(color: C.faint, fontSize: Fs.xs)),
+                              ),
+                            ),
                           ),
                         )
                       else
@@ -230,6 +237,22 @@ class _BarState extends State<_Bar> {
   double _dl = 0;
   double _dr = 0;
 
+  late double _nameW = _measure();
+  static const _barText = TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600);
+
+  double _measure() => (TextPainter(text: TextSpan(text: widget.task.title, style: _barText.copyWith(fontFamily: appFont)), maxLines: 1, textDirection: TextDirection.ltr)..layout()).width;
+
+  @override
+  void didUpdateWidget(_Bar old) {
+    super.didUpdateWidget(old);
+    _nameW = _measure();
+  }
+
+  bool _fits(double left, double width) {
+    final hidden = widget.scroll.hasClients ? math.max(0.0, widget.scroll.offset - left) : 0.0;
+    return width - hidden - 30 >= math.min(_nameW, 260);
+  }
+
   void _commit({int move = 0, int startShift = 0, int endShift = 0}) {
     final s = AppState.instance;
     final t = widget.task;
@@ -258,7 +281,15 @@ class _BarState extends State<_Bar> {
       left: left,
       width: width,
       height: _rowH - 12,
-      child: GestureDetector(
+      child: Stack(clipBehavior: Clip.none, children: [
+        AnimatedBuilder(
+          animation: widget.scroll,
+          builder: (_, child) => Positioned(left: width + Sp.lg, top: 0, bottom: 0, child: Visibility(visible: !_fits(left, width) && (!widget.scroll.hasClients || left + width + Sp.lg >= widget.scroll.offset), child: child!)),
+          child: IgnorePointer(
+            child: Center(child: Text(t.title, maxLines: 1, softWrap: false, style: _barText.copyWith(color: t.isOpen ? C.text2 : C.faint, decoration: t.isOpen ? null : TextDecoration.lineThrough))),
+          ),
+        ),
+        Positioned.fill(child: GestureDetector(
         onTap: () => openTask(context, t),
         onHorizontalDragUpdate: (d) => setState(() => _dx += d.delta.dx),
         onHorizontalDragEnd: (_) {
@@ -282,7 +313,8 @@ class _BarState extends State<_Bar> {
                   animation: widget.scroll,
                   builder: (_, child) {
                     final hidden = widget.scroll.hasClients ? widget.scroll.offset - left : 0.0;
-                    return Padding(padding: EdgeInsets.only(left: hidden.clamp(0.0, math.max(0.0, width - 80))), child: child);
+                    if (!_fits(left, width)) return const SizedBox.shrink();
+                    return Padding(padding: EdgeInsets.only(left: hidden.clamp(0.0, math.max(0.0, width - handle * 2))), child: child);
                   },
                   child: Row(children: [
                     Container(width: 6, height: 6, decoration: BoxDecoration(color: t.isOpen ? paint.ink : C.ghost, shape: BoxShape.circle)),
@@ -330,7 +362,8 @@ class _BarState extends State<_Bar> {
             ]),
           ),
         ),
-      ),
+        )),
+      ]),
     );
   }
 }

@@ -19,6 +19,7 @@ import '../data/vault.dart';
 import '../ui/common.dart';
 import '../ui/glyph.dart';
 import '../ui/habits/habits_view.dart' show HabitNav;
+import '../ui/home/start_card.dart';
 import '../ui/kit.dart';
 import '../ui/library/book_links.dart' show ReadingCard, readingNow;
 import '../ui/review/day_review.dart';
@@ -27,7 +28,9 @@ import '../ui/search/command_palette.dart';
 import '../ui/tasks/task_tile.dart';
 import '../ui/today/day_sentence.dart';
 import '../ui/today/day_strip.dart';
+import '../ui/motion/motion.dart';
 import 'm_kit.dart';
+import 'm_quick.dart';
 import '../app/lang.dart';
 
 class MToday extends StatefulWidget {
@@ -77,23 +80,16 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
     HapticFeedback.selectionClick();
     _side = to.isAfter(_day) ? 1 : -1;
     setState(() => _day = to);
-    if (!reduceMotion) _turn.forward(from: 0);
+    if (!reduceMotion) _turn.forward(from: math.min(_turn.value, .2));
   }
 
-  Widget _slide(Widget child) => AnimatedBuilder(
-        animation: _turn,
+  Widget _slide(Animation<double> x, Widget child) => AnimatedBuilder(
+        animation: Listenable.merge([_turn, x]),
         child: child,
         builder: (_, child) {
           final v = Mo.enter.transform(_turn.value);
-          return Opacity(opacity: v, child: Transform.translate(offset: Offset(_side * Sp.xl * (1 - v), 0), child: child));
+          return Opacity(opacity: v * (1 - (x.value.abs() / 150).clamp(0.0, .5)), child: Transform.translate(offset: Offset(x.value + _side * Sp.xl * (1 - v), 0), child: child));
         },
-      );
-
-  /// Cada bloque del día entra un poco después que el anterior, subiendo con un muelle.
-  Widget _rise(int k, List<Widget> children) => Entrance(
-        delay: Duration(milliseconds: 140 + 60 * k),
-        offset: 22,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children),
       );
 
   @override
@@ -131,19 +127,29 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
     final hDone = habits.where((h) => h.doneOn(_day)).length;
     final total = open.length + done.length + habits.length;
     final got = done.length + hDone;
+    final start = isToday && s.setting('startCard', true) && startPicksNow().isNotEmpty;
     const barH = M.tap;
 
     return ColoredBox(
       color: M.bg,
       child: Stack(children: [
         if (!isToday) BackLayer(hideDock: false, onBack: () => _setDay(today), child: const SizedBox.shrink()),
-        ListView(
+        SidePull(
+          onShift: (n) => _setDay(addDays(_day, n)),
+          builder: (x) => PullAct(
+          top: 6 + barH,
+          side: M.side,
+          label: tr('Pull to add a task', 'Tira para apuntar'),
+          ready: tr('Let go to write it', 'Suelta y escribe'),
+          onAct: () => showMQuickAdd(context, const Sel.smart(SmartList.today), day: _day),
+          builder: (physics) => ListView(
           key: const ValueKey('today-list'),
+          physics: physics,
           controller: _scroll,
           padding: EdgeInsets.fromLTRB(M.side, 6 + barH + Sp.md, M.side, pad.bottom + Sp.xl),
           children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: Entrance(offset: 14, child: _DayHead(day: _day, isToday: isToday, title: title, onToday: () => _setDay(today)))),
+              Expanded(child: _DayHead(day: _day, isToday: isToday, title: title, onToday: () => _setDay(today))),
               const SizedBox(width: Sp.sm),
               _DayScore(day: _day, got: got, total: total, onTap: () => showDayReview(context)),
             ]),
@@ -159,7 +165,7 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
                 ),
               );
             }),
-            _slide(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _slide(x, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             ListenableBuilder(
               listenable: _scroll,
               builder: (_, child) {
@@ -194,33 +200,39 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
                 ),
               ),
             ),
-            if (isToday) const TiqoNudge(),
+            if (start) Padding(
+              padding: const EdgeInsets.only(top: Sp.md),
+              child: StartCard(pad: Sp.lg, onHide: () {
+                s.setSetting('startCard', false);
+                toast(context, tr('Hidden. It comes back from Today options', 'Oculta. Vuelve desde las opciones de Hoy'), onUndo: () => s.setSetting('startCard', true));
+              }),
+            ) else if (isToday) const TiqoNudge(),
             if (overdue.isNotEmpty)
-              _rise(0, [
-                MLabel(tr('Overdue', 'Vencidas'), count: overdue.length, trailing: MLink(tr('Move to today', 'Pasar a hoy'), onTap: () => _moveOverdue(overdue, today))),
+              ...[
+                MLabel(tr('Overdue', 'Vencidas'), count: overdue.length, trailing: MLink(overdue.length > 3 ? tr('Spread over the week', 'Repartir en la semana') : tr('Move to today', 'Pasar a hoy'), onTap: () => replanLate(context, overdue))),
                 _TaskCard(tasks: overdue, showDate: true, calm: true, limit: 3, onMore: () => Nav.instance.select(const Sel.smart(SmartList.all))),
-              ]),
+              ],
             if (timed.isNotEmpty)
-              _rise(1, [
+              ...[
                 MLabel('Agenda', count: timed.length),
                 _Agenda(tasks: timed.take(6).toList(), now: isToday ? now : null),
                 if (timed.length > 6) Padding(padding: EdgeInsets.only(left: _Agenda._timeW + _Agenda._railW + Sp.lg), child: MLink(tr('See all ${timed.length} in the calendar', 'Ver las ${timed.length} en el calendario'), onTap: () => Nav.instance.go(Dest.calendar))),
-              ]),
+              ],
             if (loose.isNotEmpty)
-              _rise(2, [
+              ...[
                 MLabel(timed.isEmpty ? (isToday ? tr('For today', 'Para hoy') : tr('This day', 'Este día')) : tr('Whenever you want', 'Cuando quieras'), count: loose.length),
                 _TaskCard(tasks: loose, onMore: () => Nav.instance.select(const Sel.smart(SmartList.all))),
-              ]),
+              ],
             if (isToday && reading != null)
-              _rise(3, [
+              ...[
                 MLabel(tr('Reading', 'Leyendo'), trailing: MLink(tr('Library', 'Biblioteca'), onTap: () => Nav.instance.go(Dest.library))),
                 ReadingCard(book: reading, color: M.card),
-              ]),
+              ],
             if (habits.isNotEmpty)
-              _rise(3, [
+              ...[
                 MLabel(tr('Habits', 'Hábitos'), count: habits.length, trailing: MLink(tr('See all', 'Ver todos'), onTap: () => Nav.instance.go(Dest.habits))),
                 _HabitRing(habits: habits, day: _day),
-              ]),
+              ],
             if (done.isNotEmpty) ...[
               const SizedBox(height: Sp.sm),
               MPress(
@@ -253,7 +265,7 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
             ],
             ])),
           ],
-        ),
+        ))),
         Positioned(
           left: 0,
           right: 0,
@@ -310,21 +322,14 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
     );
   }
 
-  void _moveOverdue(List<Task> overdue, DateTime today) {
-    final s = AppState.instance;
-    s.batch(tr('Move to today', 'Pasar a hoy'), overdue, (t) {
-      final d = t.due!;
-      t.due = DateTime(today.year, today.month, today.day, d.hour, d.minute);
-    });
-    toast(context, tr('${overdue.length} moved to today', '${overdue.length} pasadas a hoy'), undo: true);
-  }
-
   Future<void> _options(BuildContext bc, List<Task> overdue, DateTime today) async {
     final s = AppState.instance;
     final box = bc.findRenderObject() as RenderBox;
     final v = await menuAt<String>(bc, box.localToGlobal(Offset(box.size.width, box.size.height + 6)), [
       MenuOpt('habits', tr('${s.setting('todayHabits', true) ? 'Hide' : 'Show'} habits', '${s.setting('todayHabits', true) ? 'Ocultar' : 'Mostrar'} hábitos'), icon: Ic.flame),
       if (overdue.isNotEmpty) MenuOpt('overdue', tr('Move overdue to today', 'Pasar vencidas a hoy'), icon: Ic.rotateCcw),
+      if (overdue.length > 1) MenuOpt('spread', tr('Spread overdue over the week', 'Repartir vencidas en la semana'), icon: Ic.calendarDays),
+      MenuOpt('start', s.setting('startCard', true) ? tr('Hide where to start', 'Ocultar por dónde empezar') : tr('Show where to start', 'Mostrar por dónde empezar'), icon: IcF.play),
       MenuOpt('review', tr('Daily review', 'Repaso del día'), icon: Ic.listChecks, divider: true),
       MenuOpt('week', tr('Weekly review', 'Repaso de la semana'), icon: Ic.calendarDays),
     ]);
@@ -333,7 +338,11 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
       case 'habits':
         s.setSetting('todayHabits', !s.setting('todayHabits', true));
       case 'overdue':
-        _moveOverdue(overdue, today);
+        replanLate(context, overdue, spread: false);
+      case 'spread':
+        replanLate(context, overdue, spread: true);
+      case 'start':
+        s.setSetting('startCard', !s.setting('startCard', true));
       case 'review':
         if (mounted) showDayReview(context);
       case 'week':
@@ -389,9 +398,9 @@ class _TaskCard extends StatelessWidget {
           padding: EdgeInsets.zero,
           child: Column(children: [
             for (var i = 0; i < shown.length; i++)
-              Entrance(
+              Born(
                 key: ValueKey(shown[i].id),
-                delay: MMo.stagger(i),
+                at: shown[i].createdAt,
                 child: cut && i == shown.length - 1
                     ? IgnorePointer(
                         child: ShaderMask(

@@ -862,7 +862,8 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
     final days = _days(s, e) + 1;
     final label = t.title;
     final measured = _measured(t);
-    final inside = !t.milestone && r.width >= 96;
+    final named = _barText(label);
+    bool inside() => !t.milestone && r.width - (_h.hasClients ? math.max(0.0, _h.offset - r.left) : 0.0) - 34 >= math.min(named, 260);
 
     Widget body;
     if (t.milestone) {
@@ -897,13 +898,14 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
           child: Stack(children: [
             if (p > 0)
               Positioned(left: 0, top: 0, bottom: 0, width: r.width * p, child: ColoredBox(color: fill)),
-            if (inside)
+            if (!t.milestone)
               Positioned.fill(
                 child: AnimatedBuilder(
                   animation: _h,
                   builder: (context, child) {
                     final hidden = _h.hasClients ? _h.offset - r.left : 0.0;
-                    return Padding(padding: EdgeInsets.only(left: 9 + hidden.clamp(0.0, math.max(0.0, r.width - 96)), right: 9), child: child);
+                    if (!inside()) return const SizedBox.shrink();
+                    return Padding(padding: EdgeInsets.only(left: 9 + hidden.clamp(0.0, math.max(0.0, r.width - 18)), right: 9), child: child);
                   },
                   child: LayoutBuilder(builder: (_, box) => Row(children: [
                     Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: t.isDone ? C.ghost : paint.ink)),
@@ -927,13 +929,14 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
       );
     }
 
-    final outside = inside
-        ? null
-        : Positioned(
-            left: r.right + 8,
+    final outside = Positioned(
+            left: r.right + Sp.lg,
             top: r.top,
             height: _barH,
-            child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _h,
+              builder: (_, child) => Visibility(visible: !inside() && (!_h.hasClients || r.right + Sp.lg >= _h.offset), child: child!),
+              child: IgnorePointer(
               child: Center(
                 child: Text.rich(
                   TextSpan(children: [
@@ -942,6 +945,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
                   ]),
                   style: const TextStyle(fontSize: Fs.xs),
                 ),
+              ),
               ),
             ),
           );
@@ -986,7 +990,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
 
     return Positioned.fill(
       child: Stack(clipBehavior: Clip.none, children: [
-        ?outside,
+        outside,
         Positioned.fromRect(
           rect: r,
           child: MouseRegion(

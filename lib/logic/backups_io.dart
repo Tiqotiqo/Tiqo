@@ -28,19 +28,23 @@ abstract final class AutoBackup {
     await runNow();
   }
 
-  static Future<String?> runNow() async {
+  static Future<String?> runNow() => _write('');
+
+  static Future<String?> beforeImport() => _write('antes-');
+
+  static Future<String?> _write(String mark) async {
     final dir = folder;
     if (dir == null) return null;
     try {
       final s = AppState.instance;
       final now = DateTime.now();
       await Directory(dir).create(recursive: true);
-      final f = File('$dir${Platform.pathSeparator}tiqo-${_day(now)}.json');
+      final f = File('$dir${Platform.pathSeparator}tiqo-$mark${_day(now)}.json');
       final tmp = File('${f.path}.tmp');
       await tmp.writeAsString(s.exportJson(), flush: true);
       if (await f.exists()) await f.delete();
       await tmp.rename(f.path);
-      s.setSettingQuiet('lastBackup', _day(now));
+      if (mark.isEmpty) s.setSettingQuiet('lastBackup', _day(now));
       final all = await list();
       for (final old in all.skip(keep)) {
         try {

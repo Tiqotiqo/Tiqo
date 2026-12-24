@@ -1966,6 +1966,7 @@ class _SubjectPageState extends State<_SubjectPage> {
     for (final x in StudyCards.of(s)) {
       if (x.topicId != null) cards[x.topicId!] = (cards[x.topicId!] ?? 0) + 1;
     }
+    final next = studyPicks([s], const [], DateTime.now()).where((p) => p.topic != null).firstOrNull;
     return ListView(
     padding: _pad,
     children: [
@@ -2039,6 +2040,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                       onToggle: () => setState(() => _openTopics.contains(s.topics[i].id) ? _openTopics.remove(s.topics[i].id) : _openTopics.add(s.topics[i].id)),
                       onChanged: _save,
                       onStudy: () => study(s.topics[i]),
+                      next: next?.topic == s.topics[i] ? next!.why : null,
                       cards: cards[s.topics[i].id] ?? 0,
                       onCards: () {
                         _cardTopic = s.topics[i].id;
@@ -2511,7 +2513,7 @@ class _AskRow extends StatelessWidget {
     onTap: onTap,
     v: Sp.md,
     builder: (h) => Row(children: [
-      Container(width: 32, height: 32, decoration: BoxDecoration(color: _tint(color, .16), borderRadius: BorderRadius.circular(R.sm)), child: Icon(icon, size: 16, color: _label(color, .25))),
+      SizedBox(width: 24, height: 32, child: Icon(icon, size: 18, color: _label(color, .25))),
       const SizedBox(width: Sp.md),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2525,8 +2527,10 @@ class _AskRow extends StatelessWidget {
 }
 
 class _TopicRow extends StatelessWidget {
-  _TopicRow({required this.t, required this.index, required this.onChanged, required this.onDelete, required this.open, required this.onToggle, this.items = 0, Color? color, this.cards = 0, required this.onCards, required this.onStudy}) : color = color ?? C.text;
+  _TopicRow({required this.t, required this.index, required this.onChanged, required this.onDelete, required this.open, required this.onToggle, this.items = 0, Color? color, this.cards = 0, required this.onCards, required this.onStudy, this.next}) : color = color ?? C.text;
   final VoidCallback onStudy;
+
+  final String? next;
   final int cards;
   final VoidCallback onCards;
   final Color color;
@@ -2604,6 +2608,10 @@ class _TopicRow extends StatelessWidget {
               ),
             ]),
           ),
+          if (next != null) ...[
+            Tooltip(message: next!, child: Btn(tr('Start here', 'Empieza por este'), key: const ValueKey('topic-next'), icon: IcF.play, dense: true, onTap: onStudy)),
+            const SizedBox(width: Sp.md),
+          ],
           if (items > 0) ...[
             Tooltip(message: tr('Materials', 'Materiales'), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Ic.paperclip, size: 13, color: C.faint), const SizedBox(width: 4), Text('$items', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: fig))])),
             const SizedBox(width: Sp.md),
@@ -2656,7 +2664,7 @@ class _TopicRow extends StatelessWidget {
               duration: Mo.fast,
               opacity: h && !touch ? 0 : 1,
               child: SizedBox(width: touch ? 56 : 64, child: Text(
-                t.last == null ? '' : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.last!),
+                t.last == null || st == 0 ? '' : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.last!),
                 maxLines: 1,
                 textAlign: TextAlign.end,
                 style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: fig),
@@ -2787,6 +2795,17 @@ extension on _TopicRow {
                   ],
                 ),
               ),
+              if (next != null)
+                Semantics(
+                  button: true,
+                  label: tr('Start with ${t.name}', 'Empezar por ${t.name}'),
+                  child: GestureDetector(
+                    key: const ValueKey('topic-next'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onStudy,
+                    child: SizedBox(width: 40, height: 40, child: Icon(IcF.play, size: 17, color: C.text)),
+                  ),
+                ),
               Builder(
                 builder: (b) => Semantics(
                   label: tr('Topic options', 'Opciones del tema'),

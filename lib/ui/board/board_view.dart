@@ -1052,7 +1052,7 @@ class _BoardEditorState extends State<BoardEditor> with SingleTickerProviderStat
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        TextField(
+                        EdgeFade(horizontal: true, top: 0, bottom: 28, child: TextField(
                           controller: _title,
                           onChanged: (_) => _changed(),
                           maxLines: 1,
@@ -1066,7 +1066,7 @@ class _BoardEditorState extends State<BoardEditor> with SingleTickerProviderStat
                             isDense: true,
                             contentPadding: EdgeInsets.zero,
                           ),
-                        ),
+                        )),
                         const SizedBox(height: 2),
                         Text('${_nodes.length} ${_nodes.length == 1 ? tr('card', 'tarjeta') : tr('cards', 'tarjetas')}', style: TextStyle(fontSize: Fs.sm, color: C.faint)),
                       ],

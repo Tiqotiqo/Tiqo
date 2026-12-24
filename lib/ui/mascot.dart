@@ -371,6 +371,8 @@ _Pose _posed(TiqoMood mood, _Beat beat, double t) {
       _ => (0.0, 48.0),
     };
 
+Path get tiqoShape => _MascotPainter.body;
+
 class _MascotPainter extends CustomPainter {
   _MascotPainter(this.mood, this.tint, this.beat, Listenable time) : super(repaint: time);
   final TiqoMood mood;

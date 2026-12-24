@@ -12,6 +12,7 @@ import '../app/lang.dart';
 import 'database.dart';
 import 'project.dart';
 import 'quiet.dart';
+import '../logic/note_inks.dart' show stripInk;
 
 export 'database.dart';
 export 'project.dart';
@@ -34,11 +35,20 @@ class Note {
   DateTime? remindAt;
 
   static final linkRe = RegExp(r'\[\[([^\]\|]+)(\|[^\]]*)?\]\]');
-  static final tagRe = RegExp(r'(?<![\w#])#([\p{L}\d_/-]+)', unicode: true);
+  static final tagRe = RegExp(r'(?<![\w#]|(?:color|background): ?)#([\p{L}\d_/-]+)', unicode: true);
 
-  Iterable<String> get links => linkRe.allMatches(body).map((m) => m.group(1)!.trim());
+  static final _refRe = RegExp(r'\]\(tiqo-note:([^)#@\s]+)');
+
+  Iterable<String> get links sync* {
+    yield* linkRe.allMatches(body).map((m) => m.group(1)!.trim());
+    if (!body.contains('](tiqo-note:')) return;
+    for (final m in _refRe.allMatches(body)) {
+      final t = Vault.instance.notes[m[1]]?.title.trim() ?? '';
+      if (t.isNotEmpty) yield t;
+    }
+  }
   Iterable<String> get tags => tagRe.allMatches(body).map((m) => m.group(1)!);
-  int get words => body.trim().isEmpty ? 0 : body.trim().split(RegExp(r'\s+')).length;
+  int get words => RegExp(r'\S+').allMatches(stripInk(body)).length;
 
   Map<String, dynamic> toJson() => {
         'id': id,

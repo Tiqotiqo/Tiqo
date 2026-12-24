@@ -10,6 +10,7 @@ import '../../data/models.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../dust.dart';
+import '../home/start_card.dart' show replanLate;
 import '../lists/list_dialogs.dart';
 import 'quick_add.dart';
 import 'task_actions.dart';
@@ -253,9 +254,9 @@ class _TasksViewState extends State<TasksView> {
       }
       return switch (sel.smart) {
         SmartList.trash => EmptyState(icon: Ic.trash2, title: tr('Trash is empty', 'Papelera vacía'), subtitle: tr('Deleted items stay here for 30 days', 'Lo borrado se guarda aquí 30 días')),
-        SmartList.today => EmptyState(icon: Ic.sun, title: tr('Nothing for today', 'Nada para hoy'), subtitle: tr('Enjoy, or add something above', 'Disfruta, o añade algo arriba')),
-        SmartList.completed => EmptyState(icon: Ic.circleCheck, title: tr('Nothing completed yet', 'Aún nada completado')),
-        _ => EmptyState(icon: Ic.inbox, title: tr('No tasks', 'Sin tareas'), subtitle: touchUI(context) ? tr('Tap + to add one', 'Pulsa + para añadir una') : tr('Type above and press Enter', 'Escribe arriba y pulsa Intro')),
+        SmartList.today => EmptyState(icon: Ic.sun, title: tr('Nothing for today', 'Nada para hoy'), subtitle: tr('Enjoy the quiet, or write one small thing', 'Disfruta de la calma, o apunta algo pequeño')),
+        SmartList.completed => EmptyState(icon: Ic.circleCheck, title: tr('Nothing completed yet', 'Aún nada completado'), subtitle: tr('The first one will show up here. A small one will do.', 'La primera aparecerá aquí. Vale una pequeña.')),
+        _ => EmptyState(icon: Ic.inbox, title: tr('A blank page', 'Una hoja en blanco'), subtitle: touchUI(context) ? tr('Tap + and write the first thing that comes to mind', 'Pulsa + y apunta lo primero que te venga') : tr('Write above the first thing that comes to mind', 'Escribe arriba lo primero que te venga')),
       };
     }
     final groups = <(String key, String title, Color? color, List<Task> tasks)>[];
@@ -381,13 +382,7 @@ class _TasksViewState extends State<TasksView> {
               ],
             )
           : key == 'overdue'
-              ? Btn(tr('Move to today', 'Pasar a hoy'), icon: Ic.sun, dense: true, ghost: true, onTap: () {
-                  s.batch(tr('Move to today', 'Pasar a hoy'), tasks, (t) {
-                    final d = t.due!;
-                    t.due = DateTime(today.year, today.month, today.day, d.hour, d.minute);
-                  });
-                  toast(context, tr('${tasks.length} moved to today', '${tasks.length} pasadas a hoy'), undo: true);
-                })
+              ? Btn(tasks.length > 3 ? tr('Spread over the week', 'Repartir en la semana') : tr('Move to today', 'Pasar a hoy'), icon: tasks.length > 3 ? Ic.calendarDays : Ic.sun, dense: true, ghost: true, onTap: () => replanLate(context, tasks))
               : null;
       final label = GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -439,13 +434,7 @@ class _TasksViewState extends State<TasksView> {
               ]),
             ),
             if (key == 'overdue')
-              MLink(tr('Move to today', 'Pasar a hoy'), onTap: () {
-                s.batch(tr('Move to today', 'Pasar a hoy'), tasks, (t) {
-                  final d = t.due!;
-                  t.due = DateTime(today.year, today.month, today.day, d.hour, d.minute);
-                });
-                toast(context, tr('${tasks.length} moved to today', '${tasks.length} pasadas a hoy'), undo: true);
-              })
+              MLink(tasks.length > 3 ? tr('Spread over the week', 'Repartir en la semana') : tr('Move to today', 'Pasar a hoy'), onTap: () => replanLate(context, tasks))
             else
               ?trailing,
           ]),

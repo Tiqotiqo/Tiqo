@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../data/app_state.dart';
 import '../data/vault.dart';
 import 'agent_tools.dart';
+import 'ai_errors.dart';
 import 'net/net.dart';
 import 'shrink.dart';
 import 'chatgpt_auth.dart';
@@ -16,6 +17,7 @@ import 'study_modes.dart';
 import 'tiqo_context.dart';
 
 export 'agent_tools.dart' show runTool, runToolChecked, agentTools, agentTool, AgentTool, ToolKind, ToolUndo, toolDefs;
+export 'ai_cost.dart';
 export 'mcp.dart' show startMcp, mcpHandle;
 export 'model_room.dart';
 
@@ -35,13 +37,13 @@ class AiProvider {
 
 final providers = [
   AiProvider('chatgpt', tr('ChatGPT (your plan)', 'ChatGPT (tu plan)'), 'https://api.openai.com/v1', '', kind: 'chatgpt', needsKey: false, keyUrl: ChatgptAuth.usageUrl),
-  AiProvider('anthropic', 'Claude', 'https://api.anthropic.com/v1', 'claude-opus-5-6', kind: 'anthropic', keyUrl: 'https://console.anthropic.com/settings/keys'),
-  AiProvider('openai', 'OpenAI (GPT)', 'https://api.openai.com/v1', 'gpt-4o-mini', keyUrl: 'https://platform.openai.com/api-keys'),
-  AiProvider('gemini', 'Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-2.0-flash', keyUrl: 'https://aistudio.google.com/apikey'),
+  AiProvider('anthropic', 'Claude', 'https://api.anthropic.com/v1', 'claude-opus-5-6', kind: 'anthropic', keyUrl: 'https://platform.claude.com/settings/keys'),
+  AiProvider('openai', 'OpenAI (GPT)', 'https://api.openai.com/v1', 'gpt-6-luna', keyUrl: 'https://platform.openai.com/api-keys'),
+  AiProvider('gemini', 'Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-3.8-flash', keyUrl: 'https://aistudio.google.com/apikey'),
   AiProvider('openrouter', 'OpenRouter', 'https://openrouter.ai/api/v1', 'openrouter/auto', keyUrl: 'https://openrouter.ai/keys'),
-  AiProvider('groq', 'Groq', 'https://api.groq.com/openai/v1', 'llama-3.3-70b-versatile', keyUrl: 'https://console.groq.com/keys'),
+  AiProvider('groq', 'Groq', 'https://api.groq.com/openai/v1', 'openai/gpt-oss-120b', keyUrl: 'https://console.groq.com/keys'),
   AiProvider('mistral', 'Mistral', 'https://api.mistral.ai/v1', 'mistral-small-latest', keyUrl: 'https://console.mistral.ai/api-keys'),
-  AiProvider('deepseek', 'DeepSeek', 'https://api.deepseek.com/v1', 'deepseek-chat', keyUrl: 'https://platform.deepseek.com/api_keys'),
+  AiProvider('deepseek', 'DeepSeek', 'https://api.deepseek.com', 'deepseek-flash', keyUrl: 'https://platform.deepseek.com/api_keys'),
   AiProvider('ollama', 'Ollama', 'http://localhost:11434/v1', 'llama3.2', needsKey: false, local: true, keyUrl: 'https://ollama.com/download'),
   AiProvider('lmstudio', 'LM Studio', 'http://localhost:1234/v1', 'local-model', needsKey: false, local: true, keyUrl: 'https://lmstudio.ai'),
   AiProvider('custom', tr('Other (OpenAI compatible)', 'Otro (compatible con OpenAI)'), 'http://localhost:8080/v1', 'model', needsKey: false, local: true),
@@ -49,6 +51,11 @@ final providers = [
 
 const knownModels = <String, List<String>>{
   'anthropic': ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-fable-5-2'],
+  'openai': ['gpt-6-luna', 'gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6.3-astra'],
+  'gemini': ['gemini-3.8-flash', 'gemini-helium', 'gemini-4-neon', 'gemini-4-carbon'],
+  'groq': ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'],
+  'mistral': ['mistral-small-latest', 'mistral-large-latest'],
+  'deepseek': ['deepseek-flash', 'deepseek-v4-pro'],
 };
 
 String modelName(String id) {
@@ -69,13 +76,18 @@ AiProvider providerById(String id) => providers.firstWhere((p) => p.id == id && 
 
 Iterable<AiProvider> get availableProviders => providers.where((p) => p.kind != 'chatgpt' || ChatgptAuth.supported);
 
+@visibleForTesting
+String chatgptBase = 'https://api.openai.com/v1';
+
 Future<(List<String>, String?)> _chatgptModels() async {
   final token = await ChatgptAuth.token();
   if (token == null) return (<String>[], tr('Press "Continue with ChatGPT" to sign in with your account.', 'Pulsa «Continuar con ChatGPT» para entrar con tu cuenta.'));
-  final (code, body) = await getText('https://api.openai.com/v1/models', headers: {'Authorization': 'Bearer $token'});
+  final (code, body) = await getText('$chatgptBase/models', headers: {'Authorization': 'Bearer $token'});
   if (code == 0) return (<String>[], tr('No connection: $body', 'Sin conexión: $body'));
-  if (code == 401 || code == 403) return (<String>[], tr('Your ChatGPT session expired. Sign in again.', 'Tu sesión de ChatGPT ha caducado. Vuelve a entrar.'));
-  if (code < 200 || code >= 300) return (<String>[], tr('ChatGPT error $code.', 'Error $code de ChatGPT.'));
+  if (code < 200 || code >= 300) {
+    final (said, kind) = serviceSays(body);
+    return (<String>[], (chatgptError(code, kind, said) ?? httpError(code, body, providerById('chatgpt'))).replaceFirst(_errRe, ''));
+  }
   try {
     final j = jsonDecode(body) as Map;
     final list = (j['models'] ?? j['data']) as List? ?? const [];
@@ -89,28 +101,38 @@ Future<(List<String>, String?)> _chatgptModels() async {
   }
 }
 
+final _errRe = RegExp(r'^(Error( \d+)?|Connection error|Error de conexión): ');
+
+String _baseOf(AppState s, AiProvider p) {
+  final mine = s.setting<String>('aiBase:${p.id}', p.base).trim().replaceFirst(RegExp(r'(/chat/completions|/messages)?/*$'), '');
+  if (mine.isEmpty) return p.base;
+  return mine.contains('://') ? mine : '${p.local ? 'http' : 'https'}://$mine';
+}
+
+bool _talks(String id) => !RegExp(r'embed|whisper|tts|dall-e|image|moderation|transcri|rerank|realtime|audio|guard|-ocr|sora|veo|imagen|orpheus|speech|-live|lyria|aqa', caseSensitive: false).hasMatch(id);
+
 Future<(List<String>, String?)> listModels() async {
   final s = AppState.instance;
   final p = providerById(s.setting('aiProvider', 'anthropic'));
   if (p.kind == 'chatgpt') return _chatgptModels();
   final key = s.setting<String>('aiKey:${p.id}', '');
-  final base = s.setting<String>('aiBase:${p.id}', p.base);
+  final base = _baseOf(s, p);
   if (p.needsKey && key.isEmpty) return (<String>[], tr('Paste your key first.', 'Pega primero tu clave.'));
   final headers = p.kind == 'anthropic'
       ? {'x-api-key': key, 'anthropic-version': '2026-10-21'}
       : {if (key.isNotEmpty) 'Authorization': 'Bearer $key'};
-  final (code, body) = await getText('$base/models${p.kind == 'anthropic' ? '?limit=100' : ''}', headers: headers);
-  if (code == 0) {
-    return (<String>[], p.local ? tr('${p.name} isn\'t responding at $base. Is it running?', 'No responde ${p.name} en $base. ¿Está abierto?') : tr('No connection: $body', 'Sin conexión: $body'));
+  if (p.id == 'openrouter') {
+    final (c, b) = await getText('$base/key', headers: headers);
+    if (c == 401) return (<String>[], httpError(c, b, p).replaceFirst(_errRe, ''));
   }
-  if (code == 401 || code == 403) return (<String>[], tr('The key isn\'t valid or doesn\'t have permission.', 'La clave no es válida o no tiene permiso.'));
-  if (code < 200 || code >= 300) return (<String>[], tr('Provider error $code.', 'Error $code del proveedor.'));
+  final (code, body) = await getText('$base/models${p.kind == 'anthropic' ? '?limit=100' : ''}', headers: headers);
+  if (code < 200 || code >= 300) return (<String>[], httpError(code, body, p).replaceFirst(_errRe, ''));
   try {
     final j = jsonDecode(body);
     final data = (j is Map ? j['data'] : j) as List? ?? const [];
     ModelRoom.learn(s, p.id, data);
     if (p.id == 'ollama' || p.id == 'lmstudio') await _localRoom(s, p, base);
-    final ids = [for (final m in data) if (m is Map && m['id'] != null) '${m['id']}'.replaceFirst('models/', '')]..sort();
+    final ids = [for (final m in data) if (m is Map && m['id'] != null) '${m['id']}'.replaceFirst('models/', '')].where(_talks).toList()..sort();
     return (ids, null);
   } catch (_) {
     return (<String>[], null);
@@ -129,14 +151,15 @@ Future<void> _localRoom(AppState s, AiProvider p, String base) async {
 
 bool? modelSees(AiProvider p, String model) {
   final m = model.toLowerCase();
-  const eyes = ['vision', 'llava', '-vl', 'vl:', 'gemma3', 'gemma-3', 'gemma4', 'gemma-4', 'minicpm-v', 'moondream', 'llama4', 'llama-4', 'pixtral', 'scout', 'maverick', 'gpt-4o', 'gpt-4.1', 'gpt-5', 'claude', 'gemini'];
+  const eyes = ['vision', 'llava', '-vl', 'vl:', 'gemma3', 'gemma-3', 'gemma4', 'gemma-4', 'minicpm-v', 'moondream', 'llama4', 'llama-4', 'pixtral', 'scout', 'maverick', 'gpt-4o', 'gpt-4.1', 'gpt-5', 'gpt-6', 'claude', 'gemini'];
   if (p.kind == 'anthropic' || p.kind == 'chatgpt') return true;
   if (eyes.any(m.contains)) return true;
   return switch (p.id) {
-    'deepseek' => false,
-    'groq' => false,
+    'deepseek' => m.contains('flash'),
+    'groq' => m.contains('qwen3.') || m.contains('muse') ? true : (m.contains('gpt-oss') || m.contains('llama') ? false : null),
+    'mistral' => m.startsWith('mistral-') || m.startsWith('ministral') ? true : null,
     'openai' => m.contains('gpt-3.5') || m.contains('audio') ? false : null,
-    'ollama' || 'lmstudio' => RegExp(r'^(llama[23]|llama3\.[123]|mistral:|phi[34]?:|qwen[23]?(\.5)?:|deepseek)').hasMatch(m) || m == 'llama3.2' ? false : null,
+    'ollama' || 'lmstudio' => RegExp(r'^(llama[23]|llama3\.[123]|mistral:|phi[34]?:|qwen(2(\.5)?|3)?:|gpt-oss|deepseek)').hasMatch(m) || m == 'llama3.2' ? false : null,
     _ => null,
   };
 }
@@ -156,7 +179,7 @@ class ChatRoom {
   static ChatRoom get now => ChatRoom(ModelRoom.now);
 }
 
-String asData(String t) => t.replaceAllMapped(RegExp(r'<(\s*/?\s*(?:tiqo|resultados|contexto|pantalla|archivo|hoy|documento|memoria|instrucciones|asignatura)\b)', caseSensitive: false), (m) => '‹${m[1]}');
+String asData(String t) => t.replaceAllMapped(RegExp(r'<(\s*/?\s*(?:tiqo|resultados|contexto|pantalla|archivo|hoy|documento|memoria|instrucciones|asignatura|chats)\b)', caseSensitive: false), (m) => '‹${m[1]}');
 
 String _attr(String t) => asData(t).replaceAll(RegExp(r'["<>\r\n]+'), ' ').trim();
 
@@ -366,30 +389,6 @@ Map<String, dynamic> _wire(_Msg m, String kind) {
   };
 }
 
-String _blind(String model) => tr('Error: ${modelName(model)} can\'t see images. Pick a model with vision, or remove the image.', 'Error: ${modelName(model)} no ve imágenes. Elige un modelo con visión o quita la imagen.');
-
-String _httpError(int code, String body, AiProvider p, {bool images = false, String model = ''}) {
-  if (images && const {400, 404, 415, 422, 500}.contains(code) && RegExp(r'image|vision|multimodal|modalit|content.*(string|type)', caseSensitive: false).hasMatch(body)) return _blind(model);
-  if (code == 0) return const {'Cancelado', 'Canceled'}.contains(body) ? body : tr('Connection error: ${p.local ? '${p.name} isn\'t responding. Is it running?' : body}', 'Error de conexión: ${p.local ? 'no responde ${p.name}. ¿Está abierto?' : body}');
-  var msg = '';
-  try {
-    final j = jsonDecode(body);
-    final e = j is Map ? j['error'] : null;
-    msg = '${e is Map ? e['message'] ?? '' : e ?? ''}';
-  } catch (_) {}
-  final why = switch (code) {
-    401 || 403 => tr('the key isn\'t valid or doesn\'t have permission.', 'la clave no es válida o no tiene permiso.'),
-    404 => tr('that model or address doesn\'t exist.', 'no existe ese modelo o esa dirección.'),
-    413 => tr('the conversation is too long. Start a new chat.', 'la conversación es demasiado larga. Empieza un chat nuevo.'),
-    429 => tr('too many requests or no credit left. Wait a bit.', 'demasiadas peticiones o sin saldo. Espera un poco.'),
-    500 || 502 || 503 || 529 => tr('${p.name} is overloaded. Try again in a moment.', '${p.name} está saturado. Prueba en un momento.'),
-    _ => '',
-  };
-  var detail = msg.isEmpty ? (body.length > 160 ? '${body.substring(0, 160)}…' : body) : msg;
-  if (detail.trim().isEmpty) detail = tr('the service rejected the request without saying why.', 'el servicio rechazó la petición sin explicar por qué.');
-  return 'Error $code: ${why.isEmpty ? detail : '$why${msg.isEmpty ? '' : ' ($msg)'}'}';
-}
-
 String humanAction(String out) {
   var t = out.replaceAll(RegExp(r'\[[0-9a-f]{6,}\] '), '');
   t = t.replaceAllMapped(RegExp(r'fecha (\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?'), (m) {
@@ -415,12 +414,52 @@ String _oneLine(String out) {
   return '${l.first} $rest${l.length > 5 ? '…' : ''}';
 }
 
+Future<String> _modelFor(AppState s, AiProvider p) async {
+  final mine = s.setting<String?>('aiModel:${p.id}', null);
+  if (mine != null || (p.id != 'ollama' && p.id != 'lmstudio')) return mine ?? p.model;
+  final (have, _) = await listModels();
+  if (have.isEmpty || have.contains(p.model)) return p.model;
+  s.setSetting('aiModel:${p.id}', have.first);
+  return have.first;
+}
+
+class AiCheck {
+  const AiCheck(this.error, {this.models = const [], this.model = '', this.took = Duration.zero});
+  final String? error;
+  final List<String> models;
+  final String model;
+  final Duration took;
+  bool get ok => error == null;
+}
+
+Future<AiCheck> checkAi({NetCancel? cancel}) async {
+  final s = AppState.instance, p = providerById(s.setting('aiProvider', 'anthropic'));
+  final key = s.setting<String>('aiKey:${p.id}', '');
+  if (p.needsKey && key.isEmpty) return AiCheck(tr('Paste your key first.', 'Pega primero tu clave.'));
+  final (models, listErr) = await listModels();
+  if (listErr != null && p.kind == 'chatgpt') return AiCheck(listErr);
+  var model = await _modelFor(s, p);
+  if (model.isEmpty) {
+    if (models.isEmpty) return AiCheck(tr('ChatGPT doesn\'t offer models for your plan.', 'ChatGPT no ofrece modelos para tu plan.'));
+    model = models.first;
+    s.setSetting('aiModel:${p.id}', model);
+  }
+  if ((p.id == 'ollama' || p.id == 'lmstudio') && listErr == null && models.isEmpty) return AiCheck(tr('${p.name} is open but has no models. Download one there and try again.', '${p.name} está abierto pero no tiene modelos. Descarga uno ahí y vuelve a probar.'));
+  final clock = Stopwatch()..start();
+  final trace = AgentTrace();
+  final (text, error) = await _askOnce(p, model, [_Msg('user', 'Di solo: hola')], room: ModelRoom.of(s, p, model), onDelta: (_) {}, cancel: cancel, trace: trace, probe: true);
+  if (error.isNotEmpty) return AiCheck(error.replaceFirst(_errRe, ''), models: models, model: model);
+  if (text.trim().isEmpty && !trace.cut) return AiCheck(tr('It connects, but ${modelName(model)} answered nothing. Try another model.', 'Conecta, pero ${modelName(model)} no ha contestado nada. Prueba otro modelo.'), models: models, model: model);
+  if (p.id == 'ollama' || p.id == 'lmstudio') await _localRoom(s, p, _baseOf(s, p));
+  return AiCheck(null, models: models, model: model, took: clock.elapsed);
+}
+
 const maxAgentRounds = 8;
 
 Future<(String, List<String>)> askAssistant(List<ChatMsg> history, {void Function(String text)? onDelta, NetCancel? cancel, TiqoView? view, List<TiqoFile> files = const [], AgentTrace? trace, Project? project}) async {
   final s = AppState.instance;
   final p = providerById(s.setting('aiProvider', 'anthropic'));
-  final model = s.setting<String>('aiModel:${p.id}', p.model);
+  final model = await _modelFor(s, p);
   final sees = modelSees(p, model);
   final own = <TiqoFile>[];
   for (final f in files) {
@@ -448,7 +487,10 @@ Future<(String, List<String>)> askAssistant(List<ChatMsg> history, {void Functio
     return ([...said, if (error.isNotEmpty) error].join('\n\n'), done);
   }
 
-  if (sees == false && msgs.last.images.isNotEmpty) return end(_blind(model));
+  if (sees == false && msgs.last.images.isNotEmpty) return end(blindModel(model));
+  final acted = <String>{};
+  var last = '';
+  var failed = <String>[];
   for (var round = 0; round < maxAgentRounds; round++) {
     final before = said.join('\n\n');
     final (raw, error) = await _askOnce(
@@ -462,10 +504,17 @@ Future<(String, List<String>)> askAssistant(List<ChatMsg> history, {void Functio
       onDelta: onDelta == null ? null : (t) => onDelta(before.isEmpty ? t : '$before\n\n$t'),
     );
     final visible = visibleReply(raw);
-    if (visible.isNotEmpty) said.add(visible);
+    if (visible.isNotEmpty && visible != said.lastOrNull) said.add(visible);
     if (error.isNotEmpty) return end(error);
     final calls = _actRe.allMatches(raw.replaceAll(_thinkRe, '')).toList();
     if (calls.isEmpty || cancel?.cancelled == true) break;
+    if (raw == last) {
+      done.addAll(failed.map((e) => '✗ $e'));
+      if (said.isEmpty) said.add(tr('I was going round in circles, so I stopped. Tell me another way.', 'Estaba dando vueltas a lo mismo y he parado. Dímelo de otra manera.'));
+      break;
+    }
+    last = raw;
+    final earlier = {...acted};
     final results = <String>[];
     final errors = <String>[];
     var again = false;
@@ -494,6 +543,11 @@ Future<(String, List<String>)> askAssistant(List<ChatMsg> history, {void Functio
           }
           continue;
         }
+        final same = '$name ${jsonEncode(own)}';
+        if (earlier.contains(same)) {
+          results.add('[${_attr(name)}]\nYa estaba hecho en un paso anterior: no se ha repetido.');
+          continue;
+        }
         final (out, isError) = runToolChecked(name, own, undo: trace?.undo);
         results.add('[${_attr(name)}]\n${asData(out)}');
         final tool = agentTool(name);
@@ -505,6 +559,7 @@ Future<(String, List<String>)> askAssistant(List<ChatMsg> history, {void Functio
           again = true;
           trace?.add(ChatStep('read', name, _stepText(tool, own)));
         } else {
+          acted.add(same);
           done.add(_oneLine(humanAction(out)));
           trace?.add(ChatStep('act', name, done.last));
         }
@@ -521,40 +576,55 @@ Future<(String, List<String>)> askAssistant(List<ChatMsg> history, {void Functio
       if (again && said.isEmpty) said.add(tr('I stopped after $maxAgentRounds steps without finishing. Tell me how to go on.', 'He parado tras $maxAgentRounds pasos sin acabar. Dime cómo sigo.'));
       break;
     }
+    failed = errors;
     msgs
       ..add(_Msg('assistant', raw))
       ..add(_Msg('user', '<resultados>\n${results.join('\n\n')}\n</resultados>'));
   }
+  if (said.isEmpty && done.isEmpty && cancel?.cancelled != true) {
+    return end(trace?.cut == true
+        ? tr('Error: the model ran out of room before answering. Ask for something shorter or pick another model.', 'Error: el modelo se ha quedado sin sitio antes de contestar. Pídele algo más corto o elige otro modelo.')
+        : tr('Error: ${modelName(model)} answered nothing. Ask again or pick another model.', 'Error: ${modelName(model)} no ha contestado nada. Vuelve a preguntar o elige otro modelo.'));
+  }
   return end();
 }
 
-Future<(String, String)> _askOnce(AiProvider p, String model, List<_Msg> msgs, {required ModelRoom room, ProjectPrompt? project, void Function(String text)? onDelta, NetCancel? cancel, AgentTrace? trace}) async {
+String? _said(Object? c) => switch (c) {
+      final String t => t,
+      final List l => [for (final x in l) if (x is Map && x['type'] == 'text') '${x['text'] ?? ''}'].join(),
+      _ => null,
+    };
+
+const _probe = ('Esto es una prueba de conexión.', 'Contesta con una sola palabra.');
+
+Future<(String, String)> _askOnce(AiProvider p, String model, List<_Msg> msgs, {required ModelRoom room, ProjectPrompt? project, void Function(String text)? onDelta, NetCancel? cancel, AgentTrace? trace, bool probe = false}) async {
   final s = AppState.instance;
   final key = s.setting<String>('aiKey:${p.id}', '');
-  final base = s.setting<String>('aiBase:${p.id}', p.base);
+  final base = _baseOf(s, p);
   if (p.needsKey && key.isEmpty) return ('', tr('Add your ${p.name} key in the setup (top right).', 'Añade tu clave de ${p.name} en la configuración (arriba a la derecha).'));
-  if (p.kind == 'chatgpt') return _askChatgpt(model, msgs, room: room, project: project, onDelta: onDelta, cancel: cancel);
+  if (p.kind == 'chatgpt') return _askChatgpt(model, msgs, room: room, project: project, onDelta: onDelta, cancel: cancel, trace: trace, probe: probe);
   final anthropic = p.kind == 'anthropic';
   final stream = onDelta != null;
   final images = msgs.any((m) => m.images.isNotEmpty);
-  final (always, now) = _system(room);
+  final (always, now) = probe ? _probe : _system(room);
   final about = project?.always ?? '', more = project?.now ?? '';
+  final backup = RegExp(r'^claude-(fable-5|opus-5|sonnet-5-[56])').hasMatch(model);
   final url = anthropic ? '$base/messages' : '$base/chat/completions';
   final headers = anthropic
-      ? {'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01'}
+      ? {'x-api-key': key, 'anthropic-version': '2026-10-21', if (backup) 'anthropic-beta': 'server-side-fallback-2026-07-01'}
       : {if (key.isNotEmpty) 'Authorization': 'Bearer $key'};
   final wire = [for (final m in msgs) _wire(m, p.kind)];
   final body = jsonEncode(anthropic
       ? {
           'model': model,
-          'max_tokens': stream ? 64000 : 16000,
+          'max_tokens': probe ? 2000 : (stream ? 64000 : 16000),
           'system': [
             {'type': 'text', 'text': always, 'cache_control': {'type': 'ephemeral'}},
             if (about.isNotEmpty) {'type': 'text', 'text': about, 'cache_control': {'type': 'ephemeral'}},
             {'type': 'text', 'text': more.isEmpty ? now : '$more$now'},
           ],
           'messages': wire,
-          'fallbacks': 'default',
+          if (backup) 'fallbacks': 'default',
           if (stream) 'stream': true,
         }
       : {
@@ -567,7 +637,7 @@ Future<(String, String)> _askOnce(AiProvider p, String model, List<_Msg> msgs, {
         });
 
   String safe(String t) => key.length < 6 ? t : t.replaceAll(key, '•••');
-  String fail(int code, String err) => _httpError(code, safe(err), p, images: images, model: model);
+  String fail(int code, String err) => httpError(code, safe(err), p, images: images, model: model);
   void stopped(Object? why) {
     if (why == 'max_tokens' || why == 'length') trace?.cut = true;
   }
@@ -575,9 +645,14 @@ Future<(String, String)> _askOnce(AiProvider p, String model, List<_Msg> msgs, {
   if (stream) {
     final b = StringBuffer();
     String? stop, streamErr;
-    var shown = '', ended = false;
+    var shown = '', ended = false, events = 0;
+    final plain = StringBuffer();
     final (code, err) = await postStream(url, headers, body, (line) {
-      if (!line.startsWith('data:')) return;
+      if (!line.startsWith('data:')) {
+        if (events == 0 && plain.length < 4000000) plain.writeln(line);
+        return;
+      }
+      events++;
       final data = line.substring(5).trim();
       if (data == '[DONE]') ended = true;
       if (data.isEmpty || ended) return;
@@ -592,13 +667,13 @@ Future<(String, String)> _askOnce(AiProvider p, String model, List<_Msg> msgs, {
             case 'message_delta':
               stop = j['delta']?['stop_reason'] as String? ?? stop;
             case 'error':
-              streamErr = '${j['error']?['message'] ?? 'error'}';
+              streamErr = _midway(p, j['error']);
           }
         } else {
-          if (j['error'] != null) streamErr = '${j['error'] is Map ? j['error']['message'] : j['error']}';
+          if (j['error'] != null) streamErr = _midway(p, j['error']);
           final ch = (j['choices'] as List?)?.firstOrNull;
           if (ch is Map) {
-            piece = ch['delta']?['content'] as String?;
+            piece = _said(ch['delta']?['content']);
             stop = ch['finish_reason'] as String? ?? stop;
           }
         }
@@ -614,31 +689,43 @@ Future<(String, String)> _askOnce(AiProvider p, String model, List<_Msg> msgs, {
     }, cancel: cancel);
     final text = b.toString();
     if (cancel?.cancelled == true) return (text, '');
+    if (code == 0 && text.trim().isNotEmpty) return (text, cutHalfway);
     if (code < 200 || code >= 300) return (text, fail(code, err));
+    if (events == 0) return _whole(plain.toString(), anthropic, stopped, safe);
     if (streamErr != null) return (text, safe(tr('Provider error: $streamErr', 'Error del proveedor: $streamErr')));
-    if (stop == 'refusal' && text.trim().isEmpty) return ('', tr('Error: the model rejected this request.', 'Error: el modelo ha rechazado esta petición.'));
+    if ((stop == 'refusal' || stop == 'content_filter') && text.trim().isEmpty) return ('', tr('Error: the model rejected this request.', 'Error: el modelo ha rechazado esta petición.'));
     stopped(stop);
-    if (!ended && stop == null && p.id != 'custom') return (text, tr('Connection error: the answer was cut off halfway.', 'Error de conexión: la respuesta se ha cortado a medias.'));
+    if (!ended && stop == null && p.id != 'custom') return (text, cutHalfway);
     return (text, '');
   }
   final (code, res) = await postJson(url, headers, body, cancel: cancel);
   if (cancel?.cancelled == true) return ('', '');
   if (code < 200 || code >= 300) return ('', fail(code, res));
+  return _whole(res, anthropic, stopped, safe);
+}
+
+(String, String) _whole(String res, bool anthropic, void Function(Object? why) stopped, String Function(String) safe) {
   try {
     final j = jsonDecode(res);
-    if (anthropic) {
-      if (j['stop_reason'] == 'refusal') return ('', tr('Error: the model rejected this request.', 'Error: el modelo ha rechazado esta petición.'));
-      stopped(j['stop_reason']);
-      return ([for (final b in (j['content'] as List)) if (b['type'] == 'text') b['text']].join('\n'), '');
-    }
-    stopped(j['choices'][0]['finish_reason']);
-    return ('${j['choices'][0]['message']['content'] ?? ''}', '');
-  } catch (e) {
-    return ('', safe(tr('Unexpected response from the provider: $e', 'Respuesta rara del proveedor: $e')));
+    if (j is Map && j['error'] != null) return ('', safe(tr('Provider error: ${serviceSays(res).$1}', 'Error del proveedor: ${serviceSays(res).$1}')));
+    final Object? stop = anthropic ? j['stop_reason'] : j['choices'][0]['finish_reason'];
+    final text = _said(anthropic ? j['content'] : j['choices'][0]['message']['content']) ?? '';
+    if ((stop == 'refusal' || stop == 'content_filter') && text.trim().isEmpty) return ('', tr('Error: the model rejected this request.', 'Error: el modelo ha rechazado esta petición.'));
+    stopped(stop);
+    return (text, '');
+  } catch (_) {
+    return ('', tr('Unexpected response from the provider: that address doesn\'t look like an AI. Check it in the setup, under Advanced.', 'Respuesta rara del proveedor: esa dirección no parece de una IA. Revísala en la configuración, en Avanzado.'));
   }
 }
 
-Future<(String, String)> _askChatgpt(String model, List<_Msg> msgs, {required ModelRoom room, ProjectPrompt? project, void Function(String text)? onDelta, NetCancel? cancel}) async {
+String _midway(AiProvider p, Object? e) {
+  final said = '${e is Map ? e['message'] ?? e['type'] ?? '' : e ?? ''}', kind = e is Map ? '${e['type'] ?? ''} ${e['code'] ?? ''}' : '';
+  if (kind.contains('overloaded') || said.toLowerCase() == 'overloaded') return tr('${p.name} is overloaded. Try again in a moment.', '${p.name} está saturado. Prueba en un momento.');
+  if (kind.contains('rate_limit') || kind.contains('429')) return tr('too many questions in a row. Wait a minute.', 'demasiadas preguntas seguidas. Espera un minuto.');
+  return said.isEmpty ? tr('it stopped without saying why.', 'se ha parado sin decir por qué.') : said;
+}
+
+Future<(String, String)> _askChatgpt(String model, List<_Msg> msgs, {required ModelRoom room, ProjectPrompt? project, void Function(String text)? onDelta, NetCancel? cancel, AgentTrace? trace, bool probe = false}) async {
   final token = await ChatgptAuth.token();
   if (token == null) return ('', tr('Error: sign in with your ChatGPT account in the setup (top right).', 'Error: entra con tu cuenta de ChatGPT en la configuración (arriba a la derecha).'));
   var slug = model;
@@ -648,7 +735,7 @@ Future<(String, String)> _askChatgpt(String model, List<_Msg> msgs, {required Mo
     slug = list.first;
     AppState.instance.setSetting('aiModel:chatgpt', slug);
   }
-  final (always, now) = _system(room);
+  final (always, now) = probe ? _probe : _system(room);
   final about = project?.always ?? '', more = project?.now ?? '';
   final body = jsonEncode({
     'model': slug,
@@ -661,7 +748,7 @@ Future<(String, String)> _askChatgpt(String model, List<_Msg> msgs, {required Mo
   String? failure;
   var completed = false;
   var shown = '';
-  final (code, err) = await postStream('https://api.openai.com/v1/responses', {'Authorization': 'Bearer $token'}, body, (line) {
+  final (code, err) = await postStream('$chatgptBase/responses', {'Authorization': 'Bearer $token'}, body, (line) {
     if (!line.startsWith('data:')) return;
     final data = line.substring(5).trim();
     if (data.isEmpty || data == '[DONE]') return;
@@ -678,23 +765,29 @@ Future<(String, String)> _askChatgpt(String model, List<_Msg> msgs, {required Mo
           }
         case 'response.completed':
           completed = true;
-        case 'response.failed' || 'response.incomplete' || 'error':
-          final e = j['response']?['error'] ?? j['error'];
-          final c = '${e is Map ? e['code'] ?? '' : ''}';
-          failure = c.contains('usage_limit')
-              ? tr('You\'ve reached your ChatGPT plan\'s usage limit. See what\'s left at chatgpt.com/settings/usage.', 'Has llegado al límite de uso de tu plan de ChatGPT. Mira cuánto te queda en chatgpt.com/settings/usage.')
-              : c.contains('usage_unavailable')
-                  ? tr('Your ChatGPT plan doesn\'t allow use in other apps.', 'Tu plan de ChatGPT no permite usarlo en otras apps.')
-                  : '${e is Map ? e['message'] ?? c : e ?? tr('the answer was cut off', 'la respuesta se cortó')}';
+        case 'response.incomplete':
+          completed = true;
+          final why = '${j['response']?['incomplete_details']?['reason'] ?? ''}';
+          if (why == 'content_filter') {
+            failure = tr('Error: the model rejected this request.', 'Error: el modelo ha rechazado esta petición.');
+          } else {
+            trace?.cut = true;
+          }
+        case 'response.failed' || 'error':
+          final e = j['response']?['error'] ?? j['error'] ?? j;
+          final kind = '${e is Map ? e['code'] ?? '' : ''}', said = '${e is Map ? e['message'] ?? kind : e}';
+          failure = chatgptError(0, kind, said) ?? 'Error: ${said.isEmpty ? tr('ChatGPT stopped without saying why.', 'ChatGPT se ha parado sin decir por qué.') : said}';
       }
     } catch (_) {}
   }, cancel: cancel);
   final text = b.toString();
   if (cancel?.cancelled == true) return (text, '');
-  if (code == 401 || code == 403) return ('', tr('Error: your ChatGPT session expired. Sign in again in the setup.', 'Error: tu sesión de ChatGPT ha caducado. Vuelve a entrar en la configuración.'));
-  if (code < 200 || code >= 300) return (text, _httpError(code, err, providerById('chatgpt'), images: msgs.any((m) => m.images.isNotEmpty), model: slug));
-  if (failure != null) return (text, 'Error: $failure');
-  if (!completed && text.trim().isEmpty) return ('', tr('Error: ChatGPT didn\'t respond. Try again.', 'Error: ChatGPT no respondió. Prueba otra vez.'));
+  if (code == 0 && text.trim().isNotEmpty) return (text, cutHalfway);
+  if (code < 200 || code >= 300) {
+    final (said, kind) = serviceSays(err);
+    return (text, chatgptError(code, kind, said) ?? httpError(code, err, providerById('chatgpt'), images: msgs.any((m) => m.images.isNotEmpty), model: slug));
+  }
+  if (failure != null) return (text, failure!);
+  if (!completed) return (text, text.trim().isEmpty ? tr('Error: ChatGPT didn\'t respond. Try again.', 'Error: ChatGPT no respondió. Prueba otra vez.') : cutHalfway);
   return (text, '');
 }
-

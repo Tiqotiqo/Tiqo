@@ -87,12 +87,9 @@ class _Blank extends StatelessWidget {
   Widget build(BuildContext context) => _Box(
         padding: EdgeInsets.symmetric(horizontal: _inset(context), vertical: Sp.x2),
         child: Column(children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(color: _tint(color, .18), borderRadius: BorderRadius.circular(R.lg)),
-            child: Icon(icon, size: 24, color: C.ink(color)),
-          ),
+          Icon(icon, size: 26, color: C.ink(color)),
+          const SizedBox(height: Sp.md),
+          SizedBox(width: 134, child: BrushBand(tones: [color, null, null, null], height: 12, still: reduceMotion)),
           const SizedBox(height: Sp.lg),
           Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, letterSpacing: -.2, color: C.text)),
           const SizedBox(height: Sp.xs),

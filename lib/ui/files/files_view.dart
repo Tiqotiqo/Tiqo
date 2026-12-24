@@ -2,6 +2,7 @@ import '../../mobile/m_kit.dart';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -34,6 +35,7 @@ import '../../app/lang.dart';
 import '../../logic/tiqo_context.dart';
 import '../tiqo/tiqo_files.dart' show readForTiqo, tiqoEats;
 import '../tiqo/tiqo_ground.dart' show TiqoOff;
+import '../tiqo/tiqo_talk.dart' show TiqoTalk;
 import '../ai/ask_tiqo.dart';
 import '../ai/tiqo_views.dart';
 
@@ -147,11 +149,11 @@ class _FilesViewState extends State<FilesView> {
     final all = v.recentFiles;
     final list = all.where((e) => (e['name'] as String).toLowerCase().contains(_q.toLowerCase()) && (_kind == 'all' || kindOf(e['name']) == _kind)).toList();
     int count(String k) => all.where((e) => kindOf(e['name']) == k).length;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return _dropZone(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       FabClaim(onTap: _pick),
       PageHead(
         title: tr('Files', 'Archivos'),
-        sub: tr('PDF, images, Markdown, text and code · ${all.length} recent', 'PDF, imágenes, Markdown, texto y código · ${all.length} recientes'),
+        sub: all.isEmpty ? tr('PDF, images, Markdown, text and code', 'PDF, imágenes, Markdown, texto y código') : '${all.length} ${all.length == 1 ? tr('recent', 'reciente') : tr('recent', 'recientes')}',
         phoneSub: all.isEmpty ? tr('PDF, photos, text and code', 'PDF, fotos, texto y código') : '${all.length} ${all.length == 1 ? tr('recent', 'reciente') : tr('recent', 'recientes')}',
         onMenu: widget.onMenu,
         actions: [
@@ -200,7 +202,7 @@ class _FilesViewState extends State<FilesView> {
         ),
         Expanded(
           child: list.isEmpty
-              ? Center(child: Text(tr('Nothing here', 'Nada por aquí'), style: TextStyle(color: kFaint)))
+              ? EmptyState(icon: Ic.search, title: _q.isEmpty ? tr('Nothing here', 'Nada por aquí') : tr('Nothing for "$_q"', 'Nada con «$_q»'))
               : _narrow(context)
                   ? ListView(padding: EdgeInsets.fromLTRB(M.side, 0, M.side, MediaQuery.paddingOf(context).bottom + Sp.xl), children: [
                       MGroup(children: [
@@ -210,7 +212,7 @@ class _FilesViewState extends State<FilesView> {
                             return MRow(
                               leading: SizedBox(width: 26, child: Icon(icon, size: 22, color: c)),
                               title: e['name'],
-                              sub: '${fileExt(e['name']).toUpperCase()} · ${fmtSize((e['size'] as num?)?.toInt() ?? 0)} · ${_when(e['at'])}',
+                              sub: '${fileExt(e['name']).isEmpty ? '' : '${fileExt(e['name']).toUpperCase()} · '}${fmtSize((e['size'] as num?)?.toInt() ?? 0)} · ${_when(e['at'])}',
                               chevron: false,
                               onTap: () => _reopen(e),
                               onLongPress: () {
@@ -224,12 +226,12 @@ class _FilesViewState extends State<FilesView> {
                   : grid
                   ? LayoutBuilder(builder: (context, c) {
                       final cols = max(1, ((c.maxWidth - kSide * 2) / 200).floor());
-                      return GridView.builder(
+                      return EdgeFade(child: GridView.builder(
                         padding: const EdgeInsets.fromLTRB(kSide, 0, kSide, 40),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: Sp.md, crossAxisSpacing: Sp.md, childAspectRatio: 1.1),
                         itemCount: list.length,
                         itemBuilder: (_, i) => _FileCard(e: list[i], onTap: () => _reopen(list[i]), onMenu: (at) => _menu(list[i], at)),
-                      );
+                      ));
                     })
                   : Padding(
                       padding: const EdgeInsets.symmetric(horizontal: kSide),
@@ -261,7 +263,65 @@ class _FilesViewState extends State<FilesView> {
         ),
         const SizedBox(height: 16),
       ],
-    ]);
+    ]));
+  }
+
+  bool _over = false;
+
+  void _hover(bool on) {
+    final v = on && !TiqoTalk.takes;
+    if (mounted && v != _over) setState(() => _over = v);
+  }
+
+  Future<void> _dropped(DropDoneDetails d) async {
+    _hover(false);
+    if (TiqoTalk.takes) return;
+    final got = <Map<String, dynamic>>[];
+    for (final f in d.files) {
+      try {
+        final n = await f.length();
+        Vault.instance.openedFile(f.name, f.path, n);
+        got.add({'name': f.name, 'path': f.path});
+      } catch (_) {
+        continue;
+      }
+    }
+    if (!mounted) return;
+    if (got.isEmpty) return toast(context, tr('Couldn\'t read that. Drop files, not folders.', 'No se ha podido leer. Suelta archivos, no carpetas.'));
+    if (got.length == 1) await _reopen(got.first);
+  }
+
+  Widget _dropZone(Widget child) {
+    if (!isDesktop) return child;
+    return DropTarget(
+      onDragEntered: (_) => _hover(true),
+      onDragUpdated: (_) => _hover(true),
+      onDragExited: (_) => _hover(false),
+      onDragDone: _dropped,
+      child: Stack(children: [
+        Positioned.fill(child: child),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: _over ? 1 : 0,
+              duration: Mo.base,
+              child: !_over
+                  ? null
+                  : ColoredBox(
+                      color: C.bg.withValues(alpha: .82),
+                      child: Center(
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          const EmptyArt(icon: Ic.files, size: 150),
+                          const SizedBox(height: Sp.md),
+                          Text(tr('Drop to open', 'Suelta para abrir'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.4)),
+                        ]),
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      ]),
+    );
   }
 }
 
@@ -367,7 +427,7 @@ class _FileCardState extends State<_FileCard> {
                 decoration: BoxDecoration(color: Color.alphaBlend(tintBg(tone, _h ? .12 : .07), C.s1), borderRadius: BorderRadius.circular(R.sm + 2)),
                 child: Stack(children: [
                   Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(R.sm + 2), child: FileFace(name: '${e['name']}', path: e['path'] as String?, hot: _h))),
-                  Positioned(
+                  if (fileExt(e['name']).isNotEmpty) Positioned(
                     left: Sp.sm,
                     top: Sp.sm,
                     child: Container(
@@ -681,7 +741,7 @@ class _FileViewerState extends State<FileViewer> {
                 ),
                 const SizedBox(width: Sp.md),
                 if (_isPdf && pages > 0) IconBtn(Ic.panelLeft, iconSize: 16, tip: _showThumbs ? tr('Hide thumbnails', 'Ocultar miniaturas') : tr('Show thumbnails', 'Ver miniaturas'), on: _showThumbs, onTap: () => setState(() => _thumbs = !_showThumbs)),
-                if (_sheet.length > 1) IconBtn(_plain ? Ic.columns3 : Ic.fileText, iconSize: 16, tip: _plain ? tr('See as a table', 'Ver como tabla') : tr('See as text', 'Ver como texto'), onTap: () => setState(() => _plain = !_plain)),
+                if (_sheet.length > 1) IconBtn(_plain ? Ic.table : Ic.fileText, iconSize: 16, tip: _plain ? tr('See as a table', 'Ver como tabla') : tr('See as text', 'Ver como texto'), onTap: () => setState(() => _plain = !_plain)),
                 if (textExts.contains(e) && e != 'md' && (_plain || _sheet.length < 2)) IconBtn(Ic.alignLeft, iconSize: 16, tip: tr('Wrap lines', 'Ajustar líneas'), on: _wrap, onTap: () => setState(() => _wrap = !_wrap)),
                 if (_isPdf && pages > 0) ...[
                   if (_marks.isNotEmpty) IconBtn(SolarIconsOutline.cursor, iconSize: 16, tip: tr('Select: move, recolor or delete marks', 'Seleccionar: mover, recolorear o borrar marcas'), on: _tool == 'select', onTap: () => setState(() {

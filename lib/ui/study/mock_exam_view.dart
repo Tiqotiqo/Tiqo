@@ -188,8 +188,8 @@ class _MockExamState extends State<_MockExam> {
   }
 
   void _missedRound(Subject s) {
-    final ids = {for (final q in run!.missed) q.card.card.id};
-    final cards = [for (final c in StudyCards.of(s)) if (ids.contains(c.card.id)) c];
+    final fresh = {for (final c in StudyCards.of(s)) c.card.id: c};
+    final cards = [for (final q in run!.toReview) ?fresh[q.card.card.id]];
     widget.onClose();
     StudyCards.open(CardRound(cards, title: s.name, subjectId: s.id));
   }
@@ -246,6 +246,7 @@ class _MockExamState extends State<_MockExam> {
         final side = _sideOf(box.maxWidth);
         return Column(children: [
           Padding(padding: EdgeInsets.fromLTRB(side, small ? Sp.sm : Sp.lg, side, Sp.sm), child: _top(r)),
+          if (r != null && r.end == null && r.limit != null) Padding(padding: EdgeInsets.symmetric(horizontal: side), child: _TimeLine(1 - r.used(DateTime.now()).inMilliseconds / max(1, r.limit!.inMilliseconds), hurry: (r.left(DateTime.now())?.inSeconds ?? 99) < 60)),
           Expanded(
             child: AnimatedSwitcher(
               duration: reduceMotion ? Duration.zero : Mo.panel,
@@ -436,24 +437,45 @@ class _MockExamState extends State<_MockExam> {
           child: KeyedSubtree(
             key: ValueKey(r.at),
             child: _page(side, width: 700, [
-              PaperSheet(
-                paper: p,
-                padding: EdgeInsets.fromLTRB(small ? Sp.lg : Sp.x2, small ? Sp.lg : Sp.xl, small ? Sp.lg : Sp.x2, Sp.md),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(
                 [tr('Question ${r.at + 1} of ${r.questions.length}', 'Pregunta ${r.at + 1} de ${r.questions.length}'), if (q.card.topic != null) q.card.topic!.name].join(' · '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: p.soft),
+                style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted),
               ),
-              const SizedBox(height: Sp.sm),
-              CardText.of(q.card.card, size: q.card.card.question.length > 140 ? Fs.lg : (small || q.card.card.question.length > 60 ? Fs.x2 : Fs.x3), align: TextAlign.start, color: p.ink),
-              SizedBox(height: small ? Sp.xl : Sp.x2),
-              for (final (i, t) in q.options.indexed) ...[
-                _Option(paper: p, letter: 'abcd'[i], text: t, on: q.picked == i, some: !q.blank, onTap: () => _pick(i)),
-              ],
-                ]),
+              const SizedBox(height: Sp.md),
+              PaperSheet(
+                paper: p,
+                padding: EdgeInsets.symmetric(horizontal: small ? Sp.lg : Sp.x2, vertical: small ? Sp.xl : Sp.x2),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: small ? 72 : 96),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: CardText.of(q.card.card, size: q.card.card.question.length > 140 ? Fs.lg : (small || q.card.card.question.length > 60 ? Fs.x2 : Fs.x3), align: TextAlign.start, color: p.ink),
+                  ),
+                ),
               ),
+              const SizedBox(height: Sp.lg),
+              LayoutBuilder(builder: (context, box) {
+                final two = box.maxWidth >= 560 && q.options.every((t) => t.length <= 34);
+                final tone = pigment(Color(s.color));
+                final all = [for (final (i, t) in q.options.indexed) _Option(tone: tone, letter: 'abcd'[i], text: t, on: q.picked == i, some: !q.blank, onTap: () => _pick(i))];
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (two)
+                    for (var i = 0; i < all.length; i += 2) ...[
+                      if (i > 0) const SizedBox(height: Sp.sm),
+                      IntrinsicHeight(
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Expanded(child: all[i]),
+                          const SizedBox(width: Sp.sm),
+                          Expanded(child: i + 1 < all.length ? all[i + 1] : const SizedBox()),
+                        ]),
+                      ),
+                    ]
+                  else
+                    for (final (i, o) in all.indexed) ...[if (i > 0) const SizedBox(height: Sp.sm), o],
+                ]);
+              }),
             ]),
           ),
         ),
@@ -495,6 +517,7 @@ class _MockExamState extends State<_MockExam> {
     InlineSpan fact(IconData i, String x) => WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: i, text: x, tint: C.text2, order: o++));
     final mins = used.inSeconds < 60 ? '${used.inSeconds} s' : '${(used.inSeconds / 60).round()} min';
     final g = r.grade;
+    final weak = r.weakest;
     return _page(side, width: 640, [
       Text(tr('Your grade', 'Tu nota'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
       const SizedBox(height: Sp.xs),
@@ -509,20 +532,10 @@ class _MockExamState extends State<_MockExam> {
         Text(tr('out of 10', 'sobre 10'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.muted)),
       ]),
       const SizedBox(height: Sp.lg),
-      Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
-        for (final (i, q) in r.questions.take(100).indexed)
-          Tooltip(
-            message: _CardRow._plain(q.card.card.question),
-            waitDuration: const Duration(milliseconds: 300),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: 1),
-              duration: reduceMotion ? Duration.zero : Duration(milliseconds: 300 + min(i, 40) * 26),
-              curve: Mo.pop,
-              builder: (_, v, child) => Transform.scale(scale: v, child: child),
-              child: _TopicDot(status: q.ok ? 3 : 0, color: c, size: 16),
-            ),
-          ),
-      ]),
+      Semantics(
+        label: tr('${r.ok} of ${r.questions.length} right', '${r.ok} de ${r.questions.length} bien'),
+        child: BrushBand(tones: [for (final q in r.questions.take(60)) q.ok ? c : null], height: 30, still: reduceMotion),
+      ),
       const SizedBox(height: Sp.xl),
       SentenceText([
         fact(Ic.circleCheck, tr('${r.ok} of ${r.questions.length}', '${r.ok} de ${r.questions.length}')),
@@ -531,13 +544,31 @@ class _MockExamState extends State<_MockExam> {
         if (r.blank > 0) grey(r.blank == 1 ? tr(', 1 blank', ', 1 en blanco') : tr(', ${r.blank} blank', ', ${r.blank} en blanco')),
         grey('. '),
         if (before != null) ...[grey(tr('Last time you got ', 'La vez anterior sacaste un ')), fact(Ic.chartColumn, gradeText(before)), grey('. ')],
-        if (missed.isNotEmpty) grey(missed.length == 1 ? tr('The one you missed is back in today\'s cards.', 'La que has fallado vuelve hoy a tus tarjetas.') : tr('The ones you missed are back in today\'s cards.', 'Las que has fallado vuelven hoy a tus tarjetas.')) else grey(tr('Not one wrong.', 'Ni una mal.')),
+        if (missed.isEmpty) grey(tr('Not one wrong.', 'Ni una mal.')),
       ]),
       const SizedBox(height: Sp.xl),
+      if (missed.isNotEmpty) ...[
+        _Box(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(weak == null ? tr('Go over what you missed', 'Repasa lo que has fallado') : tr('Start with ${weak.$1.name}', 'Empieza por ${weak.$1.name}'), style: TextStyle(fontSize: Fs.xl, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text)),
+            const SizedBox(height: Sp.xs),
+            Text(
+              [
+                if (weak != null) tr('You missed ${weak.$2} of ${weak.$3} there.', 'Ahí has fallado ${weak.$2} de ${weak.$3}.'),
+                missed.length == 1 ? tr('1 card to go over, 1 min.', '1 tarjeta que repasar, 1 min.') : tr('${missed.length} cards to go over, about ${cardMinutes(missed.length)} min.', '${missed.length} tarjetas que repasar, unos ${cardMinutes(missed.length)} min.'),
+              ].join(' '),
+              style: TextStyle(fontSize: Fs.md, height: 1.45, fontWeight: FontWeight.w500, color: C.muted),
+            ),
+            const SizedBox(height: Sp.lg),
+            Btn(tr('Review now', 'Repasar ahora'), icon: IcF.play, primary: true, pill: true, onTap: () => _missedRound(s)),
+          ]),
+        ),
+        const SizedBox(height: Sp.md),
+      ],
       Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
-        if (missed.isNotEmpty) Btn(missed.length == 1 ? tr('Review the one you missed', 'Repasar la fallada') : tr('Review the ${missed.length} missed', 'Repasar las ${missed.length} falladas'), icon: Ic.cards, primary: true, pill: true, onTap: () => _missedRound(s)),
+        if (missed.isEmpty) Btn(tr('Finish', 'Terminar'), primary: true, pill: true, onTap: widget.onClose),
         Btn(tr('Another exam', 'Otro examen'), icon: Ic.rotateCcw, pill: true, fill: pageFill(context), onTap: () => setState(() => plan.run = null)),
-        Btn(tr('Finish', 'Terminar'), primary: missed.isEmpty, pill: true, fill: pageFill(context), onTap: widget.onClose),
+        if (missed.isNotEmpty) Btn(tr('Leave it for later', 'Dejarlo para luego'), pill: true, ghost: true, onTap: widget.onClose),
       ]),
       if (topics.length > 1) ...[
         const SizedBox(height: Sp.x2),
@@ -597,9 +628,28 @@ class _Verdict extends StatelessWidget {
       );
 }
 
+class _TimeLine extends StatelessWidget {
+  const _TimeLine(this.left, {required this.hurry});
+  final double left;
+  final bool hurry;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Container(
+          height: 3,
+          alignment: Alignment.centerLeft,
+          decoration: BoxDecoration(color: C.fill, borderRadius: BorderRadius.circular(R.pill)),
+          child: FractionallySizedBox(
+            widthFactor: left.clamp(0, 1),
+            child: AnimatedContainer(duration: Mo.slow, decoration: BoxDecoration(color: hurry ? C.late : C.muted, borderRadius: BorderRadius.circular(R.pill))),
+          ),
+        ),
+      );
+}
+
 class _Option extends StatelessWidget {
-  const _Option({required this.paper, required this.letter, required this.text, required this.on, required this.some, required this.onTap});
-  final Paper paper;
+  const _Option({required this.tone, required this.letter, required this.text, required this.on, required this.some, required this.onTap});
+  final Color tone;
   final String letter;
   final String text;
   final bool on;
@@ -613,70 +663,50 @@ class _Option extends StatelessWidget {
         selected: on,
         child: Hover(
           onTap: onTap,
-          r: 0,
-          scale: 1,
-          color: Colors.transparent,
-          hoverColor: Colors.transparent,
-          builder: (h) => Container(
+          r: R.md,
+          scale: .985,
+          color: on ? _tint(tone, C.light ? .2 : .26) : (pageFill(context) ?? C.fill),
+          builder: (h) => ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 60),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: paper.line))),
-            child: Row(children: [
-              SizedBox(
-                width: 52,
-                height: 52,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(end: on ? 1 : 0),
-                  duration: reduceMotion ? Duration.zero : (on ? const Duration(milliseconds: 420) : Mo.fast),
-                  curve: Mo.move,
-                  builder: (_, v, child) => CustomPaint(painter: _Loop(v, paper.ink, letter.codeUnitAt(0)), child: child),
-                  child: Center(child: Text(letter, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: Fs.lg, height: 1.2, fontWeight: FontWeight.w700, color: on || h ? paper.ink : paper.soft))),
-                ),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: on ? 1 : 0),
+              duration: reduceMotion ? Duration.zero : (on ? Mo.panel : Mo.fast),
+              curve: Mo.settle,
+              builder: (_, v, child) => CustomPaint(painter: _Edge(v, tone, letter.codeUnitAt(0), C.light), child: child),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, Sp.md),
+                child: Row(children: [
+                  SizedBox(width: 24, child: Text(letter, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: Fs.md, height: 1.2, fontWeight: FontWeight.w700, color: on || h ? C.text : C.faint))),
+                  const SizedBox(width: Sp.sm),
+                  Expanded(child: CardText(text, size: Fs.lg, align: TextAlign.start, color: on || h || !some ? C.text : C.muted)),
+                ]),
               ),
-              const SizedBox(width: Sp.sm),
-              Expanded(
-                child: AnimatedPadding(
-                  duration: reduceMotion ? Duration.zero : Mo.base,
-                  curve: Mo.enter,
-                  padding: EdgeInsets.fromLTRB(h && !on ? 4 : 0, Sp.sm, 0, Sp.sm),
-                  child: CardText(text, size: Fs.lg, align: TextAlign.start, color: on || h || !some ? paper.ink : paper.soft),
-                ),
-              ),
-            ]),
+            ),
           ),
         ),
       );
 }
 
-class _Loop extends CustomPainter {
-  const _Loop(this.v, this.color, this.seed);
+class _Edge extends CustomPainter {
+  const _Edge(this.v, this.tone, this.seed, this.light);
   final double v;
-  final Color color;
+  final Color tone;
   final int seed;
+  final bool light;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (v < .01) return;
-    final c = size.center(Offset.zero);
-    final tilt = (seed % 4 - 1.5) * .16;
-    final path = Path();
-    const n = 64;
-    for (var i = 0; i <= (n * v).round(); i++) {
-      final k = i / n;
-      final a = -2.1 + tilt + k * 2 * pi * 1.13;
-      final r = 1 + .1 * k + .05 * sin(a * 2 + seed);
-      final p = c + Offset(cos(a) * 17 * r, sin(a) * 14.5 * r);
-      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
-    }
-    canvas.drawPath(path, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = color);
+    final all = Rect.fromLTWH(5, 9, 6, size.height - 18);
+    canvas
+      ..save()
+      ..clipRect(Rect.fromLTWH(0, 0, 16, all.top + all.height * v));
+    paintDab(canvas, all, tone, seed, radius: 3);
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_Loop o) => o.v != v || o.color != color;
+  bool shouldRepaint(_Edge o) => o.v != v || o.tone != tone || o.light != light;
 }
 
 class _PastMocks extends StatelessWidget {

@@ -71,6 +71,9 @@ class _TimelinePhoneState extends State<TimelinePhone> {
   bool _jumped = false;
   String? _dragId;
   double _dragPx = 0;
+  String _dragMode = 'move';
+
+  String? _held;
   final _pointers = <int, Offset>{};
   double? _pinch0;
   double _dw0 = 0;
@@ -116,22 +119,35 @@ class _TimelinePhoneState extends State<TimelinePhone> {
     return 0;
   }
 
-  void _commit(Task t) {
+  int _shift(Task t) {
     final n = (_dragPx / _dw).round();
+    final len = _days(t.begin!, t.due ?? t.begin!);
+    return switch (_dragMode) { 'start' => math.min(n, len), 'end' => math.max(n, -len), _ => n };
+  }
+
+  void _commit(Task t) {
+    final n = _shift(t), mode = _dragMode;
     setState(() {
       _dragId = null;
       _dragPx = 0;
+      _dragMode = 'move';
     });
     if (n == 0) return;
     AppState.instance.update(t, (t) {
       final b = t.begin!;
       final e = t.due ?? b;
-      final start = DateTime(b.year, b.month, b.day + n);
-      final end = DateTime(e.year, e.month, e.day + n, e.hour, e.minute);
+      final start = DateTime(b.year, b.month, b.day + (mode == 'end' ? 0 : n));
+      final end = DateTime(e.year, e.month, e.day + (mode == 'start' ? 0 : n), e.hour, e.minute);
       t.due = end;
       t.start = t.milestone || dateOnly(start) == dateOnly(end) ? null : start;
-    }, label: tr('Move in the timeline', 'Mover en el cronograma'));
+    }, label: mode == 'move' ? tr('Move in the timeline', 'Mover en el cronograma') : tr('Stretch in the timeline', 'Estirar en el cronograma'));
     HapticFeedback.selectionClick();
+  }
+
+  void _pull(Task t, double dx) {
+    final was = _shift(t);
+    setState(() => _dragPx = dx);
+    if (_shift(t) != was) HapticFeedback.selectionClick();
   }
 
   Future<void> _groupMenu() async {
@@ -350,8 +366,14 @@ class _TimelinePhoneState extends State<TimelinePhone> {
                                 final off = _h.hasClients ? _h.offset : 0.0;
                                 final vw = _h.hasClients && _h.position.hasViewportDimension ? _h.position.viewportDimension : box.maxWidth;
                                 return Stack(clipBehavior: Clip.none, children: [
-                                  Positioned.fill(child: CustomPaint(painter: _Grid(first, days, _dw, today, [for (var i = 0; i < lines.length; i++) if (lines[i].task == null) (tops[i], lines[i].h)]))),
-                                  for (var i = 0; i < lines.length; i++)
+                                  Positioned.fill(
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: _held == null ? null : () => setState(() => _held = null),
+                                      child: CustomPaint(painter: _Grid(first, days, _dw, today, [for (var i = 0; i < lines.length; i++) if (lines[i].task == null) (tops[i], lines[i].h)])),
+                                    ),
+                                  ),
+                                  for (final i in [for (var i = 0; i < lines.length; i++) if (lines[i].key != _held) i, for (var i = 0; i < lines.length; i++) if (lines[i].key == _held) i])
                                     if (lines[i].task == null)
                                       _group(lines[i], tops[i], off, vw, lines, i)
                                     else if (lines[i].task!.begin == null)
@@ -444,9 +466,15 @@ class _TimelinePhoneState extends State<TimelinePhone> {
     final t = l.task!;
     final s0 = dateOnly(t.begin!), e0 = dateOnly(t.due ?? t.begin!);
     final ms = t.milestone;
-    final drag = _dragId == t.id ? _dragPx : 0.0;
-    var left = _days(first, ms ? e0 : s0) * _dw + drag;
-    var right = (_days(first, e0) + 1) * _dw + drag;
+    final dragging = _dragId == t.id;
+    final held = _held == t.id && !ms;
+    final mode = dragging ? _dragMode : 'move';
+    final drag = dragging ? _dragPx : 0.0;
+    var left = _days(first, ms ? e0 : s0) * _dw;
+    var right = (_days(first, e0) + 1) * _dw;
+    final one = left + _dw, last = right - _dw;
+    if (mode != 'end') left = mode == 'start' ? math.min(left + drag, last) : left + drag;
+    if (mode != 'start') right = mode == 'end' ? math.max(right + drag, one) : right + drag;
     if (ms) {
       final c = (left + right) / 2;
       left = c - _barH / 2;
@@ -461,24 +489,58 @@ class _TimelinePhoneState extends State<TimelinePhone> {
     final p = _progress(t);
     final done = t.isDone;
     final barTop = top + (_rowH - _barH) / 2;
-    final dragging = _dragId == t.id;
-    final shift = (_dragPx / _dw).round();
+    final shift = dragging ? _shift(t) : 0;
+    final from = _plus(s0, mode == 'end' ? 0 : shift), to = _plus(e0, mode == 'start' ? 0 : shift);
 
     final labelStart = math.max(left + (w >= 24 ? 23 : 12), off + M.side);
     // El nombre va dentro si cabe en la parte de la barra que se ve; si la barra casi ha salido por la izquierda,
     // pasa a su derecha en vez de quedarse sin sitio y desaparecer.
     final inside = !ms && right - labelStart - 8 >= math.min(_textW(t.title), 220.0);
-    final labelLeft = inside ? labelStart : right + 8;
+    final labelLeft = inside ? labelStart : right + (held ? 16 : 8);
     final labelW = inside ? right - labelStart - 8 : 226.0;
 
-    final days = _days(s0, e0) + 1;
-    final when = ms || days == 1 ? _d(_plus(e0, shift)) : '${_d(_plus(s0, shift))} → ${_d(_plus(e0, shift))}';
+    final days = _days(from, to) + 1;
+    final when = ms || days == 1 ? _d(to) : tr('${_d(from)} → ${_d(to)} · $days days', '${_d(from)} → ${_d(to)} · $days días');
+
+    Widget grip(String side) => Positioned(
+          key: ValueKey('grip-$side'),
+          left: side == 'start' ? left - 30 : right - math.min(14, w / 3),
+          top: dragging ? 24 : -6,
+          width: 30 + math.min(14, w / 3),
+          height: _barH + 12,
+          child: Semantics(
+            label: side == 'start' ? tr('Change the start', 'Cambiar el principio') : tr('Change the end', 'Cambiar el final'),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              dragStartBehavior: DragStartBehavior.down,
+              onHorizontalDragStart: (_) => setState(() {
+                _dragId = t.id;
+                _dragMode = side;
+                _dragPx = 0;
+              }),
+              onHorizontalDragUpdate: (d) => _pull(t, _dragPx + d.delta.dx),
+              onHorizontalDragEnd: (_) => _commit(t),
+              onHorizontalDragCancel: () => setState(() {
+                _dragId = null;
+                _dragPx = 0;
+                _dragMode = 'move';
+              }),
+              child: Align(
+                alignment: side == 'start' ? Alignment.centerRight : Alignment.centerLeft,
+                child: Transform.translate(
+                  offset: Offset((side == 'start' ? -1 : 1) * (math.min(14, w / 3) + 3), 0),
+                  child: Container(width: 4, height: 18, decoration: BoxDecoration(color: C.text, borderRadius: BorderRadius.circular(R.pill))),
+                ),
+              ),
+            ),
+          ),
+        );
 
     return Positioned(
       key: ValueKey(t.id),
       left: 0,
       top: barTop - (dragging ? 30 : 0),
-      width: math.max(right, labelLeft + labelW) + 4,
+      width: math.max(right + 30, labelLeft + labelW) + 4,
       height: _barH + (dragging ? 30 : 0),
       child: Stack(clipBehavior: Clip.none, children: [
         Positioned(
@@ -489,22 +551,24 @@ class _TimelinePhoneState extends State<TimelinePhone> {
           height: _barH,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => openTask(context, t),
+            onTap: () {
+              if (_held != null) setState(() => _held = null);
+              openTask(context, t);
+            },
             onLongPressStart: (_) {
               HapticFeedback.mediumImpact();
               setState(() {
+                _held = t.id;
                 _dragId = t.id;
+                _dragMode = 'move';
                 _dragPx = 0;
               });
             },
-            onLongPressMoveUpdate: (d) => setState(() => _dragPx = d.offsetFromOrigin.dx),
-            onLongPressEnd: (_) {
-              setState(() => _dragPx = (_dragPx / _dw).round() * _dw);
-              _commit(t);
-            },
+            onLongPressMoveUpdate: (d) => _pull(t, d.offsetFromOrigin.dx),
+            onLongPressEnd: (_) => _commit(t),
             child: AnimatedScale(
-              scale: dragging ? 1.04 : 1,
-              duration: const Duration(milliseconds: 160),
+              scale: dragging && mode == 'move' ? 1.04 : 1,
+              duration: Mo.fast,
               child: ms
                   ? Transform.rotate(
                       angle: math.pi / 4,
@@ -561,10 +625,11 @@ class _TimelinePhoneState extends State<TimelinePhone> {
               ),
             ),
           ),
+        if (held) ...[grip('start'), grip('end')],
         if (dragging)
           Positioned(
             key: const ValueKey('pill'),
-            left: left,
+            left: math.max(left, off + M.side),
             top: 0,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

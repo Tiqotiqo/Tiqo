@@ -1,8 +1,10 @@
 import 'dart:math';
 
 import '../app/lang.dart';
-import '../data/models.dart' show addDays, calDays, dayKey;
+import '../data/app_state.dart';
+import '../data/models.dart';
 import '../data/vault.dart';
+import 'epub.dart' show foldText;
 import 'flashcards.dart';
 
 enum StudyKind { cards, topic, focus }
@@ -82,4 +84,141 @@ List<StudyPick> studyPicks(Iterable<Subject> subjects, List<DeckCard> today, Dat
     out.add(StudyPick(kind: StudyKind.focus, subject: s, score: 12 - min(10, week / 30), why: week == 0 ? tr('You haven\'t touched it this week.', 'Esta semana no la has tocado.') : tr('A good moment to keep going with it.', 'Buen momento para seguir con ella.')));
   }
   return out..sort((a, b) => b.score.compareTo(a.score));
+}
+
+
+class StartPick {
+  const StartPick({required this.title, required this.why, required this.step, required this.score, required this.minutes, this.task, this.study, this.sub});
+  final String title, why, step;
+  final double score;
+
+  final int minutes;
+  final Task? task;
+  final StudyPick? study;
+
+  final Task? sub;
+
+  String get key => task == null ? 's:${study!.key}' : 't:${task!.id}';
+}
+
+const _verbs = <(String, String, String, int)>[
+  (r'^(llamar|llama|telefonear|call|phone)\b', 'Find the number and press call.', 'Busca el número y dale a llamar.', 5),
+  (r'^(email|mail|correo|escribir a|contestar|responder|mandar|enviar|send|reply|answer|write to)\b', 'Open the message and write only the first line.', 'Abre el mensaje y escribe solo la primera línea.', 10),
+  (r'\b(ejercicios?|problemas?|exercises?|problems?|worksheet)\b', 'Copy out the first one. You don\'t have to solve it yet.', 'Copia el enunciado del primero. Aún no hace falta resolverlo.', 40),
+  (r'^(leer|lee|read)\b|\b(lectura|reading)\b', 'Read one page. Just one.', 'Lee una página. Solo una.', 30),
+  (r'^(estudiar|repasar|estudia|repasa|study|review|revise)\b|\b(examen|exam)\b', 'Open your notes and say out loud what you remember.', 'Abre los apuntes y di en voz alta lo que recuerdes.', 45),
+  (r'^(escribir|redactar|write|draft)\b|\b(ensayo|trabajo|redaccion|memoria|informe|tfg|essay|report|thesis|paper)\b', 'Write one sentence, even a bad one. You\'ll fix it later.', 'Escribe una frase, aunque sea mala. Ya la arreglarás.', 60),
+  (r'^(preparar|hacer|prepare|make)\b.*\b(presentacion|diapositivas|slides|presentation)\b', 'Write only the titles of three slides.', 'Escribe solo el título de tres diapositivas.', 45),
+  (r'^(limpiar|ordenar|recoger|clean|tidy)\b', 'Put away the first thing you see.', 'Recoge lo primero que veas.', 20),
+  (r'^(comprar|buy|order)\b', 'Write down what you need.', 'Apunta qué te hace falta.', 15),
+  (r'^(entregar|subir|imprimir|submit|hand in|upload|print)\b', 'Open the file and check it is all there.', 'Abre el archivo y mira que esté todo.', 10),
+];
+final _verbRes = [for (final v in _verbs) RegExp(v.$1)];
+
+(String, Task?, int) firstStep(AppState s, Task t) {
+  final i = _verbRes.indexWhere((r) => r.hasMatch(foldText(t.title)));
+  final mins = t.duration ?? (t.estimate > 0 ? t.estimate * 25 : (i < 0 ? 25 : _verbs[i].$4));
+  final sub = s.subtasksOf(t.id).where((x) => x.isOpen).firstOrNull;
+  if (sub != null) return (sub.title, sub, mins);
+  final item = t.checklist.where((c) => !c.done).firstOrNull;
+  if (item != null) return (item.title, null, mins);
+  if (i >= 0) return (tr(_verbs[i].$2, _verbs[i].$3), null, mins);
+  return (tr('Open what you need and do the easiest bit.', 'Abre lo que necesites y haz el trozo más fácil.'), null, mins);
+}
+
+StartPick? _taskPick(AppState s, Task t, DateTime now) {
+  if (!t.isOpen || t.isNote || t.template || s.isBlocked(t)) return null;
+  if (t.parentId != null && s.tasks.containsKey(t.parentId)) return null;
+  final today = dateOnly(now), d = t.due == null ? null : calDays(today, t.due!);
+  final (step, sub, mins) = firstStep(s, t);
+  final weight = switch (t.priority) { Priority.high => 14.0, Priority.medium => 6.0, _ => 0.0 };
+  double score;
+  String why;
+  if (d == 0 && t.hasTime) {
+    final away = t.due!.difference(now).inMinutes;
+    if (away > 45) {
+      score = 25;
+      why = tr('It has its own time later today. You could get ahead.', 'Tiene su hora más tarde. Podrías adelantarla.');
+    } else {
+      score = away > -90 ? 130 : 84;
+      why = away > 5 ? tr('It starts in $away min.', 'Empieza en $away min.') : (away > -90 ? tr('It is the time you gave it.', 'Es la hora que le pusiste.') : tr('It is still for today.', 'Sigue siendo para hoy.'));
+    }
+  } else if (d == null) {
+    score = 18 + weight * 2;
+    why = weight > 10 ? tr('It matters and it has no date, so it is easy to put off.', 'Es importante y no tiene fecha: es fácil que se quede para luego.') : tr('No rush: a good one to warm up with.', 'Sin prisa: buena para entrar en calor.');
+  } else if (d < 0) {
+    score = 88 - min(20, max(0, -d - 3) * 1.5) + weight;
+    why = tr('It has been waiting. A little push and it moves.', 'Lleva un tiempo esperando. Con un empujón pequeño ya se mueve.');
+  } else if (d == 0) {
+    score = 86 + weight;
+    why = weight > 10 ? tr('It is what matters most today.', 'Es lo que más importa hoy.') : tr('It is for today.', 'Es para hoy.');
+  } else {
+    score = (d == 1 ? 56 : max(8, 46.0 - d * 4)) + weight;
+    why = d == 1 ? tr('It is for tomorrow: a head start today.', 'Es para mañana: hoy le sacas ventaja.') : tr('It is for ${inDaysText(d)}. Starting early makes it small.', 'Es ${inDaysText(d)}. Empezar pronto la hace pequeña.');
+  }
+  if (t.touched && score < 125) {
+    score = max(score + 10, 70);
+    why = tr('You already started it. The hardest part is done.', 'Ya la empezaste. Lo más difícil está hecho.');
+  }
+  return StartPick(title: t.title, why: why, step: step, sub: sub, score: score, minutes: mins, task: t);
+}
+
+StartPick _studyPick(StudyPick p) => switch (p.kind) {
+      StudyKind.cards => StartPick(title: p.cards == 1 ? tr('1 card', '1 tarjeta') : tr('${p.cards} cards', '${p.cards} tarjetas'), why: p.why, step: tr('Do five. Stop there if you want.', 'Haz cinco. Si quieres, ahí lo dejas.'), score: p.score, minutes: cardMinutes(p.cards), study: p),
+      _ => StartPick(
+          title: p.topic?.name ?? p.subject!.name,
+          why: p.why,
+          step: (p.topic?.status ?? 0) == 0 ? tr('Read only the headings, to see what it is about.', 'Lee solo los títulos, para ver de qué va.') : tr('Write down what you remember, without looking.', 'Escribe lo que recuerdes, sin mirar.'),
+          score: p.score,
+          minutes: 30,
+          study: p),
+    };
+
+List<StartPick> startPicks(AppState s, Iterable<Subject> subjects, List<DeckCard> cards, DateTime now) => [
+      for (final t in s.tasks.values) ?_taskPick(s, t, now),
+      for (final p in studyPicks(subjects, cards, now)) if (p.kind != StudyKind.focus) _studyPick(p),
+    ]..sort((a, b) => b.score.compareTo(a.score));
+
+StartPick? smallerPick(List<StartPick> all, StartPick than, Set<String> seen) =>
+    ([for (final p in all) if (p.minutes < than.minutes && p.key != than.key && !seen.contains(p.key) && p.score >= 15) p]..sort((a, b) => b.score != a.score && (a.minutes - b.minutes).abs() <= 5 ? b.score.compareTo(a.score) : a.minutes.compareTo(b.minutes))).firstOrNull;
+
+Map<Task, DateTime> spreadPlan(AppState s, List<Task> late, DateTime now, {int perDay = 3}) {
+  final today = dateOnly(now), load = List.filled(7, 0);
+  for (final t in s.tasks.values) {
+    if (!t.isOpen || t.isNote || t.template || t.due == null) continue;
+    final d = calDays(today, t.due!);
+    if (d >= 0 && d < 7) load[d]++;
+  }
+  final out = <Task, DateTime>{};
+  for (final t in [...late]..sort((a, b) => a.priority != b.priority ? b.priority.index - a.priority.index : a.due!.compareTo(b.due!))) {
+    var day = load.indexWhere((n) => n < perDay);
+    if (day < 0) day = load.indexOf(load.reduce(min));
+    load[day]++;
+    out[t] = addDays(today, day);
+  }
+  return out;
+}
+
+void moveKeepingTime(Task t, DateTime day, DateTime now) {
+  final o = t.due;
+  final at = o != null && t.hasTime ? DateTime(day.year, day.month, day.day, o.hour, o.minute) : dateOnly(day);
+  if (t.hasTime && at.isBefore(now)) t.hasTime = false;
+  t.due = t.hasTime ? at : dateOnly(day);
+}
+
+bool onlyTidying(AppState s, DateTime now, {bool focusing = false}) {
+  if (focusing) return false;
+  final from = now.subtract(const Duration(minutes: 30));
+  if (s.sessions.values.any((x) => x.start.add(Duration(minutes: x.minutes)).isAfter(from))) return false;
+  final at = <DateTime>[];
+  for (final t in s.tasks.values) {
+    if (t.completedAt != null && t.completedAt!.isAfter(from)) return false;
+    if (t.updatedAt.isBefore(from)) continue;
+    for (final e in t.history) {
+      if (e.at.isAfter(from) && !e.at.isAfter(now)) at.add(e.at);
+    }
+  }
+  if (at.length < 10) return false;
+  at.sort();
+  return at.last.difference(at.first).inMinutes >= 10 && now.difference(at.last).inMinutes < 5;
 }

@@ -19,7 +19,7 @@ import '../app/icons.dart';
 import 'empty.dart';
 import '../app/nav.dart';
 import 'kit.dart';
-import 'motion/motion.dart' show brushStroke;
+import 'motion/motion.dart' show TouchRoom, brushStroke;
 import 'color_picker.dart';
 import 'glyph.dart' show Glyph;
 import '../app/lang.dart';
@@ -685,8 +685,8 @@ class EmptyState extends StatelessWidget {
     final big = MediaQuery.sizeOf(context).width >= 900;
     return LayoutBuilder(
       builder: (context, box) {
-        final room = box.maxHeight.isFinite ? box.maxHeight - Sp.x2 * 2 - (subtitle != null ? 70 : 40) - (action != null ? 56 : 0) : double.infinity;
-        final art = min(big ? 300.0 : 180.0, max(72.0, room));
+        final room = box.maxHeight.isFinite ? box.maxHeight - Sp.x2 * 2 - (subtitle != null ? 82 : 52) - (action != null ? 56 : 0) : double.infinity;
+        final art = min(big ? 220.0 : 170.0, max(72.0, room / EmptyArt.ratio));
         final pad = box.maxHeight.isFinite && box.maxHeight < 320 ? Sp.md : Sp.x2;
         return Center(
           child: Entrance(
@@ -698,6 +698,7 @@ class EmptyState extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     EmptyArt(icon: icon, size: art),
+                    const SizedBox(height: Sp.md),
                     Text(
                       title,
                       style: TextStyle(fontSize: big ? Fs.xl : Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3),
@@ -824,7 +825,7 @@ class _PillState extends State<Pill> {
     final plain = w.color == null && w.selected;
     final neutral = c.computeLuminance() > .7;
     final bg = plain ? C.picked : w.selected ? (neutral ? C.s7 : c.withValues(alpha: .14)) : (_h ? C.fillHot : C.fill);
-    return MouseRegion(
+    return TouchRoom(on: MediaQuery.sizeOf(context).width < 600, child: MouseRegion(
       cursor: w.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
       onEnter: (_) => setState(() => _h = true),
       onExit: (_) => setState(() => _h = false),
@@ -833,7 +834,7 @@ class _PillState extends State<Pill> {
         child: AnimatedContainer(
           duration: Mo.fast,
           curve: Mo.ease,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: MediaQuery.sizeOf(context).width < 600 ? const EdgeInsets.symmetric(horizontal: Sp.md, vertical: 10) : const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(R.pill),
@@ -861,7 +862,7 @@ class _PillState extends State<Pill> {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

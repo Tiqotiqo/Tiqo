@@ -39,6 +39,19 @@ class MockRun {
 
   double get grade => mockGrade([for (final q in questions) (q.ok, q.blank, q.options.length)], minus: minus);
 
+  List<MockQuestion> get toReview {
+    final rank = {for (final (i, t) in byTopic.indexed) t.$1?.id: i};
+    final list = [for (final (i, q) in missed.indexed) (rank[q.card.topic?.id] ?? 0, i, q)]..sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
+    return [for (final x in list) x.$3];
+  }
+
+  (Topic, int wrong, int total)? get weakest {
+    for (final (t, ok, n) in byTopic) {
+      if (t != null && ok < n) return (t, n - ok, n);
+    }
+    return null;
+  }
+
   List<(Topic?, int, int)> get byTopic {
     final m = <String?, (Topic?, int, int)>{};
     for (final q in questions) {

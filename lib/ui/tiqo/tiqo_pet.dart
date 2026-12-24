@@ -257,6 +257,7 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     _session = f.lastSession;
     if (!ended || !mounted || _held || _air != null) return;
     _act(TiqoMood.proud, 3);
+    if (Nav.instance.dest == Dest.focus) return;
     if (f.running) return _talk(tr('That\'s a round! Now breathe.', '¡Una menos! Ahora respira.'));
     _talk(tr('That\'s a round! ${f.remaining ~/ 60} minutes off?', '¡Una menos! ¿${f.remaining ~/ 60} minutos de descanso?'), 14000);
     _tip = TiqoTip('rest', _say!, tr('Rest', 'Descansar'), f.start);

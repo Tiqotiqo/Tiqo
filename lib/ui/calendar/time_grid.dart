@@ -269,7 +269,7 @@ class _TimeGridState extends State<_TimeGrid> {
   }
 
   List<Color> _dots(AppState s, DateTime d) => [
-        for (final e in s.eventsOn(d).where((e) => e.allDay)) Color(e.color),
+        for (final e in s.eventsOn(d).where((e) => e.allDay)) pigment(Color(e.color)),
         for (final t in widget.tasksOn(d).where((t) => !t.hasTime)) t.isOpen ? _tint(s, t) : C.ghost,
       ];
 
@@ -361,6 +361,8 @@ class _TimeGridState extends State<_TimeGrid> {
             child: Stack(children: [
               if (nowMin != null && widget.days.length > 1) Positioned.fill(right: 2, child: ColoredBox(color: C.veil(.028))),
               const Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: HourDots(hourH)))),
+              if (nowMin != null)
+                Positioned(top: nowMin / 60 * hourH - .75, left: 4, right: 4, height: 1.5, child: IgnorePointer(child: ColoredBox(key: const ValueKey('now-line'), color: nowColor))),
               for (final (i, (_, _, item)) in spans.indexed)
                 AnimatedPositioned.fromRect(
                   key: ValueKey(item is Task ? 't${item.id}' : 'e${(item as CalEvent).id}'),
@@ -379,13 +381,7 @@ class _TimeGridState extends State<_TimeGrid> {
                 Positioned(
                   top: nowMin / 60 * hourH - 4,
                   left: 0,
-                  right: 4,
-                  child: IgnorePointer(
-                    child: Row(children: [
-                      Container(width: 8, height: 8, decoration: BoxDecoration(color: nowColor, shape: BoxShape.circle)),
-                      Expanded(child: SizedBox(height: 1.5, child: ColoredBox(color: nowColor))),
-                    ]),
-                  ),
+                  child: IgnorePointer(child: Container(width: 8, height: 8, decoration: BoxDecoration(color: nowColor, shape: BoxShape.circle))),
                 ),
               if (live != null && live.day == d)
                 Positioned(
@@ -591,8 +587,8 @@ class _BlockState extends State<_Block> {
                     child: Center(
                       child: AnimatedOpacity(
                         duration: Mo.fast,
-                        opacity: _h || _dy != null ? 1 : 0,
-                        child: Container(width: 18, height: 3, decoration: BoxDecoration(color: C.muted, borderRadius: BorderRadius.circular(R.pill))),
+                        opacity: _h || _dy != null ? 1 : (touch && c.maxHeight >= 44 && c.maxWidth >= 60 ? .7 : 0),
+                        child: Container(width: 18, height: 3, decoration: BoxDecoration(color: Paint2.of(t != null ? AppState.instance.colorOf(t) : Color(e!.color), wash: t == null).ink.withValues(alpha: .45), borderRadius: BorderRadius.circular(R.pill))),
                       ),
                     ),
                   ),

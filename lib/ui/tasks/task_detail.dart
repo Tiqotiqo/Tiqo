@@ -22,7 +22,7 @@ import 'task_tile.dart';
 import '../../app/icons.dart';
 import '../../mobile/m_kit.dart';
 import '../../app/lang.dart';
-import '../motion/motion.dart' show StrikeText;
+import '../motion/motion.dart' show OriginRoute, StrikeText, spotOf;
 
 final editTaskTitle = ValueNotifier<String?>(null);
 
@@ -32,7 +32,7 @@ void openTask(BuildContext context, Task t) {
     nav.open(nav.openTask == t.id ? null : t.id);
     return;
   }
-  Navigator.of(context).push(MaterialPageRoute(builder: (_) => TaskDetailPage(id: t.id)));
+  Navigator.of(context).push(OriginRoute<void>(spot: () => spotOf(context), builder: (_) => TaskDetailPage(id: t.id)));
 }
 
 class TaskDetailPage extends StatelessWidget {

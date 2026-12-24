@@ -401,7 +401,7 @@ class _Example extends StatelessWidget {
     final (what, day, tag) = all[DateTime.now().day % all.length];
     TextSpan t(String s, Color c) => TextSpan(text: s, style: TextStyle(color: c));
     return Text.rich(
-      TextSpan(children: [t(what, C.faint), t(day, C.ink(C.blue).withValues(alpha: .8)), t(tag, C.ink(C.green).withValues(alpha: .8))]),
+      TextSpan(children: [t(what, C.faint), t(day, C.ink(C.blue)), t(tag, C.ink(C.green))]),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, letterSpacing: -.2),

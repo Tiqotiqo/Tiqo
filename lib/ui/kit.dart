@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
-import 'motion/motion.dart' show NumberFlow, springTo;
+import 'motion/motion.dart' show NumberFlow, TouchRoom, springTo;
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
@@ -42,8 +42,8 @@ Color get kMuted => C.muted;
 Color get kFaint => C.faint;
 Color get kGreen => C.green;
 
-Color tintBg(Color c, [double a = .13]) => C.vivid(c).withValues(alpha: a);
-Color tintInk(Color c) => Color.lerp(c, C.text, .55)!;
+Color tintBg(Color c, [double a = .13]) => C.vivid(c).withValues(alpha: C.clear ? a * .4 : a);
+Color tintInk(Color c) => C.over || C.clear ? C.ink(Color.lerp(c, C.text, .55)!) : Color.lerp(c, C.text, .55)!;
 
 const kSide = Sp.xl + 2;
 
@@ -304,7 +304,9 @@ class IconBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final side = size < 40 && touchUI(context) ? 40.0 : size;
-    final b = Hover(
+    final b = TouchRoom(
+      on: touchUI(context),
+      child: Hover(
       onTap: onTap,
       r: R.pill,
       on: on,
@@ -315,7 +317,7 @@ class IconBtn extends StatelessWidget {
         height: side,
         child: Icon(icon, size: iconSize, color: onTap == null ? C.ghost : (color ?? (h || on ? C.text : C.faint))),
       ),
-    );
+    ));
     return tip == null ? b : Tooltip(message: tip!, child: b);
   }
 }
@@ -1102,7 +1104,7 @@ class _BtnState extends State<Btn> {
             : (w.ghost ? (hot ? C.hover : Colors.transparent) : (phone ? M.card2 : (hot ? C.fillHot : C.fill)));
     const r = R.pill;
     final h = w.pill || touchUI(context) ? 40.0 : (w.dense ? 28.0 : 32.0);
-    return FocusableActionDetector(
+    return TouchRoom(on: touchUI(context), child: FocusableActionDetector(
       enabled: !off,
       mouseCursor: off ? MouseCursor.defer : SystemMouseCursors.click,
       onShowHoverHighlight: (v) => _set(() => _h = v),
@@ -1151,7 +1153,7 @@ class _BtnState extends State<Btn> {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

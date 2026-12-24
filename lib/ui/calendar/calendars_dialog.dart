@@ -15,6 +15,7 @@ import '../../logic/calendars.dart';
 import '../../logic/ics.dart';
 import '../../logic/task_event.dart';
 import '../common.dart';
+import '../dots.dart' show pigment;
 import '../kit.dart';
 import '../pickers.dart';
 import '../../app/lang.dart';
@@ -134,7 +135,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
                           if (v != null) s.saveSource(c..color = v);
                         },
                         padding: const EdgeInsets.all(4),
-                        builder: (_) => Container(width: 12, height: 12, decoration: BoxDecoration(color: Color(c.color), shape: BoxShape.circle)),
+                        builder: (_) => Container(width: 12, height: 12, decoration: BoxDecoration(color: pigment(Color(c.color)), shape: BoxShape.circle)),
                       ),
                     ),
                     const SizedBox(width: Sp.sm),
@@ -243,7 +244,7 @@ Future<void> showEvent(BuildContext context, CalEvent e) async {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(toBeginningOfSentenceCase(e.allDay ? DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(e.start) : '${f.format(e.start)} - ${fmtTime(e.end)}'),
             style: TextStyle(fontSize: Fs.sm, color: C.text2, fontWeight: FontWeight.w500)),
-        if (src != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(src.name, style: TextStyle(fontSize: Fs.xs, color: Color(src.color), fontWeight: FontWeight.w500))),
+        if (src != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(src.name, style: TextStyle(fontSize: Fs.xs, color: C.ink(pigment(Color(src.color))), fontWeight: FontWeight.w500))),
         if (e.location.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: Text(e.location, style: TextStyle(fontSize: Fs.sm, color: C.muted))),
         if (e.notes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: SelectableText(e.notes, style: TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.45))),
       ]),
