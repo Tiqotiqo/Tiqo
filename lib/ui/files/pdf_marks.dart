@@ -1,83 +1,266 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
-import 'package:intl/intl.dart';
 import 'package:pdfrx/pdfrx.dart';
 
-import '../../app/icons.dart';
-import '../common.dart';
-import '../kit.dart';
-import 'file_stat.dart';
-import '../../app/lang.dart';
 import '../../app/theme.dart' show appFont;
+import '../../data/vault.dart';
 
+enum MarkKind { box, text, ink, frame }
+
+@immutable
 class PdfMark {
-  PdfMark.box(this.page, this.rect, this.color) : text = null, at = null;
-  PdfMark.note(this.page, this.at, this.text, this.color) : rect = null;
-  final int page;
-  PdfRect? rect;
-  PdfPoint? at;
-  String? text;
-  Color color;
+  const PdfMark({required this.id, required this.page, required this.kind, required this.rect, required this.color, this.text = '', this.size = 14, this.fixed = false, this.points = const []});
+  final int id, page;
+  final MarkKind kind;
+  final Rect rect;
+  final Color color;
+  final String text;
 
-  bool get isNote => at != null;
+  final double size;
 
-  Rect bounds() {
-    if (rect != null) return Rect.fromLTRB(rect!.left, rect!.bottom, rect!.right, rect!.top);
-    final tp = TextPainter(text: TextSpan(text: text, style: TextStyle(fontFamily: appFont, fontSize: Fs.xs, fontWeight: FontWeight.w600, height: 1.25)), textDirection: ui.TextDirection.ltr)..layout();
-    return Rect.fromLTWH(at!.x, at!.y - tp.height / 2, tp.width, tp.height);
+  final bool fixed;
+
+  final List<Offset> points;
+
+  static int _last = 0;
+  static int freshId() => _last = max(_last + 1, DateTime.now().microsecondsSinceEpoch);
+
+  PdfMark copy({int? id, int? page, Rect? rect, Color? color, String? text, double? size, bool? fixed}) => PdfMark(
+        id: id ?? this.id,
+        page: page ?? this.page,
+        kind: kind,
+        rect: rect ?? this.rect,
+        color: color ?? this.color,
+        text: text ?? this.text,
+        size: size ?? this.size,
+        fixed: fixed ?? this.fixed,
+        points: points,
+      );
+
+  static const pen = 2.2;
+  static const minSize = 6.0, maxSize = 120.0;
+
+  static TextStyle style(double size, Color color) => TextStyle(inherit: false, textBaseline: TextBaseline.alphabetic, fontFamily: appFont, fontSize: size, color: color, fontWeight: FontWeight.w600, height: 1.25, letterSpacing: 0);
+
+  static TextPainter painter(String text, double size, Color color, double width) => TextPainter(
+        text: TextSpan(text: text, style: style(size, color)),
+        textDirection: ui.TextDirection.ltr,
+      )..layout(maxWidth: width + .5);
+
+  PdfMark fit([double? width]) {
+    if (kind != MarkKind.text) return this;
+    final tp = painter(text, size, color, width ?? rect.width);
+    final w = fixed ? (width ?? rect.width) : tp.computeLineMetrics().fold(0.0, (a, l) => max(a, l.width)).ceilToDouble() + 1;
+    final r = Rect.fromLTWH(rect.left, rect.top, max(w, 4), tp.height);
+    tp.dispose();
+    return copy(rect: r);
   }
 
-  bool hit(PdfPoint p) => bounds().inflate(3).contains(Offset(p.x, p.y));
+  PdfMark movedTo(Offset at, Size page) => copy(
+        rect: Offset(at.dx.clamp(0, max(0, page.width - rect.width)).toDouble(), at.dy.clamp(0, max(0, page.height - rect.height)).toDouble()) & rect.size,
+      );
 
-  void moveBy(double dx, double dy) {
-    if (rect != null) rect = PdfRect(rect!.left + dx, rect!.top + dy, rect!.right + dx, rect!.bottom + dy);
-    if (at != null) at = PdfPoint(at!.x + dx, at!.y + dy);
+  bool hit(Offset p, double slack) {
+    if (!rect.inflate(slack).contains(p)) return false;
+    if (kind == MarkKind.frame) return !rect.deflate(slack + 2).contains(p);
+    if (kind != MarkKind.ink) return true;
+    final l = _stroke(rect);
+    if (l.length == 1) return (l.first - p).distance <= slack + pen;
+    for (var i = 1; i < l.length; i++) {
+      final a = l[i - 1], d = l[i] - a, k = d.distanceSquared;
+      final t = k == 0 ? 0.0 : (((p - a).dx * d.dx + (p - a).dy * d.dy) / k).clamp(0.0, 1.0);
+      if ((a + d * t - p).distance <= slack + pen) return true;
+    }
+    return false;
+  }
+
+  List<Offset> _stroke(Rect r) => [for (final o in points) Offset(r.left + o.dx * r.width, r.top + o.dy * r.height)];
+
+  static PdfMark stroke(int page, List<Offset> at, Color color) {
+    var r = Rect.fromPoints(at.first, at.first);
+    for (final o in at) {
+      r = r.expandToInclude(Rect.fromPoints(o, o));
+    }
+    r = Rect.fromLTWH(r.left, r.top, max(r.width, 1), max(r.height, 1));
+    return PdfMark(id: freshId(), page: page, kind: MarkKind.ink, rect: r, color: color, points: [for (final o in at) Offset((o.dx - r.left) / r.width, (o.dy - r.top) / r.height)]);
+  }
+
+  static double _r(double v) => (v * 1000).roundToDouble() / 1000;
+
+  Map<String, dynamic> toJson() => {
+        'p': page,
+        'k': kind.name,
+        'r': [_r(rect.left), _r(rect.top), _r(rect.width), _r(rect.height)],
+        'c': color.toARGB32(),
+        if (kind == MarkKind.text) ...{'t': text, 's': _r(size), if (fixed) 'f': 1},
+        if (points.isNotEmpty) 'o': [for (final o in points) ...[_r(o.dx), _r(o.dy)]],
+      };
+
+  static PdfMark? fromJson(Object? j) {
+    try {
+      final m = j as Map, r = [for (final v in m['r'] as List) (v as num).toDouble()], o = [for (final v in (m['o'] as List? ?? const [])) (v as num).toDouble()];
+      return PdfMark(
+        id: freshId(),
+        page: m['p'] as int,
+        kind: MarkKind.values.byName(m['k'] as String),
+        rect: Rect.fromLTWH(r[0], r[1], r[2], r[3]),
+        color: Color(m['c'] as int),
+        text: m['t'] as String? ?? '',
+        size: (m['s'] as num?)?.toDouble() ?? 14,
+        fixed: m['f'] == 1,
+        points: [for (var i = 0; i + 1 < o.length; i += 2) Offset(o[i], o[i + 1])],
+      );
+    } catch (_) {
+      return null;
+    }
   }
 }
 
 const markColors = [Color(0xFFFFE066), Color(0xFF8CE99A), Color(0xFF74C0FC), Color(0xFFFFA8A8)];
-const noteInk = Color(0xFF1F2A44);
+const inkColors = [Color(0xFF1F2A44), Color(0xFFB5402F), Color(0xFF2E6B4A), Color(0xFF2F5C9E), Color(0xFFFFFFFF)];
 
-final _session = <String, List<PdfMark>>{};
+class MarkBook extends ChangeNotifier {
+  MarkBook._(this.key) {
+    try {
+      final saved = Vault.instance.blob(_blob);
+      if (saved != null) _marks = [for (final j in jsonDecode(saved) as List) ?PdfMark.fromJson(j)];
+    } catch (_) {}
+  }
 
-List<PdfMark> marksFor(String key) => _session.putIfAbsent(key, () => []);
+  static final _open = <String, MarkBook>{};
 
-void paintMarks(Canvas canvas, Rect pageRect, PdfPage page, List<PdfMark> marks, {PdfMark? selected}) {
-  final scale = pageRect.height / page.height;
-  for (final m in marks) {
-    if (m.page != page.pageNumber) continue;
-    if (identical(m, selected)) {
-      final b = m.bounds().inflate(3);
-      final r = PdfRect(b.left, b.bottom, b.right, b.top).toRectInDocument(page: page, pageRect: pageRect);
-      canvas.drawRRect(
-          RRect.fromRectAndRadius(r, Radius.circular(3 * scale)),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.5
-            ..color = const Color(0xFF4C8DFF));
+  static MarkBook of(Uint8List bytes) {
+    var h = 0x811c9dc5;
+    final step = max(1, bytes.length ~/ 4096);
+    for (var i = 0; i < bytes.length; i += step) {
+      h = ((h ^ bytes[i]) * 0x01000193) & 0xffffffff;
     }
-    if (m.rect != null) {
-      final r = m.rect!.toRectInDocument(page: page, pageRect: pageRect);
-      canvas.drawRRect(RRect.fromRectAndRadius(r, Radius.circular(2 * scale)), Paint()
-        ..color = m.color.withValues(alpha: .42)
-        ..blendMode = BlendMode.multiply);
-    } else if (m.at != null && m.text != null) {
-      final o = m.at!.toOffset(page: page, scaledPageSize: pageRect.size) + pageRect.topLeft;
-      final tp = TextPainter(
-        text: TextSpan(text: m.text, style: TextStyle(fontFamily: appFont, fontSize: Fs.xs * scale, color: m.color == markColors[0] ? noteInk : Color.lerp(m.color, Colors.black, .55), fontWeight: FontWeight.w600, height: 1.25)),
-        textDirection: ui.TextDirection.ltr,
-      )..layout(maxWidth: pageRect.right - o.dx - 8 * scale);
-      tp.paint(canvas, o.translate(0, -tp.height / 2));
+    final key = '${bytes.length}-${h.toRadixString(16)}';
+    return _open.putIfAbsent(key, () => MarkBook._(key));
+  }
+
+  @visibleForTesting
+  static void forget() => _open.clear();
+
+  final String key;
+  String get _blob => 'pdfmarks:$key';
+
+  List<PdfMark> _marks = [];
+  final _back = <List<PdfMark>>[], _ahead = <List<PdfMark>>[];
+
+  List<PdfMark> get marks => _marks;
+  bool get canUndo => _back.isNotEmpty;
+  bool get canRedo => _ahead.isNotEmpty;
+
+  PdfMark? byId(int? id) {
+    for (final m in _marks) {
+      if (m.id == id) return m;
     }
+    return null;
+  }
+
+  void show(List<PdfMark> next) {
+    _marks = next;
+    notifyListeners();
+  }
+
+  void commit(List<PdfMark> next, {List<PdfMark>? before}) {
+    _back.add(before ?? _marks);
+    if (_back.length > 100) _back.removeAt(0);
+    _ahead.clear();
+    _marks = next;
+    _keep();
+  }
+
+  void put(PdfMark m, {List<PdfMark>? before}) => commit([for (final x in _marks) x.id == m.id ? m : x, if (byId(m.id) == null) m], before: before);
+
+  void remove(int id) => commit([for (final x in _marks) if (x.id != id) x]);
+
+  bool undo() => _swap(_back, _ahead);
+  bool redo() => _swap(_ahead, _back);
+
+  bool _swap(List<List<PdfMark>> from, List<List<PdfMark>> to) {
+    if (from.isEmpty) return false;
+    to.add(_marks);
+    _marks = from.removeLast();
+    _keep();
+    return true;
+  }
+
+  void _keep() {
+    notifyListeners();
+    try {
+      Vault.instance.setBlob(_blob, _marks.isEmpty ? null : jsonEncode([for (final m in _marks) m.toJson()]));
+    } catch (_) {}
   }
 }
 
-Future<Uint8List> exportMarked(Uint8List source, String name, List<PdfMark> marks) async {
-  final doc = await PdfDocument.openData(source, sourceName: 'export:$name:${DateTime.now().microsecondsSinceEpoch}');
+void paintMark(Canvas canvas, PdfMark m, Offset origin, double scale) {
+  canvas.save();
+  canvas.translate(origin.dx, origin.dy);
+  canvas.scale(scale);
+  switch (m.kind) {
+    case MarkKind.box:
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(m.rect, const Radius.circular(2)),
+          Paint()
+            ..color = m.color.withValues(alpha: .42)
+            ..blendMode = BlendMode.multiply);
+    case MarkKind.frame:
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(m.rect, const Radius.circular(3)),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = PdfMark.pen
+            ..color = m.color);
+    case MarkKind.ink:
+      canvas.drawPath(
+          strokePath(m._stroke(m.rect)),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = PdfMark.pen
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round
+            ..color = m.color);
+    case MarkKind.text:
+      final tp = PdfMark.painter(m.text, m.size, m.color, m.rect.width);
+      tp.paint(canvas, m.rect.topLeft);
+      tp.dispose();
+  }
+  canvas.restore();
+}
+
+Path strokePath(List<Offset> l) {
+  final p = Path();
+  if (l.isEmpty) return p;
+  p.moveTo(l.first.dx, l.first.dy);
+  if (l.length < 3) {
+    p.lineTo(l.last.dx + (l.length == 1 ? .01 : 0), l.last.dy);
+    return p;
+  }
+  for (var i = 1; i < l.length - 1; i++) {
+    final m = (l[i] + l[i + 1]) / 2;
+    p.quadraticBezierTo(l[i].dx, l[i].dy, m.dx, m.dy);
+  }
+  p.lineTo(l.last.dx, l.last.dy);
+  return p;
+}
+
+void paintMarks(Canvas canvas, Rect pageRect, int page, double pageHeight, List<PdfMark> marks, {int? hide}) {
+  final scale = pageRect.height / pageHeight;
+  for (final m in marks) {
+    if (m.page == page && m.id != hide) paintMark(canvas, m, pageRect.topLeft, scale);
+  }
+}
+
+Future<Uint8List> exportMarked(Uint8List source, String name, List<PdfMark> marks, {String? password}) async {
+  final doc = await PdfDocument.openData(source, sourceName: 'export:$name:${DateTime.now().microsecondsSinceEpoch}', passwordProvider: password == null ? null : createSimplePasswordProvider(password));
   final extra = <PdfDocument>[];
   try {
     final marked = {for (final m in marks) m.page};
@@ -87,29 +270,22 @@ Future<Uint8List> exportMarked(Uint8List source, String name, List<PdfMark> mark
         pages.add(p);
         continue;
       }
-      const k = 2.5;
+      final k = min(2.8, 4200 / max(p.width, p.height));
       final w = (p.width * k).round(), h = (p.height * k).round();
       final raw = await p.render(fullWidth: w.toDouble(), fullHeight: h.toDouble(), backgroundColor: 0xFFFFFFFF);
-      if (raw == null) {
-        pages.add(p);
-        continue;
-      }
+      if (raw == null) throw StateError('page ${p.pageNumber}');
       final base = await raw.createImage();
       raw.dispose();
       final rec = ui.PictureRecorder();
       final canvas = Canvas(rec);
       canvas.drawImage(base, Offset.zero, Paint());
-      paintMarks(canvas, Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()), p, marks);
+      paintMarks(canvas, Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()), p.pageNumber, p.height, marks);
       final out = await rec.endRecording().toImage(w, h);
       final bd = await out.toByteData(format: ui.ImageByteFormat.rawRgba);
       base.dispose();
       out.dispose();
-      if (bd == null) {
-        pages.add(p);
-        continue;
-      }
-      final im = img.Image.fromBytes(width: w, height: h, bytes: bd.buffer, numChannels: 4, order: img.ChannelOrder.rgba);
-      final jpg = img.encodeJpg(im, quality: 90);
+      if (bd == null) throw StateError('page ${p.pageNumber}');
+      final jpg = await compute(_jpg, (bd.buffer.asUint8List(), w, h));
       final one = await PdfDocument.createFromJpegData(jpg, width: p.width, height: p.height, sourceName: 'mark:${p.pageNumber}:${DateTime.now().microsecondsSinceEpoch}');
       extra.add(one);
       pages.add(one.pages.first);
@@ -124,146 +300,4 @@ Future<Uint8List> exportMarked(Uint8List source, String name, List<PdfMark> mark
   }
 }
 
-Map<String, String> _info(Uint8List bytes) {
-  final head = latin1.decode(bytes.sublist(0, bytes.length.clamp(0, 2 << 20)));
-  final tail = bytes.length > 2 << 20 ? latin1.decode(bytes.sublist(bytes.length - (256 << 10))) : '';
-  final all = '$head\n$tail';
-  String? field(String k) {
-    final m = RegExp('/$k\\s*\\(((?:\\\\.|[^\\\\)])*)\\)').allMatches(all).lastOrNull;
-    if (m != null) return _pdfString(m.group(1)!);
-    final h = RegExp('/$k\\s*<([0-9A-Fa-f\\s]+)>').allMatches(all).lastOrNull;
-    if (h != null) return _hexString(h.group(1)!);
-    return null;
-  }
-
-  final out = <String, String>{};
-  final v = RegExp(r'%PDF-(\d\.\d)').firstMatch(head);
-  if (v != null) out['version'] = v.group(1)!;
-  for (final k in ['Title', 'Author', 'Subject', 'Keywords', 'Creator', 'Producer', 'CreationDate', 'ModDate']) {
-    final x = field(k);
-    if (x != null && x.trim().isNotEmpty) out[k] = x.trim();
-  }
-  if (all.contains('/Encrypt')) out['encrypted'] = '1';
-  return out;
-}
-
-String _pdfString(String s) {
-  final b = StringBuffer();
-  for (var i = 0; i < s.length; i++) {
-    final c = s[i];
-    if (c != '\\' || i == s.length - 1) {
-      b.write(c);
-      continue;
-    }
-    final n = s[++i];
-    switch (n) {
-      case 'n':
-        b.write('\n');
-      case 'r':
-        b.write('\r');
-      case 't':
-        b.write('\t');
-      case '(' || ')' || '\\':
-        b.write(n);
-      default:
-        if (RegExp(r'[0-7]').hasMatch(n)) {
-          var oct = n;
-          while (oct.length < 3 && i + 1 < s.length && RegExp(r'[0-7]').hasMatch(s[i + 1])) {
-            oct += s[++i];
-          }
-          b.writeCharCode(int.parse(oct, radix: 8));
-        } else {
-          b.write(n);
-        }
-    }
-  }
-  final r = b.toString();
-  if (r.startsWith('þÿ')) {
-    final units = r.codeUnits.sublist(2);
-    return String.fromCharCodes([for (var i = 0; i + 1 < units.length; i += 2) (units[i] << 8) | units[i + 1]]);
-  }
-  return r;
-}
-
-String _hexString(String h) {
-  final clean = h.replaceAll(RegExp(r'\s'), '');
-  final bytes = [for (var i = 0; i + 1 < clean.length; i += 2) int.parse(clean.substring(i, i + 2), radix: 16)];
-  if (bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) {
-    return String.fromCharCodes([for (var i = 2; i + 1 < bytes.length; i += 2) (bytes[i] << 8) | bytes[i + 1]]);
-  }
-  return latin1.decode(bytes, allowInvalid: true);
-}
-
-DateTime? _pdfDate(String? s) {
-  if (s == null) return null;
-  final m = RegExp(r'D?:?(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?').firstMatch(s);
-  if (m == null) return null;
-  int g(int i, int d) => int.tryParse(m.group(i) ?? '') ?? d;
-  return DateTime(g(1, 2000), g(2, 1), g(3, 1), g(4, 0), g(5, 0), g(6, 0));
-}
-
-Future<void> showFileInfo(BuildContext context, {required String name, required Uint8List bytes, String? path, int pages = 0, required String size}) async {
-  final isPdf = name.toLowerCase().endsWith('.pdf');
-  final info = isPdf ? _info(bytes) : <String, String>{};
-  final st = path == null ? null : await statFile(path);
-  if (!context.mounted) return;
-  final f = DateFormat(Lang.es ? "d MMM y, $hourFmt" : "MMM d, y, $hourFmt", Lang.code);
-  String? d(DateTime? x) => x == null ? null : f.format(x);
-  final rows = <(String, String?)>[
-    (tr('Name', 'Nombre'), name),
-    (tr('Size', 'Tamaño'), size),
-    if (pages > 0) (tr('Pages', 'Páginas'), '$pages'),
-    if (info['version'] != null) (tr('PDF version', 'Versión PDF'), info['version']),
-    (tr('Title', 'Título'), info['Title']),
-    (tr('Author', 'Autor'), info['Author']),
-    (tr('Subject', 'Asunto'), info['Subject']),
-    (tr('Keywords', 'Palabras clave'), info['Keywords']),
-    (tr('Created with', 'Creado con'), info['Creator']),
-    (tr('Produced by', 'Generado por'), info['Producer']),
-    (tr('Created (PDF)', 'Creado (PDF)'), d(_pdfDate(info['CreationDate']))),
-    (tr('Modified (PDF)', 'Modificado (PDF)'), d(_pdfDate(info['ModDate']))),
-    if (st != null) ...[
-      (tr('Created on disk', 'Creado en el disco'), d(st.created)),
-      (tr('Modified on disk', 'Modificado en el disco'), d(st.modified)),
-      (tr('Last opened', 'Último acceso'), d(st.accessed)),
-    ],
-    if (path != null) (tr('Location', 'Ubicación'), path),
-    if (info['encrypted'] != null) (tr('Protection', 'Protección'), tr('Encrypted or restricted', 'Con cifrado o permisos')),
-  ].where((r) => r.$2 != null && r.$2!.isNotEmpty).toList();
-  await showSqDialog<void>(
-    context,
-    width: 460,
-    builder: (ctx) => Padding(
-      padding: const EdgeInsets.all(Sp.xl),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Icon(Ic.info, size: 18, color: C.muted),
-          const SizedBox(width: Sp.sm),
-          Expanded(child: Text(tr('File info', 'Información del archivo'), style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: C.text))),
-          IconBtn(Ic.x, tip: tr('Close', 'Cerrar'), size: 28, iconSize: 14, onTap: () => Navigator.pop(ctx)),
-        ]),
-        const SizedBox(height: Sp.md),
-        Container(
-          decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.md), border: Border.all(color: C.line)),
-          padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.xs),
-          child: Column(children: [
-            for (var i = 0; i < rows.length; i++)
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: C.lineSoft))),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SizedBox(width: 150, child: Text(rows[i].$1, style: TextStyle(fontSize: Fs.sm, color: C.faint))),
-                  Expanded(child: SelectableText(rows[i].$2!, style: TextStyle(fontSize: Fs.sm, color: C.text, fontWeight: FontWeight.w500))),
-                ]),
-              ),
-          ]),
-        ),
-        if (isPdf && info.keys.where((k) => k != 'version' && k != 'encrypted').isEmpty)
-          Padding(
-            padding: EdgeInsets.only(top: Sp.sm),
-            child: Text(tr('This PDF doesn\'t store its own title, author or dates.', 'Este PDF no guarda título, autor ni fechas propias.'), style: TextStyle(fontSize: Fs.xs, color: C.faint)),
-          ),
-      ]),
-    ),
-  );
-}
+Uint8List _jpg((Uint8List, int, int) p) => img.encodeJpg(img.Image.fromBytes(width: p.$2, height: p.$3, bytes: p.$1.buffer, bytesOffset: p.$1.offsetInBytes, numChannels: 4, order: img.ChannelOrder.rgba), quality: 92);

@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../app/native/win_native.dart';
+import '../../logic/office.dart';
 import '../kit.dart';
 import 'file_kind.dart';
 
@@ -21,6 +23,17 @@ class FileFace extends StatefulWidget {
 }
 
 final _heads = <String, String>{};
+
+String _opening((String, Uint8List) p) {
+  final l = switch (readPeek(p)) {
+    PeekDoc(:final blocks) => [for (final b in blocks.where((b) => b.kind != DocKind.slide).take(12)) '${b.marker}${b.marker.isEmpty ? '' : ' '}${b.text}'],
+    PeekSheets(:final sheets) => [for (final r in sheets.first.$2.take(14)) r.take(6).join('   ')],
+    PeekText(:final markdown) => markdown.split('\n').take(16).toList(),
+    _ => const <String>[],
+  };
+  final t = l.join('\n');
+  return t.length > 1400 ? t.substring(0, 1400) : t;
+}
 
 class _FileFaceState extends State<FileFace> {
   Uint8List? _img;
@@ -65,9 +78,17 @@ class _FileFaceState extends State<FileFace> {
         setState(() => _doc = d);
         return;
       }
-      if (kind == 'other' || (kind != 'img' && _head != null)) return;
+      final ext = fileExt(widget.name);
+      if (kind == 'other' || kind == 'audio' || oldOffice.contains(ext) || (kind != 'img' && _head != null)) return;
       final b = widget.bytes ?? (path == null ? null : await readNativeFile(path));
       if (b == null || !mounted || path != widget.path) return;
+      if (peekExts.contains(ext)) {
+        if (b.length > 12 << 20) return;
+        final t = await compute(_opening, (ext, b));
+        if (!mounted || path != widget.path || t.isEmpty) return;
+        if (path != null) _heads[path] = t;
+        return setState(() => _head = t);
+      }
       setState(() {
         if (kind == 'img') {
           _img = b;
