@@ -51,6 +51,8 @@ typedef OutlineItem = ({String title, int depth, String place, double at});
 
 abstract interface class ReaderPort {
   void turn(int dir);
+
+  void nudge(int dir);
   void go(String place, {int? to, bool light});
   void clear();
   void refresh();
@@ -62,11 +64,15 @@ class ReaderCtl {
   final pick = ValueNotifier<ReaderPick?>(null);
   final outline = ValueNotifier<List<OutlineItem>>(const []);
   Future<List<FindHit>> Function(String q)? find;
+
+  (String, List<FindHit>)? found;
   void Function(int dir)? zoom;
   VoidCallback? onEnd;
   VoidCallback? onCenter;
   ValueChanged<String>? onLink;
   ValueChanged<String>? onJump;
+
+  ValueChanged<String>? onExact;
   void Function(String text, String? place, Offset at)? onNote;
   String endLabel = '';
 
@@ -78,8 +84,10 @@ class ReaderCtl {
 }
 
 class InkIcon extends StatelessWidget {
-  const InkIcon(this.icon, {super.key, required this.skin, required this.tip, required this.onTap, this.on = false, this.size = 40, this.tint});
-  final IconData icon;
+  const InkIcon(this.icon, {super.key, required this.skin, required this.tip, required this.onTap, this.on = false, this.size = 40, this.tint, this.glyph});
+  final IconData? icon;
+
+  final Widget? glyph;
   final ReaderSkin skin;
   final String tip;
   final VoidCallback? onTap;
@@ -100,9 +108,99 @@ class InkIcon extends StatelessWidget {
             hoverColor: skin.hover,
             onColor: skin.hover,
             on: on,
-            builder: (h) => SizedBox(width: size, height: size, child: Icon(icon, size: 19, color: tint ?? (h || on ? skin.title : skin.soft))),
+            builder: (h) => SizedBox(width: size, height: size, child: glyph != null ? Center(child: glyph) : Icon(icon, size: 19, color: tint ?? (h || on ? skin.title : skin.soft))),
           ),
         ),
+      );
+}
+
+class WayGlyph extends StatelessWidget {
+  const WayGlyph({super.key, required this.scroll, required this.color, this.size = 19});
+  final bool scroll;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _WayPainter(scroll, color));
+}
+
+class _WayPainter extends CustomPainter {
+  const _WayPainter(this.scroll, this.color);
+  final bool scroll;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 24, p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5 * k
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    Offset at(double x, double y) => Offset(x * k, y * k);
+    if (scroll) {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromPoints(at(5.5, 7), at(18.5, 17)), Radius.circular(2 * k)), p);
+      for (final up in const [true, false]) {
+        double y(double v) => up ? v : 24 - v;
+        canvas.drawPath(
+            Path()
+              ..moveTo(5.5 * k, y(2) * k)
+              ..lineTo(5.5 * k, y(2.6) * k)
+              ..quadraticBezierTo(5.5 * k, y(4) * k, 7.2 * k, y(4) * k)
+              ..lineTo(16.8 * k, y(4) * k)
+              ..quadraticBezierTo(18.5 * k, y(4) * k, 18.5 * k, y(2.6) * k)
+              ..lineTo(18.5 * k, y(2) * k),
+            p);
+      }
+      return;
+    }
+    for (final s in const [-1, 1]) {
+      double x(double v) => 12 + s * v;
+      canvas.drawPath(
+          Path()
+            ..moveTo(12 * k, 7 * k)
+            ..quadraticBezierTo(x(4) * k, 4 * k, x(9.5) * k, 5 * k)
+            ..lineTo(x(9.5) * k, 17.5 * k)
+            ..quadraticBezierTo(x(4) * k, 16.5 * k, 12 * k, 19.5 * k),
+          p);
+    }
+    canvas.drawLine(at(12, 7), at(12, 19.5), p);
+  }
+
+  @override
+  bool shouldRepaint(_WayPainter old) => old.scroll != scroll || old.color != color;
+}
+
+class WaySwitch extends StatelessWidget {
+  const WaySwitch({super.key, required this.scroll, required this.skin, required this.onTap});
+  final bool scroll;
+  final ReaderSkin skin;
+  final ValueChanged<bool>? onTap;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.symmetric(horizontal: Sp.xs),
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(color: skin.hover, borderRadius: BorderRadius.circular(R.pill)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (final v in const [false, true])
+            Tooltip(
+              message: v ? tr('From top to bottom  V', 'De arriba abajo  V') : tr('Open book  V', 'Libro abierto  V'),
+              child: Semantics(
+                button: true,
+                selected: v == scroll,
+                label: v ? tr('From top to bottom', 'De arriba abajo') : tr('Open book', 'Libro abierto'),
+                child: Hover(
+                  onTap: onTap == null || v == scroll ? null : () => onTap!(v),
+                  r: R.pill,
+                  scale: .95,
+                  color: v == scroll ? skin.bar : Colors.transparent,
+                  hoverColor: v == scroll ? skin.bar : skin.hover,
+                  builder: (h) => SizedBox(width: 40, height: 32, child: Center(child: WayGlyph(scroll: v, color: h || v == scroll ? skin.title : skin.soft))),
+                ),
+              ),
+            ),
+        ]),
       );
 }
 

@@ -92,7 +92,7 @@ class ReadMark {
 
 List<ReadMark> marksOf(Book b) => [for (final m in b.marks) if (ReadMark.read(m) case final ReadMark x when _fits(b, x)) x];
 
-bool _fits(Book b, ReadMark m) => m.page > 0 == b.isPdf;
+bool _fits(Book b, ReadMark m) => m.page > 0 == b.bySheet;
 
 void keepMarks(Book b, List<ReadMark> l) {
   b.marks = [
@@ -103,6 +103,13 @@ void keepMarks(Book b, List<ReadMark> l) {
 }
 
 bool placeFits(String place, {required bool pdf}) => place.isEmpty || place.contains(':') != pdf;
+
+String sheetPlace(int page, [double down = 0]) => down < .01 ? '$page' : '$page@${down.toStringAsFixed(3)}';
+
+(int, double) readSheet(String s) {
+  final p = s.split(':').first.split('@');
+  return (int.tryParse(p.first) ?? 0, p.length > 1 ? (double.tryParse(p[1]) ?? 0).clamp(0, 1).toDouble() : 0);
+}
 
 bool alreadyQuoted(String body, String cite) => '\n$body\n'.contains('\n$cite\n');
 

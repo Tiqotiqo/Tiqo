@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -5,22 +6,22 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../../app/icons.dart';
 import '../../app/lang.dart';
-import '../../logic/epub.dart' show foldText;
 import '../kit.dart';
 import 'marker.dart';
 import 'read_marks.dart';
 import 'reader_kit.dart';
 import 'reader_skin.dart';
+import 'sheets.dart';
 
 class PdfBody extends StatefulWidget {
-  const PdfBody({super.key, required this.path, required this.prefs, required this.ctl, required this.start, required this.marks, required this.insets, required this.onPages});
-  final String path;
+  const PdfBody({super.key, required this.source, required this.prefs, required this.ctl, required this.start, required this.marks, required this.insets, required this.outline});
+  final PdfSheets source;
   final ReaderPrefs prefs;
   final ReaderCtl ctl;
-  final int start;
+  final String start;
   final List<ReadMark> marks;
   final EdgeInsets insets;
-  final ValueChanged<int> onPages;
+  final List<OutlineItem> outline;
 
   @override
   State<PdfBody> createState() => _PdfBodyState();
@@ -41,6 +42,30 @@ Color beforeNight(Color want, PaperTone tone) {
   return Color.from(alpha: 1, red: at(.57 * r - 1.43 * g - .14 * b + 1), green: at(-.43 * r - .43 * g - .14 * b + 1), blue: at(-.43 * r - 1.43 * g + .86 * b + 1));
 }
 
+Widget inTone(ReaderPrefs prefs, Widget body) {
+  final tone = prefs.tone, skin = prefs.skin;
+  if (skin.dark) {
+    body = ColorFiltered(colorFilter: _night, child: body);
+    body = ColorFiltered(colorFilter: ColorFilter.mode(_nightInk(tone), BlendMode.multiply), child: body);
+    if (tone != PaperTone.black) body = ColorFiltered(colorFilter: ColorFilter.mode(skin.page, BlendMode.lighten), child: body);
+  }
+  if (tone == PaperTone.sepia) body = ColorFiltered(colorFilter: ColorFilter.mode(skin.page, BlendMode.multiply), child: body);
+  return body;
+}
+
+List<List<double>> pdfBoxes(PdfPageTextRange r) => [for (final f in r.enumerateFragmentBoundingRects()) [f.bounds.left, f.bounds.top, f.bounds.right, f.bounds.bottom]];
+
+void paintSheetMarks(Canvas c, Rect rect, PdfPage p, List<ReadMark> marks, (int, List<List<double>>)? lit, ReaderPrefs prefs) {
+  final skin = prefs.skin, tone = prefs.tone;
+  List<Rect> lines(List<List<double>> boxes) => joinLines([for (final b in boxes) PdfRect(b[0], b[1], b[2], b[3]).toRectInDocument(page: p, pageRect: rect).inflate(1)]);
+  Color? ink(int i) => skin.dark ? beforeNight(Color.alphaBlend(markerOn(i, true), skin.page), tone) : null;
+
+  for (final m in marks) {
+    if (!m.flag && m.page == p.pageNumber) drawMarker(c, lines(m.boxes), m.ink, dark: false, seed: m.id.hashCode, blend: BlendMode.multiply, color: ink(m.ink));
+  }
+  if (lit case (final page, final boxes) when page == p.pageNumber - 1) drawMarker(c, lines(boxes), 0, dark: false, blend: BlendMode.multiply, color: ink(0) ?? const Color(0xB3FFB020));
+}
+
 List<Rect> joinLines(Iterable<Rect> boxes) {
   final out = <Rect>[];
   for (final b in boxes) {
@@ -59,11 +84,13 @@ List<Rect> joinLines(Iterable<Rect> boxes) {
 class _PdfBodyState extends State<PdfBody> implements ReaderPort {
   final _pdf = PdfViewerController();
   final _view = GlobalKey();
-  PdfDocument? _doc;
-  late int _page = max(1, widget.start);
+  PdfDocument get _doc => widget.source.doc;
+  late int _page = widget.source.at(widget.start).$1 + 1;
+  late final double _down = widget.source.at(widget.start).$2;
   String _text = '';
   int _ask = 0;
-  int _finding = 0;
+  bool _placed = false;
+  Timer? _tell;
   (int, List<List<double>>)? _lit;
   PdfTextSelection? _selection;
   int _pickAsk = 0;
@@ -74,7 +101,6 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
     super.initState();
     widget.ctl
       ..port = this
-      ..find = _find
       ..zoom = (d) {
         if (_pdf.isReady) d > 0 ? _pdf.zoomUp() : _pdf.zoomDown();
       };
@@ -84,62 +110,55 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
   void didUpdateWidget(PdfBody old) {
     super.didUpdateWidget(old);
     widget.ctl.port = this;
+    if (old.outline != widget.outline) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _seen(ReadMove.still) : null);
   }
 
-  int get _count => _doc?.pages.length ?? 0;
+  @override
+  void dispose() {
+    _tell?.cancel();
+    if (_placed) _pdf.removeListener(_moved);
+    super.dispose();
+  }
 
-  Future<void> _ready(PdfDocument doc) async {
-    _doc = doc;
-    widget.onPages(doc.pages.length);
-    _seen(ReadMove.still);
-    final out = <OutlineItem>[];
-    void walk(List<PdfOutlineNode> l, int depth) {
-      for (final n in l) {
-        final p = n.dest?.pageNumber;
-        if (p != null && n.title.trim().isNotEmpty) out.add((title: n.title.replaceAll(RegExp(r'\s+'), ' ').trim(), depth: min(depth, 4), place: '$p', at: (p - 1) / doc.pages.length));
-        if (out.length < 3000) walk(n.children, depth + 1);
-      }
+  int get _count => _doc.pages.length;
+
+  double get _eye => widget.insets.top + (_pdf.viewSize.height - widget.insets.top) / 3;
+
+  void _ready() {
+    if (_down > 0) {
+      final r = _pdf.layout.pageLayouts[_page - 1], z = _pdf.currentZoom;
+      final y = r.top + r.height * _down + (_pdf.viewSize.height / 2 - _eye) / z;
+      _pdf.goTo(_pdf.calcMatrixFor(Offset(_pdf.centerPosition.dx, y), zoom: z), duration: Duration.zero);
     }
-
-    try {
-      walk(await doc.loadOutline(), 0);
-    } catch (_) {}
-    if (!mounted) return;
-    widget.ctl.outline.value = out;
+    _placed = true;
+    _pdf.addListener(_moved);
     _seen(ReadMove.still);
   }
+
+  void _moved() => _tell ??= Timer(const Duration(milliseconds: 220), () {
+        _tell = null;
+        if (!mounted || !_pdf.isReady) return;
+        final v = _pdf.visibleRect, y = v.top + _eye / _pdf.currentZoom, l = _pdf.layout.pageLayouts;
+        var p = _page.clamp(1, l.length);
+        while (p > 1 && y < l[p - 1].top) {
+          p--;
+        }
+        while (p < l.length && y > l[p].top) {
+          p++;
+        }
+        final r = l[p - 1], f = ((y - r.top) / r.height).clamp(0.0, 1.0);
+        widget.ctl.onExact?.call(widget.source.placeOf(p - 1, f));
+      });
 
   Future<void> _seen(ReadMove move) async {
-    final n = _count;
-    if (n == 0) return;
-    final p = _page.clamp(1, n), ask = ++_ask;
-    void tell(ReadMove m) {
-      final o = widget.ctl.outline.value;
-      var at = -1;
-      for (var i = 0; i < o.length; i++) {
-        if (int.parse(o[i].place) <= p) at = i;
-      }
-      final end = [for (final x in o.skip(at + 1)) if (int.parse(x.place) > p) int.parse(x.place) - 1].firstOrNull ?? n;
-      widget.ctl.now.value = ReaderNow(
-        place: '$p',
-        from: (p - 1) * pageUnit,
-        to: p * pageUnit,
-        total: n * pageUnit,
-        chapter: at < 0 ? '' : o[at].title,
-        chapterLeft: max(0, end - p) * pageUnit,
-        text: _text,
-        move: m,
-        last: p >= n,
-        first: p <= 1,
-      );
-    }
-
+    final p = _page.clamp(1, _count) - 1, ask = ++_ask;
+    void tell(ReadMove m) => widget.ctl.now.value = widget.source.now(p, p, widget.outline, text: _text, move: m);
     _text = '';
     tell(move);
     try {
-      final t = await _doc!.pages[p - 1].loadText();
+      final t = await widget.source.textOf(p);
       if (!mounted || ask != _ask) return;
-      _text = t?.fullText.trim() ?? '';
+      _text = t;
       tell(ReadMove.still);
     } catch (_) {}
   }
@@ -153,9 +172,16 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
   }
 
   @override
+  void nudge(int dir) {
+    if (!_pdf.isReady) return;
+    _pdf.goTo(_pdf.calcMatrixFor(_pdf.centerPosition + Offset(0, dir * 120 / _pdf.currentZoom), zoom: _pdf.currentZoom), duration: reduceMotion ? Duration.zero : Mo.fast);
+  }
+
+  @override
   void go(String place, {int? to, bool light = false}) {
-    final p = int.tryParse(place.split(':').first);
-    if (p == null || !_pdf.isReady) return;
+    if (!_pdf.isReady) return;
+    final p = readSheet(place).$1;
+    if (p < 1) return;
     _next = ReadMove.jump;
     final page = p.clamp(1, _count);
     _slideTo(page, reduceMotion || (page - _page).abs() > 3 ? Duration.zero : Mo.panel);
@@ -173,11 +199,11 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
   }
 
   Future<void> _light(int page, int char, int length) async {
-    final t = await _doc!.pages[page - 1].loadStructuredText();
+    final t = await widget.source.letters(page - 1);
     if (!mounted) return;
     final end = min(t.fullText.length, char + length);
     if (end <= char) return;
-    setState(() => _lit = (page, _boxes(PdfPageTextRange(pageText: t, start: char, end: end))));
+    setState(() => _lit = (page - 1, pdfBoxes(PdfPageTextRange(pageText: t, start: char, end: end))));
     _pdf.invalidate();
     Future.delayed(const Duration(seconds: 2), () {
       if (!mounted) return;
@@ -185,8 +211,6 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
       if (_pdf.isReady) _pdf.invalidate();
     });
   }
-
-  static List<List<double>> _boxes(PdfPageTextRange r) => [for (final f in r.enumerateFragmentBoundingRects()) [f.bounds.left, f.bounds.top, f.bounds.right, f.bounds.bottom]];
 
   @override
   void clear() {
@@ -202,37 +226,6 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
     if (_pdf.isReady) _pdf.invalidate();
   }
 
-  Future<List<FindHit>> _find(String query) async {
-    final q = foldText(query.trim());
-    final mine = ++_finding;
-    final out = <FindHit>[];
-    if (q.length < 2 || _doc == null) return out;
-    for (final p in _doc!.pages) {
-      String t;
-      try {
-        t = (await p.loadStructuredText()).fullText;
-      } catch (_) {
-        continue;
-      }
-      if (!mounted || mine != _finding) return const [];
-      final f = foldText(t);
-      for (var at = f.indexOf(q); at >= 0; at = f.indexOf(q, at + q.length)) {
-        final a = max(0, at - 42), z = min(t.length, at + q.length + 70);
-        String flat(String s) => s.replaceAll(RegExp(r'\s+'), ' ');
-        out.add((
-          place: '${p.pageNumber}:$at',
-          length: q.length,
-          before: '${a > 0 ? '…' : ''}${flat(t.substring(a, at))}',
-          found: flat(t.substring(at, at + q.length)),
-          after: '${flat(t.substring(at + q.length, z))}${z < t.length ? '…' : ''}',
-          where: tr('Page ${p.pageNumber}', 'Página ${p.pageNumber}'),
-        ));
-        if (out.length >= 200) return out;
-      }
-    }
-    return out;
-  }
-
   Future<void> _picked(PdfTextSelection s) async {
     _selection = s;
     final ask = ++_pickAsk;
@@ -246,7 +239,7 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
     if (!mounted || ask != _pickAsk || ranges.isEmpty) return;
     final r = ranges.first;
     final text = ranges.map((x) => x.text).join('\n').replaceAll(RegExp(r'-\s*\n\s*(?=[a-záéíóúñü])'), '').replaceAll(RegExp(r'\s*\n\s*'), ' ').trim();
-    final boxes = _boxes(r);
+    final boxes = pdfBoxes(r);
     final rect = _onScreen(r.pageNumber, boxes);
     if (text.isEmpty || rect == null) return;
     widget.ctl.pick.value = ReaderPick(text: text, rect: rect, fresh: ReadMark(page: r.pageNumber, boxes: boxes, text: text, chapter: widget.ctl.now.value?.chapter ?? ''));
@@ -255,7 +248,7 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
   Rect? _onScreen(int page, List<List<double>> boxes) {
     final host = context.findRenderObject();
     if (host is! RenderBox || boxes.isEmpty || !_pdf.isReady) return null;
-    final p = _doc!.pages[page - 1], at = _pdf.layout.pageLayouts[page - 1];
+    final p = _doc.pages[page - 1], at = _pdf.layout.pageLayouts[page - 1];
     Rect? out;
     for (final b in boxes) {
       final r = PdfRect(b[0], b[1], b[2], b[3]).toRectInDocument(page: p, pageRect: at);
@@ -285,23 +278,12 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
     return true;
   }
 
-  void _paint(Canvas c, Rect rect, PdfPage p) {
-    final skin = widget.prefs.skin, tone = widget.prefs.tone;
-    List<Rect> lines(List<List<double>> boxes) => joinLines([for (final b in boxes) PdfRect(b[0], b[1], b[2], b[3]).toRectInDocument(page: p, pageRect: rect).inflate(1)]);
-    Color? ink(int i) => skin.dark ? beforeNight(Color.alphaBlend(markerOn(i, true), skin.page), tone) : null;
-
-    for (final m in widget.marks) {
-      if (!m.flag && m.page == p.pageNumber) drawMarker(c, lines(m.boxes), m.ink, dark: false, seed: m.id.hashCode, blend: BlendMode.multiply, color: ink(m.ink));
-    }
-    if (_lit case (final page, final boxes) when page == p.pageNumber) drawMarker(c, lines(boxes), 0, dark: false, blend: BlendMode.multiply, color: ink(0) ?? const Color(0xB3FFB020));
-  }
-
   @override
   Widget build(BuildContext context) {
     final tone = widget.prefs.tone, skin = widget.prefs.skin;
     final phone = MediaQuery.sizeOf(context).width < 600;
-    Widget body = PdfViewer.file(
-      widget.path,
+    Widget body = PdfViewer(
+      PdfDocumentRefDirect(_doc, autoDispose: false),
       key: _view,
       controller: _pdf,
       initialPageNumber: _page,
@@ -312,7 +294,7 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
         // ignore: deprecated_member_use
         calculateInitialZoom: (doc, _, fit, cover) => min(cover, 900 / doc.pages.first.width),
         pageDropShadow: skin.dark ? null : BoxShadow(color: Colors.black.withValues(alpha: .18), blurRadius: 18, offset: const Offset(0, 6), spreadRadius: -4),
-        loadingBannerBuilder: (_, _, _) => Center(child: BlockLoader(color: skin.dark ? Colors.black : skin.title)),
+        loadingBannerBuilder: (_, _, _) => Center(child: BlockLoader.page(color: skin.dark ? Colors.black : skin.title)),
         errorBannerBuilder: (_, e, _, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(Sp.xl),
@@ -323,7 +305,7 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
             ]),
           ),
         ),
-        onViewerReady: (doc, _) => _ready(doc),
+        onViewerReady: (_, _) => _ready(),
         onPageChanged: (p) {
           if (p == null || p == _page) return;
           _page = p;
@@ -334,7 +316,7 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
         onGeneralTap: (_, _, d) => _tap(d),
         textSelectionParams: PdfTextSelectionParams(onTextSelectionChange: _picked, showContextMenuAutomatically: false),
         buildContextMenu: (_, _) => null,
-        pagePaintCallbacks: [_paint],
+        pagePaintCallbacks: [(c, r, p) => paintSheetMarks(c, r, p, widget.marks, _lit, widget.prefs)],
         linkHandlerParams: PdfLinkHandlerParams(
           onLinkTap: (l) {
             if (l.url != null) return widget.ctl.onLink?.call('${l.url}');
@@ -345,12 +327,6 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
       ),
     );
     body = Theme(data: Theme.of(context).copyWith(textSelectionTheme: TextSelectionThemeData(selectionColor: Dk.blue.withValues(alpha: .28), selectionHandleColor: Dk.blue)), child: body);
-    if (skin.dark) {
-      body = ColorFiltered(colorFilter: _night, child: body);
-      body = ColorFiltered(colorFilter: ColorFilter.mode(_nightInk(tone), BlendMode.multiply), child: body);
-      if (tone != PaperTone.black) body = ColorFiltered(colorFilter: ColorFilter.mode(skin.page, BlendMode.lighten), child: body);
-    }
-    if (tone == PaperTone.sepia) body = ColorFiltered(colorFilter: ColorFilter.mode(skin.page, BlendMode.multiply), child: body);
-    return body;
+    return inTone(widget.prefs, body);
   }
 }

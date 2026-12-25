@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/lang.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
+import '../../data/vault.dart';
 
 enum PaperTone { app, paper, sepia, night, black }
 
@@ -40,7 +41,7 @@ class ReaderSkin {
 }
 
 class ReaderPrefs {
-  const ReaderPrefs({this.size = 19, this.font = 'serif', this.air = 1, this.width = 1, this.tone = PaperTone.app, this.scroll = false, this.curl = true, this.justify = false, this.ruler = false, this.dim = 0});
+  const ReaderPrefs({this.size = 19, this.font = 'serif', this.air = 1, this.width = 1, this.tone = PaperTone.app, this.scroll = false, this.curl = true, this.justify = false, this.ruler = false, this.dim = 0, this.rtl = false, this.strip = 1});
 
   factory ReaderPrefs.load() {
     final s = AppState.instance;
@@ -55,10 +56,22 @@ class ReaderPrefs {
       justify: s.setting<bool>('rdJustify', false),
       ruler: s.setting<bool>('rdRuler', false),
       dim: s.setting<num>('rdDim', 0).toDouble().clamp(0, maxDim),
+      strip: s.setting<num>('rdStrip', 1).toDouble().clamp(minStrip, 1),
     );
   }
 
-  static const minSize = 14.0, maxSize = 32.0, maxDim = .7;
+  factory ReaderPrefs.of(Book b, {bool rtl = false, bool strips = false}) {
+    final p = ReaderPrefs.load();
+    return p.but(scroll: b.view.isEmpty ? p.scroll || strips : b.view == 'scroll', rtl: b.way.isEmpty ? rtl : b.way == 'rtl');
+  }
+
+  void keep(Book b, ReaderPrefs was) {
+    but(scroll: ReaderPrefs.load().scroll).save();
+    if (scroll != was.scroll) b.view = scroll ? 'scroll' : 'book';
+    if (rtl != was.rtl) b.way = rtl ? 'rtl' : 'ltr';
+  }
+
+  static const minSize = 14.0, maxSize = 32.0, maxDim = .7, minStrip = .3;
 
   final double size;
   final String font;
@@ -73,6 +86,10 @@ class ReaderPrefs {
 
   final double dim;
 
+  final bool rtl;
+
+  final double strip;
+
   ReaderSkin get skin => ReaderSkin.of(tone);
 
   bool opensInTwo(Size box) => !scroll && box.width >= 1000 && box.height >= 480;
@@ -86,7 +103,7 @@ class ReaderPrefs {
 
   TextStyle get face => font == 'serif' ? const TextStyle(fontFamily: 'Noto Serif', fontFamilyFallback: _serif) : TextStyle(fontFamily: font, fontFamilyFallback: const ['Inter']);
 
-  ReaderPrefs but({double? size, String? font, int? air, int? width, PaperTone? tone, bool? scroll, bool? curl, bool? justify, bool? ruler, double? dim}) => ReaderPrefs(size: size ?? this.size, font: font ?? this.font, air: air ?? this.air, width: width ?? this.width, tone: tone ?? this.tone, scroll: scroll ?? this.scroll, curl: curl ?? this.curl, justify: justify ?? this.justify, ruler: ruler ?? this.ruler, dim: dim ?? this.dim);
+  ReaderPrefs but({double? size, String? font, int? air, int? width, PaperTone? tone, bool? scroll, bool? curl, bool? justify, bool? ruler, double? dim, bool? rtl, double? strip}) => ReaderPrefs(size: size ?? this.size, font: font ?? this.font, air: air ?? this.air, width: width ?? this.width, tone: tone ?? this.tone, scroll: scroll ?? this.scroll, curl: curl ?? this.curl, justify: justify ?? this.justify, ruler: ruler ?? this.ruler, dim: dim ?? this.dim, rtl: rtl ?? this.rtl, strip: strip ?? this.strip);
 
   void save() {
     final s = AppState.instance;
@@ -100,5 +117,6 @@ class ReaderPrefs {
     s.setSettingQuiet('rdJustify', justify);
     s.setSettingQuiet('rdRuler', ruler);
     s.setSettingQuiet('rdDim', dim);
+    s.setSettingQuiet('rdStrip', strip);
   }
 }

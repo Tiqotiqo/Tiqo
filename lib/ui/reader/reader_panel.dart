@@ -14,8 +14,10 @@ import 'reader_skin.dart';
 enum PanelTab { chapters, marks, find }
 
 class ReaderPanel extends StatefulWidget {
-  const ReaderPanel({super.key, required this.ctl, required this.tab, required this.marks, required this.pageAt, required this.onGo, required this.onErase, required this.onExport, this.onClose, this.query = '', this.onQuery});
+  const ReaderPanel({super.key, required this.ctl, required this.tab, required this.marks, required this.pageAt, required this.onGo, required this.onErase, required this.onExport, this.onClose, this.query = '', this.onQuery, this.comic = false});
   final ReaderCtl ctl;
+
+  final bool comic;
   final PanelTab tab;
   final List<ReadMark> Function() marks;
   final int Function(double at) pageAt;
@@ -45,7 +47,12 @@ class _ReaderPanelState extends State<ReaderPanel> {
   @override
   void initState() {
     super.initState();
-    if (widget.query.isNotEmpty) _search(widget.query);
+    if (widget.ctl.found case (final q, final l) when q == widget.query) {
+      _hits = l;
+    } else if (widget.query.trim().length > 1) {
+      _busy = true;
+      _search(widget.query);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _showHere());
   }
 
@@ -85,6 +92,7 @@ class _ReaderPanelState extends State<ReaderPanel> {
     final mine = ++_ask;
     final r = await widget.ctl.find?.call(t) ?? const <FindHit>[];
     if (!mounted || mine != _ask) return;
+    widget.ctl.found = (t, r);
     setState(() {
       _hits = r;
       _busy = false;
@@ -133,6 +141,7 @@ class _ReaderPanelState extends State<ReaderPanel> {
 
   Widget _marks() {
     final all = widget.marks();
+    if (all.isEmpty && widget.comic) return _say(tr('Save a page with the ribbon at the top and it shows up here.', 'Guarda una página con la cinta de arriba y sale aquí.'));
     if (all.isEmpty) return _say(touchUI(context) ? tr('Press and hold on the text to highlight it. What you save shows up here.', 'Mantén pulsado el texto para subrayarlo. Lo que guardes sale aquí.') : tr('Drag over the text to highlight it. What you save shows up here.', 'Arrastra sobre el texto para subrayarlo. Lo que guardes sale aquí.'));
     final inks = {for (final m in all) if (!m.flag) m.ink}.toList()..sort();
     if (!inks.contains(_ink)) _ink = null;
@@ -218,7 +227,7 @@ class _ReaderPanelState extends State<ReaderPanel> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(padding: const EdgeInsets.fromLTRB(Sp.lg, 0, Sp.lg, Sp.sm), child: Field(controller: _q, autofocus: true, icon: Ic.search, hint: tr('A word or a phrase', 'Una palabra o una frase'), onChanged: _typed, onSubmit: (_) => _busy ? _jump = true : _first())),
       if (_busy && l == null)
-        const Padding(padding: EdgeInsets.all(Sp.xl), child: Center(child: BlockLoader()))
+        const Padding(padding: EdgeInsets.all(Sp.xl), child: Center(child: BlockLoader.page()))
       else if (l == null)
         _say(tr('Accents and capitals don\'t matter.', 'Dan igual las tildes y las mayúsculas.'))
       else if (l.isEmpty)
@@ -264,7 +273,7 @@ class _ReaderPanelState extends State<ReaderPanel> {
               child: SegTabs<PanelTab>(
                 value: _tab,
                 onChanged: (t) => setState(() => _tab = t),
-                items: [(PanelTab.chapters, tr('Contents', 'Índice'), null), (PanelTab.marks, tr('Highlights', 'Subrayado'), null), (PanelTab.find, tr('Search', 'Buscar'), null)],
+                items: [(PanelTab.chapters, tr('Contents', 'Índice'), null), (PanelTab.marks, widget.comic ? tr('Bookmarks', 'Marcadores') : tr('Highlights', 'Subrayado'), null), if (!widget.comic) (PanelTab.find, tr('Search', 'Buscar'), null)],
               ),
             ),
             if (widget.onClose != null) ...[const SizedBox(width: Sp.sm), IconBtn(Ic.x, size: 32, tip: tr('Close', 'Cerrar'), onTap: widget.onClose)],
@@ -281,9 +290,9 @@ class _ReaderPanelState extends State<ReaderPanel> {
 }
 
 class TypePanel extends StatelessWidget {
-  const TypePanel({super.key, required this.prefs, required this.pdf, required this.onChanged, this.onZoom});
+  const TypePanel({super.key, required this.prefs, required this.pdf, required this.onChanged, this.onZoom, this.comic = false});
   final ReaderPrefs prefs;
-  final bool pdf;
+  final bool pdf, comic;
   final ValueChanged<ReaderPrefs> onChanged;
   final ValueChanged<int>? onZoom;
 
@@ -325,7 +334,17 @@ class TypePanel extends StatelessWidget {
           ),
           Icon(Ic.sun, size: 17, color: C.muted),
         ]),
-        if (pdf) ...[
+        label(tr('How to read it', 'Cómo leerlo')),
+        SegTabs<bool>(value: p.scroll, onChanged: (v) => onChanged(p.but(scroll: v)), items: [(false, tr('Open book', 'Libro abierto'), null), (true, tr('Top to bottom', 'Hacia abajo'), null)]),
+        if (!p.scroll) ...[
+          label(tr('Turning the page', 'Pasar página')),
+          SegTabs<bool>(value: p.curl, onChanged: (v) => onChanged(p.but(curl: v)), items: [(true, tr('Turn', 'Hoja'), null), (false, tr('Slide', 'Deslizar'), null)]),
+          if (comic) ...[
+            label(tr('Direction', 'Sentido')),
+            SegTabs<bool>(value: p.rtl, onChanged: (v) => onChanged(p.but(rtl: v)), items: [(false, tr('Left to right', 'De izquierda a derecha'), null), (true, tr('Manga', 'Manga'), null)]),
+          ],
+        ],
+        if (pdf || comic) ...[
           label(tr('Zoom', 'Zoom')),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [step(Ic.minus, tr('Zoom out', 'Alejar'), () => onZoom?.call(-1)), step(Ic.plus, tr('Zoom in', 'Acercar'), () => onZoom?.call(1))]),
         ] else ...[
@@ -363,18 +382,14 @@ class TypePanel extends StatelessWidget {
             label(tr('Column', 'Columna')),
             SegTabs<int>(value: p.width, onChanged: (v) => onChanged(p.but(width: v)), items: [(0, tr('Narrow', 'Estrecha'), null), (1, tr('Normal', 'Normal'), null), (2, tr('Wide', 'Ancha'), null)]),
           ],
-          label(tr('Reading', 'Lectura')),
-          SegTabs<int>(
-            value: p.scroll ? 2 : (p.curl ? 0 : 1),
-            onChanged: (v) => onChanged(p.but(scroll: v == 2, curl: v == 2 ? null : v == 0)),
-            items: [(0, tr('Turn', 'Hoja'), null), (1, tr('Slide', 'Deslizar'), null), (2, tr('Scroll', 'Seguido'), null)],
-          ),
           const SizedBox(height: Sp.md),
           flip(tr('Justify the text', 'Justificar el texto'), p.justify, (v) => onChanged(p.but(justify: v))),
         ],
-        const SizedBox(height: Sp.md),
-        flip(tr('Reading ruler', 'Regla de lectura'), p.ruler, (v) => onChanged(p.but(ruler: v))),
-        if (isDesktop && !touchUI(context)) Padding(padding: const EdgeInsets.only(top: Sp.lg), child: Text(pdf ? tr('Arrows and space move the page. Ctrl and the wheel, the zoom.', 'Flechas y espacio mueven la página. Ctrl y la rueda, el zoom.') : tr('Arrows, space or the wheel turn the page, and so does pulling it by the edge. N changes the paper, R the ruler, G goes to a page.', 'Flechas, espacio o la rueda pasan página; también tirando de ella por el borde. N cambia el papel, R pone la regla y G va a una página.'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, height: 1.4))),
+        if (!comic) ...[
+          const SizedBox(height: Sp.md),
+          flip(tr('Reading ruler', 'Regla de lectura'), p.ruler, (v) => onChanged(p.but(ruler: v))),
+        ],
+        if (isDesktop && !touchUI(context)) Padding(padding: const EdgeInsets.only(top: Sp.lg), child: Text(pdf || comic ? tr('Arrows and space move the page. Ctrl and the wheel, the zoom. V changes how you read it.', 'Flechas y espacio mueven la página. Ctrl y la rueda, el zoom. V cambia la forma de leerlo.') : tr('Arrows, space or the wheel turn the page, and so does pulling it by the edge. N changes the paper, R the ruler, V how you read it, G goes to a page.', 'Flechas, espacio o la rueda pasan página; también tirando de ella por el borde. N cambia el papel, R pone la regla, V cambia la forma de leerlo y G va a una página.'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, height: 1.4))),
       ]),
     );
   }

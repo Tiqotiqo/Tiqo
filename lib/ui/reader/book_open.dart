@@ -85,7 +85,8 @@ class BookFlight extends StatefulWidget {
 class _BookFlightState extends State<BookFlight> {
   final _once = SnapshotController(allowSnapshotting: true);
   BookPose? _from;
-  late ReaderPrefs _prefs = ReaderPrefs.load();
+  late ReaderPrefs _prefs = _its;
+  ReaderPrefs get _its => _blank ? ReaderPrefs.load() : ReaderPrefs.of(widget.book);
   late double _read = _part;
   ui.Image? _sharp;
   Size _size = Size.zero;
@@ -97,7 +98,7 @@ class _BookFlightState extends State<BookFlight> {
   }
 
   bool get _blank => widget.sheet != null && !widget.sheet!.reading.value;
-  bool get _two => (_blank || !widget.book.isPdf) && _prefs.opensInTwo(_size);
+  bool get _two => _prefs.opensInTwo(_size) && (_blank || !widget.book.bySheet || (_from?.shape.ratio ?? .7) < 1);
 
   @override
   void initState() {
@@ -113,7 +114,7 @@ class _BookFlightState extends State<BookFlight> {
 
   void _take() {
     _from = BookCover.poseOf(widget.book.id, _size);
-    _prefs = ReaderPrefs.load();
+    _prefs = _its;
     _read = _part;
     if (_from == null) return;
     _sharpen(_from!);

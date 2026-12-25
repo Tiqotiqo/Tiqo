@@ -4,6 +4,9 @@ import 'dart:typed_data';
 import '../../app/native/win_native.dart' show isDesktop;
 import '../../data/app_state.dart';
 import '../../data/vault.dart';
+import '../../logic/book_formats.dart';
+import '../../logic/comic.dart';
+import '../../logic/epub.dart';
 
 abstract final class BookFiles {
   static const ready = true;
@@ -17,7 +20,7 @@ abstract final class BookFiles {
   static File? _copy(String id, String name) {
     final h = _home;
     if (h == null) return null;
-    final ext = name.toLowerCase().endsWith('.pdf') ? 'pdf' : 'epub';
+    final ext = bookExt(name).isEmpty ? 'epub' : bookExt(name);
     return File('${h.path}${Platform.pathSeparator}${id.replaceAll(RegExp(r'[^\w-]'), '')}.$ext');
   }
 
@@ -51,13 +54,82 @@ abstract final class BookFiles {
   }
 
   static Future<void> forget(String id) async {
-    for (final ext in const ['x.pdf', 'x.epub']) {
+    for (final ext in bookExts) {
       try {
-        final f = _copy(id, ext);
+        final f = _copy(id, 'x.$ext');
         if (f != null && await f.exists()) await f.delete();
       } catch (_) {}
     }
   }
 
-  static Uint8List readNow(String path) => File(path).readAsBytesSync();
+  static Uint8List readNow(String path) {
+    if (File(path).lengthSync() > _most) throw const EpubError(EpubFault.tooBig);
+    return File(path).readAsBytesSync();
+  }
+
+  static const _most = 600 << 20;
+
+  static T _with<T>(String path, T Function(ByteSource s) f) {
+    final r = File(path).openSync();
+    try {
+      return f(_Disk(r));
+    } finally {
+      r.closeSync();
+    }
+  }
+
+  static Comic scanNow(String path) => _with(path, scanComic);
+
+  static Uint8List? pageNow((String, ComicPage) p) => _with(p.$1, (s) => comicBytes(s, p.$2));
+
+  static Uint8List? imageNow((String, String) p) => _with(p.$1, (s) {
+        final f = zipFiles(s).where((f) => f.name == p.$2).firstOrNull;
+        return f == null ? null : comicBytes(s, f);
+      });
 }
+
+class _Disk implements ByteSource {
+  _Disk(this.f) : length = f.lengthSync();
+  final RandomAccessFile f;
+
+  @override
+  final int length;
+
+  @override
+  Uint8List read(int at, int count) {
+    if (at < 0 || at >= length || count <= 0) return Uint8List(0);
+    f.setPositionSync(at);
+    return f.readSync(count);
+  }
+
+  @override
+  Uint8List inflate(Uint8List packed, {int? most}) {
+    final out = _Pour(most ?? 1 << 30);
+    final z = ZLibDecoder(raw: true).startChunkedConversion(out);
+    try {
+      for (var i = 0; i < packed.length && !out.full; i += 32768) {
+        z.add(Uint8List.sublistView(packed, i, i + 32768 < packed.length ? i + 32768 : packed.length));
+      }
+      if (!out.full) z.close();
+    } catch (_) {
+      if (out.bytes.length == 0) rethrow;
+    }
+    return out.bytes.takeBytes();
+  }
+}
+
+class _Pour implements Sink<List<int>> {
+  _Pour(this.most);
+  final int most;
+  final bytes = BytesBuilder(copy: false);
+  bool get full => bytes.length >= most;
+
+  @override
+  void add(List<int> d) {
+    if (!full) bytes.add(d);
+  }
+
+  @override
+  void close() {}
+}
+

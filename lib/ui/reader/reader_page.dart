@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
+import 'package:pdfrx/pdfrx.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../app/icons.dart';
@@ -17,6 +18,8 @@ import '../../app/shell.dart' show DragArea;
 import '../../app/wallpaper.dart';
 import '../../data/app_state.dart';
 import '../../data/vault.dart';
+import '../../logic/book_formats.dart';
+import '../../logic/comic.dart';
 import '../../logic/epub.dart';
 import '../../logic/flashcards.dart' show appendCard;
 import '../../logic/tiqo_context.dart';
@@ -38,6 +41,9 @@ import 'reader_kit.dart';
 import 'reader_panel.dart';
 import 'reader_skin.dart';
 import 'ruler.dart';
+import 'sheet_book.dart';
+import 'sheet_scroll.dart';
+import 'sheets.dart';
 
 abstract final class EpubDesk {
   static String? _path;
@@ -58,15 +64,35 @@ abstract final class EpubDesk {
     return b;
   }
 
-  static EpubBook _parse(String path) => parseEpub(BookFiles.readNow(path));
+  static const _pictures = 48 << 20;
+
+  static EpubBook _parse(String path) => parseBook(BookFiles.readNow(path), path, keep: _pictures);
 }
+
+String bookFormats() => tr('EPUB, PDF, Kindle, FB2, comic (CBZ), TXT or Markdown', 'EPUB, PDF, Kindle, FB2, cómic (CBZ), TXT o Markdown');
 
 String epubFault(Object e) => switch (e is EpubError ? e.fault : EpubFault.broken) {
       EpubFault.drm => tr('This book is locked by the shop that sold it (DRM), so only its own app can open it.', 'Este libro lleva el candado de la tienda que lo vendió (DRM) y solo se abre en su app.'),
-      EpubFault.empty => tr('This book has no text inside.', 'Este libro no trae texto dentro.'),
+      EpubFault.empty => tr('There\'s nothing to read inside this file.', 'Este archivo no trae nada que leer dentro.'),
       EpubFault.tooBig => tr('This file is too big to open.', 'Este archivo es demasiado grande para abrirlo.'),
-      EpubFault.broken => tr('This file is damaged, or it isn\'t an EPUB.', 'Este archivo está dañado o no es un EPUB.'),
+      EpubFault.broken => tr('This file is damaged, or it isn\'t what its name says.', 'Este archivo está dañado o no es lo que dice su nombre.'),
+      EpubFault.password => tr('This file asks for a password. Unlock it where you got it and add it again.', 'Este archivo pide contraseña. Quítasela donde lo conseguiste y vuelve a añadirlo.'),
+      EpubFault.packed => tr('This comic is compressed with RAR, which has no free reader. Save it as CBZ (a ZIP) and it opens.', 'Este cómic va comprimido con RAR, que no tiene lector libre. Guárdalo como CBZ (un ZIP) y se abre.'),
+      EpubFault.kindle => tr('This Kindle file is of a kind only Amazon\'s apps can read. An EPUB, MOBI or AZW3 does open.', 'Este archivo de Kindle es de un tipo que solo leen las apps de Amazon. En EPUB, MOBI o AZW3 sí se abre.'),
     };
+
+String pdfFault() => tr('This PDF won\'t open. It may be damaged or locked with a password.', 'Este PDF no se abre. Puede estar dañado o tener contraseña.');
+
+abstract final class ComicDesk {
+  static (String, Comic)? _last;
+
+  static Future<Comic> open(String path) async {
+    if (_last case (final p, final c) when p == path) return c;
+    final c = await compute(BookFiles.scanNow, path);
+    _last = (path, c);
+    return c;
+  }
+}
 
 class ReaderPage extends StatefulWidget {
   const ReaderPage({super.key, required this.book, required this.path});
@@ -81,11 +107,11 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
   final _ctl = ReaderCtl();
   final _focus = FocusNode();
   final _bar = GlobalKey();
-  var _prefs = ReaderPrefs.load();
+  late var _prefs = ReaderPrefs.of(b);
   late final List<ReadMark> _marks = marksOf(b);
   EpubBook? _epub;
   String? _fault;
-  int _pdfPages = 0;
+  SheetSource? _sheets;
   bool _ui = true;
   bool _mouseOn = false;
   bool _panel = false;
@@ -110,12 +136,13 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
   late int _far = b.status == BookStatus.reading ? b.page : 0;
   ReaderNow? _last;
   DateTime _since = DateTime.now();
-  late double _pace = AppState.instance.setting<num>(_paceKey, b.isPdf ? 900 : 1100).toDouble();
+  late double _pace = AppState.instance.setting<num>(_paceKey, b.isPdf ? 900 : (b.isComic ? 4800 : 1100)).toDouble();
 
   Book get b => widget.book;
   bool get _pdf => b.isPdf;
-  String get _paceKey => b.isPdf ? 'rdPdfPace' : 'rdPace';
-  int get _pages => b.pages > 0 ? b.pages : (_epub?.paperPages ?? max(1, _pdfPages));
+  bool get _comic => b.isComic || _sheets is EpubSheets;
+  String get _paceKey => b.isPdf ? 'rdPdfPace' : (b.isComic ? 'rdComicPace' : 'rdPace');
+  int get _pages => b.pages > 0 ? b.pages : (_epub?.paperPages ?? max(1, _sheets?.count ?? 0));
 
   @override
   void initState() {
@@ -126,6 +153,7 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
       ..onCenter = (() => _show(!_ui, stay: true))
       ..onLink = ((u) => safeLink(u) ? openExternal(u) : null)
       ..onJump = _jump
+      ..onExact = _exact
       ..onNote = _footnote
       ..endLabel = tr('Finish the book', 'Terminar el libro');
     _ctl.now.addListener(_moved);
@@ -141,7 +169,15 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
     if (onPhone && AppState.instance.setting('rdSeen', false)) _ui = false;
     AppState.instance.setSettingQuiet('rdSeen', true);
     _hideSoon(4200);
-    if (_pdf) return;
+    if (b.bySheet) {
+      _openSheets().then((s) {
+        if (!mounted) return s.dispose();
+        setState(() => _lay(s));
+      }, onError: (Object e) {
+        if (mounted) setState(() => _fault = _pdf ? pdfFault() : epubFault(e));
+      });
+      return;
+    }
     final ready = EpubDesk.at(widget.path);
     if (ready != null) {
       _open(ready);
@@ -154,8 +190,30 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
     }
   }
 
+  Future<SheetSource> _openSheets() async {
+    if (_pdf) {
+      pdfrxFlutterInitialize();
+      final doc = await PdfDocument.openFile(widget.path);
+      if (doc.pages.isEmpty) throw const EpubError(EpubFault.empty);
+      return PdfSheets(doc);
+    }
+    return ComicSheets(widget.path, await ComicDesk.open(widget.path));
+  }
+
+  void _lay(SheetSource s) {
+    _sheets = s;
+    if (b.pages <= 0) b.pages = s is EpubSheets ? _epub!.paperPages : s.count;
+    _prefs = ReaderPrefs.of(b, rtl: s.rtl, strips: s.strips);
+    if (s is EpubSheets) return;
+    _ctl.find = s.find;
+    s.outline().then((l) {
+      if (mounted && l.isNotEmpty) setState(() => _ctl.outline.value = l);
+    });
+  }
+
   void _open(EpubBook e) {
     _epub = e;
+    if (e.comic) _lay(EpubSheets(widget.path, e));
     if (b.pages <= 0) b.pages = e.paperPages;
     for (final m in _marks) {
       m.settle(e);
@@ -170,6 +228,18 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
     final p = readPlace(b.place);
     if (p != null && p.$1 < e.blocks.length) return e.offsetOf(p.$1, p.$2);
     return b.page > 0 && b.status != BookStatus.finished ? (b.page / _pages * e.length).round().clamp(0, e.length - 1) : 0;
+  }
+
+  String get _sheetStart {
+    final s = _sheets!;
+    if (b.place.isNotEmpty && placeFits(b.place, pdf: b.bySheet)) return b.place;
+    return s.placeOf(b.status == BookStatus.finished ? 0 : max(0, b.page - 1).clamp(0, s.count - 1));
+  }
+
+  void _exact(String place) {
+    if (b.place == place) return;
+    b.place = place;
+    _save();
   }
 
   @override
@@ -204,6 +274,7 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
       scheduleMicrotask(() => Vault.instance.keepReading(b));
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => MascotStage.zen.value = false);
+    _sheets?.dispose();
     _ctl.dispose();
     _focus.dispose();
     super.dispose();
@@ -227,14 +298,15 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
     if (n.move == ReadMove.turn && old != null && n.from >= old.from) {
       final chars = old.to - old.from, took = now.difference(_since).inMilliseconds / 60000;
       if (chars > 150 && took > .05 && took < 4) {
-        _pace = _pace * .85 + (chars / took).clamp(250, 3500) * .15;
+        _pace = _pace * .85 + (chars / took).clamp(250, _comic ? 16000 : 3500) * .15;
         AppState.instance.setSettingQuiet(_paceKey, _pace.round());
       }
       if (b.status == BookStatus.toRead || b.status == BookStatus.dropped) b.moveTo(BookStatus.reading);
       b.readOn(now);
     }
     _since = now;
-    b.place = n.place;
+    final s = _sheets;
+    if (s == null || n.move != ReadMove.still || b.place.isEmpty || s.at(b.place).$1 != s.at(n.place).$1) b.place = n.place;
     if (b.status != BookStatus.finished && n.move != ReadMove.still) {
       final p = _pageOf(n);
       if (n.move == ReadMove.turn && p > _far) {
@@ -331,7 +403,8 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
       final (k, c) = e.placeAt((at * e.length).round());
       _jump('$k:$c');
     } else {
-      _jump('${(at * _pdfPages).ceil().clamp(1, max(1, _pdfPages))}');
+      final n = _sheets?.count ?? 1;
+      _jump('${(at * n).ceil().clamp(1, n)}');
     }
   }
 
@@ -345,10 +418,17 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
   }
 
   void _setPrefs(ReaderPrefs p) {
-    p.save();
+    p.keep(b, _prefs);
+    if (p.scroll != _prefs.scroll || p.rtl != _prefs.rtl) _save();
     _ctl.port?.clear();
     if (p.tone != _prefs.tone) _spill();
     setState(() => _prefs = p);
+  }
+
+  void _way([bool? scroll]) {
+    if (_sheets == null && _epub == null) return;
+    haptic();
+    _setPrefs(_prefs.but(scroll: scroll ?? !_prefs.scroll));
   }
 
   void _spill() {
@@ -385,7 +465,7 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
     );
     Future.delayed(const Duration(milliseconds: 600), c.dispose);
     if (!mounted || p == null) return;
-    _slideTo(((p.clamp(1, _pages) - (_pdf ? .5 : 1)) / _pages).clamp(0, 1).toDouble());
+    _slideTo(((p.clamp(1, _pages) - (b.bySheet ? .5 : 1)) / _pages).clamp(0, 1).toDouble());
   }
 
   Future<void> _openPanel(PanelTab t) async {
@@ -413,6 +493,7 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
         key: ValueKey(_tab),
         ctl: _ctl,
         tab: _tab,
+        comic: _comic,
         marks: () => _sorted,
         pageAt: (at) => (at * _pages).floor() + 1,
         query: _query,
@@ -445,7 +526,8 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
         builder: (ctx, set) => TypePanel(
           prefs: _prefs,
           pdf: _pdf,
-          onZoom: _ctl.zoom,
+          comic: _comic,
+          onZoom: (d) => _ctl.zoom?.call(d),
           onChanged: (p) {
             _setPrefs(p);
             set(() {});
@@ -467,7 +549,7 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
     if (n == null) return null;
     for (final m in _marks) {
       if (!m.flag) continue;
-      if (_pdf ? '${m.page}' == n.place : (m.from(_epub!) >= n.from && m.from(_epub!) < max(n.to, n.from + 1))) return m;
+      if (b.bySheet ? (m.page - 1) * pageUnit >= n.from && m.page * pageUnit <= n.to : (m.from(_epub!) >= n.from && m.from(_epub!) < max(n.to, n.from + 1))) return m;
     }
     return null;
   }
@@ -480,10 +562,11 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
     if (had != null) {
       _marks.remove(had);
     } else {
-      final p = readPlace(n.place)!;
+      final p = b.bySheet ? readSheet(n.place) : readPlace(n.place)!;
       final line = n.text.replaceAll(RegExp(r'\s+'), ' ').trim();
       final text = line.length > 90 ? '${line.substring(0, 90)}…' : line;
-      _marks.add(_pdf ? ReadMark(flag: true, page: p.$1, text: text.isEmpty ? tr('Page ${p.$1}', 'Página ${p.$1}') : text, chapter: n.chapter) : ReadMark(flag: true, block: p.$1, char: p.$2, text: text, chapter: n.chapter));
+      final said = text.isEmpty ? tr('Page ${_pageOf(n)}', 'Página ${_pageOf(n)}') : text;
+      _marks.add(b.bySheet ? ReadMark(flag: true, page: p.$1, text: text.isEmpty ? tr('Page ${p.$1}', 'Página ${p.$1}') : text, chapter: n.chapter) : ReadMark(flag: true, block: p.$1, char: p.$2.toInt(), text: said, chapter: n.chapter));
     }
     _keepAll();
   }
@@ -495,7 +578,7 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
     _ctl.port?.clear();
     _keepAll();
     if (m.note.isNotEmpty) {
-      toast(context, tr('Highlight removed', 'Subrayado quitado'), onUndo: () {
+      toast(context, tr('Highlight removed', 'Subrayado quitado'), many: (n) => n == 1 ? tr('Highlight removed', 'Subrayado quitado') : tr('$n highlights removed', '$n subrayados quitados'), onUndo: () {
         _marks.add(m);
         _keepAll();
       });
@@ -677,6 +760,7 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
       return KeyEventResult.handled;
     }
     if (ctrl && k == LogicalKeyboardKey.keyF) {
+      if (_comic) return KeyEventResult.handled;
       _openPanel(PanelTab.find);
       return KeyEventResult.handled;
     }
@@ -686,8 +770,13 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
       return KeyEventResult.handled;
     }
     if (typing || ctrl) return KeyEventResult.ignored;
-    final fwd = k == LogicalKeyboardKey.arrowRight || k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.pageDown || (k == LogicalKeyboardKey.space && !HardwareKeyboard.instance.isShiftPressed);
-    final bwd = k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.pageUp || k == LogicalKeyboardKey.space;
+    final flip = _sheets != null && _prefs.rtl && !_prefs.scroll;
+    if (_prefs.scroll && !_ended && (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowUp)) {
+      _ctl.port?.nudge(k == LogicalKeyboardKey.arrowDown ? 1 : -1);
+      return KeyEventResult.handled;
+    }
+    final fwd = k == (flip ? LogicalKeyboardKey.arrowLeft : LogicalKeyboardKey.arrowRight) || k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.pageDown || (k == LogicalKeyboardKey.space && !HardwareKeyboard.instance.isShiftPressed);
+    final bwd = k == (flip ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft) || k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.pageUp || k == LogicalKeyboardKey.space;
     if (_ended && bwd) {
       setState(() => _ended = false);
       return KeyEventResult.handled;
@@ -700,13 +789,14 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
     if (k == LogicalKeyboardKey.end) _slideTo(.9999);
     if (k == LogicalKeyboardKey.keyB || k == LogicalKeyboardKey.keyM) _flag();
     if (k == LogicalKeyboardKey.keyN) _setPrefs(_prefs.but(tone: PaperTone.values[(_prefs.tone.index + 1) % PaperTone.values.length]));
-    if (k == LogicalKeyboardKey.keyR) _setPrefs(_prefs.but(ruler: !_prefs.ruler));
+    if (k == LogicalKeyboardKey.keyV) _way();
+    if (k == LogicalKeyboardKey.keyR && !_comic) _setPrefs(_prefs.but(ruler: !_prefs.ruler));
     if (k == LogicalKeyboardKey.keyG) {
       _askPage();
       return KeyEventResult.handled;
     }
     final up = k == LogicalKeyboardKey.add || k == LogicalKeyboardKey.numpadAdd || k == LogicalKeyboardKey.equal, down = k == LogicalKeyboardKey.minus || k == LogicalKeyboardKey.numpadSubtract;
-    if (up || down) _pdf ? _ctl.zoom?.call(up ? 1 : -1) : _setPrefs(_prefs.but(size: (_prefs.size + (up ? 1 : -1)).clamp(ReaderPrefs.minSize, ReaderPrefs.maxSize)));
+    if (up || down) _sheets != null ? _ctl.zoom?.call(up ? 1 : -1) : _setPrefs(_prefs.but(size: (_prefs.size + (up ? 1 : -1)).clamp(ReaderPrefs.minSize, ReaderPrefs.maxSize)));
     return KeyEventResult.ignored;
   }
 
@@ -721,11 +811,16 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
     return named ? tr('~$m min left in the chapter', '~$m min de capítulo') : tr('~$m min left', 'Quedan ~$m min');
   }
 
+  String _count(ReaderNow n) {
+    final z = _pageOf(n), a = b.bySheet ? min(z, n.from ~/ pageUnit + 1) : z, p = a < z ? '$a-$z' : '$z';
+    return tr('$p of $_pages', '$p de $_pages');
+  }
+
   Widget _foot(ReaderSkin skin, EdgeInsets safe, bool phone) {
     final n = _ctl.now.value;
     if (n == null) return const SizedBox.shrink();
     final style = TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: skin.faint, height: 1.3, fontFeatures: const [FontFeature.tabularFigures()]);
-    final page = tr('${_pageOf(n)} of $_pages', '${_pageOf(n)} de $_pages');
+    final page = _count(n);
     return Padding(
       padding: EdgeInsets.fromLTRB(phone ? Sp.xl : Sp.x2, 0, phone ? Sp.xl : Sp.x2, safe.bottom + (phone ? Sp.md : Sp.lg)),
       child: Row(children: [
@@ -757,11 +852,12 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
           const SizedBox(width: Sp.xs),
           if (!phone) ...[
             InkIcon(Ic.menu, skin: skin, on: _panel && _tab != PanelTab.find, tip: tr('Contents', 'Índice'), onTap: () => _openPanel(PanelTab.chapters)),
-            InkIcon(Ic.search, skin: skin, on: _panel && _tab == PanelTab.find, tip: tr('Search  Ctrl F', 'Buscar  Ctrl F'), onTap: () => _openPanel(PanelTab.find)),
+            if (!_comic) InkIcon(Ic.search, skin: skin, on: _panel && _tab == PanelTab.find, tip: tr('Search  Ctrl F', 'Buscar  Ctrl F'), onTap: () => _openPanel(PanelTab.find)),
             InkIcon(Ic.sparkle, skin: skin, tip: tr('Ask Tiqo about this page', 'Pregúntale a Tiqo por esta página'), onTap: n == null ? null : _askTiqo),
           ],
           flag,
           if (!phone) ...[
+            WaySwitch(scroll: _prefs.scroll, skin: skin, onTap: _fault == null ? _way : null),
             _Aa(key: _bar, skin: skin, on: _type, onTap: _openType),
             if (hasNativeWindow && Wallpaper.instance.ownTitleBar) ...[
               Container(width: 1, height: 18, margin: const EdgeInsets.symmetric(horizontal: Sp.sm), color: skin.line),
@@ -780,7 +876,7 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
     final n = _ctl.now.value;
     final style = TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: skin.soft, height: 1.3, fontFeatures: const [FontFeature.tabularFigures()]);
     final track = ReadTrack(at: n?.at ?? 0, cuts: [for (final o in _ctl.outline.value) if (o.depth == 0) o.at], skin: skin, label: _labelAt, onGo: _slideTo);
-    final page = n == null ? '' : tr('${_pageOf(n)} of $_pages', '${_pageOf(n)} de $_pages');
+    final page = n == null ? '' : _count(n);
     return Container(
       padding: EdgeInsets.fromLTRB(safe.left + (phone ? Sp.lg : Sp.x2), Sp.sm, safe.right + (phone ? Sp.lg : Sp.x2), safe.bottom + (phone ? Sp.xs : Sp.md)),
       decoration: BoxDecoration(color: skin.bar, border: Border(top: BorderSide(color: skin.line))),
@@ -790,7 +886,8 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
               Padding(padding: const EdgeInsets.only(left: Sp.sm), child: Row(children: [Expanded(child: Text(_left, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)), _pageBtn(page, skin, style)])),
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 Transform.translate(offset: const Offset(-Sp.sm, 0), child: InkIcon(Ic.menu, size: 48, skin: skin, tip: tr('Contents', 'Índice'), onTap: () => _openPanel(PanelTab.chapters))),
-                InkIcon(Ic.search, size: 48, skin: skin, tip: tr('Search', 'Buscar'), onTap: () => _openPanel(PanelTab.find)),
+                InkIcon(_prefs.scroll ? Ic.book : null, size: 48, skin: skin, glyph: WayGlyph(scroll: !_prefs.scroll, color: skin.soft), tip: _prefs.scroll ? tr('Read as an open book', 'Leer como libro abierto') : tr('Read from top to bottom', 'Leer de arriba abajo'), onTap: _way),
+                if (!_comic) InkIcon(Ic.search, size: 48, skin: skin, tip: tr('Search', 'Buscar'), onTap: () => _openPanel(PanelTab.find)),
                 InkIcon(Ic.sparkle, size: 48, skin: skin, tip: tr('Ask Tiqo about this page', 'Pregúntale a Tiqo por esta página'), onTap: n == null ? null : _askTiqo),
                 Transform.translate(offset: const Offset(Sp.sm, 0), child: _Aa(skin: skin, size: 48, on: false, onTap: _openType)),
               ]),
@@ -852,9 +949,10 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
       );
 
   Widget _shrink(Size size, EdgeInsets safe, EdgeInsets insets, bool can) {
-    final top = safe.top + 57 + Sp.sm, end = size.height - safe.bottom - 124 - Sp.sm;
-    final k = ((end - top) / (size.height - insets.vertical)).clamp(.6, .98);
-    final pivot = (top - k * insets.top) / (1 - k);
+    final own = _sheets == null ? insets : _tight(insets);
+    final top = safe.top + 57 + Sp.sm, end = size.height - safe.bottom - (size.width < 700 ? 124 : 57) - Sp.sm;
+    final k = ((end - top) / (size.height - own.vertical)).clamp(.6, .98);
+    final pivot = (top - k * own.top) / (1 - k);
     return AnimatedScale(
       scale: can && _bars && _ctl.now.value != null ? k : 1,
       alignment: Alignment(0, pivot / size.height * 2 - 1),
@@ -864,26 +962,18 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
     );
   }
 
+  EdgeInsets _tight(EdgeInsets i) => MediaQuery.sizeOf(context).width < 700 ? EdgeInsets.fromLTRB(Sp.xs, i.top - 36, Sp.xs, i.bottom - 12) : EdgeInsets.fromLTRB(i.left, i.top - 52, i.right, i.bottom - 24);
+
   Widget _body(EdgeInsets insets) {
     if (_fault != null) return _Broken(text: _fault!, skin: _prefs.skin);
-    if (_pdf) {
-      return PdfBody(
-        path: widget.path,
-        prefs: _prefs,
-        ctl: _ctl,
-        start: int.tryParse(b.place) ?? max(1, b.status == BookStatus.finished ? 1 : b.page),
-        marks: _marks,
-        insets: insets,
-        onPages: (n) {
-          _pdfPages = n;
-          if (b.pages <= 0) b.pages = n;
-          if (mounted) setState(() {});
-        },
-      );
+    final e = _epub, s = _sheets, outline = _ctl.outline.value;
+    if (s != null) {
+      if (!_prefs.scroll) return SheetBook(source: s, prefs: _prefs, ctl: _ctl, start: _sheetStart, marks: _marks, insets: _tight(insets), outline: outline);
+      if (s is PdfSheets) return PdfBody(source: s, prefs: _prefs, ctl: _ctl, start: _sheetStart, marks: _marks, insets: insets, outline: outline);
+      return SheetScroll(source: s, prefs: _prefs, ctl: _ctl, start: _sheetStart, outline: outline, bottom: insets.bottom, onWide: (w) => _setPrefs(_prefs.but(strip: w)));
     }
-    final e = _epub;
-    if (e == null) return Center(child: BlockLoader(color: _prefs.skin.soft));
-    return EpubBody(book: e, prefs: _prefs, ctl: _ctl, start: _start, marks: _marks, insets: insets);
+    if (e == null) return Center(child: BlockLoader.page(color: _prefs.skin.soft));
+    return EpubBody(book: e, path: widget.path, prefs: _prefs, ctl: _ctl, start: _start, marks: _marks, insets: insets);
   }
 
   @override
@@ -905,9 +995,9 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
           child: Listener(
             onPointerHover: (e) => _hover(e, size),
             child: Stack(fit: StackFit.expand, children: [
-              Positioned.fill(child: _shrink(size, safe, insets, phone && !_pdf)),
-              if (_prefs.ruler && !_flying) Positioned.fill(child: ReadingRuler(skin: skin, line: _pdf ? 22 : _prefs.size * _prefs.leading, top: insets.top, bottom: insets.bottom, y: _lineAt)),
-              Positioned(left: 0, right: 0, bottom: 0, child: IgnorePointer(child: AnimatedOpacity(opacity: _bars || _flying || _pdf ? 0 : 1, duration: Mo.base, child: _foot(skin, safe, phone)))),
+              Positioned.fill(child: _shrink(size, safe, insets, _sheets != null ? !_prefs.scroll : phone)),
+              if (_prefs.ruler && !_flying && !_comic) Positioned.fill(child: ReadingRuler(skin: skin, line: _sheets != null ? 22 : _prefs.size * _prefs.leading, top: insets.top, bottom: insets.bottom, y: _lineAt)),
+              Positioned(left: 0, right: 0, bottom: 0, child: IgnorePointer(child: AnimatedOpacity(opacity: _bars || _flying || (_prefs.scroll && _sheets != null) ? 0 : 1, duration: Mo.base, child: _foot(skin, safe, phone)))),
               Positioned(left: 0, right: 0, top: 0, child: _reveal(on: _bars, from: -.4, child: _top(skin, safe, phone))),
               Positioned(left: 0, right: 0, bottom: 0, child: _reveal(on: _bars && _ctl.now.value != null, from: .4, child: _bottom(skin, safe, phone))),
               if (_back case final to?)
@@ -932,6 +1022,7 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
               })),
               if (_panel)
                 Positioned(
+                  key: const ValueKey('panel'),
                   left: Sp.md,
                   top: safe.top + 57 + Sp.md,
                   bottom: safe.bottom + 57 + Sp.md,
@@ -940,12 +1031,13 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
                 ),
               if (_type)
                 Positioned(
+                  key: const ValueKey('type'),
                   right: Sp.md,
                   top: safe.top + 57 + Sp.md,
                   width: 344,
                   child: Entrance(
                     offset: 8,
-                    child: _Card(child: ConstrainedBox(constraints: BoxConstraints(maxHeight: size.height - 57 * 2 - Sp.xl), child: EdgeFade(top: 0, bottom: 40, child: SingleChildScrollView(child: TypePanel(prefs: _prefs, pdf: _pdf, onZoom: _ctl.zoom, onChanged: _setPrefs))))),
+                    child: _Card(child: ConstrainedBox(constraints: BoxConstraints(maxHeight: size.height - 57 * 2 - Sp.xl), child: EdgeFade(top: 0, bottom: 40, child: SingleChildScrollView(child: TypePanel(prefs: _prefs, pdf: _pdf, comic: _comic, onZoom: (d) => _ctl.zoom?.call(d), onChanged: _setPrefs))))),
                   ),
                 ),
               if (_prefs.dim > 0) Positioned.fill(child: IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: _prefs.dim * .8)))),

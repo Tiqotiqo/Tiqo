@@ -199,7 +199,7 @@ class _BlankBookState extends State<BlankBook> {
         _line(tr('This book has no pages here yet', 'Este libro aún no tiene páginas aquí')),
         const SizedBox(height: Sp.sm),
         _sub(BookFiles.ready
-            ? tr('If you have the EPUB or PDF, add it and start reading. If yours is on paper, tell me the page you\'re on and I\'ll keep count.', 'Si tienes el EPUB o el PDF, añádelo y empieza a leer. Si el tuyo es de papel, dime por qué página vas y llevo la cuenta.')
+            ? tr('If you have its file, add it and start reading. If yours is on paper, tell me the page you\'re on and I\'ll keep count.', 'Si tienes su archivo, añádelo y empieza a leer. Si el tuyo es de papel, dime por qué página vas y llevo la cuenta.')
             : tr('If yours is on paper, tell me the page you\'re on and I\'ll keep count.', 'Si el tuyo es de papel, dime por qué página vas y llevo la cuenta.')),
         const SizedBox(height: Sp.xl),
         Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [

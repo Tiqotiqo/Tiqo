@@ -16,10 +16,13 @@ import 'page_layout.dart';
 import 'read_marks.dart';
 import 'reader_kit.dart';
 import 'reader_skin.dart';
+import 'sheets.dart' show AwayImage;
 
 class EpubBody extends StatefulWidget {
-  const EpubBody({super.key, required this.book, required this.prefs, required this.ctl, required this.start, required this.marks, required this.insets});
+  const EpubBody({super.key, required this.book, this.path = '', required this.prefs, required this.ctl, required this.start, required this.marks, required this.insets});
   final EpubBook book;
+
+  final String path;
   final ReaderPrefs prefs;
   final ReaderCtl ctl;
   final int start;
@@ -254,6 +257,13 @@ class _EpubBodyState extends State<EpubBody> with TickerProviderStateMixin imple
     setState(() => _at = n);
     _anchor = _shown().$1;
     _report(ReadMove.turn);
+  }
+
+  @override
+  void nudge(int dir) {
+    if (_paged || !_scroll.hasClients) return turn(dir);
+    final p = _scroll.position, to = (_scroll.offset + dir * 120).clamp(p.minScrollExtent, p.maxScrollExtent);
+    reduceMotion ? _scroll.jumpTo(to) : _scroll.animateTo(to, duration: Mo.fast, curve: Mo.settle);
   }
 
   @override
@@ -933,7 +943,18 @@ class _SliceViewState extends State<_SliceView> {
           label: b.marker.isEmpty ? null : b.marker,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(R.xs),
-            child: Image.memory(h.book.images[b.image]!, width: w, height: s.height, fit: BoxFit.contain, filterQuality: FilterQuality.medium, gaplessPlayback: true, cacheWidth: min(b.w, (w * MediaQuery.devicePixelRatioOf(context) * 1.2).ceil()), errorBuilder: (_, _, _) => const SizedBox.shrink()),
+            child: () {
+              final px = min(b.w, (w * MediaQuery.devicePixelRatioOf(context) * 1.2).ceil()), raw = h.book.images[b.image];
+              return Image(
+                image: raw == null ? AwayImage(h.book, h.widget.path, b.image!, px) : ResizeImage.resizeIfNeeded(px, null, MemoryImage(raw)),
+                width: w,
+                height: s.height,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.medium,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              );
+            }(),
           ),
         ),
       );
