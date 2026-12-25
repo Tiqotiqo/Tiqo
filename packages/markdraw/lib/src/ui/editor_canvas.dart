@@ -1,5 +1,6 @@
 library;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide Element, SelectionOverlay;
 
 import 'package:markdraw/markdraw.dart' hide TextAlign;
@@ -10,7 +11,11 @@ import 'excalidraw_look.dart';
 class EditorCanvas extends StatefulWidget {
   final MarkdrawController controller;
 
-  const EditorCanvas({super.key, required this.controller});
+  final void Function(Offset at, Element? hit)? onContextMenu;
+
+  final bool styleButton;
+
+  const EditorCanvas({super.key, required this.controller, this.onContextMenu, this.styleButton = true});
 
   @override
   State<EditorCanvas> createState() => _EditorCanvasState();
@@ -18,6 +23,70 @@ class EditorCanvas extends StatefulWidget {
 
 class _EditorCanvasState extends State<EditorCanvas> {
   MarkdrawController get controller => widget.controller;
+
+  final _down = <int>{};
+  bool _pinching = false;
+  int? _panning;
+
+  void _pointerDown(PointerDownEvent e) {
+    if (e.buttons & kMiddleMouseButton != 0) {
+      _panning = e.pointer;
+      return;
+    }
+    if (e.kind == PointerDeviceKind.mouse && e.buttons & kSecondaryMouseButton != 0) {
+      _menu(e);
+      return;
+    }
+    _down.add(e.pointer);
+    if (_down.length > 1) {
+      if (!_pinching) controller.cancelPointer();
+      _pinching = true;
+      return;
+    }
+    controller.onPointerDown(e.localPosition);
+  }
+
+  void _pointerMove(PointerMoveEvent e) {
+    if (e.pointer == _panning) return controller.panBy(e.delta);
+    if (_pinching || !_down.contains(e.pointer)) return;
+    controller.onPointerMove(e.localPosition, e.delta);
+  }
+
+  void _pointerUp(PointerEvent e, {bool cancelled = false}) {
+    if (e.pointer == _panning) {
+      _panning = null;
+      return;
+    }
+    if (!_down.remove(e.pointer)) return;
+    if (_pinching) {
+      if (_down.isEmpty) _pinching = false;
+      return;
+    }
+    cancelled ? controller.cancelPointer() : controller.onPointerUp(e.localPosition);
+  }
+
+  void _menu(PointerDownEvent e) {
+    final open = widget.onContextMenu;
+    if (open == null) return;
+    if (controller.editingTextElementId != null) controller.commitTextEditing();
+    final p = controller.toScene(e.localPosition);
+    final hit = controller.editorState.scene.getElementAtPoint(p);
+    if (!controller.viewMode) {
+      if (controller.editorState.activeToolType != ToolType.select) controller.switchTool(ToolType.select);
+      if (hit == null) {
+        controller.applyResult(SetSelectionResult({}));
+      } else if (!controller.editorState.selectedIds.contains(hit.id)) {
+        final group = hit.groupIds.isEmpty ? null : hit.groupIds.last;
+        controller.applyResult(SetSelectionResult({
+          hit.id,
+          if (group != null)
+            for (final o in controller.editorState.scene.activeElements)
+              if (o.groupIds.contains(group)) o.id,
+        }));
+      }
+    }
+    open(e.position, hit);
+  }
 
   List<LinkIconInfo>? _buildLinkIcons() {
     final selectedIds = controller.editorState.selectedIds;
@@ -60,28 +129,24 @@ class _EditorCanvasState extends State<EditorCanvas> {
               onScaleStart: (details) => controller.onScaleStart(details),
               onScaleUpdate: (details) => controller.onScaleUpdate(details),
               onScaleEnd: (_) {},
+              supportedDevices: const {PointerDeviceKind.touch, PointerDeviceKind.trackpad, PointerDeviceKind.stylus},
               child: Listener(
                 onPointerHover: (event) {
                   controller.onPointerHover(event.localPosition);
                 },
-                onPointerDown: (event) {
-                  controller.onPointerDown(event.localPosition);
-                },
-                onPointerMove: (event) {
-                  controller.onPointerMove(event.localPosition, event.delta);
-                },
-                onPointerUp: (event) {
-                  controller.onPointerUp(event.localPosition);
-                },
+                onPointerDown: _pointerDown,
+                onPointerMove: _pointerMove,
+                onPointerUp: _pointerUp,
+                onPointerCancel: (e) => _pointerUp(e, cancelled: true),
                 onPointerSignal: (event) {
                   controller.onPointerSignal(event);
                 },
-                child: CustomPaint(
+                child: Stack(fit: StackFit.expand, children: [
+                  RepaintBoundary(child: CustomPaint(
                   painter: StaticCanvasPainter(
                     scene: controller.editorState.scene,
                     adapter: controller.adapter,
                     viewport: controller.editorState.viewport,
-                    previewElement: controller.buildPreviewElement(toolOverlay),
                     editingElementId: controller.editingTextElementId,
                     resolvedImages: controller.resolveImages(),
                     pendingElements: controller.flowchartCreator.isCreating
@@ -89,6 +154,15 @@ class _EditorCanvasState extends State<EditorCanvas> {
                         : null,
                     gridSize: controller.gridSize,
                     isDarkBackground: _isDark(controller.canvasBackgroundColor),
+                  ),
+                  child: const SizedBox.expand(),
+                  )),
+                  RepaintBoundary(child: CustomPaint(
+                  painter: PreviewPainter(
+                    element: controller.buildPreviewElement(toolOverlay),
+                    adapter: controller.adapter,
+                    viewport: controller.editorState.viewport,
+                    resolvedImages: controller.resolveImages(),
                   ),
                   foregroundPainter: InteractiveCanvasPainter(
                     viewport: controller.editorState.viewport,
@@ -114,7 +188,8 @@ class _EditorCanvasState extends State<EditorCanvas> {
                     linkIcons: _buildLinkIcons(),
                   ),
                   child: const SizedBox.expand(),
-                ),
+                  )),
+                ]),
               ),
             ),
             if (controller.editorState.activeToolType == ToolType.eraser &&
@@ -137,7 +212,7 @@ class _EditorCanvasState extends State<EditorCanvas> {
         ),
       ),
     )),
-      if (controller.isCompact && controller.selectedElements.isNotEmpty)
+      if (widget.styleButton && controller.isCompact && controller.selectedElements.isNotEmpty)
         Positioned(
           bottom: 72,
           right: 12,
@@ -167,6 +242,11 @@ class _FrameLabelEditingOverlayState extends State<_FrameLabelEditingOverlay> {
   late TextEditingController _textController;
   final _focusNode = FocusNode();
   bool _committed = false;
+
+  InputBorder get _line => UnderlineInputBorder(
+        borderRadius: BorderRadius.zero,
+        borderSide: BorderSide(color: SelectionRenderer.accent, width: 1.5),
+      );
 
   FrameElement? get _frame {
     final id = widget.controller.editingFrameLabelId;
@@ -218,8 +298,6 @@ class _FrameLabelEditingOverlayState extends State<_FrameLabelEditingOverlay> {
     final frame = _frame;
     if (frame == null) return const SizedBox.shrink();
 
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final viewport = widget.controller.editorState.viewport;
     final zoom = viewport.zoom;
 
@@ -236,33 +314,31 @@ class _FrameLabelEditingOverlayState extends State<_FrameLabelEditingOverlay> {
       top: screenPos.dy - scaledFontSize - 4,
       child: SizedBox(
         width: fieldWidth,
-        height: scaledFontSize + 8,
-        child: TextField(
+        height: scaledFontSize + 7,
+        child: ColoredBox(
+          color: parseColor(widget.controller.canvasBackgroundColor),
+          child: TextField(
           controller: _textController,
           focusNode: _focusNode,
+          cursorColor: SelectionRenderer.accent,
+          cursorWidth: 1.5,
           style: TextStyle(
             fontSize: scaledFontSize,
+            height: 1.2,
             fontFamily: 'Helvetica',
-            color: isDark ? cs.onSurface : cs.onSurface,
+            color: const Color(0xFF1E1E1E),
           ),
           decoration: InputDecoration(
             isDense: true,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 2,
-              vertical: 2,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(2),
-              borderSide: BorderSide(color: cs.primary),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(2),
-              borderSide: BorderSide(color: cs.primary, width: 2),
-            ),
-            filled: true,
-            fillColor: cs.surface,
+            contentPadding: const EdgeInsets.symmetric(vertical: 2),
+            border: _line,
+            enabledBorder: _line,
+            focusedBorder: _line,
+            filled: false,
+            hoverColor: Colors.transparent,
           ),
           onSubmitted: _submit,
+          ),
         ),
       ),
     );

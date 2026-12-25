@@ -27,6 +27,10 @@ class MarkdrawEditor extends StatefulWidget {
     this.onThemeModeChanged,
     this.currentThemeMode,
     this.onSceneChanged,
+    this.chrome,
+    this.onContextMenu,
+    this.onShowHelp,
+    this.revealOnOpen = false,
   });
 
   /// Optional external controller. If null, one is created internally.
@@ -48,6 +52,14 @@ class MarkdrawEditor extends StatefulWidget {
   /// Theme — widget doesn't own ThemeMode, just shows buttons + calls back.
   final void Function(ThemeMode)? onThemeModeChanged;
   final ThemeMode? currentThemeMode;
+
+  final List<Widget> Function(BuildContext context, MarkdrawController controller)? chrome;
+
+  final void Function(Offset at, Element? hit)? onContextMenu;
+
+  final VoidCallback? onShowHelp;
+
+  final bool revealOnOpen;
 
   /// Called when the scene changes (for auto-save, etc.).
   final void Function(Scene)? onSceneChanged;
@@ -89,8 +101,10 @@ class _MarkdrawEditorState extends State<MarkdrawEditor> {
   }
 
   void _onControllerChanged() {
-    setState(() {});
+    if (widget.chrome == null) setState(() {});
   }
+
+  bool _revealed = false;
 
   Size _getCanvasSize() => context.size ?? const Size(800, 600);
 
@@ -132,6 +146,7 @@ class _MarkdrawEditorState extends State<MarkdrawEditor> {
                 widget.currentThemeMode ?? ThemeMode.system,
             context: context,
             onShowLinkDialog: (_) => _controller.openLinkEditor(),
+            onShowHelp: widget.onShowHelp,
           );
           return handled ? KeyEventResult.handled : KeyEventResult.ignored;
         },
@@ -149,6 +164,24 @@ class _MarkdrawEditorState extends State<MarkdrawEditor> {
                   if (mounted) _controller.isCompact = isCompact;
                 });
               }
+              if (widget.revealOnOpen && !_revealed) {
+                _revealed = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _controller.revealAll(_controller.lastCanvasSize ?? Size.zero, padding: isCompact ? 24 : 48);
+                });
+              }
+              final chrome = widget.chrome;
+              if (chrome != null) {
+                return Stack(children: [
+                  Positioned.fill(
+                    child: _dropTarget(ListenableBuilder(
+                      listenable: _controller,
+                      builder: (_, _) => EditorCanvas(controller: _controller, onContextMenu: widget.onContextMenu, styleButton: false),
+                    )),
+                  ),
+                  ...chrome(context, _controller),
+                ]);
+              }
               return _buildBody();
             },
           ),
@@ -156,6 +189,16 @@ class _MarkdrawEditorState extends State<MarkdrawEditor> {
       ),
     );
   }
+
+  Widget _dropTarget(Widget canvas) => DragTarget<LibraryItem>(
+        onAcceptWithDetails: (details) {
+          // Convert global drop position to local canvas position
+          final renderBox = context.findRenderObject() as RenderBox?;
+          if (renderBox == null) return;
+          _controller.placeLibraryItemAt(details.data, renderBox.globalToLocal(details.offset));
+        },
+        builder: (_, _, _) => canvas,
+      );
 
   Widget _buildBody() {
     final isCompact = _controller.isCompact;
@@ -167,18 +210,7 @@ class _MarkdrawEditorState extends State<MarkdrawEditor> {
         Row(
           children: [
             Expanded(
-              child: DragTarget<LibraryItem>(
-                onAcceptWithDetails: (details) {
-                  // Convert global drop position to local canvas position
-                  final renderBox = context.findRenderObject() as RenderBox?;
-                  if (renderBox == null) return;
-                  final localPos = renderBox.globalToLocal(details.offset);
-                  _controller.placeLibraryItemAt(details.data, localPos);
-                },
-                builder: (context, candidateData, rejectedData) {
-                  return EditorCanvas(controller: _controller);
-                },
-              ),
+              child: _dropTarget(EditorCanvas(controller: _controller, onContextMenu: widget.onContextMenu)),
             ),
           ],
         ),

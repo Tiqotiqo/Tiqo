@@ -120,12 +120,15 @@ class MarkdrawController extends ChangeNotifier {
   // Pinch-to-zoom state
   double _pinchStartZoom = 1.0;
   Offset _pinchStartOffset = Offset.zero;
+  Offset _pinchStartFocal = Offset.zero;
 
   /// Callback invoked when the user toggles the theme. Set by [MarkdrawEditor].
   VoidCallback? onThemeToggle;
 
   /// Called whenever the scene changes (element add/update/remove).
   void Function(Scene)? onSceneChanged;
+
+  void Function(List<LibraryItem>)? onLibraryChanged;
 
   // --- Public getters ---
 
@@ -311,7 +314,9 @@ class MarkdrawController extends ChangeNotifier {
 
   /// Sets the canvas background color (hex string).
   set canvasBackgroundColor(String value) {
+    if (_canvasBackgroundColor == value) return;
     _canvasBackgroundColor = value;
+    onSceneChanged?.call(_editorState.scene);
     notifyListeners();
   }
 
@@ -319,6 +324,8 @@ class MarkdrawController extends ChangeNotifier {
   set lastCanvasSize(Size? value) {
     _lastCanvasSize = value;
   }
+
+  Size? get lastCanvasSize => _lastCanvasSize;
 
   // --- Lifecycle ---
 
@@ -897,11 +904,11 @@ class MarkdrawController extends ChangeNotifier {
   // --- Library ---
 
   /// Adds the currently selected elements to the library.
-  void addToLibrary() {
+  void addToLibrary({String? name}) {
     final selected = selectedElements;
     if (selected.isEmpty) return;
 
-    final name = 'Item ${_libraryItems.length + 1}';
+    name ??= 'Item ${_libraryItems.length + 1}';
     final item = LibraryUtils.createFromElements(
       elements: selected,
       name: name,
@@ -910,6 +917,7 @@ class MarkdrawController extends ChangeNotifier {
     );
     _libraryItems = [..._libraryItems, item];
     _showLibraryPanel = true;
+    onLibraryChanged?.call(_libraryItems);
     notifyListeners();
   }
 
@@ -936,6 +944,13 @@ class MarkdrawController extends ChangeNotifier {
   /// Removes a library item by its ID.
   void removeLibraryItem(String id) {
     _libraryItems = _libraryItems.where((i) => i.id != id).toList();
+    onLibraryChanged?.call(_libraryItems);
+    notifyListeners();
+  }
+
+  void renameLibraryItem(String id, String name) {
+    _libraryItems = [for (final i in _libraryItems) i.id == id ? i.copyWith(name: name) : i];
+    onLibraryChanged?.call(_libraryItems);
     notifyListeners();
   }
 
@@ -946,6 +961,8 @@ class MarkdrawController extends ChangeNotifier {
   }
 
   // --- Viewport ---
+
+  Map<String, ui.Image>? _lastResolved;
 
   /// Resolves decoded images for all image files in the scene. Returns null
   /// if no images are available yet.
@@ -959,7 +976,10 @@ class MarkdrawController extends ChangeNotifier {
         resolved[entry.key] = image;
       }
     }
-    return resolved.isEmpty ? null : resolved;
+    if (resolved.isEmpty) return _lastResolved = null;
+    final last = _lastResolved;
+    if (last != null && last.length == resolved.length && resolved.entries.every((e) => identical(last[e.key], e.value))) return last;
+    return _lastResolved = resolved;
   }
 
   /// Converts a screen-space offset to a scene-space point.
@@ -1105,6 +1125,30 @@ class MarkdrawController extends ChangeNotifier {
     _sceneBeforeDrag = null;
   }
 
+  void cancelPointer() {
+    final before = _sceneBeforeDrag;
+    _sceneBeforeDrag = null;
+    _activeTool.reset();
+    if (before != null && !identical(before, _editorState.scene)) {
+      _editorState = _editorState.copyWith(scene: before);
+      onSceneChanged?.call(before);
+    }
+    notifyListeners();
+  }
+
+  void panBy(Offset screenDelta) => applyResult(UpdateViewportResult(_editorState.viewport.pan(screenDelta)));
+
+  void revealAll(Size canvasSize, {double padding = 48}) {
+    final bounds = ExportBounds.compute(_editorState.scene, padding: 0);
+    if (bounds == null || canvasSize.isEmpty) return;
+    final box = Rect.fromLTWH(bounds.left, bounds.top, bounds.size.width, bounds.size.height);
+    final seen = _editorState.viewport.visibleRect(canvasSize);
+    if (seen.contains(box.topLeft) && seen.contains(box.bottomRight)) return;
+    final fit = _editorState.viewport.fitToBounds(bounds, canvasSize, padding: padding);
+    final zoom = fit.zoom.clamp(_config.minZoom, 1.0);
+    applyResult(UpdateViewportResult(ViewportState(offset: box.center - canvasSize.center(Offset.zero) / zoom, zoom: zoom)));
+  }
+
   /// Handles pointer hover: updates tool cursor position.
   void onPointerHover(Offset localPosition) {
     final point = toScene(localPosition);
@@ -1131,23 +1175,15 @@ class MarkdrawController extends ChangeNotifier {
   void onScaleStart(ScaleStartDetails details) {
     _pinchStartZoom = _editorState.viewport.zoom;
     _pinchStartOffset = _editorState.viewport.offset;
+    _pinchStartFocal = details.localFocalPoint;
   }
 
   /// Applies pinch-to-zoom and pan during a scale gesture.
   void onScaleUpdate(ScaleUpdateDetails details) {
     if (details.pointerCount < 2) return;
-    var newViewport = ViewportState(
-      offset: _pinchStartOffset,
-      zoom: _pinchStartZoom,
-    );
-    newViewport = newViewport.zoomAt(
-      details.scale,
-      details.localFocalPoint,
-      minZoom: _config.minZoom,
-      maxZoom: _config.maxZoom,
-    );
-    newViewport = newViewport.pan(details.focalPointDelta);
-    applyResult(UpdateViewportResult(newViewport));
+    final zoom = (_pinchStartZoom * details.scale).clamp(_config.minZoom, _config.maxZoom);
+    final held = _pinchStartFocal / _pinchStartZoom + _pinchStartOffset;
+    applyResult(UpdateViewportResult(ViewportState(offset: held - details.localFocalPoint / zoom, zoom: zoom)));
   }
 
   // --- Style changes ---
@@ -1155,7 +1191,7 @@ class MarkdrawController extends ChangeNotifier {
   /// Applies a style change to selected elements and updates the sticky
   /// default style. Handles bound text, frame opacity propagation, and
   /// text re-measurement.
-  void applyStyleChange(ElementStyle style) {
+  void applyStyleChange(ElementStyle style, {bool history = true}) {
     final wasEditing = _editingTextElementId != null;
     final savedSelection = wasEditing
         ? editableTextKey.currentState?.textEditingValue.selection
@@ -1200,7 +1236,7 @@ class MarkdrawController extends ChangeNotifier {
       return;
     }
 
-    _historyManager.push(_editorState.scene);
+    if (history) _historyManager.push(_editorState.scene);
 
     // When editing bound text, strokeColor targets the text, not the shape.
     final editingBoundText = _editingTextElementId != null
@@ -1571,6 +1607,7 @@ class MarkdrawController extends ChangeNotifier {
   /// Toggles the snap grid on (20px) or off.
   void toggleGrid() {
     _gridSize = _gridSize == null ? 20 : null;
+    onSceneChanged?.call(_editorState.scene);
     notifyListeners();
   }
 
@@ -2090,7 +2127,7 @@ class MarkdrawController extends ChangeNotifier {
   }
 
   /// Exports the scene (or selection) as PNG bytes.
-  Future<Uint8List?> exportPng({int scale = 2, bool selectedOnly = true}) {
+  Future<Uint8List?> exportPng({double scale = 2, double? maxSide, bool selectedOnly = true, bool embedScene = true}) {
     final selectedIds = selectedOnly && _editorState.selectedIds.isNotEmpty
         ? _editorState.selectedIds
         : null;
@@ -2098,6 +2135,9 @@ class MarkdrawController extends ChangeNotifier {
       _editorState.scene,
       _adapter,
       scale: scale,
+      maxSide: maxSide,
+      resolvedImages: resolveImages(),
+      embedMarkdraw: embedScene,
       backgroundColor: parseColor(_canvasBackgroundColor),
       selectedIds: selectedIds,
     );
@@ -2201,6 +2241,7 @@ class MarkdrawController extends ChangeNotifier {
     }
     _libraryItems = [..._libraryItems, ...result.value.items];
     _showLibraryPanel = true;
+    onLibraryChanged?.call(_libraryItems);
     notifyListeners();
   }
 

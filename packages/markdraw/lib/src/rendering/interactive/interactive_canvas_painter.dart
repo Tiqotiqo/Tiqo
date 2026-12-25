@@ -235,51 +235,22 @@ class InteractiveCanvasPainter extends CustomPainter {
     final cx = info.x + info.width - iconSize / 2;
     final cy = info.y - iconSize - 2;
 
-    // Draw background circle
-    final bgPaint = Paint()
-      ..color = const Color(0xFFE8E8E8)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(Offset(cx, cy), iconSize / 2 + 2, bgPaint);
-
-    // Draw border
-    final borderPaint = Paint()
-      ..color = const Color(0xFF999999)
+    const s = 5.0;
+    final paint = Paint()
+      ..color = SelectionRenderer.accent
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-    canvas.drawCircle(Offset(cx, cy), iconSize / 2 + 2, borderPaint);
-
-    // Draw "launch" icon manually with paths
-    final iconPaint = Paint()
-      ..color = const Color(0xFF555555)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
+      ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-
-    const s = 4.5;
-
-    // Open box (missing top-right corner)
-    final boxPath = Path()
-      ..moveTo(cx + s, cy + s * 0.2)
-      ..lineTo(cx + s, cy + s)
-      ..lineTo(cx - s, cy + s)
-      ..lineTo(cx - s, cy - s)
-      ..lineTo(cx - s * 0.2, cy - s);
-    canvas.drawPath(boxPath, iconPaint);
-
-    // Arrow from center to top-right
-    canvas.drawLine(
-      Offset(cx - s * 0.1, cy + s * 0.1),
-      Offset(cx + s, cy - s),
-      iconPaint,
-    );
-
-    // Arrowhead
-    final arrowPath = Path()
-      ..moveTo(cx + s * 0.2, cy - s)
-      ..lineTo(cx + s, cy - s)
-      ..lineTo(cx + s, cy - s * 0.2);
-    canvas.drawPath(arrowPath, iconPaint);
+    canvas
+      ..drawLine(Offset(cx - s, cy + s), Offset(cx + s, cy - s), paint)
+      ..drawPath(
+        Path()
+          ..moveTo(cx - s * .55, cy - s)
+          ..lineTo(cx + s, cy - s)
+          ..lineTo(cx + s, cy + s * .55),
+        paint,
+      );
   }
 
   @override

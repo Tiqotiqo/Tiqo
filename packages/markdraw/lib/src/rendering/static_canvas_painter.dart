@@ -43,6 +43,8 @@ class StaticCanvasPainter extends CustomPainter {
 
   String get pattern => CanvasPattern.value.value;
 
+  final bool backdrop;
+
   /// Whether the canvas background is dark (affects grid line colors).
   final bool isDarkBackground;
 
@@ -56,6 +58,7 @@ class StaticCanvasPainter extends CustomPainter {
     this.pendingElements,
     this.gridSize,
     this.isDarkBackground = false,
+    this.backdrop = true,
   }) : super(repaint: CanvasPattern.value);
 
   @override
@@ -69,8 +72,8 @@ class StaticCanvasPainter extends CustomPainter {
     // Render grid behind elements
     // Tiqo: rejilla de puntitos fina de fondo (como Obsidian Canvas / Excalidraw), salvo con la
     // cuadrícula de líneas de ajustar activa.
-    if (gridSize == null && pattern == 'dots') _renderDots(canvas, size);
-    if (gridSize == null && pattern == 'lines') _renderLines(canvas, size);
+    if (backdrop && gridSize == null && pattern == 'dots') _renderDots(canvas, size);
+    if (backdrop && gridSize == null && pattern == 'lines') _renderLines(canvas, size);
     if (gridSize != null) {
       _renderGrid(canvas, size, gridSize!);
     }
@@ -361,6 +364,29 @@ class StaticCanvasPainter extends CustomPainter {
         gridSize != oldDelegate.gridSize ||
         isDarkBackground != oldDelegate.isDarkBackground;
   }
+}
+
+class PreviewPainter extends CustomPainter {
+  const PreviewPainter({required this.element, required this.adapter, required this.viewport, this.resolvedImages});
+  final Element? element;
+  final RoughAdapter adapter;
+  final ViewportState viewport;
+  final Map<String, ui.Image>? resolvedImages;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final e = element;
+    if (e == null) return;
+    canvas
+      ..save()
+      ..scale(viewport.zoom)
+      ..translate(-viewport.offset.dx, -viewport.offset.dy);
+    ElementRenderer.render(canvas, e, adapter, resolvedImages: resolvedImages);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(PreviewPainter o) => !identical(o.element, element) || o.viewport != viewport;
 }
 
 abstract final class CanvasPattern {

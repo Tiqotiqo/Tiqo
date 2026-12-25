@@ -21,13 +21,19 @@ class PngExporter {
   static Future<Uint8List?> export(
     Scene scene,
     RoughAdapter adapter, {
-    int scale = 1,
+    double scale = 1,
+    double? maxSide,
+    Map<String, Image>? resolvedImages,
     Color? backgroundColor,
     Set<ElementId>? selectedIds,
     bool embedMarkdraw = true,
   }) async {
     final bounds = ExportBounds.compute(scene, selectedIds: selectedIds);
     if (bounds == null) return null;
+    if (maxSide != null) {
+      final side = bounds.size.width > bounds.size.height ? bounds.size.width : bounds.size.height;
+      if (side * scale > maxSide) scale = maxSide / side;
+    }
 
     final width = bounds.size.width * scale;
     final height = bounds.size.height * scale;
@@ -46,13 +52,15 @@ class PngExporter {
     // Create a viewport that maps the export bounds to the canvas origin
     final viewport = ViewportState(
       offset: Offset(bounds.left, bounds.top),
-      zoom: scale.toDouble(),
+      zoom: scale,
     );
 
     final painter = StaticCanvasPainter(
       scene: scene,
       adapter: adapter,
       viewport: viewport,
+      resolvedImages: resolvedImages,
+      backdrop: false,
     );
 
     painter.paint(canvas, Size(width, height));

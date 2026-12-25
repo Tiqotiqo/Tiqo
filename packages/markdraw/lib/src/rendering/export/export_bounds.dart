@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../core/elements/elements.dart';
 import '../../core/math/math.dart';
 import '../../core/scene/scene_exports.dart';
@@ -22,7 +24,7 @@ class ExportBounds {
 
     Bounds? result;
     for (final e in elements) {
-      final b = Bounds.fromLTWH(e.x, e.y, e.width, e.height);
+      final b = _box(e);
       result = result == null ? b : result.union(b);
     }
 
@@ -34,6 +36,18 @@ class ExportBounds {
       result.size.width + padding * 2,
       result.size.height + padding * 2,
     );
+  }
+
+  static Bounds _box(Element e) {
+    if (e is LineElement && e.points.isNotEmpty && e.angle == 0) {
+      final xs = e.points.map((p) => p.x), ys = e.points.map((p) => p.y);
+      final l = xs.reduce(math.min), t = ys.reduce(math.min);
+      return Bounds.fromLTWH(e.x + l, e.y + t, xs.reduce(math.max) - l, ys.reduce(math.max) - t);
+    }
+    if (e.angle == 0) return Bounds.fromLTWH(e.x, e.y, e.width, e.height);
+    final c = math.cos(e.angle).abs(), s = math.sin(e.angle).abs();
+    final w = e.width * c + e.height * s, h = e.width * s + e.height * c;
+    return Bounds.fromLTWH(e.x + (e.width - w) / 2, e.y + (e.height - h) / 2, w, h);
   }
 
   static List<Element> _collectElements(

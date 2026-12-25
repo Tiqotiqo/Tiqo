@@ -72,6 +72,7 @@ bool handleKeyEvent({
   required ThemeMode Function() getCurrentThemeMode,
   required BuildContext context,
   void Function(Element element)? onShowLinkDialog,
+  VoidCallback? onShowHelp,
 }) {
   // Don't intercept keys while editing text
   if (controller.editingTextElementId != null) return false;
@@ -126,6 +127,15 @@ bool handleKeyEvent({
   // Escape closes find bar
   if (key == LogicalKeyboardKey.escape && controller.isFindOpen) {
     controller.closeFind();
+    return true;
+  }
+
+  if (key == LogicalKeyboardKey.escape && controller.zenMode) {
+    controller.toggleZenMode();
+    return true;
+  }
+  if (key == LogicalKeyboardKey.escape && controller.viewMode) {
+    controller.toggleViewMode();
     return true;
   }
 
@@ -304,7 +314,7 @@ bool handleKeyEvent({
 
   // ? key opens help dialog
   if (!ctrl && key.keyLabel == '?') {
-    showHelpDialog(context);
+    onShowHelp != null ? onShowHelp() : showHelpDialog(context);
     return true;
   }
 
@@ -359,6 +369,13 @@ bool handleKeyEvent({
   if (key == LogicalKeyboardKey.escape && controller.isEditingLinear) {
     controller.isEditingLinear = false;
     return true;
+  }
+
+  if (key == LogicalKeyboardKey.escape &&
+      controller.editorState.activeToolType == ToolType.select &&
+      controller.selectedElements.isEmpty &&
+      !controller.isLinkEditorOpen) {
+    return false;
   }
 
   // Pass to tool

@@ -8,18 +8,21 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:markdraw/markdraw.dart' as md;
 import 'package:provider/provider.dart';
 
+import '../../app/nav.dart';
+import '../../app/nav_place.dart';
 import '../../app/back_layer.dart';
 import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart' show dateOnly;
 import '../../data/vault.dart';
+import '../../logic/plain.dart' show plain;
 import '../common.dart';
 import '../empty.dart';
 import '../kit.dart';
-import '../notes/note_face.dart' show folderColor;
 import '../../mobile/m_kit.dart' show M;
 import 'draw_board.dart';
+import 'sketch_folder.dart';
 import '../../app/lang.dart';
 
 abstract final class CanvasNav {
@@ -34,16 +37,27 @@ class CanvasView extends StatefulWidget {
   State<CanvasView> createState() => _CanvasViewState();
 }
 
-class _CanvasViewState extends State<CanvasView> {
-  String? _id = CanvasNav.open;
+class _CanvasViewState extends State<CanvasView> with OpensInside {
+  @override
+  Dest get section => Dest.canvas;
+
+  @override
+  String? takeAsked() {
+    final id = CanvasNav.open;
+    CanvasNav.open = null;
+    return id;
+  }
+
+  String? get _id => inside;
 
   String? _folder;
   String _q = '';
+  final _search = TextEditingController();
 
   @override
-  void initState() {
-    super.initState();
-    CanvasNav.open = null;
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   AppState get _st => AppState.instance;
@@ -52,7 +66,7 @@ class _CanvasViewState extends State<CanvasView> {
 
   void _new() {
     final f = _folder == null || _folder == '★' ? '' : _folder!;
-    setState(() => _id = Vault.instance.newSketch(folder: f).id);
+    openInside(Vault.instance.newSketch(folder: f).id);
   }
 
   Future<void> _import() async {
@@ -77,37 +91,52 @@ class _CanvasViewState extends State<CanvasView> {
   }
 
   Future<void> _newFolder() async {
-    final name = await askText(context, tr('New folder', 'Nueva carpeta'), hint: tr('Class notes, Projects…', 'Apuntes, Proyectos…'), ok: tr('Create', 'Crear'));
-    if (name == null) return;
+    final name = await askFolder(context);
+    if (name == null || !mounted) return;
     final v = Vault.instance;
     v.setSketchFolders({...v.sketchFolders, name}.toList());
-    setState(() => _folder = name);
   }
 
+  void _in(String? f) => setState(() {
+        _folder = f;
+        _q = '';
+        _search.clear();
+      });
+
   Future<void> _folderMenu(String f, Offset at) async {
-    final r = await menuAt(context, at, [MenuOpt('rename', tr('Rename folder', 'Renombrar carpeta'), icon: Ic.pencil), MenuOpt('delete', tr('Remove folder', 'Quitar carpeta'), icon: Ic.trash2, danger: true, divider: true)]);
+    final r = await menuAt(context, at, [
+      MenuOpt('open', tr('Open', 'Abrir'), icon: Ic.folderOpen),
+      MenuOpt('new', tr('New sketch here', 'Nuevo lienzo aquí'), icon: Ic.plus),
+      MenuOpt('rename', tr('Rename folder', 'Renombrar carpeta'), icon: Ic.pencil),
+      MenuOpt('delete', tr('Remove folder', 'Quitar carpeta'), icon: Ic.trash2, danger: true, divider: true),
+    ]);
     if (!mounted || r == null) return;
     final v = Vault.instance;
-    if (r == 'rename') {
-      final name = await askText(context, tr('Rename folder', 'Renombrar carpeta'), initial: f);
-      if (name == null || name == f) return;
-      for (final s in v.sketches.values.where((s) => s.folder == f)) {
-        s.folder = name;
-        v.saveSketch(s, notify: false);
+    final inside = v.sketches.values.where((s) => s.folder == f).toList();
+    void put(String to, List<String> folders) {
+      for (final s in inside) {
+        if (v.sketches[s.id] == null) continue;
+        s.folder = to;
+        v.restoreSketch(s);
       }
-      v.setSketchFolders([for (final x in v.sketchFolders) x == f ? name : x]);
-      setState(() => _folder = name);
-    } else {
-      if (!await confirmSq(context, tr('Remove "$f"', 'Quitar «$f»'), tr('The drawings aren\'t deleted: they move to "No folder".', 'Los dibujos no se borran: pasan a «Sin carpeta».'), ok: tr('Remove', 'Quitar'))) return;
-      for (final s in v.sketches.values.where((s) => s.folder == f)) {
-        s.folder = '';
-        v.saveSketch(s, notify: false);
-      }
-      v.setSketchFolders([
-        for (final x in v.sketchFolders)
-          if (x != f) x,
-      ]);
-      setState(() => _folder = null);
+      v.setSketchFolders(folders);
+    }
+
+    switch (r) {
+      case 'open':
+        _in(f);
+      case 'new':
+        openInside(v.newSketch(folder: f).id);
+      case 'rename':
+        final name = await askFolder(context, from: f);
+        if (name == null || !mounted) return;
+        put(name, [for (final x in v.sketchFolders) x == f ? name : x]);
+        if (_folder == f) setState(() => _folder = name);
+      case 'delete':
+        final before = v.sketchFolders;
+        put('', [for (final x in before) if (x != f) x]);
+        if (_folder == f) setState(() => _folder = null);
+        toast(context, inside.isEmpty ? tr('Folder removed', 'Carpeta quitada') : tr('Folder removed; its drawings are still here', 'Carpeta quitada; sus dibujos siguen aquí'), onUndo: () => put(f, {...v.sketchFolders, f}.toList()));
     }
   }
 
@@ -126,39 +155,33 @@ class _CanvasViewState extends State<CanvasView> {
     if (!mounted || r == null) return;
     switch (r) {
       case 'open':
-        setState(() => _id = s.id);
+        openInside(s.id);
       case 'pin':
         s.pinned = !s.pinned;
-        v.saveSketch(s);
+        v.restoreSketch(s);
       case 'rename':
         final t = await askText(context, tr('Rename drawing', 'Renombrar dibujo'), initial: s.title);
         if (t != null) {
           s.title = t;
-          v.saveSketch(s);
+          v.restoreSketch(s);
         }
       case 'dup':
         v.duplicateSketch(s);
       case 'move':
         if (!mounted) return;
         final f = await menuAt(context, at, [
-          MenuOpt('', tr('No folder', 'Sin carpeta'), icon: Ic.file),
-          for (final f in folders) MenuOpt(f, f, icon: Ic.folder),
+          MenuOpt('', tr('No folder', 'Sin carpeta'), icon: Ic.file, selected: s.folder.isEmpty),
+          for (final f in folders) MenuOpt(f, f, icon: Ic.folder, selected: s.folder == f),
           MenuOpt('\u0000new', tr('New folder…', 'Nueva carpeta…'), icon: Ic.plus, divider: true),
         ]);
         if (f == null || !mounted) return;
-        var dest = f;
-        if (f == '\u0000new') {
-          final n = await askText(context, tr('New folder', 'Nueva carpeta'), ok: tr('Create', 'Crear'));
-          if (n == null) return;
-          v.setSketchFolders({...folders, n}.toList());
-          dest = n;
-        }
-        s.folder = dest;
-        v.saveSketch(s);
+        final dest = f == '\u0000new' ? await askFolder(context) : f;
+        if (dest != null && mounted) moveSketch(context, s, dest);
       case 'export':
         await _export(s);
       case 'delete':
-        if (await confirmSq(context, tr('Delete "${s.title}"?', '¿Borrar «${s.title}»?'), tr('The drawing will be deleted forever.', 'El dibujo se borrará para siempre.'))) v.deleteSketch(s);
+        v.deleteSketch(s);
+        toast(context, tr('Drawing deleted', 'Dibujo borrado'), onUndo: () => v.restoreSketch(s));
     }
   }
 
@@ -171,19 +194,24 @@ class _CanvasViewState extends State<CanvasView> {
       return OpenZoom(
         key: ValueKey(sk.id),
         child: BackLayer(
-          onBack: () => setState(() => _id = null),
-          child: DrawBoard(sketch: sk, onBack: () => setState(() => _id = null)),
+          onBack: closeInside,
+          child: DrawBoard(sketch: sk, onBack: closeInside),
         ),
       );
     }
+    final phone = MediaQuery.sizeOf(context).width < 600;
     final folders = v.sketchFolders;
     if (_folder != null && _folder != '★' && !folders.contains(_folder)) _folder = null;
     final all = v.sketches.values.toList();
+    final q = plain(_q.trim()), root = _folder == null && q.isEmpty;
     var list = all.where((s) {
-      if (_folder == '★' && !s.pinned) return false;
-      if (_folder != null && _folder != '★' && s.folder != _folder) return false;
-      return _q.isEmpty || s.title.toLowerCase().contains(_q.toLowerCase());
+      if (q.isNotEmpty) return plain('${s.title} ${s.folder}').contains(q);
+      return _folder == null ? s.folder.isEmpty || s.pinned : (_folder == '★' ? s.pinned : s.folder == _folder);
     }).toList();
+    final cards = [if (q.isNotEmpty) for (final f in folders) if (plain(f).contains(q)) f, if (root) ...folders];
+    List<Sketch> within(String f) => all.where((s) => s.folder == f).toList()..sort((a, b) => b.updated.compareTo(a.updated));
+    final inFolder = _folder != null && _folder != '★';
+    final none = all.isEmpty && folders.isEmpty;
     list.sort(switch (_sort) {
       'name' => (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
       'created' => (a, b) => b.created.compareTo(a.created),
@@ -201,10 +229,10 @@ class _CanvasViewState extends State<CanvasView> {
           sub: all.isEmpty ? tr('Hand-drawn sketches and diagrams', 'Dibujos y esquemas a mano') : '${all.length} ${all.length == 1 ? tr('drawing', 'dibujo') : tr('drawings', 'dibujos')}',
           onMenu: widget.onMenu,
           actions: [
-            if (all.isNotEmpty) ...[
+            if (!none) ...[
               SizedBox(
                 width: 200,
-                child: Field(hint: tr('Search drawings', 'Buscar dibujo'), icon: Ic.search, dense: true, onChanged: (t) => setState(() => _q = t)),
+                child: Field(controller: _search, hint: tr('Search drawings', 'Buscar dibujo'), icon: Ic.search, dense: true, onChanged: (t) => setState(() => _q = t)),
               ),
               const SizedBox(width: 8),
               Btn(tr('Import', 'Importar'), icon: Ic.upload, onTap: _import),
@@ -212,22 +240,28 @@ class _CanvasViewState extends State<CanvasView> {
             ],
           ],
         ),
-        if (all.isNotEmpty)
+        if (inFolder && q.isEmpty) BackLayer(hideDock: false, onBack: () => _in(null), child: const SizedBox.shrink()),
+        if (!none)
           Padding(
             padding: MediaQuery.sizeOf(context).width < 600 ? const EdgeInsets.fromLTRB(0, 0, M.side, Sp.md) : const EdgeInsets.fromLTRB(kSide, 0, kSide, Sp.lg),
             child: Row(
               children: [
+                if (inFolder) ...[
+                  if (phone) const SizedBox(width: M.side),
+                  IconBtn(Ic.chevronLeft, tip: tr('Out of the folder', 'Salir de la carpeta'), onTap: () => _in(null)),
+                  const SizedBox(width: Sp.xs),
+                ],
                 Expanded(
                   child: EdgeFade(horizontal: true, top: 24, bottom: 40, child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
-                    padding: EdgeInsets.only(left: MediaQuery.sizeOf(context).width < 600 ? M.side : 0),
+                    padding: EdgeInsets.only(left: phone && !inFolder ? M.side : 0),
                     child: Row(
                       spacing: MediaQuery.sizeOf(context).width < 600 ? 6 : 2,
                       children: [
-                        TabChip(tr('All', 'Todos'), count: all.length, on: _folder == null, onTap: () => setState(() => _folder = null)),
-                        if (all.any((s) => s.pinned)) TabChip(tr('Pinned', 'Fijados'), icon: IcF.pin, tint: C.amber, count: all.where((s) => s.pinned).length, on: _folder == '★', onTap: () => setState(() => _folder = '★')),
+                        SketchDrop(folder: '', builder: (_, over) => TabChip(over ? tr('Out of the folder', 'Fuera de la carpeta') : tr('All', 'Todos'), count: over ? null : all.length, on: _folder == null || over, onTap: () => _in(null))),
+                        if (all.any((s) => s.pinned)) TabChip(tr('Pinned', 'Fijados'), icon: IcF.pin, tint: C.amber, count: all.where((s) => s.pinned).length, on: _folder == '★', onTap: () => _in('★')),
                         for (final f in folders)
-                          TabChip(f, icon: IcF.folder, tint: folderColor(f), count: all.where((s) => s.folder == f).length, on: _folder == f, onTap: () => setState(() => _folder = f), onMenu: (at) => _folderMenu(f, at)),
+                          SketchDrop(folder: f, builder: (_, over) => TabChip(f, icon: over ? IcF.folderOpen : IcF.folder, tint: sketchFolderColor(f), count: all.where((s) => s.folder == f).length, on: _folder == f || over, onTap: () => _in(f), onMenu: (at) => _folderMenu(f, at))),
                         Btn(tr('Folder', 'Carpeta'), icon: Ic.plus, ghost: true, onTap: _newFolder),
                       ],
                     ),
@@ -244,7 +278,7 @@ class _CanvasViewState extends State<CanvasView> {
             ),
           ),
         Expanded(
-          child: all.isEmpty
+          child: none
               ? EmptyHero(
                   icon: Ic.sketch,
                   title: tr('Draw to understand', 'Dibuja para entender'),
@@ -254,18 +288,21 @@ class _CanvasViewState extends State<CanvasView> {
                   secondary: tr('Import .excalidraw', 'Importar .excalidraw'),
                   onSecondary: _import,
                 )
-              : list.isEmpty
+              : list.isEmpty && cards.isEmpty && q.isNotEmpty
+              ? EmptyState(icon: Ic.search, title: tr('Nothing for "$_q"', 'Nada con «$_q»'), subtitle: tr('Try another word', 'Prueba con otra palabra'))
+              : inFolder && list.isEmpty
               ? EmptyState(
-                  icon: _q.isEmpty ? Ic.folderOpen : Ic.search,
-                  title: _q.isEmpty ? tr('This folder is empty', 'Esta carpeta está vacía') : tr('Nothing for "$_q"', 'Nada con «$_q»'),
-                  subtitle: _q.isEmpty ? tr('Move a drawing here from its menu or create a new one', 'Mueve un dibujo aquí desde su menú o crea uno nuevo') : tr('Try another word', 'Prueba con otra palabra'),
+                  icon: Ic.folderOpen,
+                  title: tr('This folder is empty', 'Esta carpeta está vacía'),
+                  subtitle: touchUI(context) ? tr('Move a drawing here from its menu, or start a new one', 'Trae un dibujo desde su menú o empieza uno nuevo') : tr('Drag a drawing onto it, or start a new one', 'Arrastra un dibujo hasta ella o empieza uno nuevo'),
+                  action: Btn(tr('New sketch here', 'Nuevo lienzo aquí'), icon: Ic.plus, onTap: _new),
                 )
-              : (_grid || MediaQuery.sizeOf(context).width < 600)
+              : (_grid || phone)
               ? LayoutBuilder(
                   builder: (context, c) {
-                    final phone = c.maxWidth < 600;
                     final cols = phone ? 2 : max(1, ((c.maxWidth - 2 * (Sp.xl + 2)) / 250).floor());
                     final side = pageSide(context);
+                    final lead = phone || q.isNotEmpty ? 0 : 1, n = cards.length;
                     return GridView.builder(
                       padding: EdgeInsets.fromLTRB(side, 0, side, Sp.x3),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -274,20 +311,36 @@ class _CanvasViewState extends State<CanvasView> {
                         crossAxisSpacing: phone ? 10 : Sp.lg,
                         childAspectRatio: phone ? .92 : 1.12,
                       ),
-                      itemCount: list.length + (!phone || (cols > 1 && list.length.isOdd) ? 1 : 0),
+                      itemCount: lead + n + list.length,
                       itemBuilder: (_, j) {
-                        final i = j == list.length ? 0 : j + 1;
-                        return i == 0
-                            ? NewTile(label: tr('New sketch', 'Nuevo lienzo'), onTap: _new)
-                            : _SketchCard(s: list[i - 1], showFolder: _folder == null, onTap: () => setState(() => _id = list[i - 1].id), onMenu: (at) => _menu(list[i - 1], at));
+                        final i = j - lead;
+                        if (i < 0) return NewTile(label: tr('New sketch', 'Nuevo lienzo'), onTap: _new);
+                        if (i < n) {
+                          final f = cards[i];
+                          return SketchFolder(key: ValueKey('f$f'), name: f, inside: within(f), thumb: _Thumb.new, onTap: () => _in(f), onMenu: (at) => _folderMenu(f, at));
+                        }
+                        final s = list[i - n];
+                        return SketchDrag(
+                          key: ValueKey(s.id),
+                          s: s,
+                          thumb: _Thumb(s),
+                          child: _SketchCard(s: s, showFolder: !inFolder, onTap: () => openInside(s.id), onMenu: (at) => _menu(s, at)),
+                        );
                       },
                     );
                   },
                 )
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(kSide - Sp.sm, 0, kSide - Sp.sm, Sp.x3),
-                  itemCount: list.length,
-                  itemBuilder: (_, i) => _SketchRow(s: list[i], onTap: () => setState(() => _id = list[i].id), onMenu: (at) => _menu(list[i], at)),
+                  itemCount: cards.length + list.length,
+                  itemBuilder: (_, i) {
+                    if (i < cards.length) {
+                      final f = cards[i];
+                      return SketchFolderRow(name: f, count: within(f).length, onTap: () => _in(f), onMenu: (at) => _folderMenu(f, at));
+                    }
+                    final s = list[i - cards.length];
+                    return SketchDrag(key: ValueKey(s.id), s: s, thumb: _Thumb(s), child: _SketchRow(s: s, onTap: () => openInside(s.id), onMenu: (at) => _menu(s, at)));
+                  },
                 ),
         ),
       ],
@@ -325,10 +378,10 @@ class _Thumb extends StatelessWidget {
   Widget build(BuildContext context) {
     if (s.thumb != null) {
       final sheet = ColoredBox(
-        color: Colors.white,
+        color: sheetColor(s),
         child: Padding(
           padding: const EdgeInsets.all(10),
-          child: Image.memory(b64Bytes(s.thumb!), cacheWidth: 256, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium),
+          child: Image.memory(b64Bytes(s.thumb!), cacheWidth: 512, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium),
         ),
       );
       return C.light ? sheet : ColorFiltered(colorFilter: md.exDarkFilter, child: sheet);
@@ -408,7 +461,7 @@ class _SketchCardState extends State<_SketchCard> {
           duration: Mo.fast,
           curve: Mo.ease,
           padding: const EdgeInsets.all(Sp.sm),
-          decoration: BoxDecoration(color: _h ? C.hover : C.s3, borderRadius: BorderRadius.circular(R.lg)),
+          decoration: BoxDecoration(color: _h ? Color.alphaBlend(C.hover, C.s3) : C.s3, borderRadius: BorderRadius.circular(R.lg)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -499,56 +552,6 @@ class _SketchCardState extends State<_SketchCard> {
       ),
     );
   }
-}
-
-class _NewCard extends StatefulWidget {
-  const _NewCard({required this.onTap});
-  final VoidCallback onTap;
-  @override
-  State<_NewCard> createState() => _NewCardState();
-}
-
-class _NewCardState extends State<_NewCard> {
-  bool _h = false;
-  @override
-  Widget build(BuildContext context) => MouseRegion(
-    cursor: SystemMouseCursors.click,
-    onEnter: (_) => setState(() => _h = true),
-    onExit: (_) => setState(() => _h = false),
-    child: GestureDetector(
-      onTap: widget.onTap,
-      child: AnimatedContainer(
-        duration: Mo.fast,
-        curve: Mo.ease,
-        decoration: BoxDecoration(
-          color: _h ? C.hover : Colors.transparent,
-          borderRadius: BorderRadius.circular(R.lg),
-          border: Border.all(color: _h ? C.lineStrong : C.line),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedContainer(
-              duration: Mo.fast,
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: _h ? C.s7 : C.fill,
-                shape: BoxShape.circle,
-                border: Border.all(color: C.lineSoft),
-              ),
-              child: Icon(Ic.plus, size: 18, color: _h ? kText : kMuted),
-            ),
-            const SizedBox(height: Sp.md),
-            Text(
-              tr('New sketch', 'Nuevo lienzo'),
-              style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: _h ? kText : kMuted),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class _SketchRow extends StatelessWidget {

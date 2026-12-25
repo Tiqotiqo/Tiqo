@@ -15,10 +15,12 @@ class SelectionRenderer {
 
   // -- Style constants --
 
-  static const _selectionColor = Color(0xFF4A90D9);
+  static Color accent = const Color(0xFF4A90D9);
+
+  static Color get _selectionColor => accent;
   static const _selectionStrokeWidth = 1.5;
   static const _handleStrokeWidth = 1.5;
-  static const _hoverColor = Color(0x224A90D9);
+  static Color get _hoverColor => accent.withValues(alpha: .13);
 
   /// Visual handle size in scene units, scaled for touch.
   static double handleSize(InteractionMode mode) =>
@@ -27,12 +29,12 @@ class SelectionRenderer {
   /// Visual rotation handle radius in scene units, scaled for touch.
   static double rotationHandleRadius(InteractionMode mode) =>
       mode == InteractionMode.touch ? 10.0 : 4.0;
-  static const _marqueeColor = Color(0xFF4A90D9);
+  static Color get _marqueeColor => accent;
   static const _marqueeStrokeWidth = 1.0;
-  static const _marqueeFillColor = Color(0x114A90D9);
+  static Color get _marqueeFillColor => accent.withValues(alpha: .07);
   static const _snapLineColor = Color(0xFFE03131);
   static const _snapLineStrokeWidth = 1.0;
-  static const _creationPreviewColor = Color(0xFF4A90D9);
+  static Color get _creationPreviewColor => accent;
   static const _creationPreviewStrokeWidth = 1.5;
 
   /// Draws a solid selection bounding box around [bounds], inflated by
@@ -287,7 +289,7 @@ class SelectionRenderer {
   }) {
     final fillPaint = Paint()
       ..color =
-          const Color(0x664A90D9)
+          accent.withValues(alpha: .4)
       ..style = PaintingStyle.fill;
     final strokePaint = Paint()
       ..color = _selectionColor
@@ -311,7 +313,7 @@ class SelectionRenderer {
     InteractionMode mode = InteractionMode.pointer,
   }) {
     final fillPaint = Paint()
-      ..color = const Color(0xB24A90D9)
+      ..color = accent.withValues(alpha: .7)
       ..style = PaintingStyle.fill;
 
     final radius = handleSize(mode) / 2;
