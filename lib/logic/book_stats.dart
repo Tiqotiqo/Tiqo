@@ -73,6 +73,7 @@ extension NotePage on Book {
   void noteAt(int to, [DateTime? now]) {
     final next = to.clamp(0, pages > 0 ? pages : 99999), k = dayKey(now ?? DateTime.now());
     if (page == 0 && this.log.isEmpty) {
+      if (next > 0) readAt = now ?? DateTime.now();
       page = next;
       return;
     }

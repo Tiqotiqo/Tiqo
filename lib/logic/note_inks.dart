@@ -35,6 +35,7 @@ class ColorSyntax extends md.InlineSyntax {
   }
 }
 
+final _yellow = RegExp(r'(?<![\w=])==(?![\s=])([^=\n]+?)(?<!\s)==(?!=)');
 final _open = RegExp(_openRe), _close = RegExp(r'</(?:span|mark)>');
 final _lead = RegExp(r'^\s*(?:(?:>\s?)+(?:\[!\w+\]\s?)?|#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)?');
 
@@ -48,8 +49,15 @@ final _lead = RegExp(r'^\s*(?:(?:>\s?)+(?:\[!\w+\]\s?)?|#{1,6}\s+|[-*+]\s+(?:\[[
       break;
     }
   }
-  final inside = text.substring(a, z).replaceAll(_open, '').replaceAll(_close, '');
-  if (color == null && back == null) return (text.replaceRange(a, z, inside), a, a + inside.length);
+  final plain = color == null && back == null;
+  if (plain && a >= 2 && z + 2 <= text.length && text.substring(a - 2, a) == '==' && text.substring(z, z + 2) == '==') {
+    text = text.replaceRange(z, z + 2, '').replaceRange(a - 2, a, '');
+    a -= 2;
+    z -= 2;
+  }
+  var inside = text.substring(a, z).replaceAll(_open, '').replaceAll(_close, '');
+  if (plain) inside = inside.replaceAllMapped(_yellow, (m) => m[1]!);
+  if (plain) return (text.replaceRange(a, z, inside), a, a + inside.length);
   final head = color != null ? '<span style="color:${hexOf(color)}">' : '<mark style="background:${hexOf(back!)}">';
   final tail = color != null ? '</span>' : '</mark>';
   final atLine = a == 0 || text[a - 1] == '\n';
@@ -65,6 +73,34 @@ final _lead = RegExp(r'^\s*(?:(?:>\s?)+(?:\[!\w+\]\s?)?|#{1,6}\s+|[-*+]\s+(?:\[[
       }(),
   ].join('\n');
   return (text.replaceRange(a, z, out), a, a + out.length);
+}
+
+(String, int, int) wrapRange(String text, int a, int z, String open, [String? end]) {
+  final close = end ?? open;
+  bool lone(String s, int at, String m) => m.length > 1 || !((at > 0 && s[at - 1] == m) || (at + 1 < s.length && s[at + 1] == m));
+  if (a >= open.length && z + close.length <= text.length && text.startsWith(open, a - open.length) && text.startsWith(close, z) && lone(text, a - open.length, open) && lone(text, z, close)) {
+    return (text.replaceRange(z, z + close.length, '').replaceRange(a - open.length, a, ''), a - open.length, z - open.length);
+  }
+  final inside = text.substring(a, z);
+  if (inside.trim().isEmpty) return (text.replaceRange(a, z, '$open$inside$close'), a + open.length, z + open.length);
+  final atLine = a == 0 || text[a - 1] == '\n', lines = inside.split('\n');
+  var from = a, to = z;
+  final out = StringBuffer();
+  for (final (i, l) in lines.indexed) {
+    if (i > 0) out.write('\n');
+    final lead = i > 0 || atLine ? _lead.firstMatch(l)![0]! : '', rest = l.substring(lead.length), body = rest.trim();
+    if (body.isEmpty) {
+      out.write(l);
+      continue;
+    }
+    final gap = rest.length - rest.trimLeft().length;
+    out.write('$lead${rest.substring(0, gap)}$open');
+    if (from == a) from = a + out.length;
+    out.write(body);
+    to = a + out.length;
+    out.write('$close${rest.substring(gap + body.length)}');
+  }
+  return (text.replaceRange(a, z, out.toString()), from, to);
 }
 
 final _tags = RegExp('$_openRe|</(?:span|mark)>');

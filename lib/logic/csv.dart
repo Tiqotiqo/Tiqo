@@ -1,13 +1,18 @@
+final _said = RegExp(r'^sep=(.)\r?\n', caseSensitive: false);
+
 String csvSeparator(String text) {
-  final first = text.split('\n').firstWhere((l) => l.trim().isNotEmpty, orElse: () => '');
+  final said = _said.firstMatch(text.startsWith('\uFEFF') ? text.substring(1) : text)?[1];
+  if (said != null) return said;
+  final first = text.split('\n').firstWhere((l) => l.trim().isNotEmpty, orElse: () => '').replaceAll(RegExp('"[^"]*"'), '');
   int n(String s) => s.allMatches(first).length;
   if (n('\t') > n(',') && n('\t') > n(';')) return '\t';
   return n(';') > n(',') ? ';' : ',';
 }
 
 List<List<String>> parseCsv(String raw) {
-  final text = raw.startsWith('﻿') ? raw.substring(1) : raw;
-  final sep = csvSeparator(text);
+  final whole = raw.startsWith('\uFEFF') ? raw.substring(1) : raw;
+  final sep = csvSeparator(whole);
+  final text = whole.replaceFirst(_said, '');
   final rows = <List<String>>[];
   var row = <String>[];
   final cell = StringBuffer();

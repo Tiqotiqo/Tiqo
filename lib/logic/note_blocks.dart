@@ -359,6 +359,20 @@ String removeBlock(String text, int i) {
   return text.replaceRange(bs[i - 1].end, bs[i + 1].start, _joint(bs[i - 1], bs[i + 1], big, eol));
 }
 
+String blockGapText(String before, String after, [String gap = '']) {
+  final a = splitBlocks(before).lastOrNull, b = splitBlocks(after).firstOrNull;
+  if (a == null || b == null) return gap.isEmpty ? '\n\n' : gap;
+  return _joint(a, b, gap.isEmpty && a.sameList(b) ? '\n' : gap, '\n');
+}
+
+String insertBlock(String text, int slot, String source) {
+  final bs = splitBlocks(text);
+  if (bs.isEmpty) return source;
+  if (slot >= bs.length) return '${text.substring(0, bs.last.end)}${blockGapText(bs.last.source, source)}$source';
+  final head = slot == 0 ? '' : '${text.substring(0, bs[slot - 1].end)}${blockGapText(bs[slot - 1].source, source)}';
+  return '$head$source${blockGapText(source, bs[slot].source)}${text.substring(bs[slot].start)}';
+}
+
 List<(String, List<String>)> frontProps(String source) {
   final out = <(String, List<String>)>[];
   String clean(String v) => v.trim().replaceAll(RegExp(r'''^["']|["']$'''), '');

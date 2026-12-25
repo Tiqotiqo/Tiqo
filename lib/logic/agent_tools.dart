@@ -128,7 +128,7 @@ final List<AgentTool> agentTools = [
   AgentTool('read_database', tr('Read a database', 'Leer una base de datos'), 'Rows of a database.', {'database': _str('Database name'), 'query': _str('Only rows with this text'), 'limit': _int('Rows, default 50', min: 1, max: 200)}, req: ['database'], kind: ToolKind.read),
   AgentTool('create_database', tr('Create a database', 'Crear una base de datos'), 'Creates a database. The first column is always text.', {
     'name': _str('Name'),
-    'columns': _list('Columns', _obj({'name': _str('Column name'), 'type': _str('Type', of: [for (final t in PropType.values) if (t != PropType.file) t.name]), 'options': _list('For select and multi', _str('Option'))}, ['name']), max: 30),
+    'columns': _list('Columns', _obj({'name': _str('Column name'), 'type': _str('Type', of: [for (final t in PropType.values) if (t != PropType.file && t != PropType.image) t.name]), 'options': _list('For select and multi', _str('Option'))}, ['name']), max: 30),
   }, req: ['name', 'columns']),
   AgentTool('add_rows', tr('Add rows', 'Añadir filas'), 'Adds rows to a database: one object per row, column name to value.', {'database': _str('Database name'), 'rows': _list('Rows', {'type': 'object', 'description': 'Column name to value'})}, req: ['database', 'rows']),
   AgentTool('update_row', tr('Change a row', 'Cambiar una fila'), 'Changes cells of one row.', {'database': _str('Database name'), 'row': _str('What the first column says'), 'values': {'type': 'object', 'description': 'Column name to value; "" empties it'}}, req: ['database', 'row', 'values']),
@@ -1070,7 +1070,7 @@ void _fill(Database d, DbRow r, Map values) {
   for (final e in values.entries) {
     final p = d.props.where((p) => p.name.toLowerCase() == '${e.key}'.toLowerCase()).firstOrNull;
     if (p == null) throw ToolError(tr('There\'s no column "${e.key}". Columns: ${d.props.map((p) => p.name).join(', ')}.', 'No hay columna «${e.key}». Columnas: ${d.props.map((p) => p.name).join(', ')}.'));
-    if (p.type == PropType.file) throw ToolError(tr('"${p.name}" is for files: it can only be filled in the app.', '«${p.name}» es para archivos: solo se rellena desde la app.'));
+    if (p.type == PropType.file || p.type == PropType.image) throw ToolError(tr('"${p.name}" is for files: it can only be filled in the app.', '«${p.name}» es para archivos: solo se rellena desde la app.'));
     final v = e.value;
     if (v is Map) throw ToolError(tr('"${p.name}" must be text or a number.', '«${p.name}» tiene que ser texto o un número.'));
     final text = v == null ? '' : (v is List ? v.join(', ') : '$v').trim();

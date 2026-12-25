@@ -10,6 +10,7 @@ import '../data/app_state.dart';
 import '../data/vault.dart';
 import 'net/net.dart';
 import '../app/lang.dart';
+import 'voice_files.dart';
 
 class VoiceClip {
   const VoiceClip(this.bytes, this.length, this.levels);
@@ -41,8 +42,9 @@ class VoiceRecorder {
     try {
       if (!await _rec.hasPermission()) return tr('Tiqo doesn\'t have permission to use the microphone.', 'Tiqo no tiene permiso para usar el micrófono.');
       final dir = await getTemporaryDirectory();
-      _path = '${dir.path}/tiqo-rec-${DateTime.now().microsecondsSinceEpoch}.m4a';
-      await _rec.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 32000, sampleRate: 16000, numChannels: 1, noiseSuppress: true, autoGain: true), path: _path!);
+      final plain = Platform.isLinux;
+      _path = '${dir.path}/tiqo-rec-${DateTime.now().microsecondsSinceEpoch}.${plain ? 'wav' : 'm4a'}';
+      await _rec.start(RecordConfig(encoder: plain ? AudioEncoder.wav : AudioEncoder.aacLc, bitRate: 32000, sampleRate: 16000, numChannels: 1, noiseSuppress: true, autoGain: true), path: _path!);
       _from = DateTime.now();
       levels.clear();
       _amp = _rec.onAmplitudeChanged(const Duration(milliseconds: 90)).listen((a) {
@@ -65,8 +67,9 @@ class VoiceRecorder {
     await _amp?.cancel();
     final path = await _rec.stop() ?? _path;
     if (path == null) return null;
-    final f = File(path);
+    var f = File(path);
     if (!f.existsSync()) return null;
+    if (Platform.isLinux) f = await shrinkVoice(f);
     final bytes = await f.readAsBytes();
     unawaited(f.delete().then((_) {}, onError: (_) {}));
     if (bytes.isEmpty) return null;
@@ -186,14 +189,15 @@ Future<(String?, String?)> transcribe(Uint8List bytes, {NetCancel? cancel}) asyn
   final base = s.setting<String>('sttBase:${p.id}', p.base).replaceAll(RegExp(r'/+$'), '');
   final model = s.setting<String>('sttModel:${p.id}', p.model);
   final key = _sttKey(s, p).trim();
+  final (ext, mime) = voiceFormat(bytes);
   final (code, body) = await postMultipart(
     '$base/audio/transcriptions',
     {if (key.isNotEmpty) 'Authorization': 'Bearer $key'},
     {'model': model, 'response_format': 'json'},
     'file',
-    'nota.m4a',
+    'nota.$ext',
     bytes,
-    mime: 'audio/mp4',
+    mime: mime,
     cancel: cancel,
   );
   if (code == 0) return (null, p.local ? tr('The local transcription server isn\'t responding.', 'No responde el servidor local de transcripción.') : tr('No connection: $body', 'Sin conexión: $body'));

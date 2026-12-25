@@ -9,6 +9,12 @@ class PdfWord {
   final double x, y, w, h;
 }
 
+class PdfLinkArea {
+  const PdfLinkArea(this.url, this.x, this.y, this.w, this.h);
+  final String url;
+  final double x, y, w, h;
+}
+
 class PdfWriter {
   PdfWriter({this.title = '', this.lang = 'en'});
   final String title, lang;
@@ -34,11 +40,19 @@ class PdfWriter {
     _objs[id] = b.takeBytes();
   }
 
+  static String? webUrl(String href) {
+    final u = Uri.tryParse(href.trim());
+    if (u == null || !const {'http', 'https', 'mailto'}.contains(u.scheme)) return null;
+    final s = u.toString();
+    if (s.codeUnits.any((c) => c < 0x20 || c > 0x7E)) return null;
+    return s.replaceAllMapped(RegExp(r'[()\\]'), (m) => '\\${m[0]}');
+  }
+
   static Uint8List _zip(List<int> b) => Uint8List.fromList(const ZLibEncoder().encode(b));
 
   static String _hex(String s) => [for (final c in s.codeUnits) if (c < 0xD800 || c > 0xDFFF) c.toRadixString(16).padLeft(4, '0')].join();
 
-  void addPage({required Uint8List rgb, required int w, required int h, required double x, required double y, required double width, required double height, List<PdfWord> words = const [], String footer = ''}) {
+  void addPage({required Uint8List rgb, required int w, required int h, required double x, required double y, required double width, required double height, List<PdfWord> words = const [], List<PdfLinkArea> links = const [], String footer = ''}) {
     final image = _next++, content = _next++, page = _next++;
     _put(image, '/Type/XObject/Subtype/Image/Width $w/Height $h/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/FlateDecode', _zip(rgb));
     final s = StringBuffer('q ${_n(width)} 0 0 ${_n(height)} ${_n(x)} ${_n(pageH - y - height)} cm /I Do Q\nBT 3 Tr\n');
@@ -51,7 +65,14 @@ class PdfWriter {
     s.write('ET\n');
     if (footer.isNotEmpty) s.write('BT 0 Tr 100 Tz /H 9 Tf .55 g ${_n(pageW / 2 - footer.length * 2.4)} 26 Td (${footer.replaceAll(RegExp(r'[()\\]'), '')}) Tj ET\n');
     _put(content, '/Filter/FlateDecode', _zip(latin1.encode('$s')));
-    _put(page, '<</Type/Page/Parent 2 0 R/MediaBox[0 0 $pageW $pageH]/Contents $content 0 R/Resources<</XObject<</I $image 0 R>>/Font<</T 3 0 R/H 5 0 R>>>>>>');
+    final notes = <int>[];
+    for (final l in links) {
+      final url = webUrl(l.url);
+      if (url == null || l.w <= 0 || l.h <= 0) continue;
+      notes.add(_next++);
+      _put(notes.last, '<</Type/Annot/Subtype/Link/F 4/Border[0 0 0]/Rect[${_n(l.x)} ${_n(pageH - l.y - l.h)} ${_n(l.x + l.w)} ${_n(pageH - l.y)}]/A<</S/URI/URI($url)>>>>');
+    }
+    _put(page, '<</Type/Page/Parent 2 0 R/MediaBox[0 0 $pageW $pageH]/Contents $content 0 R/Resources<</XObject<</I $image 0 R>>/Font<</T 3 0 R/H 5 0 R>>>>${notes.isEmpty ? '' : '/Annots[${notes.map((n) => '$n 0 R').join(' ')}]'}>>');
     _pages.add(page);
   }
 

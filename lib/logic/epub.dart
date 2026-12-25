@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:xml/xml.dart' show XmlDefaultEntityMapping;
 
-enum EpubFault { broken, drm, empty, tooBig }
+enum EpubFault { broken, drm, empty, tooBig, password, packed, kindle }
 
 class EpubError implements Exception {
   const EpubError(this.fault);
@@ -67,7 +67,7 @@ class EpubHit {
 }
 
 class EpubBook {
-  EpubBook({required this.title, required this.author, required this.language, required this.cover, required this.blocks, required this.sections, required this.toc, required this.images, required this.anchors, required this.notes, this.year = 0});
+  EpubBook({required this.title, required this.author, required this.language, required this.cover, required this.blocks, required this.sections, required this.toc, required this.images, required this.anchors, required this.notes, this.year = 0, this.away = const {}, this.rtl = false});
   final String title;
   final String author;
   final String language;
@@ -78,6 +78,10 @@ class EpubBook {
   final List<int> sections;
   final List<EpubChapter> toc;
   final Map<String, Uint8List> images;
+
+  final Set<String> away;
+
+  final bool rtl;
   final Map<String, int> anchors;
   final Map<String, String> notes;
 
@@ -90,6 +94,8 @@ class EpubBook {
   }();
 
   int get length => starts.last;
+
+  late final bool comic = blocks.length > 3 && blocks.every((b) => b.kind == BlockKind.image);
 
   int get paperPages => max(1, (length / 1600).round());
 
@@ -174,9 +180,13 @@ String foldText(String s) {
 
 const _maxText = 30 << 20, _maxImage = 24 << 20, _maxImages = 220 << 20, _maxFiles = 20000, _longPara = 6000;
 
-EpubBook parseEpub(Uint8List bytes) {
+EpubBook parseEpub(Uint8List bytes, {int? keep}) => _parse(() => _Epub(bytes, keep));
+
+EpubBook parseParts(Map<String, Uint8List> files) => _parse(() => _Epub.parts(files));
+
+EpubBook _parse(_Epub Function() open) {
   try {
-    return _Epub(bytes).read();
+    return open().read();
   } on EpubError {
     rethrow;
   } catch (_) {
@@ -193,19 +203,31 @@ class _Style {
 }
 
 class _Epub {
-  _Epub(Uint8List bytes) {
+  _Epub.parts(Map<String, Uint8List> files) : keep = null {
+    files.forEach((n, b) => _put(n, ArchiveFile.bytes(n, b)));
+  }
+
+  _Epub(Uint8List bytes, this.keep) {
     if (bytes.length < 4 || bytes[0] != 0x50 || bytes[1] != 0x4b) throw const EpubError(EpubFault.broken);
     final zip = ZipDecoder().decodeBytes(bytes);
     if (zip.files.length > _maxFiles) throw const EpubError(EpubFault.tooBig);
     for (final f in zip.files) {
       if (!f.isFile) continue;
-      final n = f.name.replaceAll('\\', '/');
-      _files[n] = f;
-      _loose.putIfAbsent(n.toLowerCase(), () => n);
-      _byName.putIfAbsent(n.split('/').last.toLowerCase(), () => n);
+      _put(f.name.replaceAll('\\', '/'), f);
     }
     if (_files.isEmpty) throw const EpubError(EpubFault.broken);
   }
+
+  void _put(String n, ArchiveFile f) {
+    _files[n] = f;
+    _loose.putIfAbsent(n.toLowerCase(), () => n);
+    _byName.putIfAbsent(n.split('/').last.toLowerCase(), () => n);
+  }
+
+  final int? keep;
+  final _away = <String>{};
+
+  final _breaks = <int>{};
 
   final _files = <String, ArchiveFile>{};
   final _loose = <String, String>{};
@@ -219,6 +241,7 @@ class _Epub {
   final _notes = <String, String>{};
   int _textLeft = _maxText;
   int _imagesLeft = _maxImages;
+  int _kept = 0;
 
   String? _find(String path) => _files.containsKey(path) ? path : (_loose[path.toLowerCase()] ?? _byName[path.split('/').last.toLowerCase()]);
 
@@ -342,6 +365,8 @@ class _Epub {
       sections: _sections,
       toc: toc,
       images: _images,
+      away: _away,
+      rtl: root.all('spine').firstOrNull?.attrs['page-progression-direction'] == 'rtl',
       anchors: _anchors,
       notes: _notes,
     );
@@ -349,6 +374,10 @@ class _Epub {
 
   void _splitLong(List<EpubChapter> toc) {
     final heads = {for (final c in toc) c.block};
+    final all = {..._sections, for (final b in _breaks) if (b > 0 && b < _blocks.length) b}.toList()..sort();
+    _sections
+      ..clear()
+      ..addAll(all);
     final out = <int>[];
     for (var s = 0; s < _sections.length; s++) {
       final end = s + 1 < _sections.length ? _sections[s + 1] : _blocks.length;
@@ -486,6 +515,7 @@ class _Epub {
       add(_css['.$c']);
       add(_css['${e.tag}.$c']);
     }
+    out.align ??= switch (e.attrs['align']) { 'center' => 1, 'right' => 2, _ => null };
     final own = e.attrs['style'];
     if (own != null) {
       final s = _Style();
@@ -506,11 +536,16 @@ class _Epub {
   (int, int)? _image(String path) {
     final known = _sizes[path];
     if (known != null) return known;
-    final b = _raw(path, min(_maxImage, _imagesLeft));
+    final b = _raw(path, keep == null ? min(_maxImage, _imagesLeft) : _maxImage);
     final size = b == null ? null : imageSize(b);
     if (size == null) return null;
-    _imagesLeft -= b!.length;
-    _images[path] = b;
+    if (keep != null && _kept + b!.length > keep!) {
+      _away.add(path);
+    } else {
+      _imagesLeft -= b!.length;
+      _kept += b.length;
+      _images[path] = b;
+    }
     return _sizes[path] = size;
   }
 }
@@ -739,6 +774,10 @@ class _Walk {
       case 'hr':
         e._blocks.add(const EpubBlock(BlockKind.rule));
         return;
+      case 'pagebreak':
+        _flush(c);
+        e._breaks.add(e._blocks.length);
+        return;
       case 'img' || 'image':
         return _picture(n, c);
       case 'table':
@@ -923,6 +962,23 @@ MarkNode parseMarkup(String src) {
 
 const _win1252 = [0x20AC, 0x81, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x8D, 0x017D, 0x8F, 0x90, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x9D, 0x017E, 0x0178];
 
+const _win1251 = [
+  0x402, 0x403, 0x201A, 0x453, 0x201E, 0x2026, 0x2020, 0x2021, 0x20AC, 0x2030, 0x409, 0x2039, 0x40A, 0x40C, 0x40B, 0x40F, //
+  0x452, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x98, 0x2122, 0x459, 0x203A, 0x45A, 0x45C, 0x45B, 0x45F,
+  0xA0, 0x40E, 0x45E, 0x408, 0xA4, 0x490, 0xA6, 0xA7, 0x401, 0xA9, 0x404, 0xAB, 0xAC, 0xAD, 0xAE, 0x407,
+  0xB0, 0xB1, 0x406, 0x456, 0x491, 0xB5, 0xB6, 0xB7, 0x451, 0x2116, 0x454, 0xBB, 0x458, 0x405, 0x455, 0x457,
+];
+
+String decodeLoose(Uint8List b) {
+  if (b.length > 1 && b[0] >= 0xfe) return decodeText(b);
+  try {
+    final t = utf8.decode(b);
+    return t.startsWith('\uFEFF') ? t.substring(1) : t;
+  } catch (_) {
+    return String.fromCharCodes([for (final c in b) c >= 0x80 && c < 0xa0 ? _win1252[c - 0x80] : c]);
+  }
+}
+
 String decodeText(Uint8List b) {
   if (b.length > 2 && b[0] == 0xef && b[1] == 0xbb && b[2] == 0xbf) return utf8.decode(Uint8List.sublistView(b, 3), allowMalformed: true);
   if (b.length > 1 && ((b[0] == 0xff && b[1] == 0xfe) || (b[0] == 0xfe && b[1] == 0xff))) {
@@ -930,6 +986,9 @@ String decodeText(Uint8List b) {
     return String.fromCharCodes([for (var i = 2; i + 1 < b.length; i += 2) d.getUint16(i, e)]);
   }
   final head = latin1.decode(Uint8List.sublistView(b, 0, min(b.length, 400))).toLowerCase();
+  if (RegExp(r'''(encoding|charset)\s*=\s*["']?\s*(windows-1251|cp1251)''').hasMatch(head)) {
+    return String.fromCharCodes([for (final c in b) c < 0x80 ? c : (c >= 0xc0 ? c + 0x350 : _win1251[c - 0x80])]);
+  }
   if (RegExp(r'''(encoding|charset)\s*=\s*["']?\s*(iso-8859-1|latin-?1|windows-1252|cp1252)''').hasMatch(head)) {
     return String.fromCharCodes([for (final c in b) c >= 0x80 && c < 0xa0 ? _win1252[c - 0x80] : c]);
   }

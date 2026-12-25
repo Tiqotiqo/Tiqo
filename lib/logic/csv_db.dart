@@ -1,6 +1,39 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import '../app/lang.dart';
 import '../data/database.dart';
 import 'csv.dart';
+
+const _win = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ';
+
+String csvText(Uint8List b) {
+  if (b.length > 1 && (b[0] == 0xFF && b[1] == 0xFE || b[0] == 0xFE && b[1] == 0xFF)) {
+    final little = b[0] == 0xFF;
+    return String.fromCharCodes([for (var i = 2; i + 1 < b.length; i += 2) little ? b[i] | b[i + 1] << 8 : b[i] << 8 | b[i + 1]]);
+  }
+  try {
+    return utf8.decode(b);
+  } catch (_) {
+    return String.fromCharCodes([for (final c in b) c >= 0x80 && c < 0xA0 ? _win.codeUnitAt(c - 0x80) : c]);
+  }
+}
+
+String dbToCsv(Database db, DbView v) {
+  final props = [for (final p in db.props) if (p == db.titleProp || !v.hidden.contains(p.id)) p];
+  return '\uFEFF${toCsv([
+    [for (final p in props) p.name],
+    for (final r in viewRows(db, v))
+      [
+        for (final p in props)
+          switch (p.type) {
+            PropType.number || PropType.progress || PropType.rating || PropType.date => r.cells[p.id],
+            PropType.check => r.cells[p.id] == true ? 'true' : 'false',
+            _ => cellText(p, r.cells[p.id]),
+          },
+      ],
+  ])}';
+}
 
 final _iso = RegExp(r'^\d{4}-\d{1,2}-\d{1,2}([ T]\d{1,2}:\d{2}.*)?$');
 final _dmy = RegExp(r'^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$');

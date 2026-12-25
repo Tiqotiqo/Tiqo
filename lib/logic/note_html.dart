@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:markdown/markdown.dart' as md;
 
 import 'emojis.dart' show stickersToEmoji;
+import 'note_columns.dart';
 import 'note_gaps.dart';
 import 'note_inks.dart';
 
@@ -41,6 +42,14 @@ String noteBodyHtml(String markdown, {bool Function(String name)? isIcon, String
       final body = <String>[if (c.group(2)!.trim().isNotEmpty) ...['**${c.group(2)!.trim()}**', '']];
       while (i + 1 < lines.length && lines[i + 1].startsWith('>')) {
         body.add(lines[++i].replaceFirst(RegExp(r'^> ?'), ''));
+      }
+      if (kind == 'columns' || kind == 'columnas') {
+        final title = c.group(2)!.trim(), cols = NoteColumns.of(title, body.skip(title.isEmpty ? 0 : 2).join('\n'));
+        out
+          ..add('')
+          ..add('<div class="cols">${[for (final (k, x) in cols.cols.indexed) '<div style="flex:${(cols.shares[k] * 100).round()} 1 0">${noteBodyHtml(x.text, isIcon: isIcon, block: block).replaceAll(RegExp(r'\n[ \t]*\n'), '\n&#8203;\n')}</div>'].join()}</div>')
+          ..add('');
+        continue;
       }
       final inner = md.markdownToHtml(inline(body.join('\n')), extensionSet: md.ExtensionSet.gitHubFlavored, inlineSyntaxes: [KeepMathSyntax(), GapSyntax(tag: 'mark'), MarkSyntax(), _InkHtml()]).trim();
       out..add('')..add('<aside class="callout callout-$kind">$inner</aside>')..add('');
@@ -95,6 +104,8 @@ String noteHtmlPage(String title, String markdown, {String lang = 'en', bool Fun
   aside.callout > :first-child { margin-top: 0; } aside.callout > :last-child { margin-bottom: 0; }
   table { border-collapse: collapse; } th, td { border: 1px solid #d2d2d7; padding: .4rem .7rem; text-align: left; }
   hr { border: 0; border-top: 1px solid #d2d2d7; margin: 2rem 0; }
+  .cols { display: flex; flex-wrap: wrap; gap: 1.5em; }
+  .cols > div { min-width: 220px; }
   mark { background: #ffe98a; color: inherit; border-radius: 4px; padding: .05em .15em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   mark.gap { background: #eef0f6; color: inherit; border-bottom: 1.5px solid #8b8fa3; border-radius: 3px 3px 0 0; padding: 0 .25em; }
   @media print { body { max-width: none; margin: 0; padding: 0; } pre { white-space: pre-wrap; } pre, blockquote, aside.callout, img, tr { break-inside: avoid; } h1, h2, h3 { break-after: avoid; } }
