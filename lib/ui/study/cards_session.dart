@@ -168,7 +168,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
     }
     haptic();
     setState(() => _turned = !_turned);
-    springTo(_flip, _turned ? 1 : 0, Spr.present);
+    springTo(_flip, _turned ? 1 : 0, Spr.heavy);
   }
 
   Future<void> _rate(Grade g) async {
@@ -452,7 +452,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
     final moving = up > .001;
     final lean = turn < 0 ? -1.0 : 1.0;
     return Transform.scale(
-      scale: 1 + .035 * up,
+      scale: 1 + .05 * up,
       child: Stack(clipBehavior: Clip.none, children: [
         Positioned.fill(
           child: Transform(

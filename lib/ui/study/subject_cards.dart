@@ -133,9 +133,14 @@ class _CardsTabState extends State<_CardsTab> {
       padding: p._pad,
       children: [
         if (cards.isEmpty) ...[
-          _howTo(narrow),
-          const SizedBox(height: Sp.lg),
-          _composer(narrow),
+          _CardsIntro(composer: _composer(narrow), question: _gaps ? _g : _q, answer: _gaps ? null : _a, color: pigment(Color(s.color)), narrow: narrow),
+          SizedBox(height: _gap(context)),
+          _SectionHead(tr('Or bring what you already have', 'O trae lo que ya tienes')),
+          _Box.list([
+            _way(Ic.notebook, tr('Take them from a note', 'Sacarlas de una nota'), tr('Pick one and choose which lines become a card.', 'Elige una y decide qué líneas se convierten en tarjeta.'), _fromNote),
+            _way(Ic.clipboard, tr('Paste several', 'Pegar varias'), tr('A list from the web, a chat or a spreadsheet: one per line.', 'Una lista de internet, de un chat o de una hoja de cálculo: una por línea.'), () => _many()),
+            _way(Ic.sparkle, tr('Ask Tiqo for them', 'Pedírselas a Tiqo'), aiReady(AppState.instance) ? tr('He writes them from your notes on this subject.', 'Las escribe a partir de tus apuntes de esta asignatura.') : tr('You need to connect an AI first.', 'Antes hay que conectar una IA.'), () => p._ai(tr('Make between 5 and 12 flashcards from my notes on ${s.name} and save them in the subject.', 'Saca entre 5 y 12 tarjetas de mis apuntes de ${s.name} y guárdalas en la asignatura.'))),
+          ]),
         ] else ...[
           _talk(cards, today, now),
           const SizedBox(height: Sp.lg),
@@ -299,6 +304,7 @@ class _CardsTabState extends State<_CardsTab> {
             ),
           ),
           const SizedBox(width: Sp.sm),
+          if (!_gaps && StudyCards.of(s).isNotEmpty) ...[narrow ? IconBtn(Ic.clipboard, tip: tr('Paste several', 'Pegar varias'), fill: C.fill, onTap: () => _many()) : Btn(tr('Paste several', 'Pegar varias'), icon: Ic.clipboard, onTap: () => _many()), const SizedBox(width: Sp.sm)],
           if (_gaps) ...[Tooltip(message: tr('Hide the word or the selection (Ctrl+H)', 'Tapar la palabra o lo seleccionado (Ctrl+H)'), waitDuration: const Duration(milliseconds: 400), child: Btn(tr('Hide', 'Tapar'), icon: Ic.eyeOff, onTap: _g.text.trim().isEmpty ? null : _hide)), const SizedBox(width: Sp.sm)],
           Btn(made > 1 ? tr('Add $made cards', 'Añadir $made tarjetas') : (narrow && _gaps ? tr('Add', 'Añadir') : tr('Add card', 'Añadir tarjeta')), icon: Ic.plus, onTap: ready ? _add : null),
         ]),
@@ -306,52 +312,49 @@ class _CardsTabState extends State<_CardsTab> {
     );
   }
 
-  Widget _howTo(bool narrow) {
-    final note = Container(
-      padding: const EdgeInsets.all(Sp.lg),
-      decoration: BoxDecoration(color: C.fill, borderRadius: BorderRadius.circular(R.lg)),
-      child: Text(tr('Speed :: Distance over time', 'Velocidad :: Espacio entre tiempo'), textAlign: TextAlign.center, style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.sm, height: 1.4, fontWeight: FontWeight.w500, color: C.text2)),
-    );
-    final card = SizedBox(
-      height: 92,
-      child: Stack(alignment: Alignment.topCenter, children: [
-        Positioned(top: 10, left: 12, right: 12, bottom: 0, child: Container(decoration: BoxDecoration(color: C.light ? _tint(pigment(Color(s.color)), .1) : C.s4, borderRadius: BorderRadius.circular(R.lg)))),
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 9,
-          child: Container(
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: _tint(pigment(Color(s.color)), .24, C.light ? C.s4 : C.s6), borderRadius: BorderRadius.circular(R.lg)),
-            child: Text(tr('Speed', 'Velocidad'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.4, color: C.text)),
+  Widget _way(IconData icon, String title, String sub, VoidCallback tap) => _Line(
+        onTap: tap,
+        v: Sp.md,
+        builder: (h) => Row(children: [
+          SizedBox(width: 24, child: Icon(icon, size: 20, color: _label(pigment(Color(s.color)), .25))),
+          const SizedBox(width: Sp.md),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: TextStyle(fontSize: Fs.md, height: 1.35, fontWeight: FontWeight.w600, color: C.text)),
+              Text(sub, style: TextStyle(fontSize: Fs.sm, height: 1.35, fontWeight: FontWeight.w500, color: C.muted)),
+            ]),
           ),
-        ),
-      ]),
-    );
-    const dots = SizedBox(width: 44, height: 24, child: Center(child: DotSpark([1, 2, 3], rows: 1, pitch: 9)));
-    return _Box(
-      padding: EdgeInsets.symmetric(horizontal: _inset(context), vertical: narrow ? Sp.lg : Sp.x2),
-      child: Column(children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
-          child: narrow
-              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [note, const SizedBox(height: Sp.md), card])
-              : Row(children: [Expanded(child: note), dots, Expanded(child: card)]),
-        ),
-        const SizedBox(height: Sp.xl),
-        Text(tr('Your notes ask you', 'Tus apuntes te preguntan'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text)),
-        const SizedBox(height: Sp.sm),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Text(
-            tr('Write "question :: answer" in any note of this subject, or add one here. Tiqo brings each card back right before you forget it.', 'Escribe «pregunta :: respuesta» en cualquier nota de la asignatura, o añade una aquí. Tiqo te trae cada tarjeta justo antes de que la olvides.'),
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: Fs.md, height: 1.45, fontWeight: FontWeight.w500, color: C.muted),
-          ),
-        ),
-      ]),
-    );
+          const SizedBox(width: Sp.sm),
+          Icon(Ic.chevronRight, size: 16, color: h ? C.text2 : C.dim),
+        ]),
+      );
+
+  Future<void> _many({String? text, Note? from}) async {
+    final got = await _pasteCards(context, s, text: text, from: from);
+    if (got == null || got.isEmpty || !mounted) return;
+    final v = Vault.instance;
+    final before = {for (final n in v.notes.values) n.id: n.body};
+    late Note n;
+    for (final c in got) {
+      n = StudyCards.add(s, c.question, c.answer, topicId: _topic);
+    }
+    final old = before[n.id] ?? '#${_slug(s)}\n', after = n.body;
+    toast(context, got.length == 1 ? tr('1 card added', '1 tarjeta añadida') : tr('${got.length} cards added', '${got.length} tarjetas añadidas'), onUndo: () {
+      final live = v.notes[n.id];
+      if (live != null && live.body == after) v.updateNote(live, (n) => n.body = old);
+    });
+  }
+
+  Future<void> _fromNote() async {
+    final v = Vault.instance;
+    final own = {for (final i in s.items) if (i.kind == 'note') i.ref};
+    bool mine(Note n) => own.contains(n.id) || n.folder == 'Estudios/${s.name}' || n.folder.startsWith('Estudios/${s.name}/');
+    final notes = [for (final n in v.notes.values) if (n.body.trim().isNotEmpty) n]..sort((a, b) => mine(a) != mine(b) ? (mine(a) ? -1 : 1) : b.updated.compareTo(a.updated));
+    if (notes.isEmpty) return toast(context, tr('You have no notes yet. Try pasting a list.', 'Aún no tienes notas. Prueba a pegar una lista.'));
+    final id = await pickSq<String>(context, tr('Which note?', '¿De qué nota?'), [for (final n in notes.take(200)) (n.id, n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title)], icon: Ic.notebook);
+    final n = id == null ? null : v.notes[id];
+    if (n == null || !mounted) return;
+    await _many(text: [for (final c in pastedCards(n.body, fromNote: true)) '${c.question} :: ${c.answer}'].join('\n'), from: n);
   }
 
   Future<void> _limit(BuildContext b) async {
@@ -361,10 +364,7 @@ class _CardsTabState extends State<_CardsTab> {
     if (r != null) AppState.instance.setSetting('cardsPerDay', r);
   }
 
-  void _openNote(Note n) {
-    Nav.instance.go(Dest.notes);
-    NoteNav.instance.openNote(n.id);
-  }
+  void _openNote(Note n) => p.peekNote(n);
 
   Future<void> _menu(BuildContext b, DeckCard c) async {
     final r = await menuAt<String>(b, p._below(b), [
@@ -392,7 +392,7 @@ class _CardsTabState extends State<_CardsTab> {
     final n = c.note;
     final before = n.body, after = replaceCard(before, c.card, null, '');
     Vault.instance.updateNote(n, (n) => n.body = after);
-    toast(context, tr('Card deleted', 'Tarjeta borrada'), onUndo: () {
+    toast(context, tr('Card deleted', 'Tarjeta borrada'), many: (n) => n == 1 ? tr('Card deleted', 'Tarjeta borrada') : tr('$n cards deleted', '$n tarjetas borradas'), onUndo: () {
       final live = Vault.instance.notes[n.id];
       if (live != null && live.body == after) Vault.instance.updateNote(live, (n) => n.body = before);
     });

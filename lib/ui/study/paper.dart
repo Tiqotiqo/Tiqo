@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,15 +12,16 @@ import '../kit.dart';
 enum PaperRule { lined, grid, plain, dots }
 
 enum PaperTone {
-  cream(Color(0xFFFAF5E9), Color(0xFF29251E), Color(0xFF6A6250)),
-  white(Color(0xFFFDFDFC), Color(0xFF1C1C1F), Color(0xFF63636B)),
+  cream(Color(0xFFE9DDC3), Color(0xFF2B2417), Color(0xFF5F5338)),
+  white(Color(0xFFDCE3E5), Color(0xFF1B2327), Color(0xFF4A575D)),
   slate(Color(0xFF2B3037), Color(0xFFEBEDF0), Color(0xFFACB3BD)),
   forest(Color(0xFF26332C), Color(0xFFE9EFE8), Color(0xFFA9B9AE)),
-  plum(Color(0xFF352C39), Color(0xFFF1EAF2), Color(0xFFBCAEC0));
+  plum(Color(0xFF352C39), Color(0xFFF1EAF2), Color(0xFFBCAEC0)),
+  clay(Color(0xFFE8CBBB), Color(0xFF33201A), Color(0xFF6B473B));
 
   const PaperTone(this.fill, this.ink, this.soft);
   final Color fill, ink, soft;
-  bool get dark => index > 1;
+  bool get dark => this == slate || this == forest || this == plum;
 }
 
 class Paper {
@@ -43,13 +46,15 @@ class Paper {
   static void setTone(PaperTone t) => AppState.instance.setSetting(_tone, t.name);
 
   static String ruleName(PaperRule r) => switch (r) { PaperRule.lined => tr('Lined', 'Rayas'), PaperRule.grid => tr('Grid', 'Cuadrícula'), PaperRule.plain => tr('Plain', 'Liso'), PaperRule.dots => tr('Dots', 'Puntos') };
-  static String toneName(PaperTone t) => switch (t) { PaperTone.cream => tr('Cream', 'Crema'), PaperTone.white => tr('White', 'Blanco'), PaperTone.slate => tr('Slate', 'Pizarra'), PaperTone.forest => tr('Forest', 'Bosque'), PaperTone.plum => tr('Plum', 'Ciruela') };
+  static String toneName(PaperTone t) => switch (t) { PaperTone.cream => tr('Straw', 'Paja'), PaperTone.white => tr('Mist', 'Niebla'), PaperTone.slate => tr('Slate', 'Pizarra'), PaperTone.forest => tr('Forest', 'Bosque'), PaperTone.plum => tr('Plum', 'Ciruela'), PaperTone.clay => tr('Clay', 'Arcilla') };
 
   Color get fill => tone.fill;
   Color get ink => tone.ink;
   Color get soft => tone.soft;
   Color get line => ink.withValues(alpha: tone.dark ? .12 : .13);
-  Color get bad => tone.dark ? const Color(0xFFF59A8E) : const Color(0xFFB23C31);
+
+  Color get print => ink.withValues(alpha: tone.dark ? .085 : .1);
+  Color get bad => tone.dark ? const Color(0xFFF59A8E) : const Color(0xFF9C2F25);
 
   Color under(int k) => Color.lerp(fill, Colors.black, (tone.dark ? .14 : .05) * k)!;
 
@@ -66,10 +71,10 @@ class PaperPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size s) {
-    final dark = paper.tone.dark;
+    _fibres(canvas, s);
     final p = Paint()
       ..strokeWidth = 1
-      ..color = dark ? const Color(0x17FFFFFF) : const Color(0x265C7FA6);
+      ..color = paper.print;
     switch (paper.rule) {
       case PaperRule.plain:
         return;
@@ -86,13 +91,30 @@ class PaperPainter extends CustomPainter {
           canvas.drawLine(Offset(0, y), Offset(s.width, y), p);
         }
       case PaperRule.dots:
-        p.color = dark ? const Color(0x38FFFFFF) : const Color(0x59607A96);
+        p.color = paper.ink.withValues(alpha: .24);
         final x0 = (s.width % cell) / 2;
         for (var x = x0; x < s.width; x += cell) {
           for (var y = cell; y < s.height; y += cell) {
             canvas.drawCircle(Offset(x, y), cell * .05, p);
           }
         }
+    }
+  }
+
+  void _fibres(Canvas canvas, Size s) {
+    final r = Random(7), dark = paper.tone.dark;
+    final n = (s.width * s.height / 900).clamp(20, 420).round();
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < n; i++) {
+      final at = Offset(r.nextDouble() * s.width, r.nextDouble() * s.height);
+      final a = r.nextDouble() * pi, len = cell * (.25 + r.nextDouble() * .7), bend = (r.nextDouble() - .5) * len * .6;
+      final v = Offset.fromDirection(a, len / 2), side = Offset.fromDirection(a + pi / 2, bend);
+      p
+        ..strokeWidth = .6 + r.nextDouble() * .9
+        ..color = i.isEven ? Colors.white.withValues(alpha: dark ? .035 : .3) : Colors.black.withValues(alpha: dark ? .12 : .045);
+      canvas.drawPath(Path()..moveTo(at.dx - v.dx, at.dy - v.dy)..quadraticBezierTo(at.dx + side.dx, at.dy + side.dy, at.dx + v.dx, at.dy + v.dy), p);
     }
   }
 
@@ -117,7 +139,10 @@ class PaperSheet extends StatelessWidget {
           boxShadow: shadow ? [BoxShadow(color: Colors.black.withValues(alpha: C.light ? .1 : .3), blurRadius: 22, spreadRadius: -8, offset: const Offset(0, 10))] : null,
         ),
         foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(r), border: Border.all(color: paper.line)),
-        child: CustomPaint(painter: PaperPainter(paper, cell: cell), child: Padding(padding: padding, child: child)),
+        child: Stack(fit: StackFit.passthrough, children: [
+          Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: PaperPainter(paper, cell: cell)))),
+          Padding(padding: padding, child: child),
+        ]),
       );
 }
 

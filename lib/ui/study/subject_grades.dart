@@ -12,13 +12,13 @@ double? _parseNum(String t) => double.tryParse(t.replaceAll(',', '.').replaceAll
 @visibleForTesting
 Future<void> debugEditExam(BuildContext context, Subject s) => _editExam(context, s, e: s.nextExam);
 
-Future<void> _editExam(BuildContext context, Subject s, {Exam? e}) async {
+Future<void> _editExam(BuildContext context, Subject s, {Exam? e, DateTime? day}) async {
   final title = TextEditingController(text: e?.title ?? '');
   String num(double? v) => v == null ? '' : v.toString().replaceAll(RegExp(r'\.0$'), '');
   final weight = TextEditingController(text: num(e?.weight));
   final grade = TextEditingController(text: num(e?.grade));
   var kind = e?.kind ?? Exam.kinds.first;
-  var date = e?.date ?? addDays(dateOnly(DateTime.now()), 14);
+  var date = e?.date ?? day ?? addDays(dateOnly(DateTime.now()), 14);
   var term = e?.term;
   final mode = _termMode;
   final picked = {...e?.topicIds ?? const <String>[]};
@@ -151,71 +151,93 @@ class _GradesTabState extends State<_GradesTab> {
     ].join(' · ');
     return LayoutBuilder(builder: (context, box) {
       final narrow = box.maxWidth < 600;
-      final wide = box.maxWidth > 860;
       final next = nextUngraded(list);
-      final path = runningAverage(list);
+      final need = next == null || missing || avg == null ? null : needInNext(list, next, s.goal ?? 5);
+      final view = GradeView.now;
       final add = Btn(tr('New assessment', 'Nueva prueba'), icon: Ic.plus, primary: _small(context), pill: true, onTap: () => _editExam(context, s));
-      final head = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(tr('Average', 'Media'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
-        const SizedBox(height: Sp.sm),
-        if (avg == null)
-          Text(tr('No grades yet', 'Aún sin notas'), style: TextStyle(fontSize: Fs.x3, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -1, color: C.faint))
-        else
-          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+      final head = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        if (avg != null) ...[
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('Average', 'Media'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
             AnimatedSwitcher(
               duration: reduceMotion ? Duration.zero : Mo.base,
-              child: Text(Lang.es ? avg.toStringAsFixed(2).replaceAll('.', ',') : avg.toStringAsFixed(2), key: ValueKey(avg.toStringAsFixed(2)), style: TextStyle(fontSize: 64, height: 1, fontWeight: FontWeight.w700, letterSpacing: -2.5, color: C.text, fontFeatures: [FontFeature.tabularFigures()])),
+              child: Text(Lang.es ? avg.toStringAsFixed(2).replaceAll('.', ',') : avg.toStringAsFixed(2), key: ValueKey(avg.toStringAsFixed(2)), style: TextStyle(fontSize: 44, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: -1.8, color: C.text, fontFeatures: const [FontFeature.tabularFigures()])),
             ),
-            if (s.goal != null) ...[const SizedBox(width: Sp.md), Flexible(child: Text(tr('goal ${gradeText(s.goal!)}', 'objetivo ${gradeText(s.goal!)}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.faint)))],
           ]),
-        const SizedBox(height: Sp.md),
-        if (line != null) Text(line, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, height: 1.35, color: C.text2)),
-        const SizedBox(height: 2),
-        Text(facts, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
+          const SizedBox(width: Sp.xl),
+        ],
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(line ?? (avg == null ? tr('No grades yet', 'Aún sin notas') : tr('This is how you are doing', 'Así vas')), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, height: 1.35, color: C.text)),
+            const SizedBox(height: 2),
+            Text(facts, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
+          ]),
+        ),
+        if (!narrow) ...[const SizedBox(width: Sp.lg), add],
       ]);
-      final chart = path.length < 2
+      final views = SegTabs<GradeView>(
+        items: [(GradeView.cards, tr('Cards', 'Tarjetas'), null), (GradeView.list, tr('List', 'Lista'), null), (GradeView.course, tr('Course', 'Curso'), null)],
+        value: view,
+        onChanged: GradeView.set,
+      );
+      final split = Builder(builder: (b) => IconBtn(Ic.ellipsis, fill: _small(context) ? M.card : C.s4, tip: tr('How the course is split', 'Cómo se divide el curso'), onTap: () => _modeMenu(b)));
+      final filters = terms.length < 2
           ? null
-          : _Box(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(children: [
-                  Expanded(child: Text(tr('How it has moved', 'Cómo se ha movido'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text))),
-                  _Key(C.text, tr('average', 'media')),
-                  const SizedBox(width: Sp.md),
-                  _Key(c, tr('grade', 'nota')),
-                ]),
-                const SizedBox(height: Sp.lg),
-                GradePath(path: path, goal: s.goal, color: c, height: 150),
-              ]),
-            );
-      final ladder = next == null || missing
-          ? null
-          : _Box(
-              child: _Ladder(color: c, exams: list, next: next, goal: s.goal, onGoal: (g) {
-                haptic();
-                s.goal = s.goal == g ? null : g;
-                Vault.instance.saveSubject(s);
-              }),
-            );
+          : _Filters([
+              _Filter(tr('Whole course', 'Todo el curso'), on: pick == null, onTap: () => setState(() => _term = null)),
+              for (final t in terms) _Filter('${termName(t.n, mode)}${manyYears ? ' · ${t.year % 100}/${(t.year + 1) % 100}' : ''}', on: pick == t, onTap: () => setState(() => _term = t)),
+            ], color: c);
+      final per = max(1, ((box.maxWidth - p._px * 2 + Sp.md) / (narrow ? 158 : 232)).floor());
       return ListView(padding: p._pad, children: [
-        if (terms.length > 1) ...[
-          _Filters([
-            _Filter(tr('Whole course', 'Todo el curso'), on: pick == null, onTap: () => setState(() => _term = null)),
-            for (final t in terms) _Filter('${termName(t.n, mode)}${manyYears ? ' · ${t.year % 100}/${(t.year + 1) % 100}' : ''}', on: pick == t, onTap: () => setState(() => _term = t)),
-          ], color: c),
-          SizedBox(height: _inset(context)),
+        head,
+        if (narrow) ...[const SizedBox(height: Sp.lg), Align(alignment: Alignment.centerLeft, child: add)],
+        if (next != null && !missing && avg != null) ...[
+          const SizedBox(height: Sp.lg),
+          _Needs(color: c, exams: list, next: next, goal: s.goal, onGoal: (g) {
+            haptic();
+            s.goal = s.goal == g ? null : g;
+            Vault.instance.saveSubject(s);
+          }),
         ],
-        if (narrow) ...[head, const SizedBox(height: Sp.lg), Align(alignment: Alignment.centerLeft, child: add)] else Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: head), add]),
-        const SizedBox(height: Sp.xl),
-        if (chart != null && ladder != null && wide)
-          IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: chart), const SizedBox(width: Sp.lg), Expanded(child: ladder)]))
-        else ...[
-          ?chart,
-          if (chart != null && ladder != null) const SizedBox(height: Sp.lg),
-          ?ladder,
-        ],
-        if (chart != null || ladder != null) SizedBox(height: _gap(context)),
-        _SectionHead(tr('Assessments', 'Pruebas'), trailing: Builder(builder: (b) => IconBtn(Ic.ellipsis, fill: _small(context) ? M.card : C.s4, tip: tr('How the course is split', 'Cómo se divide el curso'), onTap: () => _modeMenu(b)))),
-        _Box.list([for (final e in list) PostItTarget(key: ValueKey(e.id), place: 'e:${e.id}', mark: true, child: _ExamLine(e: e, p: p, color: c, narrow: narrow))]),
+        SizedBox(height: _gap(context) - Sp.sm),
+        if (narrow) ...[
+          Row(children: [Expanded(child: views), const SizedBox(width: Sp.sm), split]),
+          if (filters != null) ...[const SizedBox(height: Sp.md), filters],
+        ] else
+          Row(children: [views, const SizedBox(width: Sp.lg), Expanded(child: filters ?? const SizedBox.shrink()), const SizedBox(width: Sp.sm), split]),
+        const SizedBox(height: Sp.lg),
+        AnimatedSwitcher(
+          duration: reduceMotion ? Duration.zero : Mo.slow,
+          reverseDuration: reduceMotion ? Duration.zero : Mo.fast,
+          switchInCurve: Mo.enter,
+          switchOutCurve: Mo.exit,
+          layoutBuilder: (now, old) => Stack(alignment: Alignment.topCenter, children: [for (final o in old) Positioned(left: 0, right: 0, top: 0, child: o), ?now]),
+          child: KeyedSubtree(
+            key: ValueKey(view),
+            child: switch (view) {
+              GradeView.cards => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (var i = 0; i < list.length; i += per) ...[
+                    if (i > 0) const SizedBox(height: Sp.md),
+                    Row(children: [
+                      for (var j = i; j < i + per; j++) ...[
+                        if (j > i) const SizedBox(width: Sp.md),
+                        Expanded(
+                          child: j >= list.length
+                              ? const SizedBox.shrink()
+                              : SizedBox(
+                                  height: MediaQuery.textScalerOf(context).scale(136).clamp(136.0, 190.0),
+                                  child: PostItTarget(key: ValueKey(list[j].id), place: 'e:${list[j].id}', mark: true, child: _GradeTile(line: _ExamLine(e: list[j], p: p, color: c, narrow: narrow), s: s, color: c)),
+                                ),
+                        ),
+                      ],
+                    ]),
+                  ],
+                ]),
+              GradeView.list => _Box.list([for (final e in list) PostItTarget(key: ValueKey(e.id), place: 'e:${e.id}', mark: true, child: _ExamLine(e: e, p: p, color: c, narrow: narrow))]),
+              GradeView.course => _CourseLine(exams: list, s: s, color: c, p: p, need: need == null || need <= 0 || need > 10 ? null : (next!, need)),
+            },
+          ),
+        ),
       ]);
     });
   }
@@ -231,129 +253,8 @@ class _GradesTabState extends State<_GradesTab> {
   }
 }
 
-class _Key extends StatelessWidget {
-  const _Key(this.color, this.label);
-  final Color color;
-  final String label;
-  @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 7, height: 7, decoration: BoxDecoration(color: dotInk(color), shape: BoxShape.circle)),
-        const SizedBox(width: 6),
-        Text(label, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
-      ]);
-}
-
-class GradePath extends StatelessWidget {
-  const GradePath({super.key, required this.path, required this.color, this.goal, this.height = 150});
-  final List<(Exam, double)> path;
-  final double? goal;
-  final Color color;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final all = [for (final (e, a) in path) ...[e.grade!, a], ?goal];
-    final lo = (all.reduce(min) - .6).floorToDouble().clamp(0.0, 9.0);
-    final hi = max(lo + 2, (all.reduce(max) + .4).ceilToDouble().clamp(1.0, 10.0));
-    final axis = TextStyle(fontSize: Fs.xxs, height: 1, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: [FontFeature.tabularFigures()]);
-    return SizedBox(
-      height: height,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(
-          child: Column(children: [
-            Expanded(
-              child: Stack(children: [
-                Positioned.fill(
-                  child: RepaintBoundary(
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: 1),
-                      duration: reduceMotion ? Duration.zero : Mo.panel * 3,
-                      curve: Mo.settle,
-                      builder: (_, t, _) => CustomPaint(painter: _PathPainter([for (final (e, a) in path) (e.grade!, a)], goal, dotInk(color), lo, hi, t)),
-                    ),
-                  ),
-                ),
-                Positioned.fill(
-                  child: Row(children: [
-                    for (final (e, a) in path)
-                      Expanded(child: Tooltip(message: tr('${e.title}: ${gradeText(e.grade!)} · average ${gradeText(a)}', '${e.title}: ${gradeText(e.grade!)} · media ${gradeText(a)}'), child: const SizedBox.expand())),
-                  ]),
-                ),
-              ]),
-            ),
-            const SizedBox(height: Sp.sm),
-            Row(children: [
-              for (final (i, (e, _)) in path.indexed)
-                Expanded(child: path.length > 9 && i.isOdd ? const SizedBox.shrink() : Text(DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(e.date), textAlign: TextAlign.center, maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: axis)),
-            ]),
-          ]),
-        ),
-        SizedBox(
-          width: 22,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: Fs.xxs + Sp.sm),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('${hi.round()}', style: axis), Text('${lo.round()}', style: axis)]),
-          ),
-        ),
-      ]),
-    );
-  }
-}
-
-class _PathPainter extends CustomPainter {
-  _PathPainter(this.path, this.goal, this.color, this.lo, this.hi, this.t);
-  final List<(double, double)> path;
-  final double? goal;
-  final Color color;
-  final double lo, hi, t;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const want = 9.0;
-    final rows = max(4, (size.height / want).round());
-    final cols = max(8, (size.width / want).round());
-    final px = size.width / cols, py = size.height / rows;
-    int row(double v) => ((v - lo) / (hi - lo) * (rows - 1)).round().clamp(0, rows - 1);
-    double y(int r) => size.height - (r + .5) * py;
-    double at(double x) {
-      final f = x / size.width * path.length - .5;
-      if (f <= 0) return path.first.$2;
-      final i = f.floor();
-      if (i >= path.length - 1) return path.last.$2;
-      final k = f - i;
-      final e = k * k * (3 - 2 * k);
-      return path[i].$2 + (path[i + 1].$2 - path[i].$2) * e;
-    }
-
-    final g = goal == null ? -1 : row(goal!);
-    final p = Paint();
-    final first = size.width / path.length * .5;
-    for (var i = 0; i < cols; i++) {
-      final x = (i + .5) * px;
-      final on = x >= first - px && x <= size.width * t;
-      final r = row(at(x));
-      for (var j = 0; j < rows; j++) {
-        final lit = on && j == r;
-        p.color = lit ? C.text : (j == g && i.isEven ? C.dim : C.active);
-        canvas.drawCircle(Offset(x, y(j)), want * (lit ? .3 : .22), p);
-      }
-    }
-    for (var i = 0; i < path.length; i++) {
-      final x = size.width / path.length * (i + .5);
-      final v = ((t - x / size.width) * 6 + .4).clamp(0.0, 1.0);
-      if (v == 0) continue;
-      final c = Offset((x / px).floor() * px + px / 2, y(row(path[i].$1)));
-      canvas.drawCircle(c, want * .72 * v, Paint()..color = C.light ? _paper : C.s2);
-      canvas.drawCircle(c, want * .5 * v, Paint()..color = color);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PathPainter o) => o.t != t || o.goal != goal || o.color != color || !listEquals(o.path, path);
-}
-
-class _Ladder extends StatelessWidget {
-  const _Ladder({required this.color, required this.exams, required this.next, required this.goal, required this.onGoal});
+class _Needs extends StatelessWidget {
+  const _Needs({required this.color, required this.exams, required this.next, required this.goal, required this.onGoal});
   final Color color;
   final List<Exam> exams;
   final Exam next;
@@ -363,25 +264,33 @@ class _Ladder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final marks = <double>{5, 6, 7, 8, 9, 10, ?goal}.toList()..sort();
-    final others = exams.where((e) => e.grade == null && e.id != next.id).isNotEmpty;
-    final known = averageOf(exams) != null;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(tr('What you need in ${next.title}', 'Lo que necesitas en ${next.title}'), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text)),
+    final others = exams.any((e) => e.grade == null && e.id != next.id);
+    final pass = needInNext(exams, next, 5) ?? 0;
+    final title = pass <= 0
+        ? tr('You already pass, whatever happens in ${next.title}', 'Ya apruebas, pase lo que pase en ${next.title}')
+        : pass > 10.049
+            ? tr('${next.title} alone is not enough to pass', 'Con ${next.title} solo no basta para aprobar')
+            : tr('To pass you need ${gradeText(max(.1, pass))} in ${next.title}', 'Para aprobar necesitas un ${gradeText(max(.1, pass))} en ${next.title}');
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, height: 1.35, fontWeight: FontWeight.w700, color: C.text)),
       const SizedBox(height: 2),
-      Text(
-        !others ? tr('To finish the course with…', 'Para acabar el curso con un…') : (known ? tr('To finish with…, if the rest goes like your average', 'Para acabar con un…, si el resto va como tu media') : tr('To finish with…, if the rest goes the same', 'Para acabar con un…, si el resto va igual')),
-        style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint),
-      ),
-      const SizedBox(height: Sp.md),
-      Row(children: [for (final m in marks) Expanded(child: _step(m))]),
+      Text(others ? tr('If the rest goes like your average. Tap a final grade to aim for it.', 'Si el resto va como tu media. Toca una nota final para ir a por ella.') : tr('Tap a final grade to aim for it.', 'Toca una nota final para ir a por ella.'), style: TextStyle(fontSize: Fs.xs, height: 1.4, fontWeight: FontWeight.w500, color: C.faint)),
     ]);
+    final row = Row(children: [for (final m in marks) Expanded(child: _step(m))]);
+    return _Box(
+      padding: EdgeInsets.fromLTRB(_inset(context), Sp.md, _small(context) ? Sp.sm : Sp.md, Sp.md),
+      child: LayoutBuilder(
+        builder: (_, b) => b.maxWidth < 680
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [text, const SizedBox(height: Sp.md), row])
+            : Row(children: [Expanded(child: text), const SizedBox(width: Sp.xl), SizedBox(width: 68.0 * marks.length, child: row)]),
+      ),
+    );
   }
 
   Widget _step(double mark) {
     final need = needInNext(exams, next, mark) ?? 0;
     final on = goal == mark;
     final safe = need <= 0, never = need > 10.049;
-    final lit = safe || never ? 0 : need.ceil().clamp(1, 10);
     const fig = [FontFeature.tabularFigures()];
     return Tooltip(
       message: safe ? tr('Already secured', 'Ya asegurado') : (never ? tr('Out of reach: it would take ${gradeText(need)}', 'Fuera de alcance: haría falta un ${gradeText(need)}') : (on ? tr('Your goal', 'Tu objetivo') : tr('Make it my goal', 'Ponerlo de objetivo'))),
@@ -391,25 +300,15 @@ class _Ladder extends StatelessWidget {
         r: R.md,
         scale: .97,
         color: on ? _tint(color, .26) : Colors.transparent,
-        padding: const EdgeInsets.symmetric(vertical: Sp.sm),
+        padding: const EdgeInsets.symmetric(vertical: Sp.xs + 2),
         builder: (h) => Column(children: [
           SizedBox(
-            height: 20,
+            height: 22,
             child: safe
-                ? Icon(Ic.check, size: 15, color: C.text2)
-                : FittedBox(fit: BoxFit.scaleDown, child: Text(never ? '—' : gradeText(max(.1, need)), style: TextStyle(fontSize: Fs.md, height: 1.2, fontWeight: FontWeight.w700, color: never ? C.dim : C.text, fontFeatures: fig))),
+                ? Icon(Ic.check, size: 16, color: C.text2)
+                : FittedBox(fit: BoxFit.scaleDown, child: Text(never ? '–' : gradeText(max(.1, need)), style: TextStyle(fontSize: Fs.lg, height: 1.2, fontWeight: FontWeight.w700, color: never ? C.dim : C.text, fontFeatures: fig))),
           ),
-          const SizedBox(height: Sp.sm),
-          for (var i = 9; i >= 0; i--)
-            AnimatedContainer(
-              duration: reduceMotion ? Duration.zero : Mo.slow,
-              width: 5,
-              height: 5,
-              margin: const EdgeInsets.symmetric(vertical: 1.5),
-              decoration: BoxDecoration(color: i < lit ? (on ? C.text : Color.lerp(dotInk(color), _paper, .3)) : (on ? C.veil(.14) : C.active), shape: BoxShape.circle),
-            ),
-          const SizedBox(height: Sp.sm),
-          Text(gradeText(mark), style: TextStyle(fontSize: Fs.sm, height: 1.2, fontWeight: FontWeight.w700, color: on ? C.text : C.faint, fontFeatures: fig)),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(tr('for ${gradeText(mark)}', 'para ${gradeText(mark)}'), maxLines: 1, style: TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w600, color: on ? C.text2 : C.faint, fontFeatures: fig))),
         ]),
       ),
     );
@@ -566,7 +465,7 @@ class _NumBoxState extends State<_NumBox> {
         duration: Mo.fast,
         width: widget.strong ? 56 : 58,
         height: 36,
-        decoration: BoxDecoration(color: _f.hasFocus ? C.picked : (widget.hot || (widget.value == null && touchUI(context)) ? C.active : Colors.transparent), borderRadius: BorderRadius.circular(R.sm)),
+        decoration: SoftBox(color: _f.hasFocus ? C.picked : (widget.hot || (widget.value == null && touchUI(context)) ? C.active : Colors.transparent), borderRadius: BorderRadius.circular(R.sm)),
         alignment: Alignment.center,
         child: TextField(
           controller: _c,

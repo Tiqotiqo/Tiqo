@@ -35,7 +35,7 @@ void _tellAdded(BuildContext context, Subject s, (int, List<String>) r, {String?
 }
 
 class _DropZone extends StatefulWidget {
-  const _DropZone({super.key, required this.s, required this.child, this.enabled = true, this.topicId, this.topicAt, this.onTopic, this.radius = 0, this.small = false});
+  const _DropZone({super.key, required this.s, required this.child, this.enabled = true, this.topicId, this.topicAt, this.onTopic, this.onFiles, this.radius = 0, this.small = false});
   final Subject s;
   final Widget child;
   final bool enabled;
@@ -43,6 +43,8 @@ class _DropZone extends StatefulWidget {
   final String? Function(Offset global)? topicAt;
 
   final ValueChanged<String?>? onTopic;
+
+  final void Function(List<(String, Uint8List)> files, String? topicId, List<String> heavy)? onFiles;
   final double radius;
   final bool small;
 
@@ -97,6 +99,7 @@ class _DropZoneState extends State<_DropZone> {
       toast(context, tr('Couldn\'t read that. Drop files, not folders.', 'No se ha podido leer. Suelta archivos, no carpetas.'));
       return;
     }
+    if (widget.onFiles != null) return widget.onFiles!(files, topic, heavy);
     final (n, more) = addStudyFiles(widget.s, files, topicId: topic);
     haptic(true);
     _tellAdded(context, widget.s, (n, [...heavy, ...more]), topicId: topic);

@@ -76,7 +76,8 @@ class _Empty extends StatelessWidget {
 }
 
 class _Blank extends StatelessWidget {
-  const _Blank({required this.icon, required this.title, required this.text, required this.color, this.action, this.onAction});
+  const _Blank({required this.icon, required this.title, required this.text, required this.color, this.action, this.onAction, this.actionIcon});
+  final IconData? actionIcon;
   final IconData icon;
   final String title;
   final String text;
@@ -99,7 +100,7 @@ class _Blank extends StatelessWidget {
           ),
           if (action != null) ...[
             const SizedBox(height: Sp.lg),
-            Btn(action!, icon: Ic.plus, primary: _small(context), pill: true, onTap: onAction),
+            Btn(action!, icon: actionIcon ?? Ic.plus, primary: _small(context), pill: true, onTap: onAction),
           ],
         ]),
       );

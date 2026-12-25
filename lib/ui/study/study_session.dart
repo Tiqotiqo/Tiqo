@@ -3,7 +3,7 @@ part of 'study_view.dart';
 class StudyPlan {
   StudyPlan(this.subjectId, {this.topicId, DateTime? since}) : since = since ?? DateTime.now();
   final String subjectId;
-  final String? topicId;
+  String? topicId;
   final DateTime since;
 }
 
@@ -20,6 +20,13 @@ void openStudy(Subject s, {Topic? topic}) {
   f.start();
   if (Nav.instance.dest != Dest.study) Nav.instance.go(Dest.study);
   StudyNav.session.value = StudyPlan(s.id, topicId: f.topicId, since: since);
+}
+
+void resumeStudy() {
+  final f = FocusController.instance, id = f.subjectId;
+  if (id == null) return;
+  if (Nav.instance.dest != Dest.study) Nav.instance.go(Dest.study);
+  StudyNav.session.value ??= StudyPlan(id, topicId: f.topicId, since: f.startedAt);
 }
 
 int studiedSince(StudyPlan p) => AppState.instance.sessions.values.where((x) => x.subjectId == p.subjectId && !x.start.isBefore(p.since.subtract(const Duration(seconds: 2)))).fold<int>(0, (a, x) => a + x.minutes);
@@ -86,6 +93,8 @@ class _StudySessionState extends State<_StudySession> {
     );
   }
 
+  void refresh(VoidCallback change) => setState(change);
+
   void _finish() {
     haptic(true);
     f.stop();
@@ -133,7 +142,7 @@ class _StudySessionState extends State<_StudySession> {
       onKeyEvent: _key,
       child: LayoutBuilder(builder: (context, box) {
         final side = _sideOf(box.maxWidth);
-        final wide = box.maxWidth >= 900;
+        final wide = box.maxWidth >= 820;
         return AnimatedSwitcher(
           duration: reduceMotion ? Duration.zero : Mo.panel,
           reverseDuration: reduceMotion ? Duration.zero : Mo.fast,
@@ -147,17 +156,15 @@ class _StudySessionState extends State<_StudySession> {
                   topicId: _topic?.id,
                   enabled: StudyNav.round.value == null,
                   child: Column(children: [
-                    Padding(padding: EdgeInsets.fromLTRB(side, _small(context) ? Sp.sm : Sp.lg, side, Sp.sm), child: _top(s)),
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: wide ? 1240 + side * 2 : double.infinity),
+                        child: Padding(padding: EdgeInsets.fromLTRB(side, _small(context) ? Sp.sm : Sp.lg, side, Sp.sm), child: _top(s)),
+                      ),
+                    ),
                     Expanded(
                       child: wide
-                          ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                              Expanded(
-                                child: Center(
-                                  child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(side, Sp.lg, Sp.xl, Sp.x3), child: _stage(s, min(560, box.maxWidth - 400 - side * 2 - Sp.xl))),
-                                ),
-                              ),
-                              SizedBox(width: 400, child: _side(s, EdgeInsets.fromLTRB(0, Sp.sm, side, Sp.xl))),
-                            ])
+                          ? LayoutBuilder(builder: (_, room) => _desk(s, room, side))
                           : _reading != null
                               ? _side(s, EdgeInsets.fromLTRB(side, Sp.sm, side, Sp.xl))
                               : EdgeFade(
@@ -181,8 +188,13 @@ class _StudySessionState extends State<_StudySession> {
     void hide() => widget.onClose();
     return Row(children: [
       small ? MRound(Ic.chevronDown, tip: tr('Leave it running', 'Salir sin parar'), onTap: hide) : IconBtn(Ic.chevronDown, size: 40, fill: C.fill, tip: tr('Leave it running (Esc)', 'Salir sin parar (Esc)'), onTap: hide),
-      const Spacer(),
-      Btn(tr('Ask Tiqo', 'Pregúntale a Tiqo'), icon: Ic.chatAi, pill: true, fill: pageFill(context), onTap: () => askTiqo(context, view: _view())),
+      const SizedBox(width: Sp.sm),
+      Expanded(
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: FittedBox(fit: BoxFit.scaleDown, child: Btn(tr('Ask Tiqo', 'Pregúntale a Tiqo'), icon: Ic.chatAi, pill: true, fill: pageFill(context), onTap: () => askTiqo(context, view: _view()))),
+        ),
+      ),
       const SizedBox(width: Sp.sm),
       Btn(tr('Finish', 'Terminar'), icon: Ic.check, primary: true, pill: true, onTap: _finish),
     ]);
@@ -266,16 +278,14 @@ class _StudySessionState extends State<_StudySession> {
     );
   }
 
-  List<Widget> _materials(Subject s) {
+  Widget? _cardsBox(Subject s) {
     final c = pigment(Color(s.color));
     final t = _topic;
     final now = DateTime.now();
     final all = [for (final x in StudyCards.of(s)) if (t == null || x.topicId == t.id) x];
+    if (all.isEmpty) return null;
     final due = [for (final x in all) if (x.isNew || x.due(now)) x];
-    final items = [for (final i in s.items) if (t != null && i.topicId == t.id) i, for (final i in s.items) if (t == null || i.topicId == null) i];
-    return [
-      if (all.isNotEmpty) ...[
-        _Box(
+    return _Box(
           child: Row(children: [
             Icon(Ic.cards, size: 20, color: C.ink(c)),
             const SizedBox(width: Sp.md),
@@ -288,28 +298,42 @@ class _StudySessionState extends State<_StudySession> {
             const SizedBox(width: Sp.sm),
             Btn(due.isEmpty ? tr('Practise', 'Practicar') : tr('Review', 'Repasar'), onTap: () => StudyCards.open(CardRound(due.isEmpty ? ([...all]..shuffle()) : due, title: s.name, subjectId: s.id))),
           ]),
-        ),
-        SizedBox(height: _gap(context)),
-      ],
-      _SectionHead(tr('Material', 'Material'), meta: items.isEmpty ? null : '${items.length}', trailing: _More(tr('Add', 'Añadir'), () => _pickStudyFiles(context, s, topicId: t?.id))),
-      items.isEmpty
-          ? _Box.list([_Empty(touchUI(context) ? tr('Add PDFs, photos or notes to have them here.', 'Añade PDFs, fotos o apuntes para tenerlos aquí.') : tr('Drop PDFs, photos or notes here to have them at hand.', 'Suelta aquí PDFs, fotos o apuntes para tenerlos a mano.'))])
-          : _Box.list([
+        );
+  }
+
+  List<StudyItem> _itemsOf(Subject s) {
+    final t = _topic;
+    return [for (final i in s.items) if (t != null && i.topicId == t.id) i, for (final i in s.items) if (t == null || i.topicId == null) i];
+  }
+
+  Widget _materialHead(Subject s, List<StudyItem> items) {
+    final t = _topic;
+    return _SectionHead(tr('Material', 'Material'), meta: items.isEmpty ? null : '${items.length}', trailing: _More(tr('Add', 'Añadir'), () => _pickStudyFiles(context, s, topicId: t?.id)));
+  }
+
+  List<Widget> _materialRows(Subject s, List<StudyItem> items) {
+    final t = _topic;
+    return [
               for (final i in items.take(20))
                 _Line(
                   onTap: () => i.kind == 'note' && Vault.instance.notes.containsKey(i.ref) ? setState(() => _reading = i.ref) : openStudyItem(context, i),
                   builder: (h) => _ItemFace(i, s: s, showTopic: t == null),
                 ),
-            ]),
-      if (t != null) ...[
-        SizedBox(height: _gap(context)),
-        _SectionHead(tr('Doubts and notes', 'Dudas y apuntes')),
-        _Box(
+    ];
+  }
+
+  Widget _materialBox(Subject s, List<StudyItem> items) => items.isEmpty
+      ? _Box.list([_Empty(touchUI(context) ? tr('Add PDFs, photos or notes to have them here.', 'Añade PDFs, fotos o apuntes para tenerlos aquí.') : tr('Drop PDFs, photos or notes here to have them at hand.', 'Suelta aquí PDFs, fotos o apuntes para tenerlos a mano.'))])
+      : _Box.list(_materialRows(s, items));
+
+  Widget _doubts(Subject s, Topic t, {bool fill = false}) => _Box(
           padding: EdgeInsets.symmetric(horizontal: _inset(context), vertical: Sp.md),
           child: TextField(
             controller: _note,
-            minLines: 3,
+            expands: fill,
+            minLines: fill ? null : 3,
             maxLines: null,
+            textAlignVertical: TextAlignVertical.top,
             onChanged: (v) {
               t.note = v;
               saveSoon('topic:${t.id}', () => Vault.instance.saveSubject(s));
@@ -328,7 +352,18 @@ class _StudySessionState extends State<_StudySession> {
               contentPadding: const EdgeInsets.symmetric(vertical: Sp.xs),
             ),
           ),
-        ),
+        );
+
+  List<Widget> _materials(Subject s) {
+    final cards = _cardsBox(s), items = _itemsOf(s), t = _topic;
+    return [
+      if (cards != null) ...[cards, SizedBox(height: _gap(context))],
+      _materialHead(s, items),
+      _materialBox(s, items),
+      if (t != null) ...[
+        SizedBox(height: _gap(context)),
+        _SectionHead(tr('Doubts and notes', 'Dudas y apuntes')),
+        _doubts(s, t),
       ],
     ];
   }
@@ -446,12 +481,18 @@ Future<void> _pickStudyFiles(BuildContext context, Subject s, {String? topicId})
 Future<void> openStudyItem(BuildContext context, StudyItem i) async {
   switch (i.kind) {
     case 'file':
-      final b = Vault.instance.blob(i.ref);
+      final b = await _Bytes.of(i);
+      if (!context.mounted) return;
       if (b == null) {
         toast(context, tr('The file is no longer saved', 'El archivo ya no está guardado'));
         return;
       }
-      openBytes(context, i.title, base64Decode(b));
+      openBytes(context, i.title, b);
+    case 'book':
+      openBook(i.ref);
+    case 'sketch':
+      CanvasNav.open = i.ref;
+      Nav.instance.go(Dest.canvas);
     case 'link':
       if (!await openExternal(i.ref) && context.mounted) toast(context, tr('Couldn\'t open the link', 'No se pudo abrir el enlace'));
     case 'note':
@@ -473,11 +514,11 @@ class _ItemFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = switch (i.kind) { 'link' => Ic.link, 'note' => Ic.notebook, _ => fileKind(i.title).$1 };
+    final thing = _Thing(i), icon = thing.icon;
     final c = pigment(Color(s.color));
     final topic = !showTopic || i.topicId == null ? null : s.topics.where((t) => t.id == i.topicId).firstOrNull;
     final sub = [
-      switch (i.kind) { 'link' => Uri.tryParse(i.ref)?.host ?? i.ref, 'note' => tr('Note', 'Nota'), _ => fmtSize(i.size) },
+      thing.sub,
       if (topic != null) topic.name,
     ].join(' · ');
     return Row(children: [
@@ -485,7 +526,7 @@ class _ItemFace extends StatelessWidget {
       const SizedBox(width: Sp.md),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(i.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.text, fontWeight: FontWeight.w600, fontSize: Fs.md)),
+          Text(thing.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.text, fontWeight: FontWeight.w600, fontSize: Fs.md)),
           Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.faint, fontWeight: FontWeight.w500, fontSize: Fs.xs)),
         ]),
       ),

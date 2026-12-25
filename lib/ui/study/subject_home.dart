@@ -30,7 +30,7 @@ class _HomeTab extends StatelessWidget {
     final materialsSec = _Section(
       title: tr('Materials', 'Materiales'),
       meta: recent.isEmpty ? null : '${s.items.length}',
-      trailing: Builder(builder: (b) => _More(tr('Add', 'Añadir'), () => p._addMenu(p._below(b)))),
+      trailing: Builder(builder: (b) => _More(tr('Add', 'Añadir'), () => p.addMenu(p._below(b)))),
       child: _Box.list([
         if (recent.isEmpty) _Empty(touchUI(context) ? tr('Notes, PDFs and links of the course, one tap away.', 'Apuntes, PDFs y enlaces del curso, a un toque.') : tr('Drop notes and PDFs here to have them one click away.', 'Suelta aquí apuntes y PDFs para tenerlos a un clic.')),
         for (final i in recent.take(5)) p._itemRow(i, showTopic: true),
@@ -104,10 +104,9 @@ class _HomeTab extends StatelessWidget {
   }
 
   Widget _week(Color c, Exam? ex, double w) {
-    final s = p.s;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _SectionHead(tr('This week', 'Esta semana'), meta: w < 600 ? null : tr('1 dot = 10 min', '1 punto = 10 min'), trailing: _More('+15 min', () => p._log(15))),
-      _SubjectWeek(subject: s, color: c, exam: ex, onEdit: () => editSubject(p.context, s)),
+      _SubjectWeek(p: p, color: c),
     ]);
   }
 }
@@ -324,94 +323,4 @@ class _More extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _small(context) ? MLink(label, onTap: onTap) : Btn(label, dense: true, onTap: onTap);
-}
-
-class _SubjectWeek extends StatelessWidget {
-  const _SubjectWeek({required this.subject, required this.color, required this.onEdit, this.exam});
-  final Subject subject;
-  final Color color;
-  final Exam? exam;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final today = dateOnly(DateTime.now());
-    final monday = addDays(today, -(today.weekday - 1));
-    return LayoutBuilder(builder: (context, box) {
-      final phone = box.maxWidth < 600;
-      const gap = Sp.xs;
-      final pad = _listPad(context);
-      return _Box(
-        padding: EdgeInsets.all(pad),
-        child: IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (var d = 1; d <= 7; d++) ...[
-              if (d > 1) const SizedBox(width: gap),
-              Expanded(child: _day(d, addDays(monday, d - 1), today, phone, _rowR(context))),
-            ],
-          ]),
-        ),
-      );
-    });
-  }
-
-  Widget _day(int d, DateTime date, DateTime today, bool phone, double r) {
-    final isToday = date == today;
-    final isExam = exam != null && dateOnly(exam!.date) == date;
-    final slots = [for (final x in subject.slots) if (x.day == d) x]..sort((a, b) => a.start.compareTo(b.start));
-    final min_ = subject.log[dayKey(date)] ?? 0;
-    final dots = (min_ / 10).ceil();
-    const fig = [FontFeature.tabularFigures()];
-    return Tooltip(
-      message: [if (min_ > 0) studyTime(min_), for (final sl in slots) '${_clock(sl.start)} – ${_clock(sl.end)}', if (isExam) exam!.title].join(' · '),
-      waitDuration: const Duration(milliseconds: 400),
-      child: Hover(
-        onTap: onEdit,
-        r: r,
-        color: isToday ? _tint(color, .16, _paper) : Colors.transparent,
-        padding: EdgeInsets.symmetric(horizontal: phone ? Sp.xs : Sp.lg, vertical: phone ? Sp.sm : Sp.md),
-        builder: (_) => Column(crossAxisAlignment: phone ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text.rich(
-              TextSpan(children: [
-                TextSpan(text: phone ? weekdayShort[d - 1] : _days[d - 1]),
-                TextSpan(text: phone ? '\n${date.day}' : '  ${date.day}', style: TextStyle(color: isToday ? C.text : C.dim)),
-              ]),
-              textAlign: phone ? TextAlign.center : TextAlign.start,
-              style: TextStyle(fontSize: Fs.sm, height: 1.3, fontWeight: FontWeight.w700, color: isToday ? C.text : C.faint, fontFeatures: fig),
-            ),
-          ),
-          const SizedBox(height: Sp.sm),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 26),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (isExam) _tag(Exam.label(exam!.kind), C.text, C.onPrimary, phone),
-              for (final sl in slots) _tag(_clock(sl.start), Color.alphaBlend(color.withValues(alpha: .26), C.s4), C.text, phone),
-            ]),
-          ),
-          const SizedBox(height: Sp.md),
-          const Spacer(),
-          SizedBox(
-            height: 24,
-            child: Align(
-              alignment: phone ? Alignment.bottomCenter : Alignment.bottomLeft,
-              child: Wrap(spacing: phone ? 3 : 4, runSpacing: phone ? 3 : 4, alignment: phone ? WrapAlignment.center : WrapAlignment.start, children: [
-                for (var i = 0; i < min(phone ? 8 : 14, max(1, dots)); i++) Container(width: phone ? 5 : 6, height: phone ? 5 : 6, decoration: BoxDecoration(color: i < dots ? dotInk(color) : C.active, shape: BoxShape.circle)),
-              ]),
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _tag(String t, Color bg, Color fg, bool phone) => Container(
-        margin: const EdgeInsets.only(bottom: 4),
-        height: 22,
-        alignment: phone ? Alignment.center : Alignment.centerLeft,
-        padding: EdgeInsets.symmetric(horizontal: phone ? 2 : Sp.sm),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(R.xs)),
-        child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, maxLines: 1, style: TextStyle(fontSize: Fs.xxs, fontWeight: FontWeight.w700, color: fg, fontFeatures: const [FontFeature.tabularFigures()]))),
-      );
 }

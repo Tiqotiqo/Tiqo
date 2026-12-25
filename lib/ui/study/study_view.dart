@@ -1,7 +1,8 @@
 import 'dart:async';
 
+import '../../app/soft_box.dart';
 import '../pickers.dart';
-import '../../mobile/m_kit.dart' show M, MLink, MPress, MRound;
+import '../../mobile/m_kit.dart' show M, MLink, MRound;
 import 'dart:convert';
 import 'dart:io' show FileSystemEntity;
 import 'dart:math';
@@ -10,7 +11,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
+import 'package:flutter/foundation.dart' show compute, listEquals, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -21,25 +22,37 @@ import 'package:provider/provider.dart';
 import '../../app/back_layer.dart';
 import '../../app/icons.dart';
 import '../../app/nav.dart';
+import '../../app/nav_place.dart';
+import '../../app/sidebar.dart' show destIcons;
 import '../../app/native/win_native.dart';
 import '../../app/theme.dart' show Tq, onAccent;
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../data/vault.dart';
 import '../../data/demo.dart' show seedDemoStudy;
+import '../../logic/assistant.dart';
 import '../../logic/flashcards.dart';
 import '../../logic/grades.dart';
 import '../../logic/mock_exam.dart';
+import '../../logic/epub.dart' show foldText;
+import '../../logic/nlp.dart' show parseQuick;
+import '../../logic/paste_cards.dart';
 import '../../logic/study_now.dart';
+import '../../logic/study_time.dart';
+import '../../logic/topic_index.dart';
+import '../../logic/voice.dart' show VoiceRef;
 import '../../logic/tiqo_context.dart';
 import '../ai/ask_tiqo.dart';
 import '../common.dart';
-import '../files/files_view.dart' show openBytes, fileKind, fmtSize;
+import '../files/file_face.dart' show FileFace;
+import '../files/file_kind.dart';
+import '../files/files_view.dart' show FileViewer, openBytes;
 import '../focus/focus_faces.dart' show focusFace;
 import '../focus/focus_view.dart' show FocusClock, FocusController, FocusPhase, PlayButton, RoundGlass, phaseColor, phaseLabel;
 import '../empty.dart';
 import '../glyph.dart';
 import '../kit.dart';
+import '../photo_frame.dart';
 import '../postits/postits.dart';
 import '../stats/brush.dart';
 import 'paper.dart';
@@ -51,7 +64,14 @@ import '../tiqo/tiqo_talk.dart';
 import '../../logic/note_gaps.dart';
 import '../notes/md_blocks.dart';
 import '../notes/md_extras.dart' show noteImage;
+import '../notes/note_face.dart' show NoteFace, plainLine;
+import '../notes/note_md.dart' show NoteMd;
 import '../notes/notes_view.dart' show NoteNav, mdStyle;
+import '../canvas/canvas_view.dart' show CanvasNav;
+import '../library/book_art.dart' show BookCover;
+import '../library/book_links.dart' show openBook;
+import '../tiqo/tiqo_files.dart' show pastedImage;
+import '../voice/voice_ui.dart' show AudioBlock, recordVoice;
 import '../tasks/task_tile.dart';
 import '../today/day_sentence.dart' show SentenceFact, SentenceText;
 import '../../app/lang.dart';
@@ -60,10 +80,21 @@ part 'subject_home.dart';
 part 'subject_cards.dart';
 part 'subject_grades.dart';
 part 'study_session.dart';
+part 'study_desk.dart';
+part 'subject_time.dart';
+part 'grade_views.dart';
+part 'cards_start.dart';
 part 'study_drop.dart';
 part 'study_kit.dart';
 part 'mock_exam_view.dart';
 part 'gap_field.dart';
+part 'things.dart';
+part 'peek.dart';
+part 'topics_tab.dart';
+part 'topic_page.dart';
+part 'subject_week.dart';
+part 'subject_tasks.dart';
+part 'subject_rows.dart';
 
 final topicStates = [tr('Not seen', 'Sin ver'), tr('Seen', 'Visto'), tr('Reviewed', 'Repasado'), tr('Mastered', 'Dominado')];
 const subjectColors = [0xFFF2675A, 0xFFEFA03E, 0xFFF0C64C, 0xFFA8CB5C, 0xFF4DBD72, 0xFF45BFB4, 0xFF58B3E0, 0xFF4F90EC, 0xFFA693F2, 0xFFEC7096, 0xFFDE82C5, 0xFFC08552, 0xFFA3A3A3];
@@ -204,6 +235,10 @@ abstract final class StudyNav {
 
   static String? tab;
 
+  static String? at;
+
+  static String? topic;
+
   static final round = ValueNotifier<CardRound?>(null);
 
   static final session = ValueNotifier<StudyPlan?>(null);
@@ -258,7 +293,7 @@ class SubjectCover extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (img != null) Image(image: img, fit: BoxFit.cover, gaplessPlayback: true) else RepaintBoundary(child: CustomPaint(painter: _CoverPainter(c, s.cover, s.id.hashCode))),
+            if (img != null) FramedPhoto(id: 'subject:${s.id}', image: img, banner: squareBottom, radius: radius) else RepaintBoundary(child: CustomPaint(painter: _CoverPainter(c, s.cover, s.id.hashCode))),
             if (shade)
               const DecoratedBox(
                 decoration: BoxDecoration(
@@ -289,13 +324,14 @@ class _CoverPainter extends CustomPainter {
 }
 
 class _IconBadge extends StatelessWidget {
-  const _IconBadge(this.s, {this.size = 40});
+  const _IconBadge(this.s, {this.size = 40, this.icon});
   final Subject s;
   final double size;
+  final double? icon;
   @override
   Widget build(BuildContext context) {
     final c = pigment(Color(s.color));
-    return SizedBox(height: size, child: Center(widthFactor: 1, child: Icon(subjectIcon(s), size: size * .58, color: C.ink(c))));
+    return SizedBox(height: size, child: Center(widthFactor: 1, child: Icon(subjectIcon(s), size: icon ?? size * .58, color: C.ink(c))));
   }
 }
 
@@ -351,8 +387,24 @@ class StudyView extends StatefulWidget {
   State<StudyView> createState() => _StudyViewState();
 }
 
-class _StudyViewState extends State<StudyView> {
-  String? _open = StudyNav.open;
+class _StudyViewState extends State<StudyView> with OpensInside {
+  @override
+  Dest get section => Dest.study;
+
+  @override
+  String? takeAsked() {
+    final id = StudyNav.open;
+    StudyNav.open = null;
+    return id;
+  }
+
+  @override
+  String? get insideTab => StudyNav.at == 'topics' && StudyNav.topic != null ? 'topics ${StudyNav.topic}' : StudyNav.at;
+
+  @override
+  void restoreTab(String? tab) => StudyNav.tab = tab;
+
+  String? get _open => inside;
 
   @override
   void initState() {
@@ -363,7 +415,6 @@ class _StudyViewState extends State<StudyView> {
         if (mounted) editSubject(context, null);
       });
     }
-    StudyNav.open = null;
     StudyNav.round.addListener(_onRound);
     StudyNav.session.addListener(_onRound);
     StudyNav.mock.addListener(_onRound);
@@ -393,11 +444,11 @@ class _StudyViewState extends State<StudyView> {
     if (mounted) setState(() {});
   }
 
-  void _show(String id, {String? tab}) => setState(() {
+  void _show(String id, {String? tab}) {
     StudyNav.tab = tab;
-    _open = id;
     _back = true;
-  });
+    openInside(id);
+  }
 
   void _to(GlobalKey k) {
     final c = k.currentContext;
@@ -427,8 +478,8 @@ class _StudyViewState extends State<StudyView> {
                   key: ValueKey(sub.id),
                   child: BackLayer(
                     hideDock: false,
-                    onBack: () => setState(() => _open = null),
-                    child: _SubjectPage(s: sub, onBack: () => setState(() => _open = null)),
+                    onBack: closeInside,
+                    child: _SubjectPage(s: sub, from: leavesTo, onBack: closeInside),
                   ),
                 ),
         ),
@@ -638,7 +689,7 @@ class _StudyViewState extends State<StudyView> {
                           },
                         )
                       else
-                        _Box.list([for (final x in subs) _DropZone(s: x, small: true, radius: R.md, enabled: _free, child: PostItTarget(place: 's:${x.id}', mark: true, child: _SubjectRow(s: x, onTap: () => _show(x.id))))]),
+                        _SubjectList(subjects: subs, enabled: _free, onOpen: (x, {tab}) => _show(x.id, tab: tab)),
                       SizedBox(height: _gap(context)),
                       _SectionHead(tr('Weekly schedule', 'Horario de la semana')),
                       if (subs.any((x) => x.slots.isNotEmpty))
@@ -884,69 +935,6 @@ class _CardShell extends StatelessWidget {
   );
 }
 
-class _SubjectRow extends StatelessWidget {
-  const _SubjectRow({required this.s, required this.onTap});
-  final Subject s;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final ex = s.nextExam;
-    final days = ex == null ? null : _daysTo(ex.date);
-    return GestureDetector(
-      onSecondaryTapUp: (d) => _subjectMenu(context, s, d.globalPosition),
-      child: _Line(
-        onTap: onTap,
-        v: Sp.sm + 2,
-        builder: (h) => Row(
-          children: [
-            _IconBadge(s, size: 36),
-            const SizedBox(width: Sp.md),
-            Expanded(
-              flex: 3,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    s.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: FontWeight.w600, color: kText, fontSize: Fs.md),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    [if (s.teacher.isNotEmpty) s.teacher, '${s.topics.length} ${s.topics.length == 1 ? tr('topic', 'tema') : tr('topics', 'temas')}'].join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: kMuted, fontSize: Fs.xs),
-                  ),
-                ],
-              ),
-            ),
-            if (MediaQuery.sizeOf(context).width >= 600) ...[
-              Expanded(flex: 2, child: DotTrack(s.progress, color: pigment(Color(s.color)), dot: 6)),
-              SizedBox(width: 48, child: Text('${(s.progress * 100).round()} %', textAlign: TextAlign.end, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: [FontFeature.tabularFigures()]))),
-              const SizedBox(width: Sp.lg),
-              SizedBox(
-                width: 190,
-                child: Text(
-                  ex == null ? tr('No exams', 'Sin exámenes') : '${ex.title} · ${_inDays(days!)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: days != null && days <= 7 ? _warn : C.muted),
-                ),
-              ),
-            ] else if (days != null)
-              Text(_inDays(days), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: days <= 7 ? _warn : C.muted)),
-            const SizedBox(width: Sp.sm),
-            Icon(Ic.chevronRight, size: 14, color: h ? C.text : C.faint),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _ExamRow extends StatelessWidget {
   const _ExamRow({required this.s, required this.e, this.onTap});
   final Subject s;
@@ -1118,7 +1106,7 @@ Future<void> _subjectMenu(BuildContext context, Subject s, Offset at) async {
 void _deleteSubject(BuildContext context, Subject s) {
   final v = Vault.instance;
   if (!v.subjects.containsKey(s.id)) return;
-  final kept = {for (final i in s.items) if (i.kind == 'file') i.ref: v.blob(i.ref), 'subject:${s.id}': v.blob('subject:${s.id}')};
+  final kept = {for (final i in s.items) if (i.kind == 'file') i.ref: v.blob(i.ref), for (final k in ['subject:${s.id}', 'frame:subject:${s.id}']) k: v.blob(k)};
   for (final k in kept.keys) {
     v.setBlob(k, null);
   }
@@ -1146,6 +1134,10 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
     slots: [for (final x in s?.slots ?? const <StudySlot>[]) StudySlot(x.day, x.start, x.end)],
   );
   String? image = v.blob('subject:${draft.id}');
+  var frame = PhotoFrame.of('subject:${draft.id}');
+  Future<void> placeIt(BuildContext ctx, StateSetter set) => placePhoto(ctx, id: 'subject:${draft.id}', image: MemoryImage(b64Bytes(image!)), from: frame, height: 112, onDone: (f) {
+        if (ctx.mounted) set(() => frame = f);
+      });
   final name = TextEditingController(text: draft.name);
   final teacher = TextEditingController(text: draft.teacher);
   final room = TextEditingController(text: draft.room);
@@ -1219,7 +1211,7 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                                                     child: image != null
                                                         ? SizedBox(
                                                             height: 96,
-                                                            child: Image.memory(b64Bytes(image!), fit: BoxFit.cover, width: double.infinity, gaplessPlayback: true),
+                                                            child: FramedPhoto(id: 'subject:${draft.id}', image: MemoryImage(b64Bytes(image!)), frame: frame, banner: true, radius: R.lg),
                                                           )
                                                         : SubjectCover(s: preview, height: 96, radius: 0),
                                                   ),
@@ -1314,9 +1306,14 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                                 if (ctx.mounted) toast(ctx, tr('The image is too large (6 MB max)', 'La imagen pesa demasiado (máximo 6 MB)'));
                                 return;
                               }
-                              set(() => image = base64Encode(b));
+                              set(() {
+                                image = base64Encode(b);
+                                frame = PhotoFrame.center;
+                              });
+                              if (ctx.mounted) await placeIt(ctx, set);
                             },
                           ),
+                          if (image != null) Chip2(tr('Reposition', 'Recolocar'), raised: true, icon: Ic.gallery, color: kText, onTap: () => placeIt(ctx, set)),
                         ],
                       ),
                       label(tr('Card layout', 'Disposición de la tarjeta')),
@@ -1431,6 +1428,7 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
     ..clear()
     ..addAll(draft.slots);
   v.setBlob('subject:${target.id}', image);
+  PhotoFrame.save('subject:${target.id}', frame);
   v.saveSubject(target);
   return target;
 }
@@ -1458,8 +1456,10 @@ class _DayDot extends StatelessWidget {
 }
 
 class _SubjectPage extends StatefulWidget {
-  const _SubjectPage({required this.s, required this.onBack});
+  const _SubjectPage({required this.s, this.from, required this.onBack});
   final Subject s;
+
+  final Dest? from;
   final VoidCallback onBack;
 
   @override
@@ -1468,7 +1468,8 @@ class _SubjectPage extends StatefulWidget {
 
 class _SubjectPageState extends State<_SubjectPage> {
   double _w = 1000;
-  double get _px => _sideOf(_w);
+  double _pageW = 1000;
+  double get _px => _sideOf(_pageW);
   double get _pb => touchUI(context) ? 120 : Sp.x3;
   final _topicFocus = FocusNode();
 
@@ -1481,20 +1482,39 @@ class _SubjectPageState extends State<_SubjectPage> {
 
   static const _order = ['home', 'topics', 'cards', 'items', 'exams', 'tasks', 'ai', 'time'];
 
+  String? _openTopicId;
+
+  String? _peekKey;
+  bool _peekWrite = false;
+  StudyItem? _fresh;
+
   void go(String tab) {
-    if (tab == _tab) return;
+    if (tab == _tab) {
+      if (tab == 'topics' && _openTopicId != null) openTopic(null);
+      return;
+    }
+    _dropFresh();
     setState(() {
+      _peekKey = null;
+      if (tab == 'topics') _openTopicId = StudyNav.topic = null;
       _dir = _order.indexOf(tab) > _order.indexOf(_tab) ? 1 : -1;
-      _tab = tab;
+      _tab = StudyNav.at = tab;
     });
   }
 
   @override
   void initState() {
     super.initState();
+    if (_tab.startsWith('topics ')) {
+      _openTopicId = _tab.substring(7);
+      _tab = 'topics';
+    }
+    StudyNav.at = _tab;
+    StudyNav.topic = _openTopicId;
     StudyNav.tab = null;
     StudyNav.jump.addListener(_onJump);
     TiqoContext.show(this, _view);
+    HardwareKeyboard.instance.addHandler(_key);
   }
 
   void _onJump() {
@@ -1502,7 +1522,7 @@ class _SubjectPageState extends State<_SubjectPage> {
     if (to != null && to.$1 == s.id && mounted) go(to.$2);
   }
 
-  TiqoView _view() => TiqoView(kind: 'subject', title: s.name, text: '${subjectContext(s)}${_notesText(limit: 4000)}');
+  TiqoView _view() => TiqoView(kind: 'subject', title: s.name, text: '${subjectContext(s)}${openedTopic == null ? '' : tr(' Looking at the topic ${openedTopic!.name}.', ' Está mirando el tema ${openedTopic!.name}.')}${_notesText(limit: 4000)}');
 
   void _fab() {
     switch (_tab) {
@@ -1510,12 +1530,17 @@ class _SubjectPageState extends State<_SubjectPage> {
         _editExam(context, s);
       case 'items':
         final b = context.size ?? Size.zero;
-        _addMenu(Offset(b.width - 60, b.height - 60));
+        addMenu(Offset(b.width - 60, b.height - 60));
       case 'tasks':
         _taskFocus.requestFocus();
       case 'cards':
         _cardFocus?.requestFocus();
       default:
+        if (openedTopic case final t?) {
+          final b = context.size ?? Size.zero;
+          addMenu(Offset(b.width - 60, b.height - 60), topicId: t.id);
+          return;
+        }
         go('topics');
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _topicFocus.requestFocus();
@@ -1529,6 +1554,7 @@ class _SubjectPageState extends State<_SubjectPage> {
   double _coverH(Subject s) {
     if (_dragH != null) return _dragH!;
     if (_tab != 'home' && _small(context)) return 56;
+    if (openedTopic != null) return 60;
     final st = AppState.instance;
     final own = st.setting<double>('studyBannerH:${s.id}', -1);
     if (own > 0) return own;
@@ -1540,14 +1566,17 @@ class _SubjectPageState extends State<_SubjectPage> {
   final _ask = TextEditingController();
   String _tab = StudyNav.tab ?? 'home';
   String _itemFilter = 'all';
-  final _openTopics = <String>{};
 
   Subject get s => widget.s;
   void _save() => Vault.instance.saveSubject(s);
 
+  void refresh(VoidCallback change) => setState(change);
+
   @override
   void dispose() {
     StudyNav.jump.removeListener(_onJump);
+    HardwareKeyboard.instance.removeHandler(_key);
+    if (_fresh != null) Vault.instance.whileClosing(_dropFresh);
     TiqoContext.hide(this);
     _topic.dispose();
     _topicFocus.dispose();
@@ -1555,16 +1584,6 @@ class _SubjectPageState extends State<_SubjectPage> {
     _task.dispose();
     _ask.dispose();
     super.dispose();
-  }
-
-  void _addTopic(String t) {
-    for (final line in t.split('\n')) {
-      final n = line.trim();
-      if (n.isNotEmpty) s.topics.add(Topic(id: Vault.instance.newId(), name: n));
-    }
-    _topic.clear();
-    _save();
-    _topicFocus.requestFocus();
   }
 
   void _log(int min) {
@@ -1576,152 +1595,15 @@ class _SubjectPageState extends State<_SubjectPage> {
 
   void study([Topic? topic]) => openStudy(s, topic: topic ?? studyPicks([s], const [], DateTime.now()).where((p) => p.topic != null).firstOrNull?.topic);
 
-  Future<void> _addFile({String? topicId}) => _pickStudyFiles(context, s, topicId: topicId);
-
   String? _topicAt(Offset at) {
-    if (_tab != 'topics') return null;
+    if (openedTopic case final t?) return t.id;
+    if (_tab != 'topics' && _tab != 'items') return null;
     for (final e in _rowKeys.entries) {
+      if (e.key.startsWith('items:') != (_tab == 'items')) continue;
       final box = e.value.currentContext?.findRenderObject() as RenderBox?;
-      if (box != null && box.attached && (box.localToGlobal(Offset.zero) & box.size).contains(at)) return e.key;
+      if (box != null && box.attached && (box.localToGlobal(Offset.zero) & box.size).contains(at)) return e.key == 'items:' ? null : e.key.replaceFirst('items:', '');
     }
     return null;
-  }
-
-  Future<void> _addLink({String? topicId}) async {
-    final url = await askText(context, tr('Add link', 'Añadir enlace'), hint: 'https://…', ok: tr('Add', 'Añadir'));
-    if (url == null) return;
-    final u = url.contains('://') ? url : 'https://$url';
-    final host = Uri.tryParse(u)?.host ?? u;
-    s.items.add(StudyItem(id: Vault.instance.newId(), kind: 'link', title: host.replaceFirst('www.', ''), ref: u, topicId: topicId));
-    _save();
-  }
-
-  void _newNote({String? topicId}) {
-    final t = topicId == null ? null : s.topics.where((x) => x.id == topicId).firstOrNull;
-    final n = Vault.instance.newNote(title: t == null ? tr('${s.name} notes', 'Apuntes de ${s.name}') : t.name, folder: 'Estudios/${s.name}', body: '#${_slug(s)}\n\n');
-    s.items.add(StudyItem(id: Vault.instance.newId(), kind: 'note', title: n.title, ref: n.id, topicId: topicId));
-    _save();
-    _openItem(s.items.last);
-  }
-
-  Future<void> _linkNote({String? topicId}) async {
-    final v = Vault.instance;
-    var q = '';
-    final picked = await showSqDialog<Note>(
-      context,
-      width: 440,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) {
-          final list = v.notes.values.where((n) => n.title.toLowerCase().contains(q.toLowerCase())).toList()..sort((a, b) => b.updated.compareTo(a.updated));
-          return Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  tr('Link a note', 'Enlazar una nota'),
-                  style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w600, color: kText),
-                ),
-                const SizedBox(height: 12),
-                Field(hint: tr('Search notes', 'Buscar nota'), icon: Ic.search, autofocus: true, onChanged: (t) => set(() => q = t)),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 300,
-                  child: list.isEmpty
-                      ? _Empty(tr('No notes', 'Ninguna nota'))
-                      : ListView(
-                          children: [
-                            for (final n in list.take(60))
-                              Hover(
-                                onTap: () => Navigator.pop(ctx, n),
-                                r: 8,
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                builder: (h) => Row(
-                                  children: [
-                                    Icon(Ic.notebook, size: 14, color: kMuted),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(color: kText, fontSize: Fs.md),
-                                      ),
-                                    ),
-                                    Text(n.folder, style: TextStyle(color: kFaint, fontSize: Fs.xs)),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-    if (picked == null) return;
-    s.items.add(StudyItem(id: v.newId(), kind: 'note', title: picked.title, ref: picked.id, topicId: topicId));
-    _save();
-  }
-
-  Future<void> _addMenu(Offset at, {String? topicId}) async {
-    final r = await menuAt(context, at, [
-      MenuOpt('file', tr('Upload files', 'Subir archivos'), icon: Ic.upload),
-      MenuOpt('link', tr('Link', 'Enlace'), icon: Ic.link),
-      MenuOpt('newnote', tr('New class note', 'Nueva nota de apuntes'), icon: Ic.squarePen),
-      MenuOpt('note', tr('Link a vault note', 'Enlazar nota de la bóveda'), icon: Ic.notebook),
-    ]);
-    switch (r) {
-      case 'file':
-        await _addFile(topicId: topicId);
-      case 'link':
-        await _addLink(topicId: topicId);
-      case 'newnote':
-        _newNote(topicId: topicId);
-      case 'note':
-        await _linkNote(topicId: topicId);
-    }
-  }
-
-  Future<void> _openItem(StudyItem i) => openStudyItem(context, i);
-
-  Future<void> _itemMenu(StudyItem i, Offset at) async {
-    final r = await menuAt(context, at, [
-      MenuOpt('open', tr('Open', 'Abrir'), icon: Ic.maximize2),
-      MenuOpt('rename', tr('Rename', 'Renombrar'), icon: Ic.pencil),
-      MenuOpt('move', tr('Move to a topic…', 'Mover a un tema…'), icon: Ic.folderInput),
-      if (i.kind == 'file') MenuOpt('save', tr('Save a copy…', 'Guardar una copia…'), icon: Ic.download),
-      MenuOpt('delete', tr('Remove', 'Quitar'), icon: Ic.trash2, danger: true, divider: true),
-    ]);
-    if (!mounted || r == null) return;
-    switch (r) {
-      case 'open':
-        await _openItem(i);
-      case 'rename':
-        final t = await askText(context, tr('Rename', 'Renombrar'), initial: i.title);
-        if (t != null) {
-          i.title = t;
-          _save();
-        }
-      case 'move':
-        final t = await menuAt(context, at, [MenuOpt('', tr('General (no topic)', 'General (sin tema)'), icon: Ic.layers), for (final t in s.topics) MenuOpt(t.id, t.name, icon: Ic.listChecks)]);
-        if (t == null) return;
-        i.topicId = t.isEmpty ? null : t;
-        _save();
-      case 'save':
-        final b = Vault.instance.blob(i.ref);
-        if (b != null) await FilePicker.platform.saveFile(fileName: i.title, bytes: base64Decode(b));
-      case 'delete':
-        if (!await confirmSq(context, tr('Remove "${i.title}"', 'Quitar «${i.title}»'), i.kind == 'file' ? tr('The file is deleted from Tiqotiqo.', 'El archivo se borra de Tiqotiqo.') : tr('It\'s removed from the subject (the note or link isn\'t deleted).', 'Se quita de la asignatura (la nota o el enlace no se borran).'), ok: tr('Remove', 'Quitar'))) {
-          return;
-        }
-        if (i.kind == 'file') Vault.instance.setBlob(i.ref, null);
-        s.items.remove(i);
-        _save();
-    }
   }
 
   String _notesText({int limit = 6000}) {
@@ -1763,7 +1645,8 @@ class _SubjectPageState extends State<_SubjectPage> {
         enabled: StudyNav.free,
         topicAt: _topicAt,
         onTopic: (t) => setState(() => _dropTopic = t),
-        child: PostItTarget(place: 's:${s.id}', r: R.xl, child: _page(context)),
+        onFiles: takeFiles,
+        child: PostItTarget(place: 's:${s.id}', r: R.xl, child: _beside(context)),
       );
     });
   }
@@ -1827,7 +1710,7 @@ class _SubjectPageState extends State<_SubjectPage> {
               Positioned(
                 left: Sp.md,
                 top: Sp.md,
-                child: _GlassPill(photo: _subjectImage(s) != null, icon: Ic.chevronLeft, label: tr('Studies', 'Estudios'), onTap: widget.onBack),
+                child: _GlassPill(photo: _subjectImage(s) != null, icon: Ic.chevronLeft, label: destIcons[widget.from]?.$2 ?? tr('Studies', 'Estudios'), onTap: widget.onBack),
               ),
               Positioned(
                 right: Sp.md,
@@ -1847,6 +1730,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                         MenuOpt(50, tr('Log 50 min', 'Registrar 50 min'), icon: Ic.clock),
                         MenuOpt(90, tr('Log 1 h 30 min', 'Registrar 1 h 30 min'), icon: Ic.clock),
                         MenuOpt('edit', tr('Edit subject', 'Editar asignatura'), icon: Ic.pencil, divider: true),
+                        if (_subjectImage(s) != null) MenuOpt('place', tr('Reposition photo', 'Recolocar foto'), icon: Ic.gallery),
                         MenuOpt('delete', tr('Delete subject', 'Borrar asignatura'), icon: Ic.trash2, danger: true),
                       ]);
                       if (!mounted || r == null) return;
@@ -1855,6 +1739,7 @@ class _SubjectPageState extends State<_SubjectPage> {
                       if (r == 'ask') askTiqo(this.context, view: _view());
                       if (r == 'postit') newPostIt(this.context, on: 's:${s.id}');
                       if (r == 'edit') editSubject(this.context, s);
+                      if (r == 'place') reframePhoto(this.context, 'subject:${s.id}');
                       if (r == 'delete' && await confirmSq(this.context, tr('Delete ${s.name}?', '¿Borrar ${s.name}?'), tr('Its topics, exams, materials and time log will be deleted.', 'Se borran sus temas, exámenes, materiales y registro de tiempo.'))) {
                         if (!mounted) return;
                         widget.onBack();
@@ -1869,10 +1754,10 @@ class _SubjectPageState extends State<_SubjectPage> {
                 right: 0,
                 bottom: 0,
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    KeyedSubtree(key: const ValueKey('badge'), child: _IconBadge(s, size: 56)),
-                    const SizedBox(width: Sp.lg),
+                    KeyedSubtree(key: const ValueKey('badge'), child: _IconBadge(s, size: Fs.x3 * 1.15, icon: 32)),
+                    const SizedBox(width: Sp.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1922,9 +1807,9 @@ class _SubjectPageState extends State<_SubjectPage> {
                   'items' => _items(),
                   'cards' => _CardsTab(this),
                   'exams' => _GradesTab(this),
-                  'tasks' => _tasks(),
+                  'tasks' => _TasksTab(this),
                   'ai' => _aiTab(),
-                  'time' => _time(c),
+                  'time' => _TimeTab(this),
                   _ => _HomeTab(this),
                 },
               ),
@@ -1951,287 +1836,13 @@ class _SubjectPageState extends State<_SubjectPage> {
             opacity: h || touchUI(context) ? 1 : 0,
             child: Transform.translate(
               offset: const Offset(Sp.sm, 0),
-              child: Builder(builder: (b) => IconBtn(Ic.ellipsis, size: touchUI(b) ? 40 : 28, iconSize: 16, tip: tr('Options', 'Opciones'), onTap: () => _itemMenu(i, _below(b)))),
+              child: Builder(builder: (b) => IconBtn(Ic.ellipsis, size: touchUI(b) ? 40 : 28, iconSize: 16, tip: tr('Options', 'Opciones'), onTap: () => thingMenu(_Thing(i), _below(b)))),
             ),
           ),
         );
     return GestureDetector(
-      onSecondaryTapUp: (d) => _itemMenu(i, d.globalPosition),
+      onSecondaryTapUp: (d) => thingMenu(_Thing(i), d.globalPosition),
       child: flush ? _Bleed(onTap: () => _openItem(i), builder: face) : _Line(onTap: () => _openItem(i), builder: face),
-    );
-  }
-
-  Widget _topics(Color c) {
-    final cards = <String, int>{};
-    for (final x in StudyCards.of(s)) {
-      if (x.topicId != null) cards[x.topicId!] = (cards[x.topicId!] ?? 0) + 1;
-    }
-    final next = studyPicks([s], const [], DateTime.now()).where((p) => p.topic != null).firstOrNull;
-    return ListView(
-    padding: _pad,
-    children: [
-      Field(controller: _topic, fill: pageFill(context), focus: _topicFocus, dense: true, hint: touchUI(context) ? tr('Add topic', 'Añadir tema') : tr('Add topics (paste several, one per line)', 'Añadir temas (pega varios, uno por línea)'), icon: Ic.plus, onSubmit: _addTopic),
-      const SizedBox(height: Sp.md),
-      if (s.topics.isNotEmpty) ...[
-        Wrap(spacing: Sp.md, runSpacing: Sp.sm, children: [
-          for (var i = 0; i < 4; i++)
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              _TopicDot(status: i, color: c, size: 12),
-              const SizedBox(width: Sp.xs + 2),
-              Text(topicStates[i], style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.muted)),
-            ]),
-        ]),
-        const SizedBox(height: Sp.md),
-      ],
-      if (s.topics.isEmpty)
-        _Blank(color: c, icon: Ic.listChecks, title: tr('No topics yet', 'Sin temas todavía'), text: tr('Add the course topics and mark how you\'re doing: seen, reviewed or mastered.', 'Añade los temas del curso y marca cómo los llevas: visto, repasado o dominado.'), action: tr('Add topic', 'Añadir tema'), onAction: () => _topicFocus.requestFocus())
-      else
-        _Box(
-          padding: EdgeInsets.all(_listPad(context)),
-          child: ReorderableListView(
-            shrinkWrap: true,
-            buildDefaultDragHandles: false,
-            physics: const NeverScrollableScrollPhysics(),
-            onReorderStart: (_) => HapticFeedback.selectionClick(),
-            proxyDecorator: (child, i, a) => AnimatedBuilder(
-              animation: a,
-              child: child,
-              builder: (_, child) {
-                final v = Mo.enter.transform(a.value);
-                return Transform.scale(
-                  scale: 1 + .03 * v,
-                  child: Material(
-                    color: Color.lerp(M.card, M.card2, v),
-                    borderRadius: BorderRadius.circular(_rowR(context)),
-                    elevation: 0,
-                    shadowColor: Colors.transparent,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(_rowR(context)),
-                        boxShadow: Sh.lifted,
-                      ),
-                      child: child,
-                    ),
-                  ),
-                );
-              },
-            ),
-            onReorder: (a, b) {
-              if (b > a) b--;
-              s.topics.insert(b, s.topics.removeAt(a));
-              _save();
-            },
-            children: [
-              for (var i = 0; i < s.topics.length; i++)
-                AnimatedContainer(
-                  key: ValueKey(s.topics[i].id),
-                  duration: Mo.fast,
-                  decoration: BoxDecoration(color: _dropTopic == s.topics[i].id ? _tint(c, .24, C.s3) : Colors.transparent, borderRadius: BorderRadius.circular(_rowR(context))),
-                  child: Column(
-                  key: _rowKeys[s.topics[i].id] ??= GlobalKey(),
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _TopicRow(
-                      color: c,
-                      t: s.topics[i],
-                      index: i,
-                      open: _openTopics.contains(s.topics[i].id),
-                      items: s.items.where((x) => x.topicId == s.topics[i].id).length,
-                      onToggle: () => setState(() => _openTopics.contains(s.topics[i].id) ? _openTopics.remove(s.topics[i].id) : _openTopics.add(s.topics[i].id)),
-                      onChanged: _save,
-                      onStudy: () => study(s.topics[i]),
-                      next: next?.topic == s.topics[i] ? next!.why : null,
-                      cards: cards[s.topics[i].id] ?? 0,
-                      onCards: () {
-                        _cardTopic = s.topics[i].id;
-                        go('cards');
-                      },
-                      onDelete: () async {
-                        final t = s.topics[i];
-                        final moved = [for (final x in s.items) if (x.topicId == t.id) x];
-                        for (final x in moved) {
-                          x.topicId = null;
-                        }
-                        s.topics.remove(t);
-                        _save();
-                        toast(context, tr('${t.name} removed', '${t.name}: quitado'), onUndo: () {
-                          if (s.topics.contains(t)) return;
-                          s.topics.insert(min(i, s.topics.length), t);
-                          for (final x in moved) {
-                            x.topicId = t.id;
-                          }
-                          Vault.instance.saveSubject(s);
-                        });
-                      },
-                    ),
-                    AnimatedSize(
-                      duration: reduceMotion ? Duration.zero : Mo.panel,
-                      curve: Mo.settle,
-                      alignment: Alignment.topCenter,
-                      child: _openTopics.contains(s.topics[i].id) ? _topicBody(s.topics[i]) : const SizedBox(width: double.infinity),
-                    ),
-                  ],
-                )),
-            ],
-          ),
-        ),
-    ],
-  );
-  }
-
-  Widget _topicBody(Topic t) {
-    final items = s.items.where((x) => x.topicId == t.id).toList();
-    return Padding(
-      padding: EdgeInsets.fromLTRB(_rowPad(context) + (_small(context) ? 34 : 64), 0, _rowPad(context), Sp.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextFormField(
-            initialValue: t.note,
-            maxLines: null,
-            onChanged: (v) {
-              t.note = v;
-              _save();
-            },
-            style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2, height: 1.4),
-            decoration: InputDecoration(
-              hintText: tr('Topic note: what\'s covered, questions, book pages…', 'Apunte del tema: qué entra, dudas, páginas del libro…'),
-              hintStyle: TextStyle(color: C.faint, fontWeight: FontWeight.w500, fontSize: Fs.md),
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              filled: false,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: Sp.sm),
-            ),
-          ),
-          for (final i in items) _itemRow(i, flush: true),
-          const SizedBox(height: Sp.sm),
-          Wrap(
-            spacing: Sp.sm,
-            runSpacing: Sp.sm,
-            children: [
-              Btn(tr('Study it', 'Estudiarlo'), icon: IcF.play, dense: true, onTap: () => study(t)),
-              Btn(
-                tr('File', 'Archivo'),
-                icon: Ic.upload,
-                dense: true,
-                onTap: () => _addFile(topicId: t.id),
-              ),
-              Btn(
-                tr('Link', 'Enlace'),
-                icon: Ic.link,
-                dense: true,
-                onTap: () => _addLink(topicId: t.id),
-              ),
-              Btn(
-                tr('Note', 'Nota'),
-                icon: Ic.squarePen,
-                dense: true,
-                onTap: () => _newNote(topicId: t.id),
-              ),
-              Btn(
-                tr('Card', 'Tarjeta'),
-                icon: Ic.cards,
-                dense: true,
-                onTap: () {
-                  _cardTopic = t.id;
-                  go('cards');
-                  WidgetsBinding.instance.addPostFrameCallback((_) => _cardFocus?.requestFocus());
-                },
-              ),
-              Btn(
-                tr('Explain it', 'Explícamelo'),
-                icon: Ic.sparkle,
-                dense: true,
-                onTap: () => _ai(tr('Explain the topic "${t.name}" clearly, with an example and a 5-point summary at the end.${t.note.isEmpty ? '' : ' My notes on the topic: ${t.note}'}', 'Explícame el tema «${t.name}» de forma clara, con un ejemplo y un resumen final de 5 puntos.${t.note.isEmpty ? '' : ' Mis notas del tema: ${t.note}'}')),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _items() {
-    final list = s.items.where((i) => _itemFilter == 'all' || i.kind == _itemFilter).toList();
-    final groups = <String?, List<StudyItem>>{null: []};
-    for (final t in s.topics) {
-      groups[t.id] = [];
-    }
-    for (final i in list) {
-      (groups[i.topicId] ?? groups[null]!).add(i);
-    }
-    Future<void> noteMenu(BuildContext b) async {
-      final r = await menuAt(b, _below(b), [MenuOpt('new', tr('New class note', 'Nueva nota de apuntes'), icon: Ic.squarePen), MenuOpt('link', tr('Link a vault note', 'Enlazar nota de la bóveda'), icon: Ic.notebook)]);
-      if (r == 'new') _newNote();
-      if (r == 'link') await _linkNote();
-    }
-
-    final pills = _Filters([
-      for (final (k, l) in [('all', tr('All', 'Todo')), ('file', tr('Files', 'Archivos')), ('link', tr('Links', 'Enlaces')), ('note', tr('Notes', 'Notas'))])
-        _Filter(l, on: _itemFilter == k, count: k == 'all' ? s.items.length : s.items.where((i) => i.kind == k).length, onTap: () => setState(() => _itemFilter = k)),
-    ], color: pigment(Color(s.color)));
-    final empty = _Blank(color: pigment(Color(s.color)), icon: Ic.paperclip, title: tr('No materials yet', 'Aún no hay materiales'), text: touchUI(context) ? tr('Upload notes, PDFs, photos or course links and keep them always at hand.', 'Sube apuntes, PDFs, fotos o enlaces del curso y tenlos siempre a mano.') : tr('Drop notes, PDFs or photos anywhere on this page, or add the course links.', 'Suelta apuntes, PDFs o fotos en cualquier parte de esta página, o añade los enlaces del curso.'));
-    final lists = [
-      for (final e in groups.entries)
-        if (e.value.isNotEmpty) ...[
-          SizedBox(height: _gap(context)),
-          _SectionHead(e.key == null ? tr('General', 'General') : s.topics.firstWhere((t) => t.id == e.key).name, meta: '${e.value.length}'),
-          _Box.list([for (final i in e.value) _itemRow(i)]),
-        ],
-      if (list.isEmpty) ...[SizedBox(height: _gap(context)), _Box.list([_Empty(tr('Nothing of this kind yet', 'Aún no hay nada de este tipo'))])],
-    ];
-    if (touchUI(context)) {
-      Widget tile(IconData ic, String label, void Function(BuildContext) onTap) => Expanded(
-        child: Builder(
-          builder: (b) => MPress(
-            onTap: () => onTap(b),
-            radius: M.radius,
-            haptic: true,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 72),
-              decoration: BoxDecoration(color: _tint(pigment(Color(s.color)), .12, M.card), borderRadius: BorderRadius.circular(M.radius)),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(ic, size: 22, color: C.ink(pigment(Color(s.color)))),
-                const SizedBox(height: Sp.xs + 2),
-                Text(label, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.text2)),
-              ]),
-            ),
-          ),
-        ),
-      );
-      return ListView(
-        padding: _pad,
-        children: [
-          Row(children: [
-            tile(Ic.upload, tr('File', 'Archivo'), (_) => _addFile()),
-            const SizedBox(width: Sp.sm),
-            tile(Ic.link, tr('Link', 'Enlace'), (_) => _addLink()),
-            const SizedBox(width: Sp.sm),
-            tile(Ic.notebook, tr('Note', 'Nota'), noteMenu),
-          ]),
-          const SizedBox(height: Sp.lg),
-          if (s.items.isEmpty) empty else ...[pills, ...lists],
-        ],
-      );
-    }
-    return ListView(
-      padding: _pad,
-      children: [
-        Row(
-          children: [
-            Expanded(child: s.items.isEmpty ? const SizedBox.shrink() : pills),
-            const SizedBox(width: Sp.sm),
-            Btn(tr('Files', 'Archivos'), icon: Ic.upload, onTap: () => _addFile()),
-            const SizedBox(width: Sp.xs + 2),
-            Btn(tr('Link', 'Enlace'), icon: Ic.link, onTap: () => _addLink()),
-            const SizedBox(width: Sp.xs + 2),
-            Builder(builder: (b) => Btn(tr('Note', 'Nota'), icon: Ic.notebook, onTap: () => noteMenu(b))),
-          ],
-        ),
-        if (s.items.isEmpty) ...[const SizedBox(height: Sp.lg), empty] else ...lists,
-      ],
     );
   }
 
@@ -2264,43 +1875,9 @@ class _SubjectPageState extends State<_SubjectPage> {
     toast(context, tr('${pending.length} sessions planned until the exam', '${pending.length} sesiones planificadas hasta el examen'), undo: true);
   }
 
-  Widget _tasks() {
-    final slug = _slug(s);
-    final all = AppState.instance.tasks.values.where((t) => t.tags.contains(slug) && !t.template).toList();
-    final open = all.where((t) => t.isOpen).toList()..sort((a, b) => (a.due ?? DateTime(9999)).compareTo(b.due ?? DateTime(9999)));
-    final done = all.where((t) => !t.isOpen).length;
-    return ListView(
-      padding: _pad,
-      children: [
-        Field(
-          fill: pageFill(context),
-          controller: _task,
-          focus: _taskFocus,
-          dense: true,
-          hint: touchUI(context) ? tr('New ${s.name} task', 'Nueva tarea de ${s.name}') : tr('New ${s.name} task (assignments, exercises, readings…)', 'Nueva tarea de ${s.name} (entregas, ejercicios, lecturas…)'),
-          icon: Ic.plus,
-          onSubmit: (t) {
-            if (t.trim().isEmpty) return;
-            final now = DateTime.now();
-            AppState.instance.addTask(Task(id: newId(), title: t.trim(), tags: [slug], createdAt: now, updatedAt: now));
-            _task.clear();
-          },
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: Sp.md),
-          child: Text(tr('Tagged #$slug · ${open.length} pending · $done done', 'Llevan la etiqueta #$slug · ${open.length} pendientes · $done hechas'), style: TextStyle(color: C.faint, fontWeight: FontWeight.w500, fontSize: Fs.xs)),
-        ),
-        if (open.isEmpty)
-          _Blank(color: pigment(Color(s.color)), icon: Ic.circleCheck, title: tr('No pending tasks', 'Sin tareas pendientes'), text: tr('Write above any assignments, exercises or anything you need to do for this subject.', 'Escribe arriba entregas, ejercicios o lo que tengas que hacer para esta asignatura.'))
-        else
-          _tasksBox(open),
-      ],
-    );
-  }
-
-  Widget _tasksBox(List<Task> list, {bool dense = false}) => _Box(
+  Widget _tasksBox(List<Task> list, {bool dense = false, bool showDate = true, bool drag = false}) => _Box(
         padding: EdgeInsets.fromLTRB(_small(context) ? 0 : Sp.sm, _listPad(context), _small(context) ? 0 : Sp.sm, _listPad(context)),
-        child: Column(children: [for (final t in list) TaskTile(key: ValueKey(t.id), task: t, dense: dense)]),
+        child: Column(children: [for (final t in list) TaskTile(key: ValueKey(t.id), task: t, dense: dense, showDate: showDate, draggable: drag, hideTag: _slug(s))]),
       );
 
   Widget _aiTab() {
@@ -2361,6 +1938,42 @@ class _SubjectPageState extends State<_SubjectPage> {
           if (t != null) _ai(tr('Check this exercise, explain the mistakes step by step and give the correct solution:\n$t', 'Corrige este ejercicio, explica los errores paso a paso y da la solución correcta:\n$t'));
         },
       ),
+      (
+        Ic.chatAi,
+        tr('I explain, you correct me', 'Yo te lo explico y tú me corriges'),
+        tr('The best way to find the gaps', 'La mejor forma de ver qué falla'),
+        (at) async {
+          final t = await _pickTopic(at);
+          if (t != null) _ai(tr('I am going to explain the topic "${t.name}" to you as if you knew nothing. Ask me one question at a time, and at the end tell me what I got wrong or left out.', 'Voy a explicarte el tema «${t.name}» como si no supieras nada. Pregúntame de una en una y, al final, dime qué he dicho mal o me he dejado.'));
+        },
+      ),
+      (
+        Ic.chartColumn,
+        tr('Exercises, easy to hard', 'Ejercicios de menos a más'),
+        tr('One at a time, with hints', 'De uno en uno y con pistas'),
+        (at) async {
+          final t = await _pickTopic(at);
+          if (t != null) _ai(tr('Give me 5 exercises on "${t.name}", from easy to exam level. One at a time: wait for my answer and give me a hint before the solution.', 'Ponme 5 ejercicios de «${t.name}», de fácil a nivel de examen. De uno en uno: espera mi respuesta y dame una pista antes de la solución.'));
+        },
+      ),
+      if (s.topics.length > 1)
+        (
+          Ic.link,
+          tr('How the topics connect', 'Cómo se relacionan los temas'),
+          tr('The subject at a glance', 'La asignatura de un vistazo'),
+          (at) async {
+            _ai(tr('Explain how these topics connect to each other, which one to learn first and why: ${s.topics.map((t) => t.name).take(20).join(', ')}.', 'Explícame cómo se relacionan estos temas entre sí, cuál conviene saber antes y por qué: ${s.topics.map((t) => t.name).take(20).join(', ')}.'));
+          },
+        ),
+      (
+        Ic.clock,
+        tr('Ten-minute review', 'Repaso de diez minutos'),
+        tr('Only what you know least', 'Solo lo que peor llevas'),
+        (at) async {
+          final weak = ([...s.topics]..sort((a, b) => a.status.compareTo(b.status))).take(3).map((t) => t.name).join(', ');
+          _ai(tr('I have ten minutes. Give me the essentials of ${weak.isEmpty ? 'the subject' : weak}: what always comes up, the typical mistake and one quick question each.', 'Tengo diez minutos. Dame lo imprescindible de ${weak.isEmpty ? 'la asignatura' : weak}: lo que siempre cae, el error típico y una pregunta rápida de cada uno.'));
+        },
+      ),
     ];
     return ListView(
       padding: _pad,
@@ -2395,110 +2008,6 @@ class _SubjectPageState extends State<_SubjectPage> {
       ],
     );
   }
-
-  Widget _time(Color c) {
-    final today = dateOnly(DateTime.now());
-    final days = [for (var i = 13; i >= 0; i--) addDays(today, -i)];
-    final ex = s.topics.fold<int>(0, (a, t) => a + t.exercises), ok = s.topics.fold<int>(0, (a, t) => a + t.exercisesOk);
-    final mins = [for (final d in days) s.log[dayKey(d)] ?? 0];
-    final week = mins.skip(7).fold<int>(0, (a, b) => a + b);
-    final studied = mins.where((m) => m > 0).length;
-    var run = 0;
-    for (var i = 0; i < 365; i++) {
-      final m = s.log[dayKey(addDays(today, -i))] ?? 0;
-      if (m > 0) {
-        run++;
-      } else if (i > 0) {
-        break;
-      }
-    }
-    final bestI = mins.isEmpty ? 0 : mins.indexOf(mins.reduce(max));
-    final avg = studied == 0 ? 0 : (mins.fold<int>(0, (a, b) => a + b) / studied).round();
-    final byStatus = [for (var k = 0; k < 4; k++) s.topics.where((t) => t.status == k).length];
-    const fig = [FontFeature.tabularFigures()];
-    // Una cifra que manda (el total), el gráfico de los 14 días justo debajo y el resto de números en una
-    // sola fila, sin tarjetas ni iconos de colores: se leen como una frase de datos.
-    Widget number(String label, String value, String detail) => Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
-            const SizedBox(height: Sp.xs),
-            FitText(value, minScale: .6, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, color: C.text, fontFeatures: fig)),
-            const SizedBox(height: 2),
-            Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
-          ]),
-        );
-    Widget gap() => Container(width: 1, height: 44, margin: EdgeInsets.symmetric(horizontal: _small(context) ? Sp.md : Sp.lg), color: C.line);
-    return ListView(
-      padding: _pad,
-      children: [
-        Text(tr('Studied in total', 'Estudiado en total'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
-        const SizedBox(height: Sp.sm),
-        Text(studyTime(s.minutes), style: TextStyle(fontSize: 48, height: 1, fontWeight: FontWeight.w700, letterSpacing: -1.8, color: C.text, fontFeatures: fig)),
-        const SizedBox(height: Sp.sm),
-        Text(
-          [
-            tr('${studyTime(week)} this week', '${studyTime(week)} esta semana'),
-            if (run > 0) tr('$run ${run == 1 ? 'day' : 'days'} in a row', '$run ${run == 1 ? 'día' : 'días'} seguidos') else tr('study today to start a streak', 'estudia hoy para empezar racha'),
-          ].join(' · '),
-          style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text2),
-        ),
-        const SizedBox(height: Sp.xl),
-        _Box(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            DotChart(
-              colors: [c],
-              rest: Color.lerp(dotInk(c), _paper, .35),
-              series: [mins],
-              height: 150,
-              highlight: 13,
-              average: avg.toDouble(),
-              peakLabel: mins.reduce(max) == 0 ? null : studyTime(mins.reduce(max)),
-              labels: [for (final d in days) weekdayShort[d.weekday - 1]],
-              tips: [for (final d in days) '${toBeginningOfSentenceCase(DateFormat('EEEE d', Lang.code).format(d))} · ${studyTime(s.log[dayKey(d)] ?? 0)}'],
-            ),
-            const SizedBox(height: Sp.lg),
-            Divider(height: 1, color: C.lineSoft),
-            const SizedBox(height: Sp.lg),
-            LayoutBuilder(builder: (context, c) {
-              final all = [
-                number(tr('Daily average', 'Media por día'), studyTime(avg), tr('$studied of 14 days', '$studied de 14 días')),
-                number(tr('Best day', 'Mejor día'), mins[bestI] == 0 ? '—' : studyTime(mins[bestI]), mins[bestI] == 0 ? tr('nothing yet', 'aún nada') : DateFormat('EEEE d', Lang.code).format(days[bestI])),
-                if (ex > 0) ...[
-                  number(tr('Exercises', 'Ejercicios'), '$ok / $ex', tr('right / done', 'bien / hechos')),
-                  number(tr('Accuracy', 'Acierto'), '${(ok * 100 / ex).round()} %', tr('${ex - ok} to improve', '${ex - ok} por mejorar')),
-                ],
-              ];
-              final per = c.maxWidth < 520 ? 2 : all.length;
-              return Column(children: [
-                for (var i = 0; i < all.length; i += per) ...[
-                  if (i > 0) const SizedBox(height: Sp.lg),
-                  Row(children: [for (var j = i; j < min(all.length, i + per); j++) ...[if (j > i) gap(), all[j]]]),
-                ],
-              ]);
-            }),
-          ]),
-        ),
-        if (s.topics.isNotEmpty) ...[
-          SizedBox(height: _gap(context)),
-          _SectionHead(tr('Topics', 'Temas'), meta: '${byStatus[3]} ${tr('of', 'de')} ${s.topics.length} ${tr('mastered', 'dominados')}'),
-          _Box(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _TopicDots(topics: s.topics, color: c, onTap: () => go('topics')),
-              const SizedBox(height: Sp.lg),
-              Wrap(spacing: Sp.lg, runSpacing: Sp.sm, children: [
-                for (var k = 3; k >= 0; k--)
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    _TopicDot(status: k, color: c, size: 12),
-                    const SizedBox(width: 6),
-                    Text('${topicStates[k]} · ${byStatus[k]}', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.muted)),
-                  ]),
-              ]),
-            ]),
-          ),
-        ],
-      ],
-    );
-  }
 }
 
 class _AskRow extends StatelessWidget {
@@ -2524,308 +2033,6 @@ class _AskRow extends StatelessWidget {
       AnimatedSlide(duration: Mo.fast, offset: Offset(h ? 0 : -.3, 0), child: AnimatedOpacity(duration: Mo.fast, opacity: h ? 1 : 0, child: Icon(Ic.chevronRight, size: 14, color: C.text2))),
     ]),
   );
-}
-
-class _TopicRow extends StatelessWidget {
-  _TopicRow({required this.t, required this.index, required this.onChanged, required this.onDelete, required this.open, required this.onToggle, this.items = 0, Color? color, this.cards = 0, required this.onCards, required this.onStudy, this.next}) : color = color ?? C.text;
-  final VoidCallback onStudy;
-
-  final String? next;
-  final int cards;
-  final VoidCallback onCards;
-  final Color color;
-  final Topic t;
-  final int index;
-  final VoidCallback onChanged;
-  final VoidCallback onDelete;
-  final bool open;
-  final VoidCallback onToggle;
-  final int items;
-
-  @override
-  Widget build(BuildContext context) {
-    final touch = touchUI(context);
-    final narrow = MediaQuery.sizeOf(context).width < 600;
-    final bs = touch ? 40.0 : 24.0;
-    if (narrow) return _phone(context);
-    // Un tema del temario: su número, el punto de estado (el mismo del Resumen; se toca para avanzar), el
-    // nombre y, a la derecha, lo que lleva dentro. Los controles de ejercicios aparecen al pasar el ratón.
-    const fig = [FontFeature.tabularFigures()];
-    final st = t.status.clamp(0, 3);
-    return Hover(
-      r: _rowR(context),
-      onTap: onToggle,
-      padding: EdgeInsets.symmetric(horizontal: _rowPad(context), vertical: Sp.sm),
-      builder: (h) => Row(
-        children: [
-          ReorderableDragStartListener(
-            index: index,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.grab,
-              child: SizedBox(
-                width: 24,
-                height: 24,
-                child: Stack(alignment: Alignment.centerLeft, children: [
-                  AnimatedOpacity(duration: Mo.fast, opacity: h && !touch ? 0 : 1, child: Text((index + 1).toString().padLeft(2, '0'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.dim, fontFeatures: fig))),
-                  AnimatedOpacity(duration: Mo.fast, opacity: h && !touch ? 1 : 0, child: Icon(Ic.mDragIndicator, size: 16, color: C.faint)),
-                ]),
-              ),
-            ),
-          ),
-          const SizedBox(width: Sp.sm),
-          Tooltip(
-            message: '${topicStates[st]} · ${tr('click to move forward', 'pulsa para avanzar')}',
-            waitDuration: const Duration(milliseconds: 400),
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: () {
-                  t.status = (t.status + 1) % 4;
-                  t.last = DateTime.now();
-                  onChanged();
-                },
-                child: _TopicMark(status: st, color: color),
-              ),
-            ),
-          ),
-          const SizedBox(width: Sp.md),
-          Expanded(
-            child: Row(children: [
-              Flexible(
-                child: Text(
-                  t.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: Fs.base, color: st == 0 ? C.text2 : C.text),
-                ),
-              ),
-              const SizedBox(width: Sp.sm),
-              AnimatedRotation(
-                turns: open ? .25 : 0,
-                duration: Mo.base,
-                curve: Mo.settle,
-                child: Icon(Ic.chevronRight, size: 13, color: h || open ? C.muted : Colors.transparent),
-              ),
-            ]),
-          ),
-          if (next != null) ...[
-            Tooltip(message: next!, child: Btn(tr('Start here', 'Empieza por este'), key: const ValueKey('topic-next'), icon: IcF.play, dense: true, onTap: onStudy)),
-            const SizedBox(width: Sp.md),
-          ],
-          if (items > 0) ...[
-            Tooltip(message: tr('Materials', 'Materiales'), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Ic.paperclip, size: 13, color: C.faint), const SizedBox(width: 4), Text('$items', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: fig))])),
-            const SizedBox(width: Sp.md),
-          ],
-          if (cards > 0) ...[
-            Hover(onTap: onCards, r: R.xs, padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2), builder: (h) => Tooltip(message: tr('Cards', 'Tarjetas'), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Ic.cards, size: 13, color: h ? C.text : C.faint), const SizedBox(width: 4), Text('$cards', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: h ? C.text : C.faint, fontFeatures: fig))]))),
-            const SizedBox(width: Sp.md),
-          ],
-          if (t.note.isNotEmpty) ...[Tooltip(message: tr('Has a note', 'Tiene apunte'), child: Icon(Ic.alignLeft, size: 13, color: C.faint)), const SizedBox(width: Sp.md)],
-          // Ejercicios: el recuento siempre que haya; los botones solo al pasar el ratón.
-          AnimatedOpacity(
-            duration: Mo.fast,
-            opacity: h || touch ? 1 : 0,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              IconBtn(Ic.close, size: bs, iconSize: 12, tip: tr('Exercise wrong', 'Ejercicio fallado'), onTap: () {
-                t.exercises++;
-                onChanged();
-              }),
-              IconBtn(Ic.check, size: bs, iconSize: 12, tip: tr('Exercise right', 'Ejercicio bien'), onTap: () {
-                t.exercises++;
-                t.exercisesOk++;
-                onChanged();
-              }),
-            ]),
-          ),
-          SizedBox(
-            width: 64,
-            child: Tooltip(
-              message: tr('Exercises right / done', 'Ejercicios bien / hechos'),
-              child: Text(
-                t.exercises == 0 ? '' : '${t.exercisesOk}/${t.exercises}',
-                textAlign: TextAlign.end,
-                style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: fig),
-              ),
-            ),
-          ),
-          SizedBox(
-            width: 92,
-            child: Text(
-              topicStates[st],
-              textAlign: TextAlign.end,
-              style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: st == 3 ? C.text2 : C.faint),
-            ),
-          ),
-          SizedBox(
-            width: touch ? 96 : 64,
-            height: touch ? 40 : 28,
-            child: Stack(alignment: touch ? Alignment.centerLeft : Alignment.centerRight, children: [
-            AnimatedOpacity(
-              duration: Mo.fast,
-              opacity: h && !touch ? 0 : 1,
-              child: SizedBox(width: touch ? 56 : 64, child: Text(
-                t.last == null || st == 0 ? '' : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.last!),
-                maxLines: 1,
-                textAlign: TextAlign.end,
-                style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint, fontFeatures: fig),
-              )),
-            ),
-            Align(alignment: Alignment.centerRight, child: Opacity(
-            opacity: h || touch ? 1 : 0,
-            child: Builder(
-              builder: (b) => IconBtn(
-                Ic.ellipsis,
-                size: touch ? 40 : 28,
-                iconSize: 16,
-                tip: tr('Topic options', 'Opciones del tema'),
-                onTap: () async {
-                  final box = b.findRenderObject() as RenderBox;
-                  final r = await menuAt(b, box.localToGlobal(Offset(0, box.size.height + 4)), [
-                    MenuOpt('study', tr('Study it', 'Estudiarlo'), icon: IcF.play),
-                    for (var i = 0; i < 4; i++) MenuOpt('s$i', topicStates[i], selected: st == i, divider: i == 0),
-                    if (t.exercises > 0) MenuOpt('undo', tr('Undo last exercise', 'Deshacer último ejercicio'), icon: Ic.rotateCcw, divider: true),
-                    MenuOpt('rename', tr('Rename', 'Renombrar'), icon: Ic.pencil, divider: t.exercises == 0),
-                    MenuOpt('delete', tr('Remove topic', 'Quitar tema'), icon: Ic.trash2, danger: true, divider: true),
-                  ]);
-                  if (!b.mounted || r == null) return;
-                  if (r.startsWith('s') && r != 'study') {
-                    t.status = int.parse(r.substring(1));
-                    t.last = DateTime.now();
-                    onChanged();
-                  } else if (r == 'undo') {
-                    t.exercises--;
-                    t.exercisesOk = min(t.exercisesOk, t.exercises);
-                    onChanged();
-                  } else if (r == 'rename') {
-                    final v = await askText(b, tr('Rename topic', 'Renombrar tema'), initial: t.name);
-                    if (v != null) {
-                      t.name = v;
-                      onChanged();
-                    }
-                  } else if (r == 'delete') {
-                    onDelete();
-                  } else if (r == 'study') {
-                    onStudy();
-                  }
-                },
-              ),
-            ),
-            )),
-          ])),
-        ],
-      ),
-    );
-  }
-}
-
-extension on _TopicRow {
-  Widget _phone(BuildContext context) {
-    final sub = [topicStates[t.status], if (t.exercises > 0) tr('${t.exercisesOk}/${t.exercises} exercises', '${t.exercisesOk}/${t.exercises} ejercicios'), if (items > 0) '$items ${items == 1 ? 'material' : tr('materials', 'materiales')}', if (cards > 0) cards == 1 ? tr('1 card', '1 tarjeta') : tr('$cards cards', '$cards tarjetas')].join(' · ');
-    Future<void> menu(BuildContext b) async {
-      final box = b.findRenderObject() as RenderBox;
-      final r = await menuAt(b, box.localToGlobal(Offset(0, box.size.height + 4)), [
-        MenuOpt('study', tr('Study it', 'Estudiarlo'), icon: IcF.play),
-        for (var i = 0; i < 4; i++) MenuOpt('s$i', topicStates[i], selected: t.status == i, divider: i == 0),
-        MenuOpt('ok', tr('Exercise right', 'Ejercicio bien'), icon: Ic.check, divider: true),
-        MenuOpt('ko', tr('Exercise wrong', 'Ejercicio fallado'), icon: Ic.close),
-        MenuOpt('rename', tr('Rename', 'Renombrar'), icon: Ic.pencil, divider: true),
-        MenuOpt('delete', tr('Remove topic', 'Quitar tema'), icon: Ic.trash2, danger: true),
-      ]);
-      if (!b.mounted || r == null) return;
-      if (r.startsWith('s') && r != 'study') {
-        t.status = int.parse(r.substring(1));
-        t.last = DateTime.now();
-        onChanged();
-      } else if (r == 'ok' || r == 'ko') {
-        t.exercises++;
-        if (r == 'ok') t.exercisesOk++;
-        onChanged();
-      } else if (r == 'rename') {
-        final v = await askText(b, tr('Rename topic', 'Renombrar tema'), initial: t.name);
-        if (v != null) {
-          t.name = v;
-          onChanged();
-        }
-      } else if (r == 'delete') {
-        onDelete();
-      } else if (r == 'study') {
-        onStudy();
-      }
-    }
-
-    return ReorderableDelayedDragStartListener(
-      index: index,
-      child: MPress(
-        onTap: onToggle,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(_rowPad(context), Sp.sm, Sp.xs, Sp.sm),
-          child: Row(
-            children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  t.status = (t.status + 1) % 4;
-                  t.last = DateTime.now();
-                  onChanged();
-                },
-                child: SizedBox(
-                  width: 34,
-                  height: 40,
-                  child: Align(alignment: Alignment.centerLeft, child: _TopicMark(status: t.status, color: color, size: 22)),
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      t.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      sub,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint),
-                    ),
-                  ],
-                ),
-              ),
-              if (next != null)
-                Semantics(
-                  button: true,
-                  label: tr('Start with ${t.name}', 'Empezar por ${t.name}'),
-                  child: GestureDetector(
-                    key: const ValueKey('topic-next'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onStudy,
-                    child: SizedBox(width: 40, height: 40, child: Icon(IcF.play, size: 17, color: C.text)),
-                  ),
-                ),
-              Builder(
-                builder: (b) => Semantics(
-                  label: tr('Topic options', 'Opciones del tema'),
-                  button: true,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      menu(b);
-                    },
-                    child: SizedBox(width: 40, height: 40, child: Icon(Ic.ellipsis, size: 18, color: C.faint)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 extension _IfEmpty on String {
