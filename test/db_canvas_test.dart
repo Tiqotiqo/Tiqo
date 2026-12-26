@@ -135,6 +135,19 @@ void main() {
     await _end(t);
   });
 
+  testWidgets('el texto de una línea que pasa por detrás de otra ficha se aparta para leerse', (t) async {
+    final d = _some(3), s = d.views.first.spread;
+    for (final (i, r) in d.rows.indexed) {
+      s.places[r.id] = (i * 260, 0, 220);
+    }
+    s.places[d.rows[1].id] = (270, 0, 160);
+    s.links.add(DbLink(d.rows[0].id, d.rows[2].id, label: 'x'));
+    await _show(t, d);
+    final card = t.getRect(find.ancestor(of: find.text('Row 1'), matching: find.byType(DbCard)));
+    expect(t.getRect(find.text('x')).overlaps(card), isFalse);
+    await _end(t);
+  });
+
   testWidgets('con mil fichas solo se montan las que se ven y en reposo no pide fotogramas', (t) async {
     final d = _some(1000);
     await _show(t, d);

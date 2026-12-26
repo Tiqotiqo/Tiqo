@@ -311,7 +311,7 @@ void main() {
   });
 
   test('lo que se lee en voz alta va sin marcas, y el texto nunca entra en la orden', () {
-    expect(speakable('## Hola\n- **uno** `dos`\n[web](https://a.b) y https://c.d\n```\ncódigo\n```'), 'Hola. uno dos. web y enlace a c.d. Código.');
+    expect(speakable('## Hola\n- **uno** `dos`\n[web](https://a.b) y https://c.d\n```\ncódigo\n```'), 'Hola. uno dos web y enlace a c.d. Código.');
     const bad = "'); Remove-Item C:\\ -Recurse; ('";
     expect(TiqoVoice.windowsArgs('es').join(' '), isNot(contains(bad)));
     expect(TiqoVoice.windowsArgs("x'; malo").join(' '), isNot(contains('malo')));

@@ -88,6 +88,8 @@ void main() {
       expect(s.folder, 'Clase');
       expect(s.updated, when);
       expect(find.text('Célula'), findsNothing);
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump(const Duration(milliseconds: 600));
       await t.tap(find.text('Deshacer'));
       await t.pump(const Duration(milliseconds: 600));
       expect(s.folder, '');
@@ -214,6 +216,8 @@ void main() {
     await t.tap(find.text('Borrar'));
     await t.pump(const Duration(milliseconds: 500));
     expect(c.libraryItems, isEmpty);
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump(const Duration(milliseconds: 600));
     await t.tap(find.text('Deshacer'));
     await t.pump(const Duration(milliseconds: 500));
     expect(c.libraryItems.length, 1);

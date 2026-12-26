@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:tiqo/app/icons.dart';
 import 'package:tiqo/app/theme.dart';
 import 'package:tiqo/data/app_state.dart';
 import 'package:tiqo/ui/common.dart';
@@ -51,4 +52,23 @@ void main() {
       expect(find.text('Movida a mañana'), findsNothing);
     });
   }
+
+  testWidgets('un aviso de error lleva su marca y da tiempo a leerlo', (t) async {
+    late BuildContext ctx;
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.dark, s.accent, s.style),
+      home: Scaffold(body: Builder(builder: (c) => (ctx = c, const SizedBox.expand()).$2)),
+    ));
+    const why = 'No se pudo guardar la copia de hoy, así que no se ha cambiado nada';
+    toast(ctx, why, bad: true);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 600));
+    expect(find.byIcon(IcF.check), findsNothing);
+    expect(find.byIcon(Ic.info), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 3400));
+    expect(find.text(why), findsOneWidget);
+    await t.pump(const Duration(seconds: 4));
+    await t.pumpAndSettle();
+    expect(find.text(why), findsNothing);
+  });
 }

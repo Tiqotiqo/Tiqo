@@ -54,6 +54,7 @@ void main() {
     for (final q in [
       '¿Qué me cuentas?', 'Qué me cuentas', '¿Qué tal estás?', 'cómo estás', 'Hola, ¿qué tal?', 'Estoy cansado hoy', 'Me aburro', 'quién eres', 'Hoy ha sido un buen día', 'Mañana será un día largo',
       'Eres muy gracioso', 'vale', 'jajaja', 'Me gusta el café', 'Cuéntame un chiste', 'Explícame la mitosis', 'Traduce hola al inglés', 'asdf qwer', 'Hace frío hoy', 'quiero hablar contigo',
+      'Ayer fui al cine', 'El lunes fui al médico', 'Mañana llueve', 'Hoy no tengo ganas de nada', 'Me duele la cabeza desde el martes', 'El examen de ayer fue fácil', 'Gracias', '¿Mañana qué hago?', 'Hoy he dormido poco', 'I went out yesterday',
       'how are you', 'tell me a joke', "I'm tired today",
     ]) {
       final t = await say(q);
@@ -69,7 +70,7 @@ void main() {
   });
 
   test('con intención clara sí se apunta, y se deshace', () async {
-    for (final q in ['Comprar pan', 'Llamar a Ana mañana a las 10', 'Recuérdame regar las plantas', 'Hay que estudiar para el examen', 'Tengo que ir al médico', 'Dentista el lunes', 'Examen de inglés', 'Buy milk', 'Reunión con Marta el jueves a las 12', 'Necesito comprar pilas']) {
+    for (final q in ['Comprar pan', 'Llamar a Ana mañana a las 10', 'Recuérdame regar las plantas', 'Hay que estudiar para el examen', 'Tengo que ir al médico', 'Dentista el lunes', 'Examen de inglés', 'Buy milk', 'Reunión con Marta el jueves a las 12', 'Necesito comprar pilas', 'Llamar a Marta mañana, que hoy no puedo', 'Gimnasio mañana a las 9']) {
       s.tasks.clear();
       talk.debugClear();
       final t = await say(q);

@@ -29,6 +29,9 @@ void main() {
     'phoneme_id_map': {'_': [0], '^': [1], r'$': [2], ' ': [3], '\n': [9], 'a': [4], 'aɪ': [5]},
   });
   final model = Uint8List(1200000)..setAll(0, [8, 8]);
+  final pack = BZip2Encoder().encodeBytes(TarEncoder().encodeBytes(Archive()
+    ..addFile(ArchiveFile.string('espeak-ng-data/phontab', 'x'))
+    ..addFile(ArchiveFile.string('espeak-ng-data/../../fuera', 'x'))));
 
   test('el archivo de una voz Piper se entiende, y lo que no vale se rechaza', () async {
     final c = PiperConfig.parse(config);
@@ -49,10 +52,7 @@ void main() {
 
   (VoiceOffer, VoiceFile) offer(int port, {bool bad = false}) {
     String sum(List<int> b) => '${sha256.convert(b)}';
-    final json = utf8.encode(config), tar = TarEncoder().encodeBytes(Archive()
-      ..addFile(ArchiveFile.string('espeak-ng-data/phontab', 'x'))
-      ..addFile(ArchiveFile.string('espeak-ng-data/../../fuera', 'x')));
-    final pack = BZip2Encoder().encodeBytes(tar);
+    final json = utf8.encode(config);
     packs['/datos'] = pack;
     packs['/m'] = model;
     packs['/c'] = json;

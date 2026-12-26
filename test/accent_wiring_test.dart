@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -25,10 +24,14 @@ bool _near(Color a, Color b) => ((toLch(a).h - toLch(b).h + 540) % 360 - 180).ab
 const _grey = Color(0xFF9C9A96), _rust = Color(0xFFB4472E), _sea = Color(0xFF2B6FA8);
 
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await AppState.load(path: (await Directory.systemTemp.createTemp('tiqo_acento')).path);
+  });
+
   testWidgets('el acento sale del fondo, cambia con él y vuelve al del usuario', (t) async {
     await t.runAsync(() async {
-      final dir = await Directory.systemTemp.createTemp('tiqo_acento');
-      final s = await AppState.load(path: dir.path), w = Wallpaper.instance;
+      final s = AppState.instance, w = Wallpaper.instance;
       final own = s.accent;
       w.set('accentAuto', true);
       expect(s.accent, own, reason: 'sin fondo no hay de dónde sacarlo');

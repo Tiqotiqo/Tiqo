@@ -18,7 +18,6 @@ import 'package:tiqo/ui/library/library_view.dart' show tapBook;
 import 'package:tiqo/ui/reader/blank_book.dart';
 import 'package:tiqo/ui/reader/book_open.dart' show openBlank;
 import 'package:tiqo/ui/reader/book_scene.dart';
-import 'package:tiqo/ui/reader/marker.dart' show markerOn;
 import 'package:tiqo/ui/reader/marker.dart';
 import 'package:tiqo/ui/reader/page_curl.dart';
 import 'package:tiqo/ui/reader/pdf_body.dart' show beforeNight, joinLines;

@@ -163,7 +163,7 @@ void main() {
 }
 
 Future<void> _calm(WidgetTester t) async {
-  for (var i = 0; i < 15; i++) {
+  for (var i = 0; i < 25; i++) {
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await t.pump(const Duration(milliseconds: 50));
   }

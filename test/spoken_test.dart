@@ -102,6 +102,23 @@ void main() {
     ]);
   });
 
+  test('lo que enseña la pantalla y no el código: nombres al día, comparaciones y tablas con enlaces', () {
+    for (final (md, said) in const [
+      ('Si x<3 y 3>2, a>=b, a<=b y a!=b', 'Si x menor que 3 y 3 mayor que 2, a mayor o igual que b, a menor o igual que b y a distinto de b.'),
+      ('Con f(x)=2x+1 y 2^10', 'Con f(x) igual a 2x+1 y 2 elevado a 10.'),
+      ('Sé C# y C++', 'Sé C sharp y C++.'),
+      ('causa ↔ efecto', 'causa, efecto.'),
+      ('Pon [25 min](tiqo-timer:25) y vas al [40 %](tiqo-progress:55)', 'Pon 25 minutos y vas al 55 por ciento.'),
+      ('![[Apuntes.pdf#page=3]]', 'Archivo: Apuntes, página 3.'),
+      ('| A | B |\n|---|---|\n| [[Notas/Tema 1\\|el tema]] | uno |', 'Tabla: A, B. el tema: uno.'),
+      ('> [!columns] 60/40\n> ```\n> a\n> ---\n> b\n> ```\n>\n> ---\n>\n> Derecha', 'Código. Derecha.'),
+    ]) {
+      expect(es(md), said, reason: md);
+    }
+    String? now(String k, String id) => '$k:$id' == 'task:9' ? 'Entregar' : null;
+    expect(speakable('Queda [Viejo](tiqo-task:9), [mío](tiqo-task:9#name.own) y [otra](tiqo-task:8)', lang: 'es', nameOf: now), 'Queda Entregar, mío y otra.');
+  });
+
   test('un trozo elegido se lee solo, y se resalta su bloque', () {
     const t = 'Primero esto.\n\nLuego **aquello** y más.';
     final p = spokenParts(t, from: t.indexOf('**'), to: t.indexOf(' y más'), lang: 'es');

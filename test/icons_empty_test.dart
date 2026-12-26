@@ -11,6 +11,7 @@ import 'package:tiqo/data/app_state.dart';
 import 'package:tiqo/ui/common.dart' show EmptyState;
 import 'package:tiqo/ui/empty.dart';
 import 'package:tiqo/ui/settings/wallpaper_section.dart';
+import 'package:tiqo/ui/today/day_empty.dart';
 
 void main() {
   late Directory tmp;
@@ -59,6 +60,16 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(EmptyArt), findsNothing);
     expect(find.text('Nada con «x»'), findsOneWidget);
+  });
+
+  testWidgets('acabar pronto deja el día por delante, y acabar tarde, el atardecer', (t) async {
+    addTearDown(() => DayEmpty.debugHour = null);
+    for (final (hour, scene) in [(11, EmptyScene.sail), (21, EmptyScene.dusk), (1, EmptyScene.dusk)]) {
+      DayEmpty.debugHour = hour;
+      await t.pumpWidget(MaterialApp(home: Material(child: DayEmpty(key: ValueKey(hour), day: DateTime.now(), isToday: true, finished: true))));
+      await t.pumpAndSettle();
+      expect(t.widget<EmptyArt>(find.byType(EmptyArt)).scene, scene);
+    }
   });
 
   test('cada paisaje tiene su lienzo', () {

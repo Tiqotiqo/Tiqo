@@ -17,7 +17,6 @@ import 'package:tiqo/logic/note_html.dart';
 import 'package:tiqo/logic/note_inks.dart';
 import 'package:tiqo/logic/pdf_writer.dart';
 import 'package:tiqo/ui/common.dart';
-import 'package:tiqo/ui/kit.dart';
 import 'package:tiqo/ui/notes/emoji_panel.dart';
 import 'package:tiqo/ui/notes/ink_bar.dart';
 import 'package:tiqo/ui/notes/note_face.dart';

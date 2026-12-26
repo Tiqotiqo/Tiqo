@@ -5,7 +5,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tiqo/app/rail.dart' show PanelRow;
 import 'package:tiqo/app/theme.dart';
-import 'package:tiqo/app/tokens.dart';
 import 'package:tiqo/app/tree_lines.dart';
 
 import 'dart:io';

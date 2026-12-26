@@ -17,6 +17,7 @@ import 'package:tiqo/ui/ai/ai_view.dart';
 import 'package:tiqo/ui/ai/chat_composer.dart';
 import 'package:tiqo/ui/ai/project_folder.dart';
 import 'package:tiqo/ui/ai/project_page.dart';
+import 'package:tiqo/ui/ai/send_button.dart';
 import 'package:tiqo/ui/ascii/ascii_field.dart';
 import 'package:tiqo/ui/tiqo/tiqo_ground.dart';
 
@@ -104,7 +105,7 @@ void main() {
 
     await t.enterText(find.descendant(of: find.byType(ChatComposer), matching: find.byType(TextField)), '¿Qué tengo hoy?');
     await t.pump();
-    await tap(t, find.byIcon(Icons.arrow_upward_rounded).last);
+    await tap(t, find.byType(SendButton).last);
     expect(v.thread.project, p.id);
     expect(v.chat.first.text, '¿Qué tengo hoy?');
     expect(find.byType(ProjectPage), findsNothing);
@@ -140,7 +141,7 @@ void main() {
     expect(t.widget<TextField>(field).focusNode!.hasFocus, isTrue);
     await t.enterText(field, '¿Qué tengo hoy?');
     await t.pump();
-    await tap(t, find.byIcon(Icons.arrow_upward_rounded).last);
+    await tap(t, find.byType(SendButton).last);
     expect(v.thread.project, p.id);
     expect(projectChats(v, p), hasLength(had + 1));
     await bye(t);

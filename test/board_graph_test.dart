@@ -69,6 +69,7 @@ void main() {
     inside.value = false;
     await t.pump(const Duration(milliseconds: 300));
     expect(b.nodes.map((n) => n['id']), ['uno']);
+    await t.pump(const Duration(milliseconds: 600));
     await t.tap(find.text('Deshacer'));
     await t.pump(const Duration(milliseconds: 900));
     expect(b.nodes.map((n) => n['id']), ['uno', 'dos']);

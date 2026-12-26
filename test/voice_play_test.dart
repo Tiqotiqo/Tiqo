@@ -1,9 +1,10 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:tiqo/app/theme.dart';
 import 'package:tiqo/data/app_state.dart';
 import 'package:tiqo/data/vault.dart';
 import 'package:tiqo/logic/voice.dart';
@@ -41,6 +42,8 @@ void main() {
 
   setUpAll(() async {
     tmp = await Directory.systemTemp.createTemp('tiqo_play');
+    TestWidgetsFlutterBinding.ensureInitialized();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (_) async => tmp.path);
     s = await AppState.load(path: tmp.path);
     await Vault.instance.load();
   });
@@ -91,13 +94,18 @@ void main() {
 
   Future<void> show(WidgetTester t, Uint8List bytes) async {
     final key = saveVoice(VoiceClip(bytes, const Duration(seconds: 6), const [.2, .8]));
-    await t.pumpWidget(ChangeNotifierProvider.value(value: s, child: MaterialApp(home: Scaffold(body: Center(child: AudioBlock(VoiceRef(key, 6, const [.2, .8])))))));
+    await t.pumpWidget(ChangeNotifierProvider.value(value: s, child: MaterialApp(theme: buildTheme(Brightness.dark, s.accent, s.style), home: Scaffold(body: Center(child: AudioBlock(VoiceRef(key, 6, const [.2, .8])))))));
   }
 
-  Future<void> tapPlay(WidgetTester t, String label) => t.runAsync(() async {
-        await t.tap(find.bySemanticsLabel(label));
-        await Future<void>.delayed(const Duration(milliseconds: 900));
-      });
+  Future<void> press(WidgetTester t, Finder f) async {
+    await t.tap(f);
+    for (var i = 0; i < 40; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+      await t.pump(const Duration(milliseconds: 10));
+    }
+  }
+
+  Future<void> tapPlay(WidgetTester t, String label) => press(t, find.bySemanticsLabel(label));
 
   testWidgets('reproducir, x2, x3 y pausa llegan al reproductor', (t) async {
     final sound = _Sound();
@@ -107,10 +115,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 400));
     expect(sound.did, ['load 1.0', 'play']);
     for (final x in ['1×', '2×']) {
-      await t.runAsync(() async {
-        await t.tap(find.text(x));
-        await Future<void>.delayed(const Duration(milliseconds: 900));
-      });
+      await press(t, find.text(x));
       await t.pump(const Duration(milliseconds: 400));
     }
     expect(find.text('3×'), findsOneWidget);

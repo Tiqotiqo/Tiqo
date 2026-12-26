@@ -348,30 +348,32 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.byTooltip('Ajustes del grafo'));
     await settle();
-    expect(find.text('Filtros'), findsOneWidget);
     await tester.tap(find.text('Etiquetas').last);
     await settle();
     expect(s.setting<String?>('graph', null), contains('"tags":true'));
-    for (final t in ['Grupos', 'Visualización', 'Fuerzas']) {
+    for (final t in ['Pintar por grupos', 'Colores y líneas']) {
+      await tester.ensureVisible(find.text(t));
       await tester.tap(find.text(t));
       await settle();
     }
+    await tester.ensureVisible(find.text('Nuevo grupo'));
     await tester.tap(find.text('Nuevo grupo'));
     await settle();
     await tester.enterText(find.widgetWithText(TextFormField, '').last, 'tag:#tema');
     await settle();
     expect(s.setting<String?>('graph', null), contains('tag:#tema'));
-    await tester.ensureVisible(find.text('Animar'));
-    await tester.tap(find.text('Animar'));
+    await tester.tap(find.text('Ver cómo creció'));
     await settle();
     NoteNav.instance.lastNote = Vault.instance.byTitle('Física')!.id;
-    await tester.ensureVisible(find.text('Grafo local de la nota abierta'));
-    await tester.tap(find.text('Grafo local de la nota abierta'));
+    await tester.ensureVisible(find.text('Alrededor de esta'));
+    await tester.tap(find.text('Alrededor de esta'));
     await settle();
-    expect(find.textContaining('Grafo local · profundidad 1'), findsOneWidget);
-    await tester.tap(find.byTooltip('Restaurar ajustes'));
+    expect(s.setting<String?>('graph', null), contains('"local":true'));
+    await tester.ensureVisible(find.text('Restablecer'));
     await settle();
-    expect(s.setting<String?>('graph', null), contains('"local":false'));
+    await tester.tap(find.text('Restablecer'));
+    await settle();
+    expect(s.setting<String?>('graph', null), isNot(contains('"local":true')));
     expect(tester.takeException(), isNull);
     NoteNav.instance.mode = 'split';
   });

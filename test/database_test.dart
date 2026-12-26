@@ -145,9 +145,14 @@ void main() {
   test('una base guardada antes de las portadas y el lienzo se abre y se guarda igual', () {
     final old = {
       'id': 'a', 'name': 'Películas', 'icon': '',
-      'props': [{'id': 't', 'name': 'Título', 'type': 'text'}, {'id': 'v', 'name': 'Vista', 'type': 'check'}, {'id': 'f', 'name': 'Archivo', 'type': 'file'}],
-      'rows': [{'id': 'r', 'cells': {'t': 'Totoro', 'v': true, 'f': {'name': 'a.png', 'path': '/x/a.png', 'size': 3}}, 'created': '2026-01-01T00:00:00.000', 'updated': '2026-01-01T00:00:00.000'}],
-      'views': [{'id': 'w', 'name': 'Tabla', 'kind': 'table', 'asc': true}],
+      'props': [{'id': 't', 'name': 'Título', 'type': 'text'}, {'id': 'v', 'name': 'Vista', 'type': 'check'}, {'id': 'f', 'name': 'Archivo', 'type': 'file'}, {'id': 's', 'name': 'Estado', 'type': 'select', 'options': [{'id': 'o', 'name': 'Por ver', 'color': 0xFF98A2B3}]}, {'id': 'd', 'name': 'Día', 'type': 'date'}],
+      'rows': [{'id': 'r', 'cells': {'t': 'Totoro', 'v': true, 's': 'o', 'd': '2026-01-05', 'f': {'name': 'a.png', 'path': '/x/a.png', 'size': 3}}, 'created': '2026-01-01T00:00:00.000', 'updated': '2026-01-01T00:00:00.000'}],
+      'views': [
+        {'id': 'w', 'name': 'Tabla', 'kind': 'table', 'asc': true},
+        {'id': 'b', 'name': 'Tablero', 'kind': 'board', 'filters': [{'prop': 't', 'op': 'contains', 'value': 'o'}], 'sort': 't', 'asc': false, 'group': 's', 'hidden': ['v'], 'widths': {'#card': 300.0}},
+        {'id': 'g', 'name': 'Galería', 'kind': 'gallery', 'asc': true},
+        {'id': 'c', 'name': 'Calendario', 'kind': 'calendar', 'asc': true, 'date': 'd'},
+      ],
       'created': '2026-01-01T00:00:00.000', 'updated': '2026-01-01T00:00:00.000',
     };
     final d = Database.fromJson(jsonDecode(jsonEncode(old)) as Map);

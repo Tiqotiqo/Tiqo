@@ -189,7 +189,7 @@ void main() {
   });
 
   testWidgets('al ir a un resultado, la lista de la búsqueda sigue ahí', (t) async {
-    await open(t, 'busca.epub', goodEpub(chapters: 5, paras: 24));
+    final b = await open(t, 'busca.epub', goodEpub(chapters: 5, paras: 24));
     await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await t.sendKeyEvent(LogicalKeyboardKey.keyF);
     await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
@@ -202,6 +202,10 @@ void main() {
     await t.tapAt(t.getTopLeft(hits.first) + const Offset(60, 220));
     await calm(t);
     expect(hits, findsWidgets);
+    await key(t, LogicalKeyboardKey.escape);
+    expect(hits, findsNothing);
+    await key(t, LogicalKeyboardKey.keyV);
+    expect(b.view, 'scroll');
     await close(t);
   });
 

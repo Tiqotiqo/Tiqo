@@ -17,11 +17,16 @@ import 'package:tiqo/ui/calendar/calendar_view.dart';
 import 'package:tiqo/ui/common.dart';
 import 'package:tiqo/ui/dust.dart' show deleteTasks;
 import 'package:tiqo/ui/focus/focus_view.dart';
+import 'package:tiqo/ui/home/home_view.dart';
+import 'package:tiqo/ui/matrix/matrix_view.dart';
 import 'package:tiqo/app/icons.dart';
 import 'package:tiqo/ui/tasks/priority_mark.dart';
 import 'package:tiqo/ui/tasks/quick_add.dart';
 import 'package:tiqo/ui/tasks/task_detail.dart';
+import 'package:tiqo/ui/tasks/task_fx.dart';
+import 'package:tiqo/ui/tasks/task_tile.dart';
 import 'package:tiqo/ui/tasks/tasks_view.dart';
+import 'package:tiqo/ui/today/day_sentence.dart';
 import 'package:tiqo/ui/today/today_view.dart';
 import 'package:tiqo/ui/today/upcoming_view.dart';
 
@@ -311,6 +316,178 @@ void main() {
     await t.pump(const Duration(seconds: 6));
   });
 
+
+  Finder inList(String title) => find.descendant(
+      of: find.byWidgetPredicate((w) => w is TaskTile || '${w.runtimeType}' == '_NowRow'), matching: find.byWidgetPredicate((w) => w is Text && w.data == title));
+
+  for (final (name, dest, wide, view) in <(String, Dest, bool, Widget Function())>[
+    ('Inicio', Dest.home, true, () => const HomeView()),
+    ('Hoy', Dest.today, true, () => const TodayView()),
+    ('Hoy en el móvil', Dest.today, false, () => const MToday()),
+  ]) {
+    testWidgets('$name de serie: hacerlas todas, una tras otra, no mueve ninguna fila', (t) async {
+      seed();
+      s.setSetting('startCard', true);
+      s.setSetting('todaySummary', true);
+      put('d', 'Una con un título bastante más largo que las otras, de los que ocupan dos líneas enteras en la tarjeta', order: 4);
+      put('e', 'Quinta', order: 5);
+      place(dest);
+      await open(t, view(), wide: wide);
+      final order = [for (final id in ['e', 'd', 'c', 'b', 'a']) s.tasks[id]!.title].where((x) => inList(x).evaluate().isNotEmpty).toList();
+      expect(order.length, greaterThanOrEqualTo(3));
+      for (final title in order) {
+        if (!wide) {
+          await Scrollable.ensureVisible(t.element(inList(title).first), alignment: .5);
+          await t.pump(const Duration(seconds: 1));
+        }
+        final rows = [for (final x in order) if (inList(x).evaluate().isNotEmpty) x];
+        final y = {for (final x in rows) x: t.getTopLeft(inList(x).first)};
+        final mid = t.getCenter(inList(title).first).dy;
+        if (dest == Dest.home) {
+          await t.tapAt(Offset(t.getRect(find.ancestor(of: inList(title).first, matching: find.byType(Row)).first).left + 11, mid));
+        } else {
+          await t.tap(find.descendant(of: find.ancestor(of: inList(title).first, matching: find.byType(TaskTile)).first, matching: find.byType(CheckBurst)).first);
+        }
+        var worst = 0.0, mom = 0, who = '';
+        for (var at = 0; at < 1500; at += 16) {
+          await t.pump(const Duration(milliseconds: 16));
+          for (final x in rows) {
+            if (inList(x).evaluate().isEmpty) fail('«$x» desaparece a los $at ms de hacer «$title»');
+            final d = (t.getTopLeft(inList(x).first) - y[x]!).distance;
+            if (d > worst) (worst, mom, who) = (d, at, x);
+          }
+        }
+        expect(worst, lessThan(1.5), reason: 'al hacer «$title», «$who» se mueve $worst a los $mom ms');
+        expect(s.tasks.values.firstWhere((x) => x.title == title).isDone, isTrue);
+      }
+      await t.pump(const Duration(seconds: 6));
+    });
+  }
+
+  testWidgets('Inicio: la hecha desde la propuesta no reaparece debajo, y la siguiente sube con calma', (t) async {
+    seed();
+    s.setSetting('startCard', true);
+    put('d', 'Cuarta', order: 4);
+    place(Dest.home);
+    await open(t, const HomeView());
+    final titles = ['Primera de todas', 'La de en medio', 'Última de la lista', 'Cuarta'];
+    final picked = titles.firstWhere((x) => inList(x).evaluate().isEmpty);
+    final below = titles.where((x) => x != picked).toList();
+    final y = {for (final x in below) x: t.getTopLeft(inList(x).first).dy};
+    await t.tap(find.text('Hecha'));
+    for (var at = 0; at < 2500; at += 16) {
+      await t.pump(const Duration(milliseconds: 16));
+      expect(inList(picked), findsNothing, reason: 'sale debajo a los $at ms');
+      for (final x in below) {
+        if (inList(x).evaluate().isEmpty) continue;
+        final now = t.getTopLeft(inList(x).first).dy;
+        expect((now - y[x]!).abs(), lessThan(10), reason: '«$x» salta a los $at ms');
+        y[x] = now;
+      }
+    }
+    expect(s.tasks.values.firstWhere((x) => x.title == picked).isDone, isTrue);
+    await t.tap(find.text('Deshacer'));
+    await run(t, 1500);
+    expect(s.tasks.values.firstWhere((x) => x.title == picked).isOpen, isTrue);
+    expect(inList(picked), findsNothing);
+    expect(row(picked), findsOneWidget, reason: 'vuelve a la propuesta');
+    await t.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Inicio: borrar desde la ficha hace polvo la fila y Deshacer la devuelve, las veces que haga falta', (t) async {
+    seed();
+    s.setSetting('startCard', true);
+    put('d', 'Cuarta', order: 4);
+    place(Dest.home);
+    await open(t, const HomeView());
+    final titles = ['Primera de todas', 'La de en medio', 'Última de la lista', 'Cuarta'].where((x) => inList(x).evaluate().isNotEmpty).toList();
+    final gone = titles.first, id = s.tasks.values.firstWhere((x) => x.title == gone).id;
+    for (var i = 0; i < 4; i++) {
+      var y = t.getTopLeft(inList(titles.last).first).dy;
+      final start = y;
+      wipe(t, id);
+      await run(t, 1300, (at) {
+        final now = t.getTopLeft(inList(titles.last).first).dy;
+        expect((now - y).abs(), lessThan(10), reason: 'salta a los $at ms, vez ${i + 1}');
+        y = now;
+      });
+      expect(start - y, greaterThan(20));
+      expect(s.tasks[id]!.inTrash, isTrue);
+      expect(find.text('Deshacer'), findsOneWidget, reason: 'vez ${i + 1}');
+      await t.tap(find.text('Deshacer'));
+      await run(t, 1000);
+      expect(s.tasks[id]!.inTrash, isFalse, reason: 'vez ${i + 1}');
+      expect(t.getTopLeft(inList(titles.last).first).dy, closeTo(start, 1));
+    }
+    await t.pump(const Duration(seconds: 6));
+  });
+
+  final others = <(String, Dest, CalMode?, Widget Function())>[
+    ('Cronograma', Dest.tasks, null, () => const TasksView()),
+    ('Matriz', Dest.matrix, null, () => const MatrixView()),
+    for (final m in [CalMode.month, CalMode.week, CalMode.day]) ('Calendario ${m.name}', Dest.calendar, m, () => const CalendarView()),
+  ];
+  for (final (name, dest, mode, view) in others) {
+    testWidgets('$name: hacerla no mueve nada; borrar y deshacer, tres veces seguidas, tampoco falla', (t) async {
+      seed();
+      s.setView(nav.sel, dest == Dest.tasks ? 'timeline' : 'list');
+      CalendarView.debugMode = mode;
+      place(dest);
+      await open(t, view());
+      Finder at(String x) => find.textContaining(x);
+      const all = ['Primera de todas', 'La de en medio', 'Última de la lista'];
+      final y = {for (final x in all) if (at(x).evaluate().isNotEmpty) x: t.getTopLeft(at(x).first)};
+      expect(y.length, greaterThan(1), reason: 'se ven: ${y.keys}');
+      final id = y.containsKey('La de en medio') ? 'b' : 'a', title = s.tasks[id]!.title;
+      finishTask(t.element(find.byType(Scaffold).first), s.tasks[id]!);
+      await run(t, 2500, (ms) {
+        for (final e in y.entries) {
+          expect(at(e.key), findsWidgets, reason: '«${e.key}» desaparece a los $ms ms');
+          expect((t.getTopLeft(at(e.key).first) - e.value).distance, lessThan(1.5), reason: '«${e.key}» se mueve a los $ms ms');
+        }
+      });
+      expect(s.tasks[id]!.isDone, isTrue);
+      await t.pump(const Duration(seconds: 5));
+      await run(t, 600);
+      for (var i = 0; i < 3; i++) {
+        wipe(t, id);
+        await run(t, 1300);
+        expect(s.tasks[id]!.inTrash, isTrue, reason: 'vez ${i + 1}');
+        expect(at(title), findsNothing, reason: 'vez ${i + 1}');
+        await t.tap(find.text('Deshacer').last);
+        await run(t, 1000);
+        expect(s.tasks[id]!.inTrash, isFalse, reason: 'vez ${i + 1}');
+        for (final e in y.entries) {
+          expect((t.getTopLeft(at(e.key).first) - e.value).distance, lessThan(1.5), reason: '«${e.key}» no vuelve a su sitio, vez ${i + 1}');
+        }
+      }
+      CalendarView.debugMode = null;
+      s.setView(nav.sel, 'list');
+      await t.pump(const Duration(seconds: 6));
+    });
+  }
+
+  for (final kind in ['list', 'kanban']) {
+    testWidgets('$kind en el móvil: la frase de arriba puede quedarse corta, pero la lista no sube', (t) async {
+      seed();
+      s.update(s.tasks['a']!, (x) => x.priority = Priority.high);
+      put('v', 'Una vencida', due: addDays(today, -3), order: 0);
+      put('w', 'Otra sin fecha', order: 5);
+      s.update(s.tasks['w']!, (x) => x.due = null);
+      place(Dest.tasks);
+      s.setView(nav.sel, kind);
+      await open(t, const TasksView(), wide: false);
+      final talk = t.getSize(find.byType(SentenceText).first).height;
+      for (final x in ['Una vencida', 'Primera de todas']) {
+        await t.tap(check(x));
+        await watch(t, x, ms: 1600, others: ['La de en medio']);
+      }
+      expect(t.getSize(find.byType(SentenceText).first).height, lessThan(talk), reason: 'si no, no prueba nada');
+      s.setView(nav.sel, 'list');
+      await t.pump(const Duration(seconds: 6));
+    });
+  }
+
   testWidgets('soltarla en «Hecho» sí la mueve ya', (t) async {
     seed();
     s.setStage(s.tasks['b']!, 2);
@@ -360,7 +537,10 @@ void main() {
       var hits = 0;
       for (final (id, title) in [('h', 'Con hora ya hecha'), ('a', 'Primera de todas')]) {
         final f = find.textContaining(title).hitTestable();
-        if (f.evaluate().isEmpty) continue;
+        if (f.evaluate().isEmpty) {
+          debugPrint('${mode.name}: «$title» no se ve');
+          continue;
+        }
         hits++;
         await t.tap(f.first);
         await run(t, 500);

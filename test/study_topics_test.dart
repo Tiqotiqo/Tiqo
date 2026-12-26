@@ -14,6 +14,7 @@ import 'package:tiqo/app/wallpaper.dart';
 import 'package:tiqo/data/app_state.dart';
 import 'package:tiqo/data/models.dart';
 import 'package:tiqo/data/vault.dart';
+import 'package:tiqo/logic/study_time.dart';
 import 'package:tiqo/main.dart';
 import 'package:tiqo/ui/ascii/ascii_field.dart';
 import 'package:tiqo/ui/focus/focus_view.dart';
@@ -205,6 +206,39 @@ void main() {
     final head = t.getTopLeft(find.text('Dinámica')).dy, row = t.getTopLeft(find.text('Resumen de Dinámica').first).dy;
     expect(row, greaterThan(head));
     expect(t.getTopLeft(find.text('Ondas')).dy, lessThan(head));
+  });
+
+  _desk('las tareas de un tema viven dentro de él', (t) async {
+    await _open(t, 'topics t1');
+    final field = find.descendant(of: find.byKey(const ValueKey('topic-task')), matching: find.byType(TextField));
+    await t.ensureVisible(field);
+    await t.enterText(field, 'Ejercicios 3 y 4');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await _wait(t);
+    final made = _state!.tasks.values.singleWhere((x) => x.title == 'Ejercicios 3 y 4');
+    expect(made.tags, contains('física'));
+    expect(find.text('Ejercicios 3 y 4'), findsWidgets);
+    _state!.update(made, (x) => x
+      ..status = TaskStatus.done
+      ..completedAt = addDays(DateTime.now(), -1));
+    await _wait(t);
+    await t.pump(const Duration(seconds: 5));
+    await _wait(t);
+    await t.ensureVisible(find.text('1 hecha'));
+    await t.tap(find.text('1 hecha'));
+    await _wait(t);
+    expect(find.text('Ejercicios 3 y 4'), findsWidgets);
+    await _open(t, 'topics t2');
+    expect(find.text('Ejercicios 3 y 4'), findsNothing);
+  });
+
+  test('esta semana empieza en su primer día, no hace siete', () {
+    final wed = DateTime(2026, 12, 23, 10);
+    final s = Subject(id: 'x', name: 'X')..log.addAll({'2026-12-20': 40, '2026-12-21': 30, '2026-12-23': 15});
+    expect(studiedThisWeek(s, wed), 45);
+    Habit.weekStart = 7;
+    addTearDown(() => Habit.weekStart = 1);
+    expect(studiedThisWeek(s, wed), 85);
   });
 
   _desk('en la cabecera, el nombre y el icono comparten centro', (t) async {
