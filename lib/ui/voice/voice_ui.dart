@@ -1,11 +1,8 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:solar_icons/solar_icons.dart';
 
@@ -13,10 +10,12 @@ import '../../app/icons.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../logic/voice.dart';
+import '../../logic/voice_files.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../motion/motion.dart';
 import '../../app/lang.dart';
+import 'voice_sound.dart';
 
 class AudioBlock extends StatefulWidget {
   const AudioBlock(this.ref, {super.key});
@@ -34,8 +33,11 @@ class AudioBlock extends StatefulWidget {
 class _AudioBlockState extends State<AudioBlock> with TickerProviderStateMixin {
   static _AudioBlockState? _playing;
 
-  AudioPlayer? _p;
-  final _subs = <StreamSubscription<dynamic>>[];
+  VoiceSound? _p;
+  VoiceFiles? _files;
+  VoiceTrack? _track;
+  bool _busy = false;
+  String? _trouble;
   Duration _pos = Duration.zero;
   late Duration _len = Duration(seconds: widget.ref.seconds);
   bool _on = false;
@@ -74,7 +76,7 @@ class _AudioBlockState extends State<AudioBlock> with TickerProviderStateMixin {
   }
 
   Duration get _shown {
-    if (!_on) return _pos;
+    if (!_on || _drag) return _pos;
     final ahead = DateTime.now().difference(_anchorAt) * _rate;
     final p = _pos + ahead;
     return p > _len ? _len : p;
@@ -86,97 +88,131 @@ class _AudioBlockState extends State<AudioBlock> with TickerProviderStateMixin {
     return [for (var i = 0; i < 48; i++) .25 + r.nextDouble() * .6];
   }
 
-  Future<AudioPlayer?> _ensure() async {
-    if (_p != null) return _p;
-    final bytes = voiceBytes(widget.ref.key);
-    if (bytes == null) {
-      setState(() => _missing = true);
-      return null;
+  Future<VoiceSound?> _ready() async {
+    if (_files == null) {
+      final bytes = voiceBytes(widget.ref.key);
+      if (bytes == null) {
+        setState(() => _missing = true);
+        return null;
+      }
+      _files = VoiceFiles(bytes);
     }
-    final dir = await getTemporaryDirectory();
-    final f = File('${dir.path}/tiqo-${widget.ref.key.replaceAll(RegExp(r'[^\w-]'), '-')}.m4a');
-    if (!f.existsSync() || f.lengthSync() != bytes.length) await f.writeAsBytes(bytes, flush: true);
-    final p = AudioPlayer();
-    _subs
-      ..add(
-        p.onPositionChanged.listen((d) {
-          if (!mounted || _drag) return;
-          _pos = d;
-          _anchorAt = DateTime.now();
-          if (!_clock.isActive) setState(() {});
-        }),
-      )
-      ..add(p.onDurationChanged.listen((d) => mounted && d > Duration.zero ? setState(() => _len = d) : null))
-      ..add(
-        p.onPlayerComplete.listen((_) {
-          if (!mounted) return;
-          _pos = Duration.zero;
-          _setOn(false);
-        }),
-      );
-    await p.setSourceDeviceFile(f.path, mimeType: 'audio/mp4');
-    _p = p;
+    final t = await _files!.at(_rate);
+    if (!mounted) return null;
+    final p = _p ??= VoiceSound.make()
+      ..onAt = (d) {
+        if (!mounted || _drag || _busy) return;
+        _pos = d * (_track?.baked ?? 1);
+        _anchorAt = DateTime.now();
+        if (!_clock.isActive) setState(() {});
+      }
+      ..onLength = (d) {
+        if (mounted && !_busy && d > Duration.zero) setState(() => _len = d * (_track?.baked ?? 1));
+      }
+      ..onEnd = () {
+        if (!mounted || _busy) return;
+        _pos = Duration.zero;
+        _setOn(false);
+      }
+      ..onError = (e) => mounted && _on ? _fail(e) : null;
+    if (_track?.path != t.path) {
+      await p.load(t);
+      _track = t;
+      if (_pos > Duration.zero) await p.seek(_pos * (1 / t.baked));
+    }
     return p;
+  }
+
+  Future<void> _fail(Object e) async {
+    debugPrint('nota de voz: $e');
+    final why = e is VoiceTrouble ? e.message : await _files?.why();
+    final p = _p;
+    _p = null;
+    _track = null;
+    unawaited(p?.dispose());
+    if (!mounted) return;
+    setState(() => _trouble = why ?? tr('Couldn\'t play this recording.', 'No se ha podido reproducir.'));
+    if (_on) _setOn(false);
+  }
+
+  Future<void> _play() async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      final p = await _ready();
+      if (p == null || !mounted) return;
+      if (_playing != null && _playing != this) await _playing!._pauseFromOther();
+      _playing = this;
+      await p.play();
+      if (_track!.baked != _rate || _rated) {
+        _rated = true;
+        await p.rate(_rate / _track!.baked);
+      }
+      if (!mounted) return;
+      _trouble = null;
+      _setOn(true);
+    } catch (e) {
+      await _fail(e);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  bool _rated = false;
+
+  Future<void> _stop() async {
+    _pos = _shown;
+    _setOn(false);
+    try {
+      await _p?.pause();
+    } catch (e) {
+      await _fail(e);
+    }
   }
 
   Future<void> _toggle() async {
     haptic();
-    final p = await _ensure();
-    if (p == null) return;
-    if (_on) {
-      _pos = _shown;
-      await p.pause();
-      _setOn(false);
-      return;
+    if (_busy) return;
+    await (_on ? _stop() : _play());
+  }
+
+  Future<void> _pauseFromOther() => mounted && _on ? _stop() : Future.value();
+
+  void _aim(double f) => setState(() {
+    _pos = _len * f.clamp(0.0, 1.0);
+    _anchorAt = DateTime.now();
+  });
+
+  Future<void> _seek() async {
+    final p = _p, t = _track;
+    if (p == null || t == null) return;
+    try {
+      await p.seek(_pos * (1 / t.baked));
+    } catch (e) {
+      await _fail(e);
     }
-    if (_playing != null && _playing != this) await _playing!._pauseFromOther();
-    _playing = this;
-    await p.setPlaybackRate(_rate);
-    await p.resume();
-    if (mounted) _setOn(true);
-  }
-
-  Future<void> _pauseFromOther() async {
-    _pos = _shown;
-    await _p?.pause();
-    if (mounted) _setOn(false);
-  }
-
-  Future<void> _seek(double f) async {
-    final p = await _ensure();
-    if (p == null || _len == Duration.zero) return;
-    final to = _len * f.clamp(0.0, 1.0);
-    setState(() {
-      _pos = to;
-      _anchorAt = DateTime.now();
-    });
-    await p.seek(to);
   }
 
   Future<void> _cycleRate() async {
     haptic();
+    if (_busy) return;
     _pos = _shown;
     _anchorAt = DateTime.now();
-    setState(
-      () => _rate = switch (_rate) {
-        1 => 1.5,
-        1.5 => 2,
-        _ => 1,
-      },
-    );
-    if (_on) await _p?.setPlaybackRate(_rate);
+    setState(() => _rate = _rate >= 3 ? 1 : _rate + 1);
+    if (_on) await _play();
   }
 
   @override
   void dispose() {
-    for (final s in _subs) {
-      s.cancel();
-    }
     if (_playing == this) _playing = null;
     _clock.dispose();
     _amp.dispose();
     _icon.dispose();
-    _p?.dispose();
+    final p = _p, f = _files;
+    unawaited(Future(() async {
+      await p?.dispose();
+      await f?.close();
+    }));
     super.dispose();
   }
 
@@ -195,8 +231,8 @@ class _AudioBlockState extends State<AudioBlock> with TickerProviderStateMixin {
           curve: Mo.ease,
           padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
           decoration: sqBox(color: _on ? Color.alphaBlend(accent.withValues(alpha: .08), C.s3) : C.s3, r: R.lg, border: _on ? accent.withValues(alpha: .3) : C.line),
-          child: Row(
-            children: [
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
               Semantics(
                 button: true,
                 label: _on ? tr('Pause voice note', 'Pausar nota de voz') : tr('Play voice note', 'Escuchar nota de voz'),
@@ -231,10 +267,16 @@ class _AudioBlockState extends State<AudioBlock> with TickerProviderStateMixin {
                         child: LayoutBuilder(
                           builder: (context, c) => GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onTapDown: (d) => _seek(d.localPosition.dx / c.maxWidth),
+                            onTapUp: (d) {
+                              _aim(d.localPosition.dx / c.maxWidth);
+                              _seek();
+                            },
                             onHorizontalDragStart: (_) => setState(() => _drag = true),
-                            onHorizontalDragUpdate: (d) => _seek(d.localPosition.dx / c.maxWidth),
-                            onHorizontalDragEnd: (_) => setState(() => _drag = false),
+                            onHorizontalDragUpdate: (d) => _aim(d.localPosition.dx / c.maxWidth),
+                            onHorizontalDragEnd: (_) {
+                              setState(() => _drag = false);
+                              _seek();
+                            },
                             onHorizontalDragCancel: () => setState(() => _drag = false),
                             child: SizedBox(
                               height: 32,
@@ -271,15 +313,20 @@ class _AudioBlockState extends State<AudioBlock> with TickerProviderStateMixin {
                       ),
                     ),
                     child: Text(
-                      '${_rate == _rate.roundToDouble() ? _rate.toInt() : _rate}×',
+                      '${_rate.toInt()}×',
                       key: ValueKey(_rate),
                       style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: _rate != 1 ? accent : (h ? C.text : C.faint)),
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
+            ]),
+            if (_trouble case final t?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, Sp.sm, 0, 2),
+                child: Text(t, style: TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.4)),
+              ),
+          ]),
         ),
       ),
     );

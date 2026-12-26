@@ -6,40 +6,21 @@ import 'package:solar_icons/solar_icons.dart';
 
 import '../../app/icons.dart';
 import '../../app/lang.dart';
-import '../../logic/note_blocks.dart';
+import '../../data/vault.dart';
+import '../../logic/spoken.dart';
 import '../kit.dart';
 import '../mascot.dart';
 import 'speech.dart';
 
-class SpokenPart {
-  const SpokenPart(this.start, this.end, this.text);
-  final int start, end;
-  final String text;
-}
+export '../../logic/spoken.dart' show SpokenPart, spokenLang, spokenParts;
 
-String spokenLang(String text) {
-  final w = RegExp(r'[\p{L}]+', unicode: true).allMatches(text.toLowerCase()).take(400).map((m) => m[0]!).toList();
-  int hits(Set<String> s) => w.where(s.contains).length;
-  final es = hits(const {'el', 'la', 'los', 'las', 'de', 'que', 'y', 'en', 'un', 'una', 'es', 'por', 'con', 'para', 'del', 'se', 'más', 'como'});
-  final en = hits(const {'the', 'of', 'and', 'to', 'in', 'is', 'that', 'it', 'for', 'with', 'are', 'this', 'on', 'as', 'an', 'be', 'by'});
-  return (es - en).abs() < 2 ? Lang.code : (es > en ? 'es' : 'en');
-}
-
-List<SpokenPart> spokenParts(String text, {int from = 0, int? to}) {
-  final out = <SpokenPart>[];
-  for (final b in splitBlocks(text)) {
-    final a = b.start < from ? from : b.start, z = to != null && b.end > to ? to : b.end;
-    if (z <= a || const {BlockKind.front, BlockKind.fence, BlockKind.math, BlockKind.embed, BlockKind.rule, BlockKind.indented}.contains(b.kind)) continue;
-    var t = speakable(text.substring(a, z), max: 1 << 30);
-    if (!RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(t)) continue;
-    while (t.length > 700) {
-      final cut = t.lastIndexOf(RegExp(r'[.!?;]\s'), 700), at = cut > 200 ? cut + 1 : (t.lastIndexOf(' ', 700) > 0 ? t.lastIndexOf(' ', 700) : 700);
-      out.add(SpokenPart(b.start, b.end, t.substring(0, at).trim()));
-      t = t.substring(at).trim();
-    }
-    if (t.isNotEmpty) out.add(SpokenPart(b.start, b.end, t));
-  }
-  return out;
+String? spokenName(String kind, String id) {
+  final v = Vault.instance;
+  return switch (kind) {
+    'book' => v.books[id]?.title,
+    'db' => v.dbs[id]?.name,
+    _ => v.boards[id]?.title ?? v.sketches[id]?.title,
+  };
 }
 
 class ReadAloud extends ChangeNotifier {
@@ -58,7 +39,7 @@ class ReadAloud extends ChangeNotifier {
   bool reads(String id) => note == id;
 
   bool start(String id, String text, {int from = 0, int? to}) {
-    final p = spokenParts(text, from: from, to: to);
+    final p = spokenParts(text, from: from, to: to, nameOf: spokenName);
     if (p.isEmpty || !TiqoVoice.can) return false;
     note = id;
     parts = p;
@@ -73,7 +54,7 @@ class ReadAloud extends ChangeNotifier {
     playing = true;
     notifyListeners();
     while (at < parts.length) {
-      final whole = await TiqoVoice.say(parts[at].text, lang: _lang);
+      final whole = await TiqoVoice.sayText(parts[at].text, lang: _lang, next: at + 1 < parts.length ? parts[at + 1].text : null);
       if (me != _run) return;
       if (!whole) {
         playing = false;
@@ -170,7 +151,8 @@ class ReadAloudBar extends StatelessWidget {
                     key: const ValueKey('reading'),
                     padding: const EdgeInsets.fromLTRB(Sp.sm, 4, 4, 4),
                     decoration: BoxDecoration(color: C.s5, borderRadius: BorderRadius.circular(R.pill), border: Border.all(color: C.line), boxShadow: Sh.float),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Row(mainAxisSize: MainAxisSize.min, children: [
                       if (mascotOn) ...[ExcludeSemantics(child: Mascot(size: 30, mood: r.playing ? TiqoMood.talk : TiqoMood.idle)), const SizedBox(width: 6)],
                       Text('${r.at + 1} / ${r.parts.length}', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.muted, fontFeatures: const [FontFeature.tabularFigures()])),
                       const SizedBox(width: 6),
@@ -178,6 +160,17 @@ class ReadAloudBar extends StatelessWidget {
                       IconBtn(r.playing ? IcF.pause : IcF.play, tip: r.playing ? tr('Pause', 'Pausa') : tr('Keep reading', 'Seguir leyendo'), color: C.text, onTap: r.toggle),
                       IconBtn(Ic.skipForward, tip: tr('Next paragraph', 'Párrafo siguiente'), onTap: r.at >= r.parts.length - 1 ? null : () => r.skip(1)),
                       IconBtn(Ic.x, tip: tr('Stop reading', 'Dejar de leer'), onTap: r.stop),
+                      ]),
+                      ValueListenableBuilder(
+                        valueListenable: TiqoVoice.trouble,
+                        builder: (_, t, _) => t == null
+                            ? const SizedBox.shrink()
+                            : Container(
+                                constraints: const BoxConstraints(maxWidth: 300),
+                                padding: const EdgeInsets.fromLTRB(Sp.sm, 2, Sp.sm, Sp.sm),
+                                child: Text(t, textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.xs, color: C.muted, height: 1.35)),
+                              ),
+                      ),
                     ]),
                   ),
           );

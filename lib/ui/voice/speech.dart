@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +9,13 @@ import 'package:flutter/services.dart';
 import '../../app/lang.dart';
 import '../../data/app_state.dart';
 import '../../logic/net/net.dart';
+import '../../logic/neural/natural.dart';
+import '../../logic/spoken.dart';
 import '../../logic/voice.dart';
+import '../../logic/voice_files.dart';
+import 'voice_sound.dart';
+
+export '../../logic/spoken.dart' show speakable;
 
 const _channel = MethodChannel('tiqo/voice');
 
@@ -18,24 +25,6 @@ bool voiceByChannel(String os) => const {'android', 'ios', 'macos'}.contains(os)
 bool get _byChannel => !kIsWeb && voiceByChannel(Platform.operatingSystem);
 
 bool get _inTests => !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
-
-String speakable(String md, {int max = 1200}) {
-  var t = md
-      .replaceAll(RegExp(r'</?(?:span|mark)\b[^>\n]*>|:tiqo-[a-z]+:|\[\^[^\]\s]+\]:?|\[![A-Za-z]+\][+-]?'), '')
-      .replaceAll(RegExp(r'```.*?(```|$)', dotAll: true), ' ')
-      .replaceAll(RegExp(r'\$\$?[^$]*\$\$?'), ' ')
-      .replaceAllMapped(RegExp(r'!?\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!)
-      .replaceAll(RegExp(r'\[\[|\]\]|\{\{|\}\}'), '')
-      .replaceAll(RegExp(r'https?://\S+'), ' ')
-      .replaceAll(RegExp(r'^\s*[|].*$', multiLine: true), ' ')
-      .replaceAll(RegExp(r'^\s*(#{1,6}|>|[-*+]|\d+[.)])\s+', multiLine: true), '')
-      .replaceAll(RegExp(r'[*_`~=]{1,3}'), '')
-      .replaceAll(RegExp(r'\s*::+\s*'), ': ');
-  t = t.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty).map((l) => RegExp(r'[.!?:;,…]$').hasMatch(l) ? l : '$l.').join(' ').replaceAll(RegExp(r'\s+'), ' ').trim();
-  if (t.length <= max) return t;
-  final cut = t.lastIndexOf(RegExp(r'[.!?]\s'), max);
-  return cut > max ~/ 2 ? t.substring(0, cut + 1) : t.substring(0, max);
-}
 
 abstract final class TiqoVoice {
   static final speaking = ValueNotifier<bool>(false);
@@ -47,12 +36,16 @@ abstract final class TiqoVoice {
   @visibleForTesting
   static Future<void> Function(String text)? fake;
 
-  static bool get can => fake != null || (_can ?? false);
+  static bool get systemCan => fake != null || (_can ?? false);
+  static bool get can => systemCan || NaturalVoices.instance.installed.values.any((v) => !v.broken);
+
+  static double get rate => AppState.instance.setting<num>('voiceRate', 1).toDouble().clamp(.7, 2);
 
   static bool get on => can && AppState.instance.setting('tiqoSpeak', false);
 
   static Future<bool> check() async {
     if (_can != null || fake != null || _inTests) return can;
+    await NaturalVoices.instance.ready();
     try {
       if (_byChannel) {
         _hook();
@@ -80,22 +73,28 @@ abstract final class TiqoVoice {
   }
 
   @visibleForTesting
-  static List<String> windowsArgs(String lang) => [
+  static List<String> windowsArgs(String lang, {double rate = 1}) => [
         '-NoProfile',
         '-NonInteractive',
         '-Command',
         r"$r=New-Object IO.StreamReader([Console]::OpenStandardInput(),[Text.Encoding]::UTF8);$t=$r.ReadToEnd();Add-Type -AssemblyName System.Speech;$s=New-Object System.Speech.Synthesis.SpeechSynthesizer;try{$s.SelectVoiceByHints('NotSet','NotSet',0,[Globalization.CultureInfo]::GetCultureInfo('" +
             (lang == 'es' ? 'es-ES' : 'en-US') +
-            r"'))}catch{};$s.Speak($t)",
+            r"'))}catch{};$s.Rate=" +
+            '${_steps(rate)}' +
+            r";$s.Speak($t)",
       ];
 
   @visibleForTesting
-  static (String, List<String>, bool) linuxCall(String tool, String lang, String text) => tool == 'spd-say'
-      ? (tool, ['--wait', '--language', lang == 'es' ? 'es' : 'en', '--', text], false)
-      : (tool, ['-v', lang == 'es' ? 'es' : 'en', '--stdin'], true);
+  static (String, List<String>, bool) linuxCall(String tool, String lang, String text, {double rate = 1}) => tool == 'spd-say'
+      ? (tool, ['--wait', '--rate', '${((rate - 1) * 60).round().clamp(-100, 100)}', '--language', lang == 'es' ? 'es' : 'en', '--', text], false)
+      : (tool, ['-v', lang == 'es' ? 'es' : 'en', '-s', '${(175 * rate).round()}', '--stdin'], true);
 
-  static Future<bool> say(String md, {String? lang}) async {
-    final text = speakable(md), voice = lang ?? Lang.code;
+  static int _steps(double rate) => (math.log(rate) / math.log(3) * 10).round().clamp(-10, 10);
+
+  static Future<bool> say(String md, {String? lang}) => sayText(speakable(md, lang: lang), lang: lang);
+
+  static Future<bool> sayText(String text, {String? lang, String? next}) async {
+    final voice = lang ?? Lang.code;
     if (text.isEmpty || !can) return false;
     await hush();
     final me = ++_turn;
@@ -103,27 +102,144 @@ abstract final class TiqoVoice {
     try {
       if (fake != null) {
         await fake!(text);
-      } else if (_byChannel) {
-        final w = _wait = Completer<void>();
-        await _channel.invokeMethod('speak', {'text': text, 'lang': voice});
-        await w.future.timeout(Duration(seconds: 10 + text.length ~/ 6), onTimeout: () {});
-      } else {
-        final (cmd, args, pipe) = Platform.isWindows ? ('powershell.exe', windowsArgs(voice), true) : linuxCall((await _linux())!, voice, text);
-        if (me != _turn) return false;
-        final p = _p = await Process.start(cmd, args);
-        unawaited(p.stdout.drain<void>());
-        unawaited(p.stderr.drain<void>());
-        if (pipe) {
-          try {
-            p.stdin.add(utf8.encode(text));
-            await p.stdin.close();
-          } catch (_) {}
-        }
-        final code = await p.exitCode;
-        if (identical(_p, p)) _p = null;
-        if (code != 0) return false;
+        return me == _turn;
       }
-      return me == _turn;
+      if (NaturalVoices.instance.pick(voice) case final v?) {
+        if (await _natural(v.$1, v.$2, text, next, me)) {
+          if (me == _turn) trouble.value = null;
+          return me == _turn;
+        }
+        if (me != _turn) return false;
+        trouble.value = tr('The natural voice couldn\'t speak, so the system one is reading.', 'La voz natural no ha podido hablar y lee la del sistema.');
+        if (!systemCan) {
+          trouble.value = tr('The voice couldn\'t speak. Pick another one in Settings, Tiqo.', 'La voz no ha podido hablar. Elige otra en Ajustes, Tiqo.');
+          return false;
+        }
+      } else {
+        trouble.value = null;
+      }
+      return await _system(text, voice, me);
+    } catch (_) {
+      return false;
+    } finally {
+      if (me == _turn) speaking.value = false;
+    }
+  }
+
+  static final trouble = ValueNotifier<String?>(null);
+
+  static VoiceSound? _sound;
+  static Completer<bool>? _playing;
+  static (String, Future<(File, Duration)>)? _ahead;
+
+  static Future<bool> sample(InstalledVoice v, int speaker) async {
+    await hush();
+    final me = ++_turn;
+    speaking.value = true;
+    try {
+      return await _natural(v, speaker, sampleText(v.lang), null, me);
+    } finally {
+      if (me == _turn) speaking.value = false;
+    }
+  }
+
+  static String sampleText(String lang) => switch (lang) {
+        'es' => 'Hola. Así suena esta voz cuando te lee un apunte: con calma, y parando en las comas.',
+        'en' => 'Hi. This is how this voice sounds when it reads you a note: calm, and pausing at the commas.',
+        _ => tr('One, two, three, four, five.', 'Uno, dos, tres, cuatro, cinco.'),
+      };
+
+  static Future<bool> _natural(InstalledVoice v, int speaker, String text, String? next, int me) async {
+    final speed = rate, chunks = speechChunks(text);
+    bool still() => me == _turn;
+    Future<(File, Duration)> make(String t) {
+      final key = '${v.id}#$speaker#$speed#$t', a = _ahead;
+      _ahead = null;
+      if (a?.$1 == key) return a!.$2;
+      return NaturalVoices.instance.render(v, speaker, t, speed, still: still)..ignore();
+    }
+
+    try {
+      var coming = chunks.isEmpty ? null : make(chunks.first);
+      for (var i = 0; i < chunks.length; i++) {
+        final (file, length) = await coming!;
+        if (!still()) return true;
+        if (i + 1 < chunks.length) {
+          coming = make(chunks[i + 1]);
+        } else if (next != null) {
+          final t = speechChunks(next).firstOrNull;
+          if (t != null) _ahead = ('${v.id}#$speaker#$speed#$t', NaturalVoices.instance.render(v, speaker, t, speed)..ignore());
+        }
+        final ok = await _play(file, length);
+        unawaited(file.delete().then((_) {}, onError: (_) {}));
+        if (!still()) return true;
+        if (!ok) return false;
+      }
+      return true;
+    } catch (e) {
+      debugPrint('voz natural: $e');
+      return !still();
+    }
+  }
+
+  static Future<bool> _play(File f, Duration length) async {
+    final done = _playing = Completer<bool>();
+    void end(bool ok) => done.isCompleted ? null : done.complete(ok);
+    final s = _sound ??= VoiceSound.make();
+    s
+      ..onEnd = (() => end(true))
+      ..onError = ((_) => end(false));
+    try {
+      await s.load(VoiceTrack(f.path, 'audio/wav'));
+      if (done.isCompleted) return done.future;
+      await s.play();
+      if (done.isCompleted && identical(_playing, done)) await s.pause();
+    } catch (e) {
+      debugPrint('voz natural: $e');
+      end(false);
+    }
+    final ok = await done.future.timeout(length + const Duration(seconds: 3), onTimeout: () => true);
+    if (!ok) {
+      _sound = null;
+      unawaited(s.dispose());
+    }
+    return ok;
+  }
+
+  static Future<bool> _system(String text, String voice, int me) async {
+    if (_byChannel) {
+      final w = _wait = Completer<void>();
+      await _channel.invokeMethod('speak', {'text': text, 'lang': voice, 'rate': rate});
+      await w.future.timeout(Duration(seconds: 10 + (text.length / 6 / rate).round()), onTimeout: () {});
+    } else {
+      final (cmd, args, pipe) = Platform.isWindows ? ('powershell.exe', windowsArgs(voice, rate: rate), true) : linuxCall((await _linux())!, voice, text, rate: rate);
+      if (me != _turn) return false;
+      final p = _p = await Process.start(cmd, args);
+      unawaited(p.stdout.drain<void>());
+      unawaited(p.stderr.drain<void>());
+      if (pipe) {
+        try {
+          p.stdin.add(utf8.encode(text));
+          await p.stdin.close();
+        } catch (_) {}
+      }
+      final code = await p.exitCode;
+      if (identical(_p, p)) _p = null;
+      if (code != 0) return false;
+    }
+    return me == _turn;
+  }
+
+  static Future<bool> sampleSystem(String lang) async {
+    await hush();
+    final me = ++_turn;
+    speaking.value = true;
+    try {
+      if (fake != null) {
+        await fake!(sampleText(lang));
+        return true;
+      }
+      return await _system(sampleText(lang), lang, me);
     } catch (_) {
       return false;
     } finally {
@@ -134,6 +250,10 @@ abstract final class TiqoVoice {
   static Future<void> hush() async {
     _turn++;
     speaking.value = false;
+    if (_playing case final p? when !p.isCompleted) {
+      p.complete(true);
+      unawaited(_sound?.pause().then((_) {}, onError: (_) {}));
+    }
     final p = _p;
     _p = null;
     if (p != null) {

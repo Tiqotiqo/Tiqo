@@ -49,6 +49,11 @@ dependencies:
   archive: ^4.7.1
   xml: ^6.6.1
   desktop_drop: ^0.8.4
+  sherpa_onnx_linux: 1.13.8
+  sherpa_onnx_windows: 1.13.8
+  sherpa_onnx_android_arm64: 1.13.8
+  sherpa_onnx_android_armeabi: 1.13.8
+  sherpa_onnx_android_x86_64: 1.13.8
 
 dev_dependencies:
   flutter_test:
@@ -60,11 +65,11 @@ flutter:
   assets:
     - assets/brand/
     - assets/focus/
-    - assets/focus/desk/
     - assets/art/
+    - assets/empty/
   shaders:
-    - shaders/dither.frag
     - shaders/sky.frag
+    - shaders/painting.frag
   fonts:
     - family: Geist
       fonts:
