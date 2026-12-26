@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../app/lang.dart';
 import '../../app/native/glass.dart';
-import '../../app/theme.dart';
 import '../../app/wallpaper.dart';
 import '../kit.dart';
 

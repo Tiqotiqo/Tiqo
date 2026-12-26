@@ -545,7 +545,7 @@ class _BackupStripState extends State<BackupStrip> {
     await _load();
     if (!mounted) return;
     setState(() => _busy = false);
-    toast(context, r == null ? tr('Couldn\'t make the backup', 'No se pudo hacer la copia') : tr('Backup done', 'Copia hecha'));
+    toast(context, r == null ? tr('Couldn\'t make the backup', 'No se pudo hacer la copia') : tr('Backup done', 'Copia hecha'), bad: r == null);
   }
 
   Future<void> _restore() async {
@@ -562,7 +562,7 @@ class _BackupStripState extends State<BackupStrip> {
       final n = AppState.instance.importJson(utf8.decode(bytes!));
       if (mounted) toast(context, tr('$n items restored', '$n elementos recuperados'), undo: true);
     } catch (_) {
-      if (mounted) toast(context, tr('That copy can\'t be read', 'Esa copia no se puede leer'));
+      if (mounted) toast(context, tr('That copy can\'t be read', 'Esa copia no se puede leer'), bad: true);
     }
   }
 

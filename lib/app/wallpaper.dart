@@ -103,7 +103,7 @@ class Wallpaper extends ChangeNotifier {
   VeilMap? get map => shown == _soft ? _softMap : _map;
 
   List<double>? veilNeed({required bool panel}) => map?.need(
-        veil: C.light ? Lt.s2 : Dk.bg,
+        veil: C.light ? C.s2 : C.bg,
         limit: veilLimit(light: C.light, panel: panel, show: show),
         light: C.light,
         least: .08,
@@ -420,7 +420,7 @@ class Wallpaper extends ChangeNotifier {
     canvas.clipRect(clip);
     paintImage(canvas: canvas, rect: place, image: img, fit: BoxFit.cover, filterQuality: FilterQuality.medium);
     final need = veilNeed(panel: panel);
-    if (need != null) map!.paint(canvas, coverBox(place, img.width.toDouble(), img.height.toDouble()), need, C.light ? Lt.s2 : Dk.bg);
+    if (need != null) map!.paint(canvas, coverBox(place, img.width.toDouble(), img.height.toDouble()), need, C.light ? C.s2 : C.bg);
     canvas.restore();
   }
 

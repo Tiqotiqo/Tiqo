@@ -15,7 +15,6 @@ import '../common.dart';
 import '../dots.dart' show pigment;
 import '../focus/focus_scene.dart' show focusPaintings;
 import '../kit.dart';
-import '../loading.dart';
 import '../stats/brush.dart';
 import '../../app/lang.dart';
 import 'wallpaper_section.dart' show ArtThumb;
@@ -124,6 +123,61 @@ class _SeaPainter extends CustomPainter {
   bool shouldRepaint(_SeaPainter o) => o.light != light;
 }
 
+class ArtFold extends StatefulWidget {
+  const ArtFold({super.key});
+
+  @override
+  State<ArtFold> createState() => _ArtFoldState();
+}
+
+class _ArtFoldState extends State<ArtFold> {
+  bool _open = false;
+
+  Widget _part(String title, String sub, Widget child) => Padding(
+        padding: const EdgeInsets.only(top: Sp.lg),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(title, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+          Text(sub, style: TextStyle(fontSize: Fs.sm, height: 1.4, color: C.faint)),
+          const SizedBox(height: Sp.md),
+          child,
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(
+          expanded: _open,
+          child: MPress(
+            onTap: () => setState(() => _open = !_open),
+            radius: R.sm,
+            child: Row(children: [
+              Icon(Ic.palette, size: 18, color: C.faint),
+              const SizedBox(width: Sp.md),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr('Paintings used', 'Cuadros usados'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+                  Text(tr('${paintings.length + focusPaintings.length} works in the public domain', '${paintings.length + focusPaintings.length} obras de dominio público'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
+                ]),
+              ),
+              AnimatedRotation(turns: _open ? .25 : 0, duration: reduceMotion ? Duration.zero : Mo.base, curve: Mo.enter, child: Icon(Ic.chevronRight, size: 16, color: C.faint)),
+            ]),
+          ),
+        ),
+        AnimatedSize(
+          duration: reduceMotion ? Duration.zero : Mo.panel,
+          curve: Mo.enter,
+          alignment: Alignment.topCenter,
+          child: !_open
+              ? const SizedBox(width: double.infinity)
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (MediaQuery.sizeOf(context).width >= 600)
+                    _part(tr('Backgrounds', 'Fondos'), tr('Old landscapes shared by the Cleveland Museum of Art. Tap one to hang it as your background.', 'Paisajes antiguos compartidos por el Cleveland Museum of Art. Pulsa uno y queda de fondo.'), const ArtCredits()),
+                  _part('Focus', tr('They move while you concentrate. Shared by their museums.', 'Se mueven mientras te concentras. Compartidos por sus museos.'), const FocusCredits()),
+                ]),
+        ),
+      ]);
+}
+
 class ArtCredits extends StatelessWidget {
   const ArtCredits({super.key});
 
@@ -186,7 +240,7 @@ class FocusCredits extends StatelessWidget {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2)),
                       Text('${p.author}, ${p.year}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.muted)),
-                      Text(p.museum, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint)),
+                      Text('CC0 · ${p.museum}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint)),
                     ]),
                   ),
                 ]),

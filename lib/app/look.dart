@@ -19,6 +19,8 @@ class Look with WidgetsBindingObserver {
         LookMode.system => WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.light,
       };
 
+  static Skin get wantsSkin => skinOf(AppState.instance.setting<String?>('skin', null));
+
   bool _on = false;
 
   void start() {
@@ -26,8 +28,9 @@ class Look with WidgetsBindingObserver {
       _on = true;
       WidgetsBinding.instance.addObserver(this);
       C.light = wantsLight;
+      C.skin = wantsSkin;
       _tellAndroid();
-    } else if (C.light != wantsLight) {
+    } else if (C.light != wantsLight || C.skin != wantsSkin) {
       WidgetsBinding.instance.addPostFrameCallback((_) => refresh());
     }
   }
@@ -48,11 +51,17 @@ class Look with WidgetsBindingObserver {
     _tellAndroid();
   }
 
+  static void setSkin(Skin k) {
+    AppState.instance.setSettingQuiet('skin', k.id);
+    refresh();
+    AppState.instance.setSetting('skin', k.id);
+  }
+
   static void flip() => set(C.light ? LookMode.dark : LookMode.light);
 
   static void refresh() {
     final light = wantsLight;
-    if (C.light == light) return;
+    if (C.light == light && C.skin == wantsSkin) return;
     void change() => _repaint(light);
     cover == null ? change() : cover!(change);
   }
@@ -61,6 +70,7 @@ class Look with WidgetsBindingObserver {
 
   static void _repaint(bool light) {
     C.light = light;
+    C.skin = wantsSkin;
     turning = true;
     WidgetsBinding.instance.addPostFrameCallback((_) => turning = false);
     void visit(Element e) {

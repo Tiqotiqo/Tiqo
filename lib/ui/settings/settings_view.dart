@@ -543,7 +543,7 @@ class _SettingsViewState extends State<SettingsView> {
   }
 
   static const _factory = {
-    'apariencia': ['font', 'textScale', 'accent', 'accentOwn', 'accentStrength', 'cornerRadius', 'frame', 'reduceMotion', 'iconMotion', 'mascot', 'mascotWalk', 'mascotReading', 'mascotAway', 'mascotTips', 'mobileTabs4'],
+    'apariencia': ['skin', 'font', 'textScale', 'accent', 'accentOwn', 'accentStrength', 'cornerRadius', 'frame', 'reduceMotion', 'mascot', 'mascotWalk', 'mascotReading', 'mascotAway', 'mascotTips', 'mobileTabs4'],
     'fondo': ['bdShow', 'bdSoft', 'accentAuto'],
     'barra': ['sideSide', 'sideWidth', 'sideCounts', 'hiddenSmart', 'railBadges'],
     'secciones': ['offDests', 'todaySummary', 'startCard', 'todayHabits', 'homeQuickAdd'],
@@ -565,6 +565,7 @@ class _SettingsViewState extends State<SettingsView> {
       for (final e in to.entries) {
         s.setSetting(e.key, e.value);
       }
+      if (to.containsKey('skin')) Look.refresh();
       if (scaled) UiScale.set(s, k);
       if (_sec == 'avisos') {
         if (hasNativeWindow) NativeWindow.keepInTray(s.setting('keepTray', true));
@@ -686,21 +687,8 @@ class _SettingsViewState extends State<SettingsView> {
 
     return [
       _It('apariencia', tr('Theme', 'Aspecto'), group: tr('Light and dark', 'Claro y oscuro'), sub: tr('System follows your device through the day.', 'Sistema cambia con tu dispositivo a lo largo del día.'), block: true, control: const LookPicker()),
-      _It('apariencia', tr('Font', 'Letra'), group: tr('Text and size', 'Letra y tamaño'), spot: 'texto', sub: tr('Inter, round and clear, by default. Geist if you like it straighter, Nunito Bold for more body.', 'Inter, redonda y clara, por defecto. Geist si la prefieres más recta y Nunito gruesa si la quieres con más cuerpo.'), block: true, control: _Thumbs(children: [
-        for (final (f, name) in [('Inter', 'Inter'), ('Geist', 'Geist'), ('NunitoHeavy', tr('Nunito Bold', 'Nunito gruesa'))])
-          _Thumb(
-            label: name,
-            on: appFont == f,
-            onTap: () => s.setSetting('font', f),
-            child: Center(child: Text('Aa', style: TextStyle(fontFamily: f, fontSize: 30, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.5))),
-          ),
-      ])),
-      _It('apariencia', tr('Text size', 'Tamaño de texto'), spot: 'texto', sub: tr('Only the letters.', 'Solo la letra.'),
-          control: _Steps(value: textScale, values: const [.85, .9, .95, 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3], onChanged: (v) => s.setSetting('textScale', v))),
-      if (UiScale.supported)
-        _It('apariencia', tr('Interface size', 'Tamaño de la interfaz'), spot: 'todo', sub: tr('Everything at once: text, icons, panels and gaps. Only on this device.', 'Todo a la vez: letra, iconos, paneles y huecos. Solo en este dispositivo.'),
-            control: _Steps(value: UiScale.read(s), values: UiScale.steps, onChanged: (v) => UiScale.set(s, v))),
-      _It('apariencia', tr('Accent color', 'Color de acento'), group: tr('Color', 'Color'), spot: 'acento', sub: tr('Today, what you pick and what is running. Your content brings the rest of the color.', 'Hoy, lo elegido y lo que está en marcha. El resto del color lo pone tu contenido.'), block: true, control: Opacity(
+      _It('apariencia', tr('Color theme', 'Tema de color'), group: tr('Color', 'Color'), sub: tr('It dresses the buttons, what you pick and the backgrounds. Your subjects and lists keep their colors.', 'Viste los botones, lo elegido y los fondos. Tus asignaturas y tus listas conservan su color.'), block: true, control: const SkinPicker()),
+      _It('apariencia', tr('Accent color', 'Color de acento'), group: tr('Color', 'Color'), spot: 'acento', sub: tr('If you want another one for the buttons, today and what is running. The first dot leaves the one in the theme.', 'Por si quieres otro para los botones, el día de hoy y lo que está en marcha. El primer punto deja el del tema.'), block: true, control: Opacity(
         opacity: w.active && w.useAutoAccent ? .4 : 1,
         child: ColorDots(
           value: s.accent.toARGB32(),
@@ -716,6 +704,20 @@ class _SettingsViewState extends State<SettingsView> {
               ? tr('Pick a color above to use it.', 'Elige un color arriba para usarla.')
               : tr('From a hint of color to the full color.', 'De un toque de color al color entero.'),
           control: _Steps(value: accentStrength, values: const [0, .25, .5, .75, 1], fmt: _strengthName, enabled: s.accent.toARGB32() != defaultAccent || (w.active && w.useAutoAccent), onChanged: (v) => s.setSetting('accentStrength', v))),
+      _It('apariencia', tr('Font', 'Letra'), group: tr('Text and size', 'Letra y tamaño'), spot: 'texto', sub: tr('Inter, round and clear, by default. Geist if you like it straighter, Nunito Bold for more body.', 'Inter, redonda y clara, por defecto. Geist si la prefieres más recta y Nunito gruesa si la quieres con más cuerpo.'), block: true, control: _Thumbs(children: [
+        for (final (f, name) in [('Inter', 'Inter'), ('Geist', 'Geist'), ('NunitoHeavy', tr('Nunito Bold', 'Nunito gruesa'))])
+          _Thumb(
+            label: name,
+            on: appFont == f,
+            onTap: () => s.setSetting('font', f),
+            child: Center(child: Text('Aa', style: TextStyle(fontFamily: f, fontSize: 30, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.5))),
+          ),
+      ])),
+      _It('apariencia', tr('Text size', 'Tamaño de texto'), spot: 'texto', sub: tr('Only the letters.', 'Solo la letra.'),
+          control: _Steps(value: textScale, values: const [.85, .9, .95, 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3], onChanged: (v) => s.setSetting('textScale', v))),
+      if (UiScale.supported)
+        _It('apariencia', tr('Interface size', 'Tamaño de la interfaz'), spot: 'todo', sub: tr('Everything at once: text, icons, panels and gaps. Only on this device.', 'Todo a la vez: letra, iconos, paneles y huecos. Solo en este dispositivo.'),
+            control: _Steps(value: UiScale.read(s), values: UiScale.steps, onChanged: (v) => UiScale.set(s, v))),
       _It('apariencia', tr('Corners', 'Esquinas'), group: tr('Shape', 'Forma'), spot: 'esquinas', pc: true, off: s.setting('frame', 'cards') == 'flat', sub: tr('How rounded the big cards are.', 'Lo redondeadas que son las tarjetas grandes.'),
           control: _Slide(value: s.setting<num>('cornerRadius', 20.0).toDouble().clamp(R.md, 26.0), min: R.md, max: 26, divisions: 14, fmt: (v) => '${v.round()}', onChanged: (v) => s.setSetting('cornerRadius', v))),
       _It('apariencia', tr('Cards', 'Tarjetas'), spot: 'esquinas', pc: true, sub: tr('Separate panels with corners, or one continuous surface.', 'Paneles separados con esquinas, o una sola superficie continua.'), block: true, control: _Thumbs(children: [
@@ -724,10 +726,11 @@ class _SettingsViewState extends State<SettingsView> {
       ])),
       _It('apariencia', tr('Reduce motion', 'Reducir movimiento'), group: tr('Motion and mascot', 'Movimiento y mascota'), sub: tr('No particles or sliding; fades are as short as possible.', 'Sin partículas ni desplazamientos; los fundidos duran lo mínimo.'),
           control: _Switch(s.reduceMotion, (v) => s.setSetting('reduceMotion', v))),
-      _It('apariencia', tr('Animate icons', 'Animar iconos'), pc: true, off: s.reduceMotion, sub: tr('Each icon in the bar makes a small gesture on hover.', 'Cada icono de la barra hace un gesto pequeño al pasar el ratón.'),
-          control: _Switch(s.setting('iconMotion', true), (v) => s.setSetting('iconMotion', v))),
       _It('apariencia', tr('Mascot', 'Mascota'), spot: 'tiqo', sub: tr('Tiqo lives in the top left and cheers every task you complete.', 'Tiqo vive arriba a la izquierda y celebra cada tarea que completas.'),
-          control: _Switch(s.setting('mascot', true), (v) => s.setSetting('mascot', v))),
+          control: _Switch(s.setting('mascot', true) && (Nav.instance.wide || tiqoAway == null), (v) {
+            if (!Nav.instance.wide) s.setSetting('mascotAway', null);
+            s.setSetting('mascot', v);
+          })),
       _It('apariencia', tr('Walking mascot', 'Mascota paseando'), spot: 'tiqo', off: !tiqo, sub: Nav.instance.wide ? tr('Walks along the bottom. Drag it and it sits where you drop it; double-click and it walks again.', 'Camina por abajo. Arrástralo y se sienta donde lo sueltes; doble clic y vuelve a pasear.') : tr('Walks along the bottom. Drag it and it sits where you drop it; double-tap and it walks again.', 'Camina por abajo. Arrástralo y se sienta donde lo sueltes; toca dos veces y vuelve a pasear.'),
           control: _Switch(s.setting('mascotWalk', true) && tiqoAway == null, (v) {
             s.setSetting('mascotAway', null);
@@ -811,7 +814,7 @@ class _SettingsViewState extends State<SettingsView> {
               Vault.instance.setBlob('aiCover', base64Encode(await shrinkImage(b, 1800)));
               s.setSetting('aiCover', 'photo');
             } catch (_) {
-              if (context.mounted) toast(context, tr('Couldn\'t open that image', 'No se pudo abrir esa imagen'));
+              if (context.mounted) toast(context, tr('Couldn\'t open that image', 'No se pudo abrir esa imagen'), bad: true);
             }
           },
           child: Vault.instance.blob('aiCover') != null
@@ -980,11 +983,10 @@ class _SettingsViewState extends State<SettingsView> {
       _It('acerca', tr('Report a bug or suggest an improvement', 'Avisar de un fallo o pedir una mejora'), icon: Ic.bug, sub: tr('It\'s a beta: every report helps.', 'Es una beta: cada aviso ayuda.'), control: const _Out(), onTap: () => openExternal(issuesUrl)),
       _It('acerca', tr('Write to me', 'Escríbeme'), icon: Ic.mail, sub: contactEmail, control: const _Out(), onTap: () => openExternal('mailto:$contactEmail')),
       _It('acerca', tr('Buy me a coffee', 'Invítame a un café'), icon: Ic.coffee, sub: 'Ko-fi', control: const _Out(), onTap: () => openExternal(supportUrl)),
-      _It('acerca', tr('The paintings', 'Los cuadros'), group: tr('The art inside', 'El arte que lleva dentro'), sub: tr('Old landscapes in the public domain, shared by the Cleveland Museum of Art. Tap one to hang it as your background.', 'Paisajes antiguos de dominio público, compartidos por el Cleveland Museum of Art. Pulsa uno y queda de fondo.'), pc: true, block: true, control: const ArtCredits()),
-      _It('acerca', tr('The paintings in Focus', 'Los cuadros de Focus'), group: tr('The art inside', 'El arte que lleva dentro'), sub: tr('They move while you concentrate. All in the public domain, shared by their museums.', 'Se mueven mientras te concentras. Todos de dominio público, compartidos por sus museos.'), block: true, control: const FocusCredits()),
       _It('acerca', tr('Private and offline', 'Privado y sin conexión'), icon: Ic.shieldCheck, group: tr('Privacy and license', 'Privacidad y licencia'), sub: tr('Everything is saved on this device. No accounts, no ads and no tracking.', 'Todo se guarda en este dispositivo. Sin cuentas, sin anuncios y sin rastreo.')),
       _It('acerca', tr('License', 'Licencia'), icon: Ic.license, sub: tr('Free software under GPL-3.0: use it, study it, change it and share it.', 'Software libre GPL-3.0: úsalo, estúdialo, cámbialo y compártelo.'), control: const _Out(), onTap: () => openExternal('https://www.gnu.org/licenses/gpl-3.0.html')),
       _It('acerca', tr('Third-party licenses', 'Licencias de terceros'), icon: Ic.heart, sub: tr('The free work Tiqotiqo is built on.', 'El trabajo libre en el que se apoya Tiqotiqo.'), control: const _Chevron(), onTap: () => showThirdParty(context)),
+      const _It('acerca', '', block: true, control: ArtFold()),
     ];
   }
 
@@ -994,9 +996,9 @@ class _SettingsViewState extends State<SettingsView> {
       final bytes = r?.files.single.bytes;
       if (bytes == null) return;
       final ok = await Wallpaper.instance.setCustom(bytes);
-      if (!ok && context.mounted) toast(context, tr('Couldn\'t open that image', 'No se pudo abrir esa imagen'));
+      if (!ok && context.mounted) toast(context, tr('Couldn\'t open that image', 'No se pudo abrir esa imagen'), bad: true);
     } catch (e) {
-      if (context.mounted) toast(context, tr('Couldn\'t open: $e', 'No se pudo abrir: $e'));
+      if (context.mounted) toast(context, tr('Couldn\'t open: $e', 'No se pudo abrir: $e'), bad: true);
     }
   }
 
@@ -1006,7 +1008,7 @@ class _SettingsViewState extends State<SettingsView> {
       if (context.mounted && r != null) toast(context, tr('Saved', 'Guardado'));
     } catch (_) {
       await Clipboard.setData(ClipboardData(text: text));
-      if (context.mounted) toast(context, tr('Couldn\'t save; copied to the clipboard', 'No se pudo guardar; copiado al portapapeles'));
+      if (context.mounted) toast(context, tr('Couldn\'t save; copied to the clipboard', 'No se pudo guardar; copiado al portapapeles'), bad: true);
     }
   }
 
@@ -1018,7 +1020,7 @@ class _SettingsViewState extends State<SettingsView> {
       final n = AppState.instance.importCsv(utf8.decode(bytes, allowMalformed: true));
       if (context.mounted) toast(context, n == 0 ? tr('No tasks found in the file', 'No se encontraron tareas en el archivo') : tr('$n tasks imported', '$n tareas importadas'), undo: n > 0);
     } catch (e) {
-      if (context.mounted) toast(context, tr('Couldn\'t import: $e', 'No se pudo importar: $e'));
+      if (context.mounted) toast(context, tr('Couldn\'t import: $e', 'No se pudo importar: $e'), bad: true);
     }
   }
 
@@ -1032,7 +1034,7 @@ class _SettingsViewState extends State<SettingsView> {
       if (context.mounted && r != null) toast(context, tr('Backup saved', 'Copia guardada'));
     } catch (e) {
       await Clipboard.setData(ClipboardData(text: s.exportJson()));
-      if (context.mounted) toast(context, tr('Couldn\'t save; copied to the clipboard', 'No se pudo guardar; copiado al portapapeles'));
+      if (context.mounted) toast(context, tr('Couldn\'t save; copied to the clipboard', 'No se pudo guardar; copiado al portapapeles'), bad: true);
     }
   }
 
@@ -1052,13 +1054,13 @@ class _SettingsViewState extends State<SettingsView> {
       );
       if (!ok) return;
       if (AutoBackup.folder != null && await AutoBackup.beforeImport() == null) {
-        if (context.mounted) toast(context, tr('Couldn\'t save today\'s backup, so nothing was changed', 'No se pudo guardar la copia de hoy, así que no se ha cambiado nada'));
+        if (context.mounted) toast(context, tr('Couldn\'t save today\'s backup, so nothing was changed', 'No se pudo guardar la copia de hoy, así que no se ha cambiado nada'), bad: true);
         return;
       }
       final n = AppState.instance.importJson(utf8.decode(bytes));
       if (context.mounted) toast(context, tr('$n items imported', '$n elementos importados'), undo: true);
     } catch (e) {
-      if (context.mounted) toast(context, tr('Couldn\'t import: $e', 'No se pudo importar: $e'));
+      if (context.mounted) toast(context, tr('Couldn\'t import: $e', 'No se pudo importar: $e'), bad: true);
     }
   }
 }
