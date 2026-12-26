@@ -28,6 +28,7 @@ import 'md_extras.dart';
 import 'package:share_plus/share_plus.dart';
 import '../masonry.dart';
 import '../kit.dart';
+import '../photo_frame.dart';
 import '../motion/motion.dart' show GrowIn, markOrigin, spotOf;
 import '../postits/postits.dart';
 import 'graph_view.dart';
@@ -35,11 +36,16 @@ import 'caret_taps.dart';
 import 'slash_menu.dart';
 import '../../logic/note_refs.dart' show RefForm, RefName, onlyRefs, plainRefs, refBlock, refLink, refRe;
 import 'look_picker.dart';
+import 'read_paper.dart';
 import 'note_refs.dart' show formsOf;
 import 'ref_things.dart';
 import '../../logic/note_table.dart' show tableTab;
 import 'note_embeds.dart';
+import 'note_columns.dart' show rawBlock, toggledCheck;
+import '../../app/tree_lines.dart';
 import 'note_flow.dart';
+import '../../logic/note_columns.dart' show besideAbove, placeSnippet;
+import 'note_history.dart';
 import 'note_outline.dart';
 import '../../logic/note_templates.dart';
 import '../../logic/note_gaps.dart';
@@ -101,6 +107,8 @@ class NoteNav extends ChangeNotifier {
   String? fresh;
 
   final insert = ValueNotifier<String?>(null);
+
+  final steps = ValueNotifier<NoteSteps?>(null);
 
   final jump = ValueNotifier<Heading?>(null);
 
@@ -164,13 +172,13 @@ Uint8List? coverImage(Note n) {
   return _coverCache.putIfAbsent('${n.id}:${b.length}:${b.hashCode}', () => base64Decode(b));
 }
 
-Widget noteCover(Note n, {double height = 90, double r = 16, bool placeholder = true}) {
+Widget noteCover(Note n, {double height = 90, double r = 16, bool placeholder = true, bool banner = false}) {
   final img = coverImage(n);
   if (img != null) {
     return SizedBox(
       height: height,
       width: double.infinity,
-      child: SqClip(r: r, child: Image.memory(img, fit: BoxFit.cover, gaplessPlayback: true)),
+      child: SqClip(r: r, child: FramedPhoto(id: 'cover:${n.id}', image: MemoryImage(img), banner: banner, radius: r)),
     );
   }
   if (n.cover < 0) {
@@ -291,6 +299,7 @@ Future<void> pickCover(BuildContext context, Note n) => showSqDialog(
                   v.setBlob('cover:${n.id}', base64Encode(b));
                   v.updateNote(n, (x) => x.cover = x.cover < 0 ? 0 : x.cover);
                   if (ctx.mounted) Navigator.pop(ctx);
+                  if (context.mounted) await reframePhoto(context, 'cover:${n.id}');
                 },
               ),
               const SizedBox(width: 8),
@@ -434,9 +443,10 @@ class _NotesViewState extends State<NotesView> {
           Expanded(
             child: list.isEmpty
                 ? EmptyState(
-                    icon: Ic.notebook,
-                    title: _q.isNotEmpty ? tr('Nothing for "$_q"', 'Nada con «$_q»') : tr('No notes here', 'Sin notas aquí'),
-                    subtitle: _q.isNotEmpty ? tr('Try another word', 'Prueba con otra palabra') : tr('Create one with the button above', 'Crea una con el botón de arriba'),
+                    icon: _q.isNotEmpty ? Ic.search : Ic.notebook,
+                    title: _q.isNotEmpty ? tr('Nothing for "$_q"', 'Nada con «$_q»') : tr('No notes here yet', 'Aún no hay notas aquí'),
+                    subtitle: _q.isNotEmpty ? tr('Try another word', 'Prueba con otra palabra') : tr('Give it a title and keep writing.', 'Ponle un título y sigue escribiendo.'),
+                    action: _q.isNotEmpty ? null : Btn(tr('New note', 'Nueva nota'), icon: Ic.plus, onTap: () => nn.openNote(v.newNote(folder: nn.folder ?? '').id)),
                   )
                 : LayoutBuilder(
                     builder: (context, c) {
@@ -618,9 +628,10 @@ class _MNotesState extends State<_MNotes> {
           if (list.isEmpty) ...[
             const SizedBox(height: 60),
             EmptyState(
-              icon: Ic.notebook,
-              title: _q.isNotEmpty ? tr('Nothing for "$_q"', 'Nada con «$_q»') : tr('No notes here', 'Sin notas aquí'),
-              subtitle: _q.isNotEmpty ? tr('Try another word', 'Prueba con otra palabra') : tr('Tap + to write the first one', 'Toca + para escribir la primera'),
+              icon: _q.isNotEmpty ? Ic.search : Ic.notebook,
+              title: _q.isNotEmpty ? tr('Nothing for "$_q"', 'Nada con «$_q»') : tr('No notes here yet', 'Aún no hay notas aquí'),
+              subtitle: _q.isNotEmpty ? tr('Try another word', 'Prueba con otra palabra') : tr('Give it a title and keep writing.', 'Ponle un título y sigue escribiendo.'),
+              action: _q.isNotEmpty ? null : Btn(tr('New note', 'Nueva nota'), icon: Ic.plus, onTap: create),
             ),
           ],
           if (pinned.isNotEmpty) ...[
@@ -887,6 +898,8 @@ class _TopBar extends StatelessWidget {
         child: Row(children: [
           MRound(Ic.chevronLeft, tip: tr('Back', 'Atrás'), onTap: nn.close),
           const Spacer(),
+          UndoRedoBtns(nn.steps),
+          const SizedBox(width: 6),
           SizedBox(
             width: 112,
             child: SegTabs<String>(
@@ -981,6 +994,7 @@ class _TopBar extends StatelessWidget {
             )),
           ),
           SizedBox(width: narrow ? 6 : 12),
+          if (note != null && nn.mode != 'graph') ...[UndoRedoBtns(nn.steps), SizedBox(width: narrow ? 4 : 8)],
           PillTabs<String>(
             items: narrow
                 ? [PillTab('edit', tr('Edit', 'Editar'), Ic.pencil), PillTab('read', tr('Read', 'Leer'), Ic.book), PillTab('graph', tr('Graph', 'Grafo'), Ic.graph)]
@@ -1165,6 +1179,17 @@ class _NoteBody extends StatefulWidget {
 class _NoteBodyState extends State<_NoteBody> {
   late final _title = TextEditingController(text: widget.note.title);
   late final _body = MdController(text: widget.note.body);
+  late final _history = NoteHistory(_body);
+  late final _steps = NoteSteps(_history, () => _step(_history.undo), () => _step(_history.redo));
+  final _sheet = ScrollController();
+
+  bool _step(bool Function() go) {
+    if (!go()) return false;
+    _lastText = _body.text;
+    _save();
+    setState(() {});
+    return true;
+  }
   final _focus = FocusNode();
   final _flow = GlobalKey<NoteFlowState>();
   final _at = ValueNotifier<int>(0);
@@ -1212,7 +1237,13 @@ class _NoteBodyState extends State<_NoteBody> {
       });
     }
     _body.addListener(_onBody);
+    _history;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) NoteNav.instance.steps.value = _steps;
+    });
     TiqoContext.show(this, () => noteView(widget.note, body: _body.text));
+    _known = widget.note.body;
+    Vault.instance.addListener(_onOutside);
     NoteNav.instance.insert.addListener(_onInsert);
     NoteNav.instance.jump.addListener(_onJump);
     unawaited(TiqoVoice.check());
@@ -1360,7 +1391,11 @@ class _NoteBodyState extends State<_NoteBody> {
   void _wrapInk(String m) {
     final sel = _body.selection;
     if (!sel.isValid) return;
-    _setBody(_body.text.replaceRange(sel.start, sel.end, '$m${sel.textInside(_body.text)}$m'), sel.end + m.length * 2);
+    final (text, a, z) = wrapRange(_body.text, sel.start, sel.end, m, switch (m) { '[[' => ']]', '{{' => '}}', _ => m });
+    _body.value = TextEditingValue(text: text, selection: TextSelection(baseOffset: a, extentOffset: z));
+    _lastText = text;
+    _save();
+    setState(() {});
     _focus.requestFocus();
   }
 
@@ -1455,6 +1490,8 @@ class _NoteBodyState extends State<_NoteBody> {
               SlashItem(k.icon, kind == 'exam' ? '${t.name} · ${t.folder}' : t.name, kind == 'exam' ? '${t.name} · ${t.folder}' : t.name, '',
                   ref: (kind, t.id), keys: '${t.folder} ${t.search} ${t.fact}', sub: kind == 'note' || kind == 'book' ? t.folder : t.fact, lead: () => Center(child: RefFace(t, width: t.pictured ? 24 : 20, height: t.pictured ? 18 : 20))),
           ], q).take(60),
+          if (q.isEmpty && !const {'book', 'db', 'board', 'sketch', 'note', 'task'}.contains(kind) && refChoices(kind).isEmpty)
+            SlashItem(k.icon, 'Go and create the first one', 'Ir a crear el primero', '', stage: 'goto'),
           if (kind == 'book') const SlashItem(Ic.plus, 'New book…', 'Nuevo libro…', '', stage: 'newbook'),
           if (kind == 'db') const SlashItem(Ic.plus, 'New database…', 'Nueva base de datos…', '', stage: 'newdb'),
           if (kind == 'board') const SlashItem(Ic.plus, 'New canvas', 'Nuevo tablero', '', stage: 'newboard'),
@@ -1634,6 +1671,25 @@ class _NoteBodyState extends State<_NoteBody> {
         flushSaves('n:${widget.note.id}');
         saveNoteTemplate(context, widget.note);
         return;
+      case 'beside':
+        final from = _slashAt, to = _body.selection.baseOffset;
+        _closeSlash();
+        if (from < 0 || to < from) return;
+        final (text, at) = besideAbove(_body.text.replaceRange(from, to, ''), from);
+        if (at < 0) {
+          _setBody(_body.text.replaceRange(from, to, ''), from);
+          toast(context, tr('There is no block above to put it beside', 'No hay un bloque encima al que ponerlo al lado'));
+        } else {
+          _setBody(text, at);
+        }
+        return _focus.requestFocus();
+      case 'goto':
+        final k = refKindOf(_stage), from = _slashAt, to = _body.selection.baseOffset;
+        _closeSlash();
+        if (from >= 0 && to >= from) _setBody(_body.text.replaceRange(from, to, ''), from);
+        if (k?.kind == 'chat') v.newChat();
+        if (k != null) Nav.instance.go(k.dest);
+        return;
       case 'newboard' || 'newsketch':
         final sketch = it.stage == 'newsketch';
         final id = sketch ? v.newSketch().id : v.newBoard().id;
@@ -1663,20 +1719,8 @@ class _NoteBodyState extends State<_NoteBody> {
     end ??= _body.selection.baseOffset;
     if (start < 0 || end < start || end > t.length) return;
     if (_stage == 'link' && t.startsWith(']]', end)) end += 2;
-    final before = t.substring(0, start), after = t.substring(end);
-    final lineStart = before.isEmpty || before.endsWith('\n');
-    var pre = '', post = '';
-    if (it.block) {
-      pre = before.isEmpty || before.endsWith('\n\n') ? '' : (before.endsWith('\n') ? '\n' : '\n\n');
-      post = after.isEmpty || after.startsWith('\n') ? '' : '\n';
-    } else if (!it.inline && !lineStart) {
-      pre = '\n';
-    }
     final snip = it.snippet.isNotEmpty ? it.snippet : slashSnippet(it);
-    final mark = snip.indexOf('‸');
-    final clean = snip.replaceFirst('‸', '');
-    final text = '$before$pre$clean$post$after';
-    final at = start + pre.length + (mark < 0 ? clean.length : mark);
+    final (text, at) = placeSnippet(t, start, end, snip, block: it.block, inline: it.inline);
     _slash = null;
     _stage = null;
     if (_slashPortal.isShowing) _slashPortal.hide();
@@ -1751,12 +1795,7 @@ class _NoteBodyState extends State<_NoteBody> {
     NoteNav.instance.insert.value = null;
     final t = _body.text;
     final sel = _body.selection.isValid ? _body.selection : TextSelection.collapsed(offset: t.length);
-    final before = t.substring(0, sel.start);
-    final pre = before.isEmpty || before.endsWith('\n\n') ? '' : (before.endsWith('\n') ? '\n' : '\n\n');
-    final mark = add.indexOf('‸');
-    final clean = add.replaceFirst('‸', '');
-    final text = '$before$pre$clean\n${t.substring(sel.end)}';
-    final at = before.length + pre.length + (mark < 0 ? clean.length : mark);
+    final (text, at) = placeSnippet(t, sel.start, sel.end, add, block: true, roomy: true);
     _body.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: at));
     _save();
     setState(() {});
@@ -1834,9 +1873,24 @@ class _NoteBodyState extends State<_NoteBody> {
     _aimInk();
   }
 
+  String _known = '';
+
+  void _onOutside() {
+    final now = widget.note.body, was = _known;
+    if (!mounted || now == was) return;
+    _known = now;
+    if (now == _body.text) return;
+    if (_body.text == was) {
+      _swapText(now);
+    } else if (now.startsWith(was)) {
+      _swapText('${_body.text}${now.substring(was.length)}');
+    }
+  }
+
   @override
   void dispose() {
     TiqoContext.hide(this);
+    Vault.instance.removeListener(_onOutside);
     _inkSoon?.cancel();
     ReadAloud.instance.removeListener(_onReading);
     if (ReadAloud.instance.reads(widget.note.id)) {
@@ -1851,6 +1905,12 @@ class _NoteBodyState extends State<_NoteBody> {
     NoteNav.instance.insert.removeListener(_onInsert);
     NoteNav.instance.jump.removeListener(_onJump);
     _at.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (NoteNav.instance.steps.value == _steps) NoteNav.instance.steps.value = null;
+      _history.dispose();
+      _body.dispose();
+    });
+    _sheet.dispose();
     final n = widget.note;
     if (_title.text.trim().isEmpty && _body.text.trim().isEmpty && n.title.trim().isEmpty && n.body.trim().isEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1860,7 +1920,6 @@ class _NoteBodyState extends State<_NoteBody> {
     }
     _titleFocus.dispose();
     _title.dispose();
-    _body.dispose();
     _focus.dispose();
     super.dispose();
   }
@@ -1870,13 +1929,6 @@ class _NoteBodyState extends State<_NoteBody> {
     _lastText = text;
     _save();
     setState(() {});
-  }
-
-  void _wrapSel(String m) {
-    final t = _body.text, sel = _body.selection;
-    if (!sel.isValid) return;
-    final inside = sel.textInside(t);
-    _setBody(t.replaceRange(sel.start, sel.end, '$m$inside$m'), inside.isEmpty ? sel.start + m.length : sel.end + m.length * 2);
   }
 
   void _insertAt(String x) {
@@ -1889,6 +1941,7 @@ class _NoteBodyState extends State<_NoteBody> {
         _FmtBtn(Ic.chevronLeft, tr('Back', 'Atrás'), () => setState(() => _inkRow = false)),
         for (final back in [false, true])
           for (var i = 0; i < textInks.length; i++) Center(child: InkSwatch(i, back: back, size: 44, onTap: () => _ink(back ? null : textInks[i], back ? textInks[i] : null))),
+        Center(child: MarkerSwatch(size: 44, onTap: () => _wrapInk('=='))),
         _FmtBtn(SolarIconsOutline.eraser, tr('No color', 'Sin color'), () => _ink(null, null)),
       ];
 
@@ -1946,6 +1999,7 @@ class _NoteBodyState extends State<_NoteBody> {
     final title = _title.text.trim(), body = _body.text;
     saveSoon('n:${widget.note.id}', () {
       if (!Vault.instance.notes.containsKey(widget.note.id)) return;
+      _known = body;
       Vault.instance.updateNote(widget.note, (n) {
         n.title = title;
         n.body = body;
@@ -1956,11 +2010,10 @@ class _NoteBodyState extends State<_NoteBody> {
   void _toggleCheck(int block, int idx) {
     final bs = splitBlocks(_body.text);
     if (block < 0 || block >= bs.length) return;
-    final m = RegExp(r'^(\s*(?:[-*+]|\d+[.)]) \[)([ xX])\]', multiLine: true).allMatches(bs[block].source).elementAtOrNull(idx);
-    if (m == null) return;
-    final on = m[2] != ' ', at = bs[block].start + m.start + m[1]!.length;
-    _swapText(_body.text.replaceRange(at, at + 1, on ? ' ' : 'x'));
-    haptic(!on);
+    final next = toggledCheck(bs[block].source, idx);
+    if (next == null) return;
+    _swapText(_body.text.replaceRange(bs[block].start, bs[block].end, next));
+    haptic();
   }
 
   void _swapText(String text) {
@@ -1979,7 +2032,8 @@ class _NoteBodyState extends State<_NoteBody> {
     final before = _body.text;
     _swapText(text);
     toast(context, label, onUndo: () {
-      if (mounted && _body.text == text) _swapText(before);
+      if (!mounted || _body.text != text) return;
+      if (!_steps.undo()) _swapText(before);
     });
   }
 
@@ -2000,7 +2054,9 @@ class _NoteBodyState extends State<_NoteBody> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _focus.requestFocus();
-      _body.selection = TextSelection.collapsed(offset: min(b.end, _body.text.length));
+      final at = min(b.end, _body.text.length), line = _body.text.substring(0, at).split('\n').last;
+      if (line == '>') return _setBody(_body.text.replaceRange(at, at, ' '), at + 1);
+      _body.selection = TextSelection.collapsed(offset: at);
     });
   }
 
@@ -2070,20 +2126,15 @@ class _NoteBodyState extends State<_NoteBody> {
             },
             child: Actions(
               actions: {
+                UndoTextIntent: CallbackAction<UndoTextIntent>(onInvoke: (_) => _steps.undo()),
+                RedoTextIntent: CallbackAction<RedoTextIntent>(onInvoke: (_) => _steps.redo()),
                 _MoveIntent: CallbackAction<_MoveIntent>(onInvoke: (i) {
                   _moveHere(i.by);
                   return null;
                 }),
                 _WrapIntent: CallbackAction<_WrapIntent>(
                   onInvoke: (i) {
-                    final s = _body.selection;
-                    if (!s.isValid) return null;
-                    final t = _body.text.replaceRange(s.start, s.end, '${i.mark}${s.textInside(_body.text)}${i.mark}');
-                    _body.value = TextEditingValue(
-                      text: t,
-                      selection: TextSelection.collapsed(offset: s.end + i.mark.length * 2),
-                    );
-                    _save();
+                    _wrapInk(i.mark);
                     return null;
                   },
                 ),
@@ -2102,9 +2153,12 @@ class _NoteBodyState extends State<_NoteBody> {
                   if (_inkPortal.isShowing || _emoji != null) setState(() {});
                   return false;
                 },
+                child: MarkerLayer(
+                repaint: Listenable.merge([_body, _sheet]),
                 child: CaretTaps(
                 child: TextField(
                 controller: _body,
+                scrollController: _sheet,
                 focusNode: _focus,
                 onChanged: (_) {
                   _continueList();
@@ -2129,6 +2183,7 @@ class _NoteBodyState extends State<_NoteBody> {
                   filled: false,
                   contentPadding: EdgeInsets.zero,
                 ),
+              ),
               ),
               ),
               ),
@@ -2172,13 +2227,13 @@ class _NoteBodyState extends State<_NoteBody> {
                                   _FmtBtn(Icons.format_list_bulleted_rounded, tr('List', 'Lista'), () => _linePrefix('- ')),
                                   _FmtBtn(Icons.format_list_numbered_rounded, tr('Numbered list', 'Lista numerada'), () => _linePrefix('1. ')),
                                   _FmtBtn(SolarIconsOutline.text, tr('Title', 'Título'), () => _linePrefix('## ')),
-                                  _FmtBtn(SolarIconsOutline.textBold, tr('Bold', 'Negrita'), () => _wrapSel('**')),
-                                  _FmtBtn(SolarIconsOutline.textItalic, tr('Italic', 'Cursiva'), () => _wrapSel('*')),
-                                  _FmtBtn(SolarIconsOutline.textCross, tr('Strikethrough', 'Tachado'), () => _wrapSel('~~')),
-                                  _FmtBtn(SolarIconsOutline.penNewRound, tr('Highlight', 'Subrayar'), () => _wrapSel('==')),
+                                  _FmtBtn(SolarIconsOutline.textBold, tr('Bold', 'Negrita'), () => _wrapInk('**')),
+                                  _FmtBtn(SolarIconsOutline.textItalic, tr('Italic', 'Cursiva'), () => _wrapInk('*')),
+                                  _FmtBtn(SolarIconsOutline.textCross, tr('Strikethrough', 'Tachado'), () => _wrapInk('~~')),
+                                  _FmtBtn(SolarIconsOutline.penNewRound, tr('Highlight', 'Subrayar'), () => _wrapInk('==')),
                                   _FmtBtn(Icons.format_quote_rounded, tr('Quote', 'Cita'), () => _linePrefix('> ')),
-                                  _FmtBtn(Icons.code_rounded, tr('Code', 'Código'), () => _wrapSel('`')),
-                                  _FmtBtn(Icons.functions_rounded, tr('Formula (LaTeX)', 'Fórmula (LaTeX)'), () => _wrapSel('\$')),
+                                  _FmtBtn(Icons.code_rounded, tr('Code', 'Código'), () => _wrapInk('`')),
+                                  _FmtBtn(Icons.functions_rounded, tr('Formula (LaTeX)', 'Fórmula (LaTeX)'), () => _wrapInk('\$')),
                                   _FmtBtn(SolarIconsOutline.microphone, tr('Voice note', 'Nota de voz'), () async {
                                     final t = await recordVoiceBlock(context);
                                     if (t != null && mounted) _insertAt(t);
@@ -2215,7 +2270,7 @@ class _NoteBodyState extends State<_NoteBody> {
               : Padding(
                   padding: const EdgeInsets.only(top: 4, bottom: 20),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    if (n.cover >= 0 || coverImage(n) != null) ...[_CoverEdit(note: n), const SizedBox(height: Sp.lg)],
+                    if (n.cover >= 0 || coverImage(n) != null) ...[_CoverEdit(note: n, shown: mode == 'read'), const SizedBox(height: Sp.lg)],
                     Text(_title.text.trim().isEmpty ? tr('Untitled', 'Sin título') : _title.text.trim(), style: _titleStyle),
                     const SizedBox(height: 6),
                     meta,
@@ -2233,7 +2288,7 @@ class _NoteBodyState extends State<_NoteBody> {
                   b.source,
                   folder: n.folder,
                   trail: {n.id},
-                  raw: b.kind == BlockKind.math || b.kind == BlockKind.indented || (b.kind == BlockKind.fence),
+                  raw: rawBlock(b),
                   onCheck: (i) => _toggleCheck(index(), i),
                   onSource: (s, label) => _sourceChange(index(), s, label),
                 )),
@@ -2242,9 +2297,18 @@ class _NoteBodyState extends State<_NoteBody> {
     return NoteFeet(notes: footnotesOf(_body.text), child: Stack(fit: StackFit.expand, children: [
       LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth, h = c.maxHeight;
+      final covered = n.cover >= 0 || coverImage(n) != null;
       if (narrow) {
+        final tall = covered && h > 460 && MediaQuery.viewInsetsOf(context).bottom == 0 ? 84.0 : 0.0;
         return Stack(children: [
-          if (_wrote) _Pane(tick: mode, show: mode != 'read', from: -18, rect: Rect.fromLTWH(M.side, 4, w - M.side * 2, h - 12), child: editor),
+          if (_wrote)
+            _Pane(
+              tick: mode,
+              show: mode != 'read',
+              from: -18,
+              rect: Rect.fromLTWH(M.side, 4, w - M.side * 2, h - 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [if (covered) _CoverTop(note: n, height: tall, shown: mode != 'read'), Expanded(child: editor)]),
+            ),
           _Pane(tick: mode, show: mode == 'read', from: 18, rect: Rect.fromLTWH(0, 0, w, h), child: preview(left: M.side, right: M.side)),
         ]);
       }
@@ -2253,9 +2317,21 @@ class _NoteBodyState extends State<_NoteBody> {
       final half = (w - side - gap - 14) / 2;
       final room = w - side * 2 - (links ? 240 + gap : 0);
       final col = min(760.0, room), x = side + (room - col) / 2;
-      final editRect = mode == 'edit' ? Rect.fromLTWH(x, 4, col, h - 4) : Rect.fromLTWH(side, 4, half, h - 4);
-      final readRect = mode == 'split' ? Rect.fromLTWH(side + half + gap, 4, half, h - 18) : Rect.fromLTWH(x - side, 0, col + side * 2, h);
+      final tall = !covered || h < 420 ? 0.0 : (h < 640 ? 72.0 : 112.0), top = tall == 0 ? 4.0 : 4 + tall + Sp.lg;
+      final editRect = mode == 'edit' ? Rect.fromLTWH(x, top, col, h - top) : Rect.fromLTWH(side, top, half, h - top);
+      final readRect = mode == 'split' ? Rect.fromLTWH(side + half + gap, top, half, h - top - 14) : Rect.fromLTWH(x - side, 0, col + side * 2, h);
       return Stack(children: [
+        if (tall > 0 && mode != 'read')
+          AnimatedPositioned(
+            key: const ValueKey('cover-top'),
+            duration: reduceMotion ? Duration.zero : Mo.panel,
+            curve: Mo.settle,
+            left: mode == 'edit' ? x : side,
+            top: 4,
+            width: mode == 'edit' ? col : w - side * 2,
+            height: tall,
+            child: _CoverEdit(note: n, height: tall),
+          ),
         if (_wrote) _Pane(tick: mode, show: mode != 'read', from: -28, rect: editRect, child: EdgeFade(top: 0, bottom: 40, child: editor)),
         _Pane(
           tick: mode,
@@ -2263,7 +2339,7 @@ class _NoteBodyState extends State<_NoteBody> {
           from: 28,
           rect: readRect,
           child: mode == 'split'
-              ? DecoratedBox(decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.lg)), child: preview(right: 22, title: false))
+              ? ReadPaper(child: preview(right: 22, title: false))
               : preview(left: side, right: side, links: !links),
         ),
         if (links)
@@ -2700,7 +2776,7 @@ class MdController extends TextEditingController {
         final from = out.fold(0, (n, x) => n + ((x as TextSpan).text?.length ?? 0)), at = selection.isCollapsed ? selection.baseOffset : -1;
         TextSpan tag(String t, int from) => TextSpan(text: t, style: at > from && at < from + t.length ? st.copyWith(color: C.faint, fontSize: Fs.xs) : st.copyWith(color: C.veil(0), fontSize: .01, letterSpacing: 0));
         out.add(tag(m[10]!, from));
-        _inlineSpans(m[12]!, back ? st.copyWith(backgroundColor: washOf(c)) : st.copyWith(color: inkOn(c)), a, out);
+        _inlineSpans(m[12]!, back ? st.copyWith(backgroundColor: inkTag(c)) : st.copyWith(color: inkOn(c)), a, out);
         out.add(tag(m[13]!, from + m[10]!.length + m[12]!.length));
         i = m.end;
         continue;
@@ -2711,7 +2787,7 @@ class MdController extends TextEditingController {
         continue;
       }
       if (m.group(7) != null) {
-        final ink = st.copyWith(backgroundColor: flatMarker);
+        final ink = st.copyWith(backgroundColor: markerTag);
         out.add(TextSpan(text: '==', style: ink.copyWith(color: C.faint)));
         _inlineSpans(m.group(8)!, ink, a, out);
         out.add(TextSpan(text: '==', style: ink.copyWith(color: C.faint)));
@@ -2788,12 +2864,18 @@ class VaultPanel extends StatefulWidget {
 class _VaultPanelState extends State<VaultPanel> {
   String _tab = 'folders';
   final Set<String> _closed = {};
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final v = context.watch<Vault>();
     final nn = context.watch<NoteNav>();
-    final tq = Tq.of(context);
 
     final byFolder = <String, List<Note>>{for (final f in v.folders) f: []};
     for (final n in v.notes.values) {
@@ -2815,8 +2897,7 @@ class _VaultPanelState extends State<VaultPanel> {
       return (
         depth,
         on,
-        (g) => _TreeRow(
-          guide: g,
+        _TreeRow(
           depth: depth,
           // Una hoja con líneas: se lee como «documento» a la primera, y la abierta va rellena.
           icon: on ? IcF.fileText : Ic.fileText,
@@ -2841,8 +2922,7 @@ class _VaultPanelState extends State<VaultPanel> {
         specs.add((
           depth,
           on,
-          (g) => _TreeRow(
-            guide: g,
+          _TreeRow(
             depth: depth,
             icon: open ? IcF.folderOpen : IcF.folder,
             iconColor: folderColor(f),
@@ -2865,13 +2945,12 @@ class _VaultPanelState extends State<VaultPanel> {
         specs.add(noteRow(n, 0));
       }
     }
-    final rows = <Widget>[for (final (i, sp) in specs.indexed) sp.$3(_guideFor(specs, i, tq.accent))];
+    final rows = <Widget>[for (final sp in specs) sp.$3];
     if (_tab != 'folders') {
       final ts = tags.keys.toList()..sort();
       for (final t in ts) {
         rows.add(
           _TreeRow(
-            guide: const _Guide(),
             depth: 0,
             icon: Ic.hash,
             iconColor: C.ink(tagColor(t)),
@@ -2919,7 +2998,14 @@ class _VaultPanelState extends State<VaultPanel> {
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onSecondaryTapUp: _tab == 'folders' ? (d) => _rootMenu(context, d.globalPosition) : null,
-                child: ListView.builder(padding: const EdgeInsets.fromLTRB(PanelRow.gutter, 4, PanelRow.gutter, 20), itemCount: rows.length, itemBuilder: (_, i) => rows[i]),
+                child: TreeGuides(
+                  depths: _tab == 'folders' ? [for (final sp in specs) sp.$1] : const [],
+                  active: specs.indexWhere((sp) => sp.$2),
+                  scroll: _scroll,
+                  top: 4,
+                  left: PanelRow.gutter,
+                  child: ListView.builder(controller: _scroll, padding: const EdgeInsets.fromLTRB(PanelRow.gutter, 4, PanelRow.gutter, 20), itemCount: rows.length, itemBuilder: (_, i) => rows[i]),
+                ),
               ),
             ),
           ),
@@ -3001,110 +3087,10 @@ extension on _VaultPanelState {
   }
 }
 
-typedef _Row = (int depth, bool on, _TreeRow Function(_Guide));
-
-class _Guide {
-  const _Guide({this.pass = const {}, this.last = true, this.lit = const {}, this.litElbow = false, this.accent = Colors.white});
-  final Set<int> pass;
-  final bool last;
-  final Set<int> lit;
-  final bool litElbow;
-  final Color accent;
-}
-
-_Guide _guideFor(List<_Row> rows, int i, Color accent) {
-  final d = rows[i].$1;
-  bool continues(int level) {
-    for (var j = i + 1; j < rows.length; j++) {
-      if (rows[j].$1 < level) return false;
-      if (rows[j].$1 == level) return true;
-    }
-    return false;
-  }
-
-  final lit = <int>{};
-  var litElbow = false;
-  final active = rows.indexWhere((r) => r.$2);
-  if (active >= 0 && rows[active].$1 > 0) {
-    final da = rows[active].$1;
-    var parent = active - 1;
-    while (parent >= 0 && rows[parent].$1 >= da) {
-      parent--;
-    }
-    if (i > parent && i < active && d > da - 1) lit.add(da);
-    if (i == active) litElbow = true;
-  }
-  return _Guide(
-    pass: {
-      for (var l = 1; l < d; l++)
-        if (continues(l)) l,
-    },
-    last: !continues(d),
-    lit: lit,
-    litElbow: litElbow,
-    accent: accent,
-  );
-}
-
-class _GuidePainter extends CustomPainter {
-  _GuidePainter(this.depth, this.g);
-  final int depth;
-  final _Guide g;
-
-  static const indent = PanelRow.indent;
-  static double x(int level) => indent * (level - 1) + PanelRow.padL + PanelRow.iconW / 2;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (depth == 0) return;
-    double px(double v) => v.roundToDouble() + .5;
-    final base = Path(), lit = Path();
-    final mid = px(size.height / 2);
-    for (final l in g.pass) {
-      (g.lit.contains(l) ? lit : base)
-        ..moveTo(px(x(l)), 0)
-        ..lineTo(px(x(l)), size.height);
-    }
-    final lx = px(x(depth));
-    const r = 6.0;
-    final endX = indent * depth + PanelRow.padL - 4;
-    final through = g.lit.contains(depth);
-    (through || g.litElbow ? lit : base)
-      ..moveTo(lx, 0)
-      ..lineTo(lx, mid - r);
-    if (!g.last) {
-      (through ? lit : base)
-        ..moveTo(lx, mid - r)
-        ..lineTo(lx, size.height);
-    }
-    (g.litElbow ? lit : base)
-      ..moveTo(lx, mid - r)
-      ..quadraticBezierTo(lx, mid, lx + r, mid)
-      ..lineTo(endX, mid);
-    canvas.drawPath(
-      base,
-      Paint()
-        ..color = C.lineStrong
-        ..strokeWidth = 1
-        ..style = PaintingStyle.stroke,
-    );
-    canvas.drawPath(
-      lit,
-      Paint()
-        ..color = g.accent
-        ..strokeWidth = 1
-        ..style = PaintingStyle.stroke,
-    );
-    if (g.litElbow) canvas.drawCircle(Offset(endX + 1, mid), 2, Paint()..color = g.accent);
-  }
-
-  @override
-  bool shouldRepaint(_GuidePainter o) => true;
-}
+typedef _Row = (int depth, bool on, _TreeRow row);
 
 class _TreeRow extends StatelessWidget {
   const _TreeRow({
-    required this.guide,
     required this.depth,
     required this.icon,
     required this.label,
@@ -3117,7 +3103,6 @@ class _TreeRow extends StatelessWidget {
     this.onSecondary,
   });
   final void Function(Offset at)? onSecondary;
-  final _Guide guide;
   final int depth;
   final IconData icon;
   final String label;
@@ -3134,17 +3119,15 @@ class _TreeRow extends StatelessWidget {
       onDoubleTap: onDouble,
       onSecondaryTapUp: onSecondary == null ? null : (d) => onSecondary!(d.globalPosition),
       onLongPressStart: onSecondary == null ? null : (d) => onSecondary!(d.globalPosition),
-      child: CustomPaint(
-        painter: _GuidePainter(depth, guide),
-        child: Padding(
-          padding: EdgeInsets.only(left: _GuidePainter.indent * depth),
+      child: Padding(
+          padding: EdgeInsets.only(left: PanelRow.indent * depth),
           child: Hover(
         onTap: onTap,
         on: on,
         r: R.sm,
         padding: const EdgeInsets.only(left: PanelRow.padL, right: PanelRow.gap),
         builder: (h) => SizedBox(
-            height: touchUI(context) ? 40 : PanelRow.height,
+            height: PanelRow.heightOf(context),
             child: Row(
               children: [
                 Icon(icon, size: PanelRow.iconW, color: iconColor ?? (on ? C.text2 : C.faint)),
@@ -3190,14 +3173,33 @@ class _TreeRow extends StatelessWidget {
           ),
           ),
         ),
-      ),
     );
   }
 }
 
-class _CoverEdit extends StatefulWidget {
-  const _CoverEdit({required this.note});
+class _CoverTop extends StatelessWidget {
+  const _CoverTop({required this.note, required this.height, required this.shown});
+  final bool shown;
   final Note note;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: reduceMotion ? Duration.zero : Mo.slow,
+    curve: Mo.settle,
+    height: height == 0 ? 0 : height + Sp.md,
+    clipBehavior: Clip.hardEdge,
+    decoration: const BoxDecoration(),
+    child: OverflowBox(alignment: Alignment.bottomCenter, minHeight: 84 + Sp.md, maxHeight: 84 + Sp.md, child: Padding(padding: const EdgeInsets.only(bottom: Sp.md), child: _CoverEdit(note: note, height: 84, shown: shown))),
+  );
+}
+
+class _CoverEdit extends StatefulWidget {
+  const _CoverEdit({required this.note, this.height = 160, this.shown = true});
+
+  final bool shown;
+  final Note note;
+  final double height;
   @override
   State<_CoverEdit> createState() => _CoverEditState();
 }
@@ -3210,16 +3212,22 @@ class _CoverEditState extends State<_CoverEdit> {
     onExit: (_) => setState(() => _h = false),
     child: Stack(
       children: [
-        noteCover(widget.note, height: 160, r: R.lg),
+        noteCover(widget.note, height: widget.height, r: R.lg, banner: widget.shown),
         Positioned(
           right: 10,
           bottom: 10,
-          child: AnimatedOpacity(
-            opacity: _h || touchUI(context) ? 1 : 0,
-            duration: Mo.fast,
+          child: ValueListenableBuilder(
+            valueListenable: livePhotoFrame,
+            builder: (_, live, child) => AnimatedOpacity(opacity: live == null && (_h || touchUI(context)) ? 1 : 0, duration: Mo.fast, child: child),
             child: Container(
               decoration: BoxDecoration(color: C.s5.withValues(alpha: .9), borderRadius: BorderRadius.circular(R.sm), border: Border.all(color: C.line)),
-              child: Btn(tr('Change cover', 'Cambiar portada'), icon: Ic.imagePlus, dense: true, ghost: true, onTap: () => pickCover(context, widget.note)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: touchUI(context) ? [
+                if (coverImage(widget.note) != null) IconBtn(Ic.gallery, color: C.text, tip: tr('Reposition', 'Recolocar'), onTap: () => reframePhoto(context, 'cover:${widget.note.id}')),
+                IconBtn(Ic.imagePlus, color: C.text, tip: tr('Change cover', 'Cambiar portada'), onTap: () => pickCover(context, widget.note)),
+              ] : [
+                if (coverImage(widget.note) != null) Btn(tr('Reposition', 'Recolocar'), icon: Ic.gallery, dense: true, ghost: true, onTap: () => reframePhoto(context, 'cover:${widget.note.id}')),
+                Btn(tr('Change cover', 'Cambiar portada'), icon: Ic.imagePlus, dense: true, ghost: true, onTap: () => pickCover(context, widget.note)),
+              ]),
             ),
           ),
         ),
@@ -3266,7 +3274,7 @@ void deleteNoteUndo(BuildContext context, Note n) {
   final nav = NoteNav.instance;
   if (nav.open == n.id) nav.openNote(null);
   v.deleteNote(n);
-  toast(context, tr('Note deleted', 'Nota borrada'), onUndo: () {
+  toast(context, tr('Note deleted', 'Nota borrada'), many: (n) => n == 1 ? tr('Note deleted', 'Nota borrada') : tr('$n notes deleted', '$n notas borradas'), onUndo: () {
     if (!v.notes.containsKey(n.id)) v.restoreNote(n);
   });
 }

@@ -16,7 +16,9 @@ import 'package:solar_icons/solar_icons.dart';
 
 import '../../app/theme.dart' show Tq, appFont;
 import '../../data/vault.dart' show Vault;
+import '../../logic/note_columns.dart';
 import '../../logic/note_gaps.dart';
+import 'note_columns.dart';
 import 'marker_layer.dart';
 import '../../app/icons.dart';
 import '../dots.dart' show pigment;
@@ -188,10 +190,12 @@ class InkBuilder extends MarkdownElementBuilder {
 }
 
 class RichBlockBuilder extends MarkdownElementBuilder {
-  RichBlockBuilder({this.styleSheet, this.depth = 0, this.trail = const {}});
+  RichBlockBuilder({this.styleSheet, this.depth = 0, this.trail = const {}, this.folder});
   final MarkdownStyleSheet? styleSheet;
   final int depth;
   final Set<String> trail;
+
+  final String? folder;
 
   @override
   bool isBlockElement() => true;
@@ -222,7 +226,7 @@ class RichBlockBuilder extends MarkdownElementBuilder {
     if (lang == 'audio') return AudioBlock.fromCode(code) ?? CodeBlock(code: code, lang: lang);
     if (lang == 'math' || lang == 'latex' || lang == 'tex' || lang == 'katex') return MathBlock(code);
     if (RegExp(r'^(callout|fold|open)-(\w+)$').firstMatch(lang) case final m?) {
-      return Callout(kind: m[2]!, fold: switch (m[1]) { 'fold' => true, 'open' => false, _ => null }, source: code, styleSheet: styleSheet, depth: depth, trail: trail);
+      return Callout(kind: m[2]!, fold: switch (m[1]) { 'fold' => true, 'open' => false, _ => null }, source: code, styleSheet: styleSheet, depth: max(1, depth), trail: trail, folder: folder);
     }
     return CodeBlock(code: code, lang: lang);
   }
@@ -343,12 +347,17 @@ class MathBlock extends StatelessWidget {
 }
 
 class Callout extends StatefulWidget {
-  const Callout({super.key, required this.kind, required this.source, this.fold, this.styleSheet, this.depth = 0, this.trail = const {}});
+  const Callout({super.key, required this.kind, required this.source, this.fold, this.styleSheet, this.depth = 0, this.trail = const {}, this.folder, this.onBody});
   final int depth;
   final Set<String> trail;
   final String kind;
   final String source;
   final MarkdownStyleSheet? styleSheet;
+  final String? folder;
+
+  final SourceChange? onBody;
+
+  static bool paper = false;
 
   final bool? fold;
 
@@ -371,9 +380,11 @@ class Callout extends StatefulWidget {
 }
 
 class _CalloutState extends State<Callout> {
-  late bool _open = widget.fold != true;
+  late bool _open = widget.fold != true || Callout.paper;
 
-  Widget _md(String data) => MarkerLayer(
+  Widget _md(String data) => widget.folder != null
+      ? InnerStack(data, folder: widget.folder!, trail: widget.trail, depth: widget.depth, onSource: widget.onBody)
+      : MarkerLayer(
         child: MarkdownBody(
           data: prepRich(data),
           softLineBreak: true,
@@ -389,8 +400,8 @@ class _CalloutState extends State<Callout> {
     final kind = widget.kind, source = widget.source;
     final nl = source.indexOf('\n');
     final title = (nl < 0 ? source : source.substring(0, nl)).trim();
-    final body = nl < 0 ? '' : source.substring(nl + 1).trim();
-    if (kind == 'columns' || kind == 'columnas') return _columns(title, body);
+    final body = nl < 0 ? '' : source.substring(nl + 1);
+    if (kind == 'columns' || kind == 'columnas') return ColumnsView(NoteColumns.of(title, body), folder: widget.folder ?? '', trail: widget.trail, depth: max(1, widget.depth));
     final toggle = kind == 'toggle' || kind == 'desplegable';
     final folds = toggle || widget.fold != null;
     final (icon, raw, name) = Callout.look(kind);
@@ -416,7 +427,7 @@ class _CalloutState extends State<Callout> {
         ),
       );
     }
-    final inside = body.isEmpty || !_open ? const SizedBox(width: double.infinity) : Padding(padding: EdgeInsets.only(top: 6, left: toggle ? 22 : 0), child: _md(body));
+    final inside = body.trim().isEmpty || !_open ? const SizedBox(width: double.infinity) : Padding(padding: EdgeInsets.only(top: 6, left: toggle ? 22 : 0), child: _md(body));
     final content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       head,
       folds ? AnimatedSize(duration: reduceMotion ? Duration.zero : Mo.slow, curve: Mo.settle, alignment: Alignment.topCenter, child: inside) : inside,
@@ -427,26 +438,6 @@ class _CalloutState extends State<Callout> {
       padding: const EdgeInsets.fromLTRB(Sp.md + 2, Sp.md, Sp.md + 2, Sp.md),
       decoration: BoxDecoration(color: Color.alphaBlend(color.withValues(alpha: C.light ? .1 : .09), C.light ? C.s2 : C.s3), borderRadius: BorderRadius.circular(R.md)),
       child: content,
-    );
-  }
-
-  Widget _columns(String title, String body) {
-    final parts = [for (final p in body.split(RegExp(r'^[ \t]*-{3,}[ \t]*$', multiLine: true))) p.trim()];
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: Sp.xs),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (title.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: Sp.sm), child: Text(plainLine(title), style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text))),
-        LayoutBuilder(builder: (context, box) {
-          final side = box.maxWidth >= parts.length * 190;
-          return Flex(
-            direction: side ? Axis.horizontal : Axis.vertical,
-            crossAxisAlignment: side ? CrossAxisAlignment.start : CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            spacing: side ? Sp.xl : Sp.lg,
-            children: [for (final p in parts) side ? Expanded(child: _md(p)) : _md(p)],
-          );
-        }),
-      ]),
     );
   }
 }
@@ -691,7 +682,7 @@ class _FlowPainter extends CustomPainter {
   final List<_Edge> edges;
   final bool lr;
 
-  static Color get _fill => C.light ? C.s4 : const Color(0xFF242424);
+  static Color get _fill => C.s4;
   static Color get _stroke => C.lineStrong;
   static Color get _line => C.light ? C.dim : const Color(0x8CFFFFFF);
 

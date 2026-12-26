@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:markdraw/markdraw.dart' as ex show exDarkFilter;
 import 'package:provider/provider.dart';
 
+import '../canvas/sketch_folder.dart' show sheetColor;
 import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../app/nav.dart';
@@ -177,7 +178,7 @@ class SketchFace extends StatelessWidget {
       ]);
     }
     final sheet = ColoredBox(
-      color: Colors.white,
+      color: sheetColor(s),
       child: Padding(padding: EdgeInsets.all(pad), child: Image.memory(b64Bytes(t), fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium)),
     );
     return C.light ? sheet : ColorFiltered(colorFilter: ex.exDarkFilter, child: sheet);
@@ -214,8 +215,8 @@ Future<String?> insertDrawing(BuildContext context, {required bool sketch}) asyn
   return drawingFence(pick != '__new' ? pick : (sketch ? v.newSketch().id : v.newBoard().id), sketch: sketch);
 }
 
-final _anyCheck = RegExp(r'^\s*(?:[-*+]|\d+[.)]) \[[ xX]\] ', multiLine: true);
-final _doneCheck = RegExp(r'^\s*(?:[-*+]|\d+[.)]) \[[xX]\] ', multiLine: true);
+final _anyCheck = RegExp(r'^\s*(?:>\s?)*\s*(?:[-*+]|\d+[.)]) \[[ xX]\] ', multiLine: true);
+final _doneCheck = RegExp(r'^\s*(?:>\s?)*\s*(?:[-*+]|\d+[.)]) \[[xX]\] ', multiLine: true);
 
 int checksIn(String body) => _anyCheck.allMatches(body).length;
 int checksDone(String body) => _doneCheck.allMatches(body).length;

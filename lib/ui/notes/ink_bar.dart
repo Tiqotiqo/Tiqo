@@ -5,6 +5,7 @@ import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../logic/note_inks.dart';
 import '../kit.dart';
+import 'ink_stroke.dart';
 import 'note_paint.dart';
 
 String inkName(int i) => [tr('Brick', 'Teja'), tr('Ochre', 'Ocre'), tr('Sage', 'Salvia'), tr('Blue', 'Azul'), tr('Plum', 'Ciruela'), tr('Grey', 'Gris')][i];
@@ -26,15 +27,26 @@ class InkSwatch extends StatelessWidget {
           builder: (_) => SizedBox.square(
             dimension: size,
             child: Center(
-              child: Container(
-                width: back ? 22 : null,
-                height: back ? 22 : null,
-                alignment: back ? Alignment.center : null,
-                decoration: back ? BoxDecoration(color: washOf(textInks[i]), borderRadius: BorderRadius.circular(R.xs)) : null,
-                child: ExcludeSemantics(child: Text('A', style: TextStyle(fontSize: back ? Fs.sm : Fs.lg, height: 1.1, fontWeight: FontWeight.w600, color: back ? C.text : inkOn(textInks[i])))),
+              child: ExcludeSemantics(
+                child: back ? InkDab(textInks[i], seed: i * 5 + 3) : Text('A', style: TextStyle(fontSize: Fs.lg, height: 1.1, fontWeight: FontWeight.w600, color: inkOn(textInks[i]))),
               ),
             ),
           ),
+        ),
+      );
+}
+
+class MarkerSwatch extends StatelessWidget {
+  const MarkerSwatch({super.key, required this.onTap, this.size = 30});
+  final VoidCallback onTap;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tr('Highlight (Ctrl Shift H)', 'Subrayar (Ctrl Mayús H)'),
+        child: Semantics(
+          button: true,
+          child: Hover(onTap: onTap, r: R.sm, builder: (_) => SizedBox.square(dimension: size, child: Center(child: ExcludeSemantics(child: InkDab(plainInk, seed: 41))))),
         ),
       );
 }
@@ -64,14 +76,15 @@ class InkBar extends StatelessWidget {
                 btn(SolarIconsOutline.textBold, tr('Bold (Ctrl B)', 'Negrita (Ctrl B)'), () => onWrap('**')),
                 btn(SolarIconsOutline.textItalic, tr('Italic (Ctrl I)', 'Cursiva (Ctrl I)'), () => onWrap('*')),
                 btn(SolarIconsOutline.textCross, tr('Strikethrough', 'Tachado'), () => onWrap('~~')),
-                btn(SolarIconsOutline.penNewRound, tr('Highlight', 'Subrayar'), () => onWrap('==')),
                 btn(Ic.code, tr('Code (Ctrl E)', 'Código (Ctrl E)'), () => onWrap('`')),
-                if (onSpeak != null) btn(Ic.volume2, tr('Read aloud', 'Leer en voz alta'), onSpeak!),
+                btn(Ic.link, tr('Link to a note', 'Enlazar una nota'), () => onWrap('[[')),
+                btn(Ic.eye, tr('Hide to review', 'Tapar para repasar'), () => onWrap('{{')),
+                onSpeak != null ? btn(Ic.volume2, tr('Read aloud', 'Leer en voz alta'), onSpeak!) : btn(Ic.sigma, tr('Formula (LaTeX)', 'Fórmula (LaTeX)'), () => onWrap('\$')),
               ]),
               for (final back in [false, true])
                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                   for (var i = 0; i < textInks.length; i++) InkSwatch(i, back: back, onTap: () => onInk(back ? null : textInks[i], back ? textInks[i] : null)),
-                  if (back) const SizedBox.square(dimension: 30) else btn(SolarIconsOutline.eraser, tr('No color', 'Sin color'), () => onInk(null, null)),
+                  if (back) MarkerSwatch(onTap: () => onWrap('==')) else btn(SolarIconsOutline.eraser, tr('No color', 'Sin color'), () => onInk(null, null)),
                 ]),
             ]),
           ),

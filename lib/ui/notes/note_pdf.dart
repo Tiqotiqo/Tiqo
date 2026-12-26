@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
@@ -16,7 +17,8 @@ import '../../logic/note_blocks.dart';
 import '../../logic/note_inks.dart';
 import '../../logic/pdf_writer.dart';
 import '../common.dart';
-import 'md_blocks.dart' show codePaper, highlightCode;
+import 'link_peek.dart';
+import 'md_blocks.dart' show Callout, codePaper, highlightCode;
 import 'note_md.dart';
 import 'note_paint.dart';
 import 'notes_view.dart' show NoteNav, noteBlockMd;
@@ -101,12 +103,14 @@ Future<Uint8List> notePdf(BuildContext context, Note n) async {
     C.light = true;
     C.clear = false;
     C.over = false;
+    Callout.paper = true;
     try {
       return f();
     } finally {
       C.light = light;
       C.clear = clear;
       C.over = over;
+      Callout.paper = false;
     }
   }
 
@@ -177,7 +181,7 @@ Future<Uint8List> notePdf(BuildContext context, Note n) async {
 
     seek(tree);
     final box = found[paper]! as RenderRepaintBoundary;
-    final lines = <(double, double)>[], words = <(String, Rect)>[];
+    final lines = <(double, double)>[], words = <(String, Rect)>[], links = <(String, Rect)>[];
     void walk(RenderObject o) {
       if (o is RenderParagraph && o.hasSize) {
         final to = o.getTransformTo(box), text = o.text.toPlainText();
@@ -186,6 +190,28 @@ Future<Uint8List> notePdf(BuildContext context, Note n) async {
           final r = MatrixUtils.transformRect(to, b.toRect());
           lines.add((r.top, r.bottom));
         }
+        var at = 0;
+        o.text.visitChildren((s) {
+          final n = s is TextSpan ? (s.text ?? '').length : 1;
+          if (s case TextSpan(recognizer: final TapGestureRecognizer r) when n > 0) {
+            final href = LinkPeek.hrefOf(r);
+            if (href != null && PdfWriter.webUrl(href) != null) {
+              Rect? line;
+              for (final b in o.getBoxesForSelection(TextSelection(baseOffset: at, extentOffset: at + n))) {
+                final q = MatrixUtils.transformRect(to, b.toRect());
+                if (line != null && (q.center.dy - line.center.dy).abs() < line.height / 2) {
+                  line = line.expandToInclude(q);
+                } else {
+                  if (line != null) links.add((href, line));
+                  line = q;
+                }
+              }
+              if (line != null) links.add((href, line));
+            }
+          }
+          at += n;
+          return true;
+        });
         for (final m in RegExp(r'[^\s\uFFFC]+').allMatches(text)) {
           final bs = o.getBoxesForSelection(TextSelection(baseOffset: m.start, extentOffset: m.end));
           if (bs.isEmpty) continue;
@@ -239,6 +265,7 @@ Future<Uint8List> notePdf(BuildContext context, Note n) async {
         width: _width * _k,
         height: h * _k,
         words: [for (final (t, r) in words) if (r.center.dy >= a && r.center.dy < z) PdfWord(t, _margin + r.left * _k, _margin + (r.top - a) * _k, r.width * _k, r.height * _k)],
+        links: [for (final (u, r) in links) if (r.center.dy >= a && r.center.dy < z) PdfLinkArea(u, _margin + r.left * _k, _margin + (r.top - a) * _k, r.width * _k, r.height * _k)],
         footer: cuts.length > 1 ? '${i + 1} / ${cuts.length}' : '',
       );
       img.dispose();

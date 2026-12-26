@@ -51,6 +51,8 @@ final slashItems = <SlashItem>[
   const SlashItem(Ic.triangleAlert, 'Warning', 'Advertencia', '> [!warning] ‸', keys: 'warning cuidado atencion callout', group: 'block'),
   const SlashItem(Ic.chevronRight, 'Toggle', 'Desplegable', '> [!toggle]- ‸\n> ', keys: 'toggle desplegable fold plegar collapse details acordeon', group: 'block', block: true),
   const SlashItem(Icons.view_column_outlined, 'Columns', 'Columnas', '> [!columns]\n> ‸\n>\n> ---\n>\n> ', keys: 'columns columnas two dos layout', group: 'block', block: true),
+  const SlashItem(Ic.columns3, 'Three columns', 'Tres columnas', '> [!columns]\n> ‸\n>\n> ---\n>\n> \n>\n> ---\n>\n> ', keys: 'three tres columns columnas layout', group: 'block', block: true),
+  const SlashItem(Ic.daysCols, 'Beside the one above', 'Al lado del de arriba', '', keys: 'beside side lado juntos columna column next', group: 'block', stage: 'beside'),
   const SlashItem(Ic.gitBranch, 'Diagram', 'Diagrama', '```mermaid\ngraph LR\n  A[‸] --> B\n```', keys: 'diagram mermaid flow esquema grafico', group: 'block', block: true),
   const SlashItem(Ic.minus, 'Divider', 'Separador', '---\n‸', keys: 'divider hr line linea separador', group: 'block', block: true),
   for (final k in refCatalog)

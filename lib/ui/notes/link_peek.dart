@@ -18,6 +18,17 @@ class LinkPeek extends StatefulWidget {
   static bool asking = false;
   static String? answer;
 
+  static String? hrefOf(TapGestureRecognizer r) {
+    asking = true;
+    answer = null;
+    try {
+      r.onTap?.call();
+    } finally {
+      asking = false;
+    }
+    return answer;
+  }
+
   static const width = 340.0, height = 260.0;
   static const wait = Duration(milliseconds: 320), leave = Duration(milliseconds: 200);
 
@@ -39,14 +50,7 @@ class _LinkPeekState extends State<LinkPeek> {
     for (final e in hit.path) {
       final t = e.target;
       if (t is! TextSpan || t.recognizer is! TapGestureRecognizer) continue;
-      LinkPeek.asking = true;
-      LinkPeek.answer = null;
-      try {
-        (t.recognizer! as TapGestureRecognizer).onTap?.call();
-      } finally {
-        LinkPeek.asking = false;
-      }
-      return LinkPeek.answer;
+      return LinkPeek.hrefOf(t.recognizer! as TapGestureRecognizer);
     }
     return null;
   }
@@ -96,9 +100,9 @@ class _LinkPeekState extends State<LinkPeek> {
     final left = (p.dx - 40).clamp(8.0, (room.width - LinkPeek.width - 8).clamp(8.0, double.infinity));
     _entry = OverlayEntry(
       builder: (_) => Positioned(
-        left: left,
-        top: up ? null : p.dy + 18,
-        bottom: up ? room.height - p.dy + 14 : null,
+        left: left.roundToDouble(),
+        top: up ? null : (p.dy + 18).roundToDouble(),
+        bottom: up ? (room.height - p.dy + 14).roundToDouble() : null,
         width: LinkPeek.width,
         child: MouseRegion(
           onEnter: (_) => _inside = true,

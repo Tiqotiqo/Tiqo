@@ -7,9 +7,12 @@ import 'package:flutter/scheduler.dart';
 
 import '../../app/icons.dart';
 import '../../app/lang.dart';
+import '../../data/app_state.dart';
 import '../../logic/note_blocks.dart';
+import '../../logic/note_columns.dart';
 import '../common.dart';
 import '../kit.dart';
+import 'note_columns.dart';
 
 class NoteFlow extends StatefulWidget {
   const NoteFlow({super.key, required this.text, required this.block, required this.onChange, this.onEdit, this.header, this.footer, this.left = 28, this.right = 28, this.bottom = 40, this.at});
@@ -27,6 +30,17 @@ class NoteFlow extends StatefulWidget {
 
   @override
   State<NoteFlow> createState() => NoteFlowState();
+}
+
+class FlowScope extends InheritedWidget {
+  const FlowScope({super.key, required this.flow, required this.held, required super.child});
+  final NoteFlowState flow;
+  final Object? held;
+
+  static NoteFlowState? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<FlowScope>()?.flow;
+
+  @override
+  bool updateShouldNotify(FlowScope old) => old.held != held;
 }
 
 class _Row {
@@ -56,9 +70,23 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
   Offset _grab = Offset.zero;
   Offset _at = Offset.zero;
   Size _size = Size.zero;
-  int _slot = 0;
+  NoteSpot? _spot;
   String? _next;
   bool _moved = false;
+
+  (ColumnsViewState, int, int, NoteBlock)? _inside;
+  double _fromX = 0;
+  final _views = <ColumnsViewState, _FlowRowState?>{};
+
+  bool get idle => _drag == null;
+  bool holds(ColumnsViewState v, int col, int i) => _inside?.$1 == v && _inside?.$2 == col && _inside?.$3 == i;
+  void join(ColumnsViewState v) => _views[v] = v.context.findAncestorStateOfType<_FlowRowState>();
+  void leave(ColumnsViewState v) => _views.remove(v);
+
+  _Row? _rowOf(ColumnsViewState v) => _views[v] == null ? null : _rows.where((r) => r.key.currentState == _views[v]).firstOrNull;
+  ColumnsViewState? _viewOf(_Row r) => _views.entries.where((e) => e.value != null && e.value == r.key.currentState && e.key.mounted).firstOrNull?.key;
+
+  NoteSpot get _from => NoteSpot(_rows.indexOf(_drag!), _inside?.$2, _inside?.$3);
 
   @override
   void initState() {
@@ -156,17 +184,31 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
   void _start(_Row r, Offset global) {
     final rect = _rectOf(r), s = _box;
     if (rect == null || s == null || r.block.fixed) return;
+    _lifted(r, rect, global);
+  }
+
+  void startInside(ColumnsViewState v, int col, int i, Offset global) {
+    final r = _rowOf(v), s = _box, rect = v.blockRect(col, i);
+    final b = splitBlocks(v.data.cols[col].text).elementAtOrNull(i);
+    if (r == null || s == null || rect == null || b == null || b.fixed) return;
+    _lifted(r, s.globalToLocal(rect.topLeft) & rect.size, global, (v, col, i, b));
+  }
+
+  void _lifted(_Row r, Rect rect, Offset global, [(ColumnsViewState, int, int, NoteBlock)? inside]) {
+    final s = _box!;
     haptic(true);
     _settle.value = 0;
     setState(() {
       _shift = const {};
       _landed = null;
       _drag = r;
+      _inside = inside;
       _moved = false;
       _at = s.globalToLocal(global);
+      _fromX = _at.dx;
       _grab = Offset(_at.dx - rect.left, min(_at.dy - rect.top, 190));
       _size = rect.size;
-      _slot = _rows.indexOf(r);
+      _spot = null;
       _next = null;
     });
     _lift.value = 0;
@@ -177,7 +219,7 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
     }
   }
 
-  void _update(Offset global) {
+  void moveTo(Offset global) {
     final s = _box;
     if (_drag == null || s == null) return;
     final p = s.globalToLocal(global);
@@ -206,52 +248,90 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
   }
 
   void _aim() {
-    final from = _rows.indexOf(_drag!);
-    var slot = _rows.length;
-    var last = -1;
-    for (final (i, r) in _rows.indexed) {
-      final rect = _rectOf(r);
-      if (rect == null) continue;
-      last = i;
-      if (_at.dy < rect.center.dy) {
-        slot = i;
-        break;
+    final from = _from;
+    var to = _asideSpot();
+    if (to == null) {
+      var slot = _rows.length;
+      var last = -1;
+      for (final (i, r) in _rows.indexed) {
+        final rect = _rectOf(r);
+        if (rect == null) continue;
+        last = i;
+        if (_at.dy < rect.center.dy) {
+          slot = i;
+          break;
+        }
       }
+      if (last >= 0 && slot == _rows.length) slot = last + 1;
+      if (slot == 0 && _rows.first.block.kind == BlockKind.front) slot = 1;
+      if (slot == _rows.length && _rows.last.block.fixed && _rows.length > 1) slot--;
+      to = NoteSpot(slot);
     }
-    if (last >= 0 && slot == _rows.length) slot = last + 1;
-    if (slot == 0 && _rows.first.block.kind == BlockKind.front) slot = 1;
-    if (slot == _rows.length && _rows.last.block.fixed && _rows.length > 1) slot--;
-    if (slot == _slot) return;
-    final next = moveBlock(_text, from, slot);
+    if (to == _spot) return;
+    final next = from.col == null && to.col == null ? moveBlock(_text, from.row, to.row) : relocateBlock(_text, from, to);
     if (next != null) haptic();
     setState(() {
-      _slot = slot;
+      _spot = to;
       _next = next;
     });
+  }
+
+  double get _width => (_box?.size.width ?? 0) - widget.left - widget.right;
+
+  NoteSpot? _asideSpot() {
+    final drag = _drag!;
+    final asides = (_at.dx - _fromX).abs() >= 48;
+    for (final (i, r) in _rows.indexed) {
+      final rect = _rectOf(r);
+      if (rect == null || _at.dy < rect.top || _at.dy > rect.bottom) continue;
+      final view = _viewOf(r), mine = _inside != null && r == drag;
+      if (r == drag && !mine || r.block.fixed) return null;
+      if (view != null) {
+        final near = min(10.0, rect.height * .2);
+        if (_at.dy < rect.top + near || _at.dy > rect.bottom - near) return null;
+        return view.spotAt(i, _box!.localToGlobal(_at), mine: mine, asides: asides);
+      }
+      if (!asides || !ColumnsView.fits(context, _width, 2)) return null;
+      final left = rect.left + widget.left, right = rect.right - widget.right, edge = min(140.0, (right - left) * .24);
+      if (_at.dx > right - edge) return NoteSpot(i, 1);
+      if (_at.dx > left + 6 && _at.dx < left + edge) return NoteSpot(i, 0);
+      return null;
+    }
+    return null;
   }
 
   void _cancel() {
     _auto.stop();
     _drag = null;
+    _inside = null;
     _next = null;
+    _spot = null;
+  }
+
+  void letGo({bool drop = true, VoidCallback? tapped}) {
+    final still = !_moved && _drag != null;
+    _end(drop: drop);
+    if (still && drop) tapped?.call();
   }
 
   void _end({bool drop = true, bool menu = false}) {
     final r = _drag;
     if (r == null) return;
-    final from = _rows.indexOf(r), slot = _slot, next = drop ? _next : null;
+    final from = _rows.indexOf(r), to = _spot, next = drop ? _next : null;
     final lifted = _at - _grab + (menu ? Offset.zero : _aside * _lift.value);
     final rect = _rectOf(r);
-    if (next == null) {
+    if (next == null || to == null) {
+      final inner = _inside != null;
       setState(() {
         _cancel();
-        _landed = r;
+        _landed = inner ? null : r;
         _landFrom = rect == null ? Offset.zero : lifted - rect.topLeft;
       });
       _spring();
       return;
     }
-    final h = _size.height;
+    if (_inside != null || to.col != null) return _regroup(next, to);
+    final h = _size.height, slot = to.row;
     final shift = <_Row, double>{};
     double? top;
     if (slot > from) {
@@ -284,6 +364,24 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
     _spring();
   }
 
+  void _regroup(String next, NoteSpot? to) {
+    final made = to?.col != null && to?.i == null;
+    setState(() {
+      _cancel();
+      final before = {for (final r in _rows) r.block.source};
+      _sync(next);
+      _shift = const {};
+      _landFrom = Offset.zero;
+      _landed = _rows.where((r) => !before.contains(r.block.source)).firstOrNull;
+    });
+    if (made) AppState.instance.setSettingQuiet(_known, true);
+    haptic(true);
+    widget.onChange(next, made ? tr('Side by side', 'Uno al lado del otro') : tr('Block moved', 'Bloque movido'));
+    _spring();
+  }
+
+  static const _known = 'notesAside';
+
   void _spring() {
     if (reduceMotion) {
       _settle.value = 0;
@@ -296,10 +394,19 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
   Future<void> _menu(_Row r, Offset at) async {
     int i() => _rows.indexOf(r);
     final up = moveBlock(_text, i(), i() - 1) != null, down = moveBlock(_text, i(), i() + 2) != null;
+    final cols = NoteColumns.parse(r.block.source), before = i() > 0 ? NoteColumns.parse(_rows[i() - 1].block.source) : null;
+    final aside = NoteSpot(i() - 1, before?.cols.length ?? 1);
+    final can = cols == null && i() > 0 && ColumnsView.fits(context, _width, (before?.cols.length ?? 1) + 1) && relocateBlock(_text, NoteSpot(i()), aside) != null;
     final pick = await menuAt<String>(context, at, [
       if (widget.onEdit != null) MenuOpt('edit', tr('Edit', 'Editar'), icon: Ic.pencil),
       if (up) MenuOpt('up', tr('Move up', 'Subir'), icon: Ic.arrowUp),
       if (down) MenuOpt('down', tr('Move down', 'Bajar'), icon: Ic.arrowDown),
+      if (can) MenuOpt('aside', tr('Put beside the one above', 'Poner al lado del de arriba'), icon: Ic.daysCols),
+      if (cols != null) ...[
+        if (cols.cols.length < NoteColumns.most) MenuOpt('more', tr('Add a column', 'Añadir una columna'), icon: Ic.plus, divider: true),
+        if (!cols.even) MenuOpt('even', tr('Same width', 'Mismo ancho'), icon: Ic.daysCols),
+        MenuOpt('single', tr('Back to one column', 'Volver a una columna'), icon: Ic.alignLeft),
+      ],
       if (r.block.kind != BlockKind.front && !r.block.fixed) MenuOpt('copy', tr('Duplicate', 'Duplicar'), icon: Ic.copy),
       MenuOpt('del', tr('Delete block', 'Borrar bloque'), icon: Ic.trash2, danger: true, divider: true),
     ]);
@@ -309,11 +416,63 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
         widget.onEdit!(r.block);
       case 'up' || 'down':
         _nudge(r, pick == 'up' ? i() - 1 : i() + 2);
+      case 'aside':
+        final next = relocateBlock(_text, NoteSpot(i()), aside);
+        if (next != null) _regroup(next, aside);
+      case 'single':
+        _regroup(unstackColumns(_text, i()), null);
+      case 'more' || 'even':
+        pick == 'more' ? (cols!..cols.add(NoteCol(''))..level()) : cols!.level();
+        widget.onChange(_text.replaceRange(r.block.start, r.block.end, cols.source), pick == 'more' ? tr('Column added', 'Columna añadida') : tr('Same width', 'Mismo ancho'));
       case 'copy':
         widget.onChange(duplicateBlock(_text, i()), tr('Block duplicated', 'Bloque duplicado'));
       case 'del':
         widget.onChange(removeBlock(_text, i()), tr('Block deleted', 'Bloque borrado'));
     }
+  }
+
+  Future<void> menuInside(ColumnsViewState v, int col, int i, Offset at) async {
+    final n = splitBlocks(v.data.cols[col].text).length;
+    final pick = await menuAt<String>(context, at, [
+      if (widget.onEdit != null) MenuOpt('edit', tr('Edit', 'Editar'), icon: Ic.pencil),
+      if (i > 0) MenuOpt('up', tr('Move up', 'Subir'), icon: Ic.arrowUp),
+      if (i < n - 1) MenuOpt('down', tr('Move down', 'Bajar'), icon: Ic.arrowDown),
+      MenuOpt('out', tr('Take out of the columns', 'Sacar de las columnas'), icon: Ic.maximize2),
+      MenuOpt('copy', tr('Duplicate', 'Duplicar'), icon: Ic.copy),
+      MenuOpt('all', tr('Column options', 'Opciones de las columnas'), icon: Ic.daysCols, divider: true),
+      MenuOpt('del', tr('Delete block', 'Borrar bloque'), icon: Ic.trash2, danger: true, divider: true),
+    ]);
+    final r = _rowOf(v), row = r == null ? -1 : _rows.indexOf(r);
+    if (pick == null || !mounted || row < 0) return;
+    final from = NoteSpot(row, col, i);
+    void put(String text, String label) {
+      final cols = [for (final (k, c) in v.data.cols.indexed) NoteCol(k == col ? text : c.text, width: c.width)];
+      widget.onChange(_text.replaceRange(r!.block.start, r.block.end, NoteColumns(cols, title: v.data.title, kind: v.data.kind).source), label);
+    }
+
+    switch (pick) {
+      case 'edit':
+        editInside(v, col, i);
+      case 'up' || 'down':
+        final next = relocateBlock(_text, from, NoteSpot(row, col, pick == 'up' ? i - 1 : i + 2));
+        if (next != null) widget.onChange(next, tr('Block moved', 'Bloque movido'));
+      case 'out':
+        final next = relocateBlock(_text, from, NoteSpot(row + 1));
+        if (next != null) _regroup(next, NoteSpot(row + 1));
+      case 'copy':
+        put(duplicateBlock(v.data.cols[col].text, i), tr('Block duplicated', 'Bloque duplicado'));
+      case 'all':
+        await _menu(r!, at);
+      case 'del':
+        put(removeBlock(v.data.cols[col].text, i), tr('Block deleted', 'Bloque borrado'));
+    }
+  }
+
+  void editInside(ColumnsViewState v, int col, int i) {
+    final r = _rowOf(v);
+    if (r == null || widget.onEdit == null) return;
+    final at = columnOffset(_text, NoteSpot(_rows.indexOf(r), col, i));
+    widget.onEdit!(NoteBlock(r.block.kind, r.block.start, at, r.block.source));
   }
 
   void _nudge(_Row r, int slot) {
@@ -324,7 +483,7 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
     _size = rect.size;
     _grab = Offset.zero;
     _at = rect.topLeft;
-    _slot = slot;
+    _spot = NoteSpot(slot);
     _next = next;
     _end(menu: true);
   }
@@ -339,23 +498,37 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
     return r.child!;
   }
 
-  double? _markY() {
-    if (_drag == null || _next == null) return null;
-    if (_slot < _rows.length) {
-      final r = _rectOf(_rows[_slot]);
-      if (r != null) return r.top - 1;
+  (Rect, Rect?)? _mark() {
+    final to = _spot, s = _box;
+    if (_drag == null || _next == null || to == null || s == null) return null;
+    if (to.col == null) {
+      final after = to.row < _rows.length ? _rectOf(_rows[to.row]) : null;
+      final y = after != null ? after.top - 1 : (to.row == 0 ? null : (_rectOf(_rows[to.row - 1])?.bottom ?? 0) - 1);
+      return y == null ? null : (Rect.fromLTRB(max(0, widget.left - 9), y, s.size.width - widget.right, y), null);
     }
-    return _slot == 0 ? null : (_rectOf(_rows[_slot - 1])?.bottom ?? 0) - 1;
+    final r = _rows[to.row], view = _viewOf(r), rect = _rectOf(r);
+    if (view != null) {
+      final m = view.markOf(to);
+      return m == null ? null : (m.$1.shift(-s.localToGlobal(Offset.zero)), null);
+    }
+    if (rect == null) return null;
+    final top = rect.top + (to.row == 0 ? 0 : blockAir(_rows[to.row - 1].block, r.block)), left = rect.left + widget.left, right = rect.right - widget.right;
+    final x = to.col == 0 ? left - 7 : right + 7, mid = (left + right) / 2;
+    return (Rect.fromLTRB(x, top, x, max(rect.bottom, top + 24)), Rect.fromLTRB(to.col == 0 ? left - 4 : mid, top - 4, to.col == 0 ? mid : right + 4, rect.bottom + 4));
   }
 
   @override
   Widget build(BuildContext context) {
     final touch = touchUI(context);
-    final mark = _markY();
+    final mark = _mark(), inside = _inside;
+    final upright = mark != null && mark.$1.width == 0;
+    final slim = inside != null || upright, room = _box?.size.width ?? 0;
+    final wide = slim ? min(inside != null ? _size.width + 24 : double.infinity, upright ? max(ColumnsView.minCol, mark.$2 != null ? mark.$2!.width - 28 : 220.0) : double.infinity) : _size.width;
+    final ghost = Rect.fromLTWH(slim ? (_at.dx - min(_grab.dx, 24)).clamp(8.0, max(8.0, room - widget.right - wide - 8)) : _at.dx - _grab.dx, _at.dy - _grab.dy + (upright ? 10 : 0), wide, 0);
     final drag = _drag;
     return Stack(key: _stack, clipBehavior: Clip.hardEdge, children: [
       Positioned.fill(
-        child: EdgeFade(
+        child: FlowScope(flow: this, held: _drag == null ? null : (inside?.$1, inside?.$2, inside?.$3, _drag), child: EdgeFade(
           top: 24,
           bottom: 48,
           child: ListView(
@@ -368,21 +541,21 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
                   key: r.key,
                   left: widget.left,
                   right: widget.right,
-                  gapTop: i == 0 ? 0 : _gap(_rows[i - 1].block, r.block),
+                  gapTop: i == 0 ? 0 : blockAir(_rows[i - 1].block, r.block),
                   touch: touch,
                   fixed: r.block.fixed,
-                  dragging: drag == r,
+                  dragging: drag == r && inside == null,
+                  hold: drag == r,
+                  wide: !touch && NoteColumns.parse(r.block.source) != null,
                   idle: drag == null,
                   settle: _settle,
                   offset: () => r == _landed ? _landFrom : Offset(0, _shift[r] ?? 0),
                   landed: () => r == _landed,
                   onStart: (p) => _start(r, p),
-                  onMove: _update,
+                  onMove: moveTo,
                   onEnd: () {
-                    final tap = touch && !_moved && _drag == r;
                     final at = _at;
-                    _end();
-                    if (tap) _menu(r, _box!.localToGlobal(at));
+                    letGo(tapped: touch ? () => _menu(r, _box!.localToGlobal(at)) : null);
                   },
                   onCancel: () => _end(drop: false),
                   onMenu: (p) => _menu(r, p),
@@ -391,49 +564,61 @@ class NoteFlowState extends State<NoteFlow> with TickerProviderStateMixin {
               if (widget.footer != null) Padding(padding: EdgeInsets.only(left: widget.left, right: widget.right), child: widget.footer),
             ],
           ),
-        ),
+        )),
       ),
       if (drag != null) ...[
+        if (mark?.$2 case final wash?)
+          Positioned.fromRect(rect: wash, child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(color: C.active, borderRadius: BorderRadius.circular(R.md))))),
         Positioned(
-          left: _at.dx - _grab.dx,
-          top: _at.dy - _grab.dy,
-          width: _size.width,
+          left: ghost.left,
+          top: ghost.top,
+          width: ghost.width,
           child: IgnorePointer(
             child: AnimatedBuilder(
               animation: _lift,
               builder: (_, child) => Transform.translate(offset: _aside * _lift.value, child: Transform.scale(scale: 1 + .015 * _lift.value, alignment: Alignment.centerLeft, child: Opacity(opacity: _lift.value.clamp(0, 1), child: child))),
               child: Padding(
-                padding: EdgeInsets.only(left: max(0, widget.left - 12), right: max(0, widget.right - 12)),
+                padding: slim ? EdgeInsets.zero : EdgeInsets.only(left: max(0, widget.left - 12), right: max(0, widget.right - 12)),
                 child: Container(
                   constraints: const BoxConstraints(maxHeight: 220),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(color: (C.light ? C.s4 : C.s6).withValues(alpha: .9), border: Border.all(color: C.line), borderRadius: BorderRadius.circular(R.md), boxShadow: Sh.lifted),
-                  child: SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), child: widget.block(drag.block, () => -1)),
+                  child: SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), child: widget.block(inside?.$4 ?? drag.block, () => -1)),
                 ),
               ),
             ),
           ),
         ),
+        if (!AppState.instance.setting<bool>(_known, false) && ColumnsView.fits(context, _width, 2))
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: Sp.lg,
+            child: IgnorePointer(
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
+                  decoration: BoxDecoration(color: C.s5, borderRadius: BorderRadius.circular(R.pill), border: Border.all(color: C.line)),
+                  child: Text(tr('Drop it on one side of another block to put them side by side', 'Suéltalo en un lado de otro bloque para ponerlos juntos'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.text2)),
+                ),
+              ),
+            ),
+          ),
         AnimatedPositioned(
+          key: ValueKey(upright),
           duration: reduceMotion ? Duration.zero : Mo.fast,
           curve: Mo.settle,
-          left: max(0, widget.left - 9),
-          right: widget.right,
-          top: (mark ?? _at.dy) - 3,
-          height: 7,
-          child: AnimatedOpacity(opacity: mark == null ? 0 : 1, duration: Mo.fast, child: const CustomPaint(painter: _MarkPainter())),
+          left: (mark?.$1.left ?? max(0, widget.left - 9)) - (upright ? 3.5 : 0),
+          width: upright ? 7 : (mark?.$1.width ?? max(0, _width)),
+          top: (mark?.$1.top ?? _at.dy) - (upright ? 0 : 3),
+          height: upright ? mark.$1.height : 7,
+          child: IgnorePointer(child: AnimatedOpacity(opacity: mark == null ? 0 : 1, duration: Mo.fast, child: CustomPaint(painter: _MarkPainter(upright)))),
         ),
       ],
     ]);
   }
 
-  static double _gap(NoteBlock a, NoteBlock b) {
-    if (a.kind == BlockKind.item && b.kind == BlockKind.item) return 5;
-    if (b.kind == BlockKind.heading) return 18;
-    if (a.kind == BlockKind.heading) return 6;
-    return 12;
-  }
 }
 
 class _FlowRow extends StatefulWidget {
@@ -445,6 +630,8 @@ class _FlowRow extends StatefulWidget {
     required this.touch,
     required this.fixed,
     required this.dragging,
+    required this.hold,
+    required this.wide,
     required this.idle,
     required this.settle,
     required this.offset,
@@ -458,6 +645,10 @@ class _FlowRow extends StatefulWidget {
   });
   final double left, right, gapTop;
   final bool touch, fixed, dragging, idle;
+
+  final bool hold;
+
+  final bool wide;
   final Animation<double> settle;
   final Offset Function() offset;
   final bool Function() landed;
@@ -473,12 +664,12 @@ class _FlowRowState extends State<_FlowRow> with AutomaticKeepAliveClientMixin {
   bool _h = false;
 
   @override
-  bool get wantKeepAlive => widget.dragging;
+  bool get wantKeepAlive => widget.hold;
 
   @override
   void didUpdateWidget(_FlowRow old) {
     super.didUpdateWidget(old);
-    if (old.dragging != widget.dragging) updateKeepAlive();
+    if (old.hold != widget.hold) updateKeepAlive();
   }
 
   @override
@@ -514,15 +705,16 @@ class _FlowRowState extends State<_FlowRow> with AutomaticKeepAliveClientMixin {
         onEnter: (_) => setState(() => _h = true),
         onExit: (_) => setState(() => _h = false),
         child: Stack(children: [
-          Padding(padding: EdgeInsets.only(left: w.left, right: w.right, top: w.gapTop), child: content),
+          Padding(padding: EdgeInsets.only(left: w.left - (w.wide ? ColumnsView.lane : 0), right: w.right, top: w.wide ? max(16, w.gapTop) : w.gapTop), child: content),
           if (!w.fixed)
             Positioned(
-              left: w.left - 26,
-              top: w.gapTop - 1,
+              left: w.wide ? w.left : w.left - 26,
+              right: w.wide ? w.right : null,
+              top: w.wide ? max(16, w.gapTop) - 16 : w.gapTop - 1,
               child: AnimatedOpacity(
                 opacity: (_h && w.idle) || w.dragging ? 1 : 0,
                 duration: Mo.fast,
-                child: BlockGrip(onStart: w.onStart, onMove: w.onMove, onEnd: w.onEnd, onCancel: w.onCancel, onMenu: w.onMenu),
+                child: Center(widthFactor: w.wide ? null : 1, heightFactor: 1, child: BlockGrip(flat: w.wide, onStart: w.onStart, onMove: w.onMove, onEnd: w.onEnd, onCancel: w.onCancel, onMenu: w.onMenu)),
               ),
             ),
         ]),
@@ -537,9 +729,10 @@ class _FlowRowState extends State<_FlowRow> with AutomaticKeepAliveClientMixin {
 }
 
 class BlockGrip extends StatefulWidget {
-  const BlockGrip({super.key, required this.onStart, required this.onMove, required this.onEnd, required this.onCancel, required this.onMenu});
+  const BlockGrip({super.key, this.flat = false, required this.onStart, required this.onMove, required this.onEnd, required this.onCancel, required this.onMenu});
   final void Function(Offset global) onStart, onMove, onMenu;
   final VoidCallback onEnd, onCancel;
+  final bool flat;
 
   @override
   State<BlockGrip> createState() => _BlockGripState();
@@ -579,10 +772,10 @@ class _BlockGripState extends State<BlockGrip> {
               },
               child: AnimatedContainer(
                 duration: Mo.fast,
-                width: 20,
-                height: 26,
+                width: widget.flat ? 34 : 20,
+                height: widget.flat ? 16 : 26,
                 decoration: BoxDecoration(color: _h || _down ? C.active : Colors.transparent, borderRadius: BorderRadius.circular(R.xs)),
-                child: CustomPaint(painter: _GripPainter(_h || _down ? C.text2 : C.dim)),
+                child: CustomPaint(painter: _GripPainter(_h || _down ? C.text2 : C.dim, widget.flat)),
               ),
             ),
           ),
@@ -591,25 +784,27 @@ class _BlockGripState extends State<BlockGrip> {
 }
 
 class _GripPainter extends CustomPainter {
-  _GripPainter(this.color);
+  _GripPainter(this.color, this.flat);
   final Color color;
+  final bool flat;
 
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()..color = color;
     for (final x in [-2.5, 2.5]) {
       for (final y in [-5.0, 0.0, 5.0]) {
-        canvas.drawCircle(size.center(Offset(x, y)), 1.35, p);
+        canvas.drawCircle(size.center(flat ? Offset(y, x) : Offset(x, y)), 1.35, p);
       }
     }
   }
 
   @override
-  bool shouldRepaint(_GripPainter o) => o.color != color;
+  bool shouldRepaint(_GripPainter o) => o.color != color || o.flat != flat;
 }
 
 class _MarkPainter extends CustomPainter {
-  const _MarkPainter();
+  const _MarkPainter(this.upright);
+  final bool upright;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -618,12 +813,19 @@ class _MarkPainter extends CustomPainter {
       ..color = C.text
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
+    if (upright) {
+      final x = size.width / 2;
+      canvas
+        ..drawLine(Offset(x, 10), Offset(x, max(11, size.height - 1)), p)
+        ..drawCircle(Offset(x, 3.5), 3, p);
+      return;
+    }
     canvas.drawLine(Offset(10, y), Offset(size.width - 1, y), p);
     canvas.drawCircle(Offset(3.5, y), 3, p);
   }
 
   @override
-  bool shouldRepaint(_MarkPainter o) => false;
+  bool shouldRepaint(_MarkPainter o) => o.upright != upright;
 }
 
 class _LandPainter extends CustomPainter {

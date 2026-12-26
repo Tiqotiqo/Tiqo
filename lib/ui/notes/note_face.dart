@@ -6,6 +6,7 @@ import '../../data/vault.dart';
 import '../../logic/flashcards.dart' show plainGaps;
 import '../../logic/emojis.dart' show stickersToEmoji;
 import '../../logic/note_blocks.dart';
+import '../../logic/note_columns.dart';
 import '../../logic/note_gaps.dart' show MarkSyntax;
 import '../../logic/note_inks.dart' show stripInk;
 import '../dots.dart' show pigment;
@@ -80,6 +81,10 @@ List<FaceLine> faceLines(String id, String body) {
           if (m != null) add(m[1] == null ? FaceKind.bullet : (m[1] == ' ' ? FaceKind.todo : FaceKind.done), plainLine(m[2]!));
         }
       case BlockKind.quote:
+        if (NoteColumns.parse(src) case final c?) {
+          add(FaceKind.quote, plainLine([if (c.title.isNotEmpty) c.title, for (final x in c.cols) x.text.replaceAll(RegExp(r'^```.*$', multiLine: true), '')].join(' · ')));
+          break;
+        }
         add(FaceKind.quote, plainLine(src.replaceAll(RegExp(r'^\s*> ?(\[!\w+\][+-]?)?', multiLine: true), '')));
       case BlockKind.table:
         add(FaceKind.piece, src.split('\n').first.split('|').map(plainLine).where((x) => x.isNotEmpty).join(' · '), icon: Ic.table);

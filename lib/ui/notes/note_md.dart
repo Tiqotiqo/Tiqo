@@ -11,7 +11,9 @@ import '../../logic/note_table.dart';
 import 'link_peek.dart';
 import 'marker_layer.dart';
 import '../../logic/note_blocks.dart';
+import '../../logic/note_columns.dart';
 import '../../logic/note_inks.dart';
+import 'note_columns.dart';
 import 'note_paint.dart';
 import '../kit.dart';
 import 'md_blocks.dart';
@@ -100,20 +102,36 @@ class NoteMd extends StatelessWidget {
       final t = NoteTableData.parse(data);
       if (t != null) return NoteTable(source: data, data: t, onSource: onSource!, folder: folder, trail: trail);
     }
+    if (!raw && data.startsWith('>')) {
+      final q = QuoteBox.parse(data);
+      if (q != null && q.columns) return ColumnsView(NoteColumns.of(q.title, q.body, kind: q.kind), folder: folder, trail: trail, depth: depth, onSource: onSource);
+      if (q != null) {
+        return Callout(
+          kind: q.kind,
+          fold: switch (q.fold) { '-' => true, '+' => false, _ => null },
+          source: '${q.title}\n${q.body}',
+          depth: depth,
+          trail: trail,
+          folder: folder,
+          onBody: onSource == null ? null : (s, label) => onSource!(q.withBody(s), label),
+        );
+      }
+    }
     var style = mdStyle(context);
     if (p != null) style = style.copyWith(p: p);
     if (align != null) style = style.copyWith(textAlign: switch (align!) { TextAlign.center => WrapAlignment.center, TextAlign.right => WrapAlignment.end, _ => WrapAlignment.start });
     var n = 0;
+    final checks = checksIn(data);
     final text = MarkerLayer(child: MarkdownBody(
       data: prepRich(raw ? data : linkify(prepEmbeds(numberRefs(plainFootnotes(data))))),
       softLineBreak: true,
       styleSheet: style,
-      builders: {'pre': RichBlockBuilder(styleSheet: style, depth: depth, trail: trail), 'math': InlineMathBuilder(), ...PaintBuilder.all(data), 'icon': IconBuilder(), 'ref': RefBuilder()},
+      builders: {'pre': RichBlockBuilder(styleSheet: style, depth: depth, trail: trail, folder: folder), 'math': InlineMathBuilder(), ...PaintBuilder.all(data), 'icon': IconBuilder(), 'ref': RefBuilder()},
       inlineSyntaxes: [RefSyntax(), InlineMathSyntax(), GapSyntax(), MarkSyntax(), ColorSyntax(), FootSyntax(), StickerSyntax(), IconSyntax(), TagSyntax()],
       imageBuilder: (uri, title, alt) => noteImage(context, uri, title, alt),
       onTapLink: (text, href, title) => openNoteLink(context, href, folder: folder),
       checkboxBuilder: (on) {
-        final i = n++;
+        final i = checks == 0 ? n++ : n++ % checks;
         final box = Padding(padding: const EdgeInsets.only(right: 9, top: 3), child: CheckMark(on));
         if (onCheck == null) return box;
         return MouseRegion(

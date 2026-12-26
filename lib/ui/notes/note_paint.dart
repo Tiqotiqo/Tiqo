@@ -31,8 +31,6 @@ Color inkOn(Color c) => _seen.putIfAbsent((c.toARGB32(), C.light), () {
       return out;
     });
 
-Color washOf(Color c) => c.withValues(alpha: C.light ? .24 : .34);
-
 class NoteFeet extends InheritedWidget {
   const NoteFeet({super.key, required this.notes, required super.child});
   final Map<String, String> notes;
@@ -104,7 +102,7 @@ class PaintBuilder extends MarkdownElementBuilder {
     }
     final s = switch (e.tag) {
       'tint' => ink == null ? st : st.copyWith(color: inkOn(ink)),
-      'mark' => st.copyWith(backgroundColor: ink == null ? markerTag : washOf(ink)),
+      'mark' => st.copyWith(backgroundColor: ink == null ? markerTag : inkTag(ink)),
       'gap' => st.copyWith(backgroundColor: C.veil(.07), decoration: TextDecoration.underline, decorationColor: C.dim, decorationThickness: 1.5),
       'strong' => st.copyWith(fontWeight: FontWeight.w700),
       'em' => st.copyWith(fontStyle: FontStyle.italic),

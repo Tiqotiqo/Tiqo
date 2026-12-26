@@ -23,7 +23,7 @@ import '../../app/lang.dart';
 
 abstract final class _G {
   static Color get bg => C.s2;
-  static Color get line => C.light ? const Color(0xFFD0D0D7) : const Color(0xFF333333);
+  static Color get line => C.light ? C.ghost : C.s7;
   static Color get node => C.muted;
   static Color get ghost => C.dim;
   static Color get tag => pigment(C.green);
@@ -58,7 +58,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
   late final Ticker _ticker = createTicker(_onTick);
   GraphSim? _sim;
   final Map<String, Offset> _keepPos = {};
-  String _signature = '';
+  String _signature = '', _shape = '';
 
   double _scale = 1;
   Offset _pan = Offset.zero;
@@ -74,8 +74,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
   bool _panning = false;
   bool _panel = NoteGraph.debugPanel;
   final Set<String> _sections = {
-    'filters',
-    if (NoteGraph.debugPanel) ...['colors'],
+    if (NoteGraph.debugPanel) ...['groups', 'more'],
   };
   final _focus = FocusNode();
 
@@ -141,6 +140,9 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
     final sig = '$h|${jsonEncode(_s.toJson())}|${_s.local ? _focusNote : ''}';
     if (sig == _signature && _sim != null) return;
     _signature = sig;
+    final shape = '$h|${_s.search}|${_s.tags}|${_s.existingOnly}|${_s.orphans}|${_s.local}|${_s.depth}|${_s.local ? _focusNote : ''}';
+    final same = shape == _shape && _sim != null, warm = _sim?.alpha ?? 0;
+    _shape = shape;
     for (final n in _sim?.nodes ?? const <GraphNode>[]) {
       _keepPos[n.id] = n.pos;
     }
@@ -186,7 +188,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
         _stepIntro();
       }
     } else {
-      _sim!.alpha = .35;
+      _sim!.alpha = same ? warm : .35;
     }
     _wake();
   }
@@ -402,6 +404,24 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
       _reveal = 0;
     });
     _wake();
+  }
+
+  void _reset() {
+    final before = jsonEncode(_s.toJson());
+    void put(GraphSettings to) => _set(() {
+          _s = to;
+          _fitted = false;
+          _resetGen++;
+        }, forces: true);
+    put(GraphSettings()..groups = _s.groups);
+    toast(context, tr('Graph settings reset', 'Ajustes del grafo restablecidos'), onUndo: () {
+      if (mounted) put(GraphSettings.fromJson(jsonDecode(before) as Map));
+    });
+  }
+
+  bool get _changed {
+    final now = _s.toJson()..remove('groups'), base = GraphSettings().toJson()..remove('groups');
+    return jsonEncode(now) != jsonEncode(base);
   }
 
   void _set(VoidCallback f, {bool forces = false}) {
@@ -816,12 +836,15 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
     ),
   );
 
-  Widget _slider(String label, double value, double lo, double hi, ValueChanged<double> onChanged, Color accent) => Padding(
+  Widget _slider(String label, double value, double lo, double hi, ValueChanged<double> onChanged, Color accent, {int? steps, (String, String)? ends}) => Padding(
     padding: const EdgeInsets.only(top: 6),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: _G.text)),
+        Row(children: [
+          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: _G.text))),
+          if (ends != null) Text(value <= lo + (hi - lo) * .4 ? ends.$1 : (value >= lo + (hi - lo) * .85 ? ends.$2 : ''), style: TextStyle(fontSize: Fs.xs, color: _G.faint)),
+        ]),
         SliderTheme(
           data: SliderThemeData(
             trackHeight: 3,
@@ -835,7 +858,7 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
           ),
           child: SizedBox(
             height: 32,
-            child: Slider(value: value.clamp(lo, hi), min: lo, max: hi, onChanged: onChanged),
+            child: Slider(value: value.clamp(lo, hi), min: lo, max: hi, divisions: steps, onChanged: onChanged),
           ),
         ),
       ],
@@ -889,10 +912,6 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                     style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text),
                   ),
                 ),
-                IconBtn(Ic.rotateCcw, tip: tr('Reset settings', 'Restaurar ajustes'), size: 40, iconSize: 15, onTap: () => _set(() {
-                  _s = GraphSettings()..groups = _s.groups;
-                  _resetGen++;
-                }, forces: true)),
                 IconBtn(Ic.x, tip: tr('Close', 'Cerrar'), size: 40, iconSize: 15, onTap: () => setState(() => _panel = false)),
               ],
             ),
@@ -903,31 +922,47 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _section('filters', tr('Filters', 'Filtros'), [
-                    TextFormField(
-                      key: ValueKey('q$_resetGen'),
-                      initialValue: _s.search,
-                      style: TextStyle(fontSize: Fs.sm, color: _G.text),
-                      cursorColor: C.text,
-                      decoration: _field(tr('Search: text, tag:#x, path:folder', 'Buscar: texto, tag:#x, path:carpeta')),
-                      onChanged: (t) => _set(() => _s.search = t, forces: true),
-                    ),
-                    const SizedBox(height: 6),
-                    _toggle(tr('Tags', 'Etiquetas'), _s.tags, (v) => _set(() => _s.tags = v, forces: true), accent),
-                    _toggle(tr('Only existing notes', 'Solo notas que existen'), _s.existingOnly, (v) => _set(() => _s.existingOnly = v, forces: true), accent),
-                    _toggle(tr('Orphans', 'Huérfanas'), _s.orphans, (v) => _set(() => _s.orphans = v, forces: true), accent),
-                    _toggle(
-                      tr('Local graph of the open note', 'Grafo local de la nota abierta'),
-                      _s.local,
-                      (v) => _set(() {
-                        _s.local = v;
-                        _fitted = false;
-                      }, forces: true),
-                      accent,
-                    ),
-                    if (_s.local) _slider(tr('Depth: ${_s.depth}', 'Profundidad: ${_s.depth}'), _s.depth.toDouble(), 1, 5, (v) => _set(() => _s.depth = v.round(), forces: true), accent),
-                  ]),
-                  _section('groups', tr('Groups', 'Grupos'), [
+                  SegTabs<bool>(
+                    dense: true,
+                    items: [(false, tr('All notes', 'Todas'), null), (true, tr('Around this one', 'Alrededor de esta'), null)],
+                    value: _s.local,
+                    onChanged: (v) => _set(() {
+                      _s.local = v;
+                      _fitted = false;
+                    }, forces: true),
+                  ),
+                  if (_s.local) _slider(tr('How far: ${_s.depth} ${_s.depth == 1 ? 'step' : 'steps'}', 'Hasta dónde: ${_s.depth} ${_s.depth == 1 ? 'salto' : 'saltos'}'), _s.depth.toDouble(), 1, 5, (v) => v.round() == _s.depth ? null : _set(() => _s.depth = v.round(), forces: true), accent, steps: 4),
+                  const SizedBox(height: Sp.md),
+                  TextFormField(
+                    key: ValueKey('q$_resetGen'),
+                    initialValue: _s.search,
+                    style: TextStyle(fontSize: Fs.sm, color: _G.text),
+                    cursorColor: C.text,
+                    decoration: _field(tr('Only notes that say…', 'Solo notas que digan…')),
+                    onChanged: (t) => _set(() => _s.search = t, forces: true),
+                  ),
+                  const SizedBox(height: Sp.sm),
+                  _toggle(tr('Tags', 'Etiquetas'), _s.tags, (v) => _set(() => _s.tags = v, forces: true), accent),
+                  _toggle(tr('Notes without links', 'Notas sin enlaces'), _s.orphans, (v) => _set(() => _s.orphans = v, forces: true), accent),
+                  _toggle(tr('Notes not created yet', 'Notas aún sin crear'), !_s.existingOnly, (v) => _set(() => _s.existingOnly = !v, forces: true), accent),
+                  _toggle(tr('Arrows', 'Flechas'), _s.arrows, (v) => _set(() => _s.arrows = v), accent),
+                  const SizedBox(height: Sp.sm),
+                  _slider(tr('Space between notes', 'Espacio entre notas'), _s.repelForce / 10, .3, 2, (v) => _set(() {
+                    _s
+                      ..repelForce = v * 10
+                      ..linkDistance = v * 250;
+                    _follow = true;
+                  }, forces: true), accent),
+                  _slider(tr('Dot size', 'Tamaño de los puntos'), _s.nodeSize, .4, 2.5, (v) => _set(() => _s.nodeSize = v), accent),
+                  _slider(tr('Names', 'Nombres'), _s.textFade, -3, 3, (v) => _set(() => _s.textFade = v), accent, ends: (tr('up close', 'de cerca'), tr('always', 'siempre'))),
+                  const SizedBox(height: Sp.sm),
+                  Container(height: 1, color: C.lineSoft),
+                  _section('groups', tr('Paint by group', 'Pintar por grupos'), [
+                    if (_s.groups.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: Sp.sm),
+                        child: Text(tr('Give a color to the notes that say something, have a tag (tag:exam) or live in a folder (path:maths).', 'Da un color a las notas que digan algo, lleven una etiqueta (tag:examen) o estén en una carpeta (path:mates).'), style: TextStyle(fontSize: Fs.xs, height: 1.4, color: _G.faint)),
+                      ),
                     for (var i = 0; i < _s.groups.length; i++)
                       Padding(
                         key: ObjectKey(_s.groups[i]),
@@ -973,38 +1008,21 @@ class _NoteGraphState extends State<NoteGraph> with SingleTickerProviderStateMix
                           onTap: () => _set(() => _s.groups.add(GraphGroup('', _groupColors[_s.groups.length % _groupColors.length])))),
                     ),
                   ]),
-                  _section('colors', tr('Colors', 'Colores'), [
-                    _toggle(tr('Each note\'s cover color', 'Color de la portada de cada nota'), _s.coverColors, (v) => _set(() => _s.coverColors = v, forces: true), accent),
+                  _section('more', tr('Colors and lines', 'Colores y líneas'), [
+                    _toggle(tr('Color of each cover', 'Color de cada portada'), _s.coverColors, (v) => _set(() => _s.coverColors = v), accent),
+                    _slider(tr('Line thickness', 'Grosor de las líneas'), _s.linkThickness, .4, 3, (v) => _set(() => _s.linkThickness = v), accent),
                     const SizedBox(height: 4),
-                    _colorRow(tr('Notes', 'Notas'), 'node', _G.node),
-                    _colorRow(tr('Links', 'Enlaces'), 'line', _G.line),
+                    _colorRow(tr('Lines', 'Líneas'), 'line', _G.line),
                     _colorRow(tr('Tags', 'Etiquetas'), 'tag', _G.tag),
-                    _colorRow(tr('Notes not created yet', 'Notas sin crear'), 'ghost', _G.ghost),
                     _colorRow(tr('Highlight', 'Resaltado'), 'accent', Tq.of(context).accent),
                     _colorRow(tr('Text', 'Texto'), 'text', _G.text),
                     _colorRow(tr('Background', 'Fondo'), 'bg', _G.bg),
-                    if (_s.colors.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: Sp.xs),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Btn(tr('Default colors', 'Colores por defecto'), icon: Ic.rotateCcw, dense: true, ghost: true, onTap: () => _set(() => _s.colors = {})),
-                        ),
-                      ),
                   ]),
-                  _section('display', tr('Display', 'Visualización'), [
-                    _toggle(tr('Arrows', 'Flechas'), _s.arrows, (v) => _set(() => _s.arrows = v), accent),
-                    _slider(tr('Text fade threshold', 'Umbral de desvanecimiento del texto'), _s.textFade, -3, 3, (v) => _set(() => _s.textFade = v), accent),
-                    _slider(tr('Node size', 'Tamaño de los nodos'), _s.nodeSize, .2, 4, (v) => _set(() => _s.nodeSize = v), accent),
-                    _slider(tr('Link thickness', 'Grosor de los enlaces'), _s.linkThickness, .2, 4, (v) => _set(() => _s.linkThickness = v), accent),
-                    const SizedBox(height: 10),
-                    SizedBox(width: double.infinity, child: Btn(tr('Animate', 'Animar'), icon: IcF.play, primary: true, onTap: _animate)),
-                  ]),
-                  _section('forces', tr('Forces', 'Fuerzas'), [
-                    _slider(tr('Center force', 'Fuerza central'), _s.centerForce, 0, 1, (v) => _set(() => _s.centerForce = v, forces: true), accent),
-                    _slider(tr('Repel force', 'Fuerza de repulsión'), _s.repelForce, 0, 20, (v) => _set(() => _s.repelForce = v, forces: true), accent),
-                    _slider(tr('Link force', 'Fuerza de los enlaces'), _s.linkForce, 0, 1, (v) => _set(() => _s.linkForce = v, forces: true), accent),
-                    _slider(tr('Link distance', 'Distancia de los enlaces'), _s.linkDistance, 30, 500, (v) => _set(() => _s.linkDistance = v, forces: true), accent),
+                  const SizedBox(height: Sp.md),
+                  Row(children: [
+                    Expanded(child: Btn(tr('See it grow', 'Ver cómo creció'), icon: IcF.play, dense: true, onTap: _animate)),
+                    const SizedBox(width: Sp.sm),
+                    Btn(tr('Reset', 'Restablecer'), dense: true, ghost: true, onTap: _changed ? _reset : null),
                   ]),
                 ],
               ),
