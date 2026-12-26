@@ -13,11 +13,15 @@ import '../../data/models.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../../mobile/m_kit.dart' show M;
+import '../tasks/priority_mark.dart';
 import '../tasks/task_detail.dart';
+import '../tasks/task_fx.dart' show finishTask;
 import '../../app/lang.dart';
 import '../calendar/blocks.dart' show Paint2;
 import '../motion/motion.dart' show StrikeText;
 import '../../app/theme.dart' show appFont;
+import '../../app/nav.dart';
+import '../tasks/quick_add.dart';
 
 class TimelineView extends StatefulWidget {
   const TimelineView({super.key, required this.tasks, this.sections = const [], this.listId});
@@ -308,7 +312,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
       case 'open':
         openTask(context, t);
       case 'done':
-        s.toggle(t);
+        finishTask(context, t);
       case 'milestone':
         s.update(t, (t) {
           t.milestone = !t.milestone;
@@ -339,7 +343,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
     final undated = <Task>[];
     for (final t in all) {
       if (t.begin == null) {
-        if (t.isOpen) undated.add(t);
+        if (t.shownOpen) undated.add(t);
         continue;
       }
       String key;
@@ -449,7 +453,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
     if (rows.isEmpty) {
       return Column(children: [
         _toolbar(context, 0, 0, group, canSection),
-        Expanded(child: EmptyState(icon: Ic.timeline, title: tr('Nothing to show', 'Nada que mostrar'), subtitle: tr('Tasks with a date show up here as bars', 'Las tareas con fecha aparecen aquí como barras'))),
+        Expanded(child: EmptyState(icon: Ic.timeline, title: tr('Your tasks along time', 'Tus tareas, a lo largo del tiempo'), subtitle: tr('Each task with a date is a bar you can move.', 'Cada tarea con fecha es una barra que se mueve.'), action: Btn(tr('Add a task for today', 'Añadir una tarea para hoy'), icon: Ic.plus, onTap: () => showQuickAddSheet(context, Nav.instance.sel, day: dateOnly(DateTime.now()))))),
       ]);
     }
 
@@ -735,6 +739,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
               ]),
             ),
             const SizedBox(width: Sp.sm),
+            if (t.priority != Priority.none) ...[PriorityMark(t.priority, size: 12, off: !t.isOpen), const SizedBox(width: 6)],
             if (t.due != null)
               Text(_d(t.due!), style: TextStyle(color: late ? C.late : C.faint, fontSize: Fs.xs, fontFeatures: const [FontFeature.tabularFigures()])),
           ]),

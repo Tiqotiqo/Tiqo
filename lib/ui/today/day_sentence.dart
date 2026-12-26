@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/soft_box.dart';
 import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../app/nav.dart';
@@ -23,7 +24,7 @@ class TodaySentence extends StatelessWidget {
     final today = dateOnly(now);
     final all = s.tasks.values.where((t) => t.deletedAt == null && !t.isNote && !t.template && (t.parentId == null || !s.tasks.containsKey(t.parentId)));
     final day = all.where((t) => t.due != null && dateOnly(t.due!) == today).toList();
-    final overdue = all.where((t) => t.shownOpen && (t.isOverdue(now) || !t.isOpen && dateOnly(t.due!).isBefore(today)) && dateOnly(t.due!) != today).toList();
+    final overdue = all.where((t) => t.isOpen && t.isOverdue(now) && dateOnly(t.due!) != today).toList();
     final habits = destOn(Dest.habits) ? s.habits.values.where((h) => !h.archived && h.scheduledOn(today)).toList() : <Habit>[];
     return DaySentence(
       greet: greet,
@@ -31,8 +32,8 @@ class TodaySentence extends StatelessWidget {
       today: today,
       now: now,
       label: tr('Today', 'Hoy'),
-      open: day.where((t) => t.shownOpen).toList(),
-      done: day.where((t) => !t.shownOpen).length,
+      open: day.where((t) => t.isOpen).toList(),
+      done: day.where((t) => !t.isOpen).length,
       overdue: overdue,
       habits: habits,
       habitsDone: habits.where((h) => h.doneOn(today)).length,
@@ -171,7 +172,7 @@ class SentenceText extends StatelessWidget {
       final last = out.lastOrNull;
       if (t.isNotEmpty && '.,;:'.contains(t[0]) && last is WidgetSpan && last.child is SentenceFact) {
         final f = last.child as SentenceFact;
-        out.last = WidgetSpan(alignment: last.alignment, child: SentenceFact(key: f.key, icon: f.icon, text: f.text, tint: f.tint, onTap: f.onTap, order: f.order, on: f.on, tail: t[0]));
+        out.last = WidgetSpan(alignment: last.alignment, child: SentenceFact(key: f.key, icon: f.icon, mark: f.mark, text: f.text, tint: f.tint, onTap: f.onTap, order: f.order, on: f.on, tail: t[0]));
         if (t.length > 1) out.add(TextSpan(text: t.substring(1), style: x.style));
       } else {
         out.add(x);
@@ -191,8 +192,9 @@ class SentenceText extends StatelessWidget {
 /// Al aparecer, los datos entran uno tras otro según [order]: el icono salta con un
 /// muelle y la cifra del principio cuenta desde cero.
 class SentenceFact extends StatefulWidget {
-  const SentenceFact({super.key, required this.icon, required this.text, required this.tint, this.onTap, this.order = 0, this.on = false, this.tail = ''});
+  const SentenceFact({super.key, required this.icon, this.mark, required this.text, required this.tint, this.onTap, this.order = 0, this.on = false, this.tail = ''});
   final IconData icon;
+  final Widget? mark;
   final String tail;
   final String text;
   final Color tint;
@@ -256,7 +258,7 @@ class _SentenceFactState extends State<SentenceFact> with SingleTickerProviderSt
               scale: .4 + .6 * _pop.value,
               child: Padding(
                 padding: const EdgeInsets.only(right: 5),
-                child: Icon(widget.icon, size: 22, color: widget.tint == C.text2 ? C.text : widget.tint),
+                child: widget.mark ?? Icon(widget.icon, size: 22, color: widget.tint == C.text2 ? C.text : widget.tint),
               ),
             ),
             Flexible(child: Text(text, style: DaySentence._white.copyWith(color: widget.tint == C.late ? C.late : null, fontFeatures: const [FontFeature.tabularFigures()]))),
@@ -282,7 +284,7 @@ class _SentenceFactState extends State<SentenceFact> with SingleTickerProviderSt
           child: AnimatedContainer(
             duration: Mo.fast,
             curve: Mo.ease,
-            decoration: BoxDecoration(color: widget.on ? C.picked : (h ? C.hover : Colors.transparent), borderRadius: BorderRadius.circular(R.xs + 3)),
+            decoration: SoftBox(color: widget.on ? C.picked : (h ? C.hover : Colors.transparent), borderRadius: BorderRadius.circular(R.xs + 3)),
           ),
         ),
         body,

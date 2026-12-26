@@ -14,6 +14,7 @@ import '../../logic/nlp.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../postits/postits.dart';
+import 'priority_mark.dart';
 import 'task_actions.dart';
 import 'task_extras.dart';
 import 'task_fx.dart';
@@ -29,6 +30,12 @@ final editTaskTitle = ValueNotifier<String?>(null);
 void openTask(BuildContext context, Task t) {
   final nav = Nav.instance;
   if (nav.wide) {
+    final over = ModalRoute.of(context);
+    if (over is PopupRoute && over.isCurrent) {
+      Navigator.of(context).pop();
+      nav.open(t.id);
+      return;
+    }
     nav.open(nav.openTask == t.id ? null : t.id);
     return;
   }
@@ -150,6 +157,7 @@ class _TaskDetailState extends State<TaskDetail> {
     final deps = [for (final d in task.dependsOn) ?s.tasks[d]];
     final waits = deps.where((d) => d.isOpen).toList();
     final side = phone ? M.side : Sp.xl;
+    final iconSide = touchUI(context) ? 40.0 : 32.0, air = (iconSide - 18) / 2;
     final done = !task.isOpen || TaskFx.instance.closing(task.id);
     void more(BuildContext bctx) {
       final box = bctx.findRenderObject() as RenderBox;
@@ -159,7 +167,7 @@ class _TaskDetailState extends State<TaskDetail> {
     return PostItTarget(place: 't:${task.id}', r: phone ? 0 : R.xl, child: Column(
       children: [
         Padding(
-          padding: phone ? const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, 0) : const EdgeInsets.fromLTRB(Sp.md, Sp.sm, Sp.md, 0),
+          padding: phone ? const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, 0) : EdgeInsets.fromLTRB(Sp.xl - air - 3.5, Sp.sm, Sp.xl - air - 1.5, 0),
           child: Row(
             children: [
               if (phone) MRound(Ic.chevronLeft, tip: tr('Back', 'Atrás'), onTap: widget.onClose) else IconBtn(Ic.mCloseRounded, onTap: widget.onClose, tip: tr('Close', 'Cerrar')),
@@ -186,15 +194,20 @@ class _TaskDetailState extends State<TaskDetail> {
               ),
               Builder(
                 builder: (bctx) {
-                  final icon = task.priority == Priority.none ? Ic.flag : IcF.flag;
-                  final tint = task.priority == Priority.none ? null : priorityColor(task.priority, C.muted);
                   Future<void> prio() async {
                     final box = bctx.findRenderObject() as RenderBox;
                     final p = await pickPriority(context, box.localToGlobal(Offset(0, box.size.height + 4)), task.priority);
                     if (p != null) s.update(task, (t) => t.priority = p);
                   }
 
-                  return phone ? MRound(icon, tip: tr('Priority', 'Prioridad'), color: tint, onTap: prio) : IconBtn(icon, tip: tr('Priority', 'Prioridad'), color: tint, onTap: prio);
+                  if (task.priority == Priority.none) return phone ? MRound(Ic.flag, tip: tr('Priority', 'Prioridad'), onTap: prio) : IconBtn(Ic.flag, tip: tr('Priority', 'Prioridad'), onTap: prio);
+                  final mark = PriorityMark(task.priority, size: 16);
+                  return Tooltip(
+                    message: tr('Priority: ${priorityNames[task.priority]!.toLowerCase()}', 'Prioridad: ${priorityNames[task.priority]!.toLowerCase()}'),
+                    child: phone
+                        ? MPress(onTap: prio, radius: M.tap / 2, child: Container(width: M.tap, height: M.tap, alignment: Alignment.center, decoration: BoxDecoration(color: M.card, shape: BoxShape.circle), child: mark))
+                        : Hover(onTap: prio, r: R.pill, scale: .92, builder: (_) => SizedBox(width: iconSide, height: iconSide, child: Center(child: mark))),
+                  );
                 },
               ),
               if (phone) const SizedBox(width: 6),

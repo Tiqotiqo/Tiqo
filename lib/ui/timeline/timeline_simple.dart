@@ -6,16 +6,19 @@ import 'package:provider/provider.dart';
 
 import '../../app/icons.dart';
 import '../../app/theme.dart';
-import '../kit.dart' show kSide, IconBtn;
+import '../kit.dart' show kSide, Btn, IconBtn;
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
+import '../tasks/priority_mark.dart';
 import '../tasks/task_detail.dart';
 import '../../app/lang.dart';
 import '../calendar/blocks.dart' show Paint2;
 import '../motion/motion.dart' show StrikeText;
+import '../../app/nav.dart';
+import '../tasks/quick_add.dart';
 
-List<Task> timelineOrder(List<Task> tasks) => tasks.where((t) => t.isOpen && t.due != null).toList()..sort((a, b) => (a.start ?? a.due!).compareTo(b.start ?? b.due!));
+List<Task> timelineOrder(List<Task> tasks) => tasks.where((t) => t.shownOpen && t.due != null).toList()..sort((a, b) => (a.start ?? a.due!).compareTo(b.start ?? b.due!));
 
 class TimelineSimple extends StatefulWidget {
   const TimelineSimple({super.key, required this.tasks});
@@ -116,7 +119,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
     );
 
     if (rows.isEmpty) {
-      return Column(children: [header, Expanded(child: EmptyState(icon: Ic.timeline, title: tr('No tasks', 'Sin tareas'), subtitle: tr('Add tasks with a date to see them here', 'Añade tareas con fecha para verlas aquí')))]);
+      return Column(children: [header, Expanded(child: EmptyState(icon: Ic.timeline, title: tr('Your tasks along time', 'Tus tareas, a lo largo del tiempo'), subtitle: tr('Each task with a date shows up here on its day.', 'Cada tarea con fecha aparece aquí en su día.'), action: Btn(tr('Add a task for today', 'Añadir una tarea para hoy'), icon: Ic.plus, onTap: () => showQuickAddSheet(context, Nav.instance.sel, day: dateOnly(DateTime.now())))))]);
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -144,6 +147,7 @@ class _TimelineSimpleState extends State<TimelineSimple> {
                         Expanded(
                           child: DefaultTextStyle.merge(style: TextStyle(fontSize: Fs.sm, color: t.isOpen ? tq.text : tq.muted), child: StrikeText(t.title, struck: !(t.isOpen), maxLines: 1, color: C.faint)),
                         ),
+                        if (t.priority != Priority.none) ...[const SizedBox(width: 6), PriorityMark(t.priority, size: 12, off: !t.isOpen)],
                         const SizedBox(width: 8),
                       ]),
                     ),

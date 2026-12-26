@@ -9,6 +9,7 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
+import '../dust.dart' show Leave;
 import '../kit.dart' show SegTabs, Hover, reduceMotion;
 import '../tasks/quick_add.dart';
 import '../tasks/task_tile.dart';
@@ -35,7 +36,7 @@ class _UpcomingViewState extends State<UpcomingView> {
     final first = days.first, last = days.last;
     final by = <DateTime, List<Task>>{};
     for (final t in s.tasks.values) {
-      if (t.deletedAt != null || t.isNote || t.due == null || !(t.isOpen || s.showCompleted)) continue;
+      if (t.deletedAt != null || t.isNote || t.due == null || !(t.shownOpen || s.showCompleted)) continue;
       final d = dateOnly(t.due!);
       if (d.isBefore(first) || d.isAfter(last)) continue;
       by.putIfAbsent(d, () => []).add(t);
@@ -190,7 +191,7 @@ class _UpcomingViewState extends State<UpcomingView> {
                   children: [
                     for (final d in days)
                       if (on(d).isNotEmpty || d == today)
-                        DragTarget<String>(
+                        Leave(key: ValueKey(d), ids: d == today ? const [] : [for (final t in on(d)) t.id], fades: true, child: DragTarget<String>(
                           onAcceptWithDetails: (det) => _drop(s, det.data, d),
                           builder: (ctx, cand, _) {
                             final items = on(d);
@@ -240,7 +241,7 @@ class _UpcomingViewState extends State<UpcomingView> {
                                   : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [label, const SizedBox(height: 8), list]),
                             );
                           },
-                        ),
+                        )),
                   ],
                 ),
         ),

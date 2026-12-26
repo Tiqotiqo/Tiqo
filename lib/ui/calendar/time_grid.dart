@@ -48,6 +48,47 @@ class _TimeGridState extends State<_TimeGrid> {
   Timer? _tick;
   double _pull = 0;
 
+  DateTime? _drawDay;
+  int _drawFrom = 0;
+  Offset _drawDown = Offset.zero, _drawAt = Offset.zero;
+
+  void _drawStart(DateTime d, Offset local, Offset global) {
+    _drawDay = d;
+    _drawDown = _drawAt = global;
+    _drawFrom = ((local.dy / hourH * 60 / _step).floor() * _step).clamp(0, _dayMin - _step);
+  }
+
+  void _draw(Offset global) {
+    final d = _drawDay;
+    final box = _cols[d]?.currentContext?.findRenderObject() as RenderBox?;
+    if (d == null || box == null) return;
+    _drawAt = global;
+    final to = _snap(box.globalToLocal(global).dy).clamp(0, _dayMin);
+    final a = min(_drawFrom, to), b = max(to < _drawFrom ? _drawFrom + _step : _drawFrom, to);
+    _show(_Live(d, a, max(_step, b - a)));
+  }
+
+  void _drawEnd() {
+    final d = _drawDay, l = _live;
+    _near(null);
+    _drawDay = null;
+    if (d == null || l == null) return;
+    if (l.len <= _step && (_drawAt - _drawDown).distance < 8) return _propose(d, _drawFrom);
+    _create(d, l.from, l.len);
+  }
+
+  void _drawCancel() {
+    _near(null);
+    if (_drawDay == null) return;
+    _drawDay = null;
+    _show(null);
+  }
+
+  void _propose(DateTime d, int at) {
+    final from = min(at ~/ 30 * 30, _dayMin - 60);
+    _create(d, from, 60);
+  }
+
   double get _firstHour {
     final now = DateTime.now();
     if (!widget.days.contains(dateOnly(now))) return 7.5;
@@ -94,6 +135,7 @@ class _TimeGridState extends State<_TimeGrid> {
     _pulling ??= Timer.periodic(const Duration(milliseconds: 16), (_) {
       if (!_scroll.hasClients) return;
       _scroll.jumpTo((_scroll.offset + _pull).clamp(0, _scroll.position.maxScrollExtent));
+      if (_drawDay != null) _draw(_drawAt);
     });
   }
 
@@ -151,6 +193,7 @@ class _TimeGridState extends State<_TimeGrid> {
     final rect = box == null ? null : box.localToGlobal(Offset(0, from / 60 * hourH)) & Size(box.size.width, len / 60 * hourH);
     await showNewAt(context, DateTime(d.year, d.month, d.day, 0, from), minutes: len, near: rect);
     if (mounted) _show(null);
+    _DrawHint.learned();
   }
 
   @override
@@ -223,6 +266,7 @@ class _TimeGridState extends State<_TimeGrid> {
               ]),
             ),
           if (!widget.bare) const SizedBox(height: Sp.xs),
+          if (!phone) Padding(padding: EdgeInsets.only(left: widget.bare ? Sp.md : gutter), child: const _DrawHint()),
           Expanded(
             key: _view,
             child: EdgeFade(
@@ -296,19 +340,6 @@ class _TimeGridState extends State<_TimeGrid> {
             }(),
         ];
         bool free(Offset p) => !rects.any((r) => r.contains(p));
-        var from = 0;
-        void drawTo(double dy) {
-          final to = _snap(dy).clamp(0, _dayMin);
-          final a = min(from, to), b = max(from, to);
-          _show(_Live(d, a, max(_step, b - a)));
-        }
-
-        void drawn() {
-          _near(null);
-          final l = _live;
-          if (l != null) _create(d, l.from, l.len);
-        }
-
         final live = _live;
         return DragTarget<Object>(
           onWillAcceptWithDetails: (det) => _dragged(det.data) != null,
@@ -326,21 +357,21 @@ class _TimeGridState extends State<_TimeGrid> {
           builder: (_, _, _) => RawGestureDetector(
             behavior: HitTestBehavior.opaque,
             gestures: {
-              TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(TapGestureRecognizer.new, (r) => r.onTapUp = (det) => _create(d, _snap(det.localPosition.dy, floor: true).clamp(0, _dayMin - 30), 30)),
+              TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(TapGestureRecognizer.new, (r) => r.onTapUp = (det) => _propose(d, _snap(det.localPosition.dy, floor: true))),
               _DrawDrag: GestureRecognizerFactoryWithHandlers<_DrawDrag>(
                 () => _DrawDrag()..dragStartBehavior = DragStartBehavior.down,
                 (r) => r
                   ..free = free
                   ..onStart = (det) {
-                    from = (det.localPosition.dy / hourH * 60 / _step).floor() * _step;
-                    drawTo(det.localPosition.dy);
+                    _drawStart(d, det.localPosition, det.globalPosition);
+                    _draw(det.globalPosition);
                   }
                   ..onUpdate = (det) {
-                    drawTo(det.localPosition.dy);
+                    _draw(det.globalPosition);
                     _near(det.globalPosition);
                   }
-                  ..onEnd = ((_) => drawn())
-                  ..onCancel = (() => _near(null)),
+                  ..onEnd = ((_) => _drawEnd())
+                  ..onCancel = _drawCancel,
               ),
               _DrawHold: GestureRecognizerFactoryWithHandlers<_DrawHold>(
                 _DrawHold.new,
@@ -348,14 +379,15 @@ class _TimeGridState extends State<_TimeGrid> {
                   ..free = free
                   ..onLongPressStart = (det) {
                     haptic(true);
-                    from = _snap(det.localPosition.dy, floor: true).clamp(0, _dayMin - 30);
-                    _show(_Live(d, from, 30));
+                    _drawStart(d, det.localPosition, det.globalPosition);
+                    _draw(det.globalPosition);
                   }
                   ..onLongPressMoveUpdate = (det) {
-                    drawTo(det.localPosition.dy);
+                    _draw(det.globalPosition);
                     _near(det.globalPosition);
                   }
-                  ..onLongPressEnd = (_) => drawn(),
+                  ..onLongPressEnd = ((_) => _drawEnd())
+                  ..onLongPressCancel = _drawCancel,
               ),
             },
             child: Stack(children: [
@@ -399,6 +431,46 @@ class _TimeGridState extends State<_TimeGrid> {
   }
 }
 
+class _DrawHint extends StatelessWidget {
+  const _DrawHint();
+
+  static const _key = 'gridHintSeen';
+
+  static void learned() {
+    if (!AppState.instance.setting(_key, false)) AppState.instance.setSetting(_key, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final seen = AppState.instance.setting(_key, false);
+    final touch = touchUI(context);
+    return AnimatedSize(
+      duration: reduceMotion ? Duration.zero : Mo.base,
+      curve: Mo.enter,
+      alignment: Alignment.topCenter,
+      child: seen
+          ? const SizedBox(width: double.infinity)
+          : Container(
+              margin: const EdgeInsets.only(bottom: Sp.sm),
+              padding: const EdgeInsets.fromLTRB(Sp.md, Sp.xs, Sp.xs, Sp.xs),
+              decoration: BoxDecoration(color: C.fill, borderRadius: BorderRadius.circular(R.md)),
+              child: Row(children: [
+                Expanded(
+                  child: Text(
+                    touch
+                        ? tr('Hold and drag over a gap to book that time. A tap books one hour.', 'Mantén pulsado y arrastra sobre un hueco para reservar ese rato. Un toque reserva una hora.')
+                        : tr('Drag over a gap to book that time. A click books one hour.', 'Arrastra sobre un hueco para reservar ese rato. Un clic reserva una hora.'),
+                    style: TextStyle(fontSize: Fs.xs, height: 1.35, fontWeight: FontWeight.w500, color: C.text2),
+                  ),
+                ),
+                const SizedBox(width: Sp.xs),
+                IconBtn(Ic.x, size: 28, iconSize: 14, tip: tr('Got it', 'Entendido'), onTap: learned),
+              ]),
+            ),
+    );
+  }
+}
+
 class _DrawDrag extends VerticalDragGestureRecognizer {
   _DrawDrag() : super(supportedDevices: {PointerDeviceKind.mouse, PointerDeviceKind.stylus});
   bool Function(Offset)? free;
@@ -422,9 +494,10 @@ class _Ghost extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
         final tall = c.maxHeight >= 44;
+        final long = c.maxHeight >= 96 && l.id == null;
         final time = _span(l.from, l.len);
         final st = TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w700, color: C.text, fontFeatures: [FontFeature.tabularFigures()]);
-        return Container(
+        final body = Container(
           clipBehavior: Clip.hardEdge,
           padding: EdgeInsets.symmetric(horizontal: c.maxWidth < 60 ? 4 : 8, vertical: tall ? 7 : 0),
           alignment: tall ? Alignment.topLeft : Alignment.centerLeft,
@@ -439,6 +512,12 @@ class _Ghost extends StatelessWidget {
             ]),
           ),
         );
+        return !long
+            ? body
+            : Stack(fit: StackFit.expand, children: [
+                body,
+                Positioned(left: c.maxWidth < 60 ? 4 : 8, bottom: 7, child: Text(fmtTime(DateTime(2000, 1, 1, 0, l.from + l.len)), style: st)),
+              ]);
       });
 }
 

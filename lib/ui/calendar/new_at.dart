@@ -17,8 +17,8 @@ Future<void> showNewAt(BuildContext context, DateTime when, {int minutes = 30, b
     transitionDuration: reduceMotion ? Duration.zero : Mo.panel,
     pageBuilder: (_, _, _) => Stack(children: [
       Positioned(
-        left: left.toDouble(),
-        top: top,
+        left: snapPx(context, left.toDouble()),
+        top: snapPx(context, top),
         width: w,
         child: Material(
           color: Colors.transparent,

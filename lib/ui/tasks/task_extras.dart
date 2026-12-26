@@ -15,7 +15,6 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../logic/note_gaps.dart';
-import '../../logic/reminders.dart';
 import '../kit.dart';
 import '../common.dart';
 import '../files/files_view.dart' show openBytes, fmtSize;
@@ -27,35 +26,6 @@ Task? resolveTaskLink(String text) {
   final m = RegExp(r'tiqo://task/([0-9a-fA-F-]{8,})').firstMatch(text);
   final id = m?[1] ?? text.trim();
   return AppState.instance.tasks[id];
-}
-
-const reminderChoices = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
-
-Future<int?> pickReminder(BuildContext context, {required bool allDay}) async {
-  final custom = TextEditingController();
-  final r = await showSqDialog<int>(
-    context,
-    width: 400,
-    scroll: true,
-    builder: (ctx) => SqAlert(
-      title: tr('Add reminder', 'Añadir recordatorio'),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [for (final m in reminderChoices) Chip2(describeReminder(m, allDay: allDay), raised: true, onTap: () => Navigator.pop(ctx, m))],
-          ),
-          const SizedBox(height: Sp.md),
-          Field(controller: custom, hint: tr('Other: minutes before', 'Otro: minutos antes'), icon: Ic.bell, onSubmit: (v) => Navigator.pop(ctx, int.tryParse(v.trim()))),
-        ],
-      ),
-    ),
-  );
-  Future.delayed(Mo.slow + const Duration(milliseconds: 200), custom.dispose);
-  return r;
 }
 
 class NotesEditor extends StatefulWidget {

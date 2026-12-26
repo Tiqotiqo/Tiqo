@@ -18,19 +18,26 @@ import 'ask_subtasks.dart';
 import 'task_actions.dart';
 import 'task_detail.dart';
 
+///
 class TaskFx extends ChangeNotifier {
-  TaskFx._();
+  TaskFx._() {
+    Nav.instance.addListener(_place);
+  }
   static final instance = TaskFx._();
 
-  final _phase = <String, int>{};
-  final _timers = <String, List<Timer>>{};
-  final _gone = <String>{};
+  final _timers = <String, Timer>{};
   final _rects = <String, Rect>{};
+  Object? _at;
 
-  bool closing(String id) => _phase.containsKey(id);
-  bool leaving(String id) => (_phase[id] ?? 0) > 1;
+  void _place() {
+    final n = Nav.instance;
+    final at = (n.dest, n.sel, n.tab, n.split);
+    if (at == _at) return;
+    _at = at;
+    Task.kept.clear();
+  }
 
-  bool takeReturn(Task t) => t.isOpen && _gone.remove(t.id);
+  bool closing(String id) => _timers.containsKey(id);
 
   Rect? takeRect(String id) => _rects.remove(id);
 
@@ -39,36 +46,21 @@ class TaskFx extends ChangeNotifier {
     WidgetsBinding.instance.addPostFrameCallback((_) => WidgetsBinding.instance.addPostFrameCallback((_) => _rects.remove(id)));
   }
 
-  void _set(String id, int? v) {
-    v == null ? _phase.remove(id) : _phase[id] = v;
+  void cancel(String id) {
+    final t = _timers.remove(id);
+    if (t == null) return;
+    t.cancel();
     notifyListeners();
   }
 
-  void cancel(String id) {
-    for (final t in _timers.remove(id) ?? const <Timer>[]) {
-      t.cancel();
-    }
-    if (_phase.containsKey(id)) _set(id, null);
-  }
-
-  void _run(Task t, VoidCallback done) {
-    final id = t.id;
+  void _run(String id, VoidCallback done) {
     if (reduceMotion) return done();
-    _set(id, 1);
-    _timers[id] = [
-      if (t.recurrence == null) Timer(const Duration(milliseconds: 300), () => _set(id, 2)),
-      Timer(const Duration(milliseconds: 560), () {
-        _timers.remove(id);
-        final r = rectOf(id);
-        if (r != null) {
-          _rects[id] = r;
-          WidgetsBinding.instance.addPostFrameCallback((_) => WidgetsBinding.instance.addPostFrameCallback((_) => _rects.remove(id)));
-        }
-        done();
-        if (!t.isOpen) _gone.add(id);
-        _set(id, null);
-      }),
-    ];
+    _timers[id] = Timer(const Duration(milliseconds: 560), () {
+      _timers.remove(id);
+      done();
+      notifyListeners();
+    });
+    notifyListeners();
   }
 
   static Rect? rectOf(String id) {
@@ -80,90 +72,61 @@ class TaskFx extends ChangeNotifier {
   }
 }
 
-Future<void> finishTask(BuildContext context, Task t) async {
+Future<void> finishTask(BuildContext context, Task t, {bool moved = false}) async {
   final s = AppState.instance;
   final fx = TaskFx.instance;
   if (t.inTrash || t.isNote) return;
   if (fx.closing(t.id)) return fx.cancel(t.id);
   if (!t.isOpen) {
+    if (!t.shownOpen) {
+      final from = TaskFx.rectOf(t.id);
+      if (from != null) fx.drop(t.id, from);
+      Wipe.instance.comeBack([t.id]);
+    }
     s.toggle(t);
     return;
   }
   final kids = t.recurrence == null && !Nav.instance.selecting ? s.openSubtasks(t) : const <Task>[];
   final all = kids.isEmpty ? true : await askSubtasks(context, t, kids);
   if (all == null || !context.mounted) return;
-  fx._run(t, () {
-    if (!t.isOpen) return;
-    all ? s.complete(t) : s.completeAlone(t);
+  if (moved) {
+    s.group(tr('Complete task', 'Completar tarea'), () {
+      if (t.column != null) s.update(t, (x) => x.column = null);
+      all ? s.complete(t, keep: false) : s.completeAlone(t);
+    });
+    Task.kept.remove(t.id);
     MascotCheer.fire();
-    doneToast(context, t);
+    return doneToast(context, t);
+  }
+  fx._run(t.id, () {
+    final now = s.tasks[t.id];
+    if (now == null || !now.isOpen) return;
+    all ? s.complete(now) : s.completeAlone(now);
+    MascotCheer.fire();
+    doneToast(context, now);
   });
 }
 
+DateTime _lastDone = DateTime(2000);
+
 void doneToast(BuildContext context, Task t) {
   final next = t.isOpen && t.recurrence != null && t.due != null;
-  toast(
-    context,
-    next ? tr('Done. Next: ${fmtDue(t, DateTime.now())}', 'Hecha. Siguiente: ${fmtDue(t, DateTime.now())}') : tr('Task completed', 'Tarea completada'),
-    undo: true,
-  );
+  final text = next ? tr('Done. Next: ${fmtDue(t, DateTime.now())}', 'Hecha. Siguiente: ${fmtDue(t, DateTime.now())}') : tr('Task completed', 'Tarea completada');
+  final now = DateTime.now();
+  final together = now.difference(_lastDone).inMilliseconds < 200;
+  _lastDone = now;
+  String many(int n) => n == 1 ? text : tr('$n tasks completed', '$n tareas completadas');
+  if (!together) endPile();
+  toast(context, text, undo: true, many: many);
 }
 
-class TaskLeave extends StatefulWidget {
-  const TaskLeave({super.key, required this.task, required this.child, this.enabled = true});
+class TaskLeave extends StatelessWidget {
+  const TaskLeave({super.key, required this.task, required this.child});
   final Task task;
   final Widget child;
-  final bool enabled;
 
   @override
-  State<TaskLeave> createState() => _TaskLeaveState();
-}
-
-class _TaskLeaveState extends State<TaskLeave> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 420), reverseDuration: const Duration(milliseconds: 250), value: 1);
-
-  @override
-  void initState() {
-    super.initState();
-    TaskFx.instance.addListener(_tick);
-    if (widget.enabled && !reduceMotion && TaskFx.instance.takeReturn(widget.task)) _c.forward(from: 0);
-  }
-
-  void _tick() {
-    if (!mounted || !widget.enabled) return;
-    if (TaskFx.instance.leaving(widget.task.id)) {
-      _c.reverse();
-    } else if (_c.value < 1 && _c.status != AnimationStatus.forward) {
-      _c.forward();
-    }
-  }
-
-  @override
-  void dispose() {
-    TaskFx.instance.removeListener(_tick);
-    _c.dispose();
-    super.dispose();
-  }
-
-  static const _in = SpringCurve(stiffness: 260, damping: 26);
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _c,
-        child: widget.child,
-        builder: (_, child) {
-          final out = _c.status == AnimationStatus.reverse;
-          final v = _c.value >= 1 ? 1.0 : (out ? 1 - Mo.settle.transform(1 - _c.value) : _in.transform(_c.value));
-          return ClipRect(
-            clipBehavior: v == 1 ? Clip.none : Clip.hardEdge,
-            child: Align(
-              alignment: Alignment.topCenter,
-              heightFactor: max(0, v),
-              child: Opacity(opacity: _c.value, child: Transform.translate(offset: Offset(out ? (1 - v) * 18 : 0, 0), child: child)),
-            ),
-          );
-        },
-      );
+  Widget build(BuildContext context) => Leave(ids: [task.id], child: child);
 }
 
 class TaskSpot extends StatefulWidget {
@@ -467,8 +430,7 @@ class _TaskKeysState extends State<TaskKeys> {
     }
     if (k == LogicalKeyboardKey.delete) {
       taskCursor.value = null;
-      dissolve(context, [t]);
-      toast(context, tr('Moved to trash', 'Movida a la papelera'), undo: true);
+      deleteTasks(context, [t]);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;

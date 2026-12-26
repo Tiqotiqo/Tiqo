@@ -1,3 +1,4 @@
+import 'priority_mark.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
@@ -18,7 +19,7 @@ import '../library/library_view.dart' show bookName;
 import '../pickers.dart';
 import 'due_picker.dart';
 import 'task_actions.dart';
-import 'task_extras.dart';
+import 'reminder_picker.dart';
 import 'task_fx.dart';
 
 class TaskSays extends StatelessWidget {
@@ -53,11 +54,11 @@ class TaskSays extends StatelessWidget {
       if (x.isNotEmpty) out.add(TextSpan(text: x));
     }
 
-    void fact(String text, void Function(BuildContext) tap, {IconData? icon, Color? dot, Color? color, String? tip}) {
+    void fact(String text, void Function(BuildContext) tap, {IconData? icon, Widget? mark, Color? dot, Color? color, String? tip}) {
       last = (tail) => WidgetSpan(
             alignment: PlaceholderAlignment.baseline,
             baseline: TextBaseline.alphabetic,
-            child: _Fact(text, tap, icon: icon, dot: dot, color: color ?? C.text, size: size, tip: tip, tail: tail),
+            child: _Fact(text, tap, icon: icon, mark: mark, dot: dot, color: color ?? C.text, size: size, tip: tip, tail: tail),
           );
       out.add(last!(''));
     }
@@ -93,7 +94,7 @@ class TaskSays extends StatelessWidget {
     say('.');
     if (t.priority != Priority.none) {
       say(tr(' ', ' Prioridad '));
-      fact(Lang.es ? priorityNames[t.priority]!.toLowerCase() : priorityNames[t.priority]!, (c) => _priority(c, t), icon: IcF.flag, color: C.text, dot: null, tip: tr('Change priority', 'Cambiar prioridad'));
+      fact(Lang.es ? priorityNames[t.priority]!.toLowerCase() : priorityNames[t.priority]!, (c) => _priority(c, t), icon: IcF.flag, mark: PriorityMark(t.priority), color: C.text, dot: null, tip: tr('Change priority', 'Cambiar prioridad'));
       say(tr(' priority.', '.'));
     }
     if (t.tags.isNotEmpty) {
@@ -113,7 +114,7 @@ class TaskSays extends StatelessWidget {
       say(tr(' I\'ll remind you ', ' Te aviso '));
       for (final (i, m) in t.reminders.indexed) {
         if (i > 0) say(i == t.reminders.length - 1 ? tr(' and ', ' y ') : ', ');
-        fact(_low(describeReminder(m, allDay: !t.hasTime)), (c) => _bell(c, t, m));
+        fact(_low(describeReminder(m, allDay: !t.hasTime)), (c) => _bell(c, t));
       }
       say('.');
     }
@@ -141,7 +142,7 @@ class TaskSays extends StatelessWidget {
     }
 
     final adds = <(IconData, String, void Function(BuildContext))>[
-      if (t.due != null && t.reminders.isEmpty) (Ic.bell, tr('Reminder', 'Aviso'), (c) => _bell(c, t, null)),
+      if (t.due != null && t.reminders.isEmpty) (Ic.bell, tr('Reminder', 'Aviso'), (c) => _bell(c, t)),
       (Ic.tag, tr('Tag', 'Etiqueta'), (c) => addTag(c, t)),
       if (!t.isNote && t.recurrence == null) (Ic.repeat, tr('Repeat', 'Repetir'), (c) => repeat(c, t)),
     ];
@@ -266,21 +267,12 @@ class TaskSays extends StatelessWidget {
     });
   }
 
-  static Future<void> _bell(BuildContext c, Task t, int? old) async {
-    final s = AppState.instance;
-    if (old != null) {
-      final r = await menuAt<String>(c, _under(c), [
-        MenuOpt('edit', tr('Change', 'Cambiar'), icon: Ic.bell),
-        MenuOpt('more', tr('Add another', 'Añadir otro'), icon: Ic.plus),
-        MenuOpt('del', tr('Remove', 'Quitar'), icon: Ic.x, danger: true),
-      ]);
-      if (r == 'del') s.update(t, (t) => t.reminders = [...t.reminders]..remove(old), label: tr('Remove reminder', 'Quitar recordatorio'));
-      if (r == null || r == 'del' || !c.mounted) return;
-      if (r == 'more') old = null;
-    }
-    final m = await pickReminder(c, allDay: !t.hasTime);
-    if (m == null || m < 0) return;
-    s.update(t, (t) => t.reminders = ({...t.reminders.where((x) => x != old), m}.toList()..sort()), label: tr('Reminder', 'Recordatorio'));
+  static Future<void> _bell(BuildContext c, Task t) async {
+    final l = await pickReminders(c, current: t.reminders, allDay: !t.hasTime, due: t.due);
+    if (l == null) return;
+    AppState.instance.update(t, (t) => t.reminders = l, label: tr('Reminder', 'Recordatorio'));
+    final said = reminderSaid(t, DateTime.now());
+    if (said != null && c.mounted) toast(c, said);
   }
 
   static Future<void> _start(BuildContext c, Task t) async {
@@ -349,10 +341,11 @@ class _RenderNoBaseline extends RenderProxyBox {
 }
 
 class _Fact extends StatelessWidget {
-  const _Fact(this.text, this.tap, {this.icon, this.dot, required this.color, required this.size, this.tip, this.tail = ''});
+  const _Fact(this.text, this.tap, {this.icon, this.mark, this.dot, required this.color, required this.size, this.tip, this.tail = ''});
   final String text;
   final void Function(BuildContext) tap;
   final IconData? icon;
+  final Widget? mark;
   final Color? dot;
   final Color color;
   final double size;
@@ -382,7 +375,7 @@ class _Fact extends StatelessWidget {
         ),
         Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (dot != null) SizedBox(width: 13, height: line, child: _NoBaseline(child: Align(alignment: Alignment.centerLeft, child: Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: dot))))),
-          if (icon != null) SizedBox(width: 18, height: line, child: Align(alignment: Alignment.centerLeft, child: Icon(icon, size: 13, color: C.muted))),
+          if (icon != null) SizedBox(width: 18, height: line, child: Align(alignment: Alignment.centerLeft, child: mark ?? Icon(icon, size: 13, color: C.muted))),
           Flexible(
             child: Text(text,
                 style: TextStyle(fontSize: size, height: 1.35, fontWeight: FontWeight.w600, letterSpacing: -.2, color: color, fontFeatures: const [FontFeature.tabularFigures()])),

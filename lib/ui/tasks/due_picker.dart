@@ -10,7 +10,7 @@ import '../common.dart';
 import '../kit.dart';
 import '../../app/icons.dart';
 import '../../app/lang.dart';
-import 'task_extras.dart' show pickReminder;
+import 'reminder_picker.dart';
 
 class DueResult {
   DueResult(this.due, this.hasTime, this.recurrence, {this.duration, this.reminders});
@@ -95,16 +95,12 @@ class _DueDialogState extends State<_DueDialog> {
           onSubmit: (_) => _done(),
         ),
         const SizedBox(height: Sp.sm + 2),
-        Row(children: [
-          for (final (i, (label, day)) in [(tr('Today', 'Hoy'), _today), (tr('Tomorrow', 'Mañana'), addDays(_today, 1)), (tr('Monday', 'Lunes'), nextMonday)].indexed) ...[
-            if (i > 0) const SizedBox(width: 6),
-            Expanded(child: PickChip(label: label, on: _day == day, onTap: () => _quick(day))),
-          ],
-          const SizedBox(width: 6),
-          Expanded(child: PickChip(label: tr('No date', 'Sin fecha'), onTap: () => Navigator.pop(context, DueResult(null, false, null, reminders: _bells == null ? null : [])))),
+        PickRow([
+          for (final (label, day) in [(tr('Today', 'Hoy'), _today), (tr('Tomorrow', 'Mañana'), addDays(_today, 1)), (tr('Monday', 'Lunes'), nextMonday)]) PickChip(label: label, on: _day == day, onTap: () => _quick(day)),
+          PickChip(label: tr('No date', 'Sin fecha'), onTap: () => Navigator.pop(context, DueResult(null, false, null, reminders: _bells == null ? null : []))),
         ]),
         const SizedBox(height: Sp.md),
-        DayGrid(value: _day, first: DateTime(2000), last: DateTime(2100), onPick: _quick),
+        DayGrid(value: _day, first: DateTime(2000), last: DateTime(2100), onPick: _quick, onAccept: _done),
         const SizedBox(height: Sp.sm),
         _Row(
           icon: Ic.clock,
@@ -121,7 +117,7 @@ class _DueDialogState extends State<_DueDialog> {
           label: tr('Duration', 'Duración'),
           value: _duration == null ? null : fmtLength(_duration!),
           onTap: () async {
-            final r = await menuAt<int>(context, TapOrigin.last ?? const Offset(200, 400), [for (final m in [15, 30, 45, 60, 90, 120, 180]) MenuOpt(m, fmtLength(m), selected: m == _duration)]);
+            final r = await pickLengthSq(context: context, initial: _duration);
             if (r != null) setState(() => _duration = r);
           },
           onClear: () => setState(() => _duration = null),
@@ -142,8 +138,8 @@ class _DueDialogState extends State<_DueDialog> {
             label: tr('Remind me', 'Avisarme'),
             value: _bells!.isEmpty ? null : _bells!.map((m) => describeReminder(m, allDay: _time == null)).join(', '),
             onTap: () async {
-              final m = await pickReminder(context, allDay: _time == null);
-              if (m != null && m >= 0 && !_bells!.contains(m)) setState(() => _bells = [..._bells!, m]..sort());
+              final l = await pickReminders(context, current: _bells!, allDay: _time == null, due: _due);
+              if (l != null && mounted) setState(() => _bells = l);
             },
             onClear: () => setState(() => _bells = []),
           ),

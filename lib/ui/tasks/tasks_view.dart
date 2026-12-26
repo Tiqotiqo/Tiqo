@@ -12,6 +12,7 @@ import '../kit.dart';
 import '../dust.dart';
 import '../home/start_card.dart' show replanLate;
 import '../lists/list_dialogs.dart';
+import 'priority_mark.dart';
 import 'quick_add.dart';
 import 'task_actions.dart';
 import 'task_fx.dart';
@@ -65,20 +66,26 @@ class _TasksViewState extends State<TasksView> {
 
   void _bump() => _rev++;
 
+  void _wiped() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
     AppState.instance.addListener(_bump);
+    Wipe.instance.addListener(_wiped);
   }
 
   @override
   void dispose() {
     AppState.instance.removeListener(_bump);
+    Wipe.instance.removeListener(_wiped);
     super.dispose();
   }
 
   List<Task> _tasks(AppState s, Sel sel) {
-    final key = (_rev, sel, _q, _prio, _fact);
+    final key = (_rev, sel, _q, _prio, _fact, Task.kept.length);
     if (key != _memoKey) {
       _memoKey = key;
       _memo = s.tasksFor(sel).where(_keep).toList();
@@ -237,6 +244,8 @@ class _TasksViewState extends State<TasksView> {
     ]);
   }
 
+  Widget _first() => Btn(tr('Add a task', 'Añadir una tarea'), icon: Ic.plus, onTap: Nav.instance.requestQuickAdd);
+
   Widget _buildList(BuildContext context, AppState s, Sel sel, List<Task> all, Tq tq, Nav nav, double width) {
     if (all.isEmpty) {
       _order = const [];
@@ -254,16 +263,16 @@ class _TasksViewState extends State<TasksView> {
       }
       return switch (sel.smart) {
         SmartList.trash => EmptyState(icon: Ic.trash2, title: tr('Trash is empty', 'Papelera vacía'), subtitle: tr('Deleted items stay here for 30 days', 'Lo borrado se guarda aquí 30 días')),
-        SmartList.today => EmptyState(icon: Ic.sun, title: tr('Nothing for today', 'Nada para hoy'), subtitle: tr('Enjoy the quiet, or write one small thing', 'Disfruta de la calma, o apunta algo pequeño')),
+        SmartList.today => EmptyState(icon: Ic.sun, title: tr('Nothing for today', 'Nada para hoy'), subtitle: tr('Enjoy the quiet, or write one small thing', 'Disfruta de la calma, o apunta algo pequeño'), action: _first()),
         SmartList.completed => EmptyState(icon: Ic.circleCheck, title: tr('Nothing completed yet', 'Aún nada completado'), subtitle: tr('The first one will show up here. A small one will do.', 'La primera aparecerá aquí. Vale una pequeña.')),
-        _ => EmptyState(icon: Ic.inbox, title: tr('A blank page', 'Una hoja en blanco'), subtitle: touchUI(context) ? tr('Tap + and write the first thing that comes to mind', 'Pulsa + y apunta lo primero que te venga') : tr('Write above the first thing that comes to mind', 'Escribe arriba lo primero que te venga')),
+        _ => EmptyState(icon: Ic.inbox, title: tr('A blank page', 'Una hoja en blanco'), subtitle: tr('Write the first thing that comes to mind. You can sort it later.', 'Apunta lo primero que te venga. Ya lo ordenarás.'), action: _first()),
       };
     }
     final groups = <(String key, String title, Color? color, List<Task> tasks)>[];
     final now = DateTime.now();
     final today = dateOnly(now);
-    final open = all.where((t) => t.status == TaskStatus.open || t.inTrash).toList();
-    final closed = all.where((t) => t.status != TaskStatus.open && !t.inTrash).toList();
+    final open = all.where((t) => t.shownOpen || t.inTrash).toList();
+    final closed = all.where((t) => !t.shownOpen && !t.inTrash).toList();
     final flat = sel.smart == SmartList.trash || sel.smart == SmartList.completed || sel.smart == SmartList.wontDo || sel.smart == SmartList.notes;
     final list = sel.listId == null ? null : s.lists[sel.listId];
 
@@ -355,6 +364,7 @@ class _TasksViewState extends State<TasksView> {
     final indent = nav.wide ? 170.0 : 0.0;
     for (final (key, title, color, tasks) in groups) {
       final collapsed = _collapsed.contains(key);
+      final left = flat || key == 'done' ? tasks.length : tasks.where((t) => t.isOpen).length;
       final sec = key.startsWith('sec-') ? list?.sections.where((x) => 'sec-${x.id}' == key).firstOrNull : null;
       if (title.isEmpty) {
         for (final t in tasks) {
@@ -406,7 +416,7 @@ class _TasksViewState extends State<TasksView> {
             ]),
             Padding(
               padding: const EdgeInsets.only(left: 22, top: 2),
-              child: Text('${tasks.length} ${tasks.length == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}',
+              child: Text('$left ${left == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}',
                   style: TextStyle(color: C.faint, fontSize: Fs.sm, fontFeatures: [FontFeature.tabularFigures()])),
             ),
             if (trailing != null) Transform.translate(offset: Offset(sec == null ? 10 : 16, 0), child: Padding(padding: const EdgeInsets.only(top: Sp.xs), child: trailing)),
@@ -423,7 +433,7 @@ class _TasksViewState extends State<TasksView> {
               child: Row(children: [
                 Flexible(child: FitText(title, minScale: .85, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: color ?? C.muted))),
                 const SizedBox(width: 6),
-                Text('${tasks.length}', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
+                Text('$left', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.dim, fontFeatures: [FontFeature.tabularFigures()])),
                 const SizedBox(width: 2),
                 AnimatedRotation(
                   turns: collapsed ? -.25 : 0,
@@ -441,13 +451,17 @@ class _TasksViewState extends State<TasksView> {
         ),
       );
       final shown = collapsed ? const <Task>[] : tasks;
-      final head = nav.wide ? shown.take(2).toList() : const <Task>[];
+      var beside = 0, slots = 0;
+      while (nav.wide && beside < shown.length && slots < 2) {
+        if (!Wipe.instance.has(shown[beside++].id)) slots++;
+      }
+      final head = shown.take(beside).toList();
+      final going = sec == null ? [for (final t in tasks) t.id] : const <String>[];
       final rest = shown.skip(head.length).toList();
       final headN = [for (final _ in head) i++];
       final lastIsHead = rest.isEmpty;
       rowKeys['g-$key'] = rows.length;
-      rows.add(() => DragTarget<String>(
-            key: ValueKey('g-$key'),
+      rows.add(() => Leave(key: ValueKey('g-$key'), ids: going, fades: true, child: DragTarget<String>(
             onWillAcceptWithDetails: (_) => sec != null || key == 'none',
             onAcceptWithDetails: (d) {
               final t = s.tasks[d.data];
@@ -469,7 +483,7 @@ class _TasksViewState extends State<TasksView> {
                     ])
                   : phoneLabel,
             ),
-          ));
+          )));
       for (var k = 0; k < rest.length; k++) {
         final t = rest[k];
         final n = i++;
@@ -483,8 +497,7 @@ class _TasksViewState extends State<TasksView> {
                 decoration: last ? BoxDecoration(border: Border(bottom: BorderSide(color: C.lineSoft))) : null,
                 child: tile(t, n),
               )
-            : Container(
-                key: ValueKey('r-${t.id}'),
+            : Leave(key: ValueKey('r-${t.id}'), ids: going, child: Container(
                 margin: EdgeInsets.only(bottom: last ? Sp.sm : 0),
                 padding: EdgeInsets.only(top: first ? 6 : 0, bottom: last ? 6 : 0),
                 decoration: BoxDecoration(
@@ -492,7 +505,7 @@ class _TasksViewState extends State<TasksView> {
                   borderRadius: BorderRadius.vertical(top: Radius.circular(first ? M.radius : 0), bottom: Radius.circular(last ? M.radius : 0)),
                 ),
                 child: tile(t, n),
-              ));
+              )));
       }
     }
     return LayoutBuilder(builder: (context, c) {
@@ -514,7 +527,7 @@ enum TaskFact {
   high,
   loose;
 
-  bool has(Task t, DateTime now) => t.isOpen && switch (this) {
+  bool has(Task t, DateTime now) => t.shownOpen && switch (this) {
         overdue => t.due != null && dateOnly(t.due!).isBefore(dateOnly(now)),
         week => t.due != null && !dateOnly(t.due!).isBefore(dateOnly(now)) && !dateOnly(t.due!).isAfter(addDays(dateOnly(now), 7)),
         high => t.priority == Priority.high,
@@ -537,7 +550,7 @@ class TasksTalk extends StatelessWidget {
     var order = 0;
     void chip(IconData icon, String t, {Color? tint, TaskFact? f}) => spans.add(WidgetSpan(
           alignment: PlaceholderAlignment.middle,
-          child: SentenceFact(key: ValueKey(f), icon: icon, text: t, tint: (tint ?? C.text2), order: order++, on: f != null && f == fact, onTap: f == null ? null : () => onFact(f)),
+          child: SentenceFact(key: ValueKey(f), icon: icon, mark: f == TaskFact.high ? const PriorityMark(Priority.high, size: 20) : null, text: t, tint: (tint ?? C.text2), order: order++, on: f != null && f == fact, onTap: f == null ? null : () => onFact(f)),
         ));
     if (open.isEmpty) {
       grey(tr('All caught up here. Nothing is waiting for you.', 'Aquí estás al día. No te espera nada.'));
@@ -578,7 +591,7 @@ class _Appear extends StatefulWidget {
 }
 
 class _AppearState extends State<_Appear> {
-  late final bool _play = widget.index < 14 && widget.seen.add(widget.id);
+  late final bool _play = widget.index < 14 && widget.seen.add(widget.id) && !Task.kept.containsKey(widget.id);
 
   @override
   Widget build(BuildContext context) =>
@@ -672,11 +685,9 @@ class SelectionBar extends StatelessWidget {
           ),
           IconBtn(
             Ic.trash2, tip: tr('Delete', 'Borrar'),
-            onTap: () async {
+            onTap: () {
               nav.clearSelection();
-              await dissolve(context, tasks);
-              if (!context.mounted) return;
-              toast(context, tr('${tasks.length} moved to trash', '${tasks.length} a la papelera'), undo: true);
+              deleteTasks(context, tasks);
             },
           ),
         ]),

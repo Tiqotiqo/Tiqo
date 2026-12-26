@@ -13,6 +13,8 @@ import 'due_picker.dart';
 import '../../app/icons.dart';
 import '../focus/focus_view.dart' show FocusController;
 import '../../logic/task_event.dart';
+import '../../mobile/m_sheet.dart' show mSheets;
+import 'priority_mark.dart';
 import 'task_extras.dart';
 import 'task_fx.dart';
 import '../../app/lang.dart';
@@ -75,7 +77,7 @@ Future<Priority?> pickPriority(BuildContext context, Offset? at, Priority curren
   return menuAt<Priority>(
     context,
     p,
-    [for (final pr in Priority.values.reversed) MenuOpt(pr, priorityNames[pr]!, icon: Ic.flag, color: priorityColor(pr, C.muted), selected: pr == current)],
+    [for (final pr in Priority.values.reversed) MenuOpt(pr, priorityNames[pr]!, icon: Ic.flag, mark: PriorityMark(pr, size: mSheets(context) ? 16 : 13), selected: pr == current)],
     title: tr('Priority', 'Prioridad'),
   );
 }
@@ -116,7 +118,7 @@ Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool from
             MenuOpt('ask', tr('Ask Tiqo', 'Pregúntale a Tiqo'), icon: Ic.chatAi),
             if (!lean) ...[
               MenuOpt('date', tr('Date', 'Fecha'), icon: Ic.calendar, divider: true),
-              MenuOpt('priority', tr('Priority', 'Prioridad'), icon: Ic.flag),
+              MenuOpt('priority', tr('Priority', 'Prioridad'), icon: Ic.flag, mark: task.priority == Priority.none ? null : PriorityMark(task.priority)),
               MenuOpt('move', tr('Move to list', 'Mover a lista'), icon: Ic.folderInput),
             ],
             MenuOpt('pin', task.pinned ? tr('Unpin', 'Desfijar') : tr('Pin to top', 'Fijar arriba'), icon: Ic.pin),
@@ -143,7 +145,7 @@ Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool from
       s.restore(task);
     case 'purge':
       s.purge(task);
-      toast(context, tr('Deleted', 'Borrada'), undo: true);
+      toast(context, tr('Deleted forever', 'Borrada para siempre'), undo: true, many: (n) => n == 1 ? tr('Deleted forever', 'Borrada para siempre') : tr('$n deleted forever', '$n borradas para siempre'));
     case 'toggle':
       finishTask(context, task);
     case 'ask':
@@ -201,9 +203,6 @@ Future<void> showTaskMenu(BuildContext context, Task task, Offset at, {bool from
       s.saveAsTemplate(task);
       toast(context, tr('Template saved', 'Plantilla guardada'));
     case 'delete':
-      await dissolve(context, [task]);
-      if (!context.mounted) return;
-      if (Nav.instance.openTask == task.id) Nav.instance.open(null);
-      toast(context, tr('Moved to trash', 'Movida a la papelera'), undo: true);
+      deleteTasks(context, [task]);
   }
 }

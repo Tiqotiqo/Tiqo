@@ -1,3 +1,4 @@
+import 'priority_mark.dart';
 import 'dart:math' show pi;
 
 import 'package:flutter/material.dart';
@@ -186,7 +187,7 @@ class _QuickAddState extends State<QuickAdd> {
       case TokenKind.priority:
         if (!anchor.mounted) return;
         final v = await menuAt<Priority>(anchor, at, [
-          for (final x in [Priority.high, Priority.medium, Priority.low, Priority.none]) MenuOpt(x, priorityNames[x]!, icon: Ic.flag),
+          for (final x in [Priority.high, Priority.medium, Priority.low, Priority.none]) MenuOpt(x, priorityNames[x]!, icon: Ic.flag, mark: PriorityMark(x), selected: x == (p.priority ?? Priority.none)),
         ]);
         if (v == null || !mounted) return;
         _c.rewrite({TokenKind.priority}, priorityWord(v, es: Lang.es));
@@ -219,7 +220,7 @@ class _QuickAddState extends State<QuickAdd> {
       }
       if (p.recurrence != null) chips.add(_chip(Ic.repeat, describeRecurrence(p.recurrence!), t.accent));
       if (p.duration != null) chips.add(_chip(Ic.timer, '${p.duration} min', t.accent));
-      if (p.priority != null) chips.add(_chip(Ic.flag, priorityNames[p.priority]!, priorityColor(p.priority!, t.muted), edit: TokenKind.priority));
+      if (p.priority != null) chips.add(_chip(Ic.flag, priorityNames[p.priority]!, priorityColor(p.priority!, t.muted), edit: TokenKind.priority, mark: PriorityMark(p.priority!, size: 12)));
       if (p.listName != null) chips.add(_chip(Ic.list, p.listName!, C.amber, edit: TokenKind.list));
       for (final tag in p.tags) {
         chips.add(_chip(Ic.hash, tag, C.green));
@@ -318,28 +319,28 @@ class _QuickAddState extends State<QuickAdd> {
     );
   }
 
-  Widget _chip(IconData icon, String label, Color c, {TokenKind? edit}) => Entrance(
+  Widget _chip(IconData icon, String label, Color c, {TokenKind? edit, Widget? mark}) => Entrance(
     offset: 6,
     child: edit == null
-        ? _chipBody(icon, label, c)
+        ? _chipBody(icon, label, c, mark)
         : Builder(
             builder: (bc) => MouseRegion(
               cursor: SystemMouseCursors.click,
               child: GestureDetector(
                 onTap: () => _edit(edit, bc),
-                child: Tooltip(message: tr('Change', 'Cambiar'), child: _chipBody(icon, label, c)),
+                child: Tooltip(message: tr('Change', 'Cambiar'), child: _chipBody(icon, label, c, mark)),
               ),
             ),
           ),
   );
 
-  Widget _chipBody(IconData icon, String label, Color c) => Container(
+  Widget _chipBody(IconData icon, String label, Color c, [Widget? mark]) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(color: c.withValues(alpha: .14), borderRadius: BorderRadius.circular(999)),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 12, color: C.ink(c)),
+        mark ?? Icon(icon, size: 12, color: C.ink(c)),
         const SizedBox(width: 4),
         Text(
           label,
@@ -409,12 +410,12 @@ class _Example extends StatelessWidget {
   }
 }
 
-Future<void> showQuickAddSheet(BuildContext context, Sel sel) {
+Future<void> showQuickAddSheet(BuildContext context, Sel sel, {DateTime? day}) {
   return showSqDialog(
     context,
     builder: (ctx) => Padding(
       padding: const EdgeInsets.all(16),
-      child: QuickAdd(sel: sel, autofocus: true),
+      child: QuickAdd(sel: sel, day: day, autofocus: true),
     ),
   );
 }

@@ -19,7 +19,8 @@ import 'quick_add.dart';
 import 'task_actions.dart';
 import 'task_detail.dart';
 import 'task_fx.dart';
-import 'task_tile.dart' show StepDots;
+import 'priority_mark.dart';
+import 'task_tile.dart' show HushedMeta, StepDots, repeats;
 import '../../app/lang.dart';
 import '../motion/motion.dart' show StrikeText;
 
@@ -162,7 +163,7 @@ class _FilterButton extends StatelessWidget {
       items: () => [
         MenuOpt(-1, tr('All', 'Todas'), icon: Ic.list, selected: prio == null),
         for (final (i, p) in [Priority.high, Priority.medium, Priority.low, Priority.none].indexed)
-          MenuOpt(p.index, priorityNames[p]!, icon: Ic.flag, color: priorityColor(p, bMuted), selected: prio == p, divider: i == 0),
+          MenuOpt(p.index, priorityNames[p]!, icon: Ic.flag, mark: PriorityMark(p), selected: prio == p, divider: i == 0),
       ],
       child: IgnorePointer(
         child: round
@@ -265,7 +266,6 @@ class _BoardState extends State<Board> {
       Expanded(
         child: LayoutBuilder(builder: (context, box) => _ColWidth(
           scroll: _scroll,
-          done: !bySection && !_hidden(s).contains('done'),
           width: ((box.maxWidth - side * 2 - (cols.length <= 4 ? 150 : 0)) / cols.length - 12).clamp(300, 420),
           child: EdgeFade(
           horizontal: true,
@@ -321,17 +321,19 @@ class _BoardState extends State<Board> {
     final custom = _custom(s);
     final ids = {for (final c in custom) c['id'] as String};
     final hidden = _hidden(s);
-    final open = all.where((t) => t.isOpen && (t.column == null || !ids.contains(t.column)));
+    final open = all.where((t) => t.shownOpen && (t.column == null || !ids.contains(t.column)));
     final since = addDays(DateTime.now(), -14);
-    final done = all.where((t) => t.isDone && (t.completedAt?.isAfter(since) ?? false)).toList()
+    final done = all.where((t) => t.isDone && !t.shownOpen && (t.completedAt?.isAfter(since) ?? false)).toList()
       ..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
     void toStage(Task t, int st) {
-      if (t.column != null) s.update(t, (x) => x.column = null, label: tr('Move column', 'Mover columna'));
-      if (st == 2 && t.isOpen) {
-        finishTask(context, t);
-      } else {
-        s.setStage(t, st);
+      if (st == 2) {
+        if (t.isOpen) finishTask(context, t, moved: true);
+        return;
       }
+      s.group(tr('Move column', 'Mover columna'), () {
+        if (t.column != null) s.update(t, (x) => x.column = null, label: tr('Move column', 'Mover columna'));
+        s.setStage(t, st);
+      });
     }
 
     void toCustom(Task t, String id) {
@@ -348,7 +350,7 @@ class _BoardState extends State<Board> {
         hint: tr('What\'s next to start', 'Lo que toca empezar'),
         icon: Ic.circleDashed,
         color: bMuted,
-        tasks: open.where((t) => s.stageOf(t) == 0).toList(),
+        tasks: open.where((t) => s.laneOf(t) == 0).toList(),
         accept: (t) => toStage(t, 0),
         onHide: hide('todo'),
       ),
@@ -359,7 +361,7 @@ class _BoardState extends State<Board> {
         hint: tr('What you\'re working on', 'Lo que tienes entre manos'),
         icon: Ic.timer,
         color: bText,
-        tasks: open.where((t) => s.stageOf(t) == 1).toList(),
+        tasks: open.where((t) => s.laneOf(t) == 1).toList(),
         accept: (t) => toStage(t, 1),
         onAdded: (t) => s.setStage(t, 1),
         onHide: hide('doing'),
@@ -370,7 +372,7 @@ class _BoardState extends State<Board> {
           title: c['name'] as String? ?? tr('Column', 'Columna'),
           icon: Ic.mRadioButtonUnchecked,
           color: Color((c['color'] as num?)?.toInt() ?? 0xFF8A8A90),
-          tasks: all.where((t) => t.isOpen && t.column == c['id']).toList(),
+          tasks: all.where((t) => t.shownOpen && t.column == c['id']).toList(),
           accept: (t) => toCustom(t, c['id'] as String),
           onAdded: (t) => s.update(t, (x) => x.column = c['id'] as String, label: tr('Move column', 'Mover columna')),
           onRename: () => _newCol(context, s, edit: c),
@@ -398,7 +400,7 @@ class _BoardState extends State<Board> {
   }
 
   List<Widget> _sectionCols(AppState s, TaskList list) {
-    final tasks = s.tasksFor(Sel.list(list.id)).where((t) => t.isOpen && t.parentId == null).where(filter).toList();
+    final tasks = s.tasksFor(Sel.list(list.id)).where((t) => t.shownOpen && t.parentId == null).where(filter).toList();
     final known = list.sections.map((x) => x.id).toSet();
     final loose = tasks.where((t) => t.sectionId == null || !known.contains(t.sectionId)).toList();
     void move(Task t, String? id) {
@@ -424,12 +426,10 @@ class _BoardState extends State<Board> {
 }
 
 class _ColWidth extends InheritedWidget {
-  const _ColWidth({required this.width, required this.scroll, required this.done, required super.child});
+  const _ColWidth({required this.width, required this.scroll, required super.child});
   final double width;
   final ScrollController scroll;
-  final bool done;
 
-  static bool keeps(BuildContext context) => context.getInheritedWidgetOfExactType<_ColWidth>()?.done ?? true;
 
   static void pan(BuildContext context, double x) {
     final c = context.getInheritedWidgetOfExactType<_ColWidth>()?.scroll;
@@ -489,7 +489,7 @@ class _ColumnState extends State<_Column> {
   Widget _card(BuildContext context, Task t) {
     final s = AppState.instance;
     final w = _ColWidth.of(context) - _colPad * 2;
-    final card = BoardCard(key: ValueKey(t.id), task: t, stays: _ColWidth.keeps(context), showList: widget.sel.listId == null);
+    final card = BoardCard(key: ValueKey(t.id), task: t, showList: widget.sel.listId == null);
     final lifted = Material(color: Colors.transparent, child: SizedBox(width: w, child: TweenAnimationBuilder<double>(tween: Tween(begin: 0, end: 1), duration: Mo.slow, curve: Mo.settle, builder: (_, v, child) => Transform.rotate(angle: -.02 * v, child: Transform.scale(scale: 1 + .02 * v, child: child)), child: BoardCard(task: t, lifted: true))));
     final hole = _DropHole(child: BoardCard(task: t, lifted: true));
     void move(DragUpdateDetails d) => _ColWidth.pan(context, d.globalPosition.dx);
@@ -563,7 +563,7 @@ class _ColumnState extends State<_Column> {
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     alignment: Alignment.center,
                     
-                    child: Text('${widget.tasks.length}',
+                    child: Text('${widget.canAdd ? widget.tasks.where((t) => t.isOpen).length : widget.tasks.length}',
                         style: TextStyle(color: widget.color == bText || widget.color == bMuted ? C.muted : tintInk(widget.color), fontSize: Fs.xxs, height: 1, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()])),
                   ),
                 ]),
@@ -599,9 +599,13 @@ class _ColumnState extends State<_Column> {
           Expanded(
             child: EdgeFade(top: 16, bottom: 40, child: ListView(padding: EdgeInsets.zero, children: [
               for (final t in widget.tasks)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _card(context, t),
+                TaskLeave(
+                  key: ValueKey(t.id),
+                  task: t,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _card(context, t),
+                  ),
                 ),
               if (widget.tasks.isEmpty)
                 Container(
@@ -659,11 +663,9 @@ class _AddRowState extends State<_AddRow> {
 }
 
 class BoardCard extends StatefulWidget {
-  const BoardCard({super.key, required this.task, this.lifted = false, this.stays = true, this.showList = false});
+  const BoardCard({super.key, required this.task, this.lifted = false, this.showList = false});
   final Task task;
   final bool lifted;
-
-  final bool stays;
   final bool showList;
   @override
   State<BoardCard> createState() => _BoardCardState();
@@ -764,10 +766,10 @@ class _BoardCardState extends State<BoardCard> {
     }
     final list = widget.showList ? s.listOf(t) : null;
     final bits = <Widget>[
-      if (t.priority != Priority.none) _PrioBars(t.priority),
+      if (t.priority != Priority.none) Tooltip(message: priorityNames[t.priority]!, child: PriorityMark(t.priority, off: !t.isOpen)),
       if (due != null) Text(t.hasTime ? '$due, ${fmtTime(t.due!)}' : due, style: TextStyle(color: dueColor, fontSize: Fs.xs, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
       if (s.isBlocked(t)) Tooltip(message: tr('Blocked', 'Bloqueada'), child: Icon(Ic.lock, size: 13, color: bMuted)),
-      if (t.recurrence != null) Icon(Ic.repeat, size: 13, color: bMuted),
+      if (repeats(t)) Icon(Ic.repeat, size: 13, color: bMuted),
       if (t.notes.isNotEmpty) Icon(Ic.alignLeft, size: 13, color: bMuted),
       if (list != null) _Dotted(list.name, list.colorValue),
       for (final tag in t.tags.take(3)) _Dotted(tag, tagColor(tag)),
@@ -801,13 +803,13 @@ class _BoardCardState extends State<BoardCard> {
             ),
           ),
         ]),
-        if (!done && (bits.isNotEmpty || total > 0))
+        if (t.shownOpen && (bits.isNotEmpty || total > 0))
           Padding(
             padding: const EdgeInsets.only(left: 34, top: 7),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            child: HushedMeta(on: done, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(child: Wrap(spacing: 10, runSpacing: 5, crossAxisAlignment: WrapCrossAlignment.center, children: bits)),
               if (total > 0) Padding(padding: const EdgeInsets.only(left: 12), child: StepDots(doneN, total)),
-            ]),
+            ])),
           ),
       ]),
     );
@@ -825,7 +827,7 @@ class _BoardCardState extends State<BoardCard> {
         ),
       ),
     );
-    return TaskLeave(task: t, enabled: !widget.stays, child: CursorMark(id: t.id, r: _cardR, child: TaskSpot(id: t.id, child: card)));
+    return CursorMark(id: t.id, r: _cardR, child: TaskSpot(id: t.id, child: card));
   }
 }
 
@@ -840,33 +842,6 @@ class _Dotted extends StatelessWidget {
         const SizedBox(width: 5),
         Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: bMuted, fontSize: Fs.xs, fontWeight: FontWeight.w500))),
       ]);
-}
-
-class _PrioBars extends StatelessWidget {
-  const _PrioBars(this.p);
-  final Priority p;
-  @override
-  Widget build(BuildContext context) {
-    final n = switch (p) {
-      Priority.high => 3,
-      Priority.medium => 2,
-      Priority.low => 1,
-      Priority.none => 0,
-    };
-    final c = p == Priority.high ? C.red : C.text2;
-    return Tooltip(
-      message: priorityNames[p]!,
-      child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-        for (var i = 0; i < 3; i++)
-          Container(
-            width: 3,
-            height: 5.0 + i * 3,
-            margin: const EdgeInsets.only(right: 1.5),
-            decoration: BoxDecoration(color: i < n ? c : C.ghost, borderRadius: BorderRadius.circular(1)),
-          ),
-      ]),
-    );
-  }
 }
 
 class _DropHole extends StatelessWidget {

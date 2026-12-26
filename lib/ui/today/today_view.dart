@@ -13,6 +13,7 @@ import '../../app/shell.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
+import '../dust.dart' show Leave;
 import '../calendar/calendar_view.dart' show DayHours;
 import '../habits/habits_view.dart';
 import '../home/start_card.dart';
@@ -27,6 +28,7 @@ import '../review/day_review.dart';
 import '../review/week_review.dart';
 import '../../app/lang.dart';
 import '../motion/motion.dart' show StrikeText;
+import 'day_empty.dart';
 
 class PageHeader extends StatelessWidget {
   const PageHeader({super.key, required this.title, this.subtitle, this.actions = const [], this.onMenu, this.titleColor});
@@ -187,8 +189,21 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
     }, label: tr('Change date', 'Cambiar fecha'));
   }
 
+  static bool get _hoursOn => AppState.instance.setting('todayHours', true);
+
+  bool _hoursFit(BuildContext context, double w) => Nav.instance.wide && w >= 960 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.6);
+
+  void _toggleHours() {
+    final s = AppState.instance;
+    final on = _hoursOn;
+    s.setSetting('todayHours', !on);
+    if (on) toast(context, tr('Day by the hour hidden. The clock at the top brings it back', 'Día por horas oculto. Vuelve con el reloj de arriba'), onUndo: () => s.setSetting('todayHours', true));
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) => _view(context, c, _hoursFit(context, c.maxWidth)));
+
+  Widget _view(BuildContext context, BoxConstraints c, bool fit) {
     final s = context.watch<AppState>();
     final nav = Nav.instance;
     final now = DateTime.now();
@@ -209,7 +224,6 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
             ? tr('Tomorrow', 'Mañana')
             : toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(_day));
 
-    final studio = nav.wide && s.setting('layout', 'studio') == 'studio';
     final topBlock = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHeader(
         title: title,
@@ -220,9 +234,10 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
             builder: (bc) => SoftButton(
               icon: Ic.slidersHorizontal,
               tooltip: tr('Today options', 'Opciones de Hoy'),
-              onTap: () => _options(bc, overdue, today),
+              onTap: () => _options(bc, overdue, today, fit),
             ),
           ),
+          if (fit) SoftButton(icon: Ic.clock, on: _hoursOn, tooltip: _hoursOn ? tr('Hide the day by the hour', 'Ocultar el día por horas') : tr('Show the day by the hour', 'Ver el día por horas'), onTap: _toggleHours),
           SoftButton(icon: Ic.listChecks, tooltip: tr('Daily review', 'Repaso del día'), onTap: () => showDayReview(context)),
           if (!isToday) SoftButton(label: tr('Today', 'Hoy'), onTap: () => _setDay(today)),
           SoftButton(icon: Ic.chevronLeft, tooltip: tr('Previous day', 'Día anterior'), onTap: () => _setDay(addDays(_day, -1))),
@@ -246,9 +261,9 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
     final showHabits = s.setting('todayHabits', true);
 
     final listBlock = EdgeFade(
-      child: ListView(shrinkWrap: studio, padding: EdgeInsets.fromLTRB(side, Sp.lg, side, studio ? Sp.xl : 120), children: [
+      child: ListView(shrinkWrap: nav.wide, padding: EdgeInsets.fromLTRB(side, Sp.lg, side, nav.wide ? Sp.xl : 120), children: [
         if (s.setting('todaySummary', true)) ...[
-          _Summary(day: _day, open: open, overdue: overdue, done: done, habits: habits),
+          _Summary(day: _day, open: open.where((t) => t.isOpen).toList(), overdue: overdue.where((t) => t.isOpen).toList(), done: dayTasks.where((t) => !t.isOpen).toList(), habits: habits),
           const SizedBox(height: Sp.md),
         ],
         if (isToday && s.setting('startCard', true) && (open.isNotEmpty || overdue.isNotEmpty || done.isEmpty)) ...[
@@ -260,21 +275,26 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
         ],
         QuickAdd(sel: const Sel.smart(SmartList.inbox), day: _day, focusNode: nav.quickAddFocus),
         if (overdue.isNotEmpty) ...[
-          const SizedBox(height: Sp.sm),
-          SectionHeader(
-            title: tr('Overdue', 'Vencidas'),
-            count: overdue.length,
-            trailing: Btn(overdue.length > 3 ? tr('Spread over the week', 'Repartir en la semana') : tr('Move to today', 'Pasar a hoy'), ghost: true, dense: true, onTap: () => replanLate(context, overdue)),
-          ),
+          Leave(ids: [for (final t in overdue) t.id], fades: true, child: Padding(
+            padding: const EdgeInsets.only(top: Sp.sm),
+            child: SectionHeader(
+              title: tr('Overdue', 'Vencidas'),
+              count: overdue.where((t) => t.isOpen).length,
+              trailing: Btn(overdue.length > 3 ? tr('Spread over the week', 'Repartir en la semana') : tr('Move to today', 'Pasar a hoy'), ghost: true, dense: true, onTap: () => replanLate(context, overdue)),
+            ),
+          )),
           for (final t in overdue) TaskTile(key: ValueKey('o${t.id}'), task: t, calm: true, draggable: nav.wide),
         ],
         if (open.isNotEmpty)
           for (final (label, color, items) in _groups(open, group, s)) ...[
-            const SizedBox(height: Sp.sm),
-            SectionHeader(title: label ?? (isToday ? tr('For today', 'Para hoy') : tr('This day', 'Este día')), count: items.length, color: color),
+            Leave(ids: [for (final t in items) t.id], fades: true, child: Padding(
+              padding: const EdgeInsets.only(top: Sp.sm),
+              child: SectionHeader(title: label ?? (isToday ? tr('For today', 'Para hoy') : tr('This day', 'Este día')), count: items.where((t) => t.isOpen).length, color: color),
+            )),
             for (var i = 0; i < items.length; i++)
-              Entrance(
+              _Arrive(
                 key: ValueKey(items[i].id),
+                still: Task.kept.containsKey(items[i].id),
                 delay: Duration(milliseconds: i.clamp(0, 8) * 18),
                 child: TaskTile(task: items[i], showDate: false, showList: group != 'list', draggable: nav.wide),
               ),
@@ -282,11 +302,7 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
         if (open.isEmpty && overdue.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: Sp.xl),
-            child: EmptyState(
-              icon: Ic.sun,
-              title: isToday ? done.isEmpty ? tr('Clear day', 'Día despejado') : tr('That was everything', 'Eso era todo') : tr('Nothing for this day', 'Nada para este día'),
-              subtitle: isToday && done.isNotEmpty ? tr('You can close this and go outside.', 'Ya puedes cerrar esto y salir un rato.') : touchUI(context) ? tr('Tap + to add a task to this day.', 'Pulsa + para añadir una tarea a este día.') : tr('Type a task above or drag one onto this date in the day strip.', 'Escribe arriba una tarea o arrastra una a esta fecha en la tira de días.'),
-            ),
+            child: DayEmpty(day: _day, isToday: isToday, finished: done.isNotEmpty),
           ),
         if (habits.isNotEmpty && showHabits && destOn(Dest.habits)) ...[
           const SizedBox(height: Sp.md),
@@ -303,33 +319,46 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
 
     final list = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 820),
-      child: Padding(
-        padding: EdgeInsets.only(top: studio && !nav.wide ? Sp.md : 0),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          topBlock,
-          Expanded(
-            child: AnimatedBuilder(
-              animation: _turn,
-              child: listBlock,
-              builder: (_, child) {
-                final v = Mo.enter.transform(_turn.value);
-                return Opacity(opacity: v, child: Transform.translate(offset: Offset(_way * Sp.xl * (1 - v), 0), child: child));
-              },
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        topBlock,
+        Expanded(
+          child: AnimatedBuilder(
+            animation: _turn,
+            child: listBlock,
+            builder: (_, child) {
+              final v = Mo.enter.transform(_turn.value);
+              return Opacity(opacity: v, child: Transform.translate(offset: Offset(_way * Sp.xl * (1 - v), 0), child: child));
+            },
+          ),
+        ),
+      ]),
+    );
+    if (!fit) return Center(child: list);
+    final w = (c.maxWidth * .36).clamp(340.0, 460.0);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: _hoursOn ? 1 : 0),
+      duration: reduceMotion ? Duration.zero : Mo.panel,
+      curve: Mo.move,
+      child: list,
+      builder: (_, v, list) => Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(child: Align(alignment: Alignment(-v, -1), child: list)),
+        if (v > 0)
+          SizedBox(
+            width: w * v,
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.centerLeft,
+                minWidth: w,
+                maxWidth: w,
+                child: Opacity(opacity: v.clamp(0, 1), child: _Hours(day: _day, onClose: _toggleHours)),
+              ),
             ),
           ),
-        ]),
-      ),
+      ]),
     );
-    return LayoutBuilder(builder: (context, c) {
-      if (!nav.wide || c.maxWidth < 960 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.6)) return Center(child: list);
-      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(child: Align(alignment: Alignment.topLeft, child: list)),
-        SizedBox(width: (c.maxWidth * .36).clamp(340, 460), child: _Hours(day: _day)),
-      ]);
-    });
   }
 
-  Future<void> _options(BuildContext bc, List<Task> overdue, DateTime today) async {
+  Future<void> _options(BuildContext bc, List<Task> overdue, DateTime today, bool fit) async {
     final s = AppState.instance;
     final box = bc.findRenderObject() as RenderBox;
     final g = s.setting<String>('todayGroup', 'none');
@@ -340,6 +369,7 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
       MenuOpt('g:list', tr('By list${mark(g == 'list')}', 'Por lista${mark(g == 'list')}'), icon: Ic.list),
       MenuOpt('g:priority', tr('By priority${mark(g == 'priority')}', 'Por prioridad${mark(g == 'priority')}'), icon: Ic.flag),
       MenuOpt('start', tr('${s.setting('startCard', true) ? 'Hide' : 'Show'} where to start', '${s.setting('startCard', true) ? 'Ocultar' : 'Mostrar'} por dónde empezar'), icon: Ic.play, divider: true),
+      if (fit) MenuOpt('hours', _hoursOn ? tr('Hide the day by the hour', 'Ocultar el día por horas') : tr('Show the day by the hour', 'Mostrar el día por horas'), icon: Ic.clock),
       MenuOpt('habits', tr('${s.setting('todayHabits', true) ? 'Hide' : 'Show'} habits', '${s.setting('todayHabits', true) ? 'Ocultar' : 'Mostrar'} hábitos'), icon: Ic.flame),
       MenuOpt('done', s.showCompleted ? tr('Hide completed', 'Ocultar hechas') : tr('Show completed', 'Mostrar hechas'), icon: Ic.circleCheck),
       MenuOpt('plan', tr('Fit tasks into free slots', 'Colocar tareas en huecos libres'), icon: Ic.magic, divider: true),
@@ -350,6 +380,7 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
     ]);
     if (v == null || !mounted) return;
     if (v.startsWith('g:')) s.setSetting('todayGroup', v.substring(2));
+    if (v == 'hours') _toggleHours();
     if (v == 'habits') s.setSetting('todayHabits', !s.setting('todayHabits', true));
     if (v == 'done') s.setSetting('showCompleted', !s.showCompleted);
     if (v == 'plan') {
@@ -404,9 +435,27 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
   }
 }
 
+class _Arrive extends StatefulWidget {
+  const _Arrive({super.key, required this.still, required this.delay, required this.child});
+  final bool still;
+  final Duration delay;
+  final Widget child;
+
+  @override
+  State<_Arrive> createState() => _ArriveState();
+}
+
+class _ArriveState extends State<_Arrive> {
+  late final _still = widget.still;
+
+  @override
+  Widget build(BuildContext context) => _still ? widget.child : Entrance(delay: widget.delay, child: widget.child);
+}
+
 class _Hours extends StatelessWidget {
-  const _Hours({required this.day});
+  const _Hours({required this.day, required this.onClose});
   final DateTime day;
+  final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -420,22 +469,23 @@ class _Hours extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.sm, Sp.sm),
-          child: Row(children: [
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr('By the hour', 'Por horas'), style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
-                const SizedBox(height: 1),
-                Text(h > 0 ? tr('$h h free. Drag a task here to give it a time', '$h h libres. Arrastra una tarea y le pones hora') : tr('Drag a task here to give it a time', 'Arrastra una tarea y le pones hora'),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                Text(h > 0 ? tr('Your day by the hour · $h h free', 'Tu día por horas · $h h libres') : tr('Your day by the hour', 'Tu día por horas'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
+                const SizedBox(height: 2),
+                Text(tr('What goes when. Drag a task here to give it a time.', 'Qué toca a cada hora. Arrastra aquí una tarea para ponerle hora.'),
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
               ]),
             ),
             IconBtn(Ic.magic, tip: tr('Fit tasks into free slots', 'Colocar tareas en huecos libres'), iconSize: 16, onTap: () {
               final n = s.autoSchedule(day);
               toast(context, n == 0 ? tr('Nothing to fit that day', 'Nada que colocar ese día') : '$n ${n == 1 ? tr('task placed', 'tarea colocada') : tr('tasks placed', 'tareas colocadas')}', undo: n > 0);
             }),
+            IconBtn(Ic.x, tip: tr('Hide', 'Ocultar'), iconSize: 16, onTap: onClose),
           ]),
         ),
-        Expanded(child: EdgeFade(child: DayHours(day: day))),
+        Expanded(child: DayHours(day: day)),
       ]),
     );
   }

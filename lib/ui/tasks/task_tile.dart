@@ -13,6 +13,7 @@ import '../../data/models.dart';
 import '../common.dart';
 import '../dots.dart';
 import '../dust.dart';
+import 'priority_mark.dart';
 import 'task_actions.dart';
 import 'task_detail.dart';
 import 'task_fx.dart';
@@ -105,13 +106,16 @@ String? leftLabel(Task t, DateTime now) {
   return tr('in $days d', 'en $days d');
 }
 
+bool repeats(Task t) => t.recurrence != null || t.shownOpen && Task.kept[t.id] != null;
+
 /// [calm] quita el rojo de lo vencido cuando la sección ya lo dice; [showTime] esconde la hora si ya se ve al lado.
-List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool showDate = true, bool todayLabel = true, bool calm = false, bool showTime = true}) {
+List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool showDate = true, bool todayLabel = true, bool calm = false, bool showTime = true, String? hideTag}) {
   final s = AppState.instance;
   final tq = Tq.of(context);
   final now = DateTime.now();
   final out = <Widget>[];
-  if (t.recurrence != null) out.add(Icon(Ic.repeat, size: 12, color: tq.muted));
+  if (t.priority != Priority.none) out.add(Tooltip(message: priorityNames[t.priority]!, child: PriorityMark(t.priority, off: !t.isOpen, size: 12)));
+  if (repeats(t)) out.add(Icon(Ic.repeat, size: 12, color: tq.muted));
   if (t.due != null && (showDate || (t.hasTime && showTime))) {
     final today = dateOnly(now);
     final d = dateOnly(t.due!);
@@ -155,10 +159,19 @@ List<Widget> taskMeta(BuildContext context, Task t, {bool showList = true, bool 
   }
   final list = s.listOf(t);
   if (showList && list != null) out.add(_ListPill(icon: list.emoji.isEmpty ? Ic.list : glyphIcon(glyphKey(list.emoji)) ?? Ic.list, name: list.name, color: list.colorValue));
-  for (final tag in t.tags.take(3)) {
+  for (final tag in t.tags.where((x) => x != hideTag).take(3)) {
     out.add(TagPill(tag));
   }
   return out;
+}
+
+class HushedMeta extends StatelessWidget {
+  const HushedMeta({super.key, required this.on, required this.child});
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedOpacity(opacity: on ? .45 : 1, duration: reduceMotion ? Duration.zero : Mo.panel, curve: Mo.ease, child: child);
 }
 
 class TaskTile extends StatefulWidget {
@@ -176,6 +189,7 @@ class TaskTile extends StatefulWidget {
     this.reorder = true,
     this.card = false,
     this.columns = false,
+    this.hideTag,
   });
 
   final Task task;
@@ -191,6 +205,8 @@ class TaskTile extends StatefulWidget {
   final bool card;
 
   final bool columns;
+
+  final String? hideTag;
 
   @override
   State<TaskTile> createState() => _TaskTileState();
@@ -246,7 +262,7 @@ class _TaskTileState extends State<TaskTile> {
     final selected = nav.selected.contains(t.id);
     final isOpenInPanel = nav.wide && nav.openTask == t.id;
     final progress = s.inProgress(t);
-    final meta = taskMeta(context, t, showList: widget.showList, showDate: widget.showDate, todayLabel: widget.todayLabel, calm: widget.calm, showTime: widget.showTime);
+    final meta = taskMeta(context, t, showList: widget.showList, showDate: widget.showDate, todayLabel: widget.todayLabel, calm: widget.calm, showTime: widget.showTime, hideTag: widget.hideTag);
     final phone = !nav.wide;
     final cols = widget.columns && !phone;
 
@@ -337,16 +353,16 @@ class _TaskTileState extends State<TaskTile> {
                           if (s.postItsOn('t:${t.id}').isNotEmpty) Padding(padding: const EdgeInsets.only(left: Sp.sm), child: PostItMark(place: 't:${t.id}')),
                         ]),
                       ),
-                      if (!cols && meta.isNotEmpty && !done && s.showDetails)
+                      if (!cols && meta.isNotEmpty && (t.shownOpen || t.inTrash) && s.showDetails)
                         Padding(
                           padding: const EdgeInsets.only(top: 4, bottom: 2),
-                          child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: meta),
+                          child: HushedMeta(on: done, child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: meta)),
                         ),
-                      if (!cols) SizedBox(height: meta.isNotEmpty && !done && s.showDetails ? 4 : 8),
+                      if (!cols) SizedBox(height: meta.isNotEmpty && (t.shownOpen || t.inTrash) && s.showDetails ? 4 : 8),
                     ])),
                   ),
                 ),
-                if (cols) _TaskCols(task: t, hover: _hover && !_lastTouch && !nav.selecting, showList: widget.showList, showDate: widget.showDate, calm: widget.calm, details: s.showDetails && !done),
+                if (cols) HushedMeta(on: done, child: _TaskCols(task: t, hover: _hover && !_lastTouch && !nav.selecting, showList: widget.showList, showDate: widget.showDate, calm: widget.calm, details: s.showDetails && (t.shownOpen || t.inTrash))),
                 if (subs.isNotEmpty)
                   Padding(
                     padding: EdgeInsets.only(top: cols ? 0 : 3),
@@ -372,12 +388,7 @@ class _TaskTileState extends State<TaskTile> {
     )));
     final body = buildBody(_dustKey);
 
-    Future<void> trash() async {
-      final messenger = ScaffoldMessenger.of(context);
-      await dissolve(context, [t]);
-      messenger.hideCurrentSnackBar();
-      if (context.mounted) toast(context, tr('Moved to trash', 'Movida a la papelera'), undo: true);
-    }
+    Future<void> trash() => deleteTasks(context, [t]).done;
 
     Widget tile = t.inTrash
         ? body
@@ -461,8 +472,8 @@ class _TaskTileState extends State<TaskTile> {
             );
     }
 
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      TaskLeave(task: t, child: CursorMark(id: t.id, child: t.inTrash ? tile : PostItTarget(place: 't:${t.id}', r: R.sm, child: tile))),
+    return TaskLeave(task: t, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      CursorMark(id: t.id, child: t.inTrash ? tile : PostItTarget(place: 't:${t.id}', r: R.sm, child: tile)),
       AnimatedSize(
         duration: springMs,
         curve: spring,
@@ -471,10 +482,10 @@ class _TaskTileState extends State<TaskTile> {
             ? const SizedBox(width: double.infinity)
             : Column(children: [
                 for (final sub in subs)
-                  if (sub.isOpen || s.showCompleted) TaskTile(key: ValueKey(sub.id), task: sub, depth: widget.depth + 1, showList: false, dense: true, columns: widget.columns),
+                  if (sub.shownOpen || s.showCompleted) TaskTile(key: ValueKey(sub.id), task: sub, depth: widget.depth + 1, showList: false, dense: true, columns: widget.columns),
               ]),
       ),
-    ]);
+    ]));
   }
 }
 
@@ -642,7 +653,7 @@ class _TaskCols extends StatelessWidget {
       if (details) ...[
         for (final tag in t.tags.take(2)) Padding(padding: const EdgeInsets.only(left: 6), child: TagPill(tag)),
         if (s.isBlocked(t)) mark(Ic.lock, tr('Blocked', 'Bloqueada')),
-        if (t.recurrence != null) mark(Ic.repeat, tr('Repeats', 'Se repite')),
+        if (repeats(t)) mark(Ic.repeat, tr('Repeats', 'Se repite')),
         if (t.notes.isNotEmpty) mark(Ic.alignLeft, tr('Has notes', 'Tiene notas')),
         if (t.attachments.isNotEmpty) mark(Ic.paperclip, tr('Attachments', 'Adjuntos')),
         if (t.comments.isNotEmpty) mark(Ic.chatText, tr('Comments', 'Comentarios')),
@@ -669,7 +680,7 @@ class _TaskCols extends StatelessWidget {
       const SizedBox(width: Sp.md),
       SizedBox(
         width: 18,
-        child: t.priority == Priority.none ? null : Tooltip(message: priorityNames[t.priority]!, child: Icon(IcF.flag, size: 13, color: t.isOpen ? priorityColor(t.priority, C.dim) : C.ghost)),
+        child: t.priority == Priority.none ? null : Tooltip(message: priorityNames[t.priority]!, child: Center(child: PriorityMark(t.priority, off: !t.isOpen))),
       ),
         ]),
       ),

@@ -7,6 +7,7 @@ import '../../data/models.dart';
 import '../../app/icons.dart';
 import '../common.dart' show toast;
 import '../kit.dart';
+import '../tasks/priority_mark.dart';
 import '../../app/lang.dart';
 
 final filterWhen = {
@@ -32,7 +33,7 @@ Future<void> filterDialog(BuildContext context, [SavedFilter? editing]) async {
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) {
         final tq = Tq.of(ctx);
-        Widget chip(String label, bool on, VoidCallback tap, {Color? color}) => Chip2(label, on: on, color: color, raised: true, onTap: () => set(tap));
+        Widget chip(String label, bool on, VoidCallback tap, {Color? color, Widget? mark}) => Chip2(label, on: on, color: color, mark: mark, raised: true, onTap: () => set(tap));
         return SqAlert(
           title: editing == null ? tr('New filter', 'Nuevo filtro') : tr('Edit filter', 'Editar filtro'),
           extra: [
@@ -61,7 +62,7 @@ Future<void> filterDialog(BuildContext context, [SavedFilter? editing]) async {
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final p in Priority.values.reversed)
                 chip(priorityNames[p]!, f.priorities.contains(p.index), () => f.priorities.contains(p.index) ? f.priorities.remove(p.index) : f.priorities.add(p.index),
-                    color: priorityColor(p, tq.muted)),
+                    color: priorityColor(p, tq.muted), mark: PriorityMark(p)),
             ]),
             dialogLabel(tr('Date', 'Fecha')),
             Wrap(spacing: 6, runSpacing: 6, children: [

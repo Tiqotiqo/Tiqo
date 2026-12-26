@@ -213,6 +213,7 @@ class _CalendarsDialogState extends State<_CalendarsDialog> {
 Future<void> showEvent(BuildContext context, CalEvent e) async {
   if (e.id.startsWith('exam:')) {
     StudyNav.open = e.id.split(':')[1];
+    StudyNav.tab = 'exams';
     Nav.instance.go(Dest.study);
     return;
   }
@@ -330,7 +331,7 @@ class _EventEditorState extends State<_EventEditor> {
     final e = widget.event!;
     Navigator.pop(context);
     AppState.instance.deleteEvent(e);
-    toast(context, tr('Event deleted', 'Evento borrado'), undo: true);
+    toast(context, tr('Event deleted', 'Evento borrado'), many: (n) => n == 1 ? tr('Event deleted', 'Evento borrado') : tr('$n events deleted', '$n eventos borrados'), undo: true);
   }
 
   void _toTask() {

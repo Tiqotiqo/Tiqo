@@ -16,6 +16,8 @@ import '../kit.dart';
 import '../tasks/task_detail.dart';
 import '../../app/lang.dart';
 import '../../app/theme.dart' show appFont;
+import '../../app/nav.dart';
+import '../../mobile/m_quick.dart';
 
 const _headH = 58.0;
 const _rowH = 42.0;
@@ -173,7 +175,7 @@ class _TimelinePhoneState extends State<TimelinePhone> {
     final undated = <Task>[];
     for (final t in all) {
       if (t.begin == null) {
-        if (t.isOpen) undated.add(t);
+        if (t.shownOpen) undated.add(t);
         continue;
       }
       String key;
@@ -265,7 +267,7 @@ class _TimelinePhoneState extends State<TimelinePhone> {
     if (lines.isEmpty) {
       return Column(children: [
         toolbar,
-        Expanded(child: EmptyState(icon: Ic.timeline, title: tr('Nothing in the timeline', 'Nada en el cronograma'), subtitle: tr('Give a task a date and it\'ll show up here as a bar', 'Pon fecha a una tarea y aparecerá aquí como una barra'))),
+        Expanded(child: EmptyState(icon: Ic.timeline, title: tr('Your tasks along time', 'Tus tareas, a lo largo del tiempo'), subtitle: tr('Each task with a date is a bar.', 'Cada tarea con fecha es una barra.'), action: Btn(tr('Add a task for today', 'Añadir una tarea para hoy'), icon: Ic.plus, onTap: () => showMQuickAdd(context, Nav.instance.sel, day: dateOnly(DateTime.now()))))),
       ]);
     }
 

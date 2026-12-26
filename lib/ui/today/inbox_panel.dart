@@ -35,10 +35,10 @@ class _InboxPanelState extends State<InboxPanel> {
     final dup = dest == Dest.today || dest == Dest.home;
     bool keep(Task t) => _filter == 'all' || (_filter == 'tasks' ? !t.isNote : t.isNote);
     final top = s.tasks.values.where((t) => t.deletedAt == null && (t.parentId == null || !s.tasks.containsKey(t.parentId))).where(keep);
-    final overdue = dup ? <Task>[] : top.where((t) => t.isOpen && !t.isNote && t.isOverdue(now) && dateOnly(t.due!) != today).toList()
+    final overdue = dup ? <Task>[] : top.where((t) => t.shownOpen && !t.isNote && (t.isOverdue(now) || !t.isOpen && t.due != null && dateOnly(t.due!).isBefore(today)) && dateOnly(t.due!) != today).toList()
       ..sort(s.compareFor(SortBy.date));
-    final inbox = top.where((t) => t.isOpen && (t.listId == null || !s.lists.containsKey(t.listId)) && t.due == null).toList()..sort(s.compareFor(SortBy.created));
-    final todayT = dup ? <Task>[] : top.where((t) => t.isOpen && !t.isNote && t.due != null && dateOnly(t.due!) == today).toList()
+    final inbox = top.where((t) => t.shownOpen && (t.listId == null || !s.lists.containsKey(t.listId)) && t.due == null).toList()..sort(s.compareFor(SortBy.created));
+    final todayT = dup ? <Task>[] : top.where((t) => t.shownOpen && !t.isNote && t.due != null && dateOnly(t.due!) == today).toList()
       ..sort(s.compareFor(SortBy.smart));
     final notes = _filter == 'tasks' ? <Task>[] : (top.where((t) => t.isNote && t.listId != null).toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt)));
 
@@ -86,10 +86,10 @@ class _InboxPanelState extends State<InboxPanel> {
           top: 12,
           child: ListView(padding: const EdgeInsets.fromLTRB(Sp.sm + 2, Sp.xs, Sp.sm + 2, Sp.x3 + 12), children: [
             if (overdue.isNotEmpty) ...[
-              _H(tr('Overdue', 'Vencidas'), overdue.length),
+              _H(tr('Overdue', 'Vencidas'), overdue.where((t) => t.isOpen).length),
               for (final t in overdue) TaskTile(key: ValueKey('io${t.id}'), task: t, dense: true, showList: false, calm: true, draggable: true),
             ],
-            if (overdue.isNotEmpty || notes.isNotEmpty || todayT.isNotEmpty) _H(tr('Inbox', 'Bandeja'), inbox.length),
+            if (overdue.isNotEmpty || notes.isNotEmpty || todayT.isNotEmpty) _H(tr('Inbox', 'Bandeja'), inbox.where((t) => t.isOpen).length),
             if (inbox.isEmpty && (overdue.isNotEmpty || notes.isNotEmpty || todayT.isNotEmpty))
               Padding(
                 padding: EdgeInsets.fromLTRB(_inset - Sp.sm - 2, 0, Sp.md, Sp.sm),
@@ -97,10 +97,10 @@ class _InboxPanelState extends State<InboxPanel> {
               )
             else if (inbox.isEmpty)
               Padding(
-                padding: EdgeInsets.symmetric(vertical: Sp.sm),
+                padding: EdgeInsets.symmetric(vertical: Sp.xl),
                 child: Column(children: [
-                  EmptyArt(icon: Ic.inbox, size: 120),
-                  SizedBox(height: Sp.xs),
+                  EmptyArt(icon: Ic.inbox, size: 144),
+                  SizedBox(height: Sp.lg),
                   Text(tr('Nothing left to sort', 'Nada por ordenar'), style: TextStyle(color: C.muted, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
                 ]),
               ),
@@ -110,7 +110,7 @@ class _InboxPanelState extends State<InboxPanel> {
               for (final t in notes.take(8)) TaskTile(key: ValueKey('in${t.id}'), task: t, dense: true, draggable: true),
             ],
             if (todayT.isNotEmpty) ...[
-              _H(tr('Today', 'Hoy'), todayT.length),
+              _H(tr('Today', 'Hoy'), todayT.where((t) => t.isOpen).length),
               for (final t in todayT) TaskTile(key: ValueKey('it${t.id}'), task: t, dense: true, showDate: false, draggable: true),
             ],
           ]),

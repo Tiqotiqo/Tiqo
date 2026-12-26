@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui' show ImageFilter, PointerDeviceKind;
 
+import '../../app/soft_box.dart';
 import '../../mobile/m_kit.dart';
 import '../../mobile/m_quick.dart' show showMQuickAdd;
 import 'package:flutter/gestures.dart';
@@ -56,6 +57,27 @@ class _CalendarViewState extends State<CalendarView> {
   DateTime _selected = dateOnly(DateTime.now());
   late CalMode _mode = CalendarView.debugMode ?? CalMode.values.elementAtOrNull(AppState.instance.setting<int>('calMode', 0)) ?? CalMode.month;
   bool _side = false;
+  Object? _place() => (_mode, _focus, _selected, _side);
+
+  @override
+  void initState() {
+    super.initState();
+    final nav = Nav.instance;
+    if (nav.dest != Dest.calendar) return;
+    if (nav.cameBack(Dest.calendar)?.place case (final CalMode mode, final DateTime focus, final DateTime selected, final bool side)) {
+      _mode = mode;
+      _focus = focus;
+      _selected = selected;
+      _side = side;
+    }
+    nav.keepPlace(Dest.calendar, _place);
+  }
+
+  @override
+  void dispose() {
+    Nav.instance.dropPlace(Dest.calendar, _place);
+    super.dispose();
+  }
 
   @visibleForTesting
   CalMode get mode => _mode;
@@ -174,13 +196,6 @@ class _CalendarViewState extends State<CalendarView> {
       toast(context, n == 0 ? tr('Nothing to fit that day', 'Nada que colocar ese día') : '$n ${n == 1 ? tr('task placed', 'tarea colocada') : tr('tasks placed', 'tareas colocadas')}', undo: n > 0);
     }
 
-    void newEvent() {
-      final now = DateTime.now();
-      final d = _selected;
-      final h = d == dateOnly(now) ? min(23, now.hour + 1) : 9;
-      editEvent(context, start: DateTime(d.year, d.month, d.day, h));
-    }
-
     final phoneTools = Builder(
       builder: (bc) => IconBtn(Ic.ellipsis, tip: tr('More', 'Más'), onTap: () async {
         final box = bc.findRenderObject() as RenderBox;
@@ -190,13 +205,13 @@ class _CalendarViewState extends State<CalendarView> {
           MenuOpt('cals', tr('Calendars', 'Calendarios'), icon: Ic.layers),
         ]);
         if (!context.mounted) return;
-        if (v == 'event') newEvent();
+        if (v == 'event') _newEvent();
         if (v == 'plan') plan();
         if (v == 'cals') showCalendars(context);
       }),
     );
     final tools = Row(mainAxisSize: MainAxisSize.min, children: [
-      IconBtn(Ic.plus, tip: tr('New event', 'Nuevo evento'), onTap: newEvent),
+      IconBtn(Ic.plus, tip: tr('New event', 'Nuevo evento'), onTap: _newEvent),
       IconBtn(Ic.magic, tip: tr('Plan the day in free slots', 'Planificar el día en los huecos libres'), onTap: plan),
       IconBtn(Ic.layers, tip: tr('Calendars', 'Calendarios'), onTap: () => showCalendars(context)),
       if (wide && (_mode == CalMode.week || _mode == CalMode.day || _mode == CalMode.threeDays || _mode == CalMode.month))
@@ -288,7 +303,7 @@ class _CalendarViewState extends State<CalendarView> {
                         MenuOpt('cals', tr('Calendars', 'Calendarios'), icon: Ic.layers, divider: true),
                       ]);
                       if (!context.mounted) return;
-                      if (v == 'event') newEvent();
+                      if (v == 'event') _newEvent();
                       if (v == 'plan') plan();
                       if (v == 'cals') showCalendars(context);
                       if (v == 'three') {
@@ -391,6 +406,11 @@ class _CalendarViewState extends State<CalendarView> {
     };
   }
 
+  void _newEvent() {
+    final now = DateTime.now(), d = _selected;
+    editEvent(context, start: DateTime(d.year, d.month, d.day, d == dateOnly(now) ? min(23, now.hour + 1) : 9));
+  }
+
   Widget _swipe(bool wide, Widget child) {
     if (wide || _mode == CalMode.agenda) return child;
     return _DayPull(onShift: _shift, child: child);
@@ -403,7 +423,7 @@ class _CalendarViewState extends State<CalendarView> {
     final shown = days.where((d) => d == today || _agendaOn(s, d, start).isNotEmpty || s.eventsOn(d).isNotEmpty).toList();
     final pad = MediaQuery.paddingOf(context);
     if (shown.length == 1 && _agendaOn(s, today, start).isEmpty && s.eventsOn(today).isEmpty) {
-      return EmptyState(icon: Ic.calendar, title: tr('Nothing in the coming weeks', 'Nada en las próximas semanas'), subtitle: tr('Tasks with a date and your events will show up here.', 'Las tareas con fecha y tus eventos aparecerán aquí.'));
+      return EmptyState(icon: Ic.calendar, title: tr('Nothing in the coming weeks', 'Nada en las próximas semanas'), subtitle: tr('Your events and the tasks with a date will be here.', 'Aquí estarán tus eventos y las tareas con fecha.'), action: Btn(tr('New event', 'Nuevo evento'), icon: Ic.plus, onTap: _newEvent));
     }
     String? lastMonth;
     final rows = <Widget>[];
@@ -580,7 +600,7 @@ class _CalendarViewState extends State<CalendarView> {
                                 width: dot,
                                 margin: EdgeInsets.only(top: top, left: wide ? 2 : 0),
                                 alignment: Alignment.center,
-                                decoration: BoxDecoration(
+                                decoration: SoftBox(
                                   color: !wide && isSel ? C.s6 : (wide && numHover ? C.s7 : Colors.transparent),
                                   borderRadius: BorderRadius.circular(R.sm),
                                 ),
@@ -732,7 +752,7 @@ class _CalendarViewState extends State<CalendarView> {
   Widget _agenda(BuildContext context, AppState s, Tq tq) {
     final days = [for (var i = 0; i < 30; i++) addDays(_focus, i)];
     final any = days.any((d) => _agendaOn(s, d, _focus).isNotEmpty || s.eventsOn(d).isNotEmpty);
-    if (!any) return EmptyState(icon: Ic.calendar, title: tr('Nothing in the next 30 days', 'Nada en los próximos 30 días'), subtitle: tr('Tasks with a date and your events will show up here.', 'Las tareas con fecha y tus eventos aparecerán aquí.'));
+    if (!any) return EmptyState(icon: Ic.calendar, title: tr('Nothing in the next 30 days', 'Nada en los próximos 30 días'), subtitle: tr('Your events and the tasks with a date will be here.', 'Aquí estarán tus eventos y las tareas con fecha.'), action: Btn(tr('New event', 'Nuevo evento'), icon: Ic.plus, onTap: _newEvent));
     return _Agenda(start: _focus, tasksOn: (d) => _agendaOn(s, d, _focus), spans: _spans, onDay: (d) => _to(CalMode.day, day: d));
   }
 }
@@ -804,7 +824,7 @@ class _WeekBars extends StatelessWidget {
         if (!seen.add('t${t.id}')) continue;
         final due = dateOnly(t.due!);
         final from = t.start == null ? due : dateOnly(t.start!);
-        if (!t.isOpen || !from.isBefore(due)) {
+        if (!t.shownOpen || !from.isBefore(due)) {
           if (due.isBefore(first) || due.isAfter(last)) continue;
           final at = calDays(first, due);
           bars.add(_WeekBar(at, at, task: t));
@@ -813,7 +833,7 @@ class _WeekBars extends StatelessWidget {
         }
       }
     }
-    int rank(_WeekBar b) => b.to > b.from || b.before || b.after ? 0 : (b.event != null ? 1 : (b.task!.isOpen ? 2 : 3));
+    int rank(_WeekBar b) => b.to > b.from || b.before || b.after ? 0 : (b.event != null ? 1 : (b.task!.shownOpen ? 2 : 3));
     final order = [for (var i = 0; i < bars.length; i++) i]
       ..sort((a, b) {
         final r = rank(bars[a]).compareTo(rank(bars[b]));
@@ -949,7 +969,7 @@ class _Pill extends StatelessWidget {
         height: 20,
         margin: radius == null ? const EdgeInsets.only(bottom: 3) : EdgeInsets.zero,
         padding: const EdgeInsets.symmetric(horizontal: 6),
-        decoration: BoxDecoration(
+        decoration: SoftBox(
           color: done ? (hot ? C.hover : Colors.transparent) : Paint2.of(color, hot: hot, wash: tinted).fill,
           borderRadius: radius ?? BorderRadius.circular(R.xs),
         ),
@@ -1212,7 +1232,7 @@ class _DayCard extends StatelessWidget {
     }
 
     return SafeArea(
-      child: Center(
+      child: SnapAlign(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: Sp.lg),
           child: ConstrainedBox(

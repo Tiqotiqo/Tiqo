@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../app/soft_box.dart';
 import '../../app/tokens.dart';
 import '../kit.dart' show reduceMotion;
 
@@ -37,18 +38,15 @@ class Paint2 {
   static final _seen = <(int, bool, bool, bool), Paint2>{};
 
   factory Paint2.of(Color c, {bool hot = false, bool wash = false}) => _seen.putIfAbsent((c.toARGB32(), hot, wash, C.light), () {
-        final raw = HSLColor.fromColor(c);
-        final grey = raw.saturation < .15;
-        final h = grey ? raw.withHue(38) : raw;
-        final green = h.hue > 85 && h.hue < 172;
-        final s = grey ? .06 : (green ? .26 : .46);
+        final k = toLch(c);
+        final hue = k.c < .015 ? 80.0 : k.h, soft = k.c < .015 ? .012 : .05;
         if (wash) {
-          final fill = Color.alphaBlend(HSLColor.fromAHSL(1, h.hue, s, C.light ? .55 : .66).toColor().withValues(alpha: (C.light ? .16 : .17) + (hot ? .08 : 0)), C.light ? Lt.s4 : C.s3);
-          final ink = HSLColor.fromAHSL(1, h.hue, grey ? .06 : .5, C.light ? .26 : .84).toColor();
-          return Paint2(fill, ink, ink.withValues(alpha: .78));
+          final fill = Color.alphaBlend(Pig.of(c, C.light ? .62 : .74, Pig.chroma).withValues(alpha: .19 + (hot ? .08 : 0)), C.light ? Lt.s4 : C.s3);
+          final ink = lch(C.light ? .38 : .88, soft + (C.light ? .02 : 0), hue);
+          return Paint2(fill, ink, ink.withValues(alpha: .8));
         }
-        final fill = HSLColor.fromAHSL(1, h.hue, grey ? .07 : (C.light ? (green ? .36 : .62) : s), (C.light ? .83 : .7) + (hot ? (C.light ? -.04 : .05) : 0)).toColor();
-        final ink = HSLColor.fromAHSL(1, h.hue, grey ? .1 : .55, .13).toColor();
+        final fill = C.light ? Pig.of(c, Pig.blockLight - (hot ? .03 : 0), Pig.blockLightChroma) : Pig.of(c, Pig.block + (hot ? .04 : 0), Pig.chroma);
+        final ink = lch(.24, soft, hue);
         return Paint2(fill, ink, ink.withValues(alpha: .74));
       });
 }
@@ -128,7 +126,7 @@ class BlockFace extends StatelessWidget {
     final p = Paint2.of(color, hot: hot, wash: tinted);
     return AnimatedContainer(
         clipBehavior: Clip.hardEdge,
-        decoration: BoxDecoration(color: done ? C.veil(hot ? .07 : .04) : p.fill, borderRadius: BorderRadius.circular(R.sm)),
+        decoration: SoftBox(color: done ? C.veil(hot ? .07 : .04) : p.fill, borderRadius: BorderRadius.circular(R.sm)),
         duration: Mo.fast,
         child: LayoutBuilder(builder: (context, c) {
           final slim = c.maxWidth < 60;
