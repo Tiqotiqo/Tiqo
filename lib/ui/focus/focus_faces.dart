@@ -8,29 +8,22 @@ import 'package:flip_board/flip_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../app/veil_map.dart';
 import '../../app/icons.dart';
-import '../../app/nav.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
+import '../../data/models.dart' show calDays;
 import '../../data/vault.dart';
 import '../common.dart';
 import '../kit.dart';
 import 'dot_matrix.dart';
+import 'focus_art_clocks.dart';
+import 'focus_scene.dart';
+import 'focus_view.dart' show FocusController;
 import '../../app/lang.dart';
 
 String focusFace(AppState s) => s.setting<String>('focusFace', 'dots');
 
-final focusScenes = [
-  ('night_city', tr('City', 'Ciudad')),
-  ('street_lamp', tr('Streetlight', 'Farola')),
-  ('lantern_tree', tr('Lanterns', 'Farolillos')),
-  ('frog_pond', tr('Pond', 'Estanque')),
-  ('valley_river', tr('Valley', 'Valle')),
-  ('forest_cabin', tr('Cabin', 'Cabaña')),
-];
-
-String focusBg(AppState s) => s.setting<String>('focusBgScene', '');
+String focusBg(AppState s) => focusSceneNow(s.setting<String>('focusBgScene', ''));
 
 Uint8List? _custom;
 String? _customKey;
@@ -47,7 +40,8 @@ ImageProvider? focusBgImage(AppState s) {
     }
     return MemoryImage(_custom!);
   }
-  return AssetImage('assets/focus/$k.jpg');
+  final p = focusPainting(k);
+  return p == null ? null : AssetImage(p.asset);
 }
 
 class FocusInk {
@@ -69,7 +63,8 @@ class FocusInk {
 }
 
 class FocusBackdrop extends StatelessWidget {
-  const FocusBackdrop({super.key});
+  const FocusBackdrop({super.key, this.half = 330, this.aside = 0});
+  final double half, aside;
 
   @override
   Widget build(BuildContext context) {
@@ -77,78 +72,17 @@ class FocusBackdrop extends StatelessWidget {
     context.watch<Vault>();
     final img = focusBgImage(s);
     final dim = s.setting('focusBgDim', .5);
+    final art = focusPainting(focusBg(s));
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 500),
       child: img == null
           ? const SizedBox.expand(key: ValueKey('none'))
           : Stack(key: ValueKey(focusBg(s)), fit: StackFit.expand, children: [
-              Image(image: ResizeImage(img, width: 1920, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, gaplessPlayback: true),
-              _SceneVeil(image: ResizeImage(img, width: 1920, policy: ResizeImagePolicy.fit), dim: dim),
+              if (art == null) Image(image: ResizeImage(img, width: 1920, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, gaplessPlayback: true) else LivingPainting(painting: art),
+              SceneVeil(image: art == null ? ResizeImage(img, width: 1920, policy: ResizeImagePolicy.fit) : sceneImage(art), dim: dim, focus: art?.focus ?? const Offset(.5, .5), half: half, aside: aside),
             ]),
     );
   }
-}
-
-class _SceneVeil extends StatefulWidget {
-  const _SceneVeil({required this.image, required this.dim});
-  final ImageProvider image;
-  final double dim;
-
-  @override
-  State<_SceneVeil> createState() => _SceneVeilState();
-}
-
-class _SceneVeilState extends State<_SceneVeil> {
-  VeilMap? _map;
-  double _w = 1, _h = 1;
-  ImageStream? _stream;
-  late final _on = ImageStreamListener((i, _) async {
-    final w = i.image.width * 1.0, h = i.image.height * 1.0;
-    final map = await VeilMap.of(i.image);
-    i.dispose();
-    if (mounted) {
-      setState(() {
-        _map = map;
-        _w = w;
-        _h = h;
-      });
-    }
-  }, onError: (_, _) {});
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _stream ??= widget.image.resolve(createLocalImageConfiguration(context))..addListener(_on);
-  }
-
-  @override
-  void dispose() {
-    _stream?.removeListener(_on);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.infinite, painter: _SceneVeilPainter(_map, _w, _h, widget.dim));
-}
-
-class _SceneVeilPainter extends CustomPainter {
-  _SceneVeilPainter(this.map, this.w, this.h, this.dim);
-  final VeilMap? map;
-  final double w, h, dim;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final m = map, limit = .25 - .19 * ((dim - .1) / .8).clamp(0.0, 1.0);
-    if (m == null) return canvas.drawRect(Offset.zero & size, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - limit));
-    canvas
-      ..save()
-      ..clipRect(Offset.zero & size);
-    m.paint(canvas, coverBox(Offset.zero & size, w, h), m.need(veil: Colors.black, limit: limit, light: false, least: dim * .4), Colors.black);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_SceneVeilPainter o) => o.map != map || o.dim != dim;
 }
 
 class RingFace extends StatelessWidget {
@@ -366,30 +300,28 @@ class PlainFace extends StatelessWidget {
       );
 }
 
-final focusFaces = [('dots', tr('Dots', 'Puntos')), ('ring', tr('Ring', 'Anillo')), ('cards', tr('Cards', 'Tarjetas')), ('plain', 'Simple')];
+final focusArtFaces = [('canvas', tr('Canvas', 'Lienzo')), ('day', tr('One day', 'Un día')), ('brush', tr('Brush', 'Pincel'))];
+
+bool faceTells(String face) => face == 'ring' || focusArtFaces.any((f) => f.$1 == face);
+
+FocusPainting canvasPainting(AppState s, int session) => focusPainting(focusBg(s)) ?? focusPaintings[(calDays(DateTime(2026), DateTime.now()) + session) % focusPaintings.length];
+
+final focusFaces = [...focusArtFaces, ('dots', tr('Dots', 'Puntos')), ('ring', tr('Ring', 'Anillo')), ('cards', tr('Cards', 'Tarjetas')), ('plain', 'Simple')];
 
 Widget focusFacePreview(String face, Color color) => switch (face) {
       'ring' => RingFace(text: '24:59', progress: .35, color: color, on: C.text, track: C.text.withValues(alpha: .09), limit: 200),
       'cards' => CardsFace(text: '24:59', dark: !C.light, limit: 300),
       'plain' => PlainFace(text: '24:59', on: C.text),
+      'canvas' || 'day' || 'brush' => ArtFace(face: face, text: '09:59', progress: face == 'brush' ? .82 : .6, color: color, on: C.text, track: C.text.withValues(alpha: .09), painting: canvasPainting(AppState.instance, FocusController.instance.cycle), maxWidth: 300, maxHeight: 200),
       _ => DotMatrixText(text: '24:59', on: C.text, off: C.text.withValues(alpha: .06)),
     };
 
-final focusDeskScenes = [
-  ('desk/cabin_rain', tr('Cabin', 'Cabaña')),
-  ('desk/fireplace_room', tr('Fireplace', 'Chimenea')),
-  ('desk/girl_study', tr('Studio', 'Estudio')),
-  ('desk/cat_fireplace', tr('Cat', 'Gato')),
-];
-
-List<(String, String)> focusScenesFor(bool wide) => wide ? focusDeskScenes : focusScenes;
-
 Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
       context,
-      width: 560,
+      width: 620,
+      scroll: true,
       builder: (ctx) => Consumer2<AppState, Vault>(builder: (ctx, s, v, _) {
         final bg = focusBg(s);
-        final wide = Nav.instance.wide;
         final accent = Tq.of(ctx).accent;
         final hasCustom = v.blob('focusBg') != null;
         Future<void> upload() async {
@@ -431,13 +363,13 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
             );
         final tiles = <Widget>[
           tile(on: bg.isEmpty, label: tr('Plain', 'Liso'), onTap: () => s.setSetting('focusBgScene', '')),
-          for (final (k, label) in focusScenesFor(wide)) tile(on: bg == k, label: label, img: AssetImage('assets/focus/$k.jpg'), onTap: () => s.setSetting('focusBgScene', k)),
+          for (final p in focusPaintings) tile(on: bg == p.id, label: p.name, img: AssetImage(p.asset), onTap: () => s.setSetting('focusBgScene', p.id)),
           if (hasCustom)
             tile(on: bg == 'custom', label: tr('Yours', 'Tuya'), img: MemoryImage(base64Decode(v.blob('focusBg')!)), onTap: () => bg == 'custom' ? upload() : s.setSetting('focusBgScene', 'custom'))
           else
             tile(on: false, label: tr('Upload', 'Subir'), icon: Ic.imagePlus, onTap: upload),
         ];
-        final cols = tiles.length % 3 == 0 || tiles.length > 8 ? 3 : (tiles.length % 4 == 0 ? 4 : 3);
+        final cols = MediaQuery.sizeOf(ctx).width < 600 ? 2 : 5;
         final rows = <Widget>[];
         for (var i = 0; i < tiles.length; i += cols) {
           final row = tiles.sublist(i, min(i + cols, tiles.length));
@@ -458,35 +390,38 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
             const SizedBox(height: 2),
             Text(tr('How time looks while you focus.', 'Cómo se ve el tiempo mientras te concentras.'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
             const SizedBox(height: Sp.md),
-            Row(children: [
-              for (var i = 0; i < focusFaces.length; i++) ...[
-                if (i > 0) const SizedBox(width: Sp.sm),
-                Expanded(
-                  child: Hover(
-                    onTap: () => s.setSetting('focusFace', focusFaces[i].$1),
-                    r: R.md,
-                    builder: (h) {
-                      final on = focusFace(s) == focusFaces[i].$1;
-                      return Column(children: [
-                        AnimatedContainer(
-                          duration: Mo.fast,
-                          height: 74,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: C.s3,
-                            borderRadius: BorderRadius.circular(R.md),
-                            border: Border.all(color: on ? C.text : (h ? C.lineStrong : C.line), width: on ? 2 : 1),
+            for (final (r, list) in [focusArtFaces, focusFaces.sublist(focusArtFaces.length)].indexed) ...[
+              if (r > 0) const SizedBox(height: Sp.md),
+              Row(children: [
+                for (final (i, (face, name)) in list.indexed) ...[
+                  if (i > 0) const SizedBox(width: Sp.sm),
+                  Expanded(
+                    child: Hover(
+                      onTap: () => s.setSetting('focusFace', face),
+                      r: R.md,
+                      builder: (h) {
+                        final on = focusFace(s) == face;
+                        return Column(children: [
+                          AnimatedContainer(
+                            duration: Mo.fast,
+                            height: r == 0 ? 116 : 74,
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: C.s3,
+                              borderRadius: BorderRadius.circular(R.md),
+                              border: Border.all(color: on ? C.text : (h ? C.lineStrong : C.line), width: on ? 2 : 1),
+                            ),
+                            child: IgnorePointer(child: FittedBox(child: SizedBox(width: r == 0 ? 260 : 300, height: faceTells(face) ? 200 : 140, child: Center(child: focusFacePreview(face, accent))))),
                           ),
-                          child: IgnorePointer(child: FittedBox(child: SizedBox(width: 300, height: focusFaces[i].$1 == 'ring' ? 200 : 140, child: Center(child: focusFacePreview(focusFaces[i].$1, accent))))),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(focusFaces[i].$2, style: TextStyle(fontSize: Fs.xs, color: on ? C.text : C.faint, fontWeight: FontWeight.w500)),
-                      ]);
-                    },
+                          const SizedBox(height: 6),
+                          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: on ? C.text : C.faint, fontWeight: FontWeight.w500)),
+                        ]);
+                      },
+                    ),
                   ),
-                ),
-              ],
-            ]),
+                ],
+              ]),
+            ],
             const SizedBox(height: Sp.xl),
             Text(tr('Background', 'Fondo'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
             const SizedBox(height: Sp.md),

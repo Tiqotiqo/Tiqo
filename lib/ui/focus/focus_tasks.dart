@@ -21,7 +21,7 @@ class FocusTasksPanel extends StatelessWidget {
     final f = context.watch<FocusController>();
     final now = DateTime.now();
     final today = dateOnly(now);
-    final top = s.tasks.values.where((t) => t.deletedAt == null && !t.isNote && t.isOpen && (t.parentId == null || !s.tasks.containsKey(t.parentId)));
+    final top = s.tasks.values.where((t) => t.deletedAt == null && !t.isNote && t.shownOpen && (t.parentId == null || !s.tasks.containsKey(t.parentId)));
     final linked = f.taskId == null ? null : s.tasks[f.taskId];
     final todayT = top.where((t) => t.id != linked?.id && t.due != null && !dateOnly(t.due!).isAfter(today)).toList()..sort(s.compareFor(SortBy.smart));
     final later = top.where((t) => t.id != linked?.id && (t.due == null || dateOnly(t.due!).isAfter(today))).toList()..sort(s.compareFor(SortBy.smart));
@@ -68,7 +68,7 @@ class FocusTasksPanel extends StatelessWidget {
             ),
             TaskTile(key: ValueKey('l-${linked.id}'), task: linked, card: true),
           ],
-          label(tr('Today', 'Hoy'), todayT.length),
+          label(tr('Today', 'Hoy'), todayT.where((t) => t.isOpen).length),
           for (final t in todayT) TaskTile(key: ValueKey(t.id), task: t, card: true, todayLabel: false),
           if (todayT.isEmpty)
             Padding(
@@ -76,7 +76,7 @@ class FocusTasksPanel extends StatelessWidget {
               child: Text(tr('Nothing for today. Write above what you\'re going to do.', 'Nada para hoy. Apunta arriba lo que vas a hacer.'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
             ),
           if (later.isNotEmpty) ...[
-            label(tr('Later', 'Más adelante'), later.length),
+            label(tr('Later', 'Más adelante'), later.where((t) => t.isOpen).length),
             for (final t in later.take(12)) TaskTile(key: ValueKey(t.id), task: t, card: true),
           ],
         ]),

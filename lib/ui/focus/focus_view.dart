@@ -19,6 +19,7 @@ import '../../app/shell.dart';
 import '../kit.dart';
 import '../stats/brush.dart';
 import 'dot_matrix.dart';
+import 'focus_art_clocks.dart';
 import 'focus_faces.dart';
 import 'focus_tasks.dart';
 import '../../app/icons.dart';
@@ -201,6 +202,20 @@ class FocusController extends ChangeNotifier {
     stopwatch = sw;
     phase = FocusPhase.work;
     reset();
+  }
+
+  void setLength(int? minutes) {
+    if (strict && running && !stopwatch) return;
+    _sync();
+    if (running) {
+      _base = elapsed;
+      _runSince = DateTime.now();
+    }
+    stopwatch = minutes == null;
+    phase = FocusPhase.work;
+    if (minutes != null) _s.setSetting('pomoWork', minutes);
+    _persist();
+    notifyListeners();
   }
 
   void setTask(String? id) {
@@ -450,7 +465,7 @@ class FocusView extends StatelessWidget {
             tip: tr('Options', 'Opciones'),
             onTap: () async {
               final v = await showMActions<String>(context, [
-                MAction('look', tr('Style and background', 'Estilo y fondo'), icon: Ic.palette),
+                MAction('look', tr('Clock and background', 'Reloj y fondo'), icon: Ic.palette),
                 MAction('settings', tr('Settings and log', 'Ajustes y registro'), icon: Ic.slidersHorizontal),
                 MAction('zen', tr('Zen mode', 'Modo Zen'), icon: Ic.maximize2, group: 1),
               ]);
@@ -466,7 +481,7 @@ class FocusView extends StatelessWidget {
           padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(color: scene ? const Color(0x73000000) : Colors.transparent, borderRadius: BorderRadius.circular(999)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconBtn(Ic.palette, tip: tr('Style and background', 'Estilo y fondo'), color: scene ? Colors.white : null, onTap: () => editFocusLook(context)),
+            _LookButton(scene: scene, words: c.maxWidth >= 680, onTap: () => editFocusLook(context)),
             const SizedBox(width: Sp.xs),
             IconBtn(Ic.slidersHorizontal, tip: tr('Settings and log', 'Ajustes y registro'), color: scene ? Colors.white : null, onTap: () => _settingsSheet(context)),
             const SizedBox(width: Sp.xs),
@@ -481,7 +496,7 @@ class FocusView extends StatelessWidget {
       final panel = focusTasksOpen(s) && c.maxWidth >= 760;
       final flat = touchUI(context) && c.maxHeight < 500;
       final stage = Stack(children: [
-        Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onDoubleTap: () => openZen(context), child: const FocusBackdrop())),
+        Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onDoubleTap: () => openZen(context), child: FocusBackdrop(aside: panel ? -(360 - Sp.xl) / 2 : 0))),
         Positioned(
           top: c.maxWidth < 600 ? Sp.sm : Sp.lg,
           left: c.maxWidth < 600 ? M.side : Sp.xl + 2,
@@ -521,7 +536,7 @@ class FocusView extends StatelessWidget {
                   haptic(true);
                   f.running ? f.pause() : f.start();
                 },
-                child: RepaintBoundary(child: FocusClock(maxWidth: min(c.maxWidth - 48 - (panel ? 340 : 0), 620), maxHeight: flat ? (focusFace(s) == 'ring' ? 120 : 96) : max(hint == null ? 200 : 170, c.maxHeight - (focusFace(s) == 'ring' ? 500 : 530) - (hint == null ? 0 : 52)), dots: dots, face: focusFace(s), ink: ink, tint: sub != null && f.phase == FocusPhase.work ? pigment(Color(sub.color)) : null)),
+                child: RepaintBoundary(child: FocusClock(maxWidth: min(c.maxWidth - 48 - (panel ? 340 : 0), 620), maxHeight: flat ? (faceTells(focusFace(s)) ? 120 : 96) : max(hint == null ? 200 : 170, c.maxHeight - (faceTells(focusFace(s)) ? 500 : 530) - (hint == null ? 0 : 52)), dots: dots, face: focusFace(s), ink: ink, tint: sub != null && f.phase == FocusPhase.work ? pigment(Color(sub.color)) : null)),
               ),
               SizedBox(height: flat ? Sp.sm : Sp.x2),
               Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -726,7 +741,7 @@ class FocusView extends StatelessWidget {
                     opacity: h || _touch(ctx) ? 1 : 0,
                     child: IconBtn(Ic.x, size: _touch(ctx) ? 40 : 28, iconSize: 14, tip: tr('Delete session', 'Borrar sesión'), onTap: () {
                       s.deleteSession(x);
-                      toast(ctx, tr('Session deleted', 'Sesión borrada'), undo: true);
+                      toast(ctx, tr('Session deleted', 'Sesión borrada'), many: (n) => n == 1 ? tr('Session deleted', 'Sesión borrada') : tr('$n sessions deleted', '$n sesiones borradas'), undo: true);
                     }),
                   ),
                 ]),
@@ -908,6 +923,34 @@ class FocusView extends StatelessWidget {
   }
 }
 
+class _LookButton extends StatelessWidget {
+  const _LookButton({required this.scene, required this.words, required this.onTap});
+  final bool scene, words;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = tr('Clock and background', 'Reloj y fondo');
+    if (!words) return IconBtn(Ic.palette, tip: label, color: scene ? Colors.white : null, onTap: onTap);
+    return Hover(
+      onTap: onTap,
+      r: R.pill,
+      padding: const EdgeInsets.symmetric(horizontal: Sp.md),
+      builder: (h) {
+        final c = scene ? Colors.white : (h ? C.text : C.text2);
+        return SizedBox(
+          height: 32,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Ic.palette, size: 16, color: c),
+            const SizedBox(width: Sp.sm),
+            Text(label, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: c)),
+          ]),
+        );
+      },
+    );
+  }
+}
+
 class _HintPill extends StatelessWidget {
   const _HintPill(this.hint, {required this.onTap});
   final FocusHint hint;
@@ -1051,6 +1094,42 @@ class _SessionIcon extends StatelessWidget {
   }
 }
 
+String clockText(FocusController f) => _clock(f.stopwatch ? f.elapsed : f.remaining);
+
+class ClockSpot extends StatefulWidget {
+  const ClockSpot({super.key, required this.child});
+  final Widget child;
+
+  static _ClockSpotState? _now;
+
+  static Rect? get rect {
+    final s = _now;
+    final b = s == null || !s.mounted ? null : s.context.findRenderObject();
+    if (b is! RenderBox || !b.attached || !b.hasSize || b.size.isEmpty) return null;
+    return MatrixUtils.transformRect(b.getTransformTo(null), Offset.zero & b.size);
+  }
+
+  @override
+  State<ClockSpot> createState() => _ClockSpotState();
+}
+
+class _ClockSpotState extends State<ClockSpot> {
+  @override
+  void initState() {
+    super.initState();
+    ClockSpot._now = this;
+  }
+
+  @override
+  void dispose() {
+    if (ClockSpot._now == this) ClockSpot._now = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 class FocusClock extends StatelessWidget {
   const FocusClock({super.key, required this.maxWidth, required this.dots, required this.face, this.maxHeight = double.infinity, this.zen = false, this.ink = const FocusInk(false), this.tint});
   final double maxWidth;
@@ -1075,12 +1154,12 @@ class FocusClock extends StatelessWidget {
     final pitch = min(zen ? 34.0 : 22.0, maxHeight / 7);
     final plain = zen ? 200.0 : 128.0;
     final bar = switch (face) {
-      'ring' => 0.0,
+      _ when faceTells(face) => 0.0,
       'cards' => CardsFace.inkWidth(text, w, maxHeight),
       'plain' => PlainFace.inkWidth(context, text, w, maxHeight, plain),
       _ => DotMatrixText.inkWidth(text, w, maxPitch: pitch),
     };
-    return Column(mainAxisSize: MainAxisSize.min, children: [
+    return ClockSpot(child: Column(mainAxisSize: MainAxisSize.min, children: [
       ConstrainedBox(
         constraints: BoxConstraints(maxWidth: w),
         child: AnimatedSwitcher(
@@ -1089,6 +1168,17 @@ class FocusClock extends StatelessWidget {
             key: ValueKey(face),
             child: switch (face) {
               'ring' => RingFace(text: text, progress: f.progress, color: color, on: on, track: on.withValues(alpha: ink.scene ? .2 : .09), limit: min(zen ? 520 : 340, maxHeight)),
+              'canvas' || 'day' || 'brush' => ArtFace(
+                  face: face,
+                  text: text,
+                  progress: face == 'canvas' && !f.stopwatch && f.phase != FocusPhase.work ? 1 : f.progress,
+                  color: color,
+                  on: on,
+                  track: on.withValues(alpha: ink.scene ? .2 : .09),
+                  painting: canvasPainting(AppState.instance, f.phase == FocusPhase.work ? f.cycle : f.cycle - 1),
+                  maxWidth: min(w, zen ? 900 : 560),
+                  maxHeight: min(zen ? 640 : 380, maxHeight),
+                ),
               'cards' => CardsFace(text: text, dark: ink.scene || !C.light, limit: w, maxHeight: maxHeight),
               'plain' => PlainFace(text: text, on: on, size: plain, maxHeight: maxHeight),
               _ => DotMatrixText(text: text, on: on, off: on.withValues(alpha: ink.scene ? .14 : (zen ? .08 : .06)), maxPitch: pitch),
@@ -1096,14 +1186,14 @@ class FocusClock extends StatelessWidget {
           ),
         ),
       ),
-      if (face != 'ring') ...[
+      if (!faceTells(face)) ...[
         SizedBox(height: zen ? 20 : Sp.xl),
         SizedBox(
           width: bar,
           child: DotProgress(value: f.progress, color: color, ghost: ink.scene ? ink.ghost : null, count: min(dots, max(8, bar ~/ 12)), running: f.running, spread: true),
         ),
       ],
-    ]);
+    ]));
   }
 }
 
@@ -1227,7 +1317,7 @@ class _ZenState extends State<_Zen> {
     final s = context.watch<AppState>();
     final linked = f.taskId == null ? null : s.tasks[f.taskId];
     final rows = ((maxHeight - 46) / 40).floor().clamp(0, 6);
-    final today = s.tasksFor(const Sel.smart(SmartList.today)).where((t) => t.isOpen && t.id != linked?.id).take(max(0, linked == null ? rows : rows - 1)).toList();
+    final today = s.tasksFor(const Sel.smart(SmartList.today)).where((t) => t.shownOpen && t.id != linked?.id).take(max(0, linked == null ? rows : rows - 1)).toList();
     final list = [if (rows > 0) ?linked, ...today];
     if (list.isEmpty) return null;
     return Container(
@@ -1237,7 +1327,7 @@ class _ZenState extends State<_Zen> {
       clipBehavior: Clip.antiAlias,
       padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.sm),
       decoration: BoxDecoration(
-        color: C.light ? C.s2.withValues(alpha: .94) : Colors.black.withValues(alpha: .35),
+        color: C.light ? C.s2.withValues(alpha: .94) : Colors.black.withValues(alpha: AppState.instance.setting<String>('focusBgScene', '').isEmpty ? .35 : .72),
         borderRadius: BorderRadius.circular(R.lg),
         border: Border.all(color: C.light ? C.line : Colors.white.withValues(alpha: .08)),
         boxShadow: C.light ? Sh.float : null,
@@ -1298,7 +1388,7 @@ class _ZenState extends State<_Zen> {
               final shift = EdgeInsets.only(left: card != null && !central && _ui ? lane : 0);
               final glide = s.reduceMotion || card == null ? Duration.zero : Mo.panel;
               return Stack(children: [
-                const Positioned.fill(child: FocusBackdrop()),
+                Positioned.fill(child: FocusBackdrop(half: clockW / 2, aside: shift.left / 2)),
                 if (glass)
                   Positioned.fill(
                     child: DecoratedBox(
@@ -1312,7 +1402,7 @@ class _ZenState extends State<_Zen> {
                   curve: Mo.settle,
                   padding: shift.copyWith(top: top, bottom: _controls),
                   child: Center(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [
                       Text(phaseLabel(f), style: TextStyle(fontSize: Fs.sm, letterSpacing: .2, fontWeight: FontWeight.w500, color: ink.muted)),
                       const SizedBox(height: Sp.xl),
                       RepaintBoundary(
@@ -1325,7 +1415,7 @@ class _ZenState extends State<_Zen> {
                           ink: ink,
                         ),
                       ),
-                    ]),
+                    ])),
                   ),
                 ),
                 if (card != null)
@@ -1612,7 +1702,7 @@ class _FocusSettingsPage extends StatelessWidget {
                       onTap: () => onEdit(context, x),
                       onLongPress: () {
                         s.deleteSession(x);
-                        toast(context, tr('Session deleted', 'Sesión borrada'), undo: true);
+                        toast(context, tr('Session deleted', 'Sesión borrada'), many: (n) => n == 1 ? tr('Session deleted', 'Sesión borrada') : tr('$n sessions deleted', '$n sesiones borradas'), undo: true);
                       },
                       scale: 1,
                       child: Padding(
