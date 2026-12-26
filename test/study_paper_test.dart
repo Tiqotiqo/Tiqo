@@ -14,7 +14,7 @@ void main() {
     for (final t in PaperTone.values) {
       for (final r in PaperRule.values) {
         final p = Paper(r, t);
-        final line = Color.alphaBlend(t.dark ? const Color(0x38FFFFFF) : const Color(0x59607A96), p.fill);
+        final line = Color.alphaBlend(p.ink.withValues(alpha: .24), p.fill);
         expect(_ratio(p.ink, p.fill), greaterThan(7), reason: '${t.name} ${r.name}');
         expect(_ratio(p.ink, line), greaterThan(4.5), reason: '${t.name} ${r.name} raya');
         expect(_ratio(p.soft, p.fill), greaterThan(4.5), reason: '${t.name} floja');

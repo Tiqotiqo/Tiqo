@@ -124,8 +124,54 @@ void main() {
     for (final t in dbTemplates) {
       final d = dbFromTemplate(t);
       expect(d.props.length, greaterThan(3));
+      if (d.firstImage != null) continue;
       expect(d.rows, isNotEmpty);
       expect(d.views.first.kind, ViewKind.table);
     }
+  });
+
+  test('las colecciones llevan portada, un tablero por estado y empiezan vacías', () {
+    for (final t in dbCollections) {
+      final d = dbFromTemplate(t);
+      expect(d.name, templateName(t));
+      expect(d.rows, isEmpty);
+      expect([for (final v in d.views) v.kind], [ViewKind.gallery, ViewKind.table, ViewKind.board], reason: t);
+      expect(d.coverOf(d.views.first), d.firstImage);
+      expect(d.prop(d.views.last.groupProp)!.options.length, greaterThan(2));
+      expect({for (final p in d.props) p.name}.length, d.props.length);
+    }
+  });
+
+  test('una base guardada antes de las portadas y el lienzo se abre y se guarda igual', () {
+    final old = {
+      'id': 'a', 'name': 'Películas', 'icon': '',
+      'props': [{'id': 't', 'name': 'Título', 'type': 'text'}, {'id': 'v', 'name': 'Vista', 'type': 'check'}, {'id': 'f', 'name': 'Archivo', 'type': 'file'}],
+      'rows': [{'id': 'r', 'cells': {'t': 'Totoro', 'v': true, 'f': {'name': 'a.png', 'path': '/x/a.png', 'size': 3}}, 'created': '2026-01-01T00:00:00.000', 'updated': '2026-01-01T00:00:00.000'}],
+      'views': [{'id': 'w', 'name': 'Tabla', 'kind': 'table', 'asc': true}],
+      'created': '2026-01-01T00:00:00.000', 'updated': '2026-01-01T00:00:00.000',
+    };
+    final d = Database.fromJson(jsonDecode(jsonEncode(old)) as Map);
+    expect(d.toJson(), old);
+    expect(d.coverOf(d.views.first), isNull);
+    d.changeType(d.props[2], PropType.image);
+    expect((d.rows.first.cells['f']! as Map)['path'], '/x/a.png');
+    expect(d.coverOf(d.views.first)!.id, 'f');
+  });
+
+  test('el lienzo recuerda sitios, zonas y líneas, y olvida las filas que ya no están', () {
+    final d = Database.blank();
+    final v = d.views.first..kind = ViewKind.canvas;
+    v.spread.places[d.rows[0].id] = (10, -20, 240);
+    v.spread.places['se fue'] = (0, 0, 220);
+    v.spread.links.addAll([DbLink(d.rows[0].id, d.rows[1].id, label: 'sigue'), DbLink(d.rows[0].id, 'se fue')]);
+    v.spread.zones.add(DbZone(id: 'z', name: 'Ahora', x: 1, y: 2, w: 300, h: 200, color: 0xFF4F90EC));
+    v.spread.cam = (5, 6, .8);
+    v.shape = CoverShape.square;
+    final c = Database.fromJson(jsonDecode(jsonEncode(d.toJson())) as Map).views.first;
+    expect((c.kind, c.shape, c.spread.cam), (ViewKind.canvas, CoverShape.square, (5.0, 6.0, .8)));
+    expect(c.spread.places, {d.rows[0].id: (10.0, -20.0, 240.0)});
+    expect([for (final l in c.spread.links) l.label], ['sigue']);
+    expect((c.spread.zones.single.name, c.spread.zones.single.w), ('Ahora', 300.0));
+    expect(DbView.fromJson({'id': 'x', 'spread': 'roto'}).spread.isEmpty, isTrue);
   });
 }

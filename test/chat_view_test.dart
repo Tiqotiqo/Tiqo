@@ -17,6 +17,7 @@ import 'package:tiqo/data/vault.dart';
 import 'package:tiqo/logic/tiqo_context.dart';
 import 'package:tiqo/ui/ai/ai_parts.dart';
 import 'package:tiqo/ui/ai/ai_view.dart';
+import 'package:tiqo/ui/ai/send_button.dart';
 import 'package:tiqo/ui/ai/chat_composer.dart';
 import 'package:tiqo/ui/ai/mcp_panel.dart';
 import 'package:tiqo/ui/ascii/ascii_field.dart';
@@ -90,7 +91,7 @@ void main() {
     v.newChat();
     await show(t);
     final h = find.descendant(of: find.byType(ChatComposer), matching: find.byType(IconBtn));
-    final tall = {for (final e in h.evaluate()) t.getSize(find.byWidget(e.widget)).height, t.getSize(find.descendant(of: find.byType(ChatComposer), matching: find.byIcon(Icons.arrow_upward_rounded)).first).height > 0 ? t.getSize(h.first).height : 0};
+    final tall = {for (final e in h.evaluate()) t.getSize(find.byWidget(e.widget)).height, t.getSize(find.byType(SendButton)).height};
     expect(tall, hasLength(1));
     await bye(t);
   });
@@ -106,7 +107,7 @@ void main() {
     await t.enterText(find.byType(TextField).last, '¿Qué tengo hoy?');
     await t.pump();
     await t.runAsync(() async {
-      await t.tap(find.byIcon(Icons.arrow_upward_rounded).last);
+      await t.tap(find.byType(SendButton));
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
     await t.pump(const Duration(seconds: 1));

@@ -290,6 +290,19 @@ void main() {
         expect(s.substring(int.parse(m.$2[1]!)), startsWith('${m.$1 + 1} 0 obj'));
       }
     });
+    testWidgets('los enlaces del PDF se pueden pulsar', (t) async {
+      await t.pumpWidget(_app(const SizedBox()));
+      final n = Vault.instance.newNote(title: 'Enlaces', body: 'Mira [la guía (larga)](https://example.org/a_(b)?q=ñ&x=1) y https://example.com/hola\n\n| Sitio |\n|---|\n| [correo](mailto:a@example.org) |\n\n[[Otra nota]]');
+      final s = latin1.decode((await t.runAsync(() => notePdf(t.element(find.byType(Scaffold)), n)))!);
+      final urls = [for (final m in RegExp(r'/S/URI/URI\((.*?)\)>>>>').allMatches(s)) m[1]];
+      expect(urls.toSet().toList(), [r'https://example.org/a_\(b\)?q=%C3%B1&x=1', 'https://example.com/hola', 'mailto:a@example.org']);
+      for (final m in RegExp(r'/Rect\[([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)\]').allMatches(s)) {
+        expect(double.parse(m[3]!), greaterThan(double.parse(m[1]!) + 5));
+        expect(double.parse(m[4]!), greaterThan(double.parse(m[2]!) + 5));
+      }
+      expect(RegExp(r'/Annots\[').allMatches(s), hasLength(1));
+      expect(Vault.instance.byTitle('Otra nota'), isNull);
+    });
     testWidgets('una nota larga sale en varias hojas y la app sigue en su modo', (t) async {
       await t.pumpWidget(_app(const SizedBox()));
       final n = Vault.instance.newNote(title: 'Larga', body: '## Uno\n\n${'Un párrafo de prueba con algo de texto para llenar la hoja.\n\n' * 60}\n\n```dart\nfinal x = 1;\n```\n\n\$\$\nx^2\n\$\$');

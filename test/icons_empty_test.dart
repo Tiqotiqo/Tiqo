@@ -8,6 +8,7 @@ import 'package:tiqo/app/nav.dart';
 import 'package:tiqo/app/native/plasma_io.dart';
 import 'package:tiqo/app/sidebar.dart' show destIcons;
 import 'package:tiqo/data/app_state.dart';
+import 'package:tiqo/ui/common.dart' show EmptyState;
 import 'package:tiqo/ui/empty.dart';
 import 'package:tiqo/ui/settings/wallpaper_section.dart';
 
@@ -42,12 +43,27 @@ void main() {
   });
 
   testWidgets('el vacío se pinta una vez y se queda quieto', (t) async {
-    for (final i in [Ic.files, Ic.database, Ic.board, Ic.sketch, Ic.graph, Ic.sun, Ic.book2, Ic.trash2, Ic.circleCheck, Ic.hourglass, Ic.calendarDays, Ic.search]) {
+    for (final i in [Ic.files, Ic.database, Ic.board, Ic.sketch, Ic.sun, Ic.notebook, Ic.student, Ic.trash2, Ic.circleCheck, Ic.hourglass, Ic.calendarDays]) {
       await t.pumpWidget(MaterialApp(home: Center(child: EmptyArt(key: ValueKey(i.codePoint), icon: i))));
+      await t.runAsync(() => precacheImage(t.widget<Image>(find.byType(Image)).image, t.element(find.byType(Image))));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
       expect(t.binding.hasScheduledFrame, isFalse);
+      expect(t.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
       expect(t.getSize(find.byType(EmptyArt)).height, closeTo(132 * EmptyArt.ratio, .01));
+    }
+  });
+
+  testWidgets('una búsqueda sin nada no lleva dibujo', (t) async {
+    await t.pumpWidget(const MaterialApp(home: Material(child: EmptyState(icon: Ic.search, title: 'Nada con «x»'))));
+    await t.pumpAndSettle();
+    expect(find.byType(EmptyArt), findsNothing);
+    expect(find.text('Nada con «x»'), findsOneWidget);
+  });
+
+  test('cada paisaje tiene su lienzo', () {
+    for (final s in EmptyScene.values) {
+      expect(File(s.asset).existsSync(), isTrue, reason: s.name);
     }
   });
 

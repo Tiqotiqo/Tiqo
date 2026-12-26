@@ -26,7 +26,7 @@ void main() {
   test('cada canal tiene al otro lado lo que Dart le pide', () {
     final window = {..._asks('lib/app/native/drag_zone.dart'), 'autostart'};
     expect(window, containsAll(['drag', 'look', 'labels', 'notify', 'unnotify', 'zones']));
-    expect(_cpp('windows/runner/flutter_window.cpp'), containsAll({...window}..remove('still')), reason: 'still solo se manda en Linux y Android');
+    expect(_cpp('windows/runner/flutter_window.cpp'), containsAll({...window}..removeAll(['still', 'corners'])), reason: 'still y corners no se mandan en Windows');
     expect(_gtk('linux/runner/my_application.cc'), containsAll({...window, 'flash'}));
 
     final island = _asks('lib/app/desk/host.dart');

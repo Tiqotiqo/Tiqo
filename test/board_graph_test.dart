@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markdraw/src/core/math/math.dart' as mm;
 import 'package:markdraw/src/rendering/rough/freedraw_renderer.dart';
@@ -56,6 +57,50 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
   });
+
+  testWidgets('una tarjeta borrada vuelve aunque ya se haya salido del tablero', (t) async {
+    final b = v.newBoard()..canvas = {'nodes': [card('uno', 0, 0), card('dos', 300, 200)], 'edges': []};
+    final inside = ValueNotifier(true);
+    await open(t, ValueListenableBuilder(valueListenable: inside, builder: (_, on, _) => on ? BoardEditor(board: b, onBack: () {}) : const SizedBox.expand()));
+    await t.tap(find.text('dos'));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.sendKeyEvent(LogicalKeyboardKey.delete);
+    await t.pump(const Duration(milliseconds: 600));
+    inside.value = false;
+    await t.pump(const Duration(milliseconds: 300));
+    expect(b.nodes.map((n) => n['id']), ['uno']);
+    await t.tap(find.text('Deshacer'));
+    await t.pump(const Duration(milliseconds: 900));
+    expect(b.nodes.map((n) => n['id']), ['uno', 'dos']);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 8));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('varias a la vez: el grupo se lleva lo suyo', (t) async {
+    final b = v.newBoard()
+      ..canvas = {'nodes': [{'id': 'g', 'type': 'group', 'label': 'G', 'x': 0, 'y': 0, 'width': 300, 'height': 200}, card('dentro', 50, 50), card('fuera', 400, 50)], 'edges': []};
+    await open(t, BoardEditor(board: b, onBack: () {}));
+    await t.tap(find.text('fuera'));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await t.tapAt(t.getCenter(find.text('dentro')) + const Offset(-130, -65));
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await t.pump(const Duration(milliseconds: 500));
+    final g = await t.startGesture(t.getCenter(find.text('fuera')), kind: PointerDeviceKind.mouse);
+    for (var i = 0; i < 4; i++) {
+      await g.moveBy(const Offset(0, 40));
+      await t.pump();
+    }
+    await g.up();
+    await t.pump(const Duration(seconds: 1));
+    num y(String id) => b.nodes.firstWhere((n) => n['id'] == id)['y'] as num;
+    expect(y('fuera'), greaterThan(60));
+    expect(y('dentro') - 50, y('fuera') - 50);
+    expect(y('g'), y('fuera') - 50);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('el zoom de los botones llega sin mover el centro', (t) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;

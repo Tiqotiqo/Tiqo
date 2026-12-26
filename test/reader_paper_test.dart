@@ -354,7 +354,7 @@ void main() {
     await close(t);
   });
 
-  testWidgets('el panel ofrece los cinco papeles y las tres formas de pasar', (t) async {
+  testWidgets('el panel ofrece los cinco papeles y las formas de leer', (t) async {
     ReaderPrefs p = const ReaderPrefs();
     await t.pumpWidget(app(Scaffold(body: SingleChildScrollView(child: SizedBox(width: 344, child: StatefulBuilder(builder: (_, set) => TypePanel(prefs: p, pdf: false, onChanged: (n) => set(() => p = n))))))));
     for (final n in ['Auto', 'Claro', 'Sepia', 'Noche', 'Negro']) {
@@ -364,9 +364,11 @@ void main() {
     await t.tap(find.text('Deslizar'));
     await t.pumpAndSettle();
     expect((p.curl, p.scroll), (false, false));
-    await t.tap(find.text('Seguido'));
+    await t.tap(find.text('Hacia abajo'));
     await t.pumpAndSettle();
     expect((p.curl, p.scroll), (false, true));
+    await t.tap(find.text('Libro abierto'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Hoja'));
     await t.pumpAndSettle();
     expect((p.curl, p.scroll), (true, false));

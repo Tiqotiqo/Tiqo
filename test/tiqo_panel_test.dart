@@ -15,6 +15,7 @@ import 'package:tiqo/logic/flashcards.dart';
 import 'package:tiqo/logic/nlp.dart';
 import 'package:tiqo/logic/tiqo_context.dart';
 import 'package:tiqo/logic/voice.dart';
+import 'package:tiqo/ui/ai/ai_parts.dart' show ViewTag;
 import 'package:tiqo/ui/ai/ask_tiqo.dart';
 import 'package:tiqo/ui/focus/focus_view.dart';
 import 'package:tiqo/ui/mascot.dart';
@@ -99,7 +100,7 @@ void main() {
     await t.enterText(find.byType(TextField), 'Comprar pan mañana');
     await t.testTextInput.receiveAction(TextInputAction.newline);
     await t.pump();
-    await t.tap(find.byTooltip('Apuntar'));
+    await t.tap(find.byTooltip('Enviar'));
     await run(t);
     expect(s.tasks.values.single.title, 'Comprar pan');
     await t.enterText(find.byType(TextField), '¿Qué tengo mañana?');
@@ -157,7 +158,7 @@ void main() {
     TiqoContext.show(owner, () => TiqoView(kind: 'Nota', title: n.title, text: n.body));
     addTearDown(() => TiqoContext.hide(owner));
     await open(t);
-    expect(find.text('Nota: Célula'), findsOneWidget);
+    expect(find.descendant(of: find.byType(ViewTag), matching: find.text('Célula')), findsOneWidget);
     await t.tap(find.text('Saca tarjetas'));
     await run(t);
     expect(find.text('Guardar 2 tarjetas'), findsOneWidget);
@@ -310,7 +311,7 @@ void main() {
   });
 
   test('lo que se lee en voz alta va sin marcas, y el texto nunca entra en la orden', () {
-    expect(speakable('## Hola\n- **uno** `dos`\n[web](https://a.b) y https://c.d\n```\ncódigo\n```'), 'Hola. uno dos. web y.');
+    expect(speakable('## Hola\n- **uno** `dos`\n[web](https://a.b) y https://c.d\n```\ncódigo\n```'), 'Hola. uno dos. web y enlace a c.d. Código.');
     const bad = "'); Remove-Item C:\\ -Recurse; ('";
     expect(TiqoVoice.windowsArgs('es').join(' '), isNot(contains(bad)));
     expect(TiqoVoice.windowsArgs("x'; malo").join(' '), isNot(contains('malo')));
@@ -326,7 +327,7 @@ void main() {
     await open(t, size: const Size(360, 640), view: const TiqoView(kind: 'Nota', title: 'Un título larguísimo que no cabe de ninguna manera en una línea', text: 'x'));
     final e = t.takeException();
     expect(e, isNull);
-    final plus = t.getRect(find.byTooltip('Darle un archivo a Tiqo'));
+    final plus = t.getRect(find.byTooltip('Darle algo a Tiqo'));
     final send = t.getRect(find.byTooltip('Decírmelo en voz'));
     expect(plus.height, send.height);
     expect(plus.center.dy, send.center.dy);
