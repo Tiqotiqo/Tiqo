@@ -1,10 +1,12 @@
-import 'dart:math' show min;
+import 'dart:math' show max, min;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'focus_island.dart';
 import 'wallpaper.dart';
 
+import 'soft_box.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
 import '../ui/common.dart';
@@ -17,6 +19,7 @@ import 'native/drag_zone.dart';
 import 'shell.dart';
 import 'sidebar.dart';
 import 'theme.dart';
+import 'tree_lines.dart';
 import 'icons.dart';
 import '../ui/kit.dart';
 import '../ui/notes/notes_view.dart';
@@ -284,8 +287,8 @@ class _RailButtonState extends State<_RailButton> {
                   curve: Mo.ease,
                   width: min(38, widget.height - 2),
                   height: min(38, widget.height - 2),
-                  decoration: BoxDecoration(
-                    color: on ? (C.light ? C.s4 : C.s6) : (_hover ? C.hover : Colors.transparent),
+                  decoration: SoftBox(
+                    color: on ? C.picked : (_hover ? C.hover : Colors.transparent),
                     borderRadius: BorderRadius.circular(R.md - 2),
                     boxShadow: on ? Sh.thumb : null,
                     border: Border.all(color: on ? C.line : (_hover ? C.lineSoft : Colors.transparent)),
@@ -432,8 +435,6 @@ class _ListsPanelState extends State<ListsPanel> {
       VoidCallback? onChevron,
       VoidCallback? onMenu,
       void Function(String)? onDrop,
-      Set<int> pass = const {},
-      bool last = true,
       TaskList? drag,
       String? folder,
     }) {
@@ -443,8 +444,6 @@ class _ListsPanelState extends State<ListsPanel> {
         label: label,
         on: on,
         depth: depth,
-        pass: pass,
-        last: last,
         count: s.setting('sideCounts', true) ? count : null,
         open: open,
         onChevron: onChevron,
@@ -539,15 +538,14 @@ class _ListsPanelState extends State<ListsPanel> {
         onDrop: (id) => dropTo(null, id),
       ));
       rows.add(section(tr('Lists', 'Listas'), 'lists', onAdd: () => newListDialog(context)));
-      final tree = <(int, Widget Function(Set<int>, bool))>[];
-      Widget listRow(TaskList l, int depth, [Set<int> pass = const {}, bool last = true]) => row(
+      final tree = <(int, bool, Widget)>[];
+      bool chosen(TaskList l) => nav.dest == Dest.tasks && nav.sel == Sel.list(l.id);
+      Widget listRow(TaskList l, int depth) => row(
             depth: depth,
-            pass: pass,
-            last: last,
             lead: listLead(l),
             label: l.name,
             count: cn.list(l.id),
-            on: nav.dest == Dest.tasks && nav.sel == Sel.list(l.id),
+            on: chosen(l),
             onTap: () => nav.select(Sel.list(l.id)),
             onMenu: () => editListDialog(context, l),
             onDrop: (id) => dropTo(l.id, id),
@@ -566,10 +564,8 @@ class _ListsPanelState extends State<ListsPanel> {
         for (final path in subs.toList()..sort()) {
           final k = 'f:$path';
           final open = !_closed.contains(k);
-          tree.add((depth, (p, la) => row(
+          tree.add((depth, false, row(
             depth: depth,
-            pass: p,
-            last: la,
             lead: Icon(open ? Ic.folderOpen : Ic.folder, size: 16, color: kMuted),
             label: path.split('/').last,
             count: folderCount(path),
@@ -583,7 +579,7 @@ class _ListsPanelState extends State<ListsPanel> {
           if (open) {
             folderRows(path, depth + 1);
             for (final l in lists.where((l) => l.folder == path)) {
-              tree.add((depth + 1, (p, la) => listRow(l, depth + 1, p, la)));
+              tree.add((depth + 1, chosen(l), listRow(l, depth + 1)));
             }
           }
         }
@@ -592,20 +588,13 @@ class _ListsPanelState extends State<ListsPanel> {
       if (!_closed.contains('lists')) {
         folderRows('', 0);
         for (final l in lists.where((l) => (l.folder ?? '').isEmpty)) {
-          tree.add((0, (p, la) => listRow(l, 0, p, la)));
+          tree.add((0, chosen(l), listRow(l, 0)));
         }
-        for (var i = 0; i < tree.length; i++) {
-          final d = tree[i].$1;
-          bool continues(int level) {
-            for (var j = i + 1; j < tree.length; j++) {
-              if (tree[j].$1 < level) return false;
-              if (tree[j].$1 == level) return true;
-            }
-            return false;
-          }
-
-          rows.add(tree[i].$2({for (var l = 1; l < d; l++) if (continues(l)) l}, !continues(d)));
-        }
+        rows.add(TreeGuides(
+          depths: [for (final r in tree) r.$1],
+          active: tree.indexWhere((r) => r.$2),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final r in tree) r.$3]),
+        ));
       }
       rows.add(section(tr('Filters', 'Filtros'), 'filters', onAdd: () => filterDialog(context)));
       if (!_closed.contains('filters')) {
@@ -755,6 +744,8 @@ abstract final class PanelRow {
   static const double gap = 10;
   static const double indent = 22;
   static const double height = 34;
+
+  static double heightOf(BuildContext context) => max(touchUI(context) ? 40.0 : height, MediaQuery.textScalerOf(context).scale(Fs.sm) * 1.2 + Sp.md);
 }
 
 class _PanelRow extends StatefulWidget {
@@ -769,8 +760,6 @@ class _PanelRow extends StatefulWidget {
     this.onChevron,
     this.onMenu,
     this.hint,
-    this.pass = const {},
-    this.last = true,
     this.longPressMenu = true,
   });
   final Widget lead;
@@ -779,8 +768,6 @@ class _PanelRow extends StatefulWidget {
   final VoidCallback onTap;
   final int depth;
 
-  final Set<int> pass;
-  final bool last;
   final int? count;
   final bool? open;
   final VoidCallback? onChevron;
@@ -799,7 +786,6 @@ class _PanelRowState extends State<_PanelRow> {
   @override
   Widget build(BuildContext context) {
     final on = widget.on;
-    const lineX = PanelRow.padL + PanelRow.iconW / 2;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _h = true),
@@ -809,21 +795,8 @@ class _PanelRowState extends State<_PanelRow> {
         onSecondaryTap: widget.onMenu,
         onLongPress: widget.longPressMenu ? widget.onMenu : null,
         child: SizedBox(
-          height: touchUI(context) ? 40 : PanelRow.height,
+          height: PanelRow.heightOf(context),
           child: Stack(children: [
-            if (widget.depth > 0)
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _ElbowPainter(
-                    depth: widget.depth,
-                    pass: widget.pass,
-                    last: widget.last,
-                    x0: lineX,
-                    endX: widget.depth * PanelRow.indent + PanelRow.padL - 4,
-                    lit: on,
-                  ),
-                ),
-              ),
             Positioned.fill(
               left: widget.depth * PanelRow.indent,
               child: AnimatedContainer(
@@ -881,82 +854,34 @@ class _PanelRowState extends State<_PanelRow> {
   }
 }
 
-class _ElbowPainter extends CustomPainter {
-  _ElbowPainter({required this.depth, required this.pass, required this.last, required this.x0, required this.endX, this.lit = false});
-  final int depth;
-  final Set<int> pass;
-  final bool last;
-  final double x0, endX;
-  final bool lit;
-
-  double _x(int level) => x0 + (level - 1) * PanelRow.indent;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final base = Paint()
-      ..color = C.guide
-      ..strokeWidth = 1.2
-      ..style = PaintingStyle.stroke;
-    final mid = size.height / 2;
-    for (final l in pass) {
-      canvas.drawLine(Offset(_x(l), 0), Offset(_x(l), size.height), base);
-    }
-    final lx = _x(depth);
-    const r = 6.0;
-    if (!last) canvas.drawLine(Offset(lx, mid - r), Offset(lx, size.height), base);
-    final elbow = lit
-        ? (Paint()
-          ..color = C.veil(.4)
-          ..strokeWidth = 1.4
-          ..style = PaintingStyle.stroke)
-        : base;
-    canvas.drawPath(
-      Path()
-        ..moveTo(lx, 0)
-        ..lineTo(lx, mid - r)
-        ..quadraticBezierTo(lx, mid, lx + r, mid)
-        ..lineTo(endX, mid),
-      elbow,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_ElbowPainter o) => o.depth != depth || o.last != last || o.lit != lit || !setEquals(o.pass, pass) || o.endX != endX || o.x0 != x0;
-}
-
 class _StatusLine extends StatelessWidget {
   const _StatusLine();
 
   @override
   Widget build(BuildContext context) {
-    final f = context.watch<FocusController>();
-    final nav = Nav.instance;
-    final started = f.running || f.elapsed > 0;
-    final secs = f.stopwatch ? f.elapsed : f.remaining;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(PanelRow.gutter + PanelRow.padL + PanelRow.iconW / 2 - 2, 6, 14, 16),
-      child: Row(children: [
-        AnimatedContainer(
-          duration: springMs,
-          width: 4,
-          height: started ? 22 : 12,
-          decoration: BoxDecoration(
-            color: f.running ? C.green : C.veil(.2),
-            borderRadius: BorderRadius.circular(2),
+    context.select<FocusController, bool>((f) => f.running || f.elapsed > 0);
+    final live = FocusIsland.live;
+    return AnimatedOpacity(
+      duration: Mo.base,
+      opacity: live || !destOn(Dest.focus) ? 0 : 1,
+      child: IgnorePointer(
+        ignoring: live,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => Nav.instance.go(Dest.focus),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(PanelRow.gutter + PanelRow.padL + PanelRow.iconW / 2 - 2, 6, 14, 16),
+              child: Row(children: [
+                Container(width: 4, height: 12, decoration: BoxDecoration(color: C.veil(.2), borderRadius: BorderRadius.circular(2))),
+                const SizedBox(width: PanelRow.iconW / 2 - 2 + PanelRow.gap),
+                Flexible(child: Text(tr('Ready to focus', 'Listo para concentrarte'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint))),
+              ]),
+            ),
           ),
         ),
-        const SizedBox(width: PanelRow.iconW / 2 - 2 + PanelRow.gap),
-        if (started)
-          GestureDetector(
-            onTap: () => nav.go(Dest.focus),
-            child: Text(
-              '${(secs ~/ 60).toString().padLeft(2, '0')}:${(secs % 60).toString().padLeft(2, '0')}',
-              style: TextStyle(fontSize: Fs.sm, color: C.text2, fontFeatures: const [FontFeature.tabularFigures()]),
-            ),
-          )
-        else
-          Flexible(child: Text(tr('Ready to focus', 'Listo para concentrarte'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint))),
-      ]),
+      ),
     );
   }
 }

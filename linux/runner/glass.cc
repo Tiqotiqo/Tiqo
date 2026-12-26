@@ -1,5 +1,7 @@
 #include "glass.h"
 
+#include <cmath>
+
 #if defined(GDK_WINDOWING_WAYLAND) && defined(HAVE_WAYLAND_CLIENT)
 #include <gdk/gdkwayland.h>
 #include <wayland-client.h>
@@ -9,6 +11,10 @@
 #endif
 
 namespace {
+
+gboolean glassy = FALSE;
+gboolean rounded = FALSE;
+GtkCssProvider* sheet = nullptr;
 
 #ifdef TIQO_BLUR
 
@@ -74,8 +80,18 @@ void blur(GtkWidget* window, GtkWidget* content, gboolean on) {
     GtkAllocation outer;
     gtk_widget_get_allocation(window, &outer);
     wl_region* region = wl_compositor_create_region(gdk_wayland_display_get_wl_compositor(display));
-    wl_region_add(region, 0, 0, x + outer.x + gtk_widget_get_allocated_width(content),
-                  y + outer.y + gtk_widget_get_allocated_height(content));
+    const int w = gtk_widget_get_allocated_width(content), h = gtk_widget_get_allocated_height(content);
+    const int r = rounded ? kCorner : 0;
+    if (r == 0) {
+      wl_region_add(region, 0, 0, x + outer.x + w, y + outer.y + h);
+    } else {
+      wl_region_add(region, 0, r, w, h - 2 * r);
+      for (int i = 0; i < r; i++) {
+        const int in = static_cast<int>(std::ceil(r - std::sqrt(r * r - (r - i - .5) * (r - i - .5))));
+        wl_region_add(region, in, i, w - 2 * in, 1);
+        wl_region_add(region, in, h - 1 - i, w - 2 * in, 1);
+      }
+    }
     wl_proxy* b = wl_proxy_marshal_constructor(m, 0, &kBlur, nullptr, surface);
     wl_proxy_marshal(b, 1, region);
     wl_proxy_marshal(b, 0);
@@ -91,8 +107,6 @@ void blur(GtkWidget* window, GtkWidget* content, gboolean on) {
 void blur(GtkWidget*, GtkWidget*, gboolean) {}
 
 #endif
-
-gboolean glassy = FALSE;
 
 void resized(GtkWidget* content, GdkRectangle*, gpointer window) {
   if (glassy) blur(GTK_WIDGET(window), content, TRUE);
@@ -110,20 +124,42 @@ gboolean glass_supported(GtkWidget* window) {
   return gdk_screen_is_composited(screen) && gdk_screen_get_rgba_visual(screen) != nullptr;
 }
 
+void frame_init(GtkWidget* window, GtkWidget* content) {
+  sheet = gtk_css_provider_new();
+  gtk_style_context_add_provider_for_screen(gtk_widget_get_screen(window), GTK_STYLE_PROVIDER(sheet),
+                                            GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+  gtk_style_context_add_class(gtk_widget_get_style_context(window), "tiqo");
+  g_signal_connect(content, "size-allocate", G_CALLBACK(resized), window);
+  g_signal_connect_after(window, "map-event", G_CALLBACK(mapped), content);
+}
+
+void frame_color(const gchar* color) {
+  g_autofree gchar* css = g_strdup_printf(
+      "window.tiqo, window.tiqo.background { background: %s; }"
+      "window.tiqo.tiqo-glass, window.tiqo.tiqo-glass.background { background: transparent; }"
+      "window.tiqo.tiqo-round, window.tiqo.tiqo-round decoration { border-radius: %dpx; }"
+      "window.tiqo.tiqo-round decoration { border: none; margin: 10px;"
+      " box-shadow: 0 10px 28px rgba(0, 0, 0, .26), 0 2px 8px rgba(0, 0, 0, .18); }"
+      "window.tiqo.tiqo-round:backdrop decoration {"
+      " box-shadow: 0 6px 20px rgba(0, 0, 0, .18), 0 2px 6px rgba(0, 0, 0, .12); }",
+      color, kCorner);
+  gtk_css_provider_load_from_data(sheet, css, -1, nullptr);
+}
+
+int frame_round(GtkWidget* window, GtkWidget* content, gboolean on) {
+  on = on && glass_supported(window);
+  if (rounded != on) {
+    rounded = on;
+    GtkStyleContext* style = gtk_widget_get_style_context(window);
+    on ? gtk_style_context_add_class(style, "tiqo-round") : gtk_style_context_remove_class(style, "tiqo-round");
+    if (glassy) blur(window, content, TRUE);
+  }
+  return rounded ? kCorner : 0;
+}
+
 void glass_set(GtkWidget* window, GtkWidget* content, gboolean on) {
   if (glassy == on) return;
   glassy = on;
-  static bool wired = false;
-  if (!wired) {
-    wired = true;
-    GtkCssProvider* css = gtk_css_provider_new();
-    gtk_css_provider_load_from_data(css, "window.tiqo-glass, window.tiqo-glass.background { background: transparent; }", -1, nullptr);
-    gtk_style_context_add_provider_for_screen(gtk_widget_get_screen(window), GTK_STYLE_PROVIDER(css),
-                                              GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-    g_object_unref(css);
-    g_signal_connect(content, "size-allocate", G_CALLBACK(resized), window);
-    g_signal_connect_after(window, "map-event", G_CALLBACK(mapped), content);
-  }
   GtkStyleContext* style = gtk_widget_get_style_context(window);
   on ? gtk_style_context_add_class(style, "tiqo-glass") : gtk_style_context_remove_class(style, "tiqo-glass");
   blur(window, content, on);

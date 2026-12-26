@@ -112,7 +112,7 @@ final keyGroups = <KeyGroup>[
     ('P', tr('New sticky note', 'Post-it nuevo')),
   ]),
   KeyGroup('go', tr('Go to', 'Ir a'), [
-    ('G', tr('Then a letter: any section', 'Y luego una letra: cualquier sección')),
+    ('G', tr('Plus a letter: any section', 'Con una letra detrás: cualquier sección')),
     ('Ctrl 1', tr('Today', 'Hoy')),
     ('Ctrl 2', tr('Tomorrow', 'Mañana')),
     ('Ctrl 3', tr('Next 7 days', 'Próximos 7 días')),

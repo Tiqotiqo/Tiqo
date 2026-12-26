@@ -5,6 +5,7 @@ import '../../data/app_state.dart';
 import '../tokens.dart';
 import '../veil_map.dart';
 import '../wallpaper.dart';
+import 'drag_zone.dart' show NativeWindow;
 import 'win_native.dart' show isLinuxDesktop;
 
 enum GlassMode { solid, soft, clear }
@@ -30,6 +31,7 @@ abstract final class WindowGlass {
 
   static Future<void> init() async {
     if (!isLinuxDesktop) return;
+    NativeWindow.askCorner();
     final want = _saved;
     final ask = _tell(want != GlassMode.solid);
     if (want == GlassMode.solid) {
@@ -45,7 +47,7 @@ abstract final class WindowGlass {
     AppState.instance.setSettingQuiet('windowGlass', m.name);
     if (m != GlassMode.solid && !await _tell(true)) return;
     _use(m);
-    _repaint();
+    repaint();
     Wallpaper.instance.set('windowGlass', m.name);
     if (m == GlassMode.solid) WidgetsBinding.instance.addPostFrameCallback((_) => _tell(false));
   }
@@ -60,7 +62,7 @@ abstract final class WindowGlass {
     if (clear == C.clear && over == C.over) return;
     C.clear = clear;
     C.over = over;
-    _repaint();
+    repaint();
   }
 
   static Future<bool> _tell(bool on) async {
@@ -71,7 +73,7 @@ abstract final class WindowGlass {
     }
   }
 
-  static void _repaint() {
+  static void repaint() {
     void visit(Element e) {
       e.markNeedsBuild();
       if (e is RenderObjectElement) e.renderObject.markNeedsPaint();

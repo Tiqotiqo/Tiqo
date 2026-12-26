@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'soft_box.dart';
 import '../data/app_state.dart';
 import 'wallpaper.dart';
 import 'icons.dart';
@@ -16,7 +17,6 @@ import 'theme.dart';
 import '../ui/common.dart' show EdgeFade;
 import '../ui/kit.dart';
 import '../ui/postits/postits.dart';
-import '../ui/mascot.dart';
 import 'native/drag_zone.dart';
 import 'lang.dart';
 import 'split_view.dart' show pickSplit, splitMenu;
@@ -43,14 +43,13 @@ class TopBar2 extends StatelessWidget {
       return destIcons[t.dest] ?? (Ic.file, '');
     }
 
-    final chrome = context.select<AppState, bool>((s) => s.setting('frame', 'cards') == 'flat' && s.setting('layout', 'studio') == 'studio') && !context.watch<Wallpaper>().active;
+    final chrome = context.select<AppState, bool>((s) => s.setting('frame', 'cards') == 'flat') && !context.watch<Wallpaper>().active;
     final fill = Tq.of(context).bg;
     return DragArea(child: SizedBox(
       height: kTopH,
       child: Row(
         children: [
           const SizedBox(width: 4),
-          if (!context.select<AppState, bool>((s) => s.setting('layout', 'studio') == 'studio')) ...[const SizedBox(width: 6), const MascotBadge(size: 34), const SizedBox(width: 2)],
           if (nav.hasSidebar) _Bare(Ic.panelLeft, tr('Side panel  Ctrl \\', 'Panel lateral  Ctrl \\'), nav.toggleSidebar),
           _Bare(Ic.chevronLeft, tr('Back  Alt ←', 'Atrás  Alt ←'), nav.canBack ? nav.back : null),
           _Bare(
@@ -423,7 +422,7 @@ class _TabState extends State<_Tab> {
         duration: Mo.fast,
         height: chrome ? 36 : 30,
         padding: EdgeInsets.only(left: small ? 0 : 11, right: small ? 0 : 5),
-        decoration: BoxDecoration(
+        decoration: SoftBox(
           color: widget.lifted && !chrome ? C.picked : (on ? (chrome ? widget.fill : (C.light ? C.s4 : C.s6)) : (_h ? C.hover : Colors.transparent)),
           borderRadius: chrome ? const BorderRadius.vertical(top: Radius.circular(10)) : BorderRadius.circular(R.pill),
           boxShadow: on && !chrome ? Sh.thumb : null,

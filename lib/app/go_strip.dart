@@ -60,7 +60,7 @@ class _Strip extends StatelessWidget {
     final dests = [for (final d in goKeys.keys) if (destOn(d)) d];
     return Stack(children: [
       Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: onClose)),
-      Align(
+      SnapAlign(
         alignment: Alignment.bottomCenter,
         child: Padding(
           padding: const EdgeInsets.all(Sp.x2),

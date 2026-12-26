@@ -56,6 +56,15 @@ abstract final class NativeWindow {
     }
   }
 
+  static final corner = ValueNotifier<double>(0);
+
+  static Future<void> askCorner() async {
+    if (!isLinuxDesktop) return;
+    try {
+      corner.value = await _channel.invokeMethod<double>('corners') ?? 0;
+    } catch (_) {}
+  }
+
   static void quit() => _call('quit');
 
   static void notify(String title, String body, {String? key, bool actions = false}) =>
@@ -73,6 +82,7 @@ abstract final class NativeWindow {
         handler(a is Map ? a['key'] as String? : null, a is Map ? (a['action'] as String? ?? 'open') : 'open');
       }
       if (call.method == 'capture') onCapture?.call();
+      if (call.method == 'corners') corner.value = (call.arguments as num?)?.toDouble() ?? 0;
       return null;
     });
   }
@@ -178,4 +188,51 @@ class _DragZoneState extends State<DragZone> {
 
   @override
   Widget build(BuildContext context) => isWindowsDesktop || !hasNativeWindow ? widget.child : WindowDragListener(child: widget.child);
+}
+
+class WindowCorners extends StatelessWidget {
+  const WindowCorners({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => !isLinuxDesktop
+      ? child
+      : Stack(fit: StackFit.expand, textDirection: TextDirection.ltr, children: [
+          child,
+          IgnorePointer(
+            child: RepaintBoundary(
+              child: ValueListenableBuilder(
+                valueListenable: NativeWindow.corner,
+                builder: (_, r, _) => r <= 0 ? const SizedBox.expand() : CustomPaint(size: Size.infinite, willChange: true, painter: CornerCut(r / UiScale.value)),
+              ),
+            ),
+          ),
+        ]);
+}
+
+class CornerCut extends CustomPainter {
+  const CornerCut(this.r);
+  final double r;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..blendMode = BlendMode.dstOut
+      ..isAntiAlias = true;
+    for (final (x, y, sx, sy) in [(0.0, 0.0, 1.0, 1.0), (size.width, 0.0, -1.0, 1.0), (0.0, size.height, 1.0, -1.0), (size.width, size.height, -1.0, -1.0)]) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(x - sx, y - sy)
+          ..lineTo(x + sx * r, y - sy)
+          ..lineTo(x + sx * r, y)
+          ..arcToPoint(Offset(x, y + sy * r), radius: Radius.circular(r), clockwise: sx * sy < 0)
+          ..lineTo(x - sx, y + sy * r)
+          ..close(),
+        p,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(CornerCut o) => o.r != r;
 }

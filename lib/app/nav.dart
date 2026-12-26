@@ -12,7 +12,7 @@ final optionalDests = <Dest, String>{
   Dest.calendar: tr('Month, week, day and external calendars', 'Mes, semana, día y calendarios externos'),
   Dest.habits: tr('Streaks, reminders and daily tracking', 'Rachas, avisos y seguimiento diario'),
   Dest.focus: tr('Pomodoro timer', 'Temporizador Pomodoro'),
-  Dest.matrix: tr('Urgent and important', 'Urgente e importante'),
+  Dest.matrix: tr('Where to start', 'Por dónde empezar'),
   Dest.countdowns: tr('Days to go or days since', 'Días que faltan o que llevas'),
   Dest.stats: tr('Charts of your activity', 'Gráficos de tu actividad'),
   Dest.notes: tr('Markdown notes with links and a graph', 'Notas en Markdown con enlaces y grafo'),
@@ -42,6 +42,18 @@ class NavTab {
   NavTab(this.dest, this.sel);
   Dest dest;
   Sel sel;
+
+  final _back = <NavSpot>[];
+  final _forward = <NavSpot>[];
+  NavSpot? _left;
+}
+
+class NavSpot {
+  NavSpot(this.dest, this.sel, this.place, this.scroll);
+  final Dest dest;
+  final Sel sel;
+  final Object? place;
+  final double? scroll;
 }
 
 Map<String, Object?> selJson(Sel s) => {'sm': s.smart?.name, 'l': s.listId, 't': s.tag, 'f': s.filter};
@@ -197,22 +209,22 @@ class Nav extends ChangeNotifier {
 
   void newTab([Dest d = Dest.home]) {
     _syncTab();
+    tabs[tab]._left = _spot();
     tabs.add(NavTab(d, const Sel.smart(SmartList.today)));
     tab = tabs.length - 1;
     dest = d;
     sel = const Sel.smart(SmartList.today);
     openTask = null;
+    _arrived = null;
     notifyListeners();
   }
 
   void switchTab(int i) {
     if (i == tab || i >= tabs.length) return;
     _syncTab();
+    tabs[tab]._left = _spot();
     tab = i;
-    dest = tabs[i].dest;
-    sel = tabs[i].sel;
-    openTask = null;
-    selected.clear();
+    _showTab();
     notifyListeners();
   }
 
@@ -235,6 +247,7 @@ class Nav extends ChangeNotifier {
     sel = tabs[tab].sel;
     openTask = null;
     selected.clear();
+    _arrived = tabs[tab]._left;
   }
 
   void reopenTab() {
@@ -281,8 +294,22 @@ class Nav extends ChangeNotifier {
   Dest dest = Dest.home;
   bool sidePanel = false;
   bool sidebar = true;
-  final List<(Dest, Sel)> _back = [];
-  final List<(Dest, Sel)> _forward = [];
+  List<NavSpot> get _back => tabs[tab]._back;
+  List<NavSpot> get _forward => tabs[tab]._forward;
+
+  NavSpot? _arrived;
+  final _places = <Dest, Object? Function()>{};
+  double? Function()? scrollNow;
+
+  void keepPlace(Dest d, Object? Function() read) => _places[d] = read;
+
+  void dropPlace(Dest d, Object? Function() read) {
+    if (_places[d] == read) _places.remove(d);
+  }
+
+  NavSpot? cameBack(Dest d) => _arrived?.dest == d ? _arrived : null;
+
+  NavSpot _spot() => NavSpot(dest, sel, _places[dest]?.call(), scrollNow?.call());
   Sel sel = const Sel.smart(SmartList.today);
   String? openTask;
   final Set<String> selected = {};
@@ -301,31 +328,33 @@ class Nav extends ChangeNotifier {
     super.notifyListeners();
   }
 
-  bool get canBack => _back.isNotEmpty;
-  bool get canForward => _forward.isNotEmpty;
+  static bool _reachable(NavSpot x) => destOn(x.dest);
+  bool get canBack => _back.any(_reachable);
+  bool get canForward => _forward.any(_reachable);
+
+  Dest? get backTo => _back.where(_reachable).lastOrNull?.dest;
 
   void _push() {
-    _back.add((dest, sel));
+    _back.add(_spot());
     if (_back.length > 50) _back.removeAt(0);
     _forward.clear();
+    _arrived = null;
   }
 
-  void back() {
-    if (_back.isEmpty) return;
-    _forward.add((dest, sel));
-    final (d, s) = _back.removeLast();
-    dest = d;
-    sel = s;
-    selected.clear();
-    notifyListeners();
-  }
+  void back() => _travel(_back, _forward);
 
-  void forward() {
-    if (_forward.isEmpty) return;
-    _back.add((dest, sel));
-    final (d, s) = _forward.removeLast();
-    dest = d;
-    sel = s;
+  void forward() => _travel(_forward, _back);
+
+  void _travel(List<NavSpot> from, List<NavSpot> to) {
+    final i = from.lastIndexWhere(_reachable);
+    if (i < 0) return;
+    to.add(_spot());
+    final x = from[i];
+    from.removeRange(i, from.length);
+    dest = x.dest;
+    sel = x.sel;
+    _arrived = x;
+    if (split == dest) split = null;
     selected.clear();
     notifyListeners();
   }
@@ -460,7 +489,7 @@ class Nav extends ChangeNotifier {
 
   void go(Dest d) {
     if (!destOn(d)) d = Dest.today;
-    if (dest == d) return;
+    if (dest == d) return notifyListeners();
     if (split == d) return swapSplit(keepRatio: true);
     _push();
     dest = d;
@@ -472,7 +501,8 @@ class Nav extends ChangeNotifier {
     if (!destOn(d)) d = Dest.today;
     _back.clear();
     _forward.clear();
-    if (dest == d) return;
+    _arrived = null;
+    if (dest == d) return notifyListeners();
     dest = d;
     selected.clear();
     notifyListeners();

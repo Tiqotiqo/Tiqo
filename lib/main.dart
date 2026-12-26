@@ -42,7 +42,7 @@ import 'ui/lock.dart';
 import 'logic/backups.dart';
 import 'logic/live_cards.dart';
 import 'logic/system_notifications.dart';
-import 'app/native/drag_zone.dart' show NativeWindow;
+import 'app/native/drag_zone.dart' show NativeWindow, WindowCorners;
 import 'app/native/glass.dart';
 import 'app/native/win_native.dart' show isLinuxDesktop;
 import 'ui/kit.dart' show TapOrigin;
@@ -148,7 +148,6 @@ Future<void> main([List<String> args = const []]) async {
       Nav.instance.go(Dest.board);
     }
     if (a.startsWith('--backdrop=') && kDebugMode) state.setSetting('backdrop', a.substring(11));
-    if (a.startsWith('--layout=') && kDebugMode) state.setSetting('layout', a.substring(9));
     if (a == '--top' && kDebugMode) state.setSetting('topPinned', true);
     if (a == '--flat' && kDebugMode) state.setSetting('frame', 'flat');
     if (a.startsWith('--set=') && kDebugMode) {
@@ -307,17 +306,27 @@ Future<void> _afterFirstFrame({required bool sync}) async {
 class TiqoApp extends StatelessWidget {
   const TiqoApp({super.key});
 
+  static bool _led = false;
+
+  static void _lead(Color accent) {
+    final own = accent.toARGB32() == defaultAccent || toLch(accent).c < .02 ? null : strengthen(accent, accentStrength);
+    final turned = _led && C.accent != own;
+    _led = true;
+    C.accent = own;
+    if (turned) WidgetsBinding.instance.addPostFrameCallback((_) => WindowGlass.repaint());
+  }
+
   @override
   Widget build(BuildContext context) {
-    context.select<AppState, (Color, AppStyle, String, String, String, double, double, double)>(
-        (s) => (s.accent, s.style, s.setting<String>('look', 'dark'), s.setting<String>('layout', 'studio'), s.setting<String>('font', 'Inter'), s.setting<double>('textScale', 1.0), accentStrength, UiScale.read(s)));
+    context.select<AppState, (Color, AppStyle, String, String, double, double, double)>(
+        (s) => (s.accent, s.style, s.setting<String>('look', 'dark'), s.setting<String>('font', 'Inter'), s.setting<double>('textScale', 1.0), accentStrength, UiScale.read(s)));
     Look.instance.start();
     final s = context.read<AppState>();
     final wp = context.watch<Wallpaper>();
     final glass = wp.active;
     final sys = wp.system;
-    final studio = s.setting('layout', 'studio') == 'studio';
-    final accent = wp.active && wp.useAutoAccent && wp.autoAccent != null ? wp.autoAccent! : s.accent;
+    final accent = s.accent;
+    _lead(accent);
     return MaterialApp(
       title: 'Tiqotiqo',
       debugShowCheckedModeBanner: false,
@@ -327,7 +336,7 @@ class TiqoApp extends StatelessWidget {
       darkTheme: buildTheme(Brightness.dark, accent, s.style, glass: glass, sysGlass: sys),
       builder: (context, child) {
         Wallpaper.instance.applyWindow(Theme.of(context).brightness == Brightness.dark);
-        NativeWindow.look(light: C.light, color: studio && !C.light ? Colors.black : C.bg);
+        NativeWindow.look(light: C.light, color: C.bg);
         final media = UiScale.media(MediaQuery.of(context));
         return MediaQuery(data: media, child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle(
@@ -340,30 +349,14 @@ class TiqoApp extends StatelessWidget {
           systemNavigationBarContrastEnforced: false,
           systemStatusBarContrastEnforced: false,
         ),
-        child: LookCurtain(child: Stack(children: [
-        if (isLinuxDesktop && !WindowGlass.on) Positioned.fill(child: ColoredBox(color: C.light ? C.bg : const Color(0xFF000000))),
+        child: WindowCorners(child: LookCurtain(child: Stack(children: [
+        if (isLinuxDesktop && !WindowGlass.on) Positioned.fill(child: ColoredBox(color: C.bg)),
         Positioned.fill(
             child: wp.active
                 ? (wp.hasImage
-                    ? (studio || wp.texture == 4 || !wp.rootTexture
-                        ? const Backdrop()
-                        : const Stack(fit: StackFit.expand, children: [Backdrop(contentFrame: true), Opacity(opacity: .35, child: Backdrop(textured: true))]))
+                    ? const Backdrop()
                     : const SizedBox.expand())
-                : ColoredBox(color: studio && !C.light ? Colors.black : Tq.of(context).chrome)),
-        if (wp.hasImage && !studio)
-          Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Colors.black.withValues(alpha: .28), Colors.black.withValues(alpha: .08), Colors.black.withValues(alpha: .35)],
-                  ),
-                ),
-              ),
-            ),
-          ),
+                : ColoredBox(color: C.bg)),
         if (child != null)
           CallbackShortcuts(
             bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => Nav.instance.navigatorKey.currentState?.maybePop()},
@@ -384,7 +377,7 @@ class TiqoApp extends StatelessWidget {
             ),
           ),
         const Positioned.fill(child: MascotPet()),
-      ]))));
+      ])))));
       },
       themeAnimationCurve: Mo.enter,
       themeAnimationDuration: Look.turning ? Duration.zero : const Duration(milliseconds: 350),

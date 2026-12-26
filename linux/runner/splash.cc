@@ -16,6 +16,7 @@ struct Splash {
   gboolean still;
   gint64 born;
   gint64 left;
+  int corner;
 };
 
 double since(gint64 from, GtkWidget* widget) {
@@ -70,9 +71,16 @@ gboolean draw(GtkWidget* widget, cairo_t* cr, gpointer data) {
   }
   const GdkRGBA& b = s->background;
   cairo_set_source_rgba(cr, b.red, b.green, b.blue, cover);
-  cairo_paint(cr);
+  const double w = gtk_widget_get_allocated_width(widget), h = gtk_widget_get_allocated_height(widget), r = s->corner;
+  cairo_new_sub_path(cr);
+  cairo_arc(cr, w - r, r, r, -G_PI / 2, 0);
+  cairo_arc(cr, w - r, h - r, r, 0, G_PI / 2);
+  cairo_arc(cr, r, h - r, r, G_PI / 2, G_PI);
+  cairo_arc(cr, r, r, r, G_PI, 1.5 * G_PI);
+  cairo_close_path(cr);
+  cairo_fill(cr);
   if (ink <= 0) return FALSE;
-  cairo_translate(cr, gtk_widget_get_allocated_width(widget) / 2.0, gtk_widget_get_allocated_height(widget) / 2.0);
+  cairo_translate(cr, w / 2, h / 2);
   cairo_scale(cr, scale * kSize / 780, scale * kSize / 780);
   cairo_translate(cr, -521, -500);
   tiqo(cr);
@@ -100,13 +108,20 @@ void release(gpointer data, GClosure*) { delete static_cast<Splash*>(data); }
 GtkWidget* splash_new(const GdkRGBA* background, gboolean light, gboolean still) {
   gboolean moves = TRUE;
   g_object_get(gtk_settings_get_default(), "gtk-enable-animations", &moves, nullptr);
-  auto* s = new Splash{*background, light, still || !moves, g_get_monotonic_time(), 0};
+  auto* s = new Splash{*background, light, still || !moves, g_get_monotonic_time(), 0, 0};
   GtkWidget* area = gtk_drawing_area_new();
   g_object_set_data(G_OBJECT(area), "splash", s);
   g_signal_connect_data(area, "draw", G_CALLBACK(draw), s, release, static_cast<GConnectFlags>(0));
   if (!s->still) gtk_widget_add_tick_callback(area, tick, s, nullptr);
   gtk_widget_show(area);
   return area;
+}
+
+void splash_corner(GtkWidget* splash, int radius) {
+  auto* s = static_cast<Splash*>(g_object_get_data(G_OBJECT(splash), "splash"));
+  if (s == nullptr || s->corner == radius) return;
+  s->corner = radius;
+  gtk_widget_queue_draw(splash);
 }
 
 void splash_leave(GtkWidget* splash) {

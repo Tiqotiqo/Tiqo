@@ -1,30 +1,38 @@
+import 'dart:math' show min;
+
 import 'package:flutter/animation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
+import 'oklch.dart';
+
+export 'oklch.dart';
+
 abstract final class Dk {
-  static const bg = Color(0xFF0C0B0A);
-  static const s1 = Color(0xFF161514);
-  static const s2 = Color(0xFF1A1918);
-  static const s3 = Color(0xFF1F1E1C);
-  static const s4 = Color(0xFF252322);
-  static const s5 = Color(0xFF222120);
-  static const s6 = Color(0xFF2B2A28);
-  static const s7 = Color(0xFF2E2C2A);
-  static const picked = Color(0xFF3C3A37);
-  static const text = Color(0xFFF6F4F0);
-  static const text2 = Color(0xFFD5D2CC);
-  static const muted = Color(0xFFA6A29B);
-  static const faint = Color(0xFF938F88);
-  static const dim = Color(0xFF6D6A64);
-  static const ghost = Color(0xFF4D4A46);
+  static const bg = Color(0xFF080C14);
+  static const s1 = Color(0xFF181512);
+  static const s2 = Color(0xFF1E1A17);
+  static const s3 = Color(0xFF26211E);
+  static const s4 = Color(0xFF2D2824);
+  static const s5 = Color(0xFF2A2521);
+  static const s6 = Color(0xFF352F2B);
+  static const s7 = Color(0xFF3B3530);
+  static const picked = Color(0xFF574936);
+  static const paper = Color(0xFF29231E);
+  static const text = Color(0xFFF6F3ED);
+  static const text2 = Color(0xFFD7D2C8);
+  static const muted = Color(0xFFABA69B);
+  static const faint = Color(0xFF9C968B);
+  static const dim = Color(0xFF888277);
+  static const ghost = Color(0xFF514A45);
   static const lineSoft = Color(0x08FFFFFF);
   static const line = Color(0x0FFFFFFF);
   static const lineStrong = Color(0x2EFFFFFF);
   static const hover = Color(0x0DFFFFFF);
   static const active = Color(0x14FFFFFF);
-  static const primary = Color(0xFFF3F1ED);
-  static const onPrimary = Color(0xFF131211);
+  static const primary = Color(0xFFEFD6A5);
+  static const primaryHot = Color(0xFFFAE6BE);
+  static const onPrimary = Color(0xFF1D140D);
   static const amber = Color(0xFFF0C64C);
   static const green = Color(0xFF4DBD72);
   static const blue = Color(0xFF4F90EC);
@@ -38,28 +46,34 @@ abstract final class Dk {
 }
 
 abstract final class Lt {
-  static const bg = Color(0xFFE9E7E2);
-  static const s1 = Color(0xFFF6F5F2);
-  static const s2 = Color(0xFFFEFDFB);
-  static const s3 = Color(0xFFF5F4F1);
-  static const s4 = Color(0xFFFFFFFF);
-  static const s5 = Color(0xFFFFFFFF);
-  static const s6 = Color(0xFFEEECE8);
-  static const s7 = Color(0xFFE5E3DE);
-  static const picked = Color(0xFFD9D6D0);
-  static const text = Color(0xFF171614);
-  static const text2 = Color(0xFF383632);
-  static const muted = Color(0xFF57544E);
-  static const faint = Color(0xFF6A675F);
-  static const dim = Color(0xFF8A867E);
-  static const ghost = Color(0xFFC1BDB5);
+  static const bg = Color(0xFFDCE4ED);
+  static const s1 = Color(0xFFF7F3EB);
+  static const s2 = Color(0xFFFDFBF7);
+  static const s3 = Color(0xFFF4F0E6);
+  static const s4 = Color(0xFFFFFEFD);
+  static const s5 = Color(0xFFFEFDFC);
+  static const s6 = Color(0xFFEEE9DE);
+  static const s7 = Color(0xFFE6E0D4);
+  static const picked = Color(0xFFE6D7BA);
+  static const paper = Color(0xFFF9F5EC);
+  static const fill = Color(0xFFF1ECE3);
+  static const fillHot = Color(0xFFE8E2D7);
+  static const track = Color(0xFFEBE6DB);
+  static const thumb = Color(0xFFE6D7BA);
+  static const text = Color(0xFF13161D);
+  static const text2 = Color(0xFF303640);
+  static const muted = Color(0xFF4C535F);
+  static const faint = Color(0xFF5E6572);
+  static const dim = Color(0xFF6C7380);
+  static const ghost = Color(0xFFC1BAAB);
   static const lineSoft = Color(0x0A000000);
   static const line = Color(0x14000000);
   static const lineStrong = Color(0x33000000);
   static const hover = Color(0x0A000000);
   static const active = Color(0x12000000);
-  static const primary = Color(0xFF1B1A18);
-  static const onPrimary = Color(0xFFFFFFFF);
+  static const primary = Color(0xFF1F3050);
+  static const primaryHot = Color(0xFF2F4265);
+  static const onPrimary = Color(0xFFFEFBF6);
   static const amber = Color(0xFF8F6000);
   static const green = Color(0xFF12753A);
   static const blue = Color(0xFF1A60CC);
@@ -88,6 +102,7 @@ abstract final class C {
   static Color get s6 => light ? Lt.s6 : Dk.s6;
   static Color get s7 => light ? Lt.s7 : Dk.s7;
   static Color get picked => light ? Lt.picked : Dk.picked;
+  static Color get paper => light ? Lt.paper : Dk.paper;
   static Color get text => light ? Lt.text : Dk.text;
   static Color get text2 => light ? Lt.text2 : Dk.text2;
   static Color get muted => clear ? text2 : (light ? Lt.muted : (over ? _overMuted : Dk.muted));
@@ -99,7 +114,22 @@ abstract final class C {
   static Color get lineStrong => light ? Lt.lineStrong : Dk.lineStrong;
   static Color get hover => light ? Lt.hover : Dk.hover;
   static Color get active => light ? Lt.active : Dk.active;
-  static Color get primary => light ? Lt.primary : Dk.primary;
+
+  static Color? accent;
+
+  static Color get primary => _led(light ? Lt.primary : Dk.primary);
+  static Color get primaryHot => _led(light ? Lt.primaryHot : Dk.primaryHot);
+
+  static final _leds = <(int, int), Color>{};
+  static Color _led(Color own) {
+    final a = accent;
+    if (a == null) return own;
+    return _leds.putIfAbsent((own.toARGB32(), a.toARGB32()), () {
+      final k = toLch(a);
+      return lch(toLch(own).l, k.c.clamp(0, light ? .065 : .072), k.h);
+    });
+  }
+
   static Color get onPrimary => light ? Lt.onPrimary : Dk.onPrimary;
   static Color get amber => _own(light ? Lt.amber : Dk.amber);
   static Color get green => _own(light ? Lt.green : Dk.green);
@@ -116,11 +146,11 @@ abstract final class C {
 
   static const palette = [0xFF4F90EC, 0xFF98A2B3, 0xFFEC7096, 0xFFF2675A, 0xFFEFA03E, 0xFFF0C64C, 0xFF4DBD72, 0xFF45BFB4, 0xFFA3A3A3];
 
-  static Color get fill => light ? const Color(0xFFF1EFEB) : Dk.s4;
-  static Color get fillHot => light ? const Color(0xFFE7E5E0) : Dk.s7;
+  static Color get fill => light ? Lt.fill : Dk.s4;
+  static Color get fillHot => light ? Lt.fillHot : Dk.s7;
 
-  static Color get track => light ? const Color(0xFFEAE8E3) : const Color(0x40000000);
-  static Color get thumb => light ? Colors.white : Dk.s7;
+  static Color get track => light ? Lt.track : const Color(0x40000000);
+  static Color get thumb => light ? Lt.thumb : Dk.picked;
 
   static Color get guide => light ? const Color(0x24000000) : const Color(0x24FFFFFF);
 
@@ -139,8 +169,10 @@ abstract final class C {
   }
 
   static Color _lift(Color c, double least) {
-    for (var t = 0.0; t < 1; t += .04) {
-      final out = Color.lerp(c, Colors.white, t)!;
+    if (c.computeLuminance() >= least) return c;
+    final k = toLch(c);
+    for (var l = k.l; l < 1; l += .01) {
+      final out = lch(l, k.c, k.h);
       if (out.computeLuminance() >= least) return out;
     }
     return Colors.white;
@@ -176,6 +208,20 @@ abstract final class C {
     }
     return out;
   }
+}
+
+abstract final class Pig {
+  static const dark = .755, light = .635;
+  static const chroma = .118;
+
+  static const block = .775, blockLight = .845, blockLightChroma = .088;
+
+  static Color of(Color c, double light, double chroma) {
+    final k = toLch(c);
+    return k.c < .015 ? lch(light, .016, 80) : lch(light, min(chroma * _calm(k.h), k.c * 1.9), k.h);
+  }
+
+  static double _calm(double h) => h > 125 && h < 165 ? .84 : (h > 240 && h < 325 ? .8 : 1);
 }
 
 const _oldColors = {
@@ -266,6 +312,8 @@ abstract final class Spr {
 
   /// Lento y tranquilo (respiración, ambiente).
   static const calm = SpringDescription(mass: 1, stiffness: 120, damping: 20);
+
+  static const heavy = SpringDescription(mass: 1.6, stiffness: 100, damping: 24);
 }
 
 /// Un muelle convertido en curva, para usarlo donde Flutter pide Curve.

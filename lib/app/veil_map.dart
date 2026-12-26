@@ -66,13 +66,12 @@ class VeilMap {
     return VeilMap._(high, low);
   }
 
-  Object? _key;
-  List<double> _need = const [];
+  final _needs = <Object, List<double>>{};
 
-  List<double> need({required Color veil, required double limit, required bool light, double least = 0, bool gaps = false}) {
-    final key = (veil, limit, light, least, gaps);
-    if (_key == key) return _need;
-    final tile = [for (var i = 0; i < high.length; i++) max(least, veilOver(light ? (gaps ? const Color(0xFF000000) : low[i]) : high[i], veil, limit, light: light))];
+  List<double> need({required Color veil, required double limit, required bool light, double least = 0}) {
+    final key = (veil, limit, light, least);
+    if (_needs[key] case final old?) return old;
+    final tile = [for (var i = 0; i < high.length; i++) max(least, veilOver(light ? low[i] : high[i], veil, limit, light: light))];
     List<double> pass(List<double> v, int k, double Function(Iterable<double>) f) {
       for (final (dx, dy) in const [(1, 0), (0, 1)]) {
         final from = v;
@@ -84,35 +83,36 @@ class VeilMap {
     double mean(Iterable<double> v) => v.reduce((a, b) => a + b) / v.length;
     final soft = pass(pass(pass(tile, 3, (v) => v.reduce(max)), 2, mean), 1, mean);
     double on(int c, int r) => soft[r.clamp(0, rows - 1) * cols + c.clamp(0, cols - 1)];
-    _need = [for (var r = 0; r <= rows; r++) for (var c = 0; c <= cols; c++) max(max(on(c - 1, r - 1), on(c, r - 1)), max(on(c - 1, r), on(c, r)))];
-    _key = key;
-    return _need;
+    if (_needs.length > 3) _needs.remove(_needs.keys.first);
+    return _needs[key] = [for (var r = 0; r <= rows; r++) for (var c = 0; c <= cols; c++) max(max(on(c - 1, r - 1), on(c, r - 1)), max(on(c - 1, r), on(c, r)))];
   }
 
-  void paint(Canvas canvas, Rect box, List<double> need, Color veil) {
-    final at = Float32List((cols + 1) * (rows + 1) * 2), tone = Int32List((cols + 1) * (rows + 1));
-    var k = 0;
-    for (var r = 0; r <= rows; r++) {
-      for (var c = 0; c <= cols; c++) {
-        at[k * 2] = box.left + box.width * c / cols;
-        at[k * 2 + 1] = box.top + box.height * r / rows;
-        tone[k] = veil.withValues(alpha: need[k]).toARGB32();
-        k++;
-      }
+  void paint(Canvas canvas, Rect box, List<double> need, Color veil) => paintVeil(canvas, box, need, cols, rows, veil);
+}
+
+void paintVeil(Canvas canvas, Rect box, List<double> need, int cols, int rows, Color veil) {
+  final at = Float32List((cols + 1) * (rows + 1) * 2), tone = Int32List((cols + 1) * (rows + 1));
+  var k = 0;
+  for (var r = 0; r <= rows; r++) {
+    for (var c = 0; c <= cols; c++) {
+      at[k * 2] = box.left + box.width * c / cols;
+      at[k * 2 + 1] = box.top + box.height * r / rows;
+      tone[k] = veil.withValues(alpha: need[k]).toARGB32();
+      k++;
     }
-    final tri = Uint16List(cols * rows * 6);
-    k = 0;
-    for (var r = 0; r < rows; r++) {
-      for (var c = 0; c < cols; c++) {
-        final a = r * (cols + 1) + c, d = a + cols + 1;
-        tri.setAll(k, [a, a + 1, d, a + 1, d + 1, d]);
-        k += 6;
-      }
-    }
-    final v = ui.Vertices.raw(VertexMode.triangles, at, colors: tone, indices: tri);
-    canvas.drawVertices(v, BlendMode.dst, Paint());
-    v.dispose();
   }
+  final tri = Uint16List(cols * rows * 6);
+  k = 0;
+  for (var r = 0; r < rows; r++) {
+    for (var c = 0; c < cols; c++) {
+      final a = r * (cols + 1) + c, d = a + cols + 1;
+      tri.setAll(k, [a, a + 1, d, a + 1, d + 1, d]);
+      k += 6;
+    }
+  }
+  final v = ui.Vertices.raw(VertexMode.triangles, at, colors: tone, indices: tri);
+  canvas.drawVertices(v, BlendMode.dst, Paint());
+  v.dispose();
 }
 
 Rect coverBox(Rect screen, double w, double h) {

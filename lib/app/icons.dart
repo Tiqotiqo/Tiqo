@@ -3,6 +3,10 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 abstract final class Ic {
+  static const arrowUpRight = SolarIconsOutline.arrowRightUp;
+  static const bug = SolarIconsOutline.bug;
+  static const mail = SolarIconsOutline.letter;
+  static const license = SolarIconsOutline.diploma;
   static const database = SolarIconsOutline.database;
   static const gallery = SolarIconsOutline.galleryWide;
   static const keyboard = SolarIconsOutline.keyboard;
@@ -34,7 +38,7 @@ abstract final class Ic {
   static const tabs = SolarIconsOutline.windowFrame;
   static const house = SolarIconsOutline.home2;
   static const briefcase = SolarIconsOutline.caseRound;
-  static const globe = SolarIconsOutline.global;
+  static final globe = PhosphorIconsRegular.globe;
   static const book2 = SolarIconsOutline.bookBookmarkMinimalistic;
   static const heart = SolarIconsOutline.heart;
   static const star = SolarIconsOutline.star;
@@ -194,6 +198,10 @@ abstract final class Ic {
 }
 
 abstract final class IcF {
+  static const arrowUpRight = SolarIconsBold.arrowRightUp;
+  static const bug = SolarIconsBold.bug;
+  static const mail = SolarIconsBold.letter;
+  static const license = SolarIconsBold.diploma;
   static const database = SolarIconsBold.database;
   static const volume2 = SolarIconsBold.volumeLoud;
   static const fileSpreadsheet = Icons.table_chart_rounded;
@@ -220,7 +228,7 @@ abstract final class IcF {
   static const tabs = SolarIconsBold.windowFrame;
   static const house = SolarIconsBold.home2;
   static const briefcase = SolarIconsBold.caseRound;
-  static const globe = SolarIconsBold.global;
+  static final globe = PhosphorIconsFill.globe;
   static const book2 = SolarIconsBold.bookBookmarkMinimalistic;
   static const heart = SolarIconsBold.heart;
   static const star = SolarIconsBold.star;

@@ -33,8 +33,9 @@ class TiqoVoice(private val activity: Activity, messenger: BinaryMessenger) : Me
             "speak" -> {
                 val text = call.argument<String>("text") ?: ""
                 val lang = call.argument<String>("lang") ?: "en"
+                val rate = call.argument<Double>("rate") ?: 1.0
                 withTts { ok ->
-                    if (ok) speak(text, lang) else send("spoken", null)
+                    if (ok) speak(text, lang, rate) else send("spoken", null)
                     result.success(ok)
                 }
             }
@@ -98,8 +99,9 @@ class TiqoVoice(private val activity: Activity, messenger: BinaryMessenger) : Me
         }
     }
 
-    private fun speak(text: String, lang: String) {
+    private fun speak(text: String, lang: String, rate: Double) {
         val t = tts ?: return
+        t.setSpeechRate(rate.toFloat())
         t.language = locale(lang)
         try {
             if (t.voice?.isNetworkConnectionRequired == true) {

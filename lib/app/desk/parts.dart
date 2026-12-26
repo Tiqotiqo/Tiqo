@@ -27,10 +27,7 @@ abstract final class Isl {
         Priority.none => Dk.faint,
       };
 
-  static Color paint(Color c) {
-    final h = HSLColor.fromColor(c);
-    return HSLColor.fromAHSL(1, h.hue, h.saturation < .15 ? .06 : (h.hue > 85 && h.hue < 172 ? .26 : .46), .7).toColor();
-  }
+  static Color paint(Color c) => Pig.of(c, Pig.block, Pig.chroma);
 
   static Color ink(Color c) {
     final h = HSLColor.fromColor(c);

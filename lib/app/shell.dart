@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'dart:ui';
 
 import 'package:figma_squircle/figma_squircle.dart';
 import 'package:flutter/material.dart';
@@ -11,7 +10,7 @@ import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
 import '../data/models.dart' show Task;
-import '../ui/dust.dart' show dissolve;
+import '../ui/dust.dart' show Wipe, deleteTasks;
 import '../ui/board/board_view.dart';
 import '../ui/calendar/calendar_view.dart';
 import '../ui/common.dart';
@@ -22,14 +21,15 @@ import '../ui/matrix/matrix_view.dart';
 import '../ui/search/command_palette.dart';
 import '../ui/settings/settings_view.dart';
 import '../ui/stats/stats_view.dart';
+import '../ui/tasks/task_fx.dart' show doneToast;
 import '../ui/tasks/task_detail.dart';
 import '../ui/tasks/tasks_view.dart';
 import '../ui/today/inbox_panel.dart';
 import '../ui/today/today_view.dart';
 import '../ui/today/upcoming_view.dart';
 import 'nav.dart';
+import 'nav_place.dart';
 import 'rail.dart';
-import 'sidebar.dart';
 import 'theme.dart';
 import 'native/win_native.dart';
 import 'wallpaper.dart';
@@ -43,8 +43,7 @@ import '../ui/lists/list_dialogs.dart';
 import '../ui/review/day_review.dart';
 import '../ui/tasks/due_picker.dart';
 import '../ui/tasks/task_actions.dart';
-import '../ui/tasks/task_extras.dart';
-import 'icons.dart';
+import '../ui/tasks/reminder_picker.dart' show pickReminders;
 import 'topbar.dart';
 import '../ui/home/home_view.dart';
 import '../ui/kit.dart';
@@ -65,6 +64,7 @@ import 'lang.dart';
 import '../ui/library/library_view.dart';
 import '../ui/database/db_view.dart';
 import 'split_view.dart';
+import 'focus_island.dart';
 import 'go_strip.dart';
 import 'look.dart';
 
@@ -119,7 +119,7 @@ class _ShellState extends State<Shell> {
           case 'due':
             pickDue(context, due: DateTime.now(), hasTime: true, duration: 30);
           case 'reminder':
-            pickReminder(context, allDay: false);
+            pickReminders(context, current: const [10], allDay: false, due: DateTime.now().add(const Duration(hours: 3)));
           case 'pick':
             pickTask(context);
           case 'review':
@@ -288,12 +288,16 @@ class _ShellState extends State<Shell> {
       f.running ? f.pause() : f.start();
       return KeyEventResult.handled;
     }
+    final steps = ctrl && nav.dest == Dest.notes ? NoteNav.instance.steps.value : null;
     if ((ctrl && HardwareKeyboard.instance.isShiftPressed && k == LogicalKeyboardKey.keyZ) || (ctrl && k == LogicalKeyboardKey.keyY)) {
+      if (steps?.redo() ?? false) return KeyEventResult.handled;
       final label = s.redoLabel;
       if (s.redo()) toast(context, tr('Redone: $label', 'Rehecho: $label'));
       return KeyEventResult.handled;
     }
     if (ctrl && k == LogicalKeyboardKey.keyZ) {
+      if (steps?.undo() ?? false) return KeyEventResult.handled;
+      Wipe.instance.flush();
       final label = s.undoLabel;
       if (s.undo()) toast(context, tr('Undone: $label', 'Deshecho: $label'));
       return KeyEventResult.handled;
@@ -318,8 +322,7 @@ class _ShellState extends State<Shell> {
       final list = [for (final id in nav.selected) s.tasks[id]].whereType<Task>().toList();
       nav.clearSelection();
       if (list.isNotEmpty) {
-        dissolve(context, list);
-        toast(context, list.length == 1 ? tr('Moved to trash', 'A la papelera') : tr('${list.length} moved to trash', '${list.length} a la papelera'));
+        deleteTasks(context, list);
       }
       return KeyEventResult.handled;
     }
@@ -329,6 +332,7 @@ class _ShellState extends State<Shell> {
       if (list.isEmpty) return KeyEventResult.ignored;
       for (final t in list) {
         s.complete(t);
+        doneToast(context, t);
       }
       if (nav.selecting) nav.clearSelection();
       return KeyEventResult.handled;
@@ -407,7 +411,6 @@ class _ShellState extends State<Shell> {
       _lastDest = nav.dest;
     }
     context.select<AppState, String>((s) => s.setting<String>('offDests', ''));
-    final tq = Tq.of(context);
     final plat = Theme.of(context).platform;
     final touch = plat == TargetPlatform.android || plat == TargetPlatform.iOS;
     final root = destOn(Dest.home) && nav.wide ? Dest.home : Dest.today;
@@ -482,9 +485,12 @@ class _ShellState extends State<Shell> {
             },
             child: KeyedSubtree(
               key: ValueKey(nav.dest),
-              child: _page(
-                nav.dest,
-                wide ? null : () => showMMenu(context),
+              child: PageSpot(
+                dest: nav.dest,
+                child: _page(
+                  nav.dest,
+                  wide ? null : () => showMMenu(context),
+                ),
               ),
             ),
           );
@@ -495,9 +501,7 @@ class _ShellState extends State<Shell> {
             final on = splitD != null && splitD != nav.dest && destOn(splitD);
             body = SplitView(main: main, sideDest: on ? splitD : null, side: on ? _page(splitD, null) : null);
           }
-          if (wide &&
-              context.select<AppState, dynamic>((s) => s.setting('layout', 'studio')) ==
-                  'studio') {
+          if (wide) {
             final detail = nav.openTask != null;
             final ai = nav.right == 'ai' && destOn(Dest.ai);
             final panelW = ai
@@ -561,9 +565,8 @@ class _ShellState extends State<Shell> {
                               ),
                               Expanded(
                                 key: const ValueKey('page'),
-                                child: FrameSlot(
-                                  padding: EdgeInsets.only(bottom: gap),
-                                  r: cardR,
+                                child: FocusIsland(
+                                  frame: (room, child) => FrameSlot(padding: EdgeInsets.only(bottom: gap + room), r: cardR, child: child),
                                   child: CardFrame(
                                     r: cardR,
                                     rim: !flat,
@@ -633,193 +636,6 @@ class _ShellState extends State<Shell> {
               ),
             );
           }
-          if (wide) {
-            final panelW = c.maxWidth > 1400 ? 400.0 : 360.0;
-            final detail = nav.openTask != null;
-            final panelOn = detail || (nav.sidePanel && nav.rightShown && c.maxWidth >= 1100);
-            final bar = nav.sidebar && !(panelOn && c.maxWidth < 1100);
-            final sideW = context.select<AppState, dynamic>((s) => s.setting('sideWidth', 264.0));
-            final right =
-                context.select<AppState, dynamic>((s) => s.setting('sideSide', 'left')) ==
-                'right';
-            return Scaffold(
-              key: _scaffold,
-              backgroundColor: tq.chrome,
-              body: SafeArea(
-                child: Column(
-                  children: [
-                    const AutoTopBar(),
-                    Expanded(
-                      child: Row(
-                        children: right
-                            ? [
-                                const SizedBox(width: 8),
-                                AnimatedContainer(
-                                  duration: springMs,
-                                  curve: spring,
-                                  width: panelOn ? panelW + 8 : 0,
-                                  child: ClipRect(
-                                    child: OverflowBox(
-                                      alignment: Alignment.centerLeft,
-                                      minWidth: panelW + 8,
-                                      maxWidth: panelW + 8,
-                                      child: Padding(
-                                        padding: right
-                                            ? const EdgeInsets.only(right: 8)
-                                            : const EdgeInsets.only(left: 8),
-                                        child: Paper(
-                                          child: AnimatedSwitcher(
-                                            duration: const Duration(
-                                              milliseconds: 280,
-                                            ),
-                                            switchInCurve: spring,
-                                            transitionBuilder: (child, a) =>
-                                                FadeTransition(
-                                                  opacity: a,
-                                                  child: SlideTransition(
-                                                    position: Tween(
-                                                      begin: const Offset(
-                                                        .04,
-                                                        0,
-                                                      ),
-                                                      end: Offset.zero,
-                                                    ).animate(a),
-                                                    child: child,
-                                                  ),
-                                                ),
-                                            child: detail
-                                                ? TaskDetail(
-                                                    key: ValueKey(nav.openTask),
-                                                    id: nav.openTask!,
-                                                    onClose: () =>
-                                                        nav.open(null),
-                                                  )
-                                                : nav.right == 'ai' && destOn(Dest.ai) && nav.dest != Dest.ai
-                                                ? const AiView(key: ValueKey('ai'), compact: true)
-                                                : const InboxPanel(
-                                                    key: ValueKey('inbox'),
-                                                  ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Expanded(child: Paper(child: body)),
-                                AnimatedContainer(
-                                  duration: springMs,
-                                  curve: spring,
-                                  width: bar ? sideW : 64,
-                                  child: ClipRect(
-                                    child: AnimatedSwitcher(
-                                      duration: const Duration(
-                                        milliseconds: 260,
-                                      ),
-                                      child: bar
-                                          ? OverflowBox(
-                                              key: const ValueKey('full'),
-                                              alignment: right
-                                                  ? Alignment.centerRight
-                                                  : Alignment.centerLeft,
-                                              minWidth: sideW,
-                                              maxWidth: sideW,
-                                              child: const Sidebar(),
-                                            )
-                                          : const SideRail(
-                                              key: ValueKey('rail'),
-                                            ),
-                                    ),
-                                  ),
-                                ),
-                              ]
-                            : [
-                                AnimatedContainer(
-                                  duration: springMs,
-                                  curve: spring,
-                                  width: bar ? sideW : 64,
-                                  child: ClipRect(
-                                    child: AnimatedSwitcher(
-                                      duration: const Duration(
-                                        milliseconds: 260,
-                                      ),
-                                      child: bar
-                                          ? OverflowBox(
-                                              key: const ValueKey('full'),
-                                              alignment: right
-                                                  ? Alignment.centerRight
-                                                  : Alignment.centerLeft,
-                                              minWidth: sideW,
-                                              maxWidth: sideW,
-                                              child: const Sidebar(),
-                                            )
-                                          : const SideRail(
-                                              key: ValueKey('rail'),
-                                            ),
-                                    ),
-                                  ),
-                                ),
-                                Expanded(child: Paper(child: body)),
-                                AnimatedContainer(
-                                  duration: springMs,
-                                  curve: spring,
-                                  width: panelOn ? panelW + 8 : 0,
-                                  child: ClipRect(
-                                    child: OverflowBox(
-                                      alignment: Alignment.centerLeft,
-                                      minWidth: panelW + 8,
-                                      maxWidth: panelW + 8,
-                                      child: Padding(
-                                        padding: right
-                                            ? const EdgeInsets.only(right: 8)
-                                            : const EdgeInsets.only(left: 8),
-                                        child: Paper(
-                                          child: AnimatedSwitcher(
-                                            duration: const Duration(
-                                              milliseconds: 280,
-                                            ),
-                                            switchInCurve: spring,
-                                            transitionBuilder: (child, a) =>
-                                                FadeTransition(
-                                                  opacity: a,
-                                                  child: SlideTransition(
-                                                    position: Tween(
-                                                      begin: const Offset(
-                                                        .04,
-                                                        0,
-                                                      ),
-                                                      end: Offset.zero,
-                                                    ).animate(a),
-                                                    child: child,
-                                                  ),
-                                                ),
-                                            child: detail
-                                                ? TaskDetail(
-                                                    key: ValueKey(nav.openTask),
-                                                    id: nav.openTask!,
-                                                    onClose: () =>
-                                                        nav.open(null),
-                                                  )
-                                                : nav.right == 'ai' && destOn(Dest.ai) && nav.dest != Dest.ai
-                                                ? const AiView(key: ValueKey('ai'), compact: true)
-                                                : const InboxPanel(
-                                                    key: ValueKey('inbox'),
-                                                  ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                              ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                ),
-              ),
-            );
-          }
           if (nav.openTask != null) {
             final id = nav.openTask!;
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -851,7 +667,7 @@ class _ShellState extends State<Shell> {
               ),
               child: SafeArea(
                 bottom: false,
-                child: Material(type: MaterialType.transparency, child: content),
+                child: Material(type: MaterialType.transparency, child: c.maxWidth < 600 ? content : FocusIsland.overDock(context, content)),
               ),
             ),
           );
@@ -860,188 +676,6 @@ class _ShellState extends State<Shell> {
       ),
     );
   }
-}
-
-class Paper extends StatelessWidget {
-  const Paper({super.key, required this.child, this.radiusOverride});
-  final Widget child;
-  final BorderRadius? radiusOverride;
-
-  @override
-  Widget build(BuildContext context) {
-    final tq = Tq.of(context);
-    final wp = context.watch<Wallpaper>();
-    final radius =
-        radiusOverride ??
-        BorderRadius.circular(
-          context.select<AppState, dynamic>((s) => s.setting('cornerRadius', 20.0)),
-        );
-    if (!wp.active) {
-      return Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: tq.bg,
-          borderRadius: radius,
-          border: Border.all(color: tq.line),
-        ),
-        child: Material(type: MaterialType.transparency, child: child),
-      );
-    }
-    final shell = Stack(
-      fit: StackFit.expand,
-      children: [
-        if (wp.hasImage) const Backdrop(),
-        if (wp.blur > 0 && wp.hasImage)
-          BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: wp.blur, sigmaY: wp.blur),
-            child: const SizedBox.expand(),
-          ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                wpVeil(max(.5, wp.panelDim * .9)),
-                wpVeil(max(.56, wp.panelDim)),
-                wpVeil(min(.95, max(.64, wp.panelDim * 1.25))),
-              ],
-            ),
-          ),
-        ),
-        Material(type: MaterialType.transparency, child: child),
-        IgnorePointer(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(color: C.light ? C.line : Colors.white.withValues(alpha: .16)),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.center,
-                colors: [
-                  Colors.white.withValues(alpha: .05),
-                  Colors.white.withValues(alpha: 0),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: Sh.lifted,
-      ),
-      child: ClipRRect(borderRadius: radius, child: shell),
-    );
-  }
-}
-
-class WindowDots extends StatelessWidget {
-  const WindowDots({super.key});
-  @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
-}
-
-class WindowControls extends StatefulWidget {
-  const WindowControls({super.key});
-
-  @override
-  State<WindowControls> createState() => _WindowControlsState();
-}
-
-class _WindowControlsState extends State<WindowControls> {
-  bool _near = false;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!Wallpaper.instance.ownTitleBar) {
-      return const SizedBox.shrink();
-    }
-    Widget b(IconData i, VoidCallback onTap, {bool danger = false}) =>
-        _WinBtn(icon: i, onTap: onTap, danger: danger);
-    return MouseRegion(
-      onEnter: (_) => setState(() => _near = true),
-      onExit: (_) => setState(() => _near = false),
-      opaque: false,
-      child: SizedBox(
-        width: 170,
-        height: 46,
-        child: Align(
-          alignment: Alignment.topRight,
-          child: AnimatedOpacity(
-            opacity: _near ? 1 : 0,
-            duration: Duration(milliseconds: _near ? 160 : 420),
-            curve: Mo.enter,
-            child: AnimatedSlide(
-              offset: _near ? Offset.zero : const Offset(0, -.25),
-              duration: const Duration(milliseconds: 420),
-              curve: springBouncy,
-              child: Container(
-                margin: const EdgeInsets.fromLTRB(0, 8, 10, 0),
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: C.s5.withValues(alpha: .94),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: C.line),
-                  boxShadow: Sh.float,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    b(Ic.minus, NativeWindow.minimize),
-                    b(Ic.square, NativeWindow.toggleMaximize),
-                    b(Ic.x, NativeWindow.close, danger: true),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _WinBtn extends StatefulWidget {
-  const _WinBtn({required this.icon, required this.onTap, this.danger = false});
-  final IconData icon;
-  final VoidCallback onTap;
-  final bool danger;
-  @override
-  State<_WinBtn> createState() => _WinBtnState();
-}
-
-class _WinBtnState extends State<_WinBtn> {
-  bool _h = false;
-  @override
-  Widget build(BuildContext context) => MouseRegion(
-    onEnter: (_) => setState(() => _h = true),
-    onExit: (_) => setState(() => _h = false),
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        width: 34,
-        height: 28,
-        decoration: BoxDecoration(
-          color: _h
-              ? (widget.danger
-                    ? C.red
-                    : C.veil(.1))
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(9),
-        ),
-        child: Icon(
-          widget.icon,
-          size: 14,
-          color: _h ? (widget.danger ? Colors.white : C.text) : C.muted,
-        ),
-      ),
-    ),
-  );
 }
 
 class DragArea extends StatelessWidget {
@@ -1058,187 +692,17 @@ class DragArea extends StatelessWidget {
   }
 }
 
-class TopBar extends StatelessWidget {
-  const TopBar({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final nav = context.watch<Nav>();
-    final tq = Tq.of(context);
-    Widget round(
-      IconData icon,
-      String tip,
-      VoidCallback? onTap, {
-      bool on = false,
-    }) => Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Tooltip(
-        message: tip,
-        child: Pressable(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: springMs,
-            curve: spring,
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: on ? tq.chromeText : tq.chromeItem,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              icon,
-              size: 17,
-              color: on
-                  ? (tq.chromeText.computeLuminance() > .5
-                        ? Colors.black
-                        : Colors.white)
-                  : (onTap == null
-                        ? tq.chromeMuted.withValues(alpha: .4)
-                        : tq.chromeText),
-            ),
-          ),
-        ),
-      ),
-    );
-    return Container(
-      height: 56,
-      decoration: tq.glass && !tq.sysGlass
-          ? BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  wpVeil(.5),
-                  wpVeil(.25),
-                ],
-              ),
-            )
-          : null,
-      child: Row(
-        children: [
-          const SizedBox(width: 14),
-          round(Ic.panelLeft, tr('Sidebar', 'Barra lateral'), nav.toggleSidebar),
-          round(Ic.squarePen, tr('New task (N)', 'Nueva tarea (N)'), () {
-            if (nav.dest != Dest.today && nav.dest != Dest.tasks) {
-              nav.go(Dest.today);
-            }
-            WidgetsBinding.instance.addPostFrameCallback(
-              (_) => nav.quickAddFocus.requestFocus(),
-            );
-          }),
-          round(Ic.chevronLeft, tr('Back', 'Atrás'), nav.canBack ? nav.back : null),
-          round(
-            Ic.chevronRight,
-            tr('Forward', 'Adelante'),
-            nav.canForward ? nav.forward : null,
-          ),
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Pressable(
-                  scale: .99,
-                  onTap: () => showCommandPalette(context),
-                  child: Container(
-                    height: 40,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      color: tq.glass && !tq.sysGlass
-                          ? wpVeil(.32)
-                          : tq.chromeItem,
-                      borderRadius: BorderRadius.circular(20),
-                      border: tq.glass && !tq.sysGlass
-                          ? Border.all(
-                              color: C.veil(.12),
-                            )
-                          : null,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Ic.search, size: 16, color: tq.chromeMuted),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            tr('Search or create anything…', 'Buscar o crear lo que sea…'),
-                            style: TextStyle(
-                              color: tq.chromeMuted,
-                              fontSize: Fs.md,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: C.veil(.08),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            'Ctrl K',
-                            style: TextStyle(
-                              color: tq.chromeMuted,
-                              fontSize: Fs.xxs,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          round(
-            Ic.timer,
-            'Focus',
-            () => nav.go(Dest.focus),
-            on: nav.dest == Dest.focus,
-          ),
-          round(
-            Ic.calendarDays,
-            tr('Calendar', 'Calendario'),
-            () => nav.go(Dest.calendar),
-            on: nav.dest == Dest.calendar,
-          ),
-          round(
-            Ic.panelRight,
-            tr('Right panel', 'Panel derecho'),
-            nav.togglePanel,
-            on: nav.sidePanel && nav.rightShown,
-          ),
-          const SizedBox(width: 6),
-        ],
-      ),
-    );
-  }
-}
-
 Widget glassPanel(Wallpaper wp, Widget child) {
   if (!wp.active) return ColoredBox(color: kPanel, child: child);
   if (WindowGlass.on) return ColoredBox(color: C.s1.withValues(alpha: WindowGlass.card), child: child);
   final a = (.62 + wp.panelDim * .4).clamp(.78, .95);
-  final veil = ColoredBox(color: C.light ? Lt.s1.withValues(alpha: max(a, .86)) : C.bg.withValues(alpha: a), child: child);
-  if (!wp.hasImage) return veil;
-  return BackdropFilter(filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28), child: veil);
+  return ColoredBox(color: C.light ? Lt.s1.withValues(alpha: max(a, .86)) : C.bg.withValues(alpha: a), child: child);
 }
 
 Widget cardFill(Wallpaper wp, Widget child) {
   if (!wp.active) return child;
   if (!wp.hasImage) return glassPanel(wp, child);
-  if (wp.picture) return Stack(fit: StackFit.expand, children: [const Backdrop(contentFrame: true), child]);
-  return Stack(fit: StackFit.expand, children: [
-    ColoredBox(color: C.bg),
-    RepaintBoundary(
-      child: ImageFiltered(
-        imageFilter: ImageFilter.blur(sigmaX: max(wp.blur, 14), sigmaY: max(wp.blur, 14), tileMode: TileMode.mirror),
-        child: const Backdrop(contentFrame: true),
-      ),
-    ),
-    child,
-  ]);
+  return Stack(fit: StackFit.expand, children: [const Backdrop(panel: true), child]);
 }
 
 class FrameSlot extends StatelessWidget {
@@ -1250,7 +714,7 @@ class FrameSlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wp = Wallpaper.instance;
-    if (wp.picture && wp.hasImage && !WindowGlass.on) {
+    if (wp.hasImage) {
       return Padding(
         padding: padding,
         child: ClipPath(clipper: ShapeBorderClipper(shape: SmoothRectangleBorder(borderRadius: sq(r))), child: child),

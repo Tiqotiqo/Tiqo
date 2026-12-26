@@ -35,7 +35,7 @@ struct _MyApplication {
   FlView* view;
   GtkWidget* splash;
   gchar* color;
-  gboolean glass;              // La ventana deja ver lo de detrás.
+  int corner;                  // Radio de las esquinas ahora mismo; 0 si van rectas.
   GFileMonitor* zone;
   FlMethodChannel* window_channel;
   FlMethodChannel* island_channel;
@@ -116,19 +116,15 @@ static void apply_look(MyApplication* self, const gchar* color, gboolean light) 
     g_free(self->color);
     self->color = g_strdup(color);
   }
-  if (self->glass) rgba.alpha = 0;
+  if (glass_supported(GTK_WIDGET(self->window))) rgba.alpha = 0;
   fl_view_set_background_color(self->view, &rgba);
+  frame_color(color);
   g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", !light, nullptr);
 }
 
 static gboolean set_glass(MyApplication* self, gboolean on) {
   GtkWidget* window = GTK_WIDGET(self->window);
   if (!glass_supported(window)) return FALSE;
-  self->glass = on;
-  GdkRGBA rgba = {0, 0, 0, 1};
-  if (self->color != nullptr) gdk_rgba_parse(&rgba, self->color);
-  if (on) rgba.alpha = 0;
-  fl_view_set_background_color(self->view, &rgba);
   glass_set(window, GTK_WIDGET(self->view), on);
   return TRUE;
 }
@@ -377,6 +373,8 @@ static void window_method_cb(FlMethodChannel*, FlMethodCall* call, gpointer user
   } else if (strcmp(method, "glass") == 0) {
     result = fl_value_new_bool(set_glass(
         self, args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL && fl_value_get_bool(args)));
+  } else if (strcmp(method, "corners") == 0) {
+    result = fl_value_new_float(self->corner);
   } else if (strcmp(method, "still") == 0) {
     const gboolean still = args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL && fl_value_get_bool(args);
     g_autoptr(GKeyFile) keys = load_window_state();
@@ -452,8 +450,23 @@ static gboolean window_key_press_cb(GtkWidget*, GdkEventKey* event, gpointer use
   return FALSE;
 }
 
+static void shape_corners(MyApplication* self, GdkWindowState state) {
+  const int flush = GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN | GDK_WINDOW_STATE_TILED |
+                    GDK_WINDOW_STATE_TOP_TILED | GDK_WINDOW_STATE_RIGHT_TILED | GDK_WINDOW_STATE_BOTTOM_TILED |
+                    GDK_WINDOW_STATE_LEFT_TILED;
+  const int corner = frame_round(GTK_WIDGET(self->window), GTK_WIDGET(self->view), (state & flush) == 0);
+  if (corner == self->corner) return;
+  self->corner = corner;
+  if (self->splash != nullptr) splash_corner(self->splash, corner);
+  if (self->window_channel == nullptr) return;
+  g_autoptr(FlValue) value = fl_value_new_float(corner);
+  fl_method_channel_invoke_method(self->window_channel, "corners", value, nullptr, nullptr, nullptr);
+}
+
 static gboolean window_state_cb(GtkWidget*, GdkEventWindowState* event, gpointer user_data) {
-  MY_APPLICATION(user_data)->maximized = (event->new_window_state & GDK_WINDOW_STATE_MAXIMIZED) != 0;
+  MyApplication* self = MY_APPLICATION(user_data);
+  self->maximized = (event->new_window_state & GDK_WINDOW_STATE_MAXIMIZED) != 0;
+  shape_corners(self, event->new_window_state);
   return FALSE;
 }
 
@@ -661,6 +674,7 @@ static void my_application_activate(GApplication* application) {
 
   FlView* view = fl_view_new(project);
   self->view = view;
+  frame_init(GTK_WIDGET(window), GTK_WIDGET(view));
   g_autofree gchar* color = g_key_file_get_string(keys, "look", "color", nullptr);
   const gboolean light = g_key_file_get_boolean(keys, "look", "light", nullptr);
   apply_look(self, color != nullptr ? color : "#000000", light);
@@ -675,6 +689,7 @@ static void my_application_activate(GApplication* application) {
     gtk_overlay_set_overlay_pass_through(GTK_OVERLAY(stack), self->splash, TRUE);
     g_object_add_weak_pointer(G_OBJECT(self->splash), reinterpret_cast<gpointer*>(&self->splash));
   }
+  shape_corners(self, self->maximized ? GDK_WINDOW_STATE_MAXIMIZED : static_cast<GdkWindowState>(0));
   gtk_widget_show(stack);
   gtk_container_add(GTK_CONTAINER(window), stack);
 
