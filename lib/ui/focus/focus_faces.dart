@@ -50,8 +50,8 @@ class FocusInk {
   final bool scene;
 
   Color get text => scene ? Dk.text : C.text;
-  Color get muted => scene ? Dk.text2 : C.muted;
-  Color get faint => scene ? const Color(0xFFBDB9B2) : C.faint;
+  Color get muted => scene ? const Color(0xFFEFEBE3) : C.muted;
+  Color get faint => scene ? const Color(0xFFE6E2DA) : C.faint;
   Color get ghost => scene ? Dk.text.withValues(alpha: .3) : C.ghost.withValues(alpha: .6);
 
   Color live(Color c) {
@@ -62,24 +62,45 @@ class FocusInk {
   }
 }
 
-class FocusBackdrop extends StatelessWidget {
-  const FocusBackdrop({super.key, this.half = 330, this.aside = 0});
-  final double half, aside;
+class FocusSceneScope extends StatelessWidget {
+  const FocusSceneScope({super.key, required this.child});
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     context.watch<Vault>();
-    final img = focusBgImage(s);
-    final dim = s.setting('focusBgDim', .5);
+    final img = focusBgImage(s), art = focusPainting(focusBg(s));
+    return SceneScope(
+      image: img == null ? null : (art == null ? ResizeImage(img, width: 1920, policy: ResizeImagePolicy.fit) : sceneImage(art)),
+      focus: art?.focus ?? const Offset(.5, .5),
+      dim: s.setting('focusBgDim', .5),
+      child: child,
+    );
+  }
+}
+
+class FocusBackdrop extends StatelessWidget {
+  const FocusBackdrop({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final light = SceneScope.of(context);
     final art = focusPainting(focusBg(s));
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 500),
-      child: img == null
+      child: light == null
           ? const SizedBox.expand(key: ValueKey('none'))
           : Stack(key: ValueKey(focusBg(s)), fit: StackFit.expand, children: [
-              if (art == null) Image(image: ResizeImage(img, width: 1920, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, gaplessPlayback: true) else LivingPainting(painting: art),
-              SceneVeil(image: art == null ? ResizeImage(img, width: 1920, policy: ResizeImagePolicy.fit) : sceneImage(art), dim: dim, focus: art?.focus ?? const Offset(.5, .5), half: half, aside: aside),
+              const ColoredBox(color: Dk.s1),
+              AnimatedOpacity(
+                opacity: light.ready ? 1 : 0,
+                duration: Mo.slow,
+                child: art == null ? Image(image: light.image, fit: BoxFit.cover, gaplessPlayback: true) : LivingPainting(painting: art),
+              ),
+              if (light.least > .01) ColoredBox(color: Color.fromRGBO(0, 0, 0, light.least)),
+              const SceneShadeLayer(),
             ]),
     );
   }
@@ -330,13 +351,13 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
             final b = r?.files.single.bytes;
             if (b == null) return;
             if (b.length > 8 * 1024 * 1024) {
-              if (ctx.mounted) toast(ctx, tr('The image is too large (8 MB max)', 'La imagen pesa demasiado (máximo 8 MB)'));
+              if (ctx.mounted) toast(ctx, tr('The image is too large (8 MB max)', 'La imagen pesa demasiado (máximo 8 MB)'), bad: true);
               return;
             }
             Vault.instance.setBlob('focusBg', base64Encode(b));
             s.setSetting('focusBgScene', 'custom');
           } catch (_) {
-            if (ctx.mounted) toast(ctx, tr('Couldn\'t open that image', 'No se pudo abrir esa imagen'));
+            if (ctx.mounted) toast(ctx, tr('Couldn\'t open that image', 'No se pudo abrir esa imagen'), bad: true);
           }
         }
 
@@ -401,7 +422,7 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
                       r: R.md,
                       builder: (h) {
                         final on = focusFace(s) == face;
-                        return Column(children: [
+                        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           AnimatedContainer(
                             duration: Mo.fast,
                             height: r == 0 ? 116 : 74,
@@ -414,7 +435,7 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
                             child: IgnorePointer(child: FittedBox(child: SizedBox(width: r == 0 ? 260 : 300, height: faceTells(face) ? 200 : 140, child: Center(child: focusFacePreview(face, accent))))),
                           ),
                           const SizedBox(height: 6),
-                          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: on ? C.text : C.faint, fontWeight: FontWeight.w500)),
+                          Text(name, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: on ? C.text : C.faint, fontWeight: FontWeight.w500)),
                         ]);
                       },
                     ),

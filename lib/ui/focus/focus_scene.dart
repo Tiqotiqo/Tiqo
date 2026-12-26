@@ -3,9 +3,9 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
-import '../../app/tokens.dart';
 import '../../app/lang.dart';
 import '../../app/veil_map.dart';
 import '../../data/app_state.dart';
@@ -122,9 +122,11 @@ class _LivingPaintingState extends State<LivingPainting> {
     _seen = now == null || now == AppLifecycleState.resumed || now == AppLifecycleState.inactive;
     _life = AppLifecycleListener(onStateChange: (x) {
       final seen = x == AppLifecycleState.resumed || x == AppLifecycleState.inactive;
-      if (seen != _seen) setState(() => _seen = seen);
+      if (seen == _seen) return;
+      setState(() => _seen = seen);
+      if (!seen) _clock.want(this, false);
     });
-    _bye = Timer(const Duration(seconds: 9), () {
+    _bye = Timer(const Duration(seconds: 5), () {
       if (mounted) setState(() => _hello = false);
     });
     _start();
@@ -178,6 +180,7 @@ class _LivingPaintingState extends State<LivingPainting> {
   Widget build(BuildContext context) {
     final still = context.select<AppState, bool>((s) => s.reduceMotion);
     final (running, started) = context.select<FocusController, (bool, bool)>((f) => (f.running, f.elapsed > 0));
+    if (running) _hello = false;
     final art = _art, move = _move, shader = _shader;
     final ready = art != null && move != null && shader != null;
     _clock.want(this, ready && !still && _seen && TickerMode.valuesOf(context).enabled && (running || (_hello && !started)));
@@ -223,76 +226,250 @@ class _LivingPainter extends CustomPainter {
   bool shouldRepaint(_LivingPainter o) => o.art != art || o.move != move || o.shader != shader || o.focus != focus;
 }
 
-class SceneVeil extends StatefulWidget {
-  const SceneVeil({super.key, required this.image, required this.dim, this.focus = const Offset(.5, .5), this.half = 330, this.aside = 0});
-  final ImageProvider image;
-  final double dim;
-
-  final double half, aside;
+class SceneScope extends StatefulWidget {
+  const SceneScope({super.key, required this.image, required this.focus, required this.dim, required this.child});
+  final ImageProvider? image;
   final Offset focus;
+  final double dim;
+  final Widget child;
+
+  static SceneLight? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_SceneInherited>()?.light;
 
   @override
-  State<SceneVeil> createState() => _SceneVeilState();
+  State<SceneScope> createState() => _SceneScopeState();
 }
 
-class _SceneVeilState extends State<SceneVeil> {
+class SceneLight {
+  const SceneLight._(this._box, this._shades, this.image, this.map, this.w, this.h, this.focus, this.dim, this.ready);
+  final BuildContext _box;
+  final _Shades _shades;
+  final ImageProvider image;
+  final VeilMap? map;
+  final double w, h, dim;
+  final Offset focus;
+  final bool ready;
+
+  RenderBox? get box => _box.mounted ? _box.findRenderObject() as RenderBox? : null;
+
+  double get _k => ((dim - .1) / .8).clamp(0.0, 1.0);
+
+  double get least => .6 * _k * _k * _k;
+
+  double under(Rect r, Size size, {required bool big}) {
+    final limit = .39 - .3 * _k * _k * _k + (big ? .14 : 0), m = map;
+    if (!ready) return 0;
+    if (m == null) return veilOver(Colors.white, Colors.black, limit, light: false);
+    final at = sceneBox(size, w, h, focus);
+    int cell(double v, double from, double len, int n) => ((v - from) / len * n).floor().clamp(0, n - 1);
+    final x0 = cell(r.left, at.left, at.width, VeilMap.cols), x1 = cell(r.right, at.left, at.width, VeilMap.cols);
+    final y0 = cell(r.top, at.top, at.height, VeilMap.rows), y1 = cell(r.bottom, at.top, at.height, VeilMap.rows);
+    var need = 0.0;
+    for (var y = y0; y <= y1; y++) {
+      for (var x = x0; x <= x1; x++) {
+        need = max(need, veilOver(m.high[y * VeilMap.cols + x], Colors.black, limit, light: false));
+      }
+    }
+    return need;
+  }
+
+  bool same(SceneLight o) => o.image == image && o.map == map && o.focus == focus && o.dim == dim && o.ready == ready;
+}
+
+class _SceneInherited extends InheritedWidget {
+  const _SceneInherited({required this.light, required super.child});
+  final SceneLight? light;
+
+  @override
+  bool updateShouldNotify(_SceneInherited o) => light == null || o.light == null ? light != o.light : !light!.same(o.light!);
+}
+
+class _SceneScopeState extends State<SceneScope> {
+  final _shades = _Shades();
   VeilMap? _map;
   double _w = 1, _h = 1;
+  bool _ready = false;
   ImageStream? _stream;
-  late final _on = ImageStreamListener((i, _) async {
-    final w = i.image.width * 1.0, h = i.image.height * 1.0;
-    final map = await VeilMap.of(i.image);
-    i.dispose();
-    if (mounted) {
+  ImageStreamListener? _on;
+
+  void _listen() {
+    _drop();
+    final img = widget.image;
+    if (img == null) return;
+    final on = _on = ImageStreamListener((i, _) async {
+      final w = i.image.width * 1.0, h = i.image.height * 1.0;
+      VeilMap? map;
+      try {
+        map = await VeilMap.of(i.image);
+      } catch (_) {}
+      i.dispose();
+      if (!mounted || widget.image != img) return;
       setState(() {
         _map = map;
         _w = w;
         _h = h;
+        _ready = true;
       });
-    }
-  }, onError: (_, _) {});
+    }, onError: (_, _) {
+      if (mounted && widget.image == img) setState(() => _ready = true);
+    });
+    _stream = img.resolve(createLocalImageConfiguration(context))..addListener(on);
+  }
+
+  void _drop() {
+    if (_on case final on?) _stream?.removeListener(on);
+    _stream = null;
+    _on = null;
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _stream ??= widget.image.resolve(createLocalImageConfiguration(context))..addListener(_on);
+    if (_stream == null) _listen();
+  }
+
+  @override
+  void didUpdateWidget(SceneScope old) {
+    super.didUpdateWidget(old);
+    if (old.image == widget.image) return;
+    _map = null;
+    _ready = false;
+    _listen();
   }
 
   @override
   void dispose() {
-    _stream?.removeListener(_on);
+    _drop();
+    _shades.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _SceneVeilPainter(_map, _w, _h, widget.dim, widget.focus, widget.half, widget.aside)));
+  Widget build(BuildContext context) => _SceneInherited(
+        light: widget.image == null ? null : SceneLight._(context, _shades, widget.image!, _map, _w, _h, widget.focus, widget.dim, _ready),
+        child: widget.child,
+      );
 }
 
-class _SceneVeilPainter extends CustomPainter {
-  _SceneVeilPainter(this.map, this.w, this.h, this.dim, this.focus, this.half, this.aside);
-  final VeilMap? map;
-  final double w, h, dim, half, aside;
+class SceneShade extends SingleChildRenderObjectWidget {
+  const SceneShade({super.key, this.big = false, required Widget super.child});
 
-  static const _fade = 260.0;
-  final Offset focus;
+  final bool big;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final m = map, k = ((dim - .1) / .8).clamp(0.0, 1.0), limit = .32 - .26 * k * k;
-    if (m == null) return canvas.drawRect(Offset.zero & size, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - limit));
-    canvas
-      ..save()
-      ..clipRect(Offset.zero & size);
-    final box = sceneBox(size, w, h, focus), least = dim * .4, mid = size.width / 2 + aside;
-    final full = m.need(veil: Colors.black, limit: limit, light: false, least: least);
-    final hold = half + box.width / VeilMap.cols;
-    final need = [
-      for (final (i, v) in full.indexed) v - (v - least) * Mo.move.transform((((box.left + box.width * (i % (VeilMap.cols + 1)) / VeilMap.cols - mid).abs() - hold) / _fade).clamp(0.0, 1.0)),
-    ];
-    m.paint(canvas, box, need, Colors.black);
-    canvas.restore();
+  RenderObject createRenderObject(BuildContext context) => _RenderShade(SceneScope.of(context), big);
+
+  @override
+  void updateRenderObject(BuildContext context, covariant RenderObject renderObject) => (renderObject as _RenderShade)
+    ..light = SceneScope.of(context)
+    ..big = big;
+}
+
+class _RenderShade extends RenderProxyBox {
+  _RenderShade(this._light, this._big);
+
+  SceneLight? _light;
+  set light(SceneLight? v) {
+    if (v == _light) return;
+    _light?._shades.remove(this);
+    _light = v;
+    markNeedsPaint();
+  }
+
+  bool _big;
+  set big(bool v) {
+    if (v == _big) return;
+    _big = v;
+    markNeedsPaint();
   }
 
   @override
-  bool shouldRepaint(_SceneVeilPainter o) => o.map != map || o.dim != dim || o.focus != focus || o.half != half || o.aside != aside;
+  void detach() {
+    _light?._shades.remove(this);
+    super.detach();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final l = _light, box = l?.box;
+    if (l != null && box != null && box.attached) {
+      l._shades.put(this, MatrixUtils.transformRect(getTransformTo(box), Offset.zero & size));
+    }
+    super.paint(context, offset);
+  }
+}
+
+class _Shades extends ChangeNotifier {
+  final at = <_RenderShade, Rect>{};
+  bool _told = false, _gone = false;
+
+  void put(_RenderShade s, Rect r) {
+    if (at[s] == r) return;
+    at[s] = r;
+    _tell();
+  }
+
+  void remove(_RenderShade s) {
+    if (at.remove(s) != null) _tell();
+  }
+
+  void _tell() {
+    if (_told) return;
+    _told = true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _told = false;
+        if (!_gone) notifyListeners();
+      })
+      ..ensureVisualUpdate();
+  }
+
+  @override
+  void dispose() {
+    _gone = true;
+    super.dispose();
+  }
+}
+
+class SceneShadeLayer extends StatelessWidget {
+  const SceneShadeLayer({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = SceneScope.of(context);
+    return l == null ? const SizedBox.expand() : RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _ShadePainter(l)));
+  }
+}
+
+class _ShadePainter extends CustomPainter {
+  _ShadePainter(this.light) : super(repaint: light._shades);
+  final SceneLight light;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.clipRect(Offset.zero & size);
+    for (final MapEntry(key: s, value: r) in light._shades.at.entries) {
+      if (r.width < 2 || r.height < 2) continue;
+      if (!light.ready) continue;
+      if (s._big) {
+        final a = light.under(r, size, big: true);
+        if (a < .02) continue;
+        final soft = (r.shortestSide * .3).clamp(24.0, 64.0), wide = r.inflate(soft);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(wide, Radius.circular(wide.shortestSide / 2)),
+          Paint()
+            ..color = Color.fromRGBO(0, 0, 0, min(1, a / .84))
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, soft),
+        );
+        continue;
+      }
+      final pill = Rect.fromLTRB(r.left - 14, r.top - 7, r.right + 14, r.bottom + 7);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(pill, Radius.circular(min(pill.shortestSide / 2, 18))),
+        Paint()..color = Color.fromRGBO(0, 0, 0, max(.42, light.under(pill, size, big: false))),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ShadePainter o) => o.light != light;
 }

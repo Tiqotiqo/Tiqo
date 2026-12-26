@@ -377,7 +377,7 @@ class ArtFace extends StatelessWidget {
       );
     }
     Widget art(double w) => face == 'day' ? DayArt(progress: progress, width: w) : CanvasArt(painting: painting, progress: progress, width: w);
-    Widget time(double h) => SizedBox(height: h, child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, style: _digits.copyWith(fontSize: h, letterSpacing: -h * .03, color: on))));
+    Widget time(double h) => SceneShade(big: true, child: SizedBox(height: h, child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, style: _digits.copyWith(fontSize: h, letterSpacing: -h * .03, color: on)))));
     if (maxHeight < 150) {
       final w = min(maxHeight * _cw / _ch, maxWidth * .5);
       return Row(mainAxisSize: MainAxisSize.min, children: [art(w), const SizedBox(width: Sp.lg), Flexible(child: time(min(56, maxHeight)))]);
