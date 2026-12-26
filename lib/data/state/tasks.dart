@@ -102,6 +102,7 @@ extension TaskOps on AppState {
       complete(t);
       return true;
     }
+    if (undoOnly(Task.kept[t.id], clean: true)) return false;
     _action(tr('Reopen task', 'Reabrir tarea'), () {
       final day = t.completedAt ?? DateTime.now();
       final wasDone = t.status == TaskStatus.done;
@@ -123,9 +124,10 @@ extension TaskOps on AppState {
     _saveHabit(h);
   }
 
-  void complete(Task t) {
+  void complete(Task t, {bool keep = true}) {
     if (!t.isOpen) return;
     if (t.bookId != null) Vault.instance.readToday(t.bookId!);
+    String? copyId;
     _action(tr('Complete task', 'Completar tarea'), () {
       final now = DateTime.now();
       final r = t.recurrence;
@@ -137,6 +139,8 @@ extension TaskOps on AppState {
         final copy = Task.fromJson({...t.toJson(), 'id': newId(), 'recurrence': null, 'reminders': <int>[], 'attachments': <Map>[]});
         copy.status = TaskStatus.done;
         copy.completedAt = now;
+        copyId = copy.id;
+        if (keep) Task.kept[copy.id] = null;
         _log(copy, tr('Completed', 'Completada'));
         _saveTask(copy);
         _moveTo(t, next);
@@ -157,11 +161,13 @@ extension TaskOps on AppState {
       } else {
         t.status = TaskStatus.done;
         t.completedAt = now;
+        keep ? Task.kept[t.id] = null : Task.kept.remove(t.id);
         _log(t, tr('Completed', 'Completada'));
         for (final s in subtasksOf(t.id)) {
           if (s.isOpen) {
             s.status = TaskStatus.done;
             s.completedAt = now;
+            if (keep) Task.kept[s.id] = null;
             _saveTask(s);
           }
         }
@@ -170,13 +176,13 @@ extension TaskOps on AppState {
       _wakeParent(t);
       _habitStep(t, 1, now);
     });
-    Future.delayed(Task.settle + const Duration(milliseconds: 80), _changed);
+    if (keep && copyId != null) Task.kept[copyId!] = undoMark;
   }
 
   void setStage(Task t, int stage) {
     if (stageOf(t) == stage) return;
     if (stage == 2) {
-      complete(t);
+      complete(t, keep: false);
       return;
     }
     _action(stage == 1 ? tr('Start', 'Empezar') : tr('To do', 'Por hacer'), () {
@@ -215,6 +221,7 @@ extension TaskOps on AppState {
     update(t, (t) {
       t.status = TaskStatus.wontDo;
       t.completedAt = DateTime.now();
+      Task.kept[t.id] = null;
     }, label: tr('Won\'t do', 'No la haré'));
   }
 
@@ -222,26 +229,46 @@ extension TaskOps on AppState {
     _action(tr('Move to trash', 'Mover a la papelera'), () {
       final now = DateTime.now();
       for (final t in list.toList()) {
-        t.deletedAt = now;
-        _log(t, tr('Moved to trash', 'A la papelera'));
-        _saveTask(t);
-        for (final s in subtasksOf(t.id)) {
+        for (final s in familyOf(t).skip(1)) {
           s.deletedAt = now;
           _saveTask(s);
         }
+        t.deletedAt = now;
+        _log(t, tr('Moved to trash', 'A la papelera'));
+        _saveTask(t);
       }
     });
   }
 
+  List<Task> familyOf(Task t) {
+    final out = <String, Task>{t.id: t};
+    void down(String id) {
+      for (final s in subtasksOf(id)) {
+        if (out.containsKey(s.id)) continue;
+        out[s.id] = s;
+        down(s.id);
+      }
+    }
+
+    down(t.id);
+    return [...out.values];
+  }
+
   void restore(Task t) => _action(tr('Restore', 'Restaurar'), () {
+        final at = t.deletedAt;
+        void up(String id) {
+          for (final s in tasks.values.where((x) => x.parentId == id && x.deletedAt != null && x.deletedAt == at).toList()) {
+            s.deletedAt = null;
+            _saveTask(s);
+            up(s.id);
+          }
+        }
+
         t.deletedAt = null;
         if (t.listId != null && !lists.containsKey(t.listId)) t.listId = null;
         _log(t, tr('Restored', 'Restaurada'));
         _saveTask(t);
-        for (final s in tasks.values.where((x) => x.parentId == t.id).toList()) {
-          s.deletedAt = null;
-          _saveTask(s);
-        }
+        up(t.id);
       });
 
   void purge(Task t) => _action(tr('Delete forever', 'Borrar para siempre'), () {

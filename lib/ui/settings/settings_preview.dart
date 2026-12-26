@@ -90,7 +90,7 @@ class _LookPreview extends StatelessWidget {
     final s = context.watch<AppState>();
     final accent = Tq.of(context).accent;
     final flat = !phone && s.setting('frame', 'cards') == 'flat';
-    final r = flat ? 0.0 : s.setting<num>('cornerRadius', 20.0).toDouble();
+    final r = flat ? 0.0 : s.setting<num>('cornerRadius', 20.0).toDouble().clamp(R.md, 26.0);
     final now = DateTime.now();
     final from = addDays(dateOnly(now), -((now.weekday - s.weekStart) % 7));
     Widget box(Widget child, {EdgeInsets pad = const EdgeInsets.all(Sp.lg)}) => AnimatedContainer(
@@ -197,37 +197,36 @@ class _BackPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.watch<Wallpaper>();
-    final glass = context.watch<AppState>().setting('layout', 'studio') == 'glass';
-    final onDark = w.kind != 'solid' && !w.hasImage;
-    Color tone(double o) => onDark ? Colors.white.withValues(alpha: o) : C.veil(o);
+    context.watch<AppState>();
+    final glass = w.system;
     Widget bar(double f, double o) => FractionallySizedBox(
           widthFactor: f,
           alignment: Alignment.centerLeft,
-          child: Container(height: 6, margin: const EdgeInsets.only(bottom: Sp.sm), decoration: BoxDecoration(color: tone(o), borderRadius: BorderRadius.circular(3))),
+          child: Container(height: 6, margin: const EdgeInsets.only(bottom: Sp.sm), decoration: BoxDecoration(color: C.veil(o), borderRadius: BorderRadius.circular(3))),
         );
-    final fill = glass || onDark ? tone(.05) : (w.hasImage ? C.s2.withValues(alpha: w.picture ? w.panelDim.clamp(.5, .95) : .4 + .6 * w.rawPanelDim) : C.s2);
     return ClipRRect(
       borderRadius: BorderRadius.circular(R.x2),
       child: SizedBox(
         height: 228,
-        child: Stack(fit: StackFit.expand, children: [
-          ColoredBox(color: C.bg),
-          if (w.kind != 'solid' && !w.hasImage) const _MiniApp(glass: true, bare: true),
-          if (w.hasImage) const RepaintBoundary(child: Backdrop(textured: true)),
-          Padding(
-            padding: const EdgeInsets.all(Sp.md),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Column(children: [
-                for (var i = 0; i < 6; i++) Container(width: 8, height: 8, margin: const EdgeInsets.only(top: Sp.sm, bottom: Sp.xs), decoration: BoxDecoration(shape: BoxShape.circle, color: tone(i == 1 ? .8 : .22))),
-              ]),
-              const SizedBox(width: Sp.md),
+        child: CustomPaint(
+          painter: _BackPainter(w, w.shown, C.light),
+          child: Stack(fit: StackFit.expand, children: [
+            if (glass) const _MiniApp(glass: true, bare: true),
+            Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SizedBox(
+                width: _BackPainter.left,
+                child: Column(children: [
+                  const SizedBox(height: Sp.md),
+                  for (var i = 0; i < 6; i++) Container(width: 8, height: 8, margin: const EdgeInsets.only(top: Sp.sm, bottom: Sp.xs), decoration: BoxDecoration(shape: BoxShape.circle, color: glass ? Colors.white.withValues(alpha: i == 1 ? .8 : .22) : C.veil(i == 1 ? .8 : .22))),
+                ]),
+              ),
               Expanded(
-                child: AnimatedContainer(
-                  duration: Mo.base,
+                child: Container(
+                  margin: const EdgeInsets.fromLTRB(0, _BackPainter.gap, _BackPainter.gap, _BackPainter.gap),
                   padding: const EdgeInsets.all(Sp.lg),
-                  decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(R.md)),
+                  decoration: glass ? BoxDecoration(color: C.s2.withValues(alpha: .84), borderRadius: BorderRadius.circular(R.md)) : null,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Text(tr('Today', 'Hoy'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.5, color: onDark ? Dk.text : C.text)),
+                    Text(tr('Today', 'Hoy'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.5, color: C.text)),
                     const SizedBox(height: Sp.md),
                     bar(.9, .3),
                     bar(.6, .16),
@@ -238,11 +237,39 @@ class _BackPreview extends StatelessWidget {
                 ),
               ),
             ]),
-          ),
-        ]),
+          ]),
+        ),
       ),
     );
   }
+}
+
+class _BackPainter extends CustomPainter {
+  _BackPainter(this.w, this.img, this.light) : super(repaint: w);
+  final Wallpaper w;
+  final ui.Image? img;
+  final bool light;
+
+  static const left = 32.0, gap = Sp.md;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final all = Offset.zero & size, card = RRect.fromRectAndRadius(Rect.fromLTRB(left, gap, size.width - gap, size.height - gap), const Radius.circular(R.md));
+    if (!w.hasImage) {
+      canvas.drawRect(all, Paint()..color = C.bg);
+      canvas.drawRRect(card, Paint()..color = C.s2);
+      return;
+    }
+    w.paint(canvas, all, all, panel: false);
+    canvas.save();
+    canvas.clipRRect(card);
+    w.paint(canvas, all, all, panel: true);
+    canvas.restore();
+    canvas.drawRRect(card, Paint()..style = PaintingStyle.stroke..color = C.line);
+  }
+
+  @override
+  bool shouldRepaint(_BackPainter o) => o.img != img || o.light != light;
 }
 
 class _SidePreview extends StatelessWidget {
@@ -252,18 +279,13 @@ class _SidePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final left = s.setting('sideSide', 'left') == 'left';
-    final cols = s.setting('essCols', 3), tiles = s.setting('layout', 'studio') != 'studio';
     final counts = s.setting('sideCounts', true);
-    final ids = s.setting<List>('essentials', const ['today', 'upcoming', 'calendar', 'inbox', 'habits', 'focus']).cast<String>();
-    final ess = [for (final id in ids) ...allEssentials.where((e) => e.id == id)];
     final lists = s.activeLists.take(4).toList();
     return _Stage(
       height: 308,
       pad: const EdgeInsets.all(Sp.sm + 2),
       child: LayoutBuilder(builder: (context, c) {
         final w = c.maxWidth * (s.setting<num>('sideWidth', 264.0) / 264 * .52).clamp(.4, .68);
-        const gap = 6.0;
-        final tile = (w - Sp.sm * 2 - gap * (cols - 1)) / cols;
         final side = _Spot(
           const {'lado'},
           r: R.md + 3,
@@ -276,23 +298,7 @@ class _SidePreview extends StatelessWidget {
                 alignment: Alignment.topCenter,
                 maxHeight: double.infinity,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (tiles) _Spot(
-                    const {'accesos'},
-                    grow: 2,
-                    child: Wrap(spacing: gap, runSpacing: gap, children: [
-                      for (final e in ess)
-                        AnimatedContainer(
-                          key: ValueKey(e.id),
-                          duration: Mo.base,
-                          curve: Mo.enter,
-                          width: tile,
-                          height: 30,
-                          decoration: BoxDecoration(color: e.id == 'today' ? C.picked : C.s6, borderRadius: BorderRadius.circular(R.xs)),
-                          child: Icon(e.icon, size: 14, color: e.id == 'today' ? C.text : C.muted),
-                        ),
-                    ]),
-                  ),
-                  if (tiles) const SizedBox(height: Sp.md) else Padding(padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.xs, 0, Sp.sm), child: Text(tr('Lists', 'Listas'), style: _label)),
+                  Padding(padding: const EdgeInsets.fromLTRB(Sp.xs, Sp.xs, 0, Sp.sm), child: Text(tr('Lists', 'Listas'), style: _label)),
                   for (final l in lists)
                     SizedBox(
                       height: 26,

@@ -15,6 +15,7 @@ import 'package:provider/provider.dart';
 import '../../app/icons.dart';
 import '../../app/back_layer.dart';
 import '../../app/nav.dart';
+import '../../app/nav_place.dart';
 import '../../app/native/win_native.dart' show openExternal;
 import '../../data/vault.dart';
 import '../common.dart';
@@ -88,31 +89,32 @@ class BoardView extends StatefulWidget {
   State<BoardView> createState() => _BoardViewState();
 }
 
-class _BoardViewState extends State<BoardView> {
-  String? _open;
+class _BoardViewState extends State<BoardView> with OpensInside {
+  @override
+  Dest get section => Dest.board;
 
   @override
-  void initState() {
-    super.initState();
-    _open = BoardNav.open;
+  String? takeAsked() {
+    final id = BoardNav.open;
     BoardNav.open = null;
+    return id;
   }
 
   @override
   Widget build(BuildContext context) {
     final v = context.watch<Vault>();
-    final b = _open == null ? null : v.boards[_open];
+    final b = inside == null ? null : v.boards[inside];
     return AnimatedSwitcher(
       duration: Mo.page,
       child: b != null
           ? OpenZoom(
               key: ValueKey(b.id),
               child: BackLayer(
-                onBack: () => setState(() => _open = null),
-                child: BoardEditor(board: b, onBack: () => setState(() => _open = null)),
+                onBack: closeInside,
+                child: BoardEditor(board: b, onBack: closeInside),
               ),
             )
-          : _Gallery(key: const ValueKey('gallery'), onMenu: widget.onMenu, onOpen: (id) => setState(() => _open = id)),
+          : _Gallery(key: const ValueKey('gallery'), onMenu: widget.onMenu, onOpen: openInside),
     );
   }
 }
@@ -266,9 +268,8 @@ class _BoardCard extends StatelessWidget {
         board.pinned = !board.pinned;
         Vault.instance.saveBoard(board);
       } else if (r == 'del' && context.mounted) {
-        if (!await confirmSq(context, tr('Delete "${board.title}"', 'Borrar «${board.title}»'), tr('The canvas is deleted with all its cards and connections. This can\'t be undone.', 'Se borra el lienzo con todas sus tarjetas y uniones. No se puede deshacer.'))) return;
         Vault.instance.deleteBoard(board);
-        if (context.mounted) toast(context, tr('Canvas deleted', 'Tablero borrado'));
+        toast(context, tr('Canvas deleted', 'Tablero borrado'), onUndo: () => Vault.instance.restoreBoard(board));
       }
     }
 
@@ -430,6 +431,8 @@ class BoardEditor extends StatefulWidget {
 class _BoardEditorState extends State<BoardEditor> with SingleTickerProviderStateMixin {
   late final AnimationController _cam;
   Set<String> _moving = {};
+
+  bool _shift = false;
   VoidCallback? _camStep;
 
   void _glide(double zoom, Offset pan) {
@@ -818,7 +821,7 @@ class _BoardEditorState extends State<BoardEditor> with SingleTickerProviderStat
         },
       ),
     );
-    q.dispose();
+    Future.delayed(const Duration(seconds: 1), q.dispose);
     if (picked == null || !mounted) return;
     _add({'type': 'file', 'file': '$picked.md', 'width': 320, 'height': 240});
   }
@@ -886,7 +889,7 @@ class _BoardEditorState extends State<BoardEditor> with SingleTickerProviderStat
         ),
       ),
     );
-    c.dispose();
+    Future.delayed(const Duration(seconds: 1), c.dispose);
     if (url == null || url.isEmpty || !mounted) return;
     _add({'type': 'link', 'url': url.contains('://') ? url : 'https://$url', 'width': 300, 'height': 96});
   }
@@ -908,9 +911,14 @@ class _BoardEditorState extends State<BoardEditor> with SingleTickerProviderStat
 
   void _delete() {
     if (_selEdge == null && _sel.isEmpty) return;
-    final before = _snap();
+    final before = _snap(), board = widget.board;
     void undo() {
-      if (!mounted) return;
+      if (!mounted) {
+        if (!Vault.instance.boards.containsKey(board.id)) return;
+        board.canvas = Map<String, dynamic>.from(jsonDecode(before) as Map);
+        Vault.instance.saveBoard(board);
+        return;
+      }
       _restore(before);
       _flush();
     }
@@ -928,7 +936,7 @@ class _BoardEditorState extends State<BoardEditor> with SingleTickerProviderStat
     _sel.clear();
     _editing = null;
     _changed();
-    toast(context, k == 1 ? tr('Card deleted', 'Tarjeta borrada') : tr('$k cards deleted', '$k tarjetas borradas'), onUndo: undo);
+    toast(context, k == 1 ? tr('Card deleted', 'Tarjeta borrada') : tr('$k cards deleted', '$k tarjetas borradas'), n: k, many: (n) => n == 1 ? tr('Card deleted', 'Tarjeta borrada') : tr('$n cards deleted', '$n tarjetas borradas'), onUndo: undo);
   }
 
   void _setColor(String? c) {
@@ -1215,7 +1223,10 @@ class _BoardEditorState extends State<BoardEditor> with SingleTickerProviderStat
       ..translateByDouble(_pan.dx - _o * _zoom, _pan.dy - _o * _zoom, 0, 1)
       ..scaleByDouble(_zoom, _zoom, 1, 1);
     return Listener(
-      onPointerDown: (_) => _halt(),
+      onPointerDown: (_) {
+        _shift = HardwareKeyboard.instance.isShiftPressed;
+        _halt();
+      },
       onPointerSignal: (e) {
         if (e is PointerScrollEvent) {
           _halt();
@@ -1372,7 +1383,7 @@ class _BoardEditorState extends State<BoardEditor> with SingleTickerProviderStat
         ),
       ),
     );
-    c.dispose();
+    Future.delayed(const Duration(seconds: 1), c.dispose);
     if (r == null || !mounted) return;
     r.trim().isEmpty ? e.remove('label') : e['label'] = r.trim();
     _changed();
@@ -1389,7 +1400,7 @@ class _BoardEditorState extends State<BoardEditor> with SingleTickerProviderStat
       _focus.requestFocus();
       setState(() {
         _selEdge = null;
-        if (HardwareKeyboard.instance.isShiftPressed) {
+        if (_shift) {
           on ? _sel.remove(id) : _sel.add(id);
         } else if (!on) {
           _sel
@@ -1412,9 +1423,10 @@ class _BoardEditorState extends State<BoardEditor> with SingleTickerProviderStat
       });
       _moving = {
         ..._sel,
-        if (group)
-          for (final x in _nodes)
-            if (x['type'] != 'group' && r.contains(_rectOf(x).center)) x['id'] as String,
+        for (final g in _nodes)
+          if (g['type'] == 'group' && _sel.contains(g['id']))
+            for (final x in _nodes)
+              if (x['type'] != 'group' && _rectOf(g).contains(_rectOf(x).center)) x['id'] as String,
       };
     }
 
@@ -1670,7 +1682,7 @@ class _BoardEditorState extends State<BoardEditor> with SingleTickerProviderStat
         ),
       ),
     );
-    c.dispose();
+    Future.delayed(const Duration(seconds: 1), c.dispose);
     if (r == null || !mounted) return;
     n['label'] = r.trim();
     _changed();

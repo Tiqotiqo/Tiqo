@@ -8,8 +8,6 @@ import '../logic/plain.dart';
 import 'common.dart';
 import 'kit.dart';
 
-final shortcutGroups = <(String, List<(String, String)>)>[for (final g in keyGroups) (g.title, g.rows)];
-
 Future<void> showShortcuts(BuildContext context) => showSqDialog(context, width: 760, builder: (ctx) => _Shortcuts(dest: Nav.instance.dest));
 
 class _Shortcuts extends StatefulWidget {

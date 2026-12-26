@@ -273,8 +273,10 @@ class Task {
 
   bool get isDone => status == TaskStatus.done;
   bool get isOpen => status == TaskStatus.open && deletedAt == null;
-  static const settle = Duration(milliseconds: 2500);
-  bool get shownOpen => isOpen || (deletedAt == null && completedAt != null && DateTime.now().difference(completedAt!) < settle);
+
+  static final kept = <String, Object?>{};
+
+  bool get shownOpen => isOpen || (deletedAt == null && kept.containsKey(id) && completedAt != null && dateOnly(completedAt!) == dateOnly(DateTime.now()));
   bool get inTrash => deletedAt != null;
 
   bool get touched => started || !held && (focusMinutes > 0 || checklist.any((c) => c.done));

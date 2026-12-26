@@ -12,10 +12,12 @@ import 'common.dart' show EdgeFade;
 import 'kit.dart';
 
 class MenuOpt<T> {
-  const MenuOpt(this.value, this.label, {this.icon, this.danger = false, this.divider = false, this.color, this.selected = false, this.keys, this.children = const []});
+  const MenuOpt(this.value, this.label, {this.icon, this.mark, this.danger = false, this.divider = false, this.color, this.selected = false, this.keys, this.children = const []});
   final T value;
   final String label;
   final IconData? icon;
+
+  final Widget? mark;
   final bool danger;
 
   final Color? color;
@@ -36,7 +38,7 @@ Future<T?> menuAt<T>(BuildContext context, Offset at, List<MenuOpt<T>> opts, {St
   if (mSheets(context)) {
     var g = 0;
     final i = await showMActions<int>(context, [
-      for (final (i, o) in opts.indexed) MAction(i, o.label, icon: o.icon, danger: o.danger, group: o.divider ? ++g : g, color: o.color, selected: o.selected),
+      for (final (i, o) in opts.indexed) MAction(i, o.label, icon: o.icon, mark: o.mark, danger: o.danger, group: o.divider ? ++g : g, color: o.color, selected: o.selected),
     ], title: title, sub: sub);
     if (i == null) return null;
     final o = opts[i];
@@ -166,7 +168,7 @@ class _MenuLayerState<T> extends State<_MenuLayer<T>> {
     }
     x = x.clamp(8.0, max(8.0, size.width - w - 8));
     y = y.clamp(top, max(top, bottom - h));
-    final rect = Rect.fromLTWH(x, y, w, h);
+    final rect = Rect.fromLTWH(snapPx(context, x), snapPx(context, y), w, h);
     final from = an == null ? r.at : Offset(an.center.dx, y >= an.center.dy ? an.bottom : an.top);
     return _Level(r.opts, rect, _towards(rect, from), -1);
   }
@@ -196,7 +198,7 @@ class _MenuLayerState<T> extends State<_MenuLayer<T>> {
     final right = p.rect.right + 2 + w <= size.width - 8;
     final x = right ? p.rect.right + 2 : max(8.0, p.rect.left - 2 - w);
     final double y = (rowTop - _pad).clamp(8.0, max(8.0, size.height - h - 8));
-    final rect = Rect.fromLTWH(x, y, w, h);
+    final rect = Rect.fromLTWH(snapPx(context, x), snapPx(context, y), w, h);
     setState(() {
       _trim(level);
       _levels.add(_Level(o.children, rect, _towards(rect, Offset(right ? rect.left : rect.right, rowTop + _row / 2)), keyboard ? 0 : -1));
@@ -409,7 +411,7 @@ class _MenuRow<T> extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Row(children: [
-                  if (o.icon != null) ...[Icon(o.icon, size: 15, color: o.danger ? C.red : (o.color ?? (on ? C.text : C.faint))), const SizedBox(width: 10)],
+                  if (o.icon != null) ...[o.mark == null ? Icon(o.icon, size: 15, color: o.danger ? C.red : (o.color ?? (on ? C.text : C.faint))) : SizedBox(width: 15, height: 15, child: Center(child: o.mark)), const SizedBox(width: 10)],
                   Expanded(
                     child: Text(o.label,
                         maxLines: 1,

@@ -12,6 +12,7 @@ import '../app/lang.dart';
 import 'database.dart';
 import 'project.dart';
 import 'quiet.dart';
+import '../logic/book_formats.dart' show isComicName;
 import '../logic/note_inks.dart' show stripInk;
 
 export 'database.dart';
@@ -363,6 +364,9 @@ class Book {
     this.file = '',
     this.fileName = '',
     this.place = '',
+    this.view = '',
+    this.way = '',
+    this.readAt,
     List<Map<String, dynamic>>? marks,
     List<String>? tags,
     Map<String, int>? log,
@@ -402,6 +406,12 @@ class Book {
   String fileName;
 
   String place;
+
+  String view;
+
+  String way;
+
+  DateTime? readAt;
   List<Map<String, dynamic>> marks;
   List<String> tags;
 
@@ -419,6 +429,9 @@ class Book {
 
   bool get hasFile => fileName.isNotEmpty;
   bool get isPdf => fileName.toLowerCase().endsWith('.pdf');
+  bool get isComic => isComicName(fileName);
+
+  bool get bySheet => isPdf || isComic;
 
   double get progress => status == BookStatus.finished ? 1 : (pages <= 0 ? 0 : (page / pages).clamp(0, 1).toDouble());
 
@@ -431,13 +444,17 @@ class Book {
   void readTo(int to, [DateTime? now]) {
     final next = to.clamp(0, pages > 0 ? pages : 99999);
     if (next > page) {
+      readAt = now ?? DateTime.now();
       final k = dayKey(now ?? DateTime.now());
       log[k] = (log[k] ?? 0) + next - page;
     }
     page = next;
   }
 
-  void readOn(DateTime day) => log.putIfAbsent(dayKey(day), () => 0);
+  void readOn(DateTime day) {
+    readAt = day;
+    log.putIfAbsent(dayKey(day), () => 0);
+  }
 
   DateTime? nudgeAfter(DateTime from, int minute) {
     final last = lastRead;
@@ -495,6 +512,9 @@ class Book {
         if (file.isNotEmpty) 'file': file,
         if (fileName.isNotEmpty) 'fileName': fileName,
         if (place.isNotEmpty) 'place': place,
+        if (view.isNotEmpty) 'view': view,
+        if (way.isNotEmpty) 'way': way,
+        if (readAt != null) 'readAt': readAt!.toIso8601String(),
         if (marks.isNotEmpty) 'marks': marks,
         if (tags.isNotEmpty) 'tags': tags,
         if (log.isNotEmpty) 'log': log,
@@ -523,6 +543,9 @@ class Book {
         file: m['file'] as String? ?? '',
         fileName: m['fileName'] as String? ?? '',
         place: m['place'] as String? ?? '',
+        view: m['view'] as String? ?? '',
+        way: m['way'] as String? ?? '',
+        readAt: DateTime.tryParse(m['readAt'] as String? ?? ''),
         marks: [for (final e in (m['marks'] as List? ?? const [])) if (e is Map) Map<String, dynamic>.from(e)],
         tags: [for (final t in (m['tags'] as List? ?? const [])) '$t'],
         log: {for (final e in (m['log'] as Map? ?? const {}).entries) '${e.key}': (e.value as num).toInt()},
@@ -1066,6 +1089,10 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     notifyListeners();
   }
 
+  void keepDb(Database d) {
+    if (dbs[d.id] == d) _put(_dbs, d.id, d.toJson());
+  }
+
   void deleteDb(Database d) {
     dbs.remove(d.id);
     _del(_dbs, d.id);
@@ -1098,9 +1125,11 @@ Escribe `[[` para enlazar otra nota. Las notas enlazadas aparecen en el **grafo*
     notifyListeners();
   }
 
-  void clearFiles() {
-    recentFiles = [];
-    _misc.put('recent', '[]');
+  void clearFiles() => putFiles(const []);
+
+  void putFiles(List<Map<String, dynamic>> files) {
+    recentFiles = [...files];
+    _misc.put('recent', jsonEncode(recentFiles));
     notifyListeners();
   }
 

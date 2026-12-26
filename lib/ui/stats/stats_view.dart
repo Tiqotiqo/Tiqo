@@ -20,6 +20,7 @@ import '../glyph.dart';
 import '../kit.dart';
 import '../study/study_view.dart' show openStudy;
 import '../today/day_sentence.dart';
+import 'brush.dart';
 import 'stats_flow.dart';
 import '../../app/lang.dart';
 
@@ -143,8 +144,8 @@ class _StatsViewState extends State<StatsView> {
                         _Ask(memo.next!.why, tr('Study ${memo.next!.topic?.name ?? memo.next!.subject!.name}', 'Estudiar ${memo.next!.topic?.name ?? memo.next!.subject!.name}'), IcF.play, () => openStudy(memo.next!.subject!, topic: memo.next!.topic)),
                       const SizedBox(height: gap),
                       _Figures(wide: wide, items: [
-                        (tr('Focus', 'Concentración'), statTime(st.focusTotal), st.focusTotal == 0 ? tr('No sessions yet', 'Aún sin sesiones') : tr('${statTime((st.focusTotal / _days).round())} a day', '${statTime((st.focusTotal / _days).round())} al día')),
-                        (tr('On time', 'A tiempo'), onTime == null ? '–' : '$onTime %', tr('${st.onTime} of ${st.dated} with a date', '${st.onTime} de ${st.dated} con fecha')),
+                        (tr('Focus', 'Concentración'), statTime(st.focusTotal), memo.focusNote),
+                        (tr('On time', 'A tiempo'), onTime == null ? '–' : '$onTime %', memo.onTimeNote ?? tr('${st.onTime} of ${st.dated} with a date', '${st.onTime} de ${st.dated} con fecha')),
                         (tr('Streak', 'Racha'), '${st.streak} ${st.streak == 1 ? tr('day', 'día') : tr('days', 'días')}', st.streak > 0 && st.streak >= st.bestStreak ? tr('Your best so far', 'La mejor hasta ahora') : tr('Best: ${st.bestStreak}', 'Mejor: ${st.bestStreak}')),
                         (tr('Level ${st.level}', 'Nivel ${st.level}'), '${st.score}', tr('points so far', 'puntos ganados')),
                       ]),
@@ -153,7 +154,7 @@ class _StatsViewState extends State<StatsView> {
                         _Part(
                           title: tr('When do you get things done?', '¿Cuándo te cunde más?'),
                           action: st.done.isEmpty ? null : (tr('Start a session', 'Empezar una sesión'), IcF.play, () => Nav.instance.go(Dest.focus)),
-                          child: RhythmChart(done: st.done, rest: st.done.isEmpty ? tr('Complete tasks to see your rhythm.', 'Completa tareas para ver tu ritmo.') : tr('Mostly on ${_weekdays[st.bestWeekday]}s, around ${st.bestHour}:00.', 'Sobre todo los ${_weekdays[st.bestWeekday]}, hacia las ${st.bestHour}:00.')),
+                          child: RhythmChart(done: st.done, rest: st.done.isEmpty ? tr('Complete tasks to see your rhythm.', 'Completa tareas para ver tu ritmo.') : tr('Mostly on ${_weekdays[st.bestWeekday]}s, around ${st.bestHour}:00.', 'Sobre todo los ${_weekdays[st.bestWeekday]}, hacia las ${st.bestHour}:00.') + memo.partOfDay),
                         ),
                         _Part(
                           title: tr('Is your list shrinking?', '¿Se vacía tu lista?'),
@@ -171,6 +172,14 @@ class _StatsViewState extends State<StatsView> {
                           ),
                         ),
                       ),
+                      if (memo.subjects.isNotEmpty) ...[
+                        const SizedBox(height: gap),
+                        _Part(
+                          title: tr('Which subject gets your time?', '¿A qué asignatura le das tiempo?'),
+                          meta: tr('against $_prev', 'frente a $_prev'),
+                          child: _Subjects(memo.subjects),
+                        ),
+                      ],
                       const SizedBox(height: gap),
                       _Part(
                         title: tr('How has your year gone?', '¿Cómo ha ido tu año?'),
@@ -253,14 +262,66 @@ class _Memo {
       final l = s.listOf(t);
       tasks.add(dateOnly(t.completedAt!), l?.name ?? tr('Inbox', 'Bandeja de entrada'), l?.colorValue ?? C.blue, 1);
     }
+    final by = <String, (int, int)>{};
     for (final x in s.sessions.values) {
       final sub = x.subjectId == null ? null : Vault.instance.subjects[x.subjectId];
       final t = x.taskId == null ? null : s.tasks[x.taskId], l = t == null ? null : s.listOf(t);
+      if (sub != null) {
+        final ago = calDays(dateOnly(x.start), st.today);
+        final (now, was) = by[sub.id] ?? (0, 0);
+        if (ago >= 0 && ago < days) by[sub.id] = (now + x.minutes, was);
+        if (ago >= days && ago < days * 2) by[sub.id] = (now, was + x.minutes);
+      }
       focus.add(dateOnly(x.start), sub?.name ?? l?.name ?? tr('Free session', 'Sesión libre'), sub != null ? Color(sub.color) : (l?.colorValue ?? Dk.amber), x.minutes);
+    }
+    _more(s, by);
+  }
+
+  void _more(AppState s, Map<String, (int, int)> by) {
+    final days = st.days;
+    for (final sub in Vault.instance.subjects.values) {
+      final (now, was) = by[sub.id] ?? (0, 0);
+      final exam = sub.nextExam, left = exam == null ? null : calDays(st.today, exam.date);
+      final near = left != null && left >= 0 && left <= 14;
+      if (now > 0 || was > 0 || near) subjects.add((sub, now, was, near ? left : null));
+    }
+    if (subjects.every((x) => x.$2 == 0)) subjects.clear();
+    subjects.sort((a, b) => b.$2.compareTo(a.$2));
+    if (subjects.length > 6) subjects.removeRange(6, subjects.length);
+
+    final now = st.focusTotal, was = focus.totalBefore, each = statTime((now / days).round());
+    focusNote = now == 0
+        ? tr('No sessions yet', 'Aún sin sesiones')
+        : (was == 0 || was == now ? tr('$each a day', '$each al día') : tr('$each a day, ${statTime((now - was).abs())} ${now > was ? 'more' : 'less'}', '$each al día, ${statTime((now - was).abs())} ${now > was ? 'más' : 'menos'}'));
+
+    var ok = 0, dated = 0;
+    for (final t in s.tasks.values) {
+      if (!t.isDone || t.completedAt == null || t.due == null || t.isNote || t.template || t.deletedAt != null) continue;
+      final ago = calDays(dateOnly(t.completedAt!), st.today);
+      if (ago < days || ago >= days * 2) continue;
+      dated++;
+      if (!dateOnly(t.completedAt!).isAfter(dateOnly(t.due!))) ok++;
+    }
+    if (dated > 2 && onTimePct != null) onTimeNote = tr('Before, ${(ok / dated * 100).round()} %', 'Antes, ${(ok / dated * 100).round()} %');
+
+    final n = st.done.length;
+    if (n > 4) {
+      final parts = [0, 0, 0];
+      for (final t in st.done) {
+        final h = t.completedAt!.hour;
+        parts[h >= 5 && h < 13 ? 0 : (h >= 13 && h < 20 ? 1 : 2)]++;
+      }
+      final top = parts.indexOf(parts.reduce(max)), pct = (parts[top] / n * 100).round();
+      partOfDay = [tr(' The morning takes $pct %.', ' La mañana se lleva el $pct %.'), tr(' The afternoon takes $pct %.', ' La tarde se lleva el $pct %.'), tr(' The night takes $pct %.', ' La noche se lleva el $pct %.')][top];
     }
   }
 
   final Stats st;
+
+  final subjects = <(Subject, int, int, int?)>[];
+  late final String focusNote;
+  String? onTimeNote;
+  String partOfDay = '';
   late final int? onTimePct;
   final made = List.filled(12, 0.0), done12 = List.filled(12, 0.0);
   late final double totalDone, totalMade;
@@ -269,6 +330,74 @@ class _Memo {
   late final StudyPick? next;
   late final List<(Habit, double, int)> habits;
   late final tasks = FlowData(st.days, st.today, minutes: false), focus = FlowData(st.days, st.today, minutes: true);
+}
+
+class _Subjects extends StatelessWidget {
+  const _Subjects(this.items);
+  final List<(Subject, int, int, int?)> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = items.fold<int>(1, (a, x) => max(a, max(x.$2, x.$3)));
+    return LayoutBuilder(builder: (context, c) {
+      final tight = c.maxWidth < 560;
+      return Column(children: [
+        for (final (sub, now, was, exam) in items)
+          Hover(
+            onTap: () => openStudy(sub),
+            r: R.sm,
+            padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+            builder: (h) {
+              final diff = now - was;
+              final note = exam != null
+                  ? (exam == 0 ? tr('exam today', 'examen hoy') : (exam == 1 ? tr('exam tomorrow', 'examen mañana') : tr('exam in $exam days', 'examen en $exam días')))
+                  : (was == 0 ? tr('new', 'nueva') : (diff == 0 ? tr('the same', 'igual') : tr('${statTime(diff.abs())} ${diff > 0 ? 'more' : 'less'}', '${statTime(diff.abs())} ${diff > 0 ? 'más' : 'menos'}')));
+              return SizedBox(
+                height: 40,
+                child: Row(children: [
+                  SizedBox(width: tight ? 104 : 200, child: Text(sub.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: h ? C.text : C.text2))),
+                  const SizedBox(width: Sp.md),
+                  Expanded(child: SizedBox(height: 14, child: CustomPaint(painter: _SubjectBar(now / top, was / top, pigment(Color(sub.color)), sub.id.hashCode, C.light)))),
+                  const SizedBox(width: Sp.md),
+                  SizedBox(width: 74, child: Text(now == 0 ? tr('nothing', 'nada') : statTime(now), textAlign: TextAlign.right, maxLines: 1, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: now == 0 ? C.faint : C.text, fontFeatures: _tab))),
+                  if (!tight || exam != null) ...[
+                    const SizedBox(width: Sp.md),
+                    SizedBox(width: tight ? 82 : 116, child: Text(tight && exam != null ? tr('exam ${exam}d', 'examen ${exam}d') : note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: exam != null ? C.text2 : C.faint, fontFeatures: _tab))),
+                  ] else if (items.any((x) => x.$4 != null))
+                    const SizedBox(width: Sp.md + 82),
+                ]),
+              );
+            },
+          ),
+      ]);
+    });
+  }
+}
+
+class _SubjectBar extends CustomPainter {
+  _SubjectBar(this.now, this.was, this.color, this.seed, this.light);
+  final double now, was;
+  final Color color;
+  final int seed;
+  final bool light;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawLine(Offset(0, size.height / 2), Offset(size.width, size.height / 2), Paint()
+      ..color = C.line
+      ..strokeWidth = 1);
+    if (now > 0) paintDab(canvas, Rect.fromLTWH(0, 0, max(4, size.width * now), size.height), color, seed, across: true, radius: 5);
+    if (was > 0) {
+      final x = (size.width * was).clamp(1.0, size.width - 1);
+      canvas.drawLine(Offset(x, -3), Offset(x, size.height + 3), Paint()
+        ..color = C.muted
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SubjectBar o) => o.now != now || o.was != was || o.color != color || o.light != light;
 }
 
 class _Story extends StatelessWidget {

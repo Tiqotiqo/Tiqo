@@ -11,6 +11,7 @@ import 'sync_clock.dart';
 
 import '../logic/csv.dart';
 import '../logic/nlp.dart';
+import '../logic/plain.dart';
 import '../logic/recurrence.dart';
 import '../app/theme.dart' show accents, defaultAccent;
 import 'models.dart';
@@ -375,7 +376,19 @@ class AppState extends ChangeNotifier with QuietNotify {
     return _Undo(u.label, back.reversed.toList());
   }
 
+  static VoidCallback? beforeUndo;
+
+  bool undoOnly(Object? mark, {bool clean = false}) {
+    final i = _undo.indexWhere((u) => identical(u, mark));
+    if (i < 0) return false;
+    final mine = {for (final x in _undo[i].snaps) '${x.box}|${x.id}'};
+    if (clean && _undo.skip(i + 1).any((u) => u.snaps.any((x) => mine.contains('${x.box}|${x.id}')))) return false;
+    _redo.add(_apply(_undo.removeAt(i)));
+    return true;
+  }
+
   bool undo() {
+    beforeUndo?.call();
     if (_undo.isEmpty) return false;
     _redo.add(_apply(_undo.removeLast()));
     return true;
@@ -435,12 +448,16 @@ class AppState extends ChangeNotifier with QuietNotify {
   void setSetting(String key, Object? value) {
     value == null ? _settings.delete(key) : _settings.put(key, value);
     if (key == 'weekStart') Habit.weekStart = weekStart;
+    if (key == 'showCompleted') Task.kept.clear();
     notifyListeners();
   }
 
   Map<String, dynamic> get _settingsMap => {for (final k in _settings.keys) k.toString(): _settings.get(k)};
 
+  Color? liveAccent;
+
   Color get accent {
+    if (liveAccent case final live?) return live;
     final v = upColor(setting('accent', defaultAccent));
     return Color(accents.contains(v) || setting('accentOwn', false) ? v : defaultAccent);
   }

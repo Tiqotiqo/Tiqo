@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../app/float_room.dart';
 import '../app/theme.dart';
 
 export '../app/tokens.dart';
@@ -130,7 +131,11 @@ void haptic([bool strong = false]) {
   }
 }
 
-void toast(BuildContext context, String text, {bool undo = false, VoidCallback? onUndo}) {
+void toast(BuildContext context, String text, {bool undo = false, VoidCallback? onUndo, int n = 1, String Function(int n)? many}) {
+  if (undo && onUndo == null) {
+    final s = AppState.instance, mark = s.undoMark;
+    if (mark != null) onUndo = () => s.undoOnly(mark);
+  }
   undo = undo || onUndo != null;
   OverlayState? overlay;
   try {
@@ -139,15 +144,33 @@ void toast(BuildContext context, String text, {bool undo = false, VoidCallback? 
   overlay ??= Nav.instance.navigatorKey.currentState?.overlay;
   if (overlay == null) return;
   final live = _Toast.current?.currentState;
-  if (live != null && live.morph(text, undo, onUndo)) return;
+  final pile = many == null || onUndo == null ? null : _Pile(many, n, onUndo);
+  if (live != null && live.morph(text, undo, onUndo, pile)) return;
   _Toast.current?.dismiss();
   late OverlayEntry e;
   final key = GlobalKey<_ToastState>();
   e = OverlayEntry(
-    builder: (_) => _Toast(key: key, text: text, undo: undo, onUndo: onUndo, onGone: () => e.remove()),
+    builder: (_) => _Toast(key: key, text: text, undo: undo, onUndo: onUndo, pile: pile, onGone: () => e.remove()),
   );
   overlay.insert(e);
   _Toast.current = key;
+}
+
+void endPile() => _Toast.current?.currentState?._pile = null;
+
+class _Pile {
+  _Pile(this.text, this.n, VoidCallback back) : undos = [back];
+  final String Function(int n) text;
+  int n;
+  final List<VoidCallback> undos;
+
+  bool takes(_Pile o) => text(2) == o.text(2);
+
+  void run() {
+    for (final f in undos.reversed) {
+      f();
+    }
+  }
 }
 
 class _Countdown extends CustomPainter {
@@ -171,7 +194,8 @@ class _Countdown extends CustomPainter {
 }
 
 class _Toast extends StatefulWidget {
-  const _Toast({super.key, required this.text, required this.undo, required this.onGone, this.onUndo});
+  const _Toast({super.key, required this.text, required this.undo, required this.onGone, this.onUndo, this.pile});
+  final _Pile? pile;
   final String text;
   final bool undo;
   final VoidCallback? onUndo;
@@ -193,7 +217,7 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
 
   late final _drop = AnimationController.unbounded(vsync: this);
   late final _open = AnimationController.unbounded(vsync: this);
-  late final _life = AnimationController(vsync: this, duration: _lifeFor(widget.undo))
+  late final _life = AnimationController(vsync: this, duration: _lifeFor(widget.undo), animationBehavior: AnimationBehavior.preserve)
     ..addStatusListener((st) {
       if (st == AnimationStatus.completed) close();
     });
@@ -201,6 +225,7 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
   late String _text = widget.text;
   late bool _undo = widget.undo;
   late VoidCallback? _onUndo = widget.onUndo;
+  late _Pile? _pile = widget.pile;
   int _gen = 0;
   bool _closing = false;
 
@@ -224,8 +249,18 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
     _life.forward();
   }
 
-  bool morph(String text, bool undo, VoidCallback? onUndo) {
+  bool morph(String text, bool undo, VoidCallback? onUndo, [_Pile? pile]) {
     if (_closing || !mounted) return false;
+    final live = _pile;
+    if (pile != null && live != null && live.takes(pile)) {
+      live
+        ..n += pile.n
+        ..undos.addAll(pile.undos);
+      text = live.text(live.n);
+      onUndo = live.run;
+    } else {
+      _pile = pile;
+    }
     setState(() {
       _text = text;
       _undo = undo;
@@ -346,8 +381,8 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
       left: 0,
       right: 0,
       top: narrow ? MediaQuery.viewPaddingOf(context).top + 8 : null,
-      bottom: narrow ? null : Sp.xl + MediaQuery.viewPaddingOf(context).bottom,
-      child: Center(
+      bottom: narrow ? null : Sp.xl + floatRoom.value + MediaQuery.viewPaddingOf(context).bottom,
+      child: SnapAlign(
         child: MouseRegion(
           onEnter: (_) => _life.stop(),
           onExit: (_) => _closing ? null : _life.forward(),
@@ -465,9 +500,12 @@ class CheckBurst extends StatefulWidget {
 class _CheckBurstState extends State<CheckBurst> with SingleTickerProviderStateMixin {
   late final _press = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
 
+  late bool _drawn = widget.checked;
+
   @override
   void didUpdateWidget(CheckBurst old) {
     super.didUpdateWidget(old);
+    if (widget.checked != old.checked) _drawn = false;
     if (widget.checked && !old.checked) _fire();
   }
 
@@ -525,7 +563,7 @@ class _CheckBurstState extends State<CheckBurst> with SingleTickerProviderStateM
                     child: widget.checked
                         ? TweenAnimationBuilder<double>(
                             key: const ValueKey(1),
-                            tween: Tween(begin: AppState.instance.reduceMotion ? 1 : 0, end: 1),
+                            tween: Tween(begin: _drawn || AppState.instance.reduceMotion ? 1 : 0, end: 1),
                             duration: const Duration(milliseconds: 340),
                             curve: Mo.enter,
                             builder: (_, v, _) => CustomPaint(
@@ -673,7 +711,9 @@ class _PressableState extends State<Pressable> {
 }
 
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.icon, required this.title, this.subtitle, this.action});
+  const EmptyState({super.key, required this.icon, required this.title, this.subtitle, this.action, this.scene});
+
+  final EmptyScene? scene;
 
   final IconData icon;
   final String title;
@@ -685,8 +725,9 @@ class EmptyState extends StatelessWidget {
     final big = MediaQuery.sizeOf(context).width >= 900;
     return LayoutBuilder(
       builder: (context, box) {
-        final room = box.maxHeight.isFinite ? box.maxHeight - Sp.x2 * 2 - (subtitle != null ? 82 : 52) - (action != null ? 56 : 0) : double.infinity;
-        final art = min(big ? 220.0 : 170.0, max(72.0, room / EmptyArt.ratio));
+        final room = box.maxHeight.isFinite ? box.maxHeight - Sp.x2 * 2 - (subtitle != null ? 94 : 64) - (action != null ? 56 : 0) : double.infinity;
+        final art = min(big ? 256.0 : 208.0, room / EmptyArt.ratio);
+        final painted = art >= 112 && (scene ?? EmptyArt.sceneOf(icon)) != null;
         final pad = box.maxHeight.isFinite && box.maxHeight < 320 ? Sp.md : Sp.x2;
         return Center(
           child: Entrance(
@@ -697,8 +738,7 @@ class EmptyState extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    EmptyArt(icon: icon, size: art),
-                    const SizedBox(height: Sp.md),
+                    if (painted) ...[EmptyArt(icon: icon, scene: scene, size: art), const SizedBox(height: Sp.xl)],
                     Text(
                       title,
                       style: TextStyle(fontSize: big ? Fs.xl : Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3),
@@ -710,7 +750,7 @@ class EmptyState extends StatelessWidget {
                         subtitle!,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: C.faint, fontSize: big ? Fs.md : Fs.sm, height: 1.45),
+                        style: TextStyle(color: C.muted, fontSize: big ? Fs.md : Fs.sm, height: 1.45),
                         textAlign: TextAlign.center,
                       ),
                     ],

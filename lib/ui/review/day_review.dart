@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../tasks/priority_mark.dart';
 import '../dots.dart';
 import '../../app/icons.dart';
 import '../../app/theme.dart';
@@ -128,7 +129,7 @@ class _DayReviewState extends State<_DayReview> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Row(children: [
-                  Icon(Ic.flag, size: 15, color: priorityColor(t.priority, C.dim)),
+                  PriorityMark(t.priority, size: 15),
                   const SizedBox(width: Sp.sm + 2),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

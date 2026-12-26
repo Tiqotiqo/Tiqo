@@ -24,7 +24,7 @@ import '../tasks/task_fx.dart';
 import '../kit.dart';
 import '../search/command_palette.dart';
 import '../tasks/task_detail.dart';
-import '../tasks/task_tile.dart' show StepDots;
+import '../tasks/task_tile.dart' show HushedMeta, StepDots;
 import '../notes/notes_view.dart' show NoteNav, NoteCard;
 import '../board/board_view.dart' show BoardNav, BoardPreview;
 import '../calendar/calendar_view.dart' show showDayCard;
@@ -32,10 +32,13 @@ import '../calendar/calendars_dialog.dart' show showEvent;
 import '../dots.dart' show DotCount, pigment;
 import '../library/book_links.dart' show ReadingCard, readingNow;
 import '../mascot.dart';
+import '../photo_frame.dart';
+import '../photo_veil.dart';
 import '../today/day_strip.dart' show DayNumber, nowColor;
 import '../motion/motion.dart' show StrikeText;
 import '../ai/ask_tiqo.dart';
 import '../ascii/ascii_field.dart' show AsciiMotion;
+import '../study/study_view.dart' show StudyNav;
 import '../../app/sidebar.dart' show destIcons;
 import '../../app/lang.dart';
 
@@ -64,12 +67,30 @@ Future<Uint8List> shrinkImage(Uint8List bytes, int maxW) async {
 /// Foto propia para la cabecera de Inicio (en vez del cielo de puntos).
 const momentPhotoKey = 'momentPhoto';
 
-Future<void> pickMomentPhoto() async {
+Future<void> pickMomentPhoto(BuildContext context) async {
   final r = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
   final bytes = r?.files.single.bytes;
   if (bytes == null) return;
-  final small = await shrinkImage(bytes, 1400);
-  Vault.instance.setBlob(momentPhotoKey, base64Encode(small));
+  Vault.instance.setBlob(momentPhotoKey, base64Encode(await shrinkImage(bytes, 1800)));
+  if (context.mounted) await reframePhoto(context, momentPhotoKey, height: 240);
+}
+
+void runMomentPhoto(BuildContext context, String what) {
+  final v = Vault.instance;
+  switch (what) {
+    case 'photo':
+      pickMomentPhoto(context);
+    case 'place':
+      reframePhoto(context, momentPhotoKey, height: 240);
+    case 'photoOff':
+      final old = v.blob(momentPhotoKey), frame = v.blob('frame:$momentPhotoKey');
+      v.setBlob(momentPhotoKey, null);
+      v.setBlob('frame:$momentPhotoKey', null);
+      toast(context, tr('Photo removed', 'Foto quitada'), onUndo: () {
+        v.setBlob(momentPhotoKey, old);
+        v.setBlob('frame:$momentPhotoKey', frame);
+      });
+  }
 }
 
 class HomeView extends StatefulWidget {
@@ -85,8 +106,26 @@ class HomeView extends StatefulWidget {
 class _HomeViewState extends State<HomeView> {
   late final _scroll = ScrollController(initialScrollOffset: HomeView.debugScroll);
 
+  Timer? _minute;
+
+  void _tick() {
+    final now = DateTime.now();
+    _minute = Timer(Duration(milliseconds: 60000 - now.second * 1000 - now.millisecond + 20), () {
+      if (!mounted) return;
+      _tick();
+      if (TickerMode.valuesOf(context).enabled) setState(() {});
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _tick();
+  }
+
   @override
   void dispose() {
+    _minute?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -116,7 +155,7 @@ class _SearchPillState extends State<_SearchPill> {
           height: 32,
           padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 600 ? 0 : 10),
           decoration: BoxDecoration(
-            color: _h ? C.hover : _box,
+            color: _h ? Color.alphaBlend(C.hover, _box) : _box,
             borderRadius: BorderRadius.circular(R.pill),
           ),
           child: LayoutBuilder(
@@ -167,10 +206,8 @@ class _Options extends StatelessWidget {
       onSelected: (k) {
         if (k == 'dark') {
           Wallpaper.instance.toggleDark();
-        } else if (k == 'photo') {
-          pickMomentPhoto();
-        } else if (k == 'photoOff') {
-          Vault.instance.setBlob(momentPhotoKey, null);
+        } else if (k == 'photo' || k == 'place' || k == 'photoOff') {
+          runMomentPhoto(context, k);
         } else {
           s.setSetting(k, !s.setting(k, true));
         }
@@ -178,8 +215,9 @@ class _Options extends StatelessWidget {
       items: () => [
         for (final (k, label, icon) in opts) MenuOpt(k, label, icon: icon, selected: s.setting(k, true)),
         MenuOpt('photo', Vault.instance.blob(momentPhotoKey) == null ? tr('Header photo…', 'Foto en la cabecera…') : tr('Change header photo…', 'Cambiar foto de la cabecera…'), icon: Ic.imagePlus, divider: true),
+        if (Vault.instance.blob(momentPhotoKey) != null) MenuOpt('place', tr('Reposition photo', 'Recolocar foto'), icon: Ic.gallery),
         if (Vault.instance.blob(momentPhotoKey) != null) MenuOpt('photoOff', tr('Back to the dot sky', 'Volver al cielo de puntos'), icon: Ic.x),
-        if (!Wallpaper.darkOnly) MenuOpt('dark', tr('Dark background', 'Fondo oscuro'), icon: Ic.moon, selected: Wallpaper.instance.kind == 'solid', divider: false),
+        MenuOpt('dark', tr('Solid background', 'Fondo liso'), icon: Ic.moon, selected: Wallpaper.instance.kind == 'solid', divider: false),
       ],
       child: Container(
         width: 32,

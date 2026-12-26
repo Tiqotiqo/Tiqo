@@ -13,10 +13,11 @@ import '../app/nav.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
 import 'focus/focus_view.dart';
-import 'common.dart' show Entrance, Pressable;
+import 'common.dart' show Pressable;
 import 'kit.dart';
 import 'motion/motion.dart' show BlurIn;
 import '../app/lang.dart';
+import 'tiqo/tiqo_aside.dart' show tiqoAsideMenu;
 import 'tiqo/tiqo_talk.dart' show TiqoTalk;
 
 export 'tiqo/tiqo_pet.dart' show MascotPet;
@@ -186,6 +187,12 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
     _base = _now;
     _beat.t = _ticker.isActive ? 0 : .8;
     if (_ticker.isActive) _beat.squashV += 1.6;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ticker.muted = !(ModalRoute.isCurrentOf(context) ?? true) || !TickerMode.valuesOf(context).enabled;
   }
 
   @override
@@ -1093,19 +1100,6 @@ class MascotBadge extends StatefulWidget {
 
 class _MascotBadgeState extends State<MascotBadge> {
   final _face = GlobalKey<LiveMascotState>();
-  final _tip = OverlayPortalController();
-  final _link = LayerLink();
-  String _say = '';
-  int _sayGen = 0;
-
-  void _talk() {
-    final g = ++_sayGen;
-    setState(() => _say = mascotLine());
-    _tip.show();
-    Future.delayed(const Duration(milliseconds: 2800), () {
-      if (mounted && g == _sayGen) _tip.hide();
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1122,25 +1116,9 @@ class _MascotBadgeState extends State<MascotBadge> {
             final at = MediaQuery.sizeOf(context).width < 700 ? null : rectOf(context);
             askTiqo(Nav.instance.navigatorKey.currentContext ?? context, from: at?.shift(Offset(at.width + Sp.lg, 0)));
           },
-          onLongPress: _talk,
-          child: CompositedTransformTarget(
-            link: _link,
-            child: OverlayPortal(
-              controller: _tip,
-              overlayChildBuilder: (_) => Positioned(
-                left: 0,
-                top: 0,
-                child: CompositedTransformFollower(
-                  link: _link,
-                  targetAnchor: Alignment.centerRight,
-                  followerAnchor: Alignment.centerLeft,
-                  offset: const Offset(8, 0),
-                  child: IgnorePointer(child: Entrance(offset: 6, child: MascotBubble(text: _say))),
-                ),
-              ),
-              child: LiveMascot(key: _face, size: widget.size),
-            ),
-          ),
+          onSecondaryTapUp: (d) => tiqoAsideMenu(context, d.globalPosition),
+          onLongPressStart: (d) => tiqoAsideMenu(context, d.globalPosition),
+          child: LiveMascot(key: _face, size: widget.size),
         ),
       ),
     );

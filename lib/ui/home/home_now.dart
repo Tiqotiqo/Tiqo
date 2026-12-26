@@ -21,31 +21,22 @@ String momentName(DateTime now, {required int open, required int? examIn}) {
 String _short(DateTime d) => DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d).replaceAll('.', '');
 
 /// Lo que viene con fecha: exámenes de las asignaturas y cuentas atrás.
-List<({String title, DateTime date, Color color, bool exam})> _comingDates(AppState s, DateTime today, {int days = 60}) {
-  final out = <({String title, DateTime date, Color color, bool exam})>[];
+List<({String title, DateTime date, Color color, bool exam, String subject})> _comingDates(AppState s, DateTime today, {int days = 60}) {
+  final out = <({String title, DateTime date, Color color, bool exam, String subject})>[];
   for (final sub in Vault.instance.subjects.values) {
     for (final e in sub.exams) {
       final d = dateOnly(e.date);
       if (d.isBefore(today) || calDays(today, d) > days || e.grade != null) continue;
-      out.add((title: tr('${sub.name} ${Exam.label(e.kind).toLowerCase()}', '${Exam.label(e.kind)} de ${sub.name}'), date: d, color: Color(sub.color), exam: true));
+      out.add((title: tr('${sub.name} ${Exam.label(e.kind).toLowerCase()}', '${Exam.label(e.kind)} de ${sub.name}'), date: d, color: Color(sub.color), exam: true, subject: sub.id));
     }
   }
   for (final c in s.countdowns.values) {
     final d = c.nextDate(today);
     if (d.isBefore(today) || calDays(today, d) > days) continue;
-    out.add((title: c.title, date: d, color: Color(c.color), exam: false));
+    out.add((title: c.title, date: d, color: Color(c.color), exam: false, subject: ''));
   }
   out.sort((a, b) => a.date.compareTo(b.date));
   return out;
-}
-
-void _completeFromHome(BuildContext context, Task task) {
-  final s = AppState.instance;
-  s.complete(task);
-  MascotCheer.fire();
-  if (!context.mounted) return;
-  final next = task.isOpen && task.recurrence != null && task.due != null;
-  toast(context, next ? tr('Done. Next: ${fmtDue(task, DateTime.now())}', 'Hecha. Siguiente: ${fmtDue(task, DateTime.now())}') : tr('Task completed', 'Tarea completada'), undo: true);
 }
 
 List<Task> _dueOn(AppState s, DateTime d) => [
@@ -65,10 +56,12 @@ class _HomeNow extends StatelessWidget {
     final now = DateTime.now();
     final today = dateOnly(now);
     final todays = _dueOn(s, today);
-    final overdue = [
+    final late = [
       for (final t in s.tasks.values)
-        if (t.isOpen && !t.isNote && !t.template && t.due != null && dateOnly(t.due!).isBefore(today)) t,
+        if (t.shownOpen && !t.isNote && !t.template && t.due != null && dateOnly(t.due!).isBefore(today)) t,
     ];
+    final next = [...late, ...todays.where((t) => t.shownOpen)];
+    final overdue = late.where((t) => t.isOpen).toList();
     final open = todays.where((t) => t.isOpen).toList();
     final dates = _comingDates(s, today);
     final exam = dates.where((d) => d.exam).firstOrNull;
@@ -83,7 +76,7 @@ class _HomeNow extends StatelessWidget {
         [
           (exam.title, true),
           (examIn! < 2 ? ' ' : tr(' in ', ' en '), false),
-          (examIn == 0 ? tr('today', 'hoy') : (examIn == 1 ? tr('tomorrow', 'mañana') : tr('$examIn days', '$examIn días')), true),
+          (examIn == 0 ? tr('today', 'hoy') : (examIn == 1 ? tr('tomorrow', 'mañana') : tr('$examIn\u00A0days', '$examIn\u00A0días')), true),
         ],
     ];
 
@@ -123,7 +116,7 @@ class _HomeNow extends StatelessWidget {
                       ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Expanded(child: jot),
                           const SizedBox(width: Sp.md),
-                          _Shortcuts(height: k == 1 ? 37 : null),
+                          _Shortcuts(height: k == 1 ? 47 : null),
                         ])
                       : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [jot, const SizedBox(height: Sp.md), const _Shortcuts()]),
                 )
@@ -139,7 +132,7 @@ class _HomeNow extends StatelessWidget {
                       flex: 5,
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         _Section(title: tr('Now', 'Ahora'), meta: todays.isEmpty ? null : tr('${todays.length - open.length} of ${todays.length} done today', '${todays.length - open.length} de ${todays.length} hechas hoy'), action: (tr('Today', 'Hoy'), () => Nav.instance.go(Dest.today))),
-                        _Next(tasks: [...overdue, ...open], rested: todays.isNotEmpty),
+                        _Next(tasks: next, rested: todays.isNotEmpty),
                       ]),
                     ),
                     const SizedBox(width: Sp.xl),
@@ -153,7 +146,7 @@ class _HomeNow extends StatelessWidget {
                   ]),
                 )
               else if (s.setting('homeNow', true)) ...[_Section(title: tr('Now', 'Ahora'), meta: todays.isEmpty ? null : tr('${todays.length - open.length} of ${todays.length} done today', '${todays.length - open.length} de ${todays.length} hechas hoy'), action: (tr('Today', 'Hoy'), () => Nav.instance.go(Dest.today))),
-              Entrance(delay: const Duration(milliseconds: 120), offset: 16, child: _Next(tasks: [...overdue, ...open], rested: todays.isNotEmpty))],
+              Entrance(delay: const Duration(milliseconds: 120), offset: 16, child: _Next(tasks: next, rested: todays.isNotEmpty))],
               if (s.setting('homeReading', true) && reading.isNotEmpty) ...[
                 const SizedBox(height: Sp.x3),
                 _Section(title: tr('Reading', 'Leyendo'), meta: reading.length == 1 ? null : tr('${reading.length} books on the go', '${reading.length} libros a medias'), action: (tr('Library', 'Biblioteca'), () => Nav.instance.go(Dest.library))),
@@ -211,60 +204,86 @@ class _Moment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final h = wide ? 240.0 : 208.0;
+    final photo = _photo();
     return ClipRRect(
       borderRadius: BorderRadius.circular(R.xl),
       child: SizedBox(
         height: h,
         child: Stack(fit: StackFit.expand, children: [
           ColoredBox(color: C.s1),
-          // Con foto propia, la foto ocupa la derecha y se funde hacia el texto; sin ella, el cielo de puntos.
-          if (_photo() case final img?) ...[
-            Positioned(
-              top: 0,
-              bottom: 0,
-              right: 0,
-              width: wide ? 640 : 300,
-              child: ShaderMask(
-                shaderCallback: (r) => const LinearGradient(colors: [Colors.transparent, Colors.black], stops: [0, .55]).createShader(r),
-                blendMode: BlendMode.dstIn,
-                child: Image.memory(img, fit: BoxFit.cover, gaplessPlayback: true),
-              ),
+          if (photo == null) const _Sky(),
+          Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.translucent, onSecondaryTapUp: (d) => _photoMenu(context, d.globalPosition))),
+          if (photo == null)
+            _words(context, C.faint, C.text, C.faint)
+          else
+            VeiledPhoto(
+              id: momentPhotoKey,
+              image: MemoryImage(photo),
+              text: (box) => _wordsAt(context, box),
+              child: (darkInk) => darkInk ? _words(context, Lt.text2, Lt.text, Lt.text2) : _words(context, Dk.text2, Dk.text, Dk.text2),
             ),
-          ] else
-            const _Sky(),
-          // Clic derecho sobre la cabecera: poner o cambiar la foto.
-          Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.translucent, onSecondaryTap: pickMomentPhoto)),
-          Padding(
-            padding: EdgeInsets.fromLTRB(wide ? 32 : Sp.xl, Sp.xl, Sp.xl, wide ? 28 : Sp.xl),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
-              Text(date, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.faint)),
-              const SizedBox(height: Sp.xs),
-              FitText(name, minScale: .6, style: TextStyle(fontSize: wide ? 48 : Fs.x3 + 4, fontWeight: FontWeight.w700, letterSpacing: wide ? -1.8 : -1.2, height: 1.05, color: C.text)),
-              const SizedBox(height: Sp.sm),
-              FractionallySizedBox(
-                widthFactor: wide && _photo() == null ? .43 : 1,
-                alignment: Alignment.centerLeft,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 520),
-                    child: Text.rich(
-                      TextSpan(children: [for (final (t, on) in line) TextSpan(text: t, style: on ? TextStyle(color: C.text, fontWeight: FontWeight.w700) : null)]),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.4, color: C.faint, height: 1.3),
-                    ),
-                  ),
-                ),
-              ),
-            ]),
-          ),
-          if (wide && _photo() == null) const Positioned.fill(child: _Horizon()),
+          if (wide && photo == null) const Positioned.fill(child: _Horizon()),
           if (options) const Positioned(top: Sp.md, right: Sp.md, child: _Options()),
         ]),
       ),
     );
   }
+
+  EdgeInsets get _pad => EdgeInsets.fromLTRB(wide ? 32 : Sp.xl, Sp.xl, Sp.xl, wide ? 28 : Sp.xl);
+  TextStyle get _dateStyle => TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500);
+  TextStyle get _nameStyle => TextStyle(fontSize: wide ? 48 : Fs.x3 + 4, fontWeight: FontWeight.w700, letterSpacing: wide ? -1.8 : -1.2, height: 1.05);
+  TextStyle get _lineStyle => TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w600, letterSpacing: -.4, height: 1.3);
+  TextSpan _lineSpan(TextStyle style, Color? firm) => TextSpan(style: style, children: [for (final (t, on) in line) TextSpan(text: t, style: on ? TextStyle(color: firm, fontWeight: FontWeight.w700) : null)]);
+
+  Rect _wordsAt(BuildContext context, Size box) {
+    final room = max(1.0, box.width - _pad.horizontal), base = DefaultTextStyle.of(context).style;
+    var w = 0.0, h = Sp.xs + Sp.sm;
+    for (final (span, lines, most) in [
+      (TextSpan(text: date, style: base.merge(_dateStyle)), 1, room),
+      (TextSpan(text: name, style: base.merge(_nameStyle)), 1, room),
+      (_lineSpan(base.merge(_lineStyle), null), 2, min(room, 520.0)),
+    ]) {
+      final tp = TextPainter(text: span, textDirection: ui.TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context), maxLines: lines)..layout(maxWidth: most);
+      w = max(w, tp.width);
+      h += tp.height;
+      tp.dispose();
+    }
+    final low = box.height - _pad.bottom;
+    return Rect.fromLTRB(_pad.left, max(0, low - h), _pad.left + w, low);
+  }
+
+  Widget _words(BuildContext context, Color soft, Color firm, Color plain) => IgnorePointer(
+        child: Padding(
+          padding: _pad,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+            Text(date, style: _dateStyle.copyWith(color: soft)),
+            const SizedBox(height: Sp.xs),
+            FitText(name, minScale: .6, style: _nameStyle.copyWith(color: firm)),
+            const SizedBox(height: Sp.sm),
+            FractionallySizedBox(
+              widthFactor: wide && _photo() == null ? .43 : 1,
+              alignment: Alignment.centerLeft,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Text.rich(_lineSpan(_lineStyle.copyWith(color: plain), firm), maxLines: 2, overflow: TextOverflow.ellipsis),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      );
+}
+
+Future<void> _photoMenu(BuildContext context, Offset at) async {
+  final has = Vault.instance.blob(momentPhotoKey) != null;
+  final r = await menuAt<String>(context, at, [
+    MenuOpt('photo', has ? tr('Change header photo…', 'Cambiar foto de la cabecera…') : tr('Header photo…', 'Foto en la cabecera…'), icon: Ic.imagePlus),
+    if (has) MenuOpt('place', tr('Reposition photo', 'Recolocar foto'), icon: Ic.gallery),
+    if (has) MenuOpt('photoOff', tr('Back to the dot sky', 'Volver al cielo de puntos'), icon: Ic.x),
+  ]);
+  if (r != null && context.mounted) runMomentPhoto(context, r);
 }
 
 (String, Uint8List?)? _photoMemo;
@@ -377,7 +396,7 @@ class _SkyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SkyPainter old) => old.now.hour != now.hour;
+  bool shouldRepaint(_SkyPainter old) => old.now.minute != now.minute || old.now.hour != now.hour;
 }
 
 double skyX(double hour) => .46 + .5 * ((hour - 6) / 18).clamp(0.0, 1.0);
@@ -471,7 +490,7 @@ class _Shortcuts extends StatelessWidget {
       if (Vault.instance.subjects.isNotEmpty) (Ic.student, tr('Study', 'Estudiar'), () => Nav.instance.go(Dest.study)),
     ];
     return Wrap(spacing: Sp.sm, runSpacing: Sp.sm, children: [
-      for (final (icon, label, onTap) in items) SizedBox(height: height, child: Btn(label, icon: icon, ghost: true, onTap: onTap)),
+      for (final (icon, label, onTap) in items) SizedBox(height: height, child: height == null ? Btn(label, icon: icon, ghost: true, onTap: onTap) : Center(widthFactor: 1, child: Btn(label, icon: icon, ghost: true, onTap: onTap))),
     ]);
   }
 }
@@ -568,52 +587,14 @@ class _NowRow extends StatefulWidget {
 class _NowRowState extends State<_NowRow> {
   bool _hc = false;
 
-  bool _pending = false;
-
-  bool _leaving = false;
-
-  void _check() {
-    if (_pending) return;
-    haptic(true);
-    final task = widget.task;
-    if (task.recurrence == null && AppState.instance.subtasksOf(task.id).any((x) => x.isOpen)) {
-      finishTask(context, task);
-      return;
-    }
-    final reduce = AppState.instance.reduceMotion;
-    setState(() => _pending = true);
-    if (!reduce) {
-      Future.delayed(const Duration(milliseconds: 300), () {
-        if (mounted && _pending) setState(() => _leaving = true);
-      });
-    }
-    Future.delayed(Duration(milliseconds: reduce ? 0 : 560), () {
-      if (!mounted) return;
-      _completeFromHome(context, task);
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = widget.task;
-    final row = _row(t);
-    return ClipRect(
-      child: AnimatedAlign(
-        duration: const Duration(milliseconds: 240),
-        curve: Mo.enter,
-        alignment: Alignment.topCenter,
-        heightFactor: _leaving ? 0 : 1,
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 180),
-          opacity: _leaving ? 0 : 1,
-          child: AnimatedSlide(duration: const Duration(milliseconds: 240), curve: Mo.enter, offset: _leaving ? const Offset(.03, 0) : Offset.zero, child: row),
-        ),
-      ),
-    );
+    return TaskLeave(task: t, child: _row(t));
   }
 
   Widget _row(Task t) {
-    final on = _pending || _hc;
+    final done = !t.isOpen, on = done || _hc;
     return Hover(
       onTap: () => openTask(context, t),
       r: R.sm,
@@ -621,27 +602,27 @@ class _NowRowState extends State<_NowRow> {
       builder: (_) => Row(children: [
         Semantics(
           button: true,
-          label: tr('Complete', 'Completar'),
+          label: done ? tr('Reopen', 'Reabrir') : tr('Complete', 'Completar'),
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             onEnter: (_) => setState(() => _hc = true),
             onExit: (_) => setState(() => _hc = false),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: _check,
+              onTap: () => finishTask(context, t),
               child: Padding(
                 padding: const EdgeInsets.all(2),
                 child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: _pending ? 1 : 0),
+                  tween: Tween(begin: 0, end: done ? 1 : 0),
                   duration: const Duration(milliseconds: 320),
                   curve: Mo.enter,
-                  builder: (_, v, child) => Transform.scale(scale: _pending ? 1 + sin(v * pi) * .22 : 1, child: child),
+                  builder: (_, v, child) => Transform.scale(scale: done ? 1 + sin(v * pi) * .22 : 1, child: child),
                   child: AnimatedContainer(
                     duration: Mo.fast,
                     width: 18,
                     height: 18,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: _pending ? C.text : (_hc ? C.s6 : null), border: Border.all(color: _pending ? C.text : (_hc ? C.text2 : C.muted), width: 1.5)),
-                    child: on ? Icon(Ic.check, size: 11, color: _pending ? C.s2 : C.text) : null,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: done ? C.text : (_hc ? C.s6 : null), border: Border.all(color: done ? C.text : (_hc ? C.text2 : C.muted), width: 1.5)),
+                    child: on ? Icon(Ic.check, size: 11, color: done ? C.s2 : C.text) : null,
                   ),
                 ),
               ),
@@ -650,18 +631,17 @@ class _NowRowState extends State<_NowRow> {
         ),
         const SizedBox(width: Sp.md),
         Expanded(
-          flex: 3,
           child: Align(
             alignment: Alignment.centerLeft,
             child: AnimatedDefaultTextStyle(
               duration: Mo.base,
-              style: DefaultTextStyle.of(context).style.copyWith(fontSize: Fs.md, fontWeight: FontWeight.w600, color: _pending ? C.faint : C.text2),
-              child: StrikeText(t.title, struck: _pending, maxLines: 1, color: C.faint),
+              style: DefaultTextStyle.of(context).style.copyWith(fontSize: Fs.md, fontWeight: FontWeight.w600, color: done ? C.faint : C.text2),
+              child: StrikeText(t.title, struck: done, maxLines: 1, color: C.faint),
             ),
           ),
         ),
         const SizedBox(width: Sp.md),
-        Expanded(flex: 2, child: Align(alignment: Alignment.centerRight, child: _TaskMeta(task: t, today: widget.today))),
+        ConstrainedBox(constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width < 700 ? 130 : 220), child: HushedMeta(on: done, child: _TaskMeta(task: t, today: widget.today))),
       ]),
     );
   }
@@ -775,7 +755,7 @@ class _RecentBoard extends StatelessWidget {
 class _DaysToGo extends StatelessWidget {
   const _DaysToGo({required this.today, required this.dates});
   final DateTime today;
-  final List<({String title, DateTime date, Color color, bool exam})> dates;
+  final List<({String title, DateTime date, Color color, bool exam, String subject})> dates;
 
   @override
   Widget build(BuildContext context) => Panel(
@@ -785,7 +765,10 @@ class _DaysToGo extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final x in dates.take(4))
             Hover(
-              onTap: () => Nav.instance.go(x.exam ? Dest.study : Dest.countdowns),
+              onTap: () {
+                if (x.exam) StudyNav.open = x.subject;
+                Nav.instance.go(x.exam ? Dest.study : Dest.countdowns);
+              },
               r: R.md,
               scale: .99,
               padding: const EdgeInsets.fromLTRB(Sp.sm, 9, Sp.md, 9),
@@ -794,7 +777,7 @@ class _DaysToGo extends StatelessWidget {
                 return Row(children: [
                   SizedBox(
                     width: 46,
-                    child: FitText('$n', minScale: .6, style: TextStyle(fontSize: Fs.x2, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: -1, color: C.text, fontFeatures: [ui.FontFeature.tabularFigures()])),
+                    child: FitText(n == 0 ? tr('Today', 'Hoy') : '$n', minScale: .6, style: TextStyle(fontSize: n == 0 ? Fs.lg : Fs.x2, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: n == 0 ? -.3 : -1, color: C.text, fontFeatures: [ui.FontFeature.tabularFigures()])),
                   ),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -817,7 +800,7 @@ class _Fortnight extends StatelessWidget {
   const _Fortnight({required this.today, required this.dates, this.list = true});
   final bool list;
   final DateTime today;
-  final List<({String title, DateTime date, Color color, bool exam})> dates;
+  final List<({String title, DateTime date, Color color, bool exam, String subject})> dates;
 
   @override
   Widget build(BuildContext context) {

@@ -235,7 +235,8 @@ class _StartCardState extends State<StartCard> {
 }
 
 void replanLate(BuildContext context, List<Task> late, {bool? spread}) {
-  if (late.isNotEmpty) toast(context, replan(late, spread: spread), undo: true);
+  final left = late.where((t) => t.isOpen).toList();
+  if (left.isNotEmpty) toast(context, replan(left, spread: spread), undo: true);
 }
 
 String replan(List<Task> late, {bool? spread}) {

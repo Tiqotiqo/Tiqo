@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:solar_icons/solar_icons.dart';
 import 'package:flutter/services.dart';
@@ -7,11 +9,12 @@ import '../../app/nav.dart';
 import '../../app/sidebar.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
+import '../../data/models.dart';
 import '../../data/vault.dart';
+import '../../logic/find.dart';
 import '../../logic/nlp.dart';
 import '../../logic/plain.dart';
 import '../ai/ask_tiqo.dart';
-import '../files/file_kind.dart' show fileKind;
 import '../files/files_view.dart' show FilesNav;
 import '../common.dart';
 import '../settings/settings_view.dart' show SettingsView;
@@ -20,12 +23,9 @@ import '../kit.dart';
 import '../postits/postits.dart';
 import '../lists/list_dialogs.dart';
 import '../notes/notes_view.dart';
+import '../notes/ref_things.dart';
 import '../tasks/task_detail.dart';
 import '../calendar/calendars_dialog.dart';
-import '../canvas/canvas_view.dart' show CanvasNav;
-import '../board/board_view.dart' show BoardNav;
-import '../habits/habits_view.dart' show HabitNav;
-import '../study/study_view.dart' show StudyNav;
 import '../focus/focus_view.dart' show FocusController;
 import '../lists/filter_dialog.dart';
 import '../lock.dart';
@@ -33,19 +33,23 @@ import '../review/day_review.dart';
 import '../review/week_review.dart';
 import '../tasks/task_extras.dart' show resolveTaskLink;
 import '../../app/lang.dart';
-import '../database/db_view.dart' show openDbPage;
-import '../library/library_view.dart' show bookLine, editBook;
+import '../library/library_view.dart' show bookLine;
 import '../../app/split_view.dart' show toggleSplit;
 import '../../app/look.dart';
 
 class _Cmd {
-  _Cmd(this.group, this.icon, this.label, this.run, {this.hint, this.color, this.also = ''});
+  _Cmd(this.group, this.icon, this.label, this.run, {this.hint, this.color, this.also = '', this.key, this.score = 0, this.only});
   final String group;
   final IconData icon;
   final String label;
   final String? hint;
   final Color? color;
   final String also;
+
+  final String? key;
+  final int score;
+
+  final String? only;
   final void Function(BuildContext) run;
 }
 
@@ -95,169 +99,289 @@ class _Palette extends StatefulWidget {
 class _PaletteState extends State<_Palette> {
   final _q = TextEditingController();
   final _scroll = ScrollController();
+  final _focus = FocusNode();
   int _index = 0;
   List<double> _tops = const [];
   static const _rowH = 40.0, _headH = 32.0;
+  static final _none = Query('');
 
   @override
   void dispose() {
     _q.dispose();
     _scroll.dispose();
+    _focus.dispose();
     super.dispose();
   }
+
+  String? _only;
+  List<(String, String, int)> _kinds = const [];
+
+  static const _recentKey = 'searchRecent';
+  static List<String> get _recent => AppState.instance.setting<String>(_recentKey, '').split('\n').where((x) => x.isNotEmpty).toList();
+
+  static RefThing? _thing(String key) {
+    final i = key.indexOf(':');
+    if (i < 0) return null;
+    final kind = refKindOf(key.substring(0, i));
+    return kind == null || !destOn(kind.dest) ? null : refThing(kind.kind, key.substring(i + 1));
+  }
+
+  static String? _about(RefThing t) {
+    final bits = [if (t.folder.isNotEmpty) t.folder, if (const {'task', 'event', 'count', 'exam', 'subject', 'book', 'project'}.contains(t.kind) && t.fact.isNotEmpty) t.fact];
+    return bits.isEmpty ? null : bits.join(', ');
+  }
+
+  _Cmd _open(String group, RefThing t, {int score = 0, String? hint}) {
+    final task = t.value is Task ? t.value! as Task : null;
+    final book = t.value is Book ? t.value! as Book : null;
+    return _Cmd(
+      group,
+      task == null ? refKindOf(t.kind)!.icon : (task.isOpen ? Ic.mRadioButtonUnchecked : IcF.circleCheck),
+      book == null ? t.name : bookLine(book),
+      (c) => t.kind == 'file' ? _openFile(t.id) : t.open(c),
+      hint: hint ?? (book == null ? _about(t) : t.fact),
+      color: task != null ? AppState.instance.colorOf(task) : (const {'subject', 'event', 'count', 'habit', 'project', 'exam', 'file'}.contains(t.kind) ? t.color : null),
+      key: '${t.kind}:${t.id}',
+      score: score,
+    );
+  }
+
+  static void _openFile(String path) {
+    final nav = Nav.instance;
+    if (nav.dest == Dest.files) nav.go(Dest.home);
+    FilesNav.open = path;
+    nav.go(Dest.files);
+  }
+
+  Map<String, (String, Iterable<(String, String, String Function())>)> _places() {
+    final s = AppState.instance, v = Vault.instance;
+    String body(String id, String raw) {
+      final old = _bodies[id];
+      if (old != null && identical(old.$1, raw)) return old.$2;
+      final p = plain(raw);
+      _bodies[id] = (raw, p);
+      return p;
+    }
+
+    return {
+      'subject': (tr('Subjects', 'Asignaturas'), [for (final x in v.subjects.values) (x.id, x.name, () => plain('${x.teacher} ${x.topics.map((t) => t.name).join(' ')}'))]),
+      'task': (tr('Tasks', 'Tareas'), [
+        for (final t in s.tasks.values)
+          if (!t.inTrash && !t.template) (t.id, t.title, () => plain([t.notes, ...t.tags, for (final c in t.checklist) c.title, for (final c in t.comments) c.text, for (final a in t.attachments) a.name].join(' '))),
+      ]),
+      'note': (tr('Notes', 'Notas'), [for (final n in v.notes.values) (n.id, n.title, () => body(n.id, n.body))]),
+      'exam': (tr('Exams', 'Exámenes'), [for (final x in v.subjects.values) for (final e in x.exams) (e.id, '${e.title} ${x.name}', () => '')]),
+      'event': (tr('Events', 'Eventos'), [for (final e in s.events.values) (e.id, e.title, () => plain('${e.location} ${e.notes}'))]),
+      'book': (tr('Library', 'Biblioteca'), [for (final b in v.books.values) (b.id, '${b.title} ${b.author}', () => '')]),
+      'file': (tr('Files', 'Archivos'), [for (final f in v.recentFiles) if (f['path'] is String) (f['path'] as String, '${f['name']}', () => '')]),
+      'sketch': (tr('Sketches', 'Lienzos'), [for (final k in v.sketches.values) (k.id, k.title, () => '')]),
+      'board': (tr('Canvases', 'Tableros'), [for (final b in v.boards.values) (b.id, b.title, () => '')]),
+      'db': (tr('Databases', 'Bases de datos'), [for (final d in v.dbs.values) (d.id, d.name, () => '')]),
+      'count': (tr('Countdowns', 'Cuentas atrás'), [for (final c in s.countdowns.values) (c.id, c.title, () => '')]),
+      'project': (tr('Projects', 'Proyectos'), [for (final p in v.projects.values) if (!p.archived) (p.id, p.name, () => plain(p.about))]),
+      'chat': (tr('Chats with Tiqo', 'Chats con Tiqo'), [for (final t in v.threadList) (t.id, t.title, () => '')]),
+      'habit': (tr('Habits', 'Hábitos'), [for (final h in s.activeHabits) (h.id, h.name, () => '')]),
+    };
+  }
+
+  final _bodies = <String, (String, String)>{};
+
+  List<(String, String, List<(String, int, bool)>)> _found(String q, Query query) {
+    final s = AppState.instance, out = <(String, String, List<(String, int, bool)>)>[];
+    final marks = RegExp(r'(^|\s)[#~!]\S').hasMatch(q);
+    var close = false;
+    _places().forEach((kind, place) {
+      if (!destOn(refKindOf(kind)!.dest)) return;
+      final hits = <(String, int, bool)>[];
+      if (kind == 'task' && marks) {
+        hits.addAll([for (final t in s.search(q)) (t.id, 60, false)]);
+      } else {
+        for (final (id, name, more) in place.$2) {
+          final named = query.score(name);
+          final n = named != null && named >= Query.exact ? named : query.score(name, more());
+          if (n != null) hits.add((id, n, named == null));
+        }
+      }
+      if (hits.isEmpty) return;
+      if (hits.any((h) => h.$2 >= Query.exact)) close = true;
+      out.add((kind, place.$1, hits));
+    });
+    if (close) {
+      for (final g in out) {
+        g.$3.removeWhere((h) => h.$2 < Query.exact);
+      }
+      out.removeWhere((g) => g.$3.isEmpty);
+    }
+    for (final g in out) {
+      int open(String id) => g.$1 != 'task' || (s.tasks[id]?.isOpen ?? false) ? 0 : 1;
+      final order = {for (final (i, h) in g.$3.indexed) h.$1: i};
+      g.$3.sort((a, b) {
+        final o = open(a.$1) - open(b.$1);
+        if (o != 0) return o;
+        if (a.$2 != b.$2) return b.$2 - a.$2;
+        final at = _when(g.$1, a.$1), bt = _when(g.$1, b.$1);
+        return at != null && bt != null && at != bt ? bt.compareTo(at) : order[a.$1]! - order[b.$1]!;
+      });
+    }
+    return out;
+  }
+
+  static DateTime? _when(String kind, String id) => switch (kind) {
+        'task' => AppState.instance.tasks[id]?.updatedAt,
+        'note' => Vault.instance.notes[id]?.updated,
+        'event' => AppState.instance.events[id]?.start,
+        _ => null,
+      };
 
   List<_Cmd> _commands(BuildContext context) {
     final s = AppState.instance;
     final v = Vault.instance;
     final nav = Nav.instance;
     final q = _q.text.trim();
-    final ql = plain(q);
-    final out = <_Cmd>[];
+    final query = Query(q);
+    if (q.isEmpty) _only = null;
+    final goTo = tr('Go to', 'Ir a'), acts = tr('Actions', 'Acciones');
+
+    final create = <_Cmd>[];
+    var planned = false;
     final linked = q.isEmpty ? null : resolveTaskLink(q);
-    if (linked != null) {
-      out.add(_Cmd(tr('Open', 'Abrir'), Ic.link, linked.title, (c) => openTask(Nav.instance.navigatorKey.currentContext ?? c, linked)));
-    }
     if (q.isNotEmpty) {
       final p = parseQuick(q, DateTime.now(), listNames: [for (final l in s.activeLists) l.name]);
-      out.add(_Cmd(tr('Create', 'Crear'), Ic.plus, tr('Task: ${p.title}', 'Tarea: ${p.title}'), (c) {
-        s.addParsed(p, context: nav.sel);
-        toast(c, tr('Task created', 'Tarea creada'), undo: true);
-      }));
-      out.add(_Cmd(tr('Create', 'Crear'), Ic.notebook, tr('Note: $q', 'Nota: $q'), (_) {
-        final n = v.byTitle(q) ?? v.newNote(title: q);
-        NoteNav.instance.openNote(n.id);
-        nav.go(Dest.notes);
-      }));
-      out.add(_Cmd(tr('Create', 'Crear'), Ic.chatAi, tr('Ask Tiqo: $q', 'Pregúntale a Tiqo: $q'), (c) => askTiqo(c, prompt: q)));
+      planned = p.title.trim() != q;
+      final group = tr('Create', 'Crear');
+      create.addAll([
+        _Cmd(group, Ic.plus, tr('Task: ${p.title}', 'Tarea: ${p.title}'), (c) {
+          s.addParsed(p, context: nav.sel);
+          toast(c, tr('Task created', 'Tarea creada'), undo: true);
+        }),
+        if (destOn(Dest.notes))
+          _Cmd(group, Ic.notebook, tr('Note: $q', 'Nota: $q'), (_) {
+            final n = v.byTitle(q) ?? v.newNote(title: q);
+            NoteNav.instance.openNote(n.id);
+            nav.go(Dest.notes);
+          }),
+        _Cmd(group, Ic.chatAi, tr('Ask Tiqo: $q', 'Pregúntale a Tiqo: $q'), (c) => askTiqo(c, prompt: q)),
+      ]);
     }
-    bool hit(_Cmd c) => ql.isEmpty || plain('${c.label} ${c.also}').contains(ql);
-    out.addAll([
-      for (final e in destIcons.entries)
-        if (destOn(e.key) && !(e.key == Dest.home && !nav.wide)) _Cmd(tr('Go to', 'Ir a'), e.value.$1, e.value.$2, (_) => nav.go(e.key)),
-    ].where(hit));
+
     final base = <_Cmd>[
+      for (final e in destIcons.entries)
+        if (destOn(e.key) && !(e.key == Dest.home && !nav.wide)) _Cmd(goTo, e.value.$1, e.value.$2, (_) => nav.go(e.key)),
       for (final sm in SmartList.values)
-        if (sm != SmartList.today) _Cmd(tr('Go to', 'Ir a'), smartIcons[sm]!, smartNames[sm]!, (_) => nav.select(Sel.smart(sm))),
-      for (final l in s.activeLists) _Cmd(tr('Go to', 'Ir a'), Ic.list, tr('List: ${l.name}', 'Lista: ${l.name}'), (_) => nav.select(Sel.list(l.id)), color: l.colorValue),
-      for (final f in s.filterList) _Cmd(tr('Go to', 'Ir a'), Ic.funnel, tr('Filter: ${f.name}', 'Filtro: ${f.name}'), (_) => nav.select(Sel.filter(f.id))),
-      for (final t in s.allTags) _Cmd(tr('Go to', 'Ir a'), Ic.hash, tr('Tag: $t', 'Etiqueta: $t'), (_) => nav.select(Sel.tag(t)), color: tagColor(t)),
-      _Cmd(tr('Actions', 'Acciones'), Ic.listPlus, tr('New list', 'Nueva lista'), (c) => newListDialog(c)),
-      _Cmd(tr('Actions', 'Acciones'), Ic.stickyNote, tr('New sticky note', 'Post-it nuevo'), (c) => newPostIt(Nav.instance.navigatorKey.currentContext ?? c), hint: nav.wide ? 'P' : null, also: 'post-it postit sticky'),
-      _Cmd(tr('Actions', 'Acciones'), Ic.funnel, tr('New filter', 'Nuevo filtro'), (c) => filterDialog(c)),
-      _Cmd(tr('Actions', 'Acciones'), Ic.bookmark, tr('Add from template', 'Añadir desde plantilla'), (c) => insertTemplate(c, nav.sel)),
-      _Cmd(tr('Actions', 'Acciones'), Ic.timer, tr('Start Focus', 'Empezar Focus'), (_) {
+        if (sm != SmartList.today) _Cmd(goTo, smartIcons[sm]!, smartNames[sm]!, (_) => nav.select(Sel.smart(sm))),
+      for (final l in s.activeLists) _Cmd(goTo, Ic.list, tr('List: ${l.name}', 'Lista: ${l.name}'), (_) => nav.select(Sel.list(l.id)), color: l.colorValue, also: l.name),
+      for (final f in s.filterList) _Cmd(goTo, Ic.funnel, tr('Filter: ${f.name}', 'Filtro: ${f.name}'), (_) => nav.select(Sel.filter(f.id)), also: f.name),
+      for (final t in s.allTags) _Cmd(goTo, Ic.hash, tr('Tag: $t', 'Etiqueta: $t'), (_) => nav.select(Sel.tag(t)), color: tagColor(t), also: t),
+      _Cmd(acts, Ic.listPlus, tr('New list', 'Nueva lista'), (c) => newListDialog(c)),
+      _Cmd(acts, Ic.stickyNote, tr('New sticky note', 'Post-it nuevo'), (c) => newPostIt(Nav.instance.navigatorKey.currentContext ?? c), hint: nav.wide ? 'P' : null, also: 'post-it postit sticky'),
+      _Cmd(acts, Ic.funnel, tr('New filter', 'Nuevo filtro'), (c) => filterDialog(c)),
+      _Cmd(acts, Ic.bookmark, tr('Add from template', 'Añadir desde plantilla'), (c) => insertTemplate(c, nav.sel)),
+      _Cmd(acts, Ic.timer, tr('Start Focus', 'Empezar Focus'), (_) {
         nav.go(Dest.focus);
         FocusController.instance.start();
-      }),
-      _Cmd(tr('Actions', 'Acciones'), Ic.magic, tr('Plan today in free slots', 'Planificar hoy en los huecos libres'), (c) {
+      }, also: 'pomodoro concentrarme estudiar timer'),
+      _Cmd(acts, Ic.magic, tr('Plan today in free slots', 'Planificar hoy en los huecos libres'), (c) {
         final n = s.autoSchedule(DateTime.now());
         toast(c, n == 0 ? tr('Nothing to fit today', 'Nada que colocar hoy') : tr('$n tasks placed', '$n tareas colocadas'), undo: n > 0);
       }),
       for (final m in LookMode.values)
-        if (m != Look.mode) _Cmd(tr('Actions', 'Acciones'), switch (m) { LookMode.light => Ic.sun, LookMode.dark => Ic.moon, _ => Ic.monitor }, _lookName(m), (_) => Look.set(m), hint: nav.wide && m == (C.light ? LookMode.dark : LookMode.light) ? tr('Ctrl Shift L', 'Ctrl Mayús L') : null, also: 'modo tema theme look color'),
+        if (m != Look.mode) _Cmd(acts, switch (m) { LookMode.light => Ic.sun, LookMode.dark => Ic.moon, _ => Ic.monitor }, _lookName(m), (_) => Look.set(m), hint: nav.wide && m == (C.light ? LookMode.dark : LookMode.light) ? tr('Ctrl Shift L', 'Ctrl Mayús L') : null, also: 'modo tema theme look color'),
       if (nav.wide)
-        _Cmd(tr('Actions', 'Acciones'), Ic.split, nav.split == null ? tr('Split view: open a section on the side', 'Vista dividida: abrir una sección al lado') : tr('Close the side view', 'Cerrar la vista de al lado'),
+        _Cmd(acts, Ic.split, nav.split == null ? tr('Split view: open a section on the side', 'Vista dividida: abrir una sección al lado') : tr('Close the side view', 'Cerrar la vista de al lado'),
             (c) => toggleSplit(c), hint: tr('Ctrl Shift \\', 'Ctrl Mayús \\')),
-      if (nav.wide && nav.split != null) _Cmd(tr('Actions', 'Acciones'), Ic.arrowDownUp, tr('Swap sides', 'Cambiar de lado'), (_) => nav.swapSplit()),
-      if (destOn(Dest.notes)) _Cmd(tr('Actions', 'Acciones'), Ic.sunrise, tr('Today\'s note', 'Nota de hoy'), (_) => openDailyNote()),
-      _Cmd(tr('Actions', 'Acciones'), Ic.sun, tr('Daily review', 'Repaso del día'), (c) => showDayReview(c)),
-      _Cmd(tr('Actions', 'Acciones'), Ic.calendarDays, tr('Weekly review', 'Repaso de la semana'), (c) => showWeekReview(c)),
-      if (nav.wide) _Cmd(tr('Actions', 'Acciones'), SolarIconsOutline.keyboard, tr('Keyboard shortcuts', 'Atajos de teclado'), (c) => showShortcuts(c), hint: 'Ctrl /'),
-      _Cmd(tr('Actions', 'Acciones'), Ic.calendarStar, tr('External calendars', 'Calendarios externos'), (c) => showCalendars(c)),
-      if (AppLock.instance.enabled) _Cmd(tr('Actions', 'Acciones'), Ic.lockKey, tr('Lock', 'Bloquear'), (_) => AppLock.instance.lock(), hint: nav.wide ? 'Ctrl L' : null),
-      _Cmd(tr('Actions', 'Acciones'), Ic.undo2, tr('Undo${s.undoLabel != null ? ': ${s.undoLabel}' : ''}', 'Deshacer${s.undoLabel != null ? ': ${s.undoLabel}' : ''}'), (_) => s.undo(), hint: nav.wide ? 'Ctrl Z' : null),
-      _Cmd(tr('Actions', 'Acciones'), Ic.graph, tr('See the notes graph', 'Ver el grafo de notas'), (_) {
+      if (nav.wide && nav.split != null) _Cmd(acts, Ic.arrowDownUp, tr('Swap sides', 'Cambiar de lado'), (_) => nav.swapSplit()),
+      if (destOn(Dest.notes)) _Cmd(acts, Ic.sunrise, tr('Today\'s note', 'Nota de hoy'), (_) => openDailyNote(), also: 'diario daily journal'),
+      _Cmd(acts, Ic.sun, tr('Daily review', 'Repaso del día'), (c) => showDayReview(c)),
+      _Cmd(acts, Ic.calendarDays, tr('Weekly review', 'Repaso de la semana'), (c) => showWeekReview(c)),
+      if (nav.wide) _Cmd(acts, SolarIconsOutline.keyboard, tr('Keyboard shortcuts', 'Atajos de teclado'), (c) => showShortcuts(c), hint: 'Ctrl /'),
+      _Cmd(acts, Ic.calendarStar, tr('External calendars', 'Calendarios externos'), (c) => showCalendars(c)),
+      if (AppLock.instance.enabled) _Cmd(acts, Ic.lockKey, tr('Lock', 'Bloquear'), (_) => AppLock.instance.lock(), hint: nav.wide ? 'Ctrl L' : null),
+      if (s.undoLabel != null) _Cmd(acts, Ic.undo2, tr('Undo: ${s.undoLabel}', 'Deshacer: ${s.undoLabel}'), (_) => s.undo(), hint: nav.wide ? 'Ctrl Z' : null),
+      if (destOn(Dest.notes)) _Cmd(acts, Ic.graph, tr('See the notes graph', 'Ver el grafo de notas'), (_) {
         NoteNav.instance.setMode('graph');
         nav.go(Dest.notes);
       }),
-      if (nav.wide) _Cmd(tr('Actions', 'Acciones'), Ic.panelLeft, tr('Show or hide the side panel', 'Mostrar u ocultar el panel lateral'), (_) => nav.toggleSidebar()),
+      if (nav.wide) _Cmd(acts, Ic.panelLeft, tr('Show or hide the side panel', 'Mostrar u ocultar el panel lateral'), (_) => nav.toggleSidebar()),
     ];
-    out.addAll(base.where(hit).take(q.isEmpty ? 10 : 7));
-    if (SettingsView.knows(q)) {
-      out.add(_Cmd(tr('Go to', 'Ir a'), Ic.settings, tr('"$q" in Settings', '«$q» en Ajustes'), (_) {
-        SettingsView.ask.value = q;
-        nav.go(Dest.settings);
-      }));
+
+    if (q.isEmpty) {
+      _kinds = const [];
+      final back = tr('Recent', 'Reciente');
+      final sections = base.where((c) => c.group == goTo).take(destIcons.length).toList();
+      return [
+        for (final k in _recent.map(_thing).nonNulls.take(5)) _open(back, k),
+        ...sections,
+        ...base.where((c) => c.group == acts),
+      ];
     }
-    if (q.isNotEmpty) {
-      for (final t in s.search(q).take(10)) {
-        out.add(_Cmd(tr('Tasks', 'Tareas'), t.isOpen ? Ic.mRadioButtonUnchecked : IcF.circleCheck, t.title, (c) {
-          nav.select(t.listId != null ? Sel.list(t.listId!) : const Sel.smart(SmartList.all));
-          openTask(Nav.instance.navigatorKey.currentContext ?? c, t);
-        }, hint: s.listOf(t)?.name ?? tr('Inbox', 'Bandeja'), color: s.colorOf(t)));
-      }
-      for (final k in v.sketches.values.where((k) => plain(k.title).contains(ql)).take(5)) {
-        out.add(_Cmd(tr('Sketches', 'Lienzos'), Ic.sketch, k.title, (_) {
-          CanvasNav.open = k.id;
-          nav.go(Dest.home);
-          nav.go(Dest.canvas);
-        }));
-      }
-      if (destOn(Dest.habits)) {
-        for (final h in s.activeHabits.where((h) => plain(h.name).contains(ql)).take(5)) {
-          out.add(_Cmd(tr('Habits', 'Hábitos'), Ic.flame, '${h.emoji} ${h.name}'.trim(), (_) {
-            nav.go(Dest.habits);
-            HabitNav.open.value = h.id;
-          }, color: Color(h.color)));
-        }
-      }
-      if (destOn(Dest.board)) {
-        for (final b in v.boards.values.where((b) => plain(b.title).contains(ql)).take(5)) {
-          out.add(_Cmd(tr('Canvases', 'Tableros'), Ic.board, b.title, (_) {
-            BoardNav.open = b.id;
-            nav.go(Dest.home);
-            nav.go(Dest.board);
-          }));
-        }
-      }
-      if (destOn(Dest.study)) {
-        for (final sj in v.subjects.values.where((x) => plain(x.name).contains(ql)).take(5)) {
-          out.add(_Cmd(tr('Subjects', 'Asignaturas'), Ic.student, '${sj.emoji} ${sj.name}'.trim(), (_) {
-            StudyNav.open = sj.id;
-            nav.go(Dest.home);
-            nav.go(Dest.study);
-          }, color: Color(sj.color)));
-        }
-      }
-      if (destOn(Dest.data)) {
-        for (final d in v.dbs.values.where((x) => plain(x.name).contains(ql)).take(5)) {
-          out.add(_Cmd(tr('Databases', 'Bases de datos'), Ic.database, d.name, (_) => openDbPage(d.id)));
-        }
-      }
-      if (destOn(Dest.files)) {
-        for (final f in v.recentFiles.where((x) => x['path'] != null && plain('${x['name']}').contains(ql)).take(5)) {
-          final (icon, color) = fileKind('${f['name']}');
-          out.add(_Cmd(tr('Files', 'Archivos'), icon, '${f['name']}', (_) {
-            FilesNav.open = f['path'] as String;
-            nav.go(Dest.home);
-            nav.go(Dest.files);
-          }, color: color));
-        }
-      }
-      if (destOn(Dest.library)) {
-        for (final b in v.books.values.where((x) => plain('${x.title} ${x.author}').contains(ql)).take(5)) {
-          out.add(_Cmd(tr('Library', 'Biblioteca'), Ic.book2, bookLine(b), (c) {
-            nav.go(Dest.library);
-            editBook(c, b);
-          }));
-        }
-      }
-      if (destOn(Dest.countdowns)) {
-        for (final cd in s.countdowns.values.where((x) => plain(x.title).contains(ql)).take(5)) {
-          out.add(_Cmd(tr('Countdowns', 'Cuentas atrás'), Ic.hourglass, '${cd.emoji} ${cd.title}'.trim(), (_) => nav.go(Dest.countdowns), color: Color(cd.color)));
-        }
-      }
-      for (final n in v.notes.values.where((n) => plain('${n.title} ${n.body}').contains(ql)).take(8)) {
-        out.add(_Cmd(tr('Notes', 'Notas'), Ic.stickyNote, n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title, (_) {
-          NoteNav.instance.openNote(n.id);
-          nav.go(Dest.notes);
-        }, hint: n.folder.isEmpty ? null : n.folder));
-      }
+
+    final found = _found(q, query);
+    _kinds = [for (final (kind, name, hits) in found) (kind, name, hits.length)];
+    if (_only != null) {
+      final g = found.where((g) => g.$1 == _only).firstOrNull;
+      return [if (g != null) ..._rows(g, query, 60)];
     }
-    return out;
+
+    int? of(_Cmd c) => [query.score(c.label), if (c.also.isNotEmpty) query.score(c.also)].nonNulls.fold<int?>(null, (a, b) => a == null || b > a ? b : a);
+    final scored = [for (final c in base) if (of(c) case final n?) (c, n)];
+    final near = found.any((g) => g.$3.any((h) => h.$2 >= Query.exact)) || scored.any((x) => x.$2 >= Query.exact);
+    if (near) scored.removeWhere((x) => x.$2 < Query.exact);
+    final groups = <(int, List<_Cmd>)>[];
+    for (final g in [goTo, acts]) {
+      final mine = scored.where((x) => x.$1.group == g).toList();
+      if (mine.isEmpty) continue;
+      final best = mine.map((x) => x.$2).reduce((a, b) => a > b ? a : b);
+      final order = {for (final (i, x) in mine.indexed) x.$1: i};
+      mine.sort((a, b) => a.$2 != b.$2 ? b.$2 - a.$2 : order[a.$1]! - order[b.$1]!);
+      groups.add((best, [for (final x in mine.take(6)) x.$1]));
+    }
+    for (final g in found) {
+      groups.add((g.$3.map((h) => h.$2).reduce((a, b) => a > b ? a : b), _rows(g, query, 5)));
+    }
+    final order = {for (final (i, g) in groups.indexed) g: i};
+    groups.sort((a, b) => a.$1 != b.$1 ? b.$1 - a.$1 : order[a]! - order[b]!);
+    final sure = !planned && groups.isNotEmpty && groups.first.$1 >= Query.sure;
+    return [
+      if (linked != null) _Cmd(tr('Open', 'Abrir'), Ic.link, linked.title, (c) => openTask(Nav.instance.navigatorKey.currentContext ?? c, linked), key: 'task:${linked.id}'),
+      if (!sure) ...create,
+      for (final g in groups) ...g.$2,
+      if (SettingsView.knows(q))
+        _Cmd(tr('Settings', 'Ajustes'), Ic.settings, tr('"$q" in Settings', '«$q» en Ajustes'), (_) {
+          SettingsView.ask.value = q;
+          nav.go(Dest.settings);
+        }),
+      if (sure) ...create,
+    ];
+  }
+
+  List<_Cmd> _rows((String, String, List<(String, int, bool)>) g, Query q, int most) {
+    final (kind, name, hits) = g;
+    final rest = hits.length - most;
+    return [
+      for (final (id, score, inside) in hits.take(most))
+        if (refThing(kind, id) case final t?)
+          _open(name, t, score: score, hint: inside && kind == 'note' ? q.glimpse(Vault.instance.notes[id]!.body) : null),
+      if (rest > 0 && _only == null) _Cmd(name, Ic.chevronDown, tr('See all ${hits.length}', 'Ver las ${hits.length}'), (_) {}, only: kind),
+    ];
+  }
+
+  void _pick(String? kind) {
+    setState(() {
+      _only = kind;
+      _index = 0;
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  void _turn(int d) {
+    if (_kinds.length < 2 && _only == null) return;
+    final all = [null, for (final k in _kinds) k.$1];
+    _pick(all[(all.indexOf(_only) + d) % all.length]);
   }
 
   void _run(BuildContext context, _Cmd c) {
+    if (c.only != null) return _pick(c.only);
+    if (c.key case final k?) AppState.instance.setSettingQuiet(_recentKey, [k, ..._recent.where((x) => x != k)].take(12).join('\n'));
     Navigator.of(context).pop();
     c.run(Nav.instance.navigatorKey.currentContext ?? context);
   }
@@ -271,15 +395,18 @@ class _PaletteState extends State<_Palette> {
     if (to != p.pixels) _scroll.animateTo(to.clamp(0, p.maxScrollExtent), duration: Mo.fast, curve: Mo.ease);
   }
 
-  Widget _label(String text, String q, bool on) {
+  Widget _label(String text, Query q, bool on) {
     final base = TextStyle(color: on ? C.text : C.text2, fontWeight: FontWeight.w500, fontSize: Fs.md);
-    final i = q.isEmpty ? -1 : plain(text).indexOf(plain(q));
-    if (i < 0) return Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: base);
+    final marks = q.marks(text);
+    if (marks.isEmpty) return Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: base);
+    var at = 0;
     return Text.rich(
       TextSpan(style: base.copyWith(color: on ? C.text2 : C.faint), children: [
-        TextSpan(text: text.substring(0, i)),
-        TextSpan(text: text.substring(i, i + q.length), style: TextStyle(color: C.text, fontWeight: FontWeight.w700)),
-        TextSpan(text: text.substring(i + q.length)),
+        for (final (from, to) in marks) ...[
+          TextSpan(text: text.substring(at, from)),
+          TextSpan(text: text.substring(from, at = to), style: TextStyle(color: C.text, fontWeight: FontWeight.w700)),
+        ],
+        TextSpan(text: text.substring(at)),
       ]),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
@@ -289,7 +416,7 @@ class _PaletteState extends State<_Palette> {
   @override
   Widget build(BuildContext context) {
     final cmds = _commands(context);
-    final q = _q.text.trim();
+    final q = _q.text.trim(), query = Query(q);
     if (_index >= cmds.length) _index = cmds.isEmpty ? 0 : cmds.length - 1;
     final rows = <Widget>[];
     String? group;
@@ -311,7 +438,9 @@ class _PaletteState extends State<_Palette> {
       y += _rowH;
       final on = i == _index;
       rows.add(MouseRegion(
-        onEnter: (_) => setState(() => _index = i),
+        onHover: (_) {
+          if (_index != i) setState(() => _index = i);
+        },
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
           onTap: () => _run(context, c),
@@ -325,11 +454,11 @@ class _PaletteState extends State<_Palette> {
               const SizedBox(width: Sp.md),
               Expanded(
                 child: Row(children: [
-              Flexible(child: _label(c.label, q, on)),
+              Flexible(flex: 3, child: _label(c.label, c.only == null ? query : _none, on)),
               if (c.hint != null) ...[
                 Text('  ·  ', style: TextStyle(color: C.dim, fontSize: Fs.xs)),
                 Flexible(
-                  flex: 0,
+                  flex: 2,
                   child: Text(c.hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500)),
                 ),
               ],
@@ -338,7 +467,7 @@ class _PaletteState extends State<_Palette> {
               if (Nav.instance.wide) AnimatedOpacity(
                 opacity: on ? 1 : 0,
                 duration: Mo.fast,
-                child: Padding(padding: EdgeInsets.only(left: Sp.sm), child: Text(c.group == tr('Create', 'Crear') ? tr('Create  ↵', 'Crear  ↵') : tr('Open  ↵', 'Abrir  ↵'), style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500))),
+                child: Padding(padding: EdgeInsets.only(left: Sp.sm), child: Text(c.only != null ? '↵' : c.group == tr('Create', 'Crear') ? tr('Create  ↵', 'Crear  ↵') : tr('Open  ↵', 'Abrir  ↵'), style: TextStyle(color: C.faint, fontSize: Fs.xs, fontWeight: FontWeight.w500))),
               ),
             ]),
           ),
@@ -347,10 +476,10 @@ class _PaletteState extends State<_Palette> {
     }
     _tops = tops;
     final phone = !Nav.instance.wide;
-    return Align(
-      alignment: phone ? Alignment.bottomCenter : const Alignment(0, -.55),
+    return SnapAlign(
+      alignment: phone ? Alignment.bottomCenter : Alignment.topCenter,
       child: Padding(
-        padding: phone ? EdgeInsets.fromLTRB(10, MediaQuery.paddingOf(context).top + 10, 10, MediaQuery.viewInsetsOf(context).bottom + MediaQuery.viewPaddingOf(context).bottom * (MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : 1) + 10) : const EdgeInsets.all(Sp.lg),
+        padding: phone ? EdgeInsets.fromLTRB(10, MediaQuery.paddingOf(context).top + 10, 10, MediaQuery.viewInsetsOf(context).bottom + MediaQuery.viewPaddingOf(context).bottom * (MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : 1) + 10) : EdgeInsets.fromLTRB(Sp.lg, max(Sp.lg, (MediaQuery.sizeOf(context).height - 540) * .22), Sp.lg, Sp.lg),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620, maxHeight: 540),
           child: Material(
@@ -363,48 +492,12 @@ class _PaletteState extends State<_Palette> {
                 shadow: Sh.modal,
               ),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (Nav.instance.wide)
-                CallbackShortcuts(
-                  bindings: {
-                    const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(1, cmds.length),
-                    const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-1, cmds.length),
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(Sp.xl - 4, Sp.xs, Sp.xl - 4, Sp.xs),
-                    child: Row(children: [
-                      Icon(Ic.search, color: C.muted, size: 16),
-                      const SizedBox(width: Sp.md),
-                      Expanded(
-                        child: TextField(
-                          controller: _q,
-                          autofocus: true,
-                          cursorColor: C.text,
-                          style: TextStyle(fontSize: Fs.lg, color: C.text, fontWeight: FontWeight.w500),
-                          onChanged: (_) => setState(() => _index = 0),
-                          onSubmitted: (_) {
-                            if (cmds.isNotEmpty) _run(context, cmds[_index]);
-                          },
-                          decoration: InputDecoration(
-                            filled: false,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            hintText: Nav.instance.wide ? tr('Search, create a task or jump anywhere…', 'Busca, crea una tarea o salta a cualquier sitio…') : tr('Search or create…', 'Buscar o crear…'),
-                            hintStyle: TextStyle(color: C.faint, fontWeight: FontWeight.w500),
-                            contentPadding: const EdgeInsets.symmetric(vertical: Sp.lg),
-                          ),
-                        ),
-                      ),
-                    ]),
-                  ),
-                ),
+                if (!phone) _field(cmds),
                 if (Nav.instance.wide) Divider(height: 1, thickness: 1, color: C.lineSoft),
+                if (_only != null || _kinds.length > 1) _chips(),
                 Flexible(
                   child: cmds.isEmpty
-                      ? Padding(
-                          padding: EdgeInsets.all(Sp.x2),
-                          child: Text(tr('Nothing with that name.', 'Nada con ese nombre.'), textAlign: TextAlign.center, style: TextStyle(color: C.faint, fontSize: Fs.sm)),
-                        )
+                      ? _nothing()
                       : EdgeFade(child: ListView(controller: _scroll, shrinkWrap: true, padding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.sm), children: rows)),
                 ),
                 if (Nav.instance.wide) Divider(height: 1, thickness: 1, color: C.lineSoft),
@@ -415,7 +508,7 @@ class _PaletteState extends State<_Palette> {
                     Text(tr('  to exit', '  para salir'), style: TextStyle(color: C.faint, fontSize: Fs.xs)),
                     SizedBox(width: Sp.lg),
                     Expanded(
-                      child: Text(tr('Try "tomorrow 6pm #home"', 'Prueba "mañana 18:00 #casa"'),
+                      child: Text(_kinds.length > 1 ? tr('Tab: by type', 'Tab: por tipo') : tr('Try "tomorrow 6pm #home"', 'Prueba "mañana 18:00 #casa"'),
                           maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(color: C.dim, fontSize: Fs.xs)),
                     ),
                     SizedBox(width: Sp.lg),
@@ -426,41 +519,7 @@ class _PaletteState extends State<_Palette> {
                   ]),
                 ),
                 if (!Nav.instance.wide) Divider(height: 1, thickness: 1, color: C.lineSoft),
-                if (!Nav.instance.wide)
-                CallbackShortcuts(
-                  bindings: {
-                    const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(1, cmds.length),
-                    const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-1, cmds.length),
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(Sp.xl - 4, Sp.xs, Sp.xl - 4, Sp.xs),
-                    child: Row(children: [
-                      Icon(Ic.search, color: C.muted, size: 16),
-                      const SizedBox(width: Sp.md),
-                      Expanded(
-                        child: TextField(
-                          controller: _q,
-                          autofocus: true,
-                          cursorColor: C.text,
-                          style: TextStyle(fontSize: Fs.lg, color: C.text, fontWeight: FontWeight.w500),
-                          onChanged: (_) => setState(() => _index = 0),
-                          onSubmitted: (_) {
-                            if (cmds.isNotEmpty) _run(context, cmds[_index]);
-                          },
-                          decoration: InputDecoration(
-                            filled: false,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            hintText: Nav.instance.wide ? tr('Search, create a task or jump anywhere…', 'Busca, crea una tarea o salta a cualquier sitio…') : tr('Search or create…', 'Buscar o crear…'),
-                            hintStyle: TextStyle(color: C.faint, fontWeight: FontWeight.w500),
-                            contentPadding: const EdgeInsets.symmetric(vertical: Sp.lg),
-                          ),
-                        ),
-                      ),
-                    ]),
-                  ),
-                ),
+                if (phone) _field(cmds),
               ]),
             ),
           ),
@@ -468,4 +527,90 @@ class _PaletteState extends State<_Palette> {
       ),
     );
   }
+
+  Widget _field(List<_Cmd> cmds) => CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(1, cmds.length),
+          const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-1, cmds.length),
+          const SingleActivator(LogicalKeyboardKey.pageDown): () => _move(cmds.isEmpty ? 0 : 6.clamp(0, cmds.length - 1 - _index), cmds.length),
+          const SingleActivator(LogicalKeyboardKey.pageUp): () => _move(-6.clamp(0, _index), cmds.length),
+          const SingleActivator(LogicalKeyboardKey.tab): () => _turn(1),
+          const SingleActivator(LogicalKeyboardKey.tab, shift: true): () => _turn(-1),
+        },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Sp.xl - 4, Sp.xs, Sp.xl - 4, Sp.xs),
+          child: Row(children: [
+            Icon(Ic.search, color: C.muted, size: 16),
+            const SizedBox(width: Sp.md),
+            Expanded(
+              child: TextField(
+                controller: _q,
+                focusNode: _focus,
+                autofocus: true,
+                cursorColor: C.text,
+                style: TextStyle(fontSize: Fs.lg, color: C.text, fontWeight: FontWeight.w500),
+                onChanged: (_) {
+                  setState(() => _index = 0);
+                  if (_scroll.hasClients) _scroll.jumpTo(0);
+                },
+                onEditingComplete: () {},
+                onSubmitted: (_) {
+                  if (cmds.isNotEmpty) _run(context, cmds[_index]);
+                },
+                decoration: InputDecoration(
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  hintText: Nav.instance.wide ? tr('Search, create a task or jump anywhere…', 'Busca, crea una tarea o salta a cualquier sitio…') : tr('Search or create…', 'Buscar o crear…'),
+                  hintStyle: TextStyle(color: C.faint, fontWeight: FontWeight.w500),
+                  contentPadding: const EdgeInsets.symmetric(vertical: Sp.lg),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      );
+
+  Widget _chips() => SizedBox(
+        height: 44,
+        child: EdgeFade(
+          horizontal: true,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(Sp.md, Sp.sm, Sp.md, 0),
+            children: [
+              for (final (kind, name, n) in [(null, tr('All', 'Todo'), 0), ..._kinds])
+                Padding(
+                  padding: const EdgeInsets.only(right: Sp.xs),
+                  child: Hover(
+                    onTap: () {
+                      _pick(kind);
+                      _focus.requestFocus();
+                    },
+                    r: R.pill,
+                    on: _only == kind,
+                    padding: const EdgeInsets.symmetric(horizontal: Sp.md),
+                    builder: (h) => Center(
+                      child: Text.rich(
+                        TextSpan(text: name, children: [if (n > 0) TextSpan(text: '  $n', style: TextStyle(color: C.faint))]),
+                        maxLines: 1,
+                        style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: _only == kind || h ? C.text : C.muted),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _nothing() => Padding(
+        padding: const EdgeInsets.all(Sp.x2),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(tr('Nothing here with that name.', 'Aquí no hay nada con ese nombre.'), textAlign: TextAlign.center, style: TextStyle(color: C.muted, fontSize: Fs.sm)),
+          const SizedBox(height: Sp.md),
+          Btn(tr('Search everywhere', 'Buscar en todo'), dense: true, onTap: () => _pick(null)),
+        ]),
+      );
 }

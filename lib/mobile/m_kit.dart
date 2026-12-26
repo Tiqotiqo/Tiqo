@@ -15,11 +15,11 @@ bool debugPhone = false;
 bool get onPhone => debugPhone || (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS));
 
 abstract final class M {
-  static Color get bg => C.light ? const Color(0xFFF3F1EE) : const Color(0xFF0F0E0D);
+  static Color get bg => C.light ? const Color(0xFFE7ECF3) : Dk.bg;
   static Color get card => C.light ? const Color(0xFFFFFFFF) : Dk.s2;
-  static Color get card2 => C.light ? const Color(0xFFF0EEEA) : const Color(0xFF242220);
+  static Color get card2 => C.light ? Lt.fill : Dk.s4;
 
-  static Color get sheet => C.light ? const Color(0xFFF6F4F1) : card;
+  static Color get sheet => C.light ? Lt.s1 : card;
   static Color get tile => C.light ? const Color(0xFFFFFFFF) : card2;
 
   static Color get track => C.light ? const Color(0x17000000) : const Color(0x17FFFFFF);
@@ -48,7 +48,7 @@ abstract final class M {
   static Color get slate => C.slate;
 }
 
-Color get mIcon => C.light ? C.text2 : const Color(0xFFE6E3DE);
+Color get mIcon => C.light ? C.text2 : Dk.text2;
 Color destColor(Dest d) => mIcon;
 
 String destShort(Dest d) => switch (d) {

@@ -205,7 +205,7 @@ class LookMini extends StatelessWidget {
     if (!phone) {
       final r = (s.setting<num>('cornerRadius', 20.0).toDouble() * .5).clamp(3.0, 14.0);
       return ColoredBox(
-        color: _(Lt.bg, Colors.black),
+        color: _(Lt.bg, Dk.bg),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(0, 7, 7, 7),
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -235,7 +235,7 @@ class LookMini extends StatelessWidget {
       );
     }
     return ColoredBox(
-      color: _(const Color(0xFFF3F1EE), const Color(0xFF0F0E0D)),
+      color: _(const Color(0xFFE7ECF3), Dk.bg),
       child: Stack(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(11, 14, 11, 0),
@@ -259,7 +259,7 @@ class LookMini extends StatelessWidget {
           child: Row(children: [
             Expanded(
               child: Container(
-                decoration: BoxDecoration(color: _(const Color(0xFFFBFAF8), const Color(0xFF242220)), borderRadius: BorderRadius.circular(13), border: Border.all(color: _(const Color(0x1A000000), const Color(0x24FFFFFF)), width: .8)),
+                decoration: BoxDecoration(color: _(Lt.s2, Dk.s4), borderRadius: BorderRadius.circular(13), border: Border.all(color: _(const Color(0x1A000000), const Color(0x24FFFFFF)), width: .8)),
                 child: Row(children: [
                   for (final (i, d) in dockTabs(s).indexed) Expanded(child: Icon(i == 0 ? destBold(d) : destLine(d), size: 11, color: i == 0 ? _text : _faint)),
                 ]),

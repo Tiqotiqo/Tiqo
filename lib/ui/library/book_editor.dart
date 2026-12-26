@@ -22,6 +22,7 @@ import '../notes/notes_view.dart' show NoteNav;
 import '../pickers.dart';
 import '../reader/book_files.dart';
 import '../reader/book_open.dart' show readBook;
+import '../reader/reader_page.dart' show bookFormats;
 import '../../mobile/m_sheet.dart' show mSheets;
 import 'book_art.dart';
 import 'book_intake.dart' show giveFile, pickBooks;
@@ -385,7 +386,7 @@ class _BookEditorState extends State<_BookEditor> {
       ),
       if (_isNew && BookFiles.ready && _query.text.trim().isEmpty) ...[
         const SizedBox(height: Sp.sm),
-        _FileRow(tr('I have the file', 'Tengo el archivo'), tr('EPUB or PDF, to read it right here', 'EPUB o PDF, para leerlo aquí mismo'), _fromFile),
+        _FileRow(tr('I have the file', 'Tengo el archivo'), bookFormats(), _fromFile),
       ],
       const SizedBox(height: Sp.md),
       if (_hits.isNotEmpty)
@@ -522,7 +523,7 @@ class _BookEditorState extends State<_BookEditor> {
       if (b != null && BookFiles.ready) ...[
         if (!b.hasFile) ...[
           const SizedBox(height: Sp.lg),
-          _FileRow(tr('Add its file and read it here', 'Añade su archivo y léelo aquí'), tr('Your EPUB or PDF. It stays on your device.', 'Tu EPUB o tu PDF. No sale de tu dispositivo.'), _file),
+          _FileRow(tr('Add its file and read it here', 'Añade su archivo y léelo aquí'), tr('EPUB, PDF, Kindle, comic… It stays on your device.', 'EPUB, PDF, Kindle, cómic… No sale de tu dispositivo.'), _file),
         ] else ...[
           dialogLabel(tr('File', 'Archivo')),
           Row(children: [

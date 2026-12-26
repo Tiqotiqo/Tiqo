@@ -568,11 +568,9 @@ class StrikeText extends StatelessWidget {
       child: label,
       builder: (context, t, child) {
         if (t <= 0) return child!;
-        return LayoutBuilder(
-          builder: (context, c) => CustomPaint(
-            foregroundPainter: _StrikePainter(text, st, MediaQuery.textScalerOf(context), maxLines, c.maxWidth, t, color ?? st.color ?? C.faint, thickness),
-            child: child,
-          ),
+        return CustomPaint(
+          foregroundPainter: _StrikePainter(text, st, MediaQuery.textScalerOf(context), maxLines, t, color ?? st.color ?? C.faint, thickness),
+          child: child,
         );
       },
     );
@@ -603,12 +601,11 @@ Path brushStroke(Path line, double t, double width, {int seed = 0}) {
 }
 
 class _StrikePainter extends CustomPainter {
-  _StrikePainter(this.text, this.style, this.scaler, this.maxLines, this.maxWidth, this.t, this.color, this.thickness);
+  _StrikePainter(this.text, this.style, this.scaler, this.maxLines, this.t, this.color, this.thickness);
   final String text;
   final TextStyle style;
   final TextScaler scaler;
   final int maxLines;
-  final double maxWidth;
   final double t;
   final Color color;
   final double thickness;
@@ -616,7 +613,7 @@ class _StrikePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final tp = TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: maxLines, ellipsis: '…')
-      ..layout(maxWidth: maxWidth.isFinite ? maxWidth : size.width);
+      ..layout(maxWidth: size.width + .01);
     final lines = tp.computeLineMetrics();
     tp.dispose();
     final total = lines.fold<double>(0, (a, l) => a + l.width);
@@ -635,7 +632,7 @@ class _StrikePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_StrikePainter o) => o.t != t || o.text != text || o.color != color || o.maxWidth != maxWidth;
+  bool shouldRepaint(_StrikePainter o) => o.t != t || o.text != text || o.color != color || o.style != style;
 }
 
 

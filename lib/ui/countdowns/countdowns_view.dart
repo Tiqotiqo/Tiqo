@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -20,9 +22,31 @@ import '../today/day_sentence.dart' show SentenceFact, SentenceText;
 
 const _glyphs = ['confetti', 'cake', 'plane', 'ring', 'student', 'beach', 'tree', 'heart', 'flag', 'calendar', 'rocket', 'baby', 'gift'];
 
-class CountdownsView extends StatelessWidget {
+class CountdownsView extends StatefulWidget {
   const CountdownsView({super.key, this.onMenu});
   final VoidCallback? onMenu;
+
+  @override
+  State<CountdownsView> createState() => _CountdownsViewState();
+}
+
+class _CountdownsViewState extends State<CountdownsView> {
+  Timer? _next;
+
+  @override
+  void dispose() {
+    _next?.cancel();
+    super.dispose();
+  }
+
+  void _wake(DateTime now, Iterable<Countdown> items) {
+    _next?.cancel();
+    final live = items.any((c) => c.hasTime && c.daysFrom(now) == 0);
+    final at = live ? DateTime(now.year, now.month, now.day, now.hour, now.minute + 1) : DateTime(now.year, now.month, now.day + 1);
+    _next = Timer(at.difference(now) + const Duration(milliseconds: 50), () {
+      if (mounted) setState(() {});
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +59,7 @@ class CountdownsView extends StatelessWidget {
         if ((da < 0) != (db < 0)) return da < 0 ? 1 : -1;
         return da.abs().compareTo(db.abs());
       });
+    _wake(today, items);
     final next = items.where((c) => c.daysFrom(today) >= 0).firstOrNull;
     final left = next?.daysFrom(today) ?? 0;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -42,7 +67,7 @@ class CountdownsView extends StatelessWidget {
       PageHead(
         title: tr('Countdowns', 'Cuentas atrás'),
         sub: items.isEmpty ? tr('The dates that matter', 'Las fechas que importan') : '${items.length} ${items.length == 1 ? tr('date', 'fecha') : tr('dates', 'fechas')}',
-        onMenu: onMenu,
+        onMenu: widget.onMenu,
       ),
       if (next != null)
         Padding(
@@ -192,7 +217,7 @@ class CountdownsView extends StatelessWidget {
       }),
     );
     final title0 = titleC.text.trim();
-    if (r == 'ok' && title0.isNotEmpty) {
+    if (r == 'ok') {
       final x = c ?? Countdown(id: newId(), title: '', date: date);
       x
         ..title = title0
@@ -203,7 +228,8 @@ class CountdownsView extends StatelessWidget {
       s.saveCountdown(x);
     } else if (r == 'delete' && c != null) {
       s.deleteCountdown(c);
-      if (context.mounted) toast(context, tr('Deleted', 'Borrada'), undo: true);
+      // ignore: use_build_context_synchronously
+      toast(context, tr('Countdown deleted', 'Cuenta atrás borrada'), undo: true, many: (n) => n == 1 ? tr('Countdown deleted', 'Cuenta atrás borrada') : tr('$n countdowns deleted', '$n cuentas atrás borradas'));
     }
   }
 }

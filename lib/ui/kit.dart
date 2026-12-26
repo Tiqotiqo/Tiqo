@@ -21,12 +21,15 @@ import '../app/native/win_native.dart' show hasNativeWindow;
 import 'common.dart';
 import 'glyph.dart';
 import 'menu.dart';
+import 'snap.dart';
 import '../app/shell.dart' show DragArea;
 import '../app/lang.dart';
 import '../app/native/glass.dart' show WindowGlass;
 import '../app/wallpaper.dart' show Wallpaper;
 
 export '../app/tokens.dart';
+export 'loading.dart' show BlockLoader;
+export 'snap.dart';
 export 'menu.dart' show MenuOpt, menuAt;
 
 Color get kBackdrop => WindowGlass.on ? C.bg.withValues(alpha: WindowGlass.frame) : Wallpaper.instance.picture && Wallpaper.instance.hasImage ? Colors.transparent : C.bg;
@@ -236,7 +239,7 @@ class _HoverState extends State<Hover> {
   @override
   Widget build(BuildContext context) {
     final h = _over || _MenuHot.of(context);
-    final base = widget.color ?? Colors.transparent;
+    final base = widget.color ?? widget.hoverColor.withValues(alpha: 0);
     final hov = Color.alphaBlend(widget.hoverColor, base);
     final touch = touchUI(context);
     final bg = widget.on ? Color.alphaBlend(widget.onColor, base) : (_down ? (touch ? Color.alphaBlend(C.hover, base) : Color.alphaBlend(widget.hoverColor, hov)) : (h && !touch ? hov : base));
@@ -269,7 +272,7 @@ class _HoverState extends State<Hover> {
             duration: const Duration(milliseconds: 110),
             curve: Mo.enter,
             child: AnimatedContainer(
-              duration: _down ? const Duration(milliseconds: 60) : (touch ? const Duration(milliseconds: 260) : Mo.fast),
+              duration: _down || (h && !touch && !widget.depth) ? const Duration(milliseconds: 60) : (touch ? const Duration(milliseconds: 260) : Mo.fast),
               curve: Mo.ease,
               padding: widget.padding,
               decoration: sqBox(
@@ -820,8 +823,8 @@ class _PillState<T> extends State<_Pill<T>> with SingleTickerProviderStateMixin 
     final st = TextStyle(fontSize: h >= 36 ? Fs.md : Fs.sm, fontWeight: FontWeight.w600, letterSpacing: -.2, height: 1, color: ink);
     final labelLeft = closed / 2 + icon / 2 + gap;
     final open = labelLeft + _labelW(st) + gap + 2;
-    final idle = C.light ? (_down || _hover ? C.s7 : C.s6) : (_down ? const Color(0xFF343437) : (_hover ? const Color(0xFF303033) : const Color(0xFF242426)));
-    final idleInk = C.light ? (_hover ? C.text2 : C.muted) : (_hover ? const Color(0xFFB8B8BC) : const Color(0xFF9B9B9F));
+    final idle = C.light ? (_down || _hover ? C.s7 : C.s6) : (_down || _hover ? C.s7 : C.s4);
+    final idleInk = _hover ? C.text2 : C.muted;
     return Semantics(
       selected: widget.on,
       button: true,
@@ -1025,13 +1028,14 @@ class _HoldButtonState extends State<HoldButton> with SingleTickerProviderStateM
 }
 
 class Chip2 extends StatelessWidget {
-  const Chip2(this.label, {super.key, this.icon, this.color, this.onTap, this.on = false, this.raised = false, this.tall = false});
+  const Chip2(this.label, {super.key, this.icon, this.mark, this.color, this.onTap, this.on = false, this.raised = false, this.tall = false});
   final String label;
 
   final bool tall;
 
   final bool raised;
   final IconData? icon;
+  final Widget? mark;
   final Color? color;
   final VoidCallback? onTap;
   final bool on;
@@ -1045,7 +1049,7 @@ class Chip2 extends StatelessWidget {
       color: on ? (color == null ? (raised ? C.picked : C.s7) : c.withValues(alpha: raised && !C.light ? .24 : .14)) : (raised ? C.s6 : (C.light && MediaQuery.sizeOf(context).width < 600 ? C.fillHot : C.fill)),
       padding: EdgeInsets.symmetric(horizontal: tall ? 14 : 10, vertical: tall ? 13 : 5),
       builder: (h) => Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[Icon(icon, size: 13, color: C.ink(c)), const SizedBox(width: 6)],
+        if (mark != null) ...[mark!, const SizedBox(width: 6)] else if (icon != null) ...[Icon(icon, size: 13, color: C.ink(c)), const SizedBox(width: 6)],
         Flexible(
           child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: on || h ? C.text : C.text2, height: 1.25, leadingDistribution: TextLeadingDistribution.even)),
         ),
@@ -1096,11 +1100,11 @@ class _BtnState extends State<Btn> {
                 ? C.red
                 : (hot || !w.ghost ? C.text : C.muted);
     final bg = w.primary
-        ? (off ? C.s7 : (hot ? (C.light ? const Color(0xFF34343A) : const Color(0xFFEDEDED)) : C.primary))
+        ? (off ? C.s7 : (hot ? C.primaryHot : C.primary))
         : w.fill != null
         ? (hot ? Color.alphaBlend(C.hover, w.fill!) : w.fill!)
         : w.pill
-            ? (hot ? (C.light ? C.fillHot : const Color(0xFF2E2E2E)) : (C.light ? (phone ? C.fillHot : C.fill) : C.s7))
+            ? (hot ? (C.light ? C.fillHot : C.picked) : (C.light ? (phone ? C.fillHot : C.fill) : C.s7))
             : (w.ghost ? (hot ? C.hover : Colors.transparent) : (phone ? M.card2 : (hot ? C.fillHot : C.fill)));
     const r = R.pill;
     final h = w.pill || touchUI(context) ? 40.0 : (w.dense ? 28.0 : 32.0);
@@ -1569,48 +1573,6 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter o) => o.v != v || o.c != c;
 }
 
-class BlockLoader extends StatefulWidget {
-  const BlockLoader({super.key, this.color, this.size = 5});
-  final Color? color;
-  final double size;
-  @override
-  State<BlockLoader> createState() => _BlockLoaderState();
-}
-
-class _BlockLoaderState extends State<BlockLoader> {
-  late final Timer _t;
-  int _i = 0;
-  @override
-  void initState() {
-    super.initState();
-    _t = Timer.periodic(const Duration(milliseconds: 110), (_) {
-      if (mounted) setState(() => _i++);
-    });
-  }
-
-  @override
-  void dispose() {
-    _t.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = widget.color ?? Tq.of(context).accent;
-    return RepaintBoundary(
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        for (var k = 0; k < 4; k++)
-          Container(
-            width: widget.size,
-            height: widget.size,
-            margin: const EdgeInsets.only(right: 3),
-            color: c.withValues(alpha: (_i % 6) == k ? 1 : ((_i % 6) - 1 == k ? .5 : .15)),
-          ),
-      ]),
-    );
-  }
-}
-
 Future<T?> showSqDialog<T>(BuildContext context, {required Widget Function(BuildContext) builder, double width = 460, bool scroll = false}) =>
     mSheets(context) ? showMSheet<T>(context, builder: builder, scroll: scroll) : _sqDialog<T>(context, builder: builder, width: width, scroll: scroll);
 
@@ -1621,7 +1583,7 @@ Future<T?> _sqDialog<T>(BuildContext context, {required Widget Function(BuildCon
         curve: Mo.ease,
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
         child: SafeArea(
-        child: Center(
+        child: SnapAlign(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: width),
           child: Padding(

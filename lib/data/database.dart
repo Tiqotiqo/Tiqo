@@ -8,7 +8,7 @@ import '../app/tokens.dart' show upColor;
 const _uuid = Uuid();
 String dbId() => _uuid.v4().substring(0, 8);
 
-enum PropType { text, number, select, multi, date, check, url, progress, rating, file }
+enum PropType { text, number, select, multi, date, check, url, progress, rating, file, image }
 
 String propTypeLabel(PropType t) => switch (t) {
       PropType.text => tr('Text', 'Texto'),
@@ -21,6 +21,7 @@ String propTypeLabel(PropType t) => switch (t) {
       PropType.progress => tr('Progress', 'Progreso'),
       PropType.rating => tr('Rating', 'Valoración'),
       PropType.file => tr('File', 'Archivo'),
+      PropType.image => tr('Image', 'Imagen'),
     };
 
 class DbOption {
@@ -70,7 +71,85 @@ class DbRow {
       );
 }
 
-enum ViewKind { table, list, board, gallery, calendar, timeline }
+enum ViewKind { table, list, board, gallery, calendar, timeline, canvas }
+
+enum CoverShape {
+  tall(2 / 3),
+  wide(16 / 10),
+  square(1);
+
+  const CoverShape(this.ratio);
+  final double ratio;
+}
+
+class DbZone {
+  DbZone({required this.id, this.name = '', required this.x, required this.y, required this.w, required this.h, this.color});
+  final String id;
+  String name;
+  double x, y, w, h;
+  int? color;
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'x': x.round(), 'y': y.round(), 'w': w.round(), 'h': h.round(), 'color': ?color};
+  factory DbZone.fromJson(Map m) {
+    double n(String k, double or) => (m[k] as num?)?.toDouble() ?? or;
+    return DbZone(id: '${m['id'] ?? dbId()}', name: '${m['name'] ?? ''}', x: n('x', 0), y: n('y', 0), w: n('w', 320), h: n('h', 240), color: (m['color'] as num?)?.toInt());
+  }
+}
+
+class DbLink {
+  DbLink(this.from, this.to, {this.label = ''});
+  final String from, to;
+  String label;
+
+  Map<String, dynamic> toJson() => {'from': from, 'to': to, if (label.isNotEmpty) 'label': label};
+}
+
+class DbSpread {
+  DbSpread({Map<String, (double, double, double)>? places, List<DbLink>? links, List<DbZone>? zones, this.cam})
+      : places = places ?? {},
+        links = links ?? [],
+        zones = zones ?? [];
+
+  static const wide = 220.0;
+
+  final Map<String, (double, double, double)> places;
+  final List<DbLink> links;
+  final List<DbZone> zones;
+
+  (double, double, double)? cam;
+
+  bool get isEmpty => places.isEmpty && links.isEmpty && zones.isEmpty && cam == null;
+
+  Map<String, dynamic> toJson() => {
+        'at': {for (final e in places.entries) e.key: [e.value.$1.round(), e.value.$2.round(), e.value.$3.round()]},
+        if (links.isNotEmpty) 'links': [for (final l in links) l.toJson()],
+        if (zones.isNotEmpty) 'zones': [for (final z in zones) z.toJson()],
+        if (cam case final c?) 'cam': [c.$1.round(), c.$2.round(), c.$3],
+      };
+
+  factory DbSpread.fromJson(Object? v) {
+    final m = v is Map ? v : const {};
+    (double, double, double)? three(Object? o) => o is List && o.length == 3 && o.every((n) => n is num) ? ((o[0] as num).toDouble(), (o[1] as num).toDouble(), (o[2] as num).toDouble()) : null;
+    return DbSpread(
+      places: {for (final e in (m['at'] is Map ? m['at'] as Map : const {}).entries) if (three(e.value) case final p?) '${e.key}': p},
+      links: [for (final l in (m['links'] is List ? m['links'] as List : const [])) if (l is Map && l['from'] is String && l['to'] is String) DbLink(l['from'] as String, l['to'] as String, label: '${l['label'] ?? ''}')],
+      zones: [for (final z in (m['zones'] is List ? m['zones'] as List : const [])) if (z is Map) DbZone.fromJson(z)],
+      cam: three(m['cam']),
+    );
+  }
+
+  void take(DbSpread o) {
+    places
+      ..clear()
+      ..addAll(o.places);
+    links
+      ..clear()
+      ..addAll(o.links);
+    zones
+      ..clear()
+      ..addAll(o.zones);
+  }
+}
 
 enum FilterOp { contains, notContains, isEmpty, notEmpty, equals, notEquals, greater, less, checked, unchecked }
 
@@ -92,6 +171,7 @@ List<FilterOp> opsFor(PropType t) => switch (t) {
       PropType.number || PropType.progress || PropType.rating || PropType.date => [FilterOp.equals, FilterOp.greater, FilterOp.less, FilterOp.isEmpty, FilterOp.notEmpty],
       PropType.select => [FilterOp.equals, FilterOp.notEquals, FilterOp.isEmpty, FilterOp.notEmpty],
       PropType.multi => [FilterOp.contains, FilterOp.notContains, FilterOp.isEmpty, FilterOp.notEmpty],
+      PropType.image => [FilterOp.notEmpty, FilterOp.isEmpty],
       PropType.check => [FilterOp.checked, FilterOp.unchecked],
     };
 
@@ -108,11 +188,12 @@ class DbFilter {
 }
 
 class DbView {
-  DbView({required this.id, required this.name, this.kind = ViewKind.table, List<DbFilter>? filters, this.sortProp, this.asc = true, this.groupProp, this.dateProp, this.endProp, this.zoom, List<String>? hidden, Map<String, double>? widths, Map<String, String>? calcs})
+  DbView({required this.id, required this.name, this.kind = ViewKind.table, List<DbFilter>? filters, this.sortProp, this.asc = true, this.groupProp, this.dateProp, this.endProp, this.zoom, List<String>? hidden, Map<String, double>? widths, Map<String, String>? calcs, this.cover, this.shape, DbSpread? spread})
       : filters = filters ?? [],
         hidden = hidden ?? [],
         widths = widths ?? {},
-        calcs = calcs ?? {};
+        calcs = calcs ?? {},
+        spread = spread ?? DbSpread();
   final String id;
   String name;
   ViewKind kind;
@@ -126,6 +207,10 @@ class DbView {
   final List<String> hidden;
   final Map<String, double> widths;
   final Map<String, String> calcs;
+
+  String? cover;
+  CoverShape? shape;
+  final DbSpread spread;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -141,6 +226,9 @@ class DbView {
         if (hidden.isNotEmpty) 'hidden': hidden,
         if (widths.isNotEmpty) 'widths': widths,
         if (calcs.isNotEmpty) 'calcs': calcs,
+        'cover': ?cover,
+        'shape': ?shape?.name,
+        if (!spread.isEmpty) 'spread': spread.toJson(),
       };
   factory DbView.fromJson(Map m) => DbView(
         id: m['id'] as String,
@@ -156,6 +244,9 @@ class DbView {
         hidden: [for (final h in (m['hidden'] as List? ?? const [])) '$h'],
         widths: {for (final e in (m['widths'] as Map? ?? const {}).entries) '${e.key}': (e.value as num).toDouble()},
         calcs: {for (final e in (m['calcs'] as Map? ?? const {}).entries) '${e.key}': '${e.value}'},
+        cover: m['cover'] as String?,
+        shape: CoverShape.values.asNameMap()[m['shape']],
+        spread: DbSpread.fromJson(m['spread']),
       );
 }
 
@@ -181,6 +272,14 @@ class Database {
   DbProp? prop(String? id) => props.where((p) => p.id == id).firstOrNull;
   DbView view(String? id) => views.where((v) => v.id == id).firstOrNull ?? views.first;
   DbRow? row(String id) => rows.where((r) => r.id == id).firstOrNull;
+  DbProp? get firstImage => props.where((p) => p.type == PropType.image).firstOrNull;
+
+  DbProp? coverOf(DbView v) {
+    if (v.cover == '') return null;
+    final p = prop(v.cover);
+    return p != null && p.type == PropType.image ? p : firstImage;
+  }
+
   String rowTitle(DbRow r) => '${r.cells[titleProp.id] ?? ''}'.trim();
 
   factory Database.blank({String name = ''}) {
@@ -217,6 +316,11 @@ class Database {
     );
     if (d.props.isEmpty) d.props.add(DbProp(id: dbId(), name: tr('Name', 'Nombre'), type: PropType.text));
     if (d.views.isEmpty) d.views.add(DbView(id: dbId(), name: tr('Table', 'Tabla')));
+    final known = {for (final r in d.rows) r.id};
+    for (final v in d.views) {
+      v.spread.places.removeWhere((id, _) => !known.contains(id));
+      v.spread.links.removeWhere((l) => !known.contains(l.from) || !known.contains(l.to));
+    }
     return d;
   }
 
@@ -238,6 +342,7 @@ class Database {
       if (v.groupProp == p.id) v.groupProp = null;
       if (v.dateProp == p.id) v.dateProp = null;
       if (v.endProp == p.id) v.endProp = null;
+      if (v.cover == p.id) v.cover = null;
       v.hidden.remove(p.id);
       v.widths.remove(p.id);
       v.calcs.remove(p.id);
@@ -249,6 +354,7 @@ class Database {
     for (final r in rows) {
       final old = r.cells[p.id];
       if (old == null) continue;
+      if (old is Map && (to == PropType.file || (to == PropType.image && isImageName('${old['name']}')))) continue;
       final text = cellText(p, old);
       r.cells[p.id] = convertCell(text, to, p);
       if (r.cells[p.id] == null) r.cells.remove(p.id);
@@ -259,6 +365,7 @@ class Database {
       if (v.groupProp == p.id && !groupable(p)) v.groupProp = null;
       if (v.dateProp == p.id && to != PropType.date) v.dateProp = null;
       if (v.endProp == p.id && to != PropType.date) v.endProp = null;
+      if (v.cover == p.id && to != PropType.image) v.cover = null;
       if (!calcsFor(to).contains(v.calcs[p.id])) v.calcs.remove(p.id);
     }
   }
@@ -308,6 +415,9 @@ Map<String, Object?> copyCells(Map<String, Object?> cells) => (jsonDecode(jsonEn
 
 Map<String, Object?> fileCell(String name, {String? path, int size = 0, String? blob}) => {'name': name, 'path': ?path, 'size': size, 'blob': ?blob};
 
+const _images = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'};
+bool isImageName(String name) => _images.contains(name.split('.').last.toLowerCase());
+
 bool groupable(DbProp p) => p.type == PropType.select || p.type == PropType.check;
 
 Object? convertCell(String text, PropType to, DbProp p) {
@@ -332,6 +442,7 @@ Object? convertCell(String text, PropType to, DbProp p) {
     case PropType.select:
       return optionFor(p, t.split(',').first.trim()).id;
     case PropType.file:
+    case PropType.image:
       return null;
     case PropType.multi:
       return [for (final s in t.split(',')) if (s.trim().isNotEmpty) optionFor(p, s.trim()).id];
@@ -354,7 +465,7 @@ String cellText(DbProp p, Object? v) {
     PropType.check => v == true ? tr('Yes', 'Sí') : '',
     PropType.progress => v is num ? '${v.round()} %' : '',
     PropType.rating => v is num && v > 0 ? '★' * v.round() : '',
-    PropType.file => v is Map ? '${v['name'] ?? ''}' : '$v',
+    PropType.file || PropType.image => v is Map ? '${v['name'] ?? ''}' : '$v',
     PropType.number => v is num ? (v == v.roundToDouble() ? '${v.toInt()}' : '$v') : '$v',
     _ => '$v',
   };
@@ -384,6 +495,7 @@ bool rowMatches(Database db, DbRow r, DbFilter f) {
     case PropType.text:
     case PropType.url:
     case PropType.file:
+    case PropType.image:
       final has = cellText(p, v).toLowerCase().contains('$want'.toLowerCase());
       return f.op == FilterOp.notContains ? !has : has;
     case PropType.multi:
@@ -540,17 +652,40 @@ String dbMarkdown(Database db, DbView v) {
   ].join('\n');
 }
 
-const dbTemplates = ['courses', 'readings', 'projects', 'vocabulary', 'watch'];
+const dbTemplates = ['courses', 'readings', 'projects', 'vocabulary', 'collection'];
+
+const dbCollections = ['watch', 'manga', 'books', 'games', 'music', 'mixed'];
 
 String templateName(String key) => switch (key) {
       'courses' => tr('Courses', 'Cursos'),
       'readings' => tr('Readings and papers', 'Lecturas y artículos'),
       'vocabulary' => tr('Vocabulary', 'Vocabulario'),
       'projects' => tr('Projects', 'Proyectos'),
+      'collection' => tr('Movies, manga, games…', 'Películas, manga, juegos…'),
+      'manga' => tr('Manga and comics', 'Manga y cómics'),
+      'books' => tr('Books', 'Libros'),
+      'games' => tr('Games', 'Juegos'),
+      'music' => tr('Music', 'Música'),
+      'mixed' => tr('My collection', 'Mi colección'),
       _ => tr('Movies and shows', 'Películas y series'),
     };
 
+String templateSays(String key) => switch (key) {
+      'courses' => tr('Teacher, credits and grade', 'Profesor, créditos y nota'),
+      'readings' => tr('Authors, topic and where you are', 'Autores, tema y por dónde vas'),
+      'vocabulary' => tr('Meaning, example and how it is going', 'Significado, ejemplo y cómo la llevas'),
+      'projects' => tr('Next step, dates and progress', 'Siguiente paso, fechas y avance'),
+      'collection' => tr('With covers, and where you left off', 'Con portadas y por dónde vas'),
+      'manga' => tr('The chapter you are on', 'El capítulo por el que vas'),
+      'books' => tr('Author and page', 'Autor y página'),
+      'games' => tr('Platform and hours', 'Plataforma y horas'),
+      'music' => tr('Artist and year', 'Artista y año'),
+      'mixed' => tr('A bit of everything, in one place', 'De todo un poco, en un solo sitio'),
+      _ => tr('Episode, rating and where to watch', 'Episodio, valoración y dónde verla'),
+    };
+
 Database dbFromTemplate(String key) {
+  if (key == 'collection') key = 'mixed';
   final d = Database.blank(name: templateName(key));
   d.props.removeRange(1, d.props.length);
   d.rows.clear();
@@ -562,6 +697,12 @@ Database dbFromTemplate(String key) {
     return p;
   }
 
+  DbProp state(String todo, String doing, String done, [String? extra]) => sel(tr('Status', 'Estado'), [(todo, 8), (doing, 0), if (extra != null) (extra, 5), (done, 2), (tr('Dropped', 'Lo dejé'), 7)]);
+  void cover() => d.addProp(PropType.image, name: tr('Cover', 'Portada'));
+  void rated() => d.addProp(PropType.rating, name: tr('Rating', 'Valoración'));
+  void where() => d.addProp(PropType.text, name: tr('Where', 'Dónde'));
+
+  DbProp? group;
   switch (key) {
     case 'courses':
       d.icon = 'sol:squareAcademicCap';
@@ -589,28 +730,83 @@ Database dbFromTemplate(String key) {
       d.titleProp.name = tr('Word', 'Palabra');
       d.addProp(PropType.text, name: tr('Meaning', 'Significado'));
       sel(tr('Language', 'Idioma'), [(tr('English', 'Inglés'), 0), (tr('German', 'Alemán'), 3)]);
+      group = sel(tr('How it is going', 'Cómo la llevo'), [(tr('New', 'Nueva'), 8), (tr('Halfway', 'A medias'), 6), (tr('I know it', 'Me la sé'), 2)]);
+      d.addProp(PropType.text, name: tr('Example', 'Ejemplo'));
       d.addProp(PropType.multi, name: tr('Tags', 'Etiquetas'));
-      d.addProp(PropType.check, name: tr('Learned', 'Aprendida'));
     case 'projects':
       d.icon = 'sol:folderWithFiles';
       sel(tr('Status', 'Estado'), [(tr('Idea', 'Idea'), 8), (tr('Doing', 'En curso'), 0), (tr('Done', 'Hecho'), 2)]);
       d.addProp(PropType.date, name: tr('Due', 'Fecha'));
       d.addProp(PropType.progress, name: tr('Progress', 'Progreso'));
       d.addProp(PropType.url, name: tr('Link', 'Enlace'));
+      d.addProp(PropType.text, name: tr('Next step', 'Siguiente paso'));
+    case 'manga':
+      d.icon = 'sol:bookBookmarkMinimalistic';
+      d.titleProp.name = tr('Title', 'Título');
+      cover();
+      group = state(tr('To read', 'Por leer'), tr('Reading', 'Leyendo'), tr('Finished', 'Terminado'), tr('Up to date', 'Al día'));
+      d.addProp(PropType.number, name: tr('Chapter', 'Capítulo'));
+      sel(tr('Type', 'Tipo'), [('Manga', 4), ('Manhwa', 5), (tr('Comic', 'Cómic'), 3), (tr('Light novel', 'Novela ligera'), 1)]);
+      rated();
+      where();
+    case 'books':
+      d.icon = 'sol:book';
+      d.titleProp.name = tr('Title', 'Título');
+      cover();
+      d.addProp(PropType.text, name: tr('Author', 'Autor'));
+      group = state(tr('To read', 'Por leer'), tr('Reading', 'Leyendo'), tr('Read', 'Leído'));
+      d.addProp(PropType.number, name: tr('Page', 'Página'));
+      rated();
+      where();
+    case 'games':
+      d.icon = 'sol:gamepad';
+      d.titleProp.name = tr('Game', 'Juego');
+      cover();
+      group = state(tr('To play', 'Por jugar'), tr('Playing', 'Jugando'), tr('Finished', 'Terminado'));
+      d.addProp(PropType.multi, name: tr('Platform', 'Plataforma'));
+      d.addProp(PropType.text, name: tr('Where I am', 'Por dónde voy'));
+      d.addProp(PropType.number, name: tr('Hours', 'Horas'));
+      rated();
+    case 'music':
+      d.icon = 'sol:musicNote';
+      d.titleProp.name = tr('Title', 'Título');
+      cover();
+      d.addProp(PropType.text, name: tr('Artist', 'Artista'));
+      sel(tr('Type', 'Tipo'), [(tr('Album', 'Disco'), 4), (tr('Song', 'Canción'), 0), (tr('Concert', 'Concierto'), 3)]);
+      group = sel(tr('Status', 'Estado'), [(tr('To hear', 'Por escuchar'), 8), (tr('On repeat', 'En bucle'), 0), (tr('Heard', 'Escuchado'), 2)]);
+      d.addProp(PropType.number, name: tr('Year', 'Año'));
+      rated();
+      d.addProp(PropType.url, name: tr('Link', 'Enlace'));
+    case 'mixed':
+      d.icon = 'sol:galleryWide';
+      d.titleProp.name = tr('Title', 'Título');
+      cover();
+      sel(tr('Type', 'Tipo'), [(tr('Movie', 'Película'), 4), (tr('Show', 'Serie'), 1), ('Anime', 7), ('Manga', 3), (tr('Book', 'Libro'), 2), (tr('Game', 'Juego'), 0), (tr('Music', 'Música'), 6)]);
+      group = state(tr('Pending', 'Pendiente'), tr('On it', 'En ello'), tr('Finished', 'Terminado'));
+      d.addProp(PropType.text, name: tr('Where I am', 'Por dónde voy'));
+      rated();
+      where();
     default:
       d.icon = 'sol:videocamera';
       d.titleProp.name = tr('Title', 'Título');
-      sel(tr('Type', 'Tipo'), [(tr('Movie', 'Película'), 4), (tr('Show', 'Serie'), 1)]);
+      cover();
+      sel(tr('Type', 'Tipo'), [(tr('Movie', 'Película'), 4), (tr('Show', 'Serie'), 1), ('Anime', 7), (tr('Documentary', 'Documental'), 5)]);
+      group = state(tr('To watch', 'Por ver'), tr('Watching', 'Viendo'), tr('Watched', 'Vista'));
+      d.addProp(PropType.text, name: tr('Episode', 'Episodio'));
+      rated();
+      where();
       d.addProp(PropType.number, name: tr('Year', 'Año'));
-      d.addProp(PropType.rating, name: tr('Rating', 'Valoración'));
-      d.addProp(PropType.check, name: tr('Watched', 'Vista'));
   }
-  final status = d.props.where((p) => p.type == PropType.select).firstOrNull;
+  if (d.firstImage != null) {
+    d.views.insert(0, DbView(id: dbId(), name: tr('Gallery', 'Galería'), kind: ViewKind.gallery, shape: key == 'music' ? CoverShape.square : CoverShape.tall));
+  }
+  final status = group ?? d.props.where((p) => p.type == PropType.select).firstOrNull;
   if (status != null) d.views.add(DbView(id: dbId(), name: tr('Board', 'Tablero'), kind: ViewKind.board, groupProp: status.id));
   final date = d.props.where((p) => p.type == PropType.date).firstOrNull;
   if (date != null) d.views.add(DbView(id: dbId(), name: tr('Calendar', 'Calendario'), kind: ViewKind.calendar, dateProp: date.id));
   if (key == 'projects' && date != null) d.views.add(DbView(id: dbId(), name: tr('Timeline', 'Cronograma'), kind: ViewKind.timeline, dateProp: date.id));
   if (d.props.any((p) => p.type == PropType.file)) d.views.add(DbView(id: dbId(), name: tr('Gallery', 'Galería'), kind: ViewKind.gallery));
+  if (d.firstImage != null) return d;
   for (var i = 0; i < 3; i++) {
     d.addRow();
   }

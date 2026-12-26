@@ -20,7 +20,7 @@ BuildContext _root(BuildContext c) => Nav.instance.navigatorKey.currentContext ?
 
 void deletePostIt(BuildContext context, PostIt p) {
   AppState.instance.deletePostIt(p);
-  toast(_root(context), tr('Sticky note deleted', 'Post-it borrado'), undo: true);
+  toast(_root(context), tr('Sticky note deleted', 'Post-it borrado'), many: (n) => n == 1 ? tr('Sticky note deleted', 'Post-it borrado') : tr('$n sticky notes deleted', '$n post-its borrados'), undo: true);
 }
 
 Future<void> newPostIt(BuildContext context, {String? on}) => _edit(context, null, on);
@@ -342,9 +342,8 @@ class PostItLayer extends StatelessWidget {
           builder: (context, on, _) {
             if (mSheets(context)) return const SizedBox.shrink();
             final win = MediaQuery.sizeOf(context).width;
-            final studio = context.select<AppState, dynamic>((s) => s.setting('layout', 'studio')) == 'studio';
             final task = context.select<Nav, bool>((n) => n.openTask != null);
-            final panel = !task || win < 900 ? 0.0 : (win > 1400 ? (studio ? 360.0 : 400.0) : (studio ? 330.0 : 360.0)) + Sp.sm;
+            final panel = !task || win < 900 ? 0.0 : (win > 1400 ? 360.0 : 330.0) + Sp.sm;
             return AnimatedPositioned(
               duration: reduceMotion ? Duration.zero : Mo.panel,
               curve: Mo.settle,

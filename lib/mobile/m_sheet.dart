@@ -89,11 +89,12 @@ class _Grabber extends StatelessWidget {
 }
 
 class MAction<T> {
-  const MAction(this.value, this.label, {this.icon, this.danger = false, this.group = 0, this.selected = false, this.sub, this.color});
+  const MAction(this.value, this.label, {this.icon, this.mark, this.danger = false, this.group = 0, this.selected = false, this.sub, this.color});
   final T value;
   final String label;
   final String? sub;
   final IconData? icon;
+  final Widget? mark;
   final Color? color;
   final bool danger;
   final bool selected;
@@ -171,7 +172,7 @@ class _ActionRow<T> extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(children: [
             if (o.icon != null) ...[
-              SizedBox(width: 22, child: Icon(o.icon, size: 20, color: o.danger ? M.red : (o.color == null ? C.text2 : C.ink(o.color!)))),
+              SizedBox(width: 22, child: o.mark == null ? Icon(o.icon, size: 20, color: o.danger ? M.red : (o.color == null ? C.text2 : C.ink(o.color!))) : Center(child: o.mark)),
               const SizedBox(width: 14),
             ] else
               const SizedBox(width: 4),

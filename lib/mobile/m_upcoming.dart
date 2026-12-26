@@ -30,7 +30,7 @@ class MUpcoming extends StatelessWidget {
     final last = addDays(today, _horizon);
     final by = <DateTime, List<Task>>{};
     for (final t in s.tasks.values) {
-      if (t.deletedAt != null || t.isNote || t.template || t.due == null || !t.isOpen) continue;
+      if (t.deletedAt != null || t.isNote || t.template || t.due == null || !t.shownOpen) continue;
       final d = dateOnly(t.due!);
       if (!d.isAfter(today) || d.isAfter(last)) continue;
       by.putIfAbsent(d, () => []).add(t);

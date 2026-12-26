@@ -1,5 +1,6 @@
 import '../ui/ai/ask_tiqo.dart' show askTiqo;
 import '../ui/mascot.dart' show LiveMascot, mascotOn;
+import '../ui/tiqo/tiqo_aside.dart' show tiqoAway;
 import '../ui/tiqo/tiqo_nudge.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -28,6 +29,7 @@ import '../ui/search/command_palette.dart';
 import '../ui/tasks/task_tile.dart';
 import '../ui/today/day_sentence.dart';
 import '../ui/today/day_strip.dart';
+import '../ui/today/day_empty.dart';
 import '../ui/motion/motion.dart';
 import 'm_kit.dart';
 import 'm_quick.dart';
@@ -126,7 +128,7 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
     final loose = open.where((t) => !t.hasTime).toList();
     final hDone = habits.where((h) => h.doneOn(_day)).length;
     final total = open.length + done.length + habits.length;
-    final got = done.length + hDone;
+    final got = dayTasks.where((t) => !t.isOpen).length + hDone;
     final start = isToday && s.setting('startCard', true) && startPicksNow().isNotEmpty;
     const barH = M.tap;
 
@@ -220,9 +222,10 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
               ],
             if (loose.isNotEmpty)
               ...[
-                MLabel(timed.isEmpty ? (isToday ? tr('For today', 'Para hoy') : tr('This day', 'Este día')) : tr('Whenever you want', 'Cuando quieras'), count: loose.length),
+                MLabel(timed.isEmpty ? (isToday ? tr('For today', 'Para hoy') : tr('This day', 'Este día')) : tr('Whenever you want', 'Cuando quieras'), count: loose.where((t) => t.isOpen).length),
                 _TaskCard(tasks: loose, onMore: () => Nav.instance.select(const Sel.smart(SmartList.all))),
               ],
+            if (open.isEmpty && overdue.isEmpty && !start) Padding(padding: const EdgeInsets.only(top: Sp.lg), child: DayEmpty(day: _day, isToday: isToday, finished: done.isNotEmpty)),
             if (isToday && reading != null)
               ...[
                 MLabel(tr('Reading', 'Leyendo'), trailing: MLink(tr('Library', 'Biblioteca'), onTap: () => Nav.instance.go(Dest.library))),
@@ -307,7 +310,7 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
                 haptic: true,
                 onTap: () => askTiqo(context),
                 onLongPress: () => askTiqo(context, voice: true),
-                child: mascotOn
+                child: mascotOn && tiqoAway == null
                     ? const SizedBox(width: 48, height: 44, child: OverflowBox(maxWidth: 56, maxHeight: 56, child: LiveMascot(size: 52)))
                     : const IgnorePointer(child: MRound(Ic.sparkle)),
               ),

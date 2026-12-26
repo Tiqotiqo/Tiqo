@@ -13,6 +13,7 @@ import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart' show dayKey;
 import '../../data/vault.dart';
+import '../../logic/book_formats.dart' show formatName;
 import '../../logic/book_stats.dart';
 import '../../logic/epub.dart' show foldText;
 import '../common.dart';
@@ -81,7 +82,7 @@ void removeBook(BuildContext context, Book b) {
   final v = Vault.instance;
   final kept = v.blob(b.coverKey);
   v.deleteBook(b);
-  toast(context, tr('Book deleted', 'Libro borrado'), onUndo: () => v.restoreBook(b, kept));
+  toast(context, tr('Book deleted', 'Libro borrado'), many: (n) => n == 1 ? tr('Book deleted', 'Libro borrado') : tr('$n books deleted', '$n libros borrados'), onUndo: () => v.restoreBook(b, kept));
   if (b.hasFile) {
     Timer(const Duration(seconds: 40), () {
       if (!v.books.containsKey(b.id)) BookFiles.forget(b.id);
@@ -107,7 +108,7 @@ void seeReading(BuildContext context, Book b) {
 }
 
 String bookPlace(Book b) => b.hasFile
-    ? (b.isPdf ? 'PDF' : 'EPUB')
+    ? formatName(b.fileName)
     : switch (b.format) {
         'paper' => tr('On paper', 'En papel'),
         'audio' => tr('Audiobook', 'Audiolibro'),
@@ -168,12 +169,22 @@ int compareBooks(Book a, Book b, BookSort by) {
   return r != 0 ? r : text(a.title, b.title);
 }
 
+String get pinnedBook => AppState.instance.setting('libPin', '');
+
+List<Book> readingOrder(Iterable<Book> all) {
+  DateTime when(Book b) => b.readAt ?? b.lastRead ?? b.started ?? b.added;
+  final pin = pinnedBook;
+  return all.where((b) => b.status == BookStatus.reading).toList()
+    ..sort((a, b) => a.id == pin ? -1 : (b.id == pin ? 1 : when(b).compareTo(when(a))));
+}
+
 Future<void> _bookMenu(BuildContext context, Book b) async {
   final box = context.findRenderObject() as RenderBox;
   final can = b.hasFile && BookFiles.ready;
   final r = await menuAt<Object>(context, TapOrigin.last ?? box.localToGlobal(box.size.center(Offset.zero)), [
     if (can) MenuOpt('read', b.place.isEmpty ? tr('Read', 'Leer') : tr('Keep reading', 'Seguir leyendo'), icon: Ic.book),
     if (!can && b.status == BookStatus.reading) MenuOpt('page', tr('Update page', 'Actualizar página'), icon: Ic.bookmark),
+    if (b.status == BookStatus.reading) MenuOpt('pin', pinnedBook == b.id ? tr('Unpin from the top', 'Quitar de arriba') : tr('Pin at the top', 'Fijar arriba'), icon: Ic.pin),
     if (b.log.isNotEmpty) MenuOpt('stats', tr('How it\'s going', 'Cómo va la lectura'), icon: Ic.chartColumn),
     if (!b.hasFile && BookFiles.ready) MenuOpt('file', tr('Add its file', 'Añadir su archivo'), icon: Ic.upload),
     for (final (i, s) in BookStatus.values.indexed) MenuOpt(s, bookStatusLabel(s), icon: s == b.status ? Ic.check : Ic.book2, selected: s == b.status, divider: (can || BookFiles.ready || b.log.isNotEmpty || b.status == BookStatus.reading) && i == 0),
@@ -186,6 +197,7 @@ Future<void> _bookMenu(BuildContext context, Book b) async {
   if (r is BookStatus) _move(context, b, r);
   if (r == 'read') readBook(context, b);
   if (r == 'page') logPage(context, b);
+  if (r == 'pin') AppState.instance.setSetting('libPin', pinnedBook == b.id ? '' : b.id);
   if (r == 'stats') seeReading(context, b);
   if (r == 'file' && await giveFile(context, b) && context.mounted) toast(context, tr('Ready to read here', 'Ya se puede leer aquí'));
   if (!context.mounted) return;
@@ -271,7 +283,8 @@ class _LibraryViewState extends State<LibraryView> {
     if (!tags.contains(_tag)) _tag = null;
     final found = all.where((b) => (_tag == null || b.tags.contains(_tag)) && (q.isEmpty || foldText('${b.title} ${b.author} ${b.series} ${b.tags.join(' ')}').contains(q))).toList();
     List<Book> of(BookStatus s) => found.where((b) => b.status == s).toList();
-    final reading = of(BookStatus.reading)..sort((a, b) => (b.started ?? b.added).compareTo(a.started ?? a.added));
+    context.select<AppState, String>((s) => s.setting('libPin', ''));
+    final reading = readingOrder(found);
     final toRead = of(BookStatus.toRead)..sort((a, b) => a.added.compareTo(b.added));
     final dropped = of(BookStatus.dropped)..sort((a, b) => b.updated.compareTo(a.updated));
     final done = all.where((b) => b.status == BookStatus.finished).length;
@@ -578,8 +591,8 @@ class _EmptyShelf extends StatelessWidget {
                   !BookFiles.ready
                       ? tr('Look for the one on your bedside table and note down how far you are.', 'Busca el que tienes en la mesilla y apunta por dónde vas.')
                       : touchUI(context)
-                          ? tr('Add an EPUB or a PDF to read it here, or note down the one you have on paper.', 'Sube un EPUB o un PDF y léelo aquí, o apunta el que tienes en papel.')
-                          : tr('Drop an EPUB or a PDF here to read it, or note down the one you have on paper.', 'Suelta aquí un EPUB o un PDF y léelo, o apunta el que tienes en papel.'),
+                          ? tr('Add an EPUB, a PDF or a comic to read it here, or note down the one you have on paper.', 'Sube un EPUB, un PDF o un cómic y léelo aquí, o apunta el que tienes en papel.')
+                          : tr('Drop an EPUB, a PDF or a comic here to read it, or note down the one you have on paper.', 'Suelta aquí un EPUB, un PDF o un cómic y léelo, o apunta el que tienes en papel.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted, height: 1.45),
                 ),
@@ -723,7 +736,7 @@ class _ReadingNowState extends State<_ReadingNow> {
           duration: Mo.panel,
           switchInCurve: Mo.enter,
           switchOutCurve: Mo.exit,
-          child: _Hero(key: ValueKey(b.id), book: b, big: c.maxWidth >= 620),
+          child: _Hero(key: ValueKey(b.id), book: b, big: c.maxWidth >= 620, lead: b == readingOrder(Vault.instance.books.values).firstOrNull),
         );
         if (c.maxWidth < 980 && rest.isEmpty) return main;
         final fold = rest.length > _few + 1;
@@ -841,7 +854,9 @@ class _LastLine extends StatelessWidget {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({super.key, required this.book, required this.big});
+  const _Hero({super.key, required this.book, required this.big, required this.lead});
+
+  final bool lead;
   final Book book;
   final bool big;
 
@@ -861,7 +876,14 @@ class _Hero extends StatelessWidget {
       onLongPress: () => _bookMenu(context, b),
       child: SizedBox(width: big ? 164 : 128, height: big ? 222 : 176, child: BookCover(book: b, align: Alignment.centerLeft)),
     );
+    final pinned = pinnedBook == b.id;
+    final why = pinned ? tr('Pinned at the top', 'Fijado arriba') : (!lead ? tr('You\'re also reading', 'También leyendo') : (b.log.isEmpty && b.readAt == null ? tr('You\'re reading', 'Estás leyendo') : tr('The last one you read', 'El último que has leído')));
     final head = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        if (pinned) ...[Icon(IcF.pin, size: 13, color: C.muted), const SizedBox(width: Sp.xs)],
+        Flexible(child: Text(why, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted))),
+      ]),
+      const SizedBox(height: 6),
       Text(bookName(b), maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: big ? Fs.x2 : Fs.xl, fontWeight: FontWeight.w700, color: C.text, height: 1.15, letterSpacing: big ? -.6 : -.4)),
       if (b.author.isNotEmpty) ...[
         const SizedBox(height: 6),

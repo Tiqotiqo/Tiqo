@@ -8,7 +8,7 @@ import '../app/lang.dart';
 import 'kit.dart' show reduceMotion;
 
 Color get _off => C.light ? const Color(0x1A111118) : C.active;
-Color get dotRest => C.light ? const Color(0xFF9696A0) : const Color(0xFF77777E);
+Color get dotRest => C.light ? const Color(0xFF9C968A) : const Color(0xFF7F7A71);
 
 final _dotInks = <int, Color>{};
 
@@ -27,11 +27,7 @@ Color dotInk(Color c) => !C.light
 
 final _pigments = <(int, bool), Color>{};
 
-Color pigment(Color c) => _pigments.putIfAbsent((c.toARGB32(), C.light), () {
-      final h = HSLColor.fromColor(c);
-      final grey = h.saturation < .15, green = h.hue > 85 && h.hue < 172;
-      return HSLColor.fromAHSL(1, h.hue, grey ? .06 : (green ? .28 : (C.light ? .56 : .5)), C.light ? .5 : .68).toColor();
-    });
+Color pigment(Color c) => _pigments.putIfAbsent((c.toARGB32(), C.light), () => Pig.of(c, C.light ? Pig.light : Pig.dark, Pig.chroma));
 
 double _step(double x) => x.clamp(0.0, 1.0);
 

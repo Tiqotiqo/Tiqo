@@ -1,7 +1,7 @@
 part of 'settings_view.dart';
 
 class _Page extends StatelessWidget {
-  const _Page({super.key, required this.scroll, required this.title, required this.sub, required this.child, this.preview, this.onBack, this.side = true});
+  const _Page({super.key, required this.scroll, required this.title, required this.sub, required this.child, this.preview, this.onBack, this.side = true, this.room = _text});
   final ScrollController scroll;
   final String title;
   final String sub;
@@ -11,12 +11,14 @@ class _Page extends StatelessWidget {
 
   final bool side;
 
+  final double room;
+
   static const _text = 680.0;
   static const _show = 336.0;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
-        final beside = c.maxWidth >= 960;
+        final beside = room == _text && c.maxWidth >= 960;
         final width = min(c.maxWidth, _text + _show + Sp.x2 + Sp.x2 * 2);
         final p = preview;
         final head = Padding(
@@ -41,7 +43,7 @@ class _Page extends StatelessWidget {
             child: Align(
               alignment: Alignment.topLeft,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: _text),
+                constraints: BoxConstraints(maxWidth: room),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   if (p != null && !beside && side) ...[Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: p)), const SizedBox(height: Sp.xl)],
                   child,
@@ -53,7 +55,7 @@ class _Page extends StatelessWidget {
         return Align(
           alignment: Alignment.topCenter,
           child: SizedBox(
-            width: beside ? width : min(c.maxWidth, _text + Sp.x2 * 2),
+            width: beside ? width : min(c.maxWidth, room + Sp.x2 * 2),
             child: Entrance(
               offset: 6,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -141,11 +143,13 @@ class _Groups extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final wide = c.maxWidth >= 560;
         final groups = <(String?, List<_It>)>[];
         for (final it in items) {
           if (groups.isEmpty || (it.group != null && it.group != groups.last.$1)) groups.add((it.group, []));
           groups.last.$2.add(it);
         }
+        if (items.firstOrNull?.control is _Keys) return _keys(context, groups, (c.maxWidth / 320).floor().clamp(1, 3));
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final (gi, (name, list)) in groups.indexed) ...[
             if (name != null)
@@ -155,26 +159,75 @@ class _Groups extends StatelessWidget {
               )
             else if (gi > 0)
               const SizedBox(height: Sp.lg),
-            _card(context, _rows(list, c.maxWidth >= 560)),
+            if (wide && list.length > 3 && list.every((i) => i.icon != null)) _grid(list) else _card(context, _rows(list)),
           ],
         ]);
       });
 
-  List<Widget> _rows(List<_It> list, bool wide) {
-    final out = <Widget>[];
-    if (wide && list.length > 3 && list.every((i) => i.icon != null)) {
-      for (var i = 0; i < list.length; i += 2) {
-        if (i > 0) out.add(_sep());
-        out.add(Row(children: [Expanded(child: row(list[i])), Expanded(child: i + 1 < list.length ? row(list[i + 1]) : const SizedBox())]));
-      }
-      return out;
+  Widget _grid(List<_It> list) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < list.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: Sp.sm),
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: _InCard(child: row(list[i]))),
+              if (i + 1 < list.length) ...[const SizedBox(width: Sp.sm), Expanded(child: _InCard(child: row(list[i + 1])))],
+            ]),
+          ),
+        ],
+      ]);
+
+  Widget _keys(BuildContext context, List<(String?, List<_It>)> groups, int n) {
+    final cols = List.generate(n, (_) => <(String?, List<_It>)>[]), tall = List.filled(n, 0);
+    for (final g in groups) {
+      final i = tall.indexOf(tall.reduce(min));
+      cols[i].add(g);
+      tall[i] += g.$2.length + 2;
     }
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (final (i, col) in cols.indexed) ...[
+        if (i > 0) const SizedBox(width: Sp.lg),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (gi, (name, list)) in col.indexed) ...[
+              Padding(
+                padding: EdgeInsets.only(top: gi == 0 ? 0 : Sp.xl, bottom: Sp.sm),
+                child: Text(name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.muted)),
+              ),
+              _card(context, [for (final (k, it) in list.indexed) ...[if (k > 0) _sep(), row(it)]]),
+            ],
+          ]),
+        ),
+      ],
+    ]);
+  }
+
+  List<Widget> _rows(List<_It> list) {
+    final out = <Widget>[];
     for (final (i, it) in list.indexed) {
       if (i > 0) out.add(_sep(left: it.icon != null ? 48 : Sp.lg));
       out.add(row(it));
     }
     return out;
   }
+}
+
+class _InCard extends InheritedWidget {
+  const _InCard({required super.child});
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_InCard>() != null;
+
+  @override
+  bool updateShouldNotify(_InCard old) => false;
+}
+
+class _Keys extends StatelessWidget {
+  const _Keys(this.keys);
+  final String keys;
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final (i, k) in keys.split(' ').where((x) => x.isNotEmpty).indexed) ...[if (i > 0) const SizedBox(width: Sp.xs), Kbd(k)],
+      ]);
 }
 
 class _Hits extends StatelessWidget {
@@ -208,12 +261,12 @@ class _Hits extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text.rich(TextSpan(children: _mark(it.title.isEmpty ? 'Tiqotiqo' : it.title)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text2)),
                   const SizedBox(height: 2),
-                  Text(_secs.firstWhere((x) => x.id == it.sec).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint)),
+                  Text([_secs.firstWhere((x) => x.id == it.sec).name, if (it.control is _Keys) ?it.group].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint)),
                 ]),
               ),
               const SizedBox(width: Sp.md),
-              if (it.control case final _Switch sw)
-                sw
+              if (it.control case final Widget it when it is _Switch || it is _Keys)
+                it
               else ...[
                 if (_valueOf(it.control) case final v?)
                   ConstrainedBox(
@@ -266,25 +319,35 @@ class _Row extends StatelessWidget {
         Text(it.sub!, maxLines: it.icon != null ? 2 : null, overflow: it.icon != null ? TextOverflow.ellipsis : null, style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.4)),
       ],
     ]);
-    final body = LayoutBuilder(builder: (context, c) {
+    final own = it.control;
+    final Widget body;
+    if (own is _Keys) {
+      body = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Sp.md + 2, vertical: Sp.sm - 1),
+        child: Row(children: [
+          Expanded(child: Text(it.title, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: C.text2, height: 1.3))),
+          const SizedBox(width: Sp.md),
+          own,
+        ]),
+      );
+    } else if (it.icon != null) {
+      body = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: Sp.md),
+        child: Row(children: [
+          Icon(it.icon, size: 18, color: C.muted),
+          const SizedBox(width: Sp.md + 2),
+          Expanded(child: text),
+          if (own != null) ...[const SizedBox(width: Sp.md), own],
+        ]),
+      );
+    } else {
+      body = LayoutBuilder(builder: (context, c) {
       final inner = c.maxWidth - Sp.lg * 2;
       final wide = inner >= 480;
       Widget? control = it.control;
       const pad = EdgeInsets.symmetric(horizontal: Sp.lg, vertical: 14);
       if (it.bare) return control!;
       if (it.title.isEmpty && control != null) return Padding(padding: const EdgeInsets.all(Sp.lg), child: control);
-      if (it.icon != null && control != null) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: Sp.md),
-          child: Row(children: [
-            Icon(it.icon, size: 18, color: C.muted),
-            const SizedBox(width: Sp.md + 2),
-            Expanded(child: text),
-            const SizedBox(width: Sp.md),
-            control,
-          ]),
-        );
-      }
       final long = control is _Slide || control is _Steps || control is _Seg;
       final stack = control != null && (it.block || (!wide && long) || (!wide && control is! _Switch && control is! _Chevron && !_fitsBeside(context, it.title, inner * .54)));
       if (stack) {
@@ -306,18 +369,21 @@ class _Row extends StatelessWidget {
         ]),
       );
     });
-    final control = it.control;
+    }
+    final control = it.control, card = _InCard.of(context);
     final tap = it.onTap ?? (control is _Switch ? () => control.onChanged(!control.value) : null);
     return MouseRegion(
       onEnter: it.spot == null ? null : (_) => _spot.value = it.spot,
       onExit: it.spot == null ? null : (_) {
         if (_spot.value == it.spot) _spot.value = null;
       },
-      child: AnimatedContainer(
-        duration: flash ? Mo.fast : Mo.panel * 2,
-        curve: Mo.ease,
-        color: flash ? C.s7 : C.s7.withValues(alpha: 0),
-        child: tap == null ? body : MergeSemantics(child: Semantics(button: control is! _Switch, child: Hover(onTap: tap, r: 0, hoverColor: C.lineSoft, builder: (_) => body))),
+      child: RepaintBoundary(
+        child: AnimatedContainer(
+          duration: flash ? Mo.fast : Mo.panel * 2,
+          curve: Mo.ease,
+          decoration: sqBox(color: flash ? C.s7 : (card ? C.s3 : C.s7.withValues(alpha: 0)), r: card ? R.md : 0),
+          child: tap == null ? body : MergeSemantics(child: Semantics(button: control is! _Switch, child: Hover(onTap: tap, r: card ? R.md : 0, hoverColor: card ? C.hover : C.lineSoft, builder: (_) => body))),
+        ),
       ),
     );
   }
@@ -535,6 +601,12 @@ class _Chevron extends StatelessWidget {
   Widget build(BuildContext context) => Icon(Ic.chevronRight, size: 16, color: C.faint);
 }
 
+class _Out extends StatelessWidget {
+  const _Out();
+  @override
+  Widget build(BuildContext context) => Icon(Ic.arrowUpRight, size: 16, color: C.faint);
+}
+
 class _Switch extends StatelessWidget {
   const _Switch(this.value, this.onChanged);
   final bool value;
@@ -699,10 +771,9 @@ class _ThumbState extends State<_Thumb> {
 }
 
 class _MiniApp extends StatelessWidget {
-  const _MiniApp({this.glass = false, this.frosted = false, this.bare = false});
+  const _MiniApp({this.glass = false, this.bare = false});
   final bool bare;
   final bool glass;
-  final bool frosted;
 
   @override
   Widget build(BuildContext context) {
@@ -715,13 +786,13 @@ class _MiniApp extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: frosted ? const [Color(0xFF3A3F55), Color(0xFF6B5A4A)] : const [Color(0xFF2F3A44), Color(0xFF4F4436), Color(0xFF26302A)],
+              colors: [Color(0xFF3A3F55), Color(0xFF6B5A4A)],
             ),
           ),
         )
       else
         ColoredBox(color: C.bg),
-      if (glass) ColoredBox(color: const Color(0xFF0B0B0D).withValues(alpha: frosted ? .55 : .7)),
+      if (glass) ColoredBox(color: const Color(0xFF0B0B0D).withValues(alpha: .55)),
       if (!bare) Padding(
         padding: const EdgeInsets.all(6),
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -748,19 +819,34 @@ class _MiniApp extends StatelessWidget {
   }
 }
 
-final Map<int, Future<ui.Image?>> _thumbs = {};
+final Map<int, ui.Image> _thumbs = {};
 
-class _SkyThumb extends StatelessWidget {
+class _SkyThumb extends StatefulWidget {
   const _SkyThumb(this.kind);
   final int kind;
 
   @override
+  State<_SkyThumb> createState() => _SkyThumbState();
+}
+
+class _SkyThumbState extends State<_SkyThumb> {
+  @override
+  void initState() {
+    super.initState();
+    if (_thumbs[widget.kind] == null) _draw();
+  }
+
+  Future<void> _draw() async {
+    final img = await Wallpaper.instance.renderSky(widget.kind, const Size(256, 160));
+    if (img == null) return;
+    _thumbs[widget.kind] = img;
+    if (mounted) setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final f = _thumbs.putIfAbsent(kind, () => Wallpaper.instance.renderSky(kind, const Size(256, 160)));
-    return FutureBuilder<ui.Image?>(
-      future: f,
-      builder: (_, snap) => snap.data == null ? ColoredBox(color: C.s3) : RawImage(image: snap.data, fit: BoxFit.cover),
-    );
+    final img = _thumbs[widget.kind];
+    return img == null ? ColoredBox(color: C.s3) : RawImage(image: img, fit: BoxFit.cover);
   }
 }
 
@@ -827,35 +913,5 @@ class _AutostartState extends State<_Autostart> {
         setState(() => _on = v);
         final real = await NativeWindow.autostart(v);
         if (mounted) setState(() => _on = real);
-      });
-}
-
-class _KeyGrid extends StatelessWidget {
-  const _KeyGrid({required this.rows});
-  final List<(String, String)> rows;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
-        final cols = c.maxWidth >= 560 ? 2 : 1;
-        final per = (rows.length / cols).ceil();
-        Widget cell((String, String) r, bool top) => Container(
-              height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: Sp.md),
-              decoration: BoxDecoration(border: top ? null : Border(top: BorderSide(color: C.lineSoft))),
-              child: Row(children: [
-                Expanded(child: Text(r.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.text2))),
-                for (final (i, part) in r.$1.split(' ').where((x) => x.isNotEmpty).indexed) ...[if (i > 0) const SizedBox(width: 4), Kbd(part)],
-              ]),
-            );
-        Widget column(List<(String, String)> xs) => Container(
-              decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(R.md)),
-              child: Column(children: [for (var i = 0; i < xs.length; i++) cell(xs[i], i == 0)]),
-            );
-        if (cols == 1) return column(rows);
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: column(rows.sublist(0, per))),
-          const SizedBox(width: Sp.md),
-          Expanded(child: rows.length > per ? column(rows.sublist(per)) : const SizedBox()),
-        ]);
       });
 }

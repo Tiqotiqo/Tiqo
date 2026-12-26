@@ -1065,7 +1065,7 @@ class _SetupPageState extends State<_SetupPage> {
                     Row(children: [
                       Text(tr('Opacity', 'Opacidad'), style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w600, color: C.text)),
                       const Spacer(),
-                      Text(_style.op <= 35 ? 'Invisible' : '${_style.op} %', style: TextStyle(fontSize: Fs.md, color: C.faint)),
+                      Text(_style.op <= 35 ? tr('No background', 'Sin fondo') : '${_style.op} %', style: TextStyle(fontSize: Fs.md, color: C.faint)),
                     ]),
                     SliderTheme(
                       data: SliderTheme.of(context).copyWith(

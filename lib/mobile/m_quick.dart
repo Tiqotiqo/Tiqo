@@ -10,6 +10,7 @@ import '../data/models.dart';
 import '../logic/nlp.dart';
 import '../logic/paste_lines.dart';
 import '../logic/recurrence.dart';
+import '../ui/tasks/priority_mark.dart';
 import '../ui/common.dart';
 import '../ui/kit.dart';
 import '../ui/motion/motion.dart' show KeyboardPad, takeOrigin;
@@ -196,7 +197,7 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
   Future<void> _pickPrio(BuildContext bc, {Offset at = const Offset(0, -8)}) async {
     final box = bc.findRenderObject() as RenderBox;
     final v = await menuAt<Priority>(bc, box.localToGlobal(at), [
-      for (final p in [Priority.high, Priority.medium, Priority.low, Priority.none]) MenuOpt(p, priorityNames[p]!, icon: Ic.flag),
+      for (final p in [Priority.high, Priority.medium, Priority.low, Priority.none]) MenuOpt(p, priorityNames[p]!, icon: Ic.flag, mark: PriorityMark(p, size: 16), selected: p == (_prio ?? Priority.none)),
     ]);
     if (v == null || !mounted) return;
     if (_rewrite({TokenKind.priority}, priorityWord(v, es: Lang.es))) return;
@@ -331,7 +332,7 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
                   child: ListView(scrollDirection: Axis.horizontal, padding: EdgeInsets.zero, children: [
                   _Opt(icon: Ic.calendar, label: dueLabel(), on: due != null, color: C.blue, onTap: _pickDate),
                   SizedBox(width: due != null ? Sp.lg : 0),
-                  Builder(builder: (bc) => _Opt(icon: Ic.flag, label: prio == null ? tr('Priority', 'Prioridad') : priorityNames[prio]!, on: prio != null, color: prio == null ? M.slate : priorityColor(prio, C.muted), onTap: () => _pickPrio(bc))),
+                  Builder(builder: (bc) => _Opt(icon: Ic.flag, mark: prio == null || prio == Priority.none ? null : PriorityMark(prio, size: 16), label: prio == null ? tr('Priority', 'Prioridad') : priorityNames[prio]!, on: prio != null, color: prio == null ? M.slate : priorityColor(prio, C.muted), onTap: () => _pickPrio(bc))),
                   SizedBox(width: prio != null ? Sp.lg : 0),
                   Builder(builder: (bc) => _Opt(icon: Ic.list, label: list ?? tr('List', 'Lista'), on: list != null, color: C.text, onTap: () => _pickList(bc))),
                   const SizedBox(width: 12),
@@ -421,8 +422,9 @@ class _SheetState extends State<_Sheet> with WidgetsBindingObserver {
 }
 
 class _Opt extends StatelessWidget {
-  const _Opt({required this.icon, required this.label, required this.on, required this.color, required this.onTap});
+  const _Opt({required this.icon, this.mark, required this.label, required this.on, required this.color, required this.onTap});
   final IconData icon;
+  final Widget? mark;
   final String label;
   final bool on;
   final Color color;
@@ -440,7 +442,7 @@ class _Opt extends StatelessWidget {
             height: M.tap,
             constraints: const BoxConstraints(minWidth: M.tap),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 20, color: on ? C.ink(color) : C.muted),
+              mark ?? Icon(icon, size: 20, color: on ? C.ink(color) : C.muted),
               if (on) ...[
                 const SizedBox(width: 6),
                 Text(label, maxLines: 1, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.ink(color))),

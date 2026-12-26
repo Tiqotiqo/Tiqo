@@ -1,12 +1,24 @@
+import 'dart:math';
+
+import 'package:flutter/foundation.dart' show LicenseRegistry;
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../../app/icons.dart';
 import '../../app/native/win_native.dart' show openExternal;
+import '../../app/wallpaper.dart';
+import '../../logic/neural/licences.dart';
 import '../../logic/updates.dart';
 import '../../mobile/m_kit.dart';
+import '../common.dart';
+import '../dots.dart' show pigment;
+import '../focus/focus_scene.dart' show focusPaintings;
 import '../kit.dart';
+import '../loading.dart';
+import '../stats/brush.dart';
 import '../../app/lang.dart';
+import 'wallpaper_section.dart' show ArtThumb;
 
 class AboutHero extends StatefulWidget {
   const AboutHero({super.key});
@@ -38,28 +50,150 @@ class _AboutHeroState extends State<AboutHero> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        ClipRRect(borderRadius: BorderRadius.circular(18), child: Image.asset('assets/brand/icon.png', width: 64, height: 64, filterQuality: FilterQuality.medium)),
-        const SizedBox(width: Sp.lg),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Tiqotiqo', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.4)),
-            const SizedBox(height: 4),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              _Pill('$appVersion $appChannel'),
-              const _Pill('GPL-3.0'),
-            ]),
+    const icon = 72.0;
+    final head = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Tiqotiqo', style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -1, height: 1.15)),
+      const SizedBox(height: Sp.sm),
+      Wrap(spacing: 6, runSpacing: 6, children: [_Pill('$appVersion $appChannel'), const _Pill('GPL-3.0')]),
+    ]);
+    final update = _UpdateButton(busy: _busy, onTap: _check);
+    return LayoutBuilder(builder: (context, c) {
+      final wide = c.maxWidth >= 520;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          height: (wide ? 152 : 112) + icon / 2,
+          child: Stack(children: [
+            Positioned.fill(
+              bottom: icon / 2,
+              child: SqClip(r: R.md, child: RepaintBoundary(child: CustomPaint(painter: _SeaPainter(C.light)))),
+            ),
+            Positioned(
+              left: Sp.md,
+              bottom: 0,
+              child: DecoratedBox(
+                decoration: sqBox(color: C.s3, r: R.xl + 4),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: SqClip(r: R.xl, child: Image.asset('assets/brand/icon.png', width: icon, height: icon, filterQuality: FilterQuality.medium)),
+                ),
+              ),
+            ),
           ]),
         ),
-      ]),
-      const SizedBox(height: Sp.md),
-      Text(tr('Tasks, calendar, habits, Focus, notes and studies in one place. No accounts, no ads and no tracking.', 'Tareas, calendario, hábitos, Focus, notas y estudios en un solo sitio. Sin cuentas, sin anuncios y sin rastreo.'),
-          style: TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.45)),
-      const SizedBox(height: Sp.lg),
-      _UpdateButton(busy: _busy, onTap: _check),
-    ]);
+        const SizedBox(height: Sp.md),
+        if (wide) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: head), const SizedBox(width: Sp.md), update]) else ...[head, const SizedBox(height: Sp.lg), update],
+        const SizedBox(height: Sp.lg),
+        Text(
+          tr('Your day, in order: tasks, calendar, habits, Focus, notes and studies in one place.', 'Tu día, en orden: tareas, calendario, hábitos, Focus, notas y estudios en un solo sitio.'),
+          style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w500, color: C.text2, height: 1.45),
+        ),
+        const SizedBox(height: Sp.xs),
+        Text(
+          tr('It grew out of the little app a student made to keep up with class. There\'s no company behind it, just people.', 'Nació de la pequeña app que un estudiante se hizo para llevar sus clases. Detrás no hay ninguna empresa, solo personas.'),
+          style: TextStyle(fontSize: Fs.md, color: C.muted, height: 1.45),
+        ),
+      ]);
+    });
   }
+}
+
+class _SeaPainter extends CustomPainter {
+  const _SeaPainter(this.light);
+  final bool light;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sky = size.height * .6, water = size.height - sky;
+    paintStrokes(canvas, Size(size.width, sky), Color.lerp(pigment(C.slate), pigment(C.sand), .28)!, 2, 11);
+    canvas.save();
+    canvas.translate(0, sky);
+    paintStrokes(canvas, Size(size.width, water), Color.lerp(pigment(C.slate), pigment(C.teal), .3)!, 2, 4);
+    canvas.restore();
+    final sun = pigment(C.sand), at = Offset(size.width * .72, sky * .62), r = sky * .22;
+    canvas.save();
+    canvas.clipPath(Path()..addOval(Rect.fromCircle(center: at, radius: r)));
+    paintDab(canvas, Rect.fromCircle(center: at, radius: r), sun, 3, across: true, radius: r);
+    canvas.restore();
+    for (var i = 0; i < 5; i++) {
+      final wide = r * (1.9 - i * .22), y = sky + water * (.12 + i * .17);
+      paintDab(canvas, Rect.fromCenter(center: Offset(at.dx + (i.isEven ? -1 : 1) * r * .16 * i, y), width: wide, height: max(3, water * .06)), sun, 20 + i, across: true, radius: 3);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SeaPainter o) => o.light != light;
+}
+
+class ArtCredits extends StatelessWidget {
+  const ArtCredits({super.key});
+
+  Future<void> _hang(BuildContext context, Painting p) async {
+    final w = Wallpaper.instance, was = w.kind;
+    if (was == p.kind) return;
+    await w.setKind(p.kind);
+    if (context.mounted) toast(context, tr('${p.name} is your background', '${p.name} está de fondo'), onUndo: () => w.setKind(was));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = context.watch<Wallpaper>().kind;
+    return LayoutBuilder(builder: (context, c) {
+      final n = (c.maxWidth / 180).floor().clamp(2, 4), each = (c.maxWidth - Sp.md * (n - 1)) / n;
+      return Wrap(spacing: Sp.md, runSpacing: Sp.lg, children: [
+        for (final p in paintings)
+          SizedBox(
+            width: each,
+            child: Semantics(
+              button: true,
+              selected: kind == p.kind,
+              label: '${p.name}, ${p.author}',
+              excludeSemantics: true,
+              child: Pressable(
+                onTap: () => _hang(context, p),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SizedBox(height: each * .6, width: each, child: SqClip(r: R.sm, child: ArtThumb(p))),
+                  const SizedBox(height: Sp.sm),
+                  Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2)),
+                  Text(p.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint)),
+                ]),
+              ),
+            ),
+          ),
+      ]);
+    });
+  }
+}
+
+class FocusCredits extends StatelessWidget {
+  const FocusCredits({super.key});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final n = (c.maxWidth / 300).floor().clamp(1, 2), each = (c.maxWidth - Sp.lg * (n - 1)) / n;
+        return Wrap(spacing: Sp.lg, runSpacing: Sp.md, children: [
+          for (final p in focusPaintings)
+            SizedBox(
+              width: each,
+              child: MergeSemantics(
+                child: Row(children: [
+                  SizedBox(
+                    width: 84,
+                    height: 56,
+                    child: SqClip(r: R.sm, child: Image.asset(p.asset, fit: BoxFit.cover, alignment: Alignment(p.focus.dx * 2 - 1, p.focus.dy * 2 - 1), cacheWidth: 240, filterQuality: FilterQuality.medium, gaplessPlayback: true, excludeFromSemantics: true)),
+                  ),
+                  const SizedBox(width: Sp.md),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2)),
+                      Text('${p.author}, ${p.year}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.muted)),
+                      Text(p.museum, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+        ]);
+      });
 }
 
 class _Pill extends StatelessWidget {
@@ -80,34 +214,16 @@ class _UpdateButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => MPress(
-        onTap: busy ? null : onTap,
-        radius: 999,
-        haptic: true,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          height: 46,
-          decoration: BoxDecoration(color: busy ? C.s6 : C.primary, borderRadius: BorderRadius.circular(999)),
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
-            child: Row(
-              key: ValueKey(busy),
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: busy
-                  ? [
-                      SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: C.text2)),
-                      SizedBox(width: 10),
-                      Text(tr('Checking…', 'Buscando…'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.text2)),
-                    ]
-                  : [
-                      Icon(Ic.refreshCw, size: 16, color: C.onPrimary),
-                      SizedBox(width: 8),
-                      Text(tr('Check for updates', 'Buscar actualizaciones'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.onPrimary)),
-                    ],
-            ),
-          ),
+  Widget build(BuildContext context) => Stack(alignment: Alignment.center, children: [
+        Visibility.maintain(
+          visible: !busy,
+          child: Btn(tr('Check for updates', 'Buscar actualizaciones'), icon: Ic.refreshCw, pill: true, onTap: busy ? null : onTap),
         ),
-      );
+        if (busy) ...[
+          Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(999)))),
+          BlockLoader(label: tr('Checking for updates', 'Buscando actualizaciones')),
+        ],
+      ]);
 }
 
 Future<void> showUpdateResult(BuildContext context, UpdateInfo? info, {bool failed = false}) {
@@ -161,6 +277,7 @@ const thirdParty = [
   ('Flutter', 'BSD-3-Clause', 'https://github.com/flutter/flutter/blob/master/LICENSE'),
   ('markdraw', 'MIT', 'https://github.com/sjhorn/markdraw'),
   ('Excalidraw', 'MIT', 'https://github.com/excalidraw/excalidraw/blob/master/LICENSE'),
+  ('Inter', 'SIL OFL 1.1', 'https://github.com/rsms/inter'),
   ('Geist', 'SIL OFL 1.1', 'https://github.com/vercel/geist-font/blob/main/OFL.txt'),
   ('Nunito', 'SIL OFL 1.1', 'https://github.com/googlefonts/nunito/blob/main/OFL.txt'),
   ('Solar Icons', 'CC BY 4.0', 'https://www.figma.com/community/file/1166831539721848736'),
@@ -191,8 +308,70 @@ Future<void> showThirdParty(BuildContext context) => showSqDialog<void>(
                 ]),
               ),
             ),
+          const _Packages(),
           const SizedBox(height: Sp.md),
           Btn(tr('Close', 'Cerrar'), pill: true, onTap: () => Navigator.pop(ctx)),
         ]),
       ),
     );
+
+class _Packages extends StatefulWidget {
+  const _Packages();
+
+  @override
+  State<_Packages> createState() => _PackagesState();
+}
+
+class _PackagesState extends State<_Packages> {
+  Map<String, List<String>>? _all;
+  bool _asked = false;
+  String? _open;
+
+  Future<void> _load() async {
+    setState(() => _asked = true);
+    final all = <String, List<String>>{};
+    addVoiceLicences();
+    await for (final l in LicenseRegistry.licenses) {
+      final text = l.paragraphs.map((p) => p.text).join('\n\n');
+      for (final p in l.packages) {
+        (all[p] ??= []).add(text);
+      }
+    }
+    if (mounted) setState(() => _all = {for (final k in all.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()))) k: all[k]!});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final all = _all;
+    if (all == null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: Sp.sm),
+        child: Btn(_asked ? tr('Gathering them…', 'Reuniéndolas…') : tr('See every package', 'Ver todos los paquetes'), ghost: true, icon: Ic.license, onTap: _asked ? null : _load),
+      );
+    }
+    return Container(
+      height: 300,
+      margin: const EdgeInsets.only(top: Sp.sm),
+      decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.md)),
+      clipBehavior: Clip.antiAlias,
+      child: ListView(primary: false, padding: const EdgeInsets.symmetric(vertical: Sp.xs), children: [
+        for (final e in all.entries) ...[
+          Hover(
+            r: 0,
+            onTap: () => setState(() => _open = _open == e.key ? null : e.key),
+            padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
+            builder: (_) => Row(children: [
+              Expanded(child: Text(e.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.text2))),
+              Icon(_open == e.key ? Ic.chevronDown : Ic.chevronRight, size: 14, color: C.faint),
+            ]),
+          ),
+          if (_open == e.key)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.md, Sp.xs, Sp.md, Sp.md),
+              child: SelectableText(e.value.join('\n\n—\n\n'), style: TextStyle(fontFamily: 'GeistMono', fontSize: Fs.xxs, color: C.muted, height: 1.5)),
+            ),
+        ],
+      ]),
+    );
+  }
+}

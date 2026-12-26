@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -10,20 +11,22 @@ import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../app/native/win_native.dart' show isDesktop;
 import '../../data/vault.dart';
+import '../../logic/book_formats.dart';
+import '../../logic/epub.dart' show EpubError, EpubFault;
 import '../common.dart';
 import '../home/home_view.dart' show shrinkImage;
 import '../kit.dart';
 import '../reader/book_files.dart';
 import '../reader/read_marks.dart' show placeFits;
-import '../reader/reader_page.dart' show EpubDesk, epubFault;
+import '../reader/reader_page.dart' show ComicDesk, EpubDesk, bookFormats, epubFault, pdfFault;
 import '../tiqo/tiqo_talk.dart';
 
 typedef BookFacts = ({String title, String author, int pages, int year, String? cover});
 
-bool isBookFile(String name) => RegExp(r'\.(epub|pdf)$', caseSensitive: false).hasMatch(name);
+bool isBookFile(String name) => bookExt(name).isNotEmpty;
 
 String nameFromFile(String file) {
-  var s = file.split(RegExp(r'[\\/]')).last.replaceFirst(RegExp(r'\.(epub|pdf)$', caseSensitive: false), '');
+  var s = bareName(file.split(RegExp(r'[\\/]')).last);
   if (!s.contains(' ')) s = s.replaceAll(RegExp(r'[_+-]+'), ' ');
   s = s.replaceAll('_', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
   return s.isEmpty ? file : s;
@@ -49,6 +52,13 @@ Future<BookFacts> factsOf(String path, String name) async {
       await doc.dispose();
     }
   }
+  if (isComicName(name)) {
+    final c = await ComicDesk.open(path);
+    final first = c.pages.where((p) => p.w > 0).firstOrNull;
+    if (first == null) throw const EpubError(EpubFault.broken);
+    final raw = await compute(BookFiles.pageNow, (path, first));
+    return (title: c.title.isEmpty ? nameFromFile(name) : c.title, author: c.author, pages: c.pages.length, year: c.year, cover: raw == null || c.strips ? null : base64Encode(await shrinkImage(raw, 600)));
+  }
   final e = await EpubDesk.open(path);
   return (title: e.title.isEmpty ? nameFromFile(name) : e.title, author: e.author, pages: e.paperPages, year: e.year, cover: e.cover == null ? null : base64Encode(await shrinkImage(e.cover!, 600)));
 }
@@ -69,12 +79,22 @@ void _fill(Book b, BookFacts f) {
   if (f.cover != null && v.blob(b.coverKey) == null) v.setBlob(b.coverKey, f.cover!);
 }
 
+Future<void> _shape(Book b, String path, String name) async {
+  b.view = b.way = '';
+  if (!isComicName(name)) return;
+  final c = await ComicDesk.open(path);
+  if (c.strips) b.view = 'scroll';
+  if (c.rtl) b.way = 'rtl';
+}
+
 Future<List<(String, String)>> _choose({bool many = true}) async {
-  final r = await FilePicker.platform.pickFiles(type: isDesktop ? FileType.custom : FileType.any, allowedExtensions: isDesktop ? const ['epub', 'pdf'] : null, allowMultiple: many);
+  final r = await FilePicker.platform.pickFiles(type: isDesktop ? FileType.custom : FileType.any, allowedExtensions: isDesktop ? bookPickExts : null, allowMultiple: many);
   return [for (final f in r?.files ?? const <PlatformFile>[]) if (f.path != null) (f.path!, f.name)];
 }
 
-String _why(Object e, String name) => name.toLowerCase().endsWith('.pdf') ? tr('This PDF won\'t open. It may be damaged or locked with a password.', 'Este PDF no se abre. Puede estar dañado o tener contraseña.') : epubFault(e);
+String _why(Object e, String name) => name.toLowerCase().endsWith('.pdf') ? pdfFault() : epubFault(e);
+
+String _onlyBooks() => tr('These are the books I can open: ${bookFormats()}', 'Estos son los libros que sé abrir: ${bookFormats()}');
 
 Future<List<Book>> pickBooks(BuildContext context) async {
   final files = await _choose();
@@ -86,7 +106,7 @@ Future<List<Book>> takeBooks(BuildContext context, List<(String, String)> files)
   final out = <Book>[];
   final good = [for (final f in files) if (isBookFile(f.$2)) f];
   if (good.isEmpty) {
-    toast(context, tr('Only EPUB and PDF books', 'Solo libros en EPUB o PDF'));
+    toast(context, _onlyBooks());
     return out;
   }
   String? bad;
@@ -103,6 +123,7 @@ Future<List<Book>> takeBooks(BuildContext context, List<(String, String)> files)
         if (known == null) v.deleteBook(b);
         throw StateError('copy');
       }
+      await _shape(b, path, name);
       _fill(b, f);
       v.saveBook(b);
       out.add(b);
@@ -124,13 +145,14 @@ Future<bool> giveFile(BuildContext context, Book b) async {
   if (l.isEmpty || !context.mounted) return false;
   final (path, name) = l.first;
   if (!isBookFile(name)) {
-    toast(context, tr('Only EPUB and PDF books', 'Solo libros en EPUB o PDF'));
+    toast(context, _onlyBooks());
     return false;
   }
   try {
     final f = await factsOf(path, name);
     if (!await BookFiles.attach(b, path, name)) throw StateError('copy');
-    if (!placeFits(b.place, pdf: b.isPdf)) b.place = '';
+    if (!placeFits(b.place, pdf: b.bySheet)) b.place = '';
+    await _shape(b, path, name);
     _fill(b, f);
     Vault.instance.saveBook(b);
     return true;
@@ -196,11 +218,11 @@ class BookDropState extends State<BookDrop> {
                       : Entrance(
                           offset: 10,
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            if (_busy) const BlockLoader() else Icon(Ic.book2, size: 34, color: C.text),
+                            if (_busy) const SizedBox(height: 34, child: Center(child: BlockLoader.page())) else Icon(Ic.book2, size: 34, color: C.text),
                             const SizedBox(height: Sp.lg),
                             Text(_busy ? tr('Looking inside…', 'Mirando dentro…') : tr('Drop it on the shelf', 'Suéltalo en la balda'), style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.5)),
                             const SizedBox(height: 6),
-                            Text(tr('EPUB or PDF. Its cover and author come with it.', 'EPUB o PDF. La portada y el autor vienen dentro.'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted)),
+                            Text(bookFormats(), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted)),
                           ]),
                         ),
                 ),

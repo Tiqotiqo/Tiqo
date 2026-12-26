@@ -85,8 +85,8 @@ void paintStrokes(Canvas canvas, Size s, Color tone, int style, int seed, {bool 
 
 void _cloth(Canvas canvas, Size s, Color tone, int style, int seed, bool ground) {
   final rect = Offset.zero & s;
-  final deep = Color.lerp(tone, C.light ? Colors.white : const Color(0xFF17171B), C.light ? .5 : .62)!;
-  final pale = C.light ? Color.lerp(tone, Colors.white, .86)! : _near(tone, 12, .06);
+  final deep = C.light ? Color.lerp(Color.lerp(tone, Dk.blue, .12), Colors.white, .42)! : Color.lerp(tone, const Color(0xFF141A2C), .58)!;
+  final pale = Color.lerp(Color.lerp(tone, Dk.primary, C.light ? .3 : .24), Colors.white, C.light ? .74 : .04)!;
   if (ground) canvas.drawRect(rect, Paint()..color = deep);
   if (style < 0) return;
   canvas.save();

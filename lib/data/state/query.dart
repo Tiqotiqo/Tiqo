@@ -5,6 +5,12 @@ extension Queries on AppState {
 
   int stageOf(Task t) => t.isDone ? 2 : (inProgress(t) ? 1 : 0);
 
+  int laneOf(Task t) => t.isOpen
+      ? stageOf(t)
+      : t.touched || !t.held && tasks.values.any((x) => x.parentId == t.id && x.isDone && x.deletedAt == null && x.completedAt != t.completedAt)
+          ? 1
+          : 0;
+
   bool _hasDoneSub(Task t) {
     final ids = _queryCache.putIfAbsent('doneSubs', () => {
           for (final x in tasks.values)
@@ -18,7 +24,7 @@ extension Queries on AppState {
   bool _matches(Sel s, Task t, DateTime now) {
     if (t.template) return false;
     final today = dateOnly(now);
-    if (s.smart == SmartList.trash) return t.deletedAt != null && t.parentId == null;
+    if (s.smart == SmartList.trash) return t.deletedAt != null && tasks[t.parentId]?.deletedAt == null;
     if (t.deletedAt != null) return false;
     if (s.smart == SmartList.completed) return t.status == TaskStatus.done;
     if (s.smart == SmartList.wontDo) return t.status == TaskStatus.wontDo;
@@ -56,7 +62,7 @@ extension Queries on AppState {
     if (t.deletedAt != null || t.template) return false;
     if (f.kind == 'tasks' && t.isNote) return false;
     if (f.kind == 'notes' && !t.isNote) return false;
-    if (!f.includeDone && !t.isOpen) return false;
+    if (!f.includeDone && !t.shownOpen) return false;
     if (f.lists.isNotEmpty && !f.lists.contains(t.listId ?? '')) return false;
     if (f.tags.isNotEmpty && !t.tags.any((x) => f.tags.any((y) => x == y || x.startsWith('$y/')))) return false;
     if (f.priorities.isNotEmpty && !f.priorities.contains(t.priority.index)) return false;
@@ -162,7 +168,7 @@ extension Queries on AppState {
   }
 
   List<Task> search(String q, {bool includeDone = true}) {
-    var text = q.trim().toLowerCase();
+    var text = plain(q.trim());
     if (text.isEmpty) return [];
     String? tag;
     String? list;
@@ -188,23 +194,23 @@ extension Queries on AppState {
     bool hit(Task t) {
       if (t.deletedAt != null || t.template) return false;
       if (!includeDone && !t.isOpen) return false;
-      if (tag != null && !t.tags.any((x) => x.toLowerCase() == tag || x.toLowerCase().startsWith('$tag/'))) return false;
-      if (list != null && !(listOf(t)?.name.toLowerCase().contains(list) ?? false)) return false;
+      if (tag != null && !t.tags.any((x) => plain(x) == tag || plain(x).startsWith('$tag/'))) return false;
+      if (list != null && !plain(listOf(t)?.name ?? '').contains(list)) return false;
       if (prio != null && t.priority != prio) return false;
       if (text.isEmpty) return true;
-      return t.title.toLowerCase().contains(text) ||
-          t.notes.toLowerCase().contains(text) ||
-          t.tags.any((x) => x.toLowerCase().contains(text)) ||
-          t.checklist.any((c) => c.title.toLowerCase().contains(text)) ||
-          t.comments.any((c) => c.text.toLowerCase().contains(text)) ||
-          t.attachments.any((a) => a.name.toLowerCase().contains(text));
+      return plain(t.title).contains(text) ||
+          plain(t.notes).contains(text) ||
+          t.tags.any((x) => plain(x).contains(text)) ||
+          t.checklist.any((c) => plain(c.title).contains(text)) ||
+          t.comments.any((c) => plain(c.text).contains(text)) ||
+          t.attachments.any((a) => plain(a.name).contains(text));
     }
 
     return tasks.values.where(hit).toList()
       ..sort((a, b) {
         if (a.isOpen != b.isOpen) return a.isOpen ? -1 : 1;
-        final ta = a.title.toLowerCase().startsWith(text);
-        final tb = b.title.toLowerCase().startsWith(text);
+        final ta = plain(a.title).startsWith(text);
+        final tb = plain(b.title).startsWith(text);
         if (ta != tb) return ta ? -1 : 1;
         return b.updatedAt.compareTo(a.updatedAt);
       });

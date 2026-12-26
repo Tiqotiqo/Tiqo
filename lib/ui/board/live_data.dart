@@ -105,7 +105,7 @@ List<Task> liveTasks(LiveRef r) {
   if (sel == null) return const [];
   final today = dateOnly(DateTime.now());
   final all = s.tasksFor(sel).where((t) => t.isOpen || t.isDone && t.completedAt != null && dateOnly(t.completedAt!) == today).toList();
-  return [...all.where((t) => t.isOpen), ...all.where((t) => !t.isOpen)];
+  return [...all.where((t) => t.shownOpen), ...all.where((t) => !t.shownOpen)];
 }
 
 List<(DateTime, List<Task>)> liveWeek() {
@@ -120,7 +120,7 @@ List<(DateTime, List<Task>)> liveWeek() {
     by[d]?.add(t);
   }
   final cmp = s.compareFor(SortBy.smart);
-  return [for (final d in days) (d, by[d]!..sort((a, b) => a.isOpen != b.isOpen ? (a.isOpen ? -1 : 1) : cmp(a, b)))];
+  return [for (final d in days) (d, by[d]!..sort((a, b) => a.shownOpen != b.shownOpen ? (a.shownOpen ? -1 : 1) : cmp(a, b)))];
 }
 
 class LiveCount {

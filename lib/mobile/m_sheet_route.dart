@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../app/lang.dart';
 import '../app/theme.dart';
-import '../ui/kit.dart' show reduceMotion;
+import '../ui/kit.dart' show SnapAlign, reduceMotion;
 import '../ui/motion/motion.dart' show PullPhysics;
 import '../app/dock.dart' show dockMax;
 import 'm_kit.dart' show M;
@@ -83,7 +83,7 @@ class MSheetRoute<T> extends PopupRoute<T> {
           final under = secondaryAnimation.value, v = animation.value;
           if (v >= 1 && animation.status == AnimationStatus.completed) _pulled = false;
           final grow = from != null && !_pulled && !reduceMotion;
-          return Align(
+          return SnapAlign(
             alignment: Alignment.bottomCenter,
             child: FractionalTranslation(
               translation: Offset(0, grow ? 0 : 1 - v),
