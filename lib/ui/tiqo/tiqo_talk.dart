@@ -8,7 +8,8 @@ import 'package:intl/intl.dart';
 
 import '../../app/lang.dart';
 import '../common.dart' show hourFmt;
-import '../../app/nav.dart' show Dest;
+import '../../app/nav.dart' show Dest, Nav;
+import '../../app/sidebar.dart' show destIcons;
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../../data/vault.dart';
@@ -18,6 +19,7 @@ import '../../logic/net/net.dart';
 import '../../logic/nlp.dart';
 import '../../logic/tiqo_context.dart';
 import '../../logic/voice.dart';
+import '../ai/attach_menu.dart' show thingMime;
 import '../files/file_kind.dart' show fileExt;
 import '../focus/focus_view.dart' show FocusController;
 import '../mascot.dart';
@@ -25,6 +27,8 @@ import '../voice/speech.dart';
 import 'tiqo_files.dart' show tiqoClipped;
 import 'tiqo_know.dart';
 import 'tiqo_mind.dart';
+import 'tiqo_aside.dart';
+import 'tiqo_sense.dart';
 import 'tiqo_study.dart';
 
 enum TiqoDo { summarize, explain, quiz, cards, pending, save, finish, tomorrow, focus }
@@ -164,6 +168,11 @@ class TiqoTalk extends ChangeNotifier {
     notifyListeners();
   }
 
+  void lookAt(TiqoView v) {
+    view = v;
+    feel(TiqoMood.look, 1200);
+  }
+
   void lookAway() {
     view = null;
     task = null;
@@ -190,7 +199,7 @@ class TiqoTalk extends ChangeNotifier {
           if (files.isEmpty && subject != null) TiqoDo.pending,
           if (files.isNotEmpty || subject == null) ...[TiqoDo.summarize, TiqoDo.explain],
           if (!_onlyImages || ai) ...[TiqoDo.quiz, TiqoDo.cards],
-          if (files.isNotEmpty) TiqoDo.save,
+          if (files.any((f) => !f.mime.startsWith(thingMime))) TiqoDo.save,
         ],
       ];
 
@@ -202,6 +211,11 @@ class TiqoTalk extends ChangeNotifier {
     (RegExp(r'^(guard\w+|save)( (esto|this|it))?( (como|en|as|in) (una |a )?(nota|note))?$'), TiqoDo.save),
   ];
 
+
+  static TiqoView? sectionView() {
+    final d = destIcons[Nav.instance.dest];
+    return d == null ? null : TiqoView(kind: tr('section', 'sección'), title: d.$2, text: tr('The user is in this section of the app.', 'El usuario está en esta sección de la app.'));
+  }
 
   TiqoTurn _turn(String asked) {
     final t = TiqoTurn(asked: asked, files: [...files], view: view);
@@ -224,14 +238,34 @@ class TiqoTalk extends ChangeNotifier {
         if (re.hasMatch(plain) && canDo.contains(d)) return run(d, asked: text);
       }
     }
+    if (tiqoAsideOrder(text) case final a?) return _tell(_turn(text), a);
     final study = tiqoStudy(text);
     if (study != null) return _tell(_turn(text), study);
     if (ai) return _ask(_turn(text), text);
     _local(_turn(text), text);
   }
 
+  void act(String asked, TiqoAnswer Function(ToolUndo) f) {
+    if (busy) return;
+    final t = _turn(asked)..undo = ToolUndo();
+    _tell(t, f(t.undo));
+  }
+
+  Future<void> askAi(String asked, String prompt) async {
+    if (busy) return;
+    final t = _turn(asked);
+    if (ai) return _ask(t, prompt);
+    _tell(t, TiqoAnswer(tr('That one takes an AI. Connect one and ask me again.', 'Esa necesita una IA. Conecta una y me la vuelves a pedir.'), connect: true, mood: TiqoMood.look));
+  }
+
+  void offerAside() => _tell(_turn(''), tiqoTired());
+
+  static void Function(VoidCallback run)? leave;
+
   void _tell(TiqoTurn t, TiqoAnswer a) {
     t.undo.close();
+    if (a.undo != null) t.undoOwn = a.undo;
+    if (a.open != null && leave != null) leave!(a.open!);
     t
       ..said = a
       ..reply = a.text
@@ -262,11 +296,13 @@ class TiqoTalk extends ChangeNotifier {
 
   void _local(TiqoTurn t, String text, {bool asTask = false}) {
     t.undo = ToolUndo();
-    final a = asTask ? null : tiqoAnswer(text);
+    final a = asTask ? null : (writeInNote(text, here: files.isEmpty ? note : null) ?? tiqoChat(text) ?? tiqoAnswer(text) ?? findOrOpen(text));
     if (a != null) return _tell(t, a);
     if (!asTask && files.isNotEmpty) {
       return _tell(t, TiqoAnswer(tr('To talk about the file I need an AI. On my own I can pull out its outline or flashcards.', 'Para hablar del archivo necesito una IA. Por mi cuenta puedo sacarte su índice o tarjetas.'), connect: true, addInstead: true, mood: TiqoMood.look));
     }
+    final odd = asTask ? null : tiqoUnsure(text);
+    if (odd != null) return _tell(t, odd);
     final s = AppState.instance;
     final clean = text.replaceFirst(RegExp(r'^\s*(recu[eé]rdame|ap[uú]ntame|an[oó]tame|remind me to|note down)( que)?\s+(?=\S)', caseSensitive: false), '');
     final p = parseQuick(clean, DateTime.now(), listNames: [for (final l in s.activeLists) l.name]);
@@ -299,7 +335,7 @@ class TiqoTalk extends ChangeNotifier {
     t.undo = trace.undo;
     final (reply, done) = await askAssistant(
       v.chat,
-      view: t.view,
+      view: t.view ?? sectionView(),
       files: t.files,
       project: v.projectOf(v.thread),
       cancel: cancel,
@@ -504,7 +540,7 @@ class TiqoTalk extends ChangeNotifier {
   Future<void> _save(TiqoTurn t) async {
     final v = Vault.instance;
     final made = <Note>[];
-    for (final f in t.files) {
+    for (final f in t.files.where((f) => !f.mime.startsWith(thingMime))) {
       final title = f.name.replaceAll(RegExp(r'\.[^.]+$'), '');
       var body = f.text ?? '';
       if (f.isImage) {

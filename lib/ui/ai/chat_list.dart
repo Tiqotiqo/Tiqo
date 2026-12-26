@@ -383,5 +383,5 @@ void deleteChat(BuildContext context, ChatThread t) {
   if (ChatRun.instance.busyIn(t)) ChatRun.instance.stop();
   final open = t == v.thread;
   v.deleteChat(t);
-  toast(context, tr('Chat deleted', 'Chat borrado'), onUndo: () => v.restoreChat(t, open: open && v.thread.msgs.isEmpty));
+  toast(context, tr('Chat deleted', 'Chat borrado'), many: (n) => n == 1 ? tr('Chat deleted', 'Chat borrado') : tr('$n chats deleted', '$n chats borrados'), onUndo: () => v.restoreChat(t, open: open && v.thread.msgs.isEmpty));
 }

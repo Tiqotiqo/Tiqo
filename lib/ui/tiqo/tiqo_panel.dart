@@ -16,10 +16,11 @@ import '../../data/app_state.dart';
 import '../../data/models.dart' show calDays, dateOnly;
 import '../../data/vault.dart';
 import '../../logic/assistant.dart';
-import '../../logic/flashcards.dart' show Deck;
 import '../../logic/tiqo_context.dart';
 import '../../logic/voice.dart';
-import '../ai/ai_parts.dart' show Bleed;
+import '../ai/ai_parts.dart' show Bleed, ViewTag;
+import '../ai/attach_menu.dart';
+import '../ai/send_button.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../mascot.dart';
@@ -29,6 +30,7 @@ import '../notes/notes_view.dart' show NoteNav, readNote;
 import '../voice/read_aloud.dart';
 import '../voice/speech.dart';
 import 'tiqo_files.dart';
+import 'tiqo_here.dart';
 import 'tiqo_mind.dart';
 import 'tiqo_study.dart';
 import 'tiqo_talk.dart';
@@ -71,6 +73,7 @@ class _TiqoPanelState extends State<TiqoPanel> {
   void initState() {
     super.initState();
     TiqoTalk.seat = _seatNow;
+    TiqoTalk.leave = _leave;
     talk.addListener(_changed);
     TiqoVoice.speaking.addListener(_changed);
     _input.addListener(_typed);
@@ -92,6 +95,12 @@ class _TiqoPanelState extends State<TiqoPanel> {
     _wake();
   }
 
+  void _leave(VoidCallback run) {
+    if (!mounted) return;
+    Navigator.pop(context);
+    run();
+  }
+
   Rect? _seatNow() {
     final b = _seat.currentContext?.findRenderObject();
     return b is RenderBox && b.attached && b.hasSize ? b.localToGlobal(Offset.zero) & b.size : null;
@@ -100,6 +109,7 @@ class _TiqoPanelState extends State<TiqoPanel> {
   @override
   void dispose() {
     if (TiqoTalk.seat == _seatNow) TiqoTalk.seat = null;
+    if (TiqoTalk.leave == _leave) TiqoTalk.leave = null;
     _touch.dispose();
     for (final t in [_nap, _face, _hush]) {
       t?.cancel();
@@ -176,6 +186,7 @@ class _TiqoPanelState extends State<TiqoPanel> {
     if (_pokes >= 6) {
       _pokes = 0;
       _react(TiqoMood.dizzy, 2200);
+      if (talk.turns.isEmpty) return talk.offerAside();
       return _say(tr('Everything is spinning…', 'Me da vueltas todo…'));
     }
     final spot = _spot(at);
@@ -253,16 +264,19 @@ class _TiqoPanelState extends State<TiqoPanel> {
     if (!touchUI(context)) _focus.requestFocus();
   }
 
-  void _main() {
-    if (talk.busy || _input.text.trim().isNotEmpty) return _send();
-    haptic();
-    talk.listen();
-  }
-
   Future<void> _pick() async {
     haptic();
     final (ok, bad) = await pickForTiqo();
     if (mounted && (ok.isNotEmpty || bad.isNotEmpty)) talk.attach(ok, bad);
+  }
+
+  Future<void> _photos(List<(String, Uint8List)> list) async {
+    final ok = <TiqoFile>[], bad = <String>[];
+    for (final (name, bytes) in list) {
+      final (f, err) = await readForTiqo(name, bytes);
+      f == null ? bad.add(err!) : ok.add(f);
+    }
+    if (mounted) talk.attach(ok, bad);
   }
 
   Future<void> _pasteImage() async {
@@ -459,29 +473,23 @@ class _TiqoPanelState extends State<TiqoPanel> {
   }
 
 
-  static IconData _icon(TiqoDo d) => switch (d) {
-        TiqoDo.summarize => Ic.alignLeft,
-        TiqoDo.explain => Ic.info,
-        TiqoDo.quiz => Ic.student,
-        TiqoDo.cards => Ic.cards,
-        TiqoDo.pending => Ic.listTodo,
-        TiqoDo.save => Ic.notebook,
-        TiqoDo.finish => Ic.circleCheck,
-        TiqoDo.tomorrow => Ic.sunrise,
-        TiqoDo.focus => Ic.target,
-      };
+  List<TiqoIdea> _here = const [];
+  Object? _hereFor;
+
+  List<TiqoIdea> _think(bool ai) {
+    final of = (ai, talk.view?.title, talk.view?.kind, talk.task?.id, talk.files.length, Nav.instance.dest);
+    if (_hereFor != of) {
+      _hereFor = of;
+      _here = ideasHere(talk, most: talk.hasFront ? 5 : 4);
+      ideasShown(_here);
+    }
+    return _here;
+  }
 
   Widget _ideas(bool ai) {
-    final now = DateTime.now();
-    final front = talk.canDo;
-    final rows = <(IconData, String, VoidCallback)>[
-      if (_open case final n?) (Ic.volume2, ReadAloud.instance.reads(n.id) ? tr('Stop reading', 'Dejar de leer') : tr('Read me this note', 'Léeme esta nota'), () => _readNote(n)),
-      for (final d in front) (_icon(d), doName(d), () => talk.run(d)),
-      if (front.length < 4) ...[
-        if (destOn(Dest.study) && (cardsToday(now) > 0 || Deck.all(Vault.instance).isNotEmpty) || nextExam(now) != null) (Ic.student, tr('Help me study', 'Ayúdame a estudiar'), () => talk.send(tr('Help me study', 'Ayúdame a estudiar'))),
-        if (ai) (Ic.magic, tr('Plan my day', 'Organízame el día'), () => talk.send(tr('Plan my day', 'Organízame el día'))),
-        for (final (i, q) in tiqoStarters(now).indexed) (q.contains(tr('overdue', 'vencida')) ? Ic.clockAlert : const [Ic.sun, Ic.clock, Ic.calendar][(i - (tiqoStarters(now).length - 3)).clamp(0, 2)], q, () => talk.send(q)),
-      ],
+    final rows = <(IconData, String, bool, VoidCallback)>[
+      for (final i in _think(ai)) (i.icon, i.text, i.ai && !ai, i.run),
+      if (_open case final n?) (Ic.volume2, ReadAloud.instance.reads(n.id) ? tr('Stop reading', 'Dejar de leer') : tr('Read me this note', 'Léeme esta nota'), false, () => _readNote(n)),
     ];
     return EdgeFade(
       top: 0,
@@ -490,7 +498,7 @@ class _TiqoPanelState extends State<TiqoPanel> {
         child: Padding(
           padding: const EdgeInsets.only(bottom: Sp.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final (i, r) in rows.take((front.isEmpty ? 4 : 5) + (_open == null ? 0 : 1)).indexed) Entrance(delay: Duration(milliseconds: 40 * i), offset: 6, child: _Idea(icon: r.$1, text: r.$2, onTap: r.$3)),
+            for (final (icon, text, brain, run) in rows) _Idea(icon: icon, text: text, brain: brain, onTap: run),
           ]),
         ),
       ),
@@ -530,7 +538,7 @@ class _TiqoPanelState extends State<TiqoPanel> {
               scrollDirection: Axis.horizontal,
               itemCount: list.length + (note == null ? 0 : 1),
               separatorBuilder: (_, _) => const SizedBox(width: Sp.sm),
-              itemBuilder: (_, i) => i == list.length ? Btn(tr('Read me this note', 'Léeme esta nota'), icon: Ic.volume2, onTap: () => _readNote(note!)) : Btn(doName(list[i]), icon: _icon(list[i]), onTap: () => talk.run(list[i])),
+              itemBuilder: (_, i) => i == list.length ? Btn(tr('Read me this note', 'Léeme esta nota'), icon: Ic.volume2, onTap: () => _readNote(note!)) : Btn(doName(list[i]), icon: doIcon(list[i]), onTap: () => talk.run(list[i])),
             ),
           ),
         ),
@@ -540,89 +548,117 @@ class _TiqoPanelState extends State<TiqoPanel> {
 
   Widget _composer(bool ai) {
     final ear = talk.ear;
-    final ready = _input.text.trim().isNotEmpty;
-    final chips = [
-      if (talk.task case final t?) TiqoChip(icon: Ic.circleCheck, label: t.title, onRemove: talk.lookAway),
-      if (talk.view case final v?) TiqoChip(icon: viewIcon(v.kind), label: v.kind.isEmpty ? v.title : '${v.kind}: ${v.title}', tip: tr('This is what I see in front of you', 'Es lo que tienes delante'), onRemove: talk.lookAway),
-      for (final f in talk.files) TiqoChip.file(f, onRemove: () => talk.detach(f)),
-    ];
     return AnimatedContainer(
       duration: Mo.base,
       curve: Mo.ease,
-      decoration: BoxDecoration(color: _drag ? C.picked : (C.light ? C.fill : C.s7), borderRadius: BorderRadius.circular(R.x2 + 2)),
-      padding: const EdgeInsets.all(6),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      decoration: BoxDecoration(color: _drag ? C.picked : (C.light ? C.fill : C.s7), borderRadius: BorderRadius.circular(R.xl)),
+      padding: const EdgeInsets.all(Sp.sm),
+      child: AnimatedSwitcher(
+        duration: reduceMotion ? Duration.zero : Mo.base,
+        layoutBuilder: (cur, prev) => Stack(alignment: Alignment.bottomCenter, children: [...prev, ?cur]),
+        child: ear != null ? _Hearing(key: const ValueKey('ear'), ear: ear, hands: talk.hands, onDrop: talk.hands ? talk.stopHands : ear.drop) : _write(ai),
+      ),
+    );
+  }
+
+  Widget _write(bool ai) => Column(key: const ValueKey('line'), mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AnimatedSize(
           duration: reduceMotion ? Duration.zero : Mo.base,
           curve: Mo.enter,
           alignment: Alignment.topLeft,
-          child: chips.isEmpty || ear != null
+          child: talk.files.isEmpty
               ? const SizedBox(width: double.infinity)
-              : Padding(padding: const EdgeInsets.fromLTRB(6, 6, 6, Sp.sm), child: Wrap(spacing: 6, runSpacing: 6, children: chips)),
+              : Padding(padding: const EdgeInsets.only(bottom: Sp.xs), child: Wrap(spacing: Sp.xs + 2, runSpacing: Sp.xs + 2, children: [for (final f in talk.files) TiqoChip.file(f, onRemove: () => talk.detach(f))])),
         ),
-        AnimatedSwitcher(
-          duration: reduceMotion ? Duration.zero : Mo.base,
-          layoutBuilder: (cur, prev) => Stack(alignment: Alignment.bottomCenter, children: [...prev, ?cur]),
-          child: ear != null ? _Hearing(key: const ValueKey('ear'), ear: ear, hands: talk.hands, onDrop: talk.hands ? talk.stopHands : ear.drop) : _line(ai, ready),
-        ),
-      ]),
-    );
-  }
-
-  Widget _line(bool ai, bool ready) => Row(key: const ValueKey('line'), crossAxisAlignment: CrossAxisAlignment.end, children: [
-        IconBtn(Ic.plus, size: 40, iconSize: 20, tip: tr('Give Tiqo a file', 'Darle un archivo a Tiqo'), color: C.muted, onTap: _pick),
-        const SizedBox(width: Sp.xs),
-        Expanded(
-          child: Actions(
-            actions: {PasteTextIntent: _Paste(_pasteImage)},
-            child: CallbackShortcuts(
-              bindings: {const SingleActivator(LogicalKeyboardKey.enter): _send, const SingleActivator(LogicalKeyboardKey.numpadEnter): _send},
-              child: _Tall(child: TextField(
-                controller: _input..accent = Tq.of(context).accent,
-                focusNode: _focus,
-                minLines: 1,
-                maxLines: 5,
-                textInputAction: TextInputAction.newline,
-                textCapitalization: TextCapitalization.sentences,
-                contentInsertionConfiguration: ContentInsertionConfiguration(onContentInserted: (c) {
-                  if (c.data != null) talk.attach([TiqoFile(name: tr('Pasted image.png', 'Imagen pegada.png'), mime: c.mimeType, bytes: c.data)]);
-                }),
-                style: TextStyle(fontSize: Fs.base, color: C.text, height: 1.35),
-                decoration: InputDecoration(
-                  isDense: true,
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  disabledBorder: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                  hintText: _drag
-                      ? tr('Drop it here', 'Suéltalo aquí')
-                      : talk.hasFront
-                          ? tr('Ask about this…', 'Pregunta sobre esto…')
-                          : ai
-                              ? tr('Tell me however you like…', 'Cuéntamelo como quieras…')
-                              : tr('Dentist tomorrow at 10…', 'Mañana a las 10 dentista…'),
-                  hintMaxLines: 1,
-                  hintStyle: TextStyle(color: C.faint),
-                ),
-              )),
+        Actions(
+          actions: {PasteTextIntent: _Paste(_pasteImage)},
+          child: CallbackShortcuts(
+            bindings: {const SingleActivator(LogicalKeyboardKey.enter): _send, const SingleActivator(LogicalKeyboardKey.numpadEnter): _send},
+            child: TextField(
+              controller: _input..accent = Tq.of(context).accent,
+              focusNode: _focus,
+              minLines: 1,
+              maxLines: 5,
+              textInputAction: TextInputAction.newline,
+              textCapitalization: TextCapitalization.sentences,
+              contentInsertionConfiguration: ContentInsertionConfiguration(onContentInserted: (c) {
+                if (c.data != null) talk.attach([TiqoFile(name: tr('Pasted image.png', 'Imagen pegada.png'), mime: c.mimeType, bytes: c.data)]);
+              }),
+              style: TextStyle(fontSize: Fs.base, color: C.text, height: 1.35),
+              decoration: InputDecoration(
+                isDense: true,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                contentPadding: const EdgeInsets.fromLTRB(Sp.sm, Sp.sm, Sp.sm, Sp.md),
+                hintText: _drag
+                    ? tr('Drop it here', 'Suéltalo aquí')
+                    : talk.hasFront
+                        ? tr('Ask about this…', 'Pregunta sobre esto…')
+                        : ai
+                            ? tr('Tell me however you like…', 'Cuéntamelo como quieras…')
+                            : tr('Dentist tomorrow at 10…', 'Mañana a las 10 dentista…'),
+                hintMaxLines: 1,
+                hintStyle: TextStyle(color: C.faint),
+              ),
             ),
           ),
         ),
-        const SizedBox(width: Sp.xs),
-        _Main(state: talk.busy ? 2 : (ready ? 1 : 0), sendTip: ai || talk.hasFront ? tr('Send', 'Enviar') : tr('Add', 'Apuntar'), onTap: _main),
+        _buttons(ai),
       ]);
+
+  Widget _buttons(bool ai) {
+    final side = touchUI(context) ? 40.0 : 32.0;
+    final ready = _input.text.trim().isNotEmpty, front = talk.task == null && talk.view == null ? TiqoContext.current : null;
+    return Row(children: [
+      AttachButton(
+        size: side,
+        onFiles: _pick,
+        onPhotos: _photos,
+        onThing: (f) => talk.attach([f]),
+        view: front,
+        onView: () => talk.lookAt(front!),
+      ),
+      const SizedBox(width: Sp.xs),
+      Expanded(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: AnimatedSwitcher(
+            duration: reduceMotion ? Duration.zero : Mo.base,
+            child: switch ((talk.task, talk.view)) {
+              (final t?, _) => ViewTag(key: ValueKey('t${t.id}'), kind: tr('task', 'tarea'), title: t.title, onRemove: talk.lookAway),
+              (_, final v?) => ViewTag(key: ValueKey('v${v.title}'), kind: v.kind, title: v.title, onRemove: talk.lookAway),
+              _ => const SizedBox(),
+            },
+          ),
+        ),
+      ),
+      const SizedBox(width: Sp.xs),
+      IconBtn(SolarIconsOutline.microphone, size: side, iconSize: 18, color: C.muted, tip: tr('Say it out loud', 'Decírmelo en voz'), onTap: talk.busy ? null : () {
+        haptic();
+        talk.listen();
+      }),
+      const SizedBox(width: Sp.xs),
+      SendButton(
+        state: talk.busy ? SendState.busy : (ready ? SendState.ready : SendState.empty),
+        size: side,
+        tip: talk.busy ? tr('Stop', 'Parar') : tr('Send', 'Enviar'),
+        onTap: talk.busy || ready ? _send : null,
+      ),
+    ]);
+  }
 
   Widget _foot(AppState s, bool ai) {
     final text = talk.ear != null ? '' : _where(s, ai);
     return Padding(
-      padding: const EdgeInsets.only(left: 17, top: Sp.sm, right: Sp.sm),
+      padding: const EdgeInsets.only(left: Sp.lg, top: Sp.sm, right: Sp.sm),
       child: Row(children: [
         Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xxs, color: C.faint, height: 1.3))),
         if (destOn(Dest.ai))
           Hover(
-            onTap: () => _go(Dest.ai),
+            onTap: () => ai ? _go(Dest.ai) : connectAi(_go),
             r: R.pill,
             padding: EdgeInsets.symmetric(horizontal: 10, vertical: touchUI(context) ? 12 : 6),
             builder: (h) => Text(ai ? tr('Open the chat', 'Abrir el chat') : tr('Connect an AI', 'Conectar una IA'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: h ? C.text : C.text2)),
@@ -657,16 +693,10 @@ class _Paste extends Action<PasteTextIntent> {
   }
 }
 
-class _Tall extends StatelessWidget {
-  const _Tall({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => ConstrainedBox(constraints: const BoxConstraints(minHeight: 40), child: Align(heightFactor: 1, child: child));
-}
-
 class _Idea extends StatelessWidget {
-  const _Idea({required this.icon, required this.text, required this.onTap});
+  const _Idea({required this.icon, required this.text, required this.onTap, this.brain = false});
+
+  final bool brain;
   final IconData icon;
   final String text;
   final VoidCallback onTap;
@@ -684,6 +714,7 @@ class _Idea extends StatelessWidget {
               Icon(icon, size: 18, color: h ? C.text : C.muted),
               const SizedBox(width: Sp.md),
               Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w500, color: h ? C.text : C.text2))),
+              if (brain) Padding(padding: const EdgeInsets.only(left: Sp.sm), child: Text(tr('needs an AI', 'pide una IA'), style: TextStyle(fontSize: Fs.xs, color: C.faint))),
               AnimatedOpacity(duration: Mo.fast, opacity: h ? 1 : 0, child: Icon(Ic.arrowUp, size: 15, color: C.muted)),
             ]),
           ),
@@ -844,47 +875,6 @@ class _HimState extends State<_Him> with SingleTickerProviderStateMixin {
   }
 }
 
-class _Main extends StatelessWidget {
-  const _Main({required this.state, required this.sendTip, required this.onTap});
-  final int state;
-  final String sendTip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tip = switch (state) { 0 => tr('Say it out loud', 'Decírmelo en voz'), 1 => sendTip, _ => tr('Stop', 'Parar') };
-    final Widget face = switch (state) {
-      0 => Icon(SolarIconsOutline.microphone, size: 20, color: C.text),
-      1 => Icon(IcF.arrowUp, size: 20, color: C.onPrimary),
-      _ => Container(width: 12, height: 12, decoration: BoxDecoration(color: C.text, borderRadius: BorderRadius.circular(3))),
-    };
-    return Tooltip(
-      message: tip,
-      child: Semantics(
-        button: true,
-        label: tip,
-        child: Hover(
-          onTap: onTap,
-          r: R.pill,
-          scale: .92,
-          color: state == 1 ? C.primary : C.picked,
-          hoverColor: state == 1 ? C.lineSoft : kHover,
-          builder: (_) => SizedBox.square(
-            dimension: 40,
-            child: AnimatedSwitcher(
-              duration: reduceMotion ? Duration.zero : Mo.slow,
-              switchInCurve: Mo.enter,
-              switchOutCurve: Mo.exit,
-              transitionBuilder: (c, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: c)),
-              child: Center(key: ValueKey(state), child: face),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _Hearing extends StatelessWidget {
   const _Hearing({super.key, required this.ear, required this.hands, required this.onDrop});
   final TiqoEar ear;
@@ -895,7 +885,7 @@ class _Hearing extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: ear,
         builder: (context, _) => Row(children: [
-          IconBtn(Ic.x, size: 40, iconSize: 20, color: C.muted, tip: hands ? tr('Stop the conversation', 'Dejar de conversar') : tr('Cancel', 'Cancelar'), onTap: onDrop),
+          IconBtn(Ic.x, size: 32, iconSize: 18, color: C.muted, tip: hands ? tr('Stop the conversation', 'Dejar de conversar') : tr('Cancel', 'Cancelar'), onTap: onDrop),
           const SizedBox(width: Sp.sm),
           Expanded(
             child: SizedBox(
@@ -908,21 +898,7 @@ class _Hearing extends StatelessWidget {
           const SizedBox(width: Sp.md),
           if (ear.way == EarWay.record && !ear.working) Text(fmtClock(ear.elapsed), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.muted, fontFeatures: [FontFeature.tabularFigures()])),
           const SizedBox(width: Sp.sm),
-          Tooltip(
-            message: tr('Done talking', 'Ya está'),
-            child: Semantics(
-              button: true,
-              label: tr('Done talking', 'Ya está'),
-              child: Hover(
-                onTap: ear.working ? null : ear.finish,
-                r: R.pill,
-                scale: .92,
-                color: ear.working ? C.picked : C.primary,
-                hoverColor: C.lineSoft,
-                builder: (_) => SizedBox.square(dimension: 40, child: Icon(Ic.check, size: 20, color: ear.working ? C.faint : C.onPrimary)),
-              ),
-            ),
-          ),
+          SendButton(state: ear.working ? SendState.empty : SendState.ready, size: touchUI(context) ? 40 : 32, tip: tr('Done talking', 'Ya está'), onTap: ear.working ? null : ear.finish),
         ]),
       );
 }

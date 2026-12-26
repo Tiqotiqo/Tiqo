@@ -6,6 +6,7 @@ import '../../data/vault.dart';
 import '../../logic/assistant.dart';
 import '../../logic/net/net.dart';
 import '../tiqo/tiqo_mind.dart' show tiqoAnswer;
+import '../tiqo/tiqo_sense.dart';
 
 class ChatRun extends ChangeNotifier {
   ChatRun._();
@@ -87,9 +88,10 @@ class ChatRun extends ChangeNotifier {
   }
 
   ChatMsg _alone(ChatMsg q) {
-    final a = q.files.isEmpty && q.mode.isEmpty ? tiqoAnswer(q.text) : null;
-    if (a == null || a.connect) return ChatMsg('assistant', '', error: noAi);
-    return ChatMsg('assistant', [a.text, for (final t in a.tasks.take(12)) '- ${t.title}'].where((x) => x.isNotEmpty).join('\n'), steps: [for (final d in a.done) ChatStep('act', '', d)]);
+    final a = q.files.isEmpty && q.mode.isEmpty ? tiqoChat(q.text) ?? tiqoAnswer(q.text) ?? findOrOpen(q.text) ?? tiqoUnsure(q.text) : null;
+    if (a == null || a.addInstead && a.tasks.isEmpty) return ChatMsg('assistant', '', error: noAi);
+    if (a.connect) return ChatMsg('assistant', a.text, error: noAi);
+    return ChatMsg('assistant', [a.text, for (final t in a.tasks.take(12)) '- ${t.title}', for (final t in a.things) '- ${t.name}'].where((x) => x.isNotEmpty).join('\n'), steps: [for (final d in a.done) ChatStep('act', '', d)]);
   }
 
   static const noAi = 'no-ai';

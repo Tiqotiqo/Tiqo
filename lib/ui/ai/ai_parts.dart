@@ -10,6 +10,7 @@ import '../../data/vault.dart';
 import '../../logic/assistant.dart';
 import '../common.dart';
 import '../kit.dart';
+import 'attach_menu.dart' show thingKind;
 import '../tiqo/tiqo_know.dart' show withoutGaps;
 import '../../logic/note_gaps.dart';
 import '../notes/md_blocks.dart';
@@ -186,8 +187,8 @@ class FileChip extends StatelessWidget {
     final bytes = b64 == null ? null : _cache.putIfAbsent(id!, () => b64Bytes(b64));
     final dot = f.name.lastIndexOf('.');
     final ext = dot > 0 && f.name.length - dot <= 6 ? f.name.substring(dot + 1).toUpperCase() : tr('File', 'Archivo');
-    final kb = f.size / 1024;
-    final sub = f.note.isNotEmpty ? f.note : (f.size == 0 ? ext : '$ext · ${kb < 1024 ? '${kb.ceil()} KB' : '${(kb / 1024).toStringAsFixed(1)} MB'}');
+    final thing = thingKind(f.mime), kb = f.size / 1024;
+    final sub = f.note.isNotEmpty ? f.note : (thing != null ? thing.label : f.size == 0 ? ext : '$ext · ${kb < 1024 ? '${kb.ceil()} KB' : '${(kb / 1024).toStringAsFixed(1)} MB'}');
     return Tooltip(
       message: f.note.isEmpty ? f.name : '${f.name}\n${f.note}',
       child: Container(
@@ -199,7 +200,7 @@ class FileChip extends StatelessWidget {
           if (bytes != null)
             Image.memory(bytes, width: 44, height: 44, cacheWidth: 132, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => SizedBox.square(dimension: 44, child: Icon(Ic.gallery, size: 16, color: C.muted)))
           else
-            SizedBox.square(dimension: 40, child: Icon(Ic.fileText, size: 17, color: C.muted)),
+            SizedBox.square(dimension: 40, child: Icon(thing?.icon ?? Ic.fileText, size: 17, color: C.muted)),
           SizedBox(width: bytes == null ? 0 : Sp.sm + 2),
           Flexible(
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [

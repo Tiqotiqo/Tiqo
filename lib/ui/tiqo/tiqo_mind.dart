@@ -12,11 +12,12 @@ import '../../logic/flashcards.dart';
 import '../../logic/nlp.dart';
 import '../../logic/study_now.dart' show onlyTidying;
 import '../focus/focus_view.dart';
+import '../notes/ref_things.dart' show RefThing;
 import '../home/start_card.dart' show StartRun, replan, startPicksNow;
 import '../mascot.dart' show TiqoMood;
 
 class TiqoAnswer {
-  const TiqoAnswer(this.text, {this.tasks = const [], this.done = const [], this.go, this.addInstead = false, this.mood = TiqoMood.idle, this.noteId, this.picks = const [], this.start = false, this.focus = false, this.connect = false});
+  const TiqoAnswer(this.text, {this.tasks = const [], this.done = const [], this.go, this.addInstead = false, this.mood = TiqoMood.idle, this.noteId, this.picks = const [], this.start = false, this.focus = false, this.connect = false, this.tries = const [], this.things = const [], this.open, this.undo});
   final String text;
   final List<Task> tasks;
   final List<String> done;
@@ -32,6 +33,14 @@ class TiqoAnswer {
   final bool focus;
 
   final bool connect;
+
+  final List<String> tries;
+
+  final List<RefThing> things;
+
+  final VoidCallback? open;
+
+  final VoidCallback? undo;
 }
 
 class TiqoPile {
@@ -49,6 +58,8 @@ class TiqoTip {
   final String action;
   final VoidCallback run;
 }
+
+String foldSaid(String s) => _fold(s);
 
 String _fold(String s) {
   const a = 'áàäéèëíìïóòöúùüñ', b = 'aaaeeeiiiooouuun';
@@ -85,10 +96,13 @@ List<(DateTime, DateTime)> freeSlots(DateTime now) {
   final end = DateTime(day.year, day.month, day.day, 22);
   var at = DateTime(now.year, now.month, now.day, now.hour, now.minute);
   final out = <(DateTime, DateTime)>[];
-  for (final t in openOn(day).where((t) => t.hasTime)) {
-    if (t.due!.isAfter(end)) break;
-    if (t.due!.difference(at).inMinutes >= 30) out.add((at, t.due!));
-    final to = t.due!.add(Duration(minutes: t.duration ?? 60));
+  final busy = [
+    for (final t in openOn(day)) if (t.hasTime) (t.due!, t.due!.add(Duration(minutes: t.duration ?? 60))),
+    for (final e in AppState.instance.eventsOn(day)) if (!e.allDay) (e.start, e.end),
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
+  for (final (from, to) in busy) {
+    if (from.isAfter(end)) break;
+    if (from.difference(at).inMinutes >= 30) out.add((at, from));
     if (to.isAfter(at)) at = to;
   }
   if (end.difference(at).inMinutes >= 30) out.add((at, end));
@@ -244,8 +258,9 @@ TiqoAnswer? tiqoAnswer(String raw, {DateTime? at}) {
   final ask = _asks(raw, q);
   bool has(String re) => RegExp(re).hasMatch(q);
 
+  final bare = q.replaceAll(',', '');
   for (final (i, (re, mood)) in _quips.indexed) {
-    if (has(re)) return TiqoAnswer(_quip(i), mood: mood);
+    if (RegExp(re).hasMatch(bare)) return TiqoAnswer(_quip(i), mood: mood);
   }
 
   if (has(r'^(ayuda|help|que (puedes|sabes) hacer|what can you do)$')) {
@@ -339,7 +354,7 @@ TiqoAnswer? tiqoAnswer(String raw, {DateTime? at}) {
   final open = RegExp(r'^(?:abre|ve a|llevame a|open|go to|take me to) (?:la |el |las |los |the |my |mis? )?(.+)$').firstMatch(q);
   if (open != null) {
     for (final e in destIcons.entries) {
-      if (destOn(e.key) && (_fold(e.value.$2) == open[1] || _fold(destShort(e.key)) == open[1])) return TiqoAnswer('', go: e.key);
+      if (destOn(e.key) && (_fold(e.value.$2) == open[1] || _fold(destShort(e.key)) == open[1])) return TiqoAnswer(tr('Here: ${e.value.$2}.', 'Aquí tienes ${e.value.$2}.'), go: e.key, open: () => Nav.instance.go(e.key));
     }
   }
 
@@ -398,7 +413,7 @@ TiqoAnswer? tiqoAnswer(String raw, {DateTime? at}) {
     return TiqoAnswer(tr('You have ${_n(list.length, 'task', 'tasks', '', '')} for $name.', 'Tienes ${_n(list.length, '', '', 'tarea', 'tareas')} para $name.') + extra, tasks: list);
   }
   if (raw.trim().endsWith('?')) {
-    return TiqoAnswer(tr('I can\'t answer that on my own. With an AI connected, I can.', 'Eso no lo sé responder por mi cuenta. Con una IA conectada, sí.'), connect: true, addInstead: true, mood: TiqoMood.look);
+    return TiqoAnswer(tr('I can\'t answer that on my own: there is no AI connected. Your things I do know.', 'Eso no lo sé yo solo: no hay ninguna IA conectada. De lo tuyo sí sé.'), connect: true, addInstead: true, tries: tiqoStarters(now).take(3).toList(), mood: TiqoMood.look);
   }
   return null;
 }

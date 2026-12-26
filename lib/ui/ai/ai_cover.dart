@@ -11,6 +11,7 @@ import '../../logic/assistant.dart';
 import '../ascii/ascii_field.dart';
 import '../common.dart' show b64Bytes;
 import '../../app/lang.dart';
+import '../photo_frame.dart';
 
 String aiCoverKind(AppState s) {
   final k = s.setting('aiCover', 'ascii');
@@ -31,7 +32,7 @@ class AiCover extends StatelessWidget {
     if (k == 'none') return const SizedBox.shrink();
     final img = k == 'photo' ? Vault.instance.blob('aiCover') : null;
     final Widget art = img != null
-        ? Image.memory(b64Bytes(img), fit: BoxFit.cover, gaplessPlayback: true)
+        ? FramedPhoto(id: 'aiCover', image: MemoryImage(b64Bytes(img)), banner: kind == null)
         : k == 'ascii'
         ? AsciiField(tint: Color.lerp(const Color(0xFFD9D6CF), Tq.of(context).accent, .15)!, cell: kind == null ? 12 : 6, stars: kind == null, ink: .8)
         : CustomPaint(painter: _SoftPainter(Tq.of(context).accent));

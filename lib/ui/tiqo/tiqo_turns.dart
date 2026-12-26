@@ -10,11 +10,14 @@ import '../../data/models.dart';
 import '../../logic/tiqo_context.dart';
 import '../../mobile/m_kit.dart' show destShort;
 import '../ai/ai_parts.dart' show Bleed;
+import '../ai/ai_view.dart' show AiView;
+import '../ai/attach_menu.dart' show thingIcon;
 import '../common.dart';
 import '../files/file_kind.dart';
 import '../kit.dart';
 import '../mascot.dart' show MascotCheer;
 import '../notes/notes_view.dart' show NoteNav;
+import '../notes/ref_things.dart' show RefThing, refKindOf;
 import '../tasks/task_detail.dart' show openTask;
 import 'tiqo_mind.dart';
 import 'tiqo_study.dart' show TiqoRich;
@@ -40,6 +43,7 @@ class TiqoBubble extends StatelessWidget {
 class TiqoChip extends StatelessWidget {
   TiqoChip({super.key, required this.icon, required this.label, this.onRemove, Color? color, this.image, this.tip}) : color = color ?? C.muted;
   factory TiqoChip.file(TiqoFile f, {VoidCallback? onRemove}) {
+    if (thingIcon(f.mime) case final own?) return TiqoChip(icon: own, label: f.name, onRemove: onRemove);
     final (icon, color) = fileKind(f.isImage && fileExt(f.name).isEmpty ? '${f.name}.png' : (fileExt(f.name).isEmpty ? '${f.name}.txt' : f.name));
     return TiqoChip(icon: icon, color: color, label: f.name, image: f.isImage ? f : null, onRemove: onRemove);
   }
@@ -77,6 +81,12 @@ class TiqoChip extends StatelessWidget {
   }
 }
 
+void connectAi(ValueChanged<Dest> go) {
+  if (!destOn(Dest.ai)) setDestOn(Dest.ai, true);
+  AiView.setup.value = true;
+  go(Dest.ai);
+}
+
 class TiqoTurnView extends StatelessWidget {
   const TiqoTurnView({super.key, required this.turn, required this.last, required this.onGo});
   final TiqoTurn turn;
@@ -88,7 +98,7 @@ class TiqoTurnView extends StatelessWidget {
     final t = turn, a = t.said, talk = TiqoTalk.instance;
     final parts = <Widget>[
       if (t.asked.isNotEmpty) TiqoBubble(t.asked),
-      if (t.busy && t.reply.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 6), child: TiqoDots()),
+      if (t.busy && t.reply.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Align(alignment: Alignment.centerLeft, child: _Thinking())),
       if (t.reply.isNotEmpty)
         Entrance(
           offset: 6,
@@ -99,6 +109,7 @@ class TiqoTurnView extends StatelessWidget {
         ),
       if (t.done.isNotEmpty) _Done(t.done),
       if (a != null && a.tasks.isNotEmpty) _Tasks(a.tasks),
+      if (a != null && a.things.isNotEmpty) _Things(a.things),
       if (a != null && a.picks.isNotEmpty && !a.start && !(a.picks.length == 1 && t.noteId == null)) _Piles(a.picks),
       if (t.drafts.isNotEmpty) _Drafts(t),
       for (final n in t.notes) Text(n, style: TextStyle(fontSize: Fs.sm, height: 1.4, color: C.dim)),
@@ -133,7 +144,8 @@ class TiqoTurnView extends StatelessWidget {
         onGo(Dest.notes);
       }),
       if (a?.go case final d?) Btn(tr('Open ${destShort(d)}', 'Abrir ${destShort(d)}'), dense: true, onTap: () => onGo(d)),
-      if (a != null && a.connect && last && destOn(Dest.ai)) Btn(tr('Connect an AI', 'Conectar una IA'), dense: true, icon: Ic.chatAi, onTap: () => onGo(Dest.ai)),
+      if (a != null && a.connect && last && !talk.ai) Btn(tr('Connect an AI', 'Conectar una IA'), dense: true, icon: Ic.chatAi, onTap: () => connectAi(onGo)),
+      if (a != null && last) for (final q in a.tries) Btn(q, dense: true, fill: C.picked, onTap: () => talk.send(q)),
       if (a != null && a.addInstead && last) Btn(tr('Add it as a task', 'Apuntarlo como tarea'), dense: true, ghost: true, icon: Ic.plus, onTap: () => talk.addAsTask(t)),
       if (talk.canUndo(t) && (t.done.isNotEmpty || t.undoOwn != null)) Btn(tr('Undo', 'Deshacer'), dense: true, ghost: true, icon: Ic.rotateCcw, onTap: () => talk.undo(t)),
     ];
@@ -238,6 +250,33 @@ class _TasksState extends State<_Tasks> {
   }
 }
 
+class _Things extends StatelessWidget {
+  const _Things(this.things);
+  final List<RefThing> things;
+
+  @override
+  Widget build(BuildContext context) => Bleed(
+        child: _Rows(start: 38, [
+          for (final x in things)
+            Hover(
+              onTap: () {
+                final root = Nav.instance.navigatorKey.currentContext;
+                Navigator.pop(context);
+                if (root != null) x.open(root);
+              },
+              r: R.md,
+              padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: Sp.sm + 2),
+              builder: (h) => Row(children: [
+                Icon(refKindOf(x.kind)?.icon ?? Ic.file, size: 17, color: h ? C.text : C.muted),
+                const SizedBox(width: Sp.md),
+                Expanded(child: Text(x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text))),
+                if ((x.fact.isEmpty ? x.folder : x.fact) case final f when f.isNotEmpty) Padding(padding: const EdgeInsets.only(left: Sp.sm), child: Text(f, style: TextStyle(fontSize: Fs.xs, color: C.faint))),
+              ]),
+            ),
+        ]),
+      );
+}
+
 class _Piles extends StatelessWidget {
   const _Piles(this.piles);
   final List<TiqoPile> piles;
@@ -315,41 +354,9 @@ class _Drafts extends StatelessWidget {
   }
 }
 
-class TiqoDots extends StatefulWidget {
-  const TiqoDots({super.key});
-  @override
-  State<TiqoDots> createState() => _TiqoDotsState();
-}
-
-class _TiqoDotsState extends State<TiqoDots> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+class _Thinking extends StatelessWidget {
+  const _Thinking();
 
   @override
-  void initState() {
-    super.initState();
-    if (!reduceMotion) _c.repeat();
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        label: tr('Thinking', 'Pensando'),
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (_, _) => Row(children: [
-            for (var i = 0; i < 3; i++)
-              Container(
-                margin: const EdgeInsets.only(right: 5),
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: C.text2.withValues(alpha: .2 + .75 * (1 - ((_c.value * 3 - i) % 3).clamp(0.0, 1.0)))),
-              ),
-          ]),
-        ),
-      );
+  Widget build(BuildContext context) => BlockLoader(color: C.text2, label: tr('Thinking', 'Pensando'));
 }

@@ -21,6 +21,8 @@ import '../../logic/tiqo_context.dart';
 import '../../data/models.dart' show Task;
 import '../../app/tokens.dart' show Mo;
 import '../../mobile/m_sheet_route.dart' show MSheetRoute;
+import '../notes/notes_view.dart' show NoteNav;
+import 'tiqo_aside.dart';
 import 'tiqo_files.dart';
 import 'tiqo_ground.dart';
 import 'tiqo_mind.dart';
@@ -111,6 +113,9 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     _ticker = createTicker(_tick);
     if (MascotMotion.on) _ticker.start();
     _watch();
+    Nav.instance.addListener(_look);
+    NoteNav.instance.addListener(_look);
+    FocusController.instance.addListener(_look);
     MascotCheer.cue.addListener(_cheer);
     MascotPoke.cue.addListener(_poke);
     Nav.instance.addListener(_onNav);
@@ -122,6 +127,10 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
+    Nav.instance.removeListener(_look);
+    NoteNav.instance.removeListener(_look);
+    FocusController.instance.removeListener(_look);
+    _calm.dispose();
     _letGo?.cancel();
     _later?.cancel();
     Reminders.instance.removeListener(_stirred);
@@ -307,6 +316,19 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
       return _talk(r.$2.firstOrNull ?? tr('That one is empty.', 'Ese está vacío.'), 4200);
     }
     _open(files: r.$1);
+  }
+
+  final _calm = ValueNotifier<bool>(false);
+
+  bool _busy() => switch (Nav.instance.dest) {
+        Dest.focus => FocusController.instance.running,
+        Dest.notes => NoteNav.instance.open != null && AppState.instance.setting('mascotReading', false),
+        Dest.files => AppState.instance.setting('mascotReading', false),
+        _ => false,
+      };
+
+  void _look() {
+    if (mounted) _calm.value = _busy();
   }
 
   static bool _hidden(Dest? d) => d == Dest.canvas || d == Dest.board;
@@ -678,25 +700,26 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
-    final on = context.select<AppState, bool>((s) => s.setting('mascot', true) && s.setting('mascotWalk', true));
+    final on = context.select<AppState, bool>((s) => s.setting('mascot', true) && s.setting('mascotWalk', true) && tiqoAway == null);
+    context.select<AppState, bool>((s) => s.setting('mascotReading', false));
     if (!on) {
       _ticker.muted = _gone = true;
       return const SizedBox.shrink();
     }
     final screen = MediaQuery.sizeOf(context);
     return ListenableBuilder(
-        listenable: Listenable.merge([MascotStage.zen, MascotStage.chat, TiqoTalk.open]),
+        listenable: Listenable.merge([MascotStage.zen, MascotStage.chat, TiqoTalk.open, _calm]),
         builder: (context, _) {
-          final gone = touchUI(context) || screen.width < 700 || _hidden(Nav.instance.dest) || MascotStage.zen.value || MascotStage.chat.value || TiqoTalk.open.value;
-          _ticker.muted = _gone = gone;
+          final gone = touchUI(context) || screen.width < 700 || _hidden(Nav.instance.dest) || MascotStage.zen.value || MascotStage.chat.value || TiqoTalk.open.value || _busy();
+          _gone = gone;
+          _ticker.muted = gone || _under;
           return gone ? const SizedBox.shrink() : _stage(context, screen);
         });
   }
 
   Widget _stage(BuildContext context, Size screen) {
-    final railed = context.select<AppState, bool>((s) => s.setting('layout', 'studio') == 'studio');
     final panel = context.select<AppState, double>((s) => s.setting('sideSide', 'left') == 'left' ? (s.setting<num>('sideWidth', 264.0)).toDouble() + 8 : 0);
-    _minX = (railed ? 70 : 12) + (railed && _side && screen.width > 760 ? panel : 0);
+    _minX = 70 + (_side && screen.width > 760 ? panel : 0);
     _maxX = screen.width - size - 12;
     _floor = screen.height - size - 3;
     final pin = _pin;
@@ -731,6 +754,7 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
           _poke();
           _open();
         },
+        onSecondaryTapUp: (d) => tiqoAsideMenu(context, d.globalPosition),
         onDoubleTap: pin == null
             ? null
             : () {
@@ -826,7 +850,7 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
       child: AnimatedOpacity(
         opacity: _under ? 0 : 1,
         duration: out,
-        child: AnimatedSlide(offset: Offset(0, _under ? .06 : 0), duration: out, curve: Mo.ease, child: stage),
+        child: AnimatedSlide(offset: Offset(0, _under ? .06 : 0), duration: out, curve: Mo.ease, child: TickerMode(enabled: !_under, child: stage)),
       ),
     );
     if (!isDesktop) return shown;

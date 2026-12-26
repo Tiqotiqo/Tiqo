@@ -44,6 +44,8 @@ class AiView extends StatefulWidget {
 
   static final pending = ValueNotifier<String?>(null);
 
+  static final setup = ValueNotifier<bool>(false);
+
   static void ask(String prompt) {
     pending.value = prompt;
     Nav.instance.showRight('ai');
@@ -105,6 +107,8 @@ class _AiViewState extends State<AiView> {
     super.initState();
     _shown = Vault.instance.thread.id;
     AiView.pending.addListener(_takePending);
+    AiView.setup.addListener(_takeSetup);
+    _takeSetup();
     _run.addListener(_onRun);
     _run.live.addListener(_follow);
     _scroll.addListener(_onScroll);
@@ -122,6 +126,7 @@ class _AiViewState extends State<AiView> {
   @override
   void dispose() {
     AiView.pending.removeListener(_takePending);
+    AiView.setup.removeListener(_takeSetup);
     _run.removeListener(_onRun);
     _run.live.removeListener(_follow);
     _focus.removeListener(_onFocus);
@@ -155,6 +160,15 @@ class _AiViewState extends State<AiView> {
     setState(() {});
     _follow();
     if (!_run.busy) _takePending();
+  }
+
+  void _takeSetup() {
+    if (!AiView.setup.value) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !AiView.setup.value) return;
+      AiView.setup.value = false;
+      setState(() => _face = _Face.config);
+    });
   }
 
   void _takePending() {

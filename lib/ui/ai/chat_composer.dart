@@ -17,7 +17,9 @@ import '../kit.dart';
 import '../tiqo/tiqo_files.dart' show pastedImage;
 import '../voice/voice_ui.dart' show recordVoice;
 import 'ai_parts.dart';
+import 'attach_menu.dart';
 import 'chat_files.dart';
+import 'send_button.dart';
 
 class ChatDraft extends ChangeNotifier {
   ChatDraft(this.key) {
@@ -227,11 +229,6 @@ class ChatComposer extends StatelessWidget {
                   SmallX(tip: tr('Cancel', 'Cancelar'), onTap: draft.cancel),
                 ]),
               ),
-            if (seen)
-              Padding(
-                padding: const EdgeInsets.only(left: Sp.sm),
-                child: Align(alignment: Alignment.centerLeft, child: ViewTag(kind: view!.kind, title: view!.title, onRemove: () => draft.hide(view!.title))),
-              ),
             if (draft.files.isNotEmpty || draft.reading > 0)
               Padding(
                 padding: const EdgeInsets.only(bottom: Sp.xs),
@@ -280,8 +277,23 @@ class ChatComposer extends StatelessWidget {
               ),
             ),
             Row(children: [
-              IconBtn(Ic.paperclip, size: side, iconSize: 17, color: C.muted, tip: tr('Attach files', 'Adjuntar archivos'), onTap: () => _pick(context)),
+              AttachButton(
+                size: side,
+                iconSize: 17,
+                onFiles: () => _pick(context),
+                onPhotos: (l) => _add(context, [for (final (name, bytes) in l) (name, () async => bytes)]),
+                onThing: (f) {
+                  draft.attach(ChatFile(name: f.name, mime: f.mime, text: f.text));
+                  focus.requestFocus();
+                },
+                view: seen ? null : view,
+                onView: () => draft.hide(''),
+              ),
               Builder(builder: (bc) => IconBtn(Ic.student, size: side, iconSize: 17, color: C.muted, tip: tr('Study with Tiqo', 'Estudiar con Tiqo'), onTap: busy ? null : () => pickMode(bc, onMode))),
+              if (seen) ...[
+                const SizedBox(width: Sp.xs),
+                Flexible(child: ViewTag(kind: view!.kind, title: view!.title, onRemove: () => draft.hide(view!.title))),
+              ],
               Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,
@@ -304,20 +316,11 @@ class ChatComposer extends StatelessWidget {
               ),
               IconBtn(SolarIconsOutline.microphone, size: side, iconSize: 17, color: C.muted, tip: tr('Talk', 'Hablar'), onTap: () => _voice(context)),
               const SizedBox(width: Sp.xs),
-              Tooltip(
-                message: busy ? tr('Stop the answer', 'Parar la respuesta') : tr('Send · Shift + Enter: new line', 'Enviar · Mayús + Intro: salto de línea'),
-                child: Hover(
-                  onTap: busy ? onStop : (can ? onSend : null),
-                  r: R.pill,
-                  color: busy ? C.s7 : (can ? C.primary : C.s6),
-                  hoverColor: const Color(0x14000000),
-                  builder: (h) => SizedBox.square(
-                    dimension: side,
-                    child: Center(
-                      child: busy ? Icon(Icons.stop_rounded, size: 18, color: C.text) : Icon(Icons.arrow_upward_rounded, size: 18, color: can ? C.onPrimary : C.dim),
-                    ),
-                  ),
-                ),
+              SendButton(
+                state: busy ? SendState.busy : (can ? SendState.ready : SendState.empty),
+                size: side,
+                tip: busy ? tr('Stop the answer', 'Parar la respuesta') : tr('Send · Shift + Enter: new line', 'Enviar · Mayús + Intro: salto de línea'),
+                onTap: busy ? onStop : (can ? onSend : null),
               ),
             ]),
           ]),
